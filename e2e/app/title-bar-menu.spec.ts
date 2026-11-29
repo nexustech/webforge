@@ -243,7 +243,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   const site = page.getByRole("menu", { name: "Site" });
   await expect(site.getByRole("menuitem")).toHaveText([
     "Site Settings…",
-    "Theme…",
+    "Show Theme Tab",
     "Theme Studio…",
     /^Site Check/,
     /^Version History/,
