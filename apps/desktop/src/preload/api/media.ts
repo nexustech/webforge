@@ -29,4 +29,5 @@ export const mediaApi = (call: Call, pathOf: PathOfFile): MediaApi => ({
     return { result, withoutPath };
   },
   choose: (sessionId) => call("chooseMedia", sessionId),
+  prepareThumbnails: (sessionId, hashes) => call("prepareThumbnails", sessionId, [...hashes]),
 });

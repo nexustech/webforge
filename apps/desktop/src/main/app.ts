@@ -255,6 +255,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       session: projectSession,
       dialogs: dialogs.media,
       protocol: () => session.defaultSession.protocol,
+      whenFree: () => output.export.runner.whenIdle(),
     }),
     canvasStylesFeature(canvasStyles, () => projectSession.current() !== null),
     // Webforge's own updates (0.5a): their state for the window. Quitting installs one, last.
