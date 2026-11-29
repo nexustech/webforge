@@ -85,6 +85,8 @@ const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
   ring: ["background", "panel", "panel-group", "tabs", "titlebar", "toolbar", "card", "input"],
   // The active panel tab's edge, which tells it from the strip and from its lifted top (#524).
   "tab-active-edge": ["tabs", "tab-active-top", "panel"],
+  // A control's edge, which tells it from what it sits on (#1453).
+  "control-edge": ["popover", "panel", "background"],
   // Colour-coded title-bar icons (UI1).
   success: ["titlebar"],
   warning: ["titlebar"],

@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Themes, colours and fonts
@@ -13,7 +13,7 @@ Your site's **theme** sets its colours, fonts, text sizes, buttons, corners and 
 
 A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this). A look changed in Theme Studio's **Components** applies at once, with **Undo**.
 
-You'll find the **Theme** panel in the right column, beside Site and Media, or under **Site › Theme…**.
+You'll find the **Theme** panel in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
 
 ## Choosing a theme
 
