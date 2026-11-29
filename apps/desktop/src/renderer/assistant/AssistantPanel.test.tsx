@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
@@ -167,6 +168,22 @@ describe("the assistant's panel (6.9c)", () => {
     await user.click(card.getByRole("button", { name: "Undo These Changes" }));
     await waitFor(() => expect(session.history.state.getState().cursor).toBe(0));
     expect(card.getByRole("status").textContent).toMatch(/These changes are undone/);
+  });
+
+  it("says why New Conversation is off before anything is said, and not after (#1677)", async () => {
+    const { user } = shown();
+    const box = await screen.findByRole("textbox", { name: "Message the assistant" });
+    const fresh = screen.getByRole("button", { name: "New Conversation" });
+    expect(fresh.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(fresh)).toBe("This conversation is new already.");
+
+    await user.type(box, "Hi{Enter}");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "New Conversation" }).getAttribute("aria-disabled"),
+      ).toBe("false"),
+    );
+    expect(describedText(screen.getByRole("button", { name: "New Conversation" }))).toBe("");
   });
 
   it("says why a message wasn't sent, and keeps it to send again (#1000 review)", async () => {

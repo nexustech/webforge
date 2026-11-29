@@ -3,6 +3,7 @@ import {
   type CollectionDesign,
   collectionOf,
   copiedNodeId,
+  copyHolding,
   findNode,
   isNodeDoc,
   isSharedCopy,
@@ -522,6 +523,25 @@ export function shownLayer(session: LayersSession, id: string): Layer | undefine
   return content === undefined
     ? undefined
     : findLayer(layersOf(content, session.library, site.sharedSections), id);
+}
+
+/**
+ * Why the canvas can't rename the selection, while it can't (#1677): Edit › Rename… and the element
+ * menu's Rename rename a layer of the shown page ({@link shownLayer}). Layers renames an element
+ * of the shared Header or Footer, or of a blog's design; one inside a linked copy keeps the shared
+ * section's name. No reason for an element it can't find, nor with nothing selected: the Edit menu
+ * then says so under the items before it, and one more line would make it scroll in a 640 px window
+ * (`title-bar-menu.spec.ts`).
+ */
+export function renameRefusal(session: LayersSession): string | undefined {
+  const { nodeId, others = [] } = session.ui.getState();
+  if (nodeId === null) return undefined;
+  if (others.length > 0) return t("canvas.rename.many");
+  if (shownLayer(session, nodeId) !== undefined) return undefined;
+  if (layerOf(session, nodeId) !== undefined) return t("canvas.rename.inLayers");
+  const site = session.history.document.getState();
+  const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
+  return copyHolding(content, nodeId) === undefined ? undefined : t("canvas.rename.inCopy");
 }
 
 /**

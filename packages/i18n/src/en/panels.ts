@@ -98,6 +98,8 @@ export const panels = {
     "Click an element to add it to the selected section, or drag it into a section.",
   // Why no element can be added (#1012): the page has no sections; the selected one holds none; or
   // none of the page's sections does.
+  // Why one item can't be added where others can (#1677).
+  "add.notHere": "This can't be added to what's selected.",
   "add.noSection":
     "This page has no sections yet. Add a Section from Sections, then elements inside it.",
   "add.noHolder.selected":
@@ -156,6 +158,9 @@ export const panels = {
   "layers.shown.shown": "Show",
   "layers.shown.editorHidden": "Hide While Editing",
   "layers.shown.hidden": "Don't Publish",
+  // Why the shared Header and Footer can't be hidden while editing (#1677).
+  "layers.shown.editorHidden.region":
+    "The {region} is on every page. Don't Publish leaves it off this one.",
   "layers.rename": "Rename",
   "layers.nameField": "Name for this {item}",
   // A linked copy of a shared section, marked in Layers (1.29, F-ED-23).

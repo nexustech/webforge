@@ -4,14 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
 import type { NodeDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { CanvasToolbarHost } from "../shell/CanvasToolbarHost.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
-import { columnsToolbar } from "./ColumnsToolbar.js";
+import { CanvasTop } from "../testing/canvas-top.test-helper.js";
+import { ColumnsTools, columnsToolbar } from "./ColumnsToolbar.js";
 import { createPreviewStore } from "./edit-previews.js";
 import { createEditorSession, currentPage } from "./editor-session.js";
 
@@ -49,7 +49,7 @@ function setUp(
   render(
     <TooltipProvider>
       <ContextualToolbarsProvider registry={toolbars}>
-        <CanvasToolbarHost session={session} view={createCanvasView()} preferences={preferences} />
+        <CanvasTop session={session} view={createCanvasView()} preferences={preferences} />
       </ContextualToolbarsProvider>
     </TooltipProvider>,
   );
@@ -192,5 +192,69 @@ describe("the Columns toolbar (2.17, SP-4)", () => {
 
     expect(previews.getState().columnOutlines).toBe(true);
     expect(labels()).toEqual([]);
+  });
+});
+
+describe("the Columns toolbar on a short line (#1577)", () => {
+  /** The toolbar `width` wide, its content `content` wide however compact. */
+  function toolbarOf(width: number, content: number) {
+    for (const [key, value] of [
+      ["clientWidth", width],
+      ["scrollWidth", content],
+    ] as const) {
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          // The toolbar's own box: the one holding the Columns group.
+          return this.firstElementChild?.tagName === "FIELDSET" ? value : 0;
+        },
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(HTMLElement.prototype, key);
+      });
+    }
+  }
+
+  const draw = (onOutlines = vi.fn()) => {
+    render(
+      <TooltipProvider>
+        <ColumnsTools
+          count={2}
+          canAdd
+          layout="equal"
+          device="desktop"
+          outlines={false}
+          onAdd={vi.fn()}
+          onRemove={vi.fn()}
+          onLayout={vi.fn()}
+          onOutlines={onOutlines}
+        />
+      </TooltipProvider>,
+    );
+    return onOutlines;
+  };
+
+  it("shows everything where it fits", () => {
+    toolbarOf(600, 600);
+    draw();
+    expect(screen.getByText("Columns").classList.contains("sr-only")).toBe(false);
+    expect(screen.getByRole("button", { name: "Show column outlines" })).toBeDefined();
+  });
+
+  it("names its groups for a screen reader only, then moves the outlines into a menu", async () => {
+    toolbarOf(200, 600);
+    const onOutlines = draw();
+
+    // Unseen, still naming the groups.
+    expect(screen.getByText("Columns").classList.contains("sr-only")).toBe(true);
+    expect(screen.getByRole("group", { name: "Columns" })).toBeDefined();
+    expect(screen.getByRole("radiogroup", { name: "Column widths on Desktop" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Show column outlines" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "More column options" }));
+    await userEvent.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Show column outlines" }),
+    );
+    expect(onOutlines).toHaveBeenCalledWith(true);
   });
 });

@@ -772,6 +772,25 @@ const CASES: readonly FitCase[] = [
     },
     changes: pageSettingsTabs,
   },
+  // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
+  // wrapping up over the canvas toolbar (#1577). Last, as it adds to the Home page: a Section, as the
+  // seeded page has none an element can go in, then Columns in it. The Add panel back on Sections.
+  {
+    name: "the Columns toolbar",
+    kind: "panel",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("tab", { name: "Sections", exact: true }).click();
+      await panel.getByRole("button", { name: "Section", exact: true }).click();
+      await panel.getByRole("tab", { name: "Elements", exact: true }).click();
+      try {
+        await panel.getByRole("button", { name: "Columns", exact: true }).click();
+        return await shown(page.getByRole("toolbar", { name: "Selected element" }));
+      } finally {
+        await panel.getByRole("tab", { name: "Sections", exact: true }).click();
+      }
+    },
+  },
 ];
 
 /**

@@ -116,6 +116,8 @@ export const shared = {
     "Add this colour to your colours to use it by name, and change it everywhere at once.",
   "colour.addName": "Name",
   "colour.addConfirm": "Add to Your Colours",
+  // Why Add to Your Colours is off, with no name typed (#1677).
+  "colour.addConfirm.noName": "Type a name first.",
   "colour.addLater": "Not Now",
   "colour.addFull": "Your colours are full. Delete one in Theme Studio to make room for this one.",
   "colour.addTaken": "You already have a colour called {name}. Choose another name.",

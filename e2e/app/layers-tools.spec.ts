@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { OPEN_WAIT } from "./budget.js";
+import { sizeWindow } from "./fits.js";
 import { launchDesktopApp } from "./launch.js";
 import { chooseFromSubmenu } from "./menus.js";
 
@@ -251,4 +252,42 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
     ["Help for This Element", true],
     ["Delete", false],
   ]);
+});
+
+test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {
+  // Quarantined on macOS: after a right-click on the canvas the arrow keys may not reach the menu
+  // there, even with it focused first. Linux and Windows still run it; #1707's fix lifts this.
+  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1707");
+  // The shared Header's menu, with three reasons under its items, in the smallest window and
+  // opened near the top of the page: taller than the room below, so it scrolls (LF-14).
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await canvas()
+    .locator('[data-puck-component="header"]')
+    .first()
+    .click({ button: "right", position: { x: 40, y: 10 } });
+  await expect(menu()).toBeVisible();
+  const scrolls = () =>
+    menu().evaluate((root) => ({
+      scrolls: root.scrollHeight > root.clientHeight + 1,
+      // A scrollbar shows that it scrolls, as the Edit menu's does at 600 px.
+      scrollbar: ["auto", "scroll"].includes(getComputedStyle(root).overflowY),
+    }));
+  expect(await scrolls()).toEqual({ scrolls: true, scrollbar: true });
+
+  // Down the arrow keys to Delete, the last item: in view once it has the focus. From the menu
+  // itself, as it takes the focus on opening: a right-click in the canvas's frame can leave the
+  // focus in the frame on macOS, where the keys would go to the canvas. A workaround for #1707:
+  // its fix removes this line, so the test takes a person's path (right-click, then arrows).
+  await menu().focus();
+  const remove = menu().getByRole("menuitem", { name: /^Delete/ });
+  for (let step = 0; step < 30; step++) {
+    if (await remove.evaluate((item) => item === document.activeElement)) break;
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(remove).toBeFocused();
+  const box = await remove.boundingBox();
+  const room = await menu().boundingBox();
+  if (box === null || room === null) throw new Error("not shown");
+  expect(box.y).toBeGreaterThanOrEqual(room.y - 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
 });

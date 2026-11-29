@@ -2,6 +2,7 @@ import { ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
 import { type MessageKey, t } from "@webforge/i18n";
 import { useId } from "react";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
+import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 import type { EditorSession } from "./editor-session.js";
 import { changeField, useFieldValue } from "./field-change.js";
 
@@ -27,7 +28,7 @@ export function HeadingLevelToolbar({
   const labelId = useId();
   return (
     <div className="flex items-center gap-2">
-      <span id={labelId} className="text-xs font-medium">
+      <span id={labelId} className={TOOLBAR_NAME_CLASS}>
         {t("headingToolbar.level")}
       </span>
       <ToggleGroup
