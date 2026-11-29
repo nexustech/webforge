@@ -271,7 +271,10 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
     }));
   expect(await scrolls()).toEqual({ scrolls: true, scrollbar: true });
 
-  // Down the arrow keys to Delete, the last item: in view once it has the focus.
+  // Down the arrow keys to Delete, the last item: in view once it has the focus. From the menu
+  // itself, as it takes the focus on opening: a right-click in the canvas's frame can leave the
+  // focus in the frame on macOS, where the keys would go to the canvas.
+  await menu().focus();
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
   for (let step = 0; step < 30; step++) {
     if (await remove.evaluate((item) => item === document.activeElement)) break;
