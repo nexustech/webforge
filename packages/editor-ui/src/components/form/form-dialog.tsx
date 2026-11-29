@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
 import {
@@ -116,13 +116,15 @@ export function FormDialog<V extends FormValues, Out>({
 
 /**
  * The tallest the element given to its ref has been since it mounted, as its `min-height`, for
- * {@link FormDialogProps.keepHeight}: none when `keep` is false, and none again after the window is
- * resized, where what fits changes.
+ * {@link FormDialogProps.keepHeight}: none when `keep` is false. After the window is resized, where
+ * what fits changes, it starts again from the element's height as it's then laid out (#1715).
  */
 function useKeptHeight(keep: boolean) {
   // A callback ref, kept as state: the element to watch, once it's drawn.
   const [element, ref] = useState<HTMLDivElement | null>(null);
   const [height, setHeight] = useState<number | undefined>(undefined);
+  /** How many times the window has been resized, for the height to be measured again after each. */
+  const [resized, setResized] = useState(0);
   useEffect(() => {
     const view = element?.ownerDocument.defaultView;
     if (!keep || element === null || view === null || view === undefined) return undefined;
@@ -133,13 +135,23 @@ function useKeptHeight(keep: boolean) {
       setHeight((kept) => (kept === undefined || now > kept ? now : kept));
     });
     observer.observe(element);
-    const forget = () => setHeight(undefined);
+    const forget = () => {
+      setHeight(undefined);
+      setResized((count) => count + 1);
+    };
     view.addEventListener("resize", forget);
     return () => {
       observer.disconnect();
       view.removeEventListener("resize", forget);
     };
   }, [keep, element]);
+  // The observer reports only a change of size: when what's shown is already the tallest, its size
+  // doesn't change once the old height goes, and nothing would be kept until something taller was
+  // shown (#1715). So once it's laid out without the old height, its height is kept.
+  useLayoutEffect(() => {
+    if (resized === 0 || element === null) return;
+    setHeight((kept) => kept ?? element.offsetHeight);
+  }, [resized, element]);
   return [ref, height === undefined ? undefined : { minHeight: height }] as const;
 }
 

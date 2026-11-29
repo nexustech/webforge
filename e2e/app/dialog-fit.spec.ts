@@ -1295,6 +1295,31 @@ for (const round of ROUNDS) {
   });
 }
 
+test("the Link dialog keeps its height through its link types after the window is resized (#1715)", async () => {
+  const round = ROUNDS[0];
+  if (round === undefined) throw new Error("no rounds");
+  // Opened in a larger window, which is then made the round's size with it open.
+  const context = await start({ ...round, width: 1366, height: 768 });
+  const { app, page } = context;
+  try {
+    const link = CASES.find((each) => each.name === "Link");
+    if (link === undefined) throw new Error("no Link case");
+    const dialog = await link.open(context);
+    await sizeWindow(app, page, round);
+    const height = async () => (await dialog.boundingBox())?.height ?? 0;
+    // Settled after the resize: what it keeps from here.
+    await expect.poll(height).toBeGreaterThan(0);
+    const kept = await height();
+    for (const kind of ["Email", "Phone", "Web address", "File", "Page"]) {
+      await dialog.getByRole("radio", { name: kind, exact: true }).click();
+      await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked();
+      expect(Math.round(await height()), `after choosing ${kind}`).toBe(Math.round(kept));
+    }
+  } finally {
+    await context.app.close();
+  }
+});
+
 test("a known fault holds only after its change, and says when it's fixed (#1433)", () => {
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");

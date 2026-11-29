@@ -615,7 +615,7 @@ describe("FormDialog (2.21, B4)", () => {
     expect(room("name")).toBeNull();
   });
 
-  it("keeps the most room its fields have taken with keepHeight, until the window is resized (#1441)", () => {
+  it("keeps the most room its fields have taken with keepHeight, and starts again after a resize (#1441, #1715)", () => {
     let report: (height: number) => void = () => undefined;
     class Observer {
       constructor(
@@ -650,9 +650,15 @@ describe("FormDialog (2.21, B4)", () => {
       expect(fields()?.style.minHeight).toBe("200px");
       act(() => report(260));
       expect(fields()?.style.minHeight).toBe("260px");
-      // A resized window changes what fits: it starts again.
+      // A resized window changes what fits: it starts again, from the height as now laid out, which
+      // a shorter set of fields then keeps (#1715). The observer reports nothing: the size of what's
+      // shown, the tallest, didn't change.
+      const laidOut = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(230);
       act(() => window.dispatchEvent(new Event("resize")));
-      expect(fields()?.style.minHeight).toBe("");
+      laidOut.mockRestore();
+      expect(fields()?.style.minHeight).toBe("230px");
+      act(() => report(150));
+      expect(fields()?.style.minHeight).toBe("230px");
     } finally {
       vi.unstubAllGlobals();
     }
