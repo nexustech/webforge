@@ -56,13 +56,17 @@ test("a kind's look set in Theme Studio shows on an item without its own, once i
 test("Theme Studio draws its samples' buttons as links, not greyed for want of one (#1256)", async () => {
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
-  const buttonsIn = async (region: string) => {
+  /**
+   * The buttons drawn in `region`'s previews, once each shows `shown`: a kind chosen anew keeps the
+   * last kind's drawing until its own has come, a CSS compile later (#1693).
+   */
+  const buttonsIn = async (region: string, shown = "body > *") => {
     const frames = studio.getByRole("region", { name: region }).locator("iframe");
     await expect(frames.first()).toBeAttached();
     const drawn = { links: 0, greyed: 0 };
     for (const frame of await frames.all()) {
       const content = frame.contentFrame();
-      await expect(content.locator("body")).not.toBeEmpty();
+      await expect(content.locator(shown).first()).toBeAttached();
       drawn.links += await content.locator("a.btn").count();
       drawn.greyed += await content.locator(".btn-disabled").count();
     }
@@ -80,7 +84,7 @@ test("Theme Studio draws its samples' buttons as links, not greyed for want of o
   await studio
     .getByRole("combobox", { name: "Sections and elements" })
     .selectOption({ value: "Button" });
-  const button = await buttonsIn("Button, as it looks in this theme");
+  const button = await buttonsIn("Button, as it looks in this theme", "body > .site-button");
   expect(button.links).toBeGreaterThan(0);
   expect(button.greyed).toBe(0);
 });
