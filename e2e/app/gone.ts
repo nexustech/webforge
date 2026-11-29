@@ -19,7 +19,7 @@ export type Kept = {
  * What keeps `target` in the page, if it is: its state, its animations, and whether the window
  * is drawing at all (#1671, #1463). Undefined once it has gone.
  */
-export async function whatKeeps(target: Locator): Promise<Kept | undefined> {
+async function whatKeeps(target: Locator): Promise<Kept | undefined> {
   if ((await target.count()) === 0) return undefined;
   return target.first().evaluate(async (element): Promise<Kept> => {
     const style = getComputedStyle(element);
