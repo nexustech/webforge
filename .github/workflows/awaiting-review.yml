@@ -1,0 +1,79 @@
+name: Awaiting merge review
+
+# Flags the ready pull requests whose CI has passed but which nobody has sent for their merge review
+# (CLAUDE.md, Workflow › CI and merging). Auto-fix wakes a stream only when CI fails, so a green PR
+# could sit unseen: on 28 Nov 2026 three sat for eight hours.
+# - An open, ready PR into `main` with auto-merge off and its CI green on its head gets the label
+#   `awaiting merge review` and, once per head, a comment saying so.
+# - It loses the label once auto-merge is on, it goes back to draft or closes, or a new push starts
+#   CI again.
+# `tools/src/awaiting-review.ts` decides and acts. This runs it when a CI run starts or finishes and
+# when a PR into `main` gets auto-merge, goes back to draft or closes. merge-queue.yml's hourly
+# `report` job runs it too, as the backstop, and lists the waiting PRs in the pinned issue "Stuck
+# pull requests".
+#
+# Security: `workflow_run` and `pull_request_target` run this file as it is on `main`, with a token
+# that can write. So it checks out `main` (the branch chosen, on "Run workflow"), never the pull
+# request's code; the script reads numbers, SHAs and dates from GitHub's API and passes them to `gh`
+# as arguments, never through a shell; the token can do no more than label and comment.
+on:
+  workflow_run:
+    workflows: [CI]
+    # `requested`: a new push has started CI, so a label on its PR comes off at once.
+    types: [requested, completed]
+  pull_request_target:
+    branches: [main]
+    types: [auto_merge_enabled, converted_to_draft, closed]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only say what would happen
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  # One at a time. GitHub keeps one run waiting per group, and a newer one replaces it: safe, as
+  # each run reads every PR afresh.
+  group: awaiting-review
+  cancel-in-progress: false
+
+jobs:
+  flag:
+    name: Flag the pull requests awaiting their merge review
+    runs-on: ubuntu-latest
+    # Only a pull request's own CI runs can change its label: not the nightly run on `main` or a
+    # "Run workflow" run.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The runs of CI on each PR's head.
+      actions: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the tools' dependencies
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
+
+      - name: Label and comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
+        run: node tools/src/awaiting-review.ts $DRY_RUN

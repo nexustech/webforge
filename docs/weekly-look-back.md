@@ -6,7 +6,7 @@ Each Monday the coordinating session reports to the product owner on the week be
 - bugs by `found-by/*` label, and those `Introduced by` a recent PR;
 - for each PR, commits after its merge review, CI re-runs, failures on one system only, and the time from ready to merged;
 - CI runs that a merge to `main` cancelled or left behind it, and which merges did so (#1529);
-- PRs that waited: the pinned issue **Stuck pull requests**, which the Merge queue workflow rewrites each hour (#1523), and any PR that stayed on it for more than a day;
+- PRs that waited: the pinned issue **Stuck pull requests**, which the Merge queue workflow rewrites each hour (#1523) with the PRs waiting for their merge review (labelled `awaiting merge review`), and any PR that stayed on it for more than a day;
 - tests that passed on a re-run, and those still quarantined;
 - faults found a second time;
 - the week ahead (product owner, 2026-11-28): each stream's next two or three items, with each one's `Implementation plan` read again against the week's merges, and any whose plan no longer holds, or that now needs a piece another open issue needs;

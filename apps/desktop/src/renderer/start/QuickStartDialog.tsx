@@ -291,7 +291,7 @@ function BusinessStep({
 }) {
   const typeId = useId();
   return (
-    <ScrollArea className="min-h-0 flex-1">
+    <ScrollArea type="auto" className="min-h-0 flex-1">
       <div className="flex max-w-2xl flex-col gap-5 p-px">
         <div className="flex flex-col gap-2">
           <p id={typeId} className="m-0 text-sm font-medium">
@@ -300,7 +300,9 @@ function BusinessStep({
           <ToggleGroup
             type="single"
             aria-labelledby={typeId}
-            className="flex-wrap justify-start"
+            // Its edge at 3:1 on the dialog, in Light too, where its track is the dialog's white:
+            // without it, seven words that don't look like choices (#1453).
+            className="flex-wrap justify-start self-start border border-control-edge"
             value={answers.category ?? ""}
             onValueChange={(next) =>
               onCategory(TEMPLATE_CATEGORIES.find((each) => each === next) ?? null)
@@ -315,9 +317,10 @@ function BusinessStep({
         </div>
         <TextInput
           label={t("quickStart.name")}
+          // Empty, not filled in with a name to delete (#1167), and with no placeholder, which
+          // would read as a name typed in: its hint says what an empty one is called (#1453).
+          hint={t("quickStart.nameHint", { name: t("site.untitledName") })}
           value={answers.name}
-          // Empty, not filled in with a name to delete: an empty one is this (#1167).
-          placeholder={t("site.untitledName")}
           onChange={(name) => onChange({ name })}
           maxLength={SITE_NAME_MAX}
         />
@@ -371,7 +374,7 @@ function LookStep({
         <span id={themeId} className="text-xs text-muted-foreground">
           {t("quickStart.theme")}
         </span>
-        <ScrollArea className="min-h-0 flex-1">
+        <ScrollArea type="auto" className="min-h-0 flex-1">
           <div className="flex flex-col gap-1 p-px">
             {THEME_PRESETS.map((preset) => (
               <ThemeOption
@@ -385,7 +388,7 @@ function LookStep({
           </div>
         </ScrollArea>
       </fieldset>
-      <ScrollArea className="min-h-0 flex-1 rounded-md border border-border bg-panel">
+      <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
         <div className="flex flex-col gap-3 p-3">
           <h3 className="m-0 text-sm font-semibold">
             {answers.category === null
@@ -473,7 +476,7 @@ function PagesStep({
         .filter((each) => (each === id ? ticked : answers.recipes.includes(each))),
     });
   return (
-    <ScrollArea className="min-h-0 flex-1">
+    <ScrollArea type="auto" className="min-h-0 flex-1">
       <div className="flex max-w-2xl flex-col gap-5 p-px">
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-2 p-0 text-sm font-semibold">{t("quickStart.layout")}</legend>
@@ -662,14 +665,16 @@ function DetailsStep({
           </p>
         )}
       </fieldset>
-      <ScrollArea className="min-h-0 flex-1 rounded-md border border-border bg-panel">
+      <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
         <div className="flex flex-col gap-3 p-3">
           <div className="flex flex-col gap-1">
             <h3 className="m-0 text-sm font-semibold">{t("quickStart.details")}</h3>
             <p className="m-0 text-xs text-muted-foreground">{t("quickStart.detailsText")}</p>
           </div>
           <div ref={fields}>
-            <Form form={details} />
+            {/* Every label above its field: in this column, one beside a short field and above a
+                wide one read as two layouts (#1453). */}
+            <Form form={details} layout="stacked" />
           </div>
           <p className="m-0 text-xs text-muted-foreground">{t("quickStart.searchNote")}</p>
         </div>

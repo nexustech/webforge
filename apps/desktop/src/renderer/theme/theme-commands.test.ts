@@ -3,7 +3,7 @@ import { registriesForTest } from "../testing/fixtures.js";
 import { createStudio } from "./studio/studio-state.js";
 import { registerThemeCommands } from "./theme-commands.js";
 
-describe("Site › Theme… and Theme Studio… (#452, 2.3b, #1016)", () => {
+describe("Site › Show Theme Tab and Theme Studio… (#452, 2.3b, #1016, #1457)", () => {
   it("are in the Site menu: the first shows the Theme tab, the second opens Theme Studio", () => {
     const { commands, panels } = registriesForTest();
     const shown = vi.fn();
@@ -12,7 +12,7 @@ describe("Site › Theme… and Theme Studio… (#452, 2.3b, #1016)", () => {
     const remove = registerThemeCommands(commands, panels, studio);
 
     const command = commands.list().find((each) => each.id === "theme.show");
-    expect(command).toMatchObject({ label: "Theme…", menu: "site" });
+    expect(command).toMatchObject({ label: "Show Theme Tab", menu: "site" });
     expect(commands.get("theme.studio")).toMatchObject({ menu: "site" });
     commands.run("theme.show");
     expect(shown).toHaveBeenCalledWith("theme");

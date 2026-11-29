@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # The editor
@@ -12,7 +12,7 @@ updated: 2026-11-27
 When a site is open, the editor fills the window, and the window's title names the site, as the taskbar and the window switcher show it.
 
 - **Title bar:**
-  - the menus, **File**, **Edit**, **View**, **Site** and **Help** (on a Mac they're in the menu bar at the top of the screen). **Site** holds what sets up the whole site: **Site Settings…**, **Theme…**, **Theme Studio…** and, in Advanced mode, **Stylesheet**; then **Site Check** and **Version History**, which open their panels. Each menu lists its items in groups. **File:** opening a site; saving a version or a copy; previewing, exporting and publishing; settings; closing. **View:** searching commands and moving about the window; the panels, with **Undo History**; the device and outlines; zoom; the interface's size; appearance and modes. **Edit:** undo, the clipboard, arranging, notes and find, with three submenus between them: **Style**, **Select** and **Shared Section**. Point at a submenu, or press the right arrow key on it, to open it; the left arrow key closes it. In a window narrower than about 1280 px, the menus fold into one **Menu** button, three lines, to leave room for the rest: click it, then the menu you want, which opens beside it with the same items;
+  - the menus, **File**, **Edit**, **View**, **Site** and **Help** (on a Mac they're in the menu bar at the top of the screen). **Site** holds what sets up the whole site: **Site Settings…**, **Show Theme Tab**, **Theme Studio…** and, in Advanced mode, **Stylesheet**; then **Site Check** and **Version History**, which open their panels. Each menu lists its items in groups. **File:** opening a site; saving a version or a copy; previewing, exporting and publishing; settings; closing. **View:** searching commands and moving about the window; the panels, with **Undo History**; the device and outlines; zoom; the interface's size; appearance and modes. **Edit:** undo, the clipboard, arranging, notes and find, with three submenus between them: **Style**, **Select** and **Shared Section**. Point at a submenu, or press the right arrow key on it, to open it; the left arrow key closes it. In a window narrower than about 1280 px, the menus fold into one **Menu** button, three lines, to leave room for the rest: click it, then the menu you want, which opens beside it with the same items;
   - **New** and **Open**;
   - whether your work is saved: _Saved_, _Saving…_, or that a save failed;
   - **Undo** and **Redo**;
@@ -103,7 +103,7 @@ Changes you make while viewing Tablet or Mobile can apply to that device only. S
 The zoom above changes only the page on the canvas. To make all of {appName} bigger or smaller (its menus, panels and text, the Help window too), choose a **Text size** in [Settings](settings.md#interface), or use the **View** menu:
 
 - **Zoom In Interface** (Ctrl+Alt+=)
-- **Zoom Out Interface** (Ctrl+Alt+−)
+- **Zoom Out Interface** (Ctrl+Alt+Minus)
 - **Reset Interface Zoom** (Ctrl+Alt+0), back to 100%
 
 On a Mac, use Cmd+Option. On some keyboards Ctrl+Alt with a key types a character instead, such as } on a German keyboard: use the View menu there. It goes from 80% to 150%, and {appName} remembers it next time you open it. It never changes your site, or how it looks to visitors.

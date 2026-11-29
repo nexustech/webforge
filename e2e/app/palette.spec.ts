@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { notTitleCase } from "@webforge/test-utils";
 import { hoverUntilShown } from "./hover.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
@@ -51,6 +52,28 @@ test.describe("command palette", () => {
     await palette().getByRole("option", { name: "Page not found" }).click();
 
     await expect(canvas().locator("h1")).toHaveText("Sorry, this page doesn't exist");
+  });
+
+  test("names every command in Title Case, as the menus do (T5, #1457)", async () => {
+    // With nothing typed, it lists every command the app registered, so a new one is checked too.
+    await page.keyboard.press("ControlOrMeta+p");
+    const commands = palette().getByRole("group", { name: "Commands" }).getByRole("option");
+    await expect(commands.first()).toBeVisible();
+    const names = await commands.evaluateAll((options) =>
+      options.map((option) => {
+        // Its name only: not its keys, nor why it's off (#1010), which is a sentence.
+        const name = option.cloneNode(true) as HTMLElement;
+        for (const part of name.querySelectorAll(
+          "[data-slot='command-shortcut'], [aria-hidden='true']",
+        )) {
+          part.remove();
+        }
+        return (name.textContent ?? "").trim();
+      }),
+    );
+
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.filter((name) => notTitleCase(name) !== undefined)).toEqual([]);
   });
 });
 
