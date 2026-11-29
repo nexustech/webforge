@@ -757,21 +757,6 @@ const CASES: readonly FitCase[] = [
       return shown(page.getByRole("region", { name: "Bottom panel" }));
     },
   },
-  // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
-  // wrapping up over the canvas toolbar (#1577). Before the blog post's, while the Home page can
-  // take an element; the Add panel back on Sections after, as the cases after it expect.
-  {
-    name: "the Columns toolbar",
-    kind: "panel",
-    open: async ({ page }) => {
-      const panel = await sideTab(page, "Left", "Add");
-      await panel.getByRole("tab", { name: "Elements", exact: true }).click();
-      await panel.getByRole("button", { name: "Columns", exact: true }).click();
-      const toolbar = await shown(page.getByRole("toolbar", { name: "Selected element" }));
-      await panel.getByRole("tab", { name: "Sections", exact: true }).click();
-      return toolbar;
-    },
-  },
   // A post's: its Date, Summary, Picture and Tags too (#1443). Last, as it adds a Blog to the
   // site: Add Page › Blog shows its first post, and the Home page is shown again, as the other
   // cases expect it.
@@ -801,6 +786,25 @@ const CASES: readonly FitCase[] = [
       return shown(settings);
     },
     changes: pageSettingsTabs,
+  },
+  // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
+  // wrapping up over the canvas toolbar (#1577). Last, as it adds to the Home page: a Section, as the
+  // seeded page has none an element can go in, then Columns in it. The Add panel back on Sections.
+  {
+    name: "the Columns toolbar",
+    kind: "panel",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("tab", { name: "Sections", exact: true }).click();
+      await panel.getByRole("button", { name: "Section", exact: true }).click();
+      await panel.getByRole("tab", { name: "Elements", exact: true }).click();
+      try {
+        await panel.getByRole("button", { name: "Columns", exact: true }).click();
+        return await shown(page.getByRole("toolbar", { name: "Selected element" }));
+      } finally {
+        await panel.getByRole("tab", { name: "Sections", exact: true }).click();
+      }
+    },
   },
 ];
 
