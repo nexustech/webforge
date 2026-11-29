@@ -134,7 +134,7 @@ describe("macOS's menu bar (LF-13)", () => {
     const { registry } = setUp();
     registry.register({ id: "edit.findReplace", label: "Find…", menu: "edit", run: vi.fn() });
     registry.register({ id: "edit.undo", label: "Undo", menu: "edit", run: vi.fn() });
-    registry.register({ id: "theme.show", label: "Theme…", menu: "site", run: vi.fn() });
+    registry.register({ id: "theme.show", label: "Show Theme Tab", menu: "site", run: vi.fn() });
     registry.register({
       id: "edit.renameSharedSection",
       label: "Rename Shared Section…",

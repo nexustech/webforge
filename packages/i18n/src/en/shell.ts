@@ -299,6 +299,10 @@ export const shell = {
   "keys.enter": "Enter",
   "keys.escape": "Esc",
   "keys.space": "Space",
+  // The plus and minus keys by name, so Ctrl+Plus doesn't read as "Ctrl++" (#1457). Not on a Mac,
+  // which joins no keys with "+": ⌘+ and ⌘−.
+  "keys.plus": "Plus",
+  "keys.minus": "Minus",
   "keys.or": "or",
 
   // The Keyboard shortcuts sheet (F-ED-27): Help menu and `?`.
@@ -316,24 +320,26 @@ export const shell = {
   "shortcuts.group.text": "While editing text",
   "shortcuts.group.layers": "In Layers",
   "shortcuts.group.editPanel": "In the Edit panel",
-  "shortcuts.saveNow": "Save now",
-  "shortcuts.cancelDrag": "Cancel a drag",
+  // Each row in Title Case, as the commands beside it are (T5; product owner, 28 Nov 2026, #1457).
+  // A note after a colon stays in sentence case.
+  "shortcuts.saveNow": "Save Now",
+  "shortcuts.cancelDrag": "Cancel a Drag",
   "shortcuts.bold": "Bold",
   "shortcuts.italic": "Italic",
   "shortcuts.underline": "Underline",
-  "shortcuts.newLine": "New line",
+  "shortcuts.newLine": "New Line",
   "shortcuts.link": "Link",
-  "shortcuts.splitText": "Split into two elements",
-  "shortcuts.nonBreakingSpace": "Non-breaking space",
-  "shortcuts.layersPrevious": "Previous layer",
-  "shortcuts.layersNext": "Next layer",
-  "shortcuts.layersOpen": "Open or close a layer",
+  "shortcuts.splitText": "Split into Two Elements",
+  "shortcuts.nonBreakingSpace": "Non-Breaking Space",
+  "shortcuts.layersPrevious": "Previous Layer",
+  "shortcuts.layersNext": "Next Layer",
+  "shortcuts.layersOpen": "Open or Close a Layer",
   "shortcuts.layersCopy": "Copy: hold while dragging",
-  "shortcuts.layersLinkedCopy": "Place a linked copy of a shared section: hold while dragging",
+  "shortcuts.layersLinkedCopy": "Place a Linked Copy of a Shared Section: hold while dragging",
   "shortcuts.layersRename": "Rename",
   "shortcuts.layersDelete": "Delete",
-  "shortcuts.toggleGroups": "Open or close all option groups",
-  "shortcuts.resetOption": "Reset an option or group to its default",
+  "shortcuts.toggleGroups": "Open or Close All Option Groups",
+  "shortcuts.resetOption": "Reset an Option or Group to Its Default",
 
   // The text context menu: spelling (F-ED-19) and editing.
   "spellcheck.noSuggestions": "No Suggestions",

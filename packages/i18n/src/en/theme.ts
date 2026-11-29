@@ -2,8 +2,9 @@
 export const theme = {
   "theme.panelTitle": "Theme",
   "theme.heading": "Theme: {name}",
-  // Site → Theme… (#452, #1016): shows the Theme tab.
-  "theme.show": "Theme…",
+  // Site › Show Theme Tab (#452, #1016): shows the Theme tab. No "…", as it asks nothing (T8), and
+  // named for what it shows, beside Theme Studio… (product owner, 28 Nov 2026, #1457).
+  "theme.show": "Show Theme Tab",
 
   // The option groups, in the tab's order (UX-13).
   "theme.group.preset": "Theme",

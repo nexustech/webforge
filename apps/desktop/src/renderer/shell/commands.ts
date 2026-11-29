@@ -417,7 +417,10 @@ const MAC_KEYS: Readonly<Record<string, string>> = {
   "-": "−",
 };
 
-/** Keys as Windows shows them, the names translated. */
+/**
+ * Keys as Windows shows them, the names translated. Plus and minus by name, as "+" joins the keys:
+ * Ctrl+Plus, not "Ctrl++" (#1457).
+ */
 const OTHER_KEYS: Readonly<Record<string, () => string>> = {
   arrowup: () => "↑",
   arrowdown: () => "↓",
@@ -428,7 +431,8 @@ const OTHER_KEYS: Readonly<Record<string, () => string>> = {
   enter: () => t("keys.enter"),
   escape: () => t("keys.escape"),
   " ": () => t("keys.space"),
-  "-": () => "−",
+  "+": () => t("keys.plus"),
+  "-": () => t("keys.minus"),
 };
 
 /** A shortcut as people read it: `⌘⇧Z` on macOS, `Ctrl+Shift+Z` elsewhere. */

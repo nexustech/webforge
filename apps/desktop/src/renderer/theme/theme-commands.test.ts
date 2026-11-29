@@ -12,7 +12,7 @@ describe("Site › Theme… and Theme Studio… (#452, 2.3b, #1016)", () => {
     const remove = registerThemeCommands(commands, panels, studio);
 
     const command = commands.list().find((each) => each.id === "theme.show");
-    expect(command).toMatchObject({ label: "Theme…", menu: "site" });
+    expect(command).toMatchObject({ label: "Show Theme Tab", menu: "site" });
     expect(commands.get("theme.studio")).toMatchObject({ menu: "site" });
     commands.run("theme.show");
     expect(shown).toHaveBeenCalledWith("theme");
