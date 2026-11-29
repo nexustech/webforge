@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Dialog,
   DialogCloseButton,
   DialogContent,
@@ -7,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  fieldControlClass,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useEffect, useId, useRef, useState } from "react";
@@ -83,7 +85,7 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
               rows={6}
               maxLength={REPORT_TEXT_MAX}
               placeholder={t("help.report.placeholder")}
-              className="w-full resize-y rounded-sm border border-border bg-input px-2 py-1 text-sm"
+              className={cn(fieldControlClass, "h-auto resize-y py-1")}
               onChange={(event) => props.onTextChange(event.currentTarget.value)}
             />
           </div>

@@ -89,7 +89,7 @@ export function MultiChoiceField({
           className={cn(
             "flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs",
             "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-            chosen.has(option.value) && "border-primary bg-accent text-accent-foreground",
+            chosen.has(option.value) && "border-selected-edge bg-accent text-accent-foreground",
             // Disabled (#1010): muted text, and a chosen one a muted fill and edge.
             "has-[:disabled]:cursor-default has-[:disabled]:text-disabled",
             chosen.has(option.value) && "has-[:disabled]:border-disabled has-[:disabled]:bg-muted",

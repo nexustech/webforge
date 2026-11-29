@@ -49,6 +49,12 @@
   /* A control's edge, which tells it from what it sits on: 3:1 on a dialog, a panel and the
      editor's background (WCAG 1.4.11, #1453). */
   --control-edge: #7b848a;
+  /* The same on the lighter surfaces, the toolbars, the title bar and a muted inset, which take it
+     as their `--control-edge` (below): 3:1 on each (product owner, 29 Nov, #1683). */
+  --control-edge-raised: #a2aab0;
+  /* The edge of what's chosen (a card, a theme, an image choice): 3:1 on a dialog, a panel and
+     the background, which the primary blue isn't in Dark (2.8:1 on a dialog, #1683). */
+  --selected-edge: #3a90da;
   --muted: #353b3f;
   --muted-foreground: #b3babd;
   --secondary: #41474c;
@@ -78,8 +84,9 @@
   /* A disabled control's text and icons: 3:1 on the title bar and the panels, and on --muted, a
      disabled button's fill (#1010). Lighter than UI1's #6e7880 (2.26:1 on the title bar). */
   --disabled: #868f97;
-  --scrollbar-thumb: #677073;
-  --scrollbar-thumb-hover: #767f82;
+  /* 3:1 on the panels, dialogs and background it scrolls over (WCAG 1.4.11, #1683). */
+  --scrollbar-thumb: #808990;
+  --scrollbar-thumb-hover: #8b949a;
 }
 
 /* Light. UI1's light values, darkened where they missed WCAG AA (see contrast.test.ts). */
@@ -106,8 +113,12 @@
   /* Darker than UI1's #c4c9cf, which was 1.17:1 on the title bar: 1.5:1 on each side of a
      divider (#1409). */
   --border-strong: #acb1b7;
-  /* A control's edge: 3:1 on a dialog's white, a panel and the editor's background (#1453). */
-  --control-edge: #82888e;
+  /* A control's edge: 3:1 on a dialog's white, a panel, the editor's background, the toolbars,
+     the title bar and a muted inset (#1453, #1683): one edge for every surface in Light. */
+  --control-edge: #6f757b;
+  --control-edge-raised: #6f757b;
+  /* The edge of what's chosen: the primary blue, 4.3:1 or more on every surface (#1683). */
+  --selected-edge: #1d6fd0;
   --muted: #e5e9ef;
   --muted-foreground: #575d65;
   --secondary: #e5e9ef;
@@ -131,8 +142,18 @@
   --save-status: #08617f;
   /* UI1's #9aa1a8 is 1.83:1 on the title bar (#1010). */
   --disabled: #737a82;
-  --scrollbar-thumb: #b9bfc5;
-  --scrollbar-thumb-hover: #a3aab1;
+  /* 3:1 on the panels, dialogs and background it scrolls over (#1683). */
+  --scrollbar-thumb: #7a8086;
+  --scrollbar-thumb-hover: #6f757b;
+}
+
+/*
+ * The toolbars, the title bar and a muted inset are lighter than the panels in Dark, so a control
+ * on them takes a brighter edge (product owner, 29 Nov, #1683). The surface redefines the edge,
+ * rather than each control picking one: a control gets the edge of where it sits.
+ */
+:is(.bg-toolbar, .bg-titlebar, .bg-muted) {
+  --control-edge: var(--control-edge-raised);
 }
 
 /*
@@ -173,6 +194,7 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-control-edge: var(--control-edge);
+  --color-selected-edge: var(--selected-edge);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-secondary: var(--secondary);
