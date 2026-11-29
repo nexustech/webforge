@@ -29,6 +29,8 @@ export const RENDER_CONTEXT_SOURCES = {
   href: "editor",
   image: "setImages",
   emptyImage: "setImages",
+  // Only the editor's previews draw an embed's empty frame (#1450); the canvas shows its hint.
+  emptyEmbed: "export",
   previews: "setPreviews",
   // The theme's looks (3.12): the editor sets them again when the theme changes.
   looks: "setLooks",

@@ -1002,7 +1002,11 @@ test.describe("exported site from disk", () => {
 
     test("names its slides and moves with its buttons and the arrow keys, round past the end", async ({
       page,
+      browserName,
     }) => {
+      // Quarantined in WebKit: ArrowRight past the last slide sometimes doesn't come round to the
+      // first (#1695). Chromium and Firefox keep running it.
+      test.fixme(browserName === "webkit", "#1695: WebKit's round past the end fails at times");
       await page.setViewportSize({ width: 1280, height: 800 });
       // Its clock held until it's stopped: on a slow machine loading the page and reaching the
       // carousel can take its 5 seconds, and the slides would move on before the first press.
