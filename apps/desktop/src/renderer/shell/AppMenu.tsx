@@ -14,7 +14,6 @@ import {
 import { t } from "@webforge/i18n";
 import { MenuIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import { CommandLabel, reasonRowProps } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, formatShortcut, type MenuId, menuEntries } from "./commands.js";
@@ -91,11 +90,7 @@ export function AppMenu() {
   return (
     <>
       {/* Written out in full: Tailwind finds its classes in the source as they are. */}
-      <Menubar
-        aria-label={t("shell.menu")}
-        clearance={TITLE_BAR_HEIGHT}
-        className="hidden @min-[1280px]/title-bar:flex"
-      >
+      <Menubar aria-label={t("shell.menu")} className="hidden @min-[1280px]/title-bar:flex">
         {menus.map(({ menu, title, content }) => (
           <MenubarMenu key={menu} value={menu}>
             <MenubarTrigger>{title}</MenubarTrigger>
@@ -103,11 +98,7 @@ export function AppMenu() {
           </MenubarMenu>
         ))}
       </Menubar>
-      <Menubar
-        aria-label={t("shell.menu")}
-        clearance={TITLE_BAR_HEIGHT}
-        className="@min-[1280px]/title-bar:hidden"
-      >
+      <Menubar aria-label={t("shell.menu")} className="@min-[1280px]/title-bar:hidden">
         <MenubarMenu value="menu">
           <WithTooltip tooltip={t("shell.menu.folded.tooltip")}>
             <MenubarTrigger

@@ -1,44 +1,19 @@
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { Menubar as MenubarPrimitive } from "radix-ui";
-import { type ComponentProps, createContext, useContext } from "react";
+import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { useMenuCollision } from "./menu-clearance.js";
 import { focusMovedAway, useMenuClosing } from "./menu-closing.js";
 import { menuStyles } from "./menu-styles.js";
 
-/** How far below the window's top every menu of a {@link Menubar} keeps (#1536). */
-const MenubarClearance = createContext(0);
-
-/**
- * Where a menu of the bar may go: never above `clearance` px from the window's top, so a menu
- * taller than the room below scrolls (its height is the room left) rather than rising over what's
- * above (#1536). Its submenus keep the same.
- */
-const useMenuCollision = (
-  given: ComponentProps<typeof MenubarPrimitive.Content>["collisionPadding"],
-) => {
-  const top = useContext(MenubarClearance);
-  if (typeof given === "number")
-    return { top: Math.max(top, given), right: given, bottom: given, left: given };
-  return { ...given, top: Math.max(top, given?.top ?? 0) };
-};
-
-/**
- * The app menu bar in the title bar (File, Edit, View, Help). `clearance`: the height its menus
- * keep below the window's top, the title bar's, so none opens over it in a short window (#1536).
- */
-export function Menubar({
-  className,
-  clearance = 0,
-  ...props
-}: ComponentProps<typeof MenubarPrimitive.Root> & { readonly clearance?: number }) {
+/** The app menu bar in the title bar (File, Edit, View, Help). */
+export function Menubar({ className, ...props }: ComponentProps<typeof MenubarPrimitive.Root>) {
   return (
-    <MenubarClearance value={clearance}>
-      <MenubarPrimitive.Root
-        data-slot="menubar"
-        className={cn("flex h-7 items-center gap-0.5", className)}
-        {...props}
-      />
-    </MenubarClearance>
+    <MenubarPrimitive.Root
+      data-slot="menubar"
+      className={cn("flex h-7 items-center gap-0.5", className)}
+      {...props}
+    />
   );
 }
 
