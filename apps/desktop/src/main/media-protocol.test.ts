@@ -134,3 +134,67 @@ describe("createMediaResponder", () => {
     }
   });
 });
+
+describe("createMediaResponder's prepare (#1682)", () => {
+  const OTHER = "d".repeat(64);
+  blobs.set(OTHER, photo);
+  const always = { signal: new AbortController().signal, whenFree: async () => undefined };
+
+  it("makes the thumbnails not made yet, in their order, then serves them without making them again", async () => {
+    const { respond, makeThumbnail } = setUp();
+    await respond(`webforge-media://thumbnail/${PHOTO}`);
+    makeThumbnail.mockClear();
+
+    await respond.prepare([OTHER, PHOTO, PRICES, HUGE, "0".repeat(64)], always);
+
+    // Not PHOTO's, made already; nor a PDF's, a refused image's or a missing one's.
+    expect(makeThumbnail).toHaveBeenCalledTimes(1);
+    expect((await respond(`webforge-media://thumbnail/${OTHER}`)).status).toBe(200);
+    expect(makeThumbnail).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes one at a time, each once nothing else needs the computer", async () => {
+    const order: string[] = [];
+    const { respond } = setUp(
+      vi.fn(async () => {
+        order.push("made");
+        return new Uint8Array([1]);
+      }),
+    );
+    const whenFree = vi.fn(async () => {
+      order.push("free");
+    });
+
+    await respond.prepare([PHOTO, OTHER], { signal: always.signal, whenFree });
+
+    expect(order).toEqual(["free", "made", "free", "made"]);
+  });
+
+  it("makes no more once stopped, even one waiting for the computer", async () => {
+    const { respond, makeThumbnail } = setUp();
+    const stop = new AbortController();
+    let free: () => void = () => undefined;
+    const preparing = respond.prepare([PHOTO, OTHER], {
+      signal: stop.signal,
+      whenFree: () =>
+        new Promise<void>((resolve) => {
+          free = resolve;
+        }),
+    });
+
+    stop.abort();
+    free();
+    await preparing;
+
+    expect(makeThumbnail).not.toHaveBeenCalled();
+  });
+
+  it("makes no more than the cache keeps", async () => {
+    const { respond, makeThumbnail } = setUp(undefined, 1);
+
+    await respond.prepare([PHOTO, OTHER], always);
+
+    expect(makeThumbnail).toHaveBeenCalledTimes(1);
+    expect(makeThumbnail).toHaveBeenCalledWith(photo.data, "image/jpeg");
+  });
+});

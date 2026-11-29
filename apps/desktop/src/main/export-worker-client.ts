@@ -46,6 +46,11 @@ export type ExportRunner = {
   ): Promise<PublishOutcome>;
   /** Stops the worker, and its images cached in memory go with it: the site is closing (R15). */
   close(): void;
+  /**
+   * Resolves once no export or publish is running or waiting, at once if none is: work that can
+   * wait, such as Media's thumbnails made in the background (#1682), leaves them the computer.
+   */
+  whenIdle(): Promise<void>;
 };
 
 /**
@@ -63,6 +68,8 @@ export function createExportRunner(
 ): ExportRunner {
   const channel = createWorkerChannel(startWorker);
   let queue: Promise<unknown> = Promise.resolve();
+  /** Exports and publishes running or waiting. */
+  let pending = 0;
 
   const runOne = async (job: ExportJob, options: ExportOptions): Promise<ExportOutcome> => {
     const result = await channel.run(job, {
@@ -83,7 +90,10 @@ export function createExportRunner(
 
   /** Runs `start` once the jobs before it are done; the next waits for it, however it ends. */
   const queued = <T>(start: () => Promise<T>): Promise<T> => {
-    const outcome = queue.then(start);
+    pending += 1;
+    const outcome = queue.then(start).finally(() => {
+      pending -= 1;
+    });
     queue = outcome.catch(() => undefined);
     return outcome;
   };
@@ -109,6 +119,10 @@ export function createExportRunner(
       }),
     close() {
       channel.close();
+    },
+    async whenIdle() {
+      // A job queued while waiting extends the queue: wait for that one too.
+      while (pending > 0) await queue;
     },
   };
 }

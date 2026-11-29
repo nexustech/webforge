@@ -1,5 +1,6 @@
 import type { Area, EditorContext } from "../editor/areas.js";
 import { connectCanvasImages } from "./canvas-images.js";
+import { prepareThumbnailsOnceDrawn } from "./prepare-thumbnails.js";
 import { registerMediaPanel } from "./register-media-panel.js";
 
 /** The canvas's images, from the site's Media (2.20, B1). */
@@ -13,4 +14,11 @@ export const canvasImagesArea: Area<EditorContext> = {
 export const mediaPanelArea: Area<EditorContext> = {
   id: "mediaPanel",
   register: ({ api, panels, session }) => registerMediaPanel(panels, session, api.media),
+};
+
+/** The site's thumbnails, made in the background once the canvas has drawn it (#1682). */
+export const thumbnailsArea: Area<EditorContext> = {
+  id: "thumbnails",
+  register: ({ api, session }) =>
+    prepareThumbnailsOnceDrawn(() => session.history.document.getState().media, api.media),
 };
