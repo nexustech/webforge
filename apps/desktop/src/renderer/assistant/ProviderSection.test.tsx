@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@webforge/editor-ui";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { FAKE_STATUS } from "./fake-assistant.js";
@@ -59,6 +60,13 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign In with a Code…" }));
     const field = screen.getByRole("textbox", { name: "The code OpenRouter shows" });
+    // With no code, Sign In is off and says why; Enter sends nothing (#1677).
+    const finish = screen.getByRole("button", { name: "Sign In" });
+    expect(finish.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(finish)).toBe("Paste the code first.");
+    await user.type(field, "  {Enter}");
+    expect(api.finishSignIn).not.toHaveBeenCalled();
+    await user.clear(field);
     await user.type(field, "wrong{Enter}");
     expect(await screen.findByText(/That wasn't accepted/)).toBeDefined();
     expect(screen.getByRole("textbox", { name: "The code OpenRouter shows" })).toBeDefined();
@@ -78,7 +86,9 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
 
     await user.click(screen.getByRole("radio", { name: /Another server/ }));
     const use = screen.getByRole("button", { name: "Use This Server" });
-    expect((use as HTMLButtonElement).disabled).toBe(true);
+    // Off, saying why to the keyboard too (#1677).
+    expect(use.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(use)).toBe("Enter the server's web address, starting with https://.");
     await user.type(
       screen.getByRole("textbox", { name: "Server address" }),
       "https://ai.example.org/v1",
@@ -90,18 +100,23 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
   });
 
   it("takes only a web address for another server, and says a key won't go over http (#1020 review)", async () => {
-    const { user } = shown();
+    const { api, user } = shown();
     await user.click(screen.getByRole("radio", { name: /Another server/ }));
     const field = screen.getByRole("textbox", { name: "Server address" });
     const use = screen.getByRole("button", { name: "Use This Server" });
 
-    await user.type(field, "ollama.local:11434/v1");
-    expect((use as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/starting with https:\/\//)).toBeDefined();
+    await user.type(field, "ollama.local:11434/v1{Enter}");
+    expect(use.getAttribute("aria-disabled")).toBe("true");
+    expect(api.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ provider: expect.objectContaining({ kind: "server" }) }),
+    );
+    // The line under the field; the button says the same as its reason (#1677).
+    expect(screen.getByText(/starting with https:\/\//, { selector: "p" })).toBeDefined();
 
     await user.clear(field);
     await user.type(field, "http://ai.example.org/v1");
-    expect((use as HTMLButtonElement).disabled).toBe(false);
+    expect(use.getAttribute("aria-disabled")).toBe("false");
+    expect(describedText(use)).toBe("");
     expect(screen.getByText(/no key will be sent to it/)).toBeDefined();
 
     await user.clear(field);
@@ -116,6 +131,11 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
       hasKey: false,
     });
     api.setKey.mockResolvedValue({ status: "insecure-server" });
+    // With no key, Save Key is off and says why; Enter sends nothing (#1677).
+    const save = screen.getByRole("button", { name: "Save Key" });
+    expect(describedText(save)).toBe("Paste the key first.");
+    await user.type(screen.getByLabelText("Key for this server, if it needs one"), "{Enter}");
+    expect(api.setKey).not.toHaveBeenCalled();
 
     await user.type(
       screen.getByLabelText("Key for this server, if it needs one"),

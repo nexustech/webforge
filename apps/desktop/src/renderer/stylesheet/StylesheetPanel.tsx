@@ -106,11 +106,23 @@ export function StylesheetPanel({
   return (
     <div className="flex h-full min-h-0 flex-col text-sm">
       <div role="toolbar" aria-label={t("stylesheet.toolbar")} className="flex gap-2 px-3 py-2">
-        <Button size="sm" variant="outline" disabled={!hasSelection} onClick={onTarget}>
+        <Button
+          size="sm"
+          variant="outline"
+          unavailable={!hasSelection}
+          tooltip={hasSelection ? undefined : t("stylesheet.target.none")}
+          onClick={onTarget}
+        >
           <CrosshairIcon aria-hidden="true" />
           {t("stylesheet.target")}
         </Button>
-        <Button size="sm" variant="outline" disabled={!hasSelection} onClick={onMoveLook}>
+        <Button
+          size="sm"
+          variant="outline"
+          unavailable={!hasSelection}
+          tooltip={hasSelection ? undefined : t("stylesheet.target.none")}
+          onClick={onMoveLook}
+        >
           <PaintbrushIcon aria-hidden="true" />
           {t("stylesheet.move")}
         </Button>

@@ -29,10 +29,10 @@ It's the easiest way to reach something small or hidden, or to see how a page is
 
 - **Select:** click a row. Ctrl+click (Cmd+click on a Mac) adds a row to the selection; Shift+click selects a run of rows.
 - **Reorder:** drag a row up or down. Places it can't go are dimmed, with a line saying why. Hold Ctrl (Cmd on a Mac) while dragging to drop a copy, or Ctrl+Shift to place a linked copy of a shared section.
-- **Show or hide:** each row has an eye, faint until you point at the row; point at it to see how the item shows now, then click it and choose:
+- **Show or hide:** each row has an eye, faint until you point at the row; point at it to see how the item shows now, then click it and choose. While Content mode locks the layout, the eye is greyed out and says so when you point at it:
   - **Show:** on the page and on your website.
   - **Hide While Editing:** out of your way in the editor, still on your website. Use it for something that covers what you're working on, such as a full-width banner.
-  - **Don't Publish:** stays in your site's file, dimmed on the page, but isn't on your website. Not publishing the Header or Footer leaves it off this page only.
+  - **Don't Publish:** stays in your site's file, dimmed on the page, but isn't on your website. Not publishing the Header or Footer leaves it off this page only, which is why the Header and Footer can't use **Hide While Editing**: the menu says so under it.
 - **Rename:** double-click a name, or press F2. Names are only for you; visitors never see them.
 - **Open and close:** the arrow beside a name, or **Expand all** and **Collapse all**.
 - **Filter:** type in the box at the bottom to find items by name or kind. Esc clears it.

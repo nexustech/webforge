@@ -127,7 +127,17 @@ export function FindReplacePanel({
             />
             {t("findReplace.wholeWords")}
           </label>
-          <Button size="sm" variant="outline" disabled={total === 0} onClick={onReplaceAll}>
+          <Button
+            size="sm"
+            variant="outline"
+            unavailable={total === 0}
+            tooltip={
+              total > 0
+                ? undefined
+                : t(state.query === "" ? "findReplace.replaceAll.empty" : "findReplace.status.none")
+            }
+            onClick={onReplaceAll}
+          >
             {t("findReplace.replaceAll")}
           </Button>
         </div>

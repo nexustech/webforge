@@ -4,7 +4,7 @@ import { t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { useEffect, useRef, useState } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
-import { type Layer, layerItem, renameLayer, shownLayer } from "../editor/layers.js";
+import { type Layer, layerItem, renameLayer, renameRefusal, shownLayer } from "../editor/layers.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { ElementMenu } from "./ElementMenu.js";
 
@@ -56,6 +56,7 @@ export function CanvasElementMenu({
         at={at}
         onClose={() => setAt(null)}
         onRename={layer === undefined ? undefined : () => setRenaming(layer)}
+        renameReason={at === null ? undefined : renameRefusal(session)}
         onCloseFocus={() => (opener.current as HTMLElement | null)?.focus?.()}
       />
       <NameDialog

@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -7,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  fieldControlClass,
   ScrollArea,
   UnsavedChanges,
 } from "@webforge/editor-ui";
@@ -123,7 +125,7 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
                     }
                     value={words[index]}
                     rows={text.rich ? 4 : 2}
-                    className="w-full resize-y rounded-sm border border-border bg-input px-2 py-1 text-sm"
+                    className={cn(fieldControlClass, "h-auto resize-y py-1")}
                     onChange={(event) => {
                       const value = event.currentTarget.value;
                       setEdited((current) => ({

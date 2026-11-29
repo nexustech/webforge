@@ -145,10 +145,16 @@ function LayerRowView({
       )}
       <ShownMenu
         layer={layer}
-        disabled={layoutLocked}
+        disabledReason={layoutLocked ? t("shell.disabled.layoutLocked") : undefined}
         // Not the shared Header or Footer itself (its row has the region), which the
         // page's settings leave out.
-        canHideWhileEditing={layer.region === undefined}
+        editorHiddenReason={
+          layer.region === undefined
+            ? undefined
+            : t("layers.shown.editorHidden.region", {
+                region: t(`canvas.sharedRegion.${layer.region}`),
+              })
+        }
         onClosed={() => events.shownClosed(layer.id)}
         onShown={(shown) => events.setShown(layer.id, shown)}
       />

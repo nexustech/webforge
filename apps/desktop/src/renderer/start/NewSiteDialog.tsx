@@ -25,7 +25,7 @@ import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { ThemeList } from "./ThemeOption.js";
+import { ThemeList } from "./ThemeList.js";
 import { TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** Props of {@link NewSiteDialog}. */

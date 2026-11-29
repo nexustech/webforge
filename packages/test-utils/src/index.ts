@@ -1,3 +1,4 @@
+export { describedText } from "./described.js";
 export { minimalDocx, oleFile, zipArchive } from "./documents.js";
 export { countNodes, type LargePageOptions, largePage } from "./large-page.js";
 export { heroPhoto, priceList, sampleSite } from "./sample-site.js";

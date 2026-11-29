@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { describedText } from "@webforge/test-utils";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Layer } from "../editor/layers.js";
@@ -224,6 +225,8 @@ describe("LayersPanel (F-ED-12)", () => {
       hidden: true,
     })) {
       expect(eye.hasAttribute("disabled")).toBe(true);
+      // Its tooltip says why after how it shows, also as its description (#1677).
+      expect(describedText(eye)).toMatch(/Switch to Design mode to change the layout\.$/);
     }
     fireEvent.keyDown(rows[1] as HTMLElement, { key: "ArrowDown" });
 
@@ -382,20 +385,23 @@ describe("LayersPanel (F-ED-12)", () => {
         layoutLocked={false}
       />,
     );
-    const disabled = () =>
-      screen
-        .getByRole("menuitemradio", { name: "Hide While Editing" })
-        .getAttribute("aria-disabled");
+    const item = () => screen.getByRole("menuitemradio", { name: "Hide While Editing" });
+    const disabled = () => item().getAttribute("aria-disabled");
 
     await userEvent.click(
       screen.getByRole("button", { name: "Shown. Choose whether Header shows…" }),
     );
     expect(disabled()).toBe("true");
+    // Saying why, under it and to a screen reader (#1677).
+    const why = "The Header is on every page. Don't Publish leaves it off this one.";
+    expect(describedText(item())).toBe(why);
+    expect(item().textContent).toContain(why);
     await userEvent.keyboard("{Escape}");
     await userEvent.click(
       screen.getByRole("button", { name: "Shown. Choose whether Heading shows…" }),
     );
     expect(disabled()).toBeNull();
+    expect(describedText(item())).toBe("");
   });
 
   it("puts the focus back on the row when the eye's menu closes, selecting nothing", async () => {

@@ -153,6 +153,8 @@ export const publish = {
   "publish.netlify.token.saved":
     "This computer has the sign-in saved for this destination. Paste a new token only to change it.",
   "publish.netlify.connect": "Connect",
+  // Why Connect is off, with no token pasted (#1677).
+  "publish.netlify.connect.noToken": "Paste your token first.",
   "publish.netlify.signIn": "Sign In with Netlify",
   "publish.netlify.connecting": "Connecting to Netlify…",
   "publish.netlify.waitingBrowser":

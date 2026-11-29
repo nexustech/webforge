@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { FAKE_MODEL, FAKE_STATUS } from "./fake-assistant.js";
@@ -79,6 +80,12 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
   it("takes an OpenRouter key pasted instead of signing in (AIA-1)", async () => {
     const { api, user } = shown();
     await user.click(screen.getByText("Advanced"));
+    // With no key, Save Key is off and says why; Enter sends nothing (#1677).
+    const save = screen.getByRole("button", { name: "Save Key" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(save)).toBe("Paste the key first.");
+    await user.type(screen.getByLabelText("An OpenRouter key, instead of signing in"), "{Enter}");
+    expect(api.setKey).not.toHaveBeenCalled();
 
     await user.type(
       screen.getByLabelText("An OpenRouter key, instead of signing in"),

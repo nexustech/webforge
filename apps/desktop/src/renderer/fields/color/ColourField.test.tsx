@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import type { FieldSpec } from "@webforge/editor-ui";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
+import { describedText } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -481,6 +482,26 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
     await vi.waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
     await user.click(button);
     expect(add).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why it can't add a colour with no name, and Enter adds none (#1677)", async () => {
+    const { toOwn, add } = toOwnWith(2);
+    setUp("[#1f6feb]", { toOwn });
+    const user = userEvent.setup({ delay: null });
+    const name = screen.getByRole("textbox", { name: "Name" });
+    const button = screen.getByRole("button", { name: "Add to Your Colours" });
+    await user.clear(name);
+    await user.type(name, "  ");
+
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(button)).toBe("Type a name first.");
+    await user.click(button);
+    await user.type(name, "{Enter}");
+    expect(add).not.toHaveBeenCalled();
+
+    await user.type(name, "Sky");
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    expect(describedText(button)).toBe("");
   });
 
   it("names a new colour after those the theme has", () => {

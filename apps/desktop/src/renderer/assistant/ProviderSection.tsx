@@ -123,7 +123,12 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
               onChange={(event) => setAddress(event.currentTarget.value)}
             />
           </label>
-          <Button size="sm" type="submit" disabled={url === undefined}>
+          <Button
+            size="sm"
+            type="submit"
+            unavailable={url === undefined}
+            tooltip={url === undefined ? t("assistant.provider.addressHint") : undefined}
+          >
             {t("assistant.provider.useServer")}
           </Button>
         </form>
@@ -155,6 +160,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             className="flex items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
+              if (code.trim() === "") return;
               // A wrong code leaves the sign-in waiting, for the person to paste it again.
               void outcome(api.finishSignIn(code.trim())).then((result) => {
                 if (result.status !== "signed-in") setSaid(result.status);
@@ -170,7 +176,12 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
                 onChange={(event) => setCode(event.currentTarget.value)}
               />
             </label>
-            <Button size="sm" type="submit" disabled={code.trim() === ""}>
+            <Button
+              size="sm"
+              type="submit"
+              unavailable={code.trim() === ""}
+              tooltip={code.trim() === "" ? t("assistant.signIn.finish.empty") : undefined}
+            >
               {t("assistant.signIn.finish")}
             </Button>
             <Button
@@ -197,6 +208,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           className="flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
+            if (key === "") return;
             setSaid(undefined);
             void outcome(api.setKey(key)).then((result) => setSaid(result.status));
             setKey("");
@@ -212,7 +224,12 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
               onChange={(event) => setKey(event.currentTarget.value)}
             />
           </label>
-          <Button size="sm" type="submit" disabled={key === ""}>
+          <Button
+            size="sm"
+            type="submit"
+            unavailable={key === ""}
+            tooltip={key === "" ? t("assistant.provider.saveKey.empty") : undefined}
+          >
             {t("assistant.provider.saveKey")}
           </Button>
         </form>

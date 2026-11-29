@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -139,6 +140,30 @@ describe("ElementMenu (1.35)", () => {
       ["Select ParentCtrl+↑", false],
       ["DeleteDelete", true],
     ]);
+  });
+
+  it("says why Rename and a command are off, under each and to a screen reader (#1677)", () => {
+    const { commands } = registry({ save: false, detach: false });
+    commands.update(ELEMENT_MENU_COMMANDS.remove, { disabledReason: "Nothing to delete." });
+    render(
+      <CommandRegistryProvider registry={commands}>
+        <ElementMenu
+          at={{ x: 0, y: 0 }}
+          onClose={vi.fn()}
+          onRename={undefined}
+          renameReason="Rename this element in Layers."
+        />
+      </CommandRegistryProvider>,
+    );
+    const rename = menu().getByRole("menuitem", { name: "Rename" });
+    const remove = menu().getByRole("menuitem", { name: /^Delete/ });
+
+    expect(describedText(rename)).toBe("Rename this element in Layers.");
+    expect(rename.textContent).toBe("RenameRename this element in Layers.");
+    expect(describedText(remove)).toBe("Nothing to delete.");
+    expect(remove.textContent).toContain("Nothing to delete.");
+    // One that's on says nothing more.
+    expect(describedText(menu().getByRole("menuitem", { name: /^Duplicate/ }))).toBe("");
   });
 
   it("is closed while it has no point", () => {
@@ -371,11 +396,14 @@ describe("CanvasElementMenu (1.35)", () => {
     canvas.remove();
   });
 
-  it("has no Rename for an element of the shared Header, which Layers doesn't list", () => {
+  it("has no Rename for an element of the shared Header, and says Layers renames it (#1677)", () => {
     const { engine } = setUp();
 
     act(() => engine.rightClick({ nodeId: "header", x: 0, y: 0 }));
 
-    expect(items()[0]).toEqual(["Rename", true]);
+    expect(items()[0]).toEqual(["RenameRename this element in Layers.", true]);
+    expect(describedText(menu().getByRole("menuitem", { name: "Rename" }))).toBe(
+      "Rename this element in Layers.",
+    );
   });
 });

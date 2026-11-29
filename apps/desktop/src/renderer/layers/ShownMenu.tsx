@@ -12,6 +12,7 @@ import { t } from "@webforge/i18n";
 import { EyeClosedIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { type Layer, type LayerShown, layerItem, layerShown } from "../editor/layers.js";
+import { LabelWithReason, reasonRow, tipWithReason } from "../shell/CommandLabel.js";
 
 /** Each way a layer can show (UX-23), in the menu's order: its choice, how it is then, its icon. */
 const SHOWN_CHOICES = [
@@ -37,20 +38,23 @@ const SHOWN_CHOICES = [
  */
 export function ShownMenu({
   layer,
-  disabled,
-  canHideWhileEditing,
+  disabledReason,
+  editorHiddenReason,
   onShown,
   onClosed,
 }: {
   readonly layer: Layer;
-  readonly disabled: boolean;
-  readonly canHideWhileEditing: boolean;
+  /** Why it's off, while it is: the eye's tooltip says so after how the layer shows (#1677). */
+  readonly disabledReason: string | undefined;
+  /** Why Hide While Editing is off, while it is: under it in the menu (#1677). */
+  readonly editorHiddenReason: string | undefined;
   readonly onShown: (shown: LayerShown) => void;
   /** Once the menu has closed: it's gone with its button, so the row takes the focus back. */
   readonly onClosed: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const shown = layerShown(layer);
+  const why = (choice: LayerShown) => (choice === "editorHidden" ? editorHiddenReason : undefined);
   const current = SHOWN_CHOICES.find((choice) => choice.shown === shown) ?? SHOWN_CHOICES[0];
   const label = t("layers.shownMenu", {
     item: layerItem(layer),
@@ -59,7 +63,7 @@ export function ShownMenu({
   const eye = {
     type: "button" as const,
     tabIndex: -1,
-    disabled,
+    disabled: disabledReason !== undefined,
     "aria-label": label,
     "aria-haspopup": "menu" as const,
     className: cn(
@@ -76,7 +80,7 @@ export function ShownMenu({
   // and what a click does, in place of the browser's `title` (F24, #1180).
   if (!open) {
     return (
-      <WithTooltip tooltip={label} disableable>
+      <WithTooltip tooltip={tipWithReason(label, disabledReason)} disableable>
         <button
           {...eye}
           onClick={(event) => {
@@ -119,10 +123,11 @@ export function ShownMenu({
             <DropdownMenuRadioItem
               key={choice.shown}
               value={choice.shown}
-              disabled={choice.shown === "editorHidden" && !canHideWhileEditing}
+              disabled={why(choice.shown) !== undefined}
+              {...reasonRow(why(choice.shown))}
             >
               <choice.Icon aria-hidden className="size-3.5" />
-              {t(choice.label)}
+              <LabelWithReason name={t(choice.label)} reason={why(choice.shown)} />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
