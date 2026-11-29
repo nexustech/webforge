@@ -147,8 +147,10 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
             <span id={themeId} className="text-xs text-muted-foreground">
               {t("newSite.theme")}
             </span>
-            <ScrollArea className="min-h-0 flex-1">
-              <div className="flex flex-col gap-1 p-px">
+            {/* Its scrollbar shown whenever there's more, not only on hover (#1448). */}
+            <ScrollArea type="auto" className="min-h-0 flex-1">
+              {/* Room on the right for the scrollbar, which would cover the themes' edges. */}
+              <div className="flex flex-col gap-1 p-px pr-3">
                 {THEME_PRESETS.map((preset) => (
                   <ThemeOption
                     key={preset.preset}
@@ -162,7 +164,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
             </ScrollArea>
           </fieldset>
         </div>
-        <ScrollArea className="min-h-0 flex-1 rounded-md border border-border bg-panel">
+        <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
           <div className="flex flex-col gap-4 p-3">
             <section className="flex flex-col gap-2">
               <h3 className="m-0 text-sm font-semibold">{t("newSite.blankHeading")}</h3>
@@ -197,23 +199,26 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <label htmlFor={sortId} className="text-xs text-muted-foreground">
-                  {t("newSite.sort")}
-                </label>
-                <select
-                  id={sortId}
-                  className={cn(fieldControlClass, "w-auto")}
-                  value={sort}
-                  onChange={(event) =>
-                    setSort(SORTS.find((each) => each === event.target.value) ?? "name")
-                  }
-                >
-                  {SORTS.map((each) => (
-                    <option key={each} value={each}>
-                      {t(`newSite.sort.${each}`)}
-                    </option>
-                  ))}
-                </select>
+                {/* One item, so the row never wraps between the label and its list (#1448). */}
+                <span className="flex shrink-0 items-center gap-2">
+                  <label htmlFor={sortId} className="text-xs text-muted-foreground">
+                    {t("newSite.sort")}
+                  </label>
+                  <select
+                    id={sortId}
+                    className={cn(fieldControlClass, "w-auto")}
+                    value={sort}
+                    onChange={(event) =>
+                      setSort(SORTS.find((each) => each === event.target.value) ?? "name")
+                    }
+                  >
+                    {SORTS.map((each) => (
+                      <option key={each} value={each}>
+                        {t(`newSite.sort.${each}`)}
+                      </option>
+                    ))}
+                  </select>
+                </span>
               </div>
               {shown.length === 0 ? (
                 <p className="m-0 text-sm text-muted-foreground">{t("newSite.noTemplates")}</p>
