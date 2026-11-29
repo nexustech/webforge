@@ -9,7 +9,15 @@ import {
 import { t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { darkGroundsOf } from "@webforge/themes";
-import { type RefObject, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { shallow } from "zustand/shallow";
 import type { CustomDevice } from "../../shared/ipc/prefs.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
@@ -95,6 +103,11 @@ export type EditorProps = {
    * favourites and recently used items (F-ED-26). The defaults, in Design mode, unless given.
    */
   readonly preferences?: PreferencesStore;
+  /**
+   * At the breadcrumb line's right end: the selected element's own toolbar (SP-4, UI5b), which
+   * the window gives, as it holds the toolbars.
+   */
+  readonly breadcrumbsEnd?: ReactNode;
   /** The canvas toolbar's zoom and size readout (1.15), kept in step with the engine. */
   readonly canvasView?: CanvasView;
   /** What the window's panels point at on the canvas (SP-8, SP-10), shown on the engine. */
@@ -166,6 +179,7 @@ export function Editor({
   compileCss: givenCompileCss,
   reportError: givenReportError,
   preferences: givenPreferences,
+  breadcrumbsEnd,
   canvasView,
   canvasPointer,
   siteWide,
@@ -434,7 +448,7 @@ export function Editor({
 
   return (
     <div className="editor">
-      <CanvasBreadcrumbs session={session} engine={engine} />
+      <CanvasBreadcrumbs session={session} engine={engine} end={breadcrumbsEnd} />
       <SharedRegionBanner session={session} />
       <RichTextLinkHost session={session} engine={engine} />
       <SitePictureStage app={api.app} draw={drawHomePage} />

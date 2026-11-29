@@ -62,7 +62,10 @@ export function TabsContent({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("min-h-0 flex-1 bg-panel outline-none", className)}
+      // Positioned, so a child placed absolutely (a visually hidden input) is placed in the tab, not
+      // against something outside it: in a tab that scrolls, it would make the dialog scroll too
+      // (#1437, #1443, #1535).
+      className={cn("relative min-h-0 flex-1 bg-panel outline-none", className)}
       {...props}
     />
   );

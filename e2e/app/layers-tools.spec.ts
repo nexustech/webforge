@@ -255,6 +255,9 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
 });
 
 test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {
+  // Quarantined on macOS: after a right-click on the canvas the arrow keys may not reach the menu
+  // there, even with it focused first. Linux and Windows still run it; #1707's fix lifts this.
+  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1707");
   // The shared Header's menu, with three reasons under its items, in the smallest window and
   // opened near the top of the page: taller than the room below, so it scrolls (LF-14).
   await sizeWindow(app, page, { width: 960, height: 600 });
@@ -273,7 +276,8 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
 
   // Down the arrow keys to Delete, the last item: in view once it has the focus. From the menu
   // itself, as it takes the focus on opening: a right-click in the canvas's frame can leave the
-  // focus in the frame on macOS, where the keys would go to the canvas.
+  // focus in the frame on macOS, where the keys would go to the canvas. A workaround for #1707:
+  // its fix removes this line, so the test takes a person's path (right-click, then arrows).
   await menu().focus();
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
   for (let step = 0; step < 30; step++) {

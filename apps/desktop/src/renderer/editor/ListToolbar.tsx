@@ -1,7 +1,8 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, cn } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { isNodeDoc, type NodeDoc, newId, type PageId, type SiteDoc } from "@webforge/model";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
+import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 import type { EditorSession } from "./editor-session.js";
 import { holderOf } from "./element-holder.js";
 import { fieldTarget } from "./field-target.js";
@@ -87,7 +88,7 @@ export function ListItemsToolbar({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <span aria-hidden className="mr-1 text-xs font-medium">
+      <span aria-hidden className={cn("mr-1", TOOLBAR_NAME_CLASS)}>
         {t("listToolbar.addItem")}
       </span>
       {(["before", "after", "end"] as const).map((place) => {
