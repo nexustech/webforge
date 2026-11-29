@@ -150,7 +150,9 @@
 /*
  * The toolbars, the title bar and a muted inset are lighter than the panels in Dark, so a control
  * on them takes a brighter edge (product owner, 29 Nov, #1683). The surface redefines the edge,
- * rather than each control picking one: a control gets the edge of where it sits.
+ * rather than each control picking one: a control gets the edge of where it sits. `bg-muted` is
+ * also other boxes' fill, a disabled button's among them: the rule reaches every one, which
+ * changes nothing in a box with no control in it.
  */
 :is(.bg-toolbar, .bg-titlebar, .bg-muted) {
   --control-edge: var(--control-edge-raised);
