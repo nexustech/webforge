@@ -4,49 +4,19 @@ import type { AssistantErrorCode } from "../shared/ipc/assistant.js";
 import type { CommitFailure } from "../shared/ipc/project.js";
 import type { PublishFailure } from "../shared/ipc/publish.js";
 import type { ExportFailure } from "../shared/ipc/site.js";
-import type { EditorUsage } from "../shared/usage.js";
+import type {
+  AI_OUTCOMES,
+  ASSISTANT_TOOL_STATES,
+  EditorUsage,
+  FILE_FAILURES,
+  HOST_KINDS,
+  SITE_STARTS,
+} from "../shared/usage.js";
 
 // What the main process counts in the usage summary (5.40, BD-1): each event is one of a fixed
 // list, its names from fixed lists, and its sizes numbers. Like `log.ts`, recording goes nowhere
 // until the usage feature takes it (`setUsageSink`), so the code that counts needs no wiring and
 // a test hears nothing.
-
-/** How a new site was made: empty, from a template, through the quick start, or from a brief. */
-export const SITE_STARTS = ["blank", "template", "quickStart", "brief"] as const;
-
-/** Where a site was published to: Netlify, or by file transfer with its protocol. */
-export const HOST_KINDS = ["netlify", "ftps", "ftp", "sftp"] as const;
-
-/** What an AI app's request came to (`AiResponse`'s statuses). */
-export const AI_OUTCOMES = [
-  "done",
-  "invalid",
-  "not-found",
-  "refused",
-  "busy",
-  "declined",
-  "waiting",
-] as const;
-
-/** What became of one of the Assistant's tool calls. */
-export const ASSISTANT_TOOL_STATES = [
-  "done",
-  "refused",
-  "declined",
-  "busy",
-  "invalid",
-  "failed",
-] as const;
-
-/** Why adding files to Media left one out, or failed. */
-export const FILE_FAILURES = [
-  "unsupported",
-  "too-large",
-  "not-text",
-  "no-site",
-  "read-only",
-  "unknown",
-] as const;
 
 /** How long something took, in ms, and how big the site was: its pages and pictures. */
 type Timed = { readonly ms: number; readonly pages: number; readonly pictures: number };

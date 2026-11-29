@@ -28,6 +28,7 @@ import type { AppApi } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
+import { nameWords } from "./diagnostic-names.js";
 
 /** The summary's sections, in the order the window shows them: note 22 §4's groups. */
 const SECTIONS = [
@@ -47,10 +48,19 @@ const sectionOf = (field: DiagnosticCount) => field.split(".")[0] as (typeof SEC
 /** What became of the person's last action. */
 export type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared";
 
-/** One count as the window says it: its words, and the listed name it's by, if any. */
-export function countWords(field: DiagnosticCount, name: string | undefined): string {
+/**
+ * One count as the window says it: its words, and the name it's by, if any, in the app's words
+ * (#1447), never as stored. `commandLabel` names a registered command.
+ */
+export function countWords(
+  field: DiagnosticCount,
+  name: string | undefined,
+  commandLabel?: (id: string) => string | undefined,
+): string {
   const words = t(`diagnostics.field.${field}`);
-  return name === undefined ? words : t("diagnostics.byName", { words, name });
+  return name === undefined
+    ? words
+    : t("diagnostics.byName", { words, name: nameWords(field, name, commandLabel) });
 }
 
 /** The computer, in words: "Webforge 0.3.0 (beta) on Windows 10.0.26300, x64, 16 GB…". */
@@ -84,6 +94,8 @@ export type DiagnosticsDialogProps = {
   readonly onSave: () => void;
   readonly onOpenFolder: () => void;
   readonly onClear: () => void;
+  /** A registered command's label, by its id: how a count by command is worded (#1447). */
+  readonly commandLabel?: (id: string) => string | undefined;
 };
 
 /**
@@ -110,7 +122,8 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
             aria-label={t("diagnostics.counted")}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
             tabIndex={0}
-            className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-ring"
+            // Padded, so its text keeps clear of its edge and its focus outline (#1447).
+            className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-sm p-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
           >
             {diagnostics === undefined ? (
               <p className="m-0 text-muted-foreground">{t("diagnostics.loading")}</p>
@@ -150,7 +163,10 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
                         <ul className="m-0 list-none p-0">
                           {rows.map(({ field, name, count }) => (
                             <li key={`${field}/${name ?? ""}`}>
-                              {t("diagnostics.row", { words: countWords(field, name), count })}
+                              {t("diagnostics.row", {
+                                words: countWords(field, name, props.commandLabel),
+                                count,
+                              })}
                             </li>
                           ))}
                         </ul>
@@ -273,6 +289,7 @@ export function DiagnosticsWindow({ api }: DiagnosticsWindowProps) {
       onOpenChange={setOpen}
       diagnostics={diagnostics}
       status={status}
+      commandLabel={(id) => registry.get(id)?.label}
       onSave={() => {
         void api.saveDiagnostics().then(
           (saved) => {
