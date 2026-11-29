@@ -8,7 +8,7 @@ import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerIpcHandler } from "./ipc.js";
 import { type MediaDialogs, registerMediaHandlers } from "./media-ipc.js";
-import { createMediaResponder, type MediaResponderOptions } from "./media-protocol.js";
+import { createMediaResponder } from "./media-protocol.js";
 import type { ProjectSession } from "./project-session.js";
 import type { WorkerProcess } from "./worker-process.js";
 import { createWorkerRequests } from "./worker-requests.js";
@@ -17,10 +17,8 @@ import { createWorkerRequests } from "./worker-requests.js";
 export type MediaFeatureDeps = {
   /** Starts the worker that makes thumbnails, when the first is needed. */
   readonly startWorker: () => WorkerProcess;
-  /** A Media file of the open site, by hash. */
-  readonly readMedia: MediaResponderOptions["readMedia"];
-  /** The site's openings, which imports go into (R6). */
-  readonly session: Pick<ProjectSession, "staleReason" | "forSession">;
+  /** The site's openings, which imports go into (R6), and its Media files by hash. */
+  readonly session: Pick<ProjectSession, "staleReason" | "forSession" | "readOpenMedia">;
   readonly dialogs: MediaDialogs;
   /** The editor's session's schemes, once Electron is ready. */
   readonly protocol: () => Pick<Protocol, "handle">;
@@ -45,7 +43,7 @@ export function mediaFeature(deps: MediaFeatureDeps): AppFeature {
     60_000,
   );
   const respond = createMediaResponder({
-    readMedia: deps.readMedia,
+    readMedia: (hash) => deps.session.readOpenMedia(hash),
     makeThumbnail: async (data, mimeType) => {
       const outcome = await requestThumbnail({ type: "thumbnail", mimeType, data });
       return outcome?.type === "thumbnail" ? outcome.data : undefined;

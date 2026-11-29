@@ -1,7 +1,7 @@
 import type { MediaId, MediaMeta } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_PREPARED_THUMBNAILS } from "../../shared/ipc/media.js";
-import { setSiteSession } from "../storage/site-session.js";
+import { siteSession } from "../storage/index.js";
 import {
   CANVAS_STYLED_MARK,
   prepareThumbnailsOnceDrawn,
@@ -9,8 +9,6 @@ import {
   type ThumbnailTiming,
   thumbnailOrder,
 } from "./prepare-thumbnails.js";
-
-const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 
 const image = (id: string, hash: string): MediaMeta => ({
   id: id as MediaId,
@@ -80,7 +78,6 @@ describe("thumbnailOrder (#1682)", () => {
 
 describe("prepareThumbnailsOnceDrawn (#1682)", () => {
   it("asks once the canvas has drawn the site and the window is idle, never before", async () => {
-    setSiteSession(SESSION);
     const api = { prepareThumbnails: vi.fn(async () => null) };
     const { fake, mark, idle } = timing();
 
@@ -90,7 +87,7 @@ describe("prepareThumbnailsOnceDrawn (#1682)", () => {
     expect(api.prepareThumbnails).not.toHaveBeenCalled();
     idle();
 
-    expect(api.prepareThumbnails).toHaveBeenCalledExactlyOnceWith(SESSION, [NEW, OLD]);
+    expect(api.prepareThumbnails).toHaveBeenCalledExactlyOnceWith(siteSession(), [NEW, OLD]);
   });
 
   it("asks once per window, however often the editor registers again", () => {

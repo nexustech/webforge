@@ -251,7 +251,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     // Media's images and imports (1.16).
     mediaFeature({
       startWorker: () => forkWorker("Webforge thumbnails"),
-      readMedia: (hash) => projectSession.readOpenMedia(hash),
       session: projectSession,
       dialogs: dialogs.media,
       protocol: () => session.defaultSession.protocol,

@@ -1,6 +1,6 @@
 import type { MediaId, MediaMeta } from "@webforge/model";
 import { MAX_PREPARED_THUMBNAILS, type MediaApi } from "../../shared/ipc/media.js";
-import { siteSession } from "../storage/site-session.js";
+import { siteSession } from "../storage/index.js";
 
 /** The mark the canvas makes when it first shows the site with its CSS (`applySiteStyles`). */
 export const CANVAS_STYLED_MARK = "webforge:canvas-styled";

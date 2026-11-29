@@ -28,11 +28,11 @@ function setUp() {
     startWorker: () => {
       throw new Error("No thumbnail is made here");
     },
-    readMedia,
     session: {
       staleReason: (sessionId: string) => (sessionId === SESSION ? undefined : "stale-session"),
       forSession: vi.fn(),
-    } as unknown as Pick<ProjectSession, "staleReason" | "forSession">,
+      readOpenMedia: readMedia,
+    } as unknown as Pick<ProjectSession, "staleReason" | "forSession" | "readOpenMedia">,
     dialogs: { chooseMediaFiles: async () => undefined },
     protocol: () => ({ handle: vi.fn() }),
     whenFree,
