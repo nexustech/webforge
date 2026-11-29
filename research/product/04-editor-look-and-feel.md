@@ -80,6 +80,8 @@ Values below are **our tokens**, chosen to match Bootstrap Studio's palette clos
 | `--input`                                           | `#41474c`                              | Text fields, selects                                                                                                                                 | input background           |
 | `--border`                                          | `#3b4144`                              | Field borders, dividers                                                                                                                              | option border              |
 | `--border-strong` (custom)                          | `#24282b`                              | Outer panel borders                                                                                                                                  | panel outer border         |
+| `--control-edge` (custom)                           | `#7b848a`; `#a2aab0` on bars, insets   | A control's edge, 3:1 (#1683); brighter on toolbars, title bar, muted (owner, 29 Nov)                                                                | —                          |
+| `--selected-edge` (custom)                          | `#3a90da`                              | The edge of what's chosen: 3:1, which `--primary` isn't on a dialog (#1683)                                                                          | —                          |
 | `--foreground`                                      | `#ffffff`                              | Primary text                                                                                                                                         | text colour                |
 | `--muted-foreground`                                | `#b3babd`                              | Field labels, secondary text                                                                                                                         | option label colour        |
 | `--tab-inactive` (custom)                           | `#97989a`                              | Inactive tab labels                                                                                                                                  | inactive tab colour        |
@@ -92,7 +94,7 @@ Values below are **our tokens**, chosen to match Bootstrap Studio's palette clos
 | `--warning` (custom)                                | `#fba929`                              | Open button, Should-fix issues                                                                                                                       | yellow                     |
 | `--info` (custom)                                   | `#3bc0f7`                              | Preview button, links in panels                                                                                                                      | lighter blue               |
 | `--publish` (custom)                                | `#e23c81`                              | Publish button (pink cloud)                                                                                                                          | pink accent in title bar   |
-| `--scrollbar-thumb` (custom)                        | `#677073` (hover `#767f82`), 7 px wide | Thin scrollbars                                                                                                                                      | scrollbar thumb            |
+| `--scrollbar-thumb` (custom)                        | `#808990` (hover `#8b949a`), 7 px wide | Thin scrollbars, 3:1 (#1683)                                                                                                                         | scrollbar thumb            |
 
 **Colour-coded title-bar actions** (icons tinted; labels white):
 
@@ -117,6 +119,9 @@ Values below are **our tokens**, chosen to match Bootstrap Studio's palette clos
 | `--card`              | `#ffffff` |
 | `--input`             | `#ffffff` |
 | `--border`            | `#dadada` |
+| `--control-edge`      | `#6f757b` |
+| `--selected-edge`     | `#1d6fd0` |
+| `--scrollbar-thumb`   | `#7a8086` |
 | `--foreground`        | `#26292b` |
 | `--muted-foreground`  | `#676d75` |
 | `--primary`           | `#4898f2` |

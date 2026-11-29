@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -7,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  fieldControlClass,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -87,7 +89,7 @@ export function DraftDialog(props: DraftDialogProps) {
               value={text}
               maxLength={props.maxLength}
               rows={3}
-              className="w-full resize-none rounded-sm border border-border bg-input px-2 py-1 text-sm"
+              className={cn(fieldControlClass, "h-auto resize-none py-1")}
               onChange={(event) => setEdited({ of: draft, text: event.currentTarget.value })}
             />
             {props.preview?.(text)}
