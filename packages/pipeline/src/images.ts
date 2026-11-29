@@ -26,14 +26,15 @@ const THUMBNAIL_WIDTH = 320;
  * How each kind of image is resized and encoded, written once here (#1682).
  * - `export`: the exported site's images, jSquash's best (Lanczos 3 in linear RGB, WebP's default
  *   method).
- * - `thumbnail`: the editor's previews, shown at 64–160 px, in about a third of the time. A
- *   triangle filter on the stored colours, and WebP's fastest method. The export's resize took two
- *   thirds of a thumbnail's time.
+ * - `thumbnail`: the editor's previews, shown at 64–160 px, in under half the time. A Mitchell
+ *   filter on the stored colours, and WebP's fastest method. The export's resize took two thirds of
+ *   a thumbnail's time, most of it working in linear RGB. A triangle filter was quicker still, but
+ *   drew moiré in fine detail (#1682).
  */
 const IMAGE_PRESETS = {
   export: { resize: {}, webp: { quality: WEBP_QUALITY } },
   thumbnail: {
-    resize: { method: "triangle", linearRGB: false },
+    resize: { method: "mitchell", linearRGB: false },
     webp: { quality: WEBP_QUALITY, method: 0 },
   },
 } as const satisfies Record<
