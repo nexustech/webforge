@@ -58,15 +58,20 @@ function flushFile(path: string): void {
 
 /**
  * Flushes the folder `path` is in, so a rename into it survives a crash. Not on Windows, which
- * can't open a folder to flush it and keeps a rename with the file's own flush.
+ * can't open a folder to flush it. Best effort: some folders can't be flushed (a network drive),
+ * and by then the file is whole and in place, so making it hasn't failed.
  */
 function flushFolderOf(path: string): void {
   if (process.platform === "win32") return;
-  const fd = openSync(dirname(path), "r");
   try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
+    const fd = openSync(dirname(path), "r");
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // The rename stands; only its flush to the disk is left to the system.
   }
 }
 
