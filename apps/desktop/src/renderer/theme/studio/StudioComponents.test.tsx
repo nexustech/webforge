@@ -53,8 +53,9 @@ describe("Components' previews show something to see a look against (#1450)", ()
     expect(of("SocialLinks")).toContain('href="https://example.com/instagram"');
     expect(of("PostTags")).toContain("Opening times");
     expect(of("ShareButtons")).toContain(encodeURIComponent("https://example.com/"));
-    // An embed's space, without the video or map, which would load from the web.
-    expect(of("EmbedVideo")).toContain("dashed");
+    // An embed's space, its shape on a site, without the video or map, which would load from the web.
+    expect(of("EmbedVideo")).toContain('<span class="block aspect-video">');
+    expect(of("EmbedMap")).toContain('<span class="block h-80 md:h-96">');
     expect(of("EmbedMap")).not.toContain("<iframe");
   });
 });

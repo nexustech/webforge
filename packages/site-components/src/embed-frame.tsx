@@ -6,8 +6,11 @@ import { BUTTON_CLASSES } from "./typography.js";
 /** What an embed shows: a video, or a map. */
 export type EmbedKind = "video" | "map";
 
-/** The frame's shape: a video's 16:9, a map's taller box. */
-const FRAME_CLASSES: Readonly<Record<EmbedKind, string>> = {
+/**
+ * The frame's shape: a video's 16:9, a map's taller box. A preview's space for an embed without
+ * its address takes it too (#1450).
+ */
+export const EMBED_FRAME_CLASSES: Readonly<Record<EmbedKind, string>> = {
   video: "aspect-video",
   map: "h-80 md:h-96",
 };
@@ -39,7 +42,7 @@ export function EmbedFrame({
   const provider = siteText(`siteText.embed.provider.${embed.provider}`);
   return (
     <div
-      className={`site-embed relative w-full overflow-hidden rounded-box bg-base-300 text-base-content ${FRAME_CLASSES[kind]}`}
+      className={`site-embed relative w-full overflow-hidden rounded-box bg-base-300 text-base-content ${EMBED_FRAME_CLASSES[kind]}`}
       data-wf-embed=""
       data-src={embed.src}
       data-title={title}

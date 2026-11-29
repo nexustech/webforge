@@ -12,6 +12,7 @@ import {
 import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
+  EMBED_FRAME_CLASSES,
   type RenderContext,
   renderNodesToHtml,
 } from "@webforge/site-components";
@@ -167,11 +168,15 @@ const UNLINKED_BUTTONS: Pick<RenderContext, "elementHint"> = {
 };
 
 /**
- * What a preview draws in place of what an element lacks: a button greyed for want of a link, and
- * the space an Embed video or Embed map takes, without the canvas's words (#1450). Never the video
- * or map itself, which would load from the web.
+ * What a preview draws in place of what an element lacks (#1450): a button greyed for want of a
+ * link, and the space an Embed video or Embed map takes, its shape on a site without the canvas's
+ * words. Never the video or map itself, which would load from the web.
  */
-const SAMPLE_HINTS = new Set(["buttonLink", "videoAddress", "mapAddress"]);
+const sampleHint: RenderContext["elementHint"] = (missing) => {
+  if (missing === "videoAddress") return <span className={`block ${EMBED_FRAME_CLASSES.video}`} />;
+  if (missing === "mapAddress") return <span className={`block ${EMBED_FRAME_CLASSES.map}`} />;
+  return UNLINKED_BUTTONS.elementHint?.(missing);
+};
 
 /** Sample profiles for Social links (#1450): reserved addresses, which go nowhere. */
 const SAMPLE_PROFILES: readonly SocialProfile[] = (
@@ -226,7 +231,7 @@ export function previewContext(): RenderContext {
     // Defined, so an image not chosen yet draws the space it takes, as on the canvas: a Gallery's,
     // a logo's, a team member's photo.
     emptyImage: () => null,
-    elementHint: (missing) => (SAMPLE_HINTS.has(missing) ? "" : undefined),
+    elementHint: sampleHint,
   };
 }
 
