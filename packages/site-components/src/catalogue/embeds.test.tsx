@@ -135,6 +135,20 @@ describe("the Embed video and Embed map elements (2.11, F-CM-4)", () => {
     expect(notVideo).not.toContain("data-wf-embed");
   });
 
+  it("draws its frame empty for a preview, with nothing to load (#1450)", () => {
+    const preview: RenderContext = { ...canvas, emptyEmbed: true };
+
+    const video = html(element("EmbedVideo", { margin: "large" }), preview);
+    expect(video).toMatch(
+      /<div class="site-embed-video[^"]*"><div class="site-embed [^"]*aspect-video"><\/div><\/div>/,
+    );
+    expect(video).not.toContain("Missing");
+    expect(html(element("EmbedMap", {}), preview)).toMatch(/class="site-embed [^"]*h-80 md:h-96"/);
+    // With its address, the player as anywhere else.
+    const linked = html(element("EmbedVideo", { address: "https://vimeo.com/76979871" }), preview);
+    expect(linked).toContain('data-src="https://player.vimeo.com/video/76979871?dnt=1"');
+  });
+
   it("says on the canvas to fill in Site Settings when bound to an empty address", () => {
     const bound = element("EmbedMap", { bindings: { address: "contact.address" } });
 

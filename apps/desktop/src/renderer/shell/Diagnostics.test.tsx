@@ -64,6 +64,20 @@ function setUp() {
 }
 
 describe("Help › Diagnostics… (5.41, BD-2)", () => {
+  it("says why Clear… is off while nothing is counted, and asks nothing (#1451)", async () => {
+    const { api, open, user } = setUp();
+    vi.mocked(api.getDiagnostics).mockResolvedValue(null);
+    const dialog = await open();
+    await dialog.findByText("There's nothing to show yet. Try again in a moment.");
+    const clear = dialog.getByRole("button", { name: "Clear…" });
+    expect(clear.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(clear.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Nothing to clear yet.",
+    );
+    await user.click(clear);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
   it("has wording for every count the summary holds", () => {
     for (const field of DIAGNOSTIC_COUNTS) {
       const words = t(`diagnostics.field.${field}`);

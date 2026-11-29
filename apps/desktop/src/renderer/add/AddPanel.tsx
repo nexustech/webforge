@@ -5,15 +5,13 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
   cn,
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
   fieldControlClass,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  RowActions,
   ScrollArea,
   Tabs,
   TabsContent,
@@ -27,7 +25,6 @@ import {
   BookmarkIcon,
   BoxIcon,
   ChevronRightIcon,
-  EllipsisIcon,
   Link2Icon,
   PanelTopIcon,
   SearchIcon,
@@ -213,8 +210,9 @@ const HOVER_CARD_OPEN_DELAY = 400;
 const HOVER_CARD_CLOSE_DELAY = 100;
 
 /**
- * The "…" menu of a shared section in the list (1.29), shown on hover or focus, as the Pages panel
- * shows a page's: Rename… and Delete…, each opening its dialog once the menu has closed.
+ * The "…" menu of a shared section in the list (1.29): Rename… and Delete…, each opening its dialog
+ * once the menu has closed. Its button is always shown, quietly, as a page's is (#1446); the card's
+ * own right-click keeps its favourites.
  */
 function SharedSectionMenu({
   item,
@@ -228,30 +226,20 @@ function SharedSectionMenu({
   readonly onCloseAutoFocus: (event: Event) => void;
 }) {
   return (
-    // Not modal, as the Pages panel's: a modal menu hides the window from screen readers. Placed
-    // by a wrapper, as the Pages panel's, so the tooltip's wrapper isn't in the card's flow.
-    <span className="absolute top-0.5 right-0.5 flex">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("add.sharedActions", { name: item.label })}
-            tooltip={t("add.sharedActions", { name: item.label })}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-          >
-            <EllipsisIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" onCloseAutoFocus={onCloseAutoFocus}>
+    <RowActions
+      label={t("add.sharedActions", { name: item.label })}
+      onCloseAutoFocus={onCloseAutoFocus}
+      className="absolute top-0.5 right-0.5"
+      items={() => (
+        <>
           <DropdownMenuItem onSelect={onRename}>{t("add.sharedRename")}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onDelete}>
             {t("add.sharedDelete")}
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </span>
+        </>
+      )}
+    />
   );
 }
 

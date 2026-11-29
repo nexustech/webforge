@@ -114,6 +114,8 @@ export const panels = {
   "add.sample.post2": "Meet the newest member of the team",
   "add.sample.post3": "A look behind the scenes",
   "add.sample.postSummary": "A sentence or two about what the post says.",
+  "add.sample.tag1": "News",
+  "add.sample.tag2": "Opening times",
   "add.other": "Other",
   // The Sections tab's one list, A to Z (#523).
   "add.allSections": "All sections",

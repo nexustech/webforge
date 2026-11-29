@@ -46,6 +46,13 @@ const carousel = defineComponent({
     margin: MARGIN_FIELD,
   },
   defaults: { label: t("starter.carouselLabel"), slides: [], autoplay: false, interval: "7" },
+  // Its previews show slides to see its look against (#1450): three, each saying what it's for.
+  sample: {
+    slides: Array.from({ length: 3 }, (_, at) => ({
+      type: "CarouselSlide",
+      props: { id: `sample-slide-${at + 1}`, text: t("starter.slideText"), name: "" },
+    })),
+  },
   behaviours: ["carousel"],
   render: ({ values, slots, context }) => {
     const Slides = slots.slides;

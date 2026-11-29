@@ -296,6 +296,8 @@ export const assistant = {
   "assistant.rewrite.tooLong":
     "Select less text: the assistant rewrites up to {count} characters at a time.",
   "assistant.rewrite.use": "Use This",
+  // Why Use This is off, while the text is empty (#1451).
+  "assistant.rewrite.use.empty": "Write the text first.",
   "assistant.rewrite.again": "Try Again",
   "assistant.rewrite.cancel": "Cancel",
   // Site Check's Write One… (G25b, #873): a page's description, or an image's alt text.

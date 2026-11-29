@@ -103,7 +103,11 @@ export function DraftDialog(props: DraftDialogProps) {
           ) : null}
           <DialogCancel onClick={props.onCancel}>{t("assistant.rewrite.cancel")}</DialogCancel>
           {draft === undefined ? null : (
-            <Button disabled={text.trim() === ""} onClick={() => props.onUse(text.trim())}>
+            <Button
+              unavailable={text.trim() === ""}
+              tooltip={text.trim() === "" ? t("assistant.rewrite.use.empty") : undefined}
+              onClick={() => props.onUse(text.trim())}
+            >
               {t("assistant.rewrite.use")}
             </Button>
           )}

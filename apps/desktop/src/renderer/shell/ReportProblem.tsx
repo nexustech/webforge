@@ -67,6 +67,9 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
   const id = useId();
   const { info, text, screenshot, status } = props;
   const empty = text.trim() === "";
+  // Why its buttons are off, said to the keyboard too (#1451). Copy is also off for the moment the
+  // version and system load: no reason then, as "write first" would be wrong once it's written.
+  const why = empty ? t("help.report.writeFirst") : undefined;
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="flex max-h-[min(44rem,var(--dialog-fit-height))] flex-col sm:max-w-xl">
@@ -137,20 +140,30 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
           {status === null ? "" : t(`help.report.status.${status}`)}
         </p>
         <DialogFooter className="flex-wrap gap-2">
-          <Button variant="ghost" disabled={empty} onClick={props.onClear}>
+          <Button variant="ghost" unavailable={empty} tooltip={why} onClick={props.onClear}>
             {t("help.report.clear")}
           </Button>
-          <Button variant="outline" disabled={empty || info === null} onClick={props.onCopy}>
+          <Button
+            variant="outline"
+            unavailable={empty || info === null}
+            tooltip={why}
+            onClick={props.onCopy}
+          >
             {t("help.report.copy")}
           </Button>
           {info?.mail === true ? (
-            <Button variant="outline" disabled={empty} onClick={() => props.onOpen("mail")}>
+            <Button
+              variant="outline"
+              unavailable={empty}
+              tooltip={why}
+              onClick={() => props.onOpen("mail")}
+            >
               {t("help.report.mail")}
             </Button>
           ) : null}
           {/* Your message is kept for next time (#1439). */}
           <DialogCloseButton />
-          <Button disabled={empty} onClick={() => props.onOpen("issue")}>
+          <Button unavailable={empty} tooltip={why} onClick={() => props.onOpen("issue")}>
             {t("help.report.issue")}
           </Button>
         </DialogFooter>

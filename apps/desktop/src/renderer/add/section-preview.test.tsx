@@ -11,6 +11,7 @@ import {
   createItemPreviews,
   createSectionPreviews,
   previewContext,
+  sampleNode,
   showsAnything,
 } from "./section-preview.js";
 
@@ -137,12 +138,8 @@ describe("createSectionPreviews (UX-10)", () => {
 describe("the Add panel's previews as the section looks once filled in (#1175)", () => {
   /** A section as its preview draws it: its defaults and sample, with sample site details. */
   const sampled = (type: string) => {
-    const definition = siteLibrary.components[type];
-    if (definition === undefined) throw new Error(`no ${type}`);
-    const node: NodeDoc = {
-      type,
-      props: { ...definition.defaults, ...(definition.sample ?? {}), id: "preview" },
-    };
+    const node = sampleNode(siteLibrary, type);
+    if (node === undefined) throw new Error(`no ${type}`);
     const page = document.createElement("div");
     page.innerHTML = renderNodesToHtml([node], siteLibrary, previewContext());
     return page;
@@ -151,11 +148,18 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     .filter(([, definition]) => definition.place === "section")
     .map(([type]) => type);
 
-  it("draws every section but an empty Section with something to see", () => {
+  it("draws every section with something to see, a Section with its sample heading and text", () => {
     for (const type of sections) {
-      const html = sampled(type).innerHTML;
-      expect([type, showsAnything(html)]).toEqual([type, type !== "Section"]);
+      expect([type, showsAnything(sampled(type).innerHTML)]).toEqual([type, true]);
     }
+    // A Section's sample (#1450): an instruction, so no one keeps it as their own words (T10).
+    const section = sampled("Section");
+    expect(section.querySelector(".site-heading")?.textContent).toBe("A heading for this section");
+    expect(section.querySelector(".site-text")?.textContent).toBe(
+      "Write something for this section.",
+    );
+    // A sample never goes on the page: the Section added is empty.
+    expect(siteLibrary.components.Section?.defaults.content).toEqual([]);
   });
 
   it("draws each section's items, and what the site gives it as samples, never the site's own", () => {
@@ -177,15 +181,31 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
   });
 
   it("has no card for a section that shows nothing, so no empty card opens", async () => {
-    const { previews, compileCss } = setUp();
+    const { compileCss } = setUp();
+    const empty = "shared-empty" as SharedSectionId;
+    const previews = createSectionPreviews({
+      library: siteLibrary,
+      theme: () => theme,
+      // A shared section kept with nothing in it yet, drawn as the site holds it.
+      sharedSection: (id) =>
+        id === empty ? { type: "Section", props: { id: "e", content: [] } } : undefined,
+      compileCss,
+    });
 
-    expect(previews({ type: "Section", label: "Section", category: "Layout" })).toBeNull();
+    expect(
+      previews({ type: empty, label: "Empty", category: "Shared", sharedSectionId: empty }),
+    ).toBeNull();
     expect(compileCss).not.toHaveBeenCalled();
     // A Gallery's is drawn with its sample images.
     const root = await shown(
       previews({ type: "Gallery", label: "Gallery", category: "Galleries" }),
     );
     expect(root?.querySelectorAll(".site-gallery-image")).toHaveLength(6);
+  });
+
+  it("gives the same sample node each time, so its drawing is kept, and none for a type it hasn't", () => {
+    expect(sampleNode(siteLibrary, "Gallery")).toBe(sampleNode(siteLibrary, "Gallery"));
+    expect(sampleNode(siteLibrary, "NoSuchKind")).toBeUndefined();
   });
 
   it("draws a section a third of its size, and at least 120 px tall", async () => {
@@ -234,6 +254,27 @@ describe("createItemPreviews (3.13a)", () => {
     await wait(SITE_CSS_DEBOUNCE_MS + 20);
     expect(frame()?.getAttribute("srcdoc")).toContain("Call us");
     expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws the person's own item in the editor's context, and sample details only when given them (#1450)", async () => {
+    const { compileCss } = setUp();
+    const links: NodeDoc = { type: "SocialLinks", props: { id: "l" } };
+    /** The page `previews` draws the Social links in. */
+    const drawn = async (previews: ReturnType<typeof createItemPreviews>) => {
+      const { container } = render(previews(links, "desktop"));
+      await wait(0);
+      const page = container.querySelector("iframe")?.getAttribute("srcdoc") ?? "";
+      cleanup();
+      return page;
+    };
+    const source = { library: siteLibrary, theme: () => theme, compileCss };
+
+    // Style This: the site's own profiles, never sample ones.
+    expect(await drawn(createItemPreviews(source))).not.toContain("example.com");
+    // Theme Studio: sample profiles, to see the look against.
+    expect(await drawn(createItemPreviews(source, previewContext()))).toContain(
+      'href="https://example.com/facebook"',
+    );
   });
 
   it("shows a colour being dragged in a frame once it has loaded, and none in one still loading (#1318)", async () => {

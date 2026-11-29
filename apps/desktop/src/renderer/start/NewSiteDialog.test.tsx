@@ -85,7 +85,12 @@ describe("NewSiteDialog (2.14a, LF-11)", () => {
     const { onCreate } = await render();
     await typeName("   ");
 
-    expect(button(t("newSite.create"))?.disabled).toBe(true);
+    // Off, saying why to the keyboard too (#1451); Enter's submit is checked as well.
+    const create = button(t("newSite.create"));
+    expect(create?.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      document.getElementById(create?.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe(t("newSite.create.noName"));
     await act(async () => {
       document.querySelector("form")?.requestSubmit();
     });

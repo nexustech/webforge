@@ -16,4 +16,7 @@ export const basic = {
   "field.gap.small": "Small",
   "field.gap.medium": "Medium",
   "field.gap.large": "Large",
+  // A Section's sample, which its previews draw (#1450), phrased as an instruction (T10).
+  "starter.sectionHeading": "A heading for this section",
+  "starter.sectionText": "Write something for this section.",
 } as const;

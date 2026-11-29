@@ -118,6 +118,15 @@ A panel is a tab in one of the window's slots: `left.top`, `left.bottom`, `left.
 - **An editor panel** joins the list of panels `Editor.test.tsx` expects, so a panel an area adds by mistake fails it.
 - **A new dialog, panel, menu or title bar control joins `CASES` in `e2e/app/dialog-fit.spec.ts`,** with how to open it and the changes of state that can move it (a section switched, an error shown, a choice changed). The spec checks it fits the window, below the title bar, at 960 × 600 and 1366 × 768, in Dark and Light and at 125% text, never scrolling sideways or scrolling itself as well as a list inside it, its top still as its content changes (#1433), and with Shift+Tab from its first control and Tab from its last leaving that control, never trapping the keyboard (rule 7, #1650), and with Tab going round it at a person's pace, its tooltips opening, never landing on the dialog itself (rule 8, #1672). Don't take a node out of a dialog as the focus leaves a control (a description, a placeholder): hide it instead, as `WithTooltip` and the styling previews do. Tabs or a choice of options first in a dialog come from `TabsList` and `ToggleGroup`, which already let Shift+Tab out. A title bar control that shows only in some states is made to show before the spec's title bar step.
 
+### A row's actions
+
+A list whose rows have a "…" menu (Pages, the Menu panel, Version History) draws it with `RowActions` from `@webforge/editor-ui` (#1446):
+
+- **Its button is always shown,** muted at rest and full strength while its row is hovered or focused (`QUIET_CONTROL_CLASSES`). Never hide a control until its row is hovered: people who don't point at the row never learn it's there. Any other quiet control on a row takes the same classes.
+- **A right-click on the row, or Shift+F10 on it, opens the same items** at the pointer or below the row. The list calls `useRowMenus()` once and gives each row `of(key).onContextMenu` and its `RowActions` `of(key)`; the row needs the `group` class.
+- **The items are one render function,** drawn by both menus. Items that open a dialog use `useMenuDialog`, passed as `onCloseAutoFocus`.
+- A menu opened at a point elsewhere (the canvas's element menu) uses `menuPointOf` and `MenuPointTrigger` from the same file.
+
 ### A dialog's buttons
 
 Every dialog ends with the same footer (#1444), so the eye learns it once:

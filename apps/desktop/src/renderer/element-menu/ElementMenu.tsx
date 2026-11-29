@@ -4,16 +4,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuTrigger,
+  type MenuPoint,
+  MenuPointTrigger,
   useMenuDialog,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type Command, formatShortcut } from "../shell/commands.js";
-
-/** Where a menu opens, in the editor window's coordinates. */
-export type MenuPoint = { readonly x: number; readonly y: number };
 
 /**
  * The commands the element menu runs, in its order (1.35). They are the Edit menu's own, so an item
@@ -116,14 +114,7 @@ export function ElementMenu({ at, onClose, onRename, onCloseFocus }: ElementMenu
         if (!open) onClose();
       }}
     >
-      <DropdownMenuTrigger asChild>
-        {/* The point the menu opens from: the pointer, or the row it was opened for. */}
-        <span
-          aria-hidden
-          className="pointer-events-none fixed size-0"
-          style={{ left: at?.x ?? 0, top: at?.y ?? 0 }}
-        />
-      </DropdownMenuTrigger>
+      <MenuPointTrigger at={at} />
       {/* Named by its own label: the point it opens from has no name to lend it. */}
       <DropdownMenuContent
         align="start"

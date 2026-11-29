@@ -110,6 +110,8 @@ export function useTooltipRoot(whenCut: boolean) {
  *   the control gets the description itself while it's open, as a control under the trigger would,
  *   and for as long as it's disabled, when the keyboard can't reach it to open the tooltip.
  * - `whenCut`: only while its text is cut short, to show the whole of it.
+ * - `tooltip` undefined, null, false or "": none for now, with its wrapper kept, so one that comes and goes
+ *   (an unavailable button's reason, #1451) doesn't remount its control.
  *
  * Not for an element that sets `data-state` itself (a toggle or a tab): the tooltip's would
  * replace it. `ToggleGroupItem` takes a `tooltip` of its own.
@@ -120,7 +122,7 @@ export function WithTooltip({
   whenCut = false,
   children,
 }: {
-  readonly tooltip: ReactNode;
+  readonly tooltip: ReactNode | undefined;
   readonly disableable?: boolean;
   readonly whenCut?: boolean;
   readonly children: ReactElement<{
@@ -130,7 +132,15 @@ export function WithTooltip({
     readonly "aria-hidden"?: boolean | "true" | "false" | undefined;
   }>;
 }) {
-  const { trigger, root, open } = useTooltipRoot(whenCut);
+  const tooltipRoot = useTooltipRoot(whenCut);
+  const { trigger } = tooltipRoot;
+  const none =
+    tooltip === undefined || tooltip === null || typeof tooltip === "boolean" || tooltip === "";
+  // None for now: never opened, and describing nothing.
+  const root: ComponentProps<typeof Tooltip> = none
+    ? { open: false, onOpenChange: () => undefined }
+    : tooltipRoot.root;
+  const open = !none && tooltipRoot.open;
   const description = useId();
   if (!disableable) {
     return (
@@ -149,8 +159,9 @@ export function WithTooltip({
   const hidden = children.props["aria-hidden"];
   const off = children.props["aria-disabled"];
   const read = hidden !== true && hidden !== "true";
+  const describes = read && !none;
   const described =
-    read && (open || children.props.disabled === true || off === true || off === "true");
+    describes && (open || children.props.disabled === true || off === true || off === "true");
   const describedBy = [children.props["aria-describedby"], described ? description : undefined]
     .filter((each) => each !== undefined)
     .join(" ");
