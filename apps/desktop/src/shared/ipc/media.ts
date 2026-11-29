@@ -1,6 +1,9 @@
-import { mediaMetaSchema } from "@webforge/model";
+import { mediaMetaSchema, sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
 import { sessionIdSchema } from "./project.js";
+
+/** The most thumbnails one `media:prepare-thumbnails` asks for: as many as main keeps (#1682). */
+export const MAX_PREPARED_THUMBNAILS = 300;
 
 /** The largest file Media takes (F-ED-5). */
 export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
@@ -108,6 +111,15 @@ export const mediaChannels = {
     request: z.tuple([sessionIdSchema]),
     response: importResultSchema,
   },
+  /**
+   * Makes the thumbnails of the open site's images, by hash and newest first, in the background
+   * (#1682), for the editor to find made. Answers at once; nothing is made for another opening.
+   */
+  prepareThumbnails: {
+    channel: "media:prepare-thumbnails",
+    request: z.tuple([sessionIdSchema, z.array(sha256HexSchema).max(MAX_PREPARED_THUMBNAILS)]),
+    response: z.null(),
+  },
 } as const;
 
 /** `window.webforge.media`. */
@@ -125,4 +137,9 @@ export interface MediaApi {
   ): Promise<{ readonly result: MediaImportResult; readonly withoutPath: readonly number[] }>;
   /** Lets the user pick files to import into the open site, if it is still the opening `sessionId` names. */
   choose(sessionId: string): Promise<MediaImportResult>;
+  /**
+   * Has the thumbnails of the open site's images made in the background, newest first (#1682),
+   * if it is still the opening `sessionId` names.
+   */
+  prepareThumbnails(sessionId: string, hashes: readonly string[]): Promise<null>;
 }

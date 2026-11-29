@@ -161,21 +161,6 @@ type KnownFault = {
 };
 
 const KNOWN_FAULTS: readonly KnownFault[] = [
-  // Colours: the dialog scrolls as well as its colours, which scroll sideways at 960 × 600.
-  {
-    case: "Theme Studio",
-    rule: 3,
-    issue: 1535,
-    rounds: ["960 × 600, Dark"],
-    change: "the Colours tab",
-  },
-  {
-    case: "Theme Studio",
-    rule: 4,
-    issue: 1535,
-    rounds: ["960 × 600, Dark", "1366 × 768, Dark", "1366 × 768 at 125%, Dark"],
-    change: "the Colours tab",
-  },
   // Taller than the room below the title bar, so it opens over it.
   {
     case: "the View menu",
@@ -981,16 +966,17 @@ const covers = (entry: KnownFault, fault: FitFault) =>
   entry.rule === fault.rule && (entry.change === undefined || entry.change === fault.change);
 
 /**
- * `faults` against the faults known for `name` in `round`: the rules broken that no known fault
- * accounts for, the known faults that no longer show, and a message naming the case, the round
- * and every number measured.
+ * `faults` against the faults known for `name` in `round` (from `knownFaults`, by default
+ * {@link KNOWN_FAULTS}): the rules broken that no known fault accounts for, the known faults that
+ * no longer show, and a message naming the case, the round and every number measured.
  */
 function faultReport(
   name: string,
   round: Round,
   faults: readonly FitFault[],
+  knownFaults: readonly KnownFault[] = KNOWN_FAULTS,
 ): { unexpected: FitRule[]; fixed: KnownFault[]; message: string } {
-  const known = KNOWN_FAULTS.filter(
+  const known = knownFaults.filter(
     (fault) =>
       fault.case === name &&
       round.rules.includes(fault.rule) &&
@@ -1312,7 +1298,12 @@ for (const round of ROUNDS) {
 test("a known fault holds only after its change, and says when it's fixed (#1433)", () => {
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
-  // Theme Studio's known faults (#1535): rule 3 and rule 4 after the Colours tab, in this round.
+  // Theme Studio's known faults as they were until #1535 was fixed: rule 3 and rule 4 after the
+  // Colours tab, in this round.
+  const studio: readonly KnownFault[] = [
+    { case: "Theme Studio", rule: 3, issue: 1535, change: "the Colours tab" },
+    { case: "Theme Studio", rule: 4, issue: 1535, change: "the Colours tab" },
+  ];
   const scrolls = (rule: 3 | 4, change: string): FitFault => ({
     rule,
     says: `${change}: it scrolls as well as its contents`,
@@ -1320,14 +1311,19 @@ test("a known fault holds only after its change, and says when it's fixed (#1433
   });
   const colours = [scrolls(3, "the Colours tab"), scrolls(4, "the Colours tab")];
   // Still there, after its change: nothing to report.
-  const still = faultReport("Theme Studio", round, colours);
+  const still = faultReport("Theme Studio", round, colours, studio);
   expect(still.unexpected, still.message).toEqual([]);
   expect(still.fixed).toEqual([]);
   // The same rule broken after another change in the same dialog: a new fault.
-  const other = faultReport("Theme Studio", round, [...colours, scrolls(3, "the Fonts tab")]);
+  const other = faultReport(
+    "Theme Studio",
+    round,
+    [...colours, scrolls(3, "the Fonts tab")],
+    studio,
+  );
   expect(other.unexpected, other.message).toEqual([3]);
   // Gone: fixed, and the message says to remove the entry.
-  const fixed = faultReport("Theme Studio", round, [scrolls(4, "the Colours tab")]);
+  const fixed = faultReport("Theme Studio", round, [scrolls(4, "the Colours tab")], studio);
   expect(fixed.unexpected).toEqual([]);
   expect(fixed.fixed.map((entry) => entry.issue)).toEqual([1535]);
   expect(fixed.message).toBe(

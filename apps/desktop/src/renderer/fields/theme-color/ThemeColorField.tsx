@@ -77,7 +77,7 @@ export function ThemeColorField({
             <input
               id={hexId}
               aria-labelledby={`${labelId} ${hexLabelId}`}
-              className={cn(fieldControlClass, "h-7 w-auto min-w-0 flex-1 font-mono text-xs")}
+              className={cn(fieldControlClass, "h-7 w-0 min-w-0 flex-1 font-mono text-xs")}
               value={text}
               spellCheck={false}
               disabled={disabled}
