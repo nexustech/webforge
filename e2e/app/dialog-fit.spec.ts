@@ -7,6 +7,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createSite, type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
+import { timeForRun } from "./budget.js";
 import {
   type Fit,
   type FitFault,
@@ -921,8 +922,9 @@ async function start(round: Round): Promise<Context> {
   const app = await launchDesktopApp({ userDataDir: userData, args: [seedSite(siteFolder)] });
   try {
     const page = await app.firstWindow();
-    // A case that can't find what it clicks gives up in 10 s, not at the test's timeout.
-    page.setDefaultTimeout(10_000);
+    // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
+    // in three times that, on a machine that may be busy (#1690).
+    page.setDefaultTimeout(timeForRun(10_000));
     await waitForCanvas(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
     await sizeWindow(app, page, round);
@@ -1197,10 +1199,11 @@ const GIVE_UP_AFTER = 5;
 
 for (const round of ROUNDS) {
   test(`every dialog and panel fits the window, ${round.name} (#1433)`, async () => {
-    // About forty cases, each opened, measured and closed: under a minute a round in CI, the whole
-    // file 3 to 4 minutes in one shard. A round whose cases can't be checked stops after
-    // GIVE_UP_AFTER of them, each given up in 10 s, well within this.
-    test.setTimeout(4 * 60_000);
+    // About forty cases, each opened, measured and closed: under a minute and a half a round in CI,
+    // the whole file 3 to 4 minutes in one shard. A round whose cases can't be checked stops after
+    // GIVE_UP_AFTER of them, each given up in 10 s, well within this. Locally, three times as long:
+    // a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
+    test.setTimeout(timeForRun(4 * 60_000));
     let context: Context | undefined = await start(round);
     const unchecked: string[] = [];
     let failed = 0;
