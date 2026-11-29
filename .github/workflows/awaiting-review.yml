@@ -65,7 +65,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install the tools' dependencies
-        run: pnpm install --frozen-lockfile --filter @webforge/tools
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --ignore-scripts
 
       - name: Label and comment
         env:
