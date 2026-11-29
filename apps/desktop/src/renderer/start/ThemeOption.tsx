@@ -1,13 +1,13 @@
-import { cn } from "@webforge/editor-ui";
+import { cn, ScrollArea } from "@webforge/editor-ui";
 import type { ThemeTokens } from "@webforge/model";
-import { oklchCss } from "@webforge/themes";
+import { oklchCss, THEME_PRESETS } from "@webforge/themes";
 import { presetLabel } from "./template-labels.js";
 
 /** The colours a theme's swatch row shows: its page, then its brand colours. */
 const SWATCHES = ["base-100", "primary", "secondary", "accent"] as const;
 
 /** A theme preset to choose: its name and a row of its main colours. */
-export function ThemeOption({
+function ThemeOption({
   preset,
   name,
   checked,
@@ -46,5 +46,37 @@ export function ThemeOption({
       </span>
       <span className="truncate">{presetLabel(preset.preset)}</span>
     </label>
+  );
+}
+
+/**
+ * The theme presets to choose from, as New Site and Start a Site's step 2 list them, in a list
+ * that scrolls: its scrollbar shown whenever there's more, not only on hover, with room beside it
+ * so it doesn't cover the themes' edges (#1448).
+ */
+export function ThemeList({
+  name,
+  value,
+  onChoose,
+}: {
+  /** The radio group's name. */
+  readonly name: string;
+  readonly value: string;
+  readonly onChoose: (preset: ThemeTokens["preset"]) => void;
+}) {
+  return (
+    <ScrollArea type="auto" className="min-h-0 flex-1">
+      <div className="flex flex-col gap-1 p-px pr-3">
+        {THEME_PRESETS.map((preset) => (
+          <ThemeOption
+            key={preset.preset}
+            preset={preset}
+            name={name}
+            checked={value === preset.preset}
+            onChoose={() => onChoose(preset.preset)}
+          />
+        ))}
+      </div>
+    </ScrollArea>
   );
 }

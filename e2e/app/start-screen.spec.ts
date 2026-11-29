@@ -5,6 +5,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { expectWorkWithin, measureWork, OPEN_WAIT, openBudget } from "./budget.js";
 import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
+import { sizeWindow } from "./fits.js";
 import {
   APP_START_TIMEOUT_MS,
   launchDesktopApp,
@@ -462,3 +463,57 @@ test("says when a site can't be opened, and removes sites from the list", async 
   // the store gate (ADR 0013) looked the same (ADR 0014).
   await closeWindow();
 });
+
+for (const size of [
+  { width: 960, height: 600 },
+  { width: 1366, height: 768 },
+]) {
+  test(`New Site at ${size.width} × ${size.height}: Sort beside its list, no name cut, its scrollbar shown (#1448)`, async () => {
+    const page = await startWithoutSite();
+    await sizeWindow(running(), page, size);
+    await chooseFromMenu(running(), page, "File", "New Site…");
+    const newSite = page.getByRole("dialog", { name: "New Site" });
+    await expect(newSite.getByRole("combobox", { name: "Sort" })).toBeVisible();
+
+    // Sort and its list on one row: their middles level, whichever row they wrap to.
+    const middle = async (box: Promise<{ y: number; height: number } | null>) => {
+      const found = await box;
+      if (found === null) throw new Error("Not drawn");
+      return found.y + found.height / 2;
+    };
+    const label = await middle(newSite.getByText("Sort", { exact: true }).boundingBox());
+    const list = await middle(newSite.getByRole("combobox", { name: "Sort" }).boundingBox());
+    expect(Math.abs(label - list)).toBeLessThan(4);
+
+    // No template's name cut: each title, clamped to two lines, holds all of its text.
+    const cut = await newSite
+      .locator("[data-card-title]")
+      .evaluateAll((titles) =>
+        titles
+          .filter(
+            (title) =>
+              title.scrollHeight > title.clientHeight + 1 ||
+              title.scrollWidth > title.clientWidth + 1,
+          )
+          .map((title) => title.textContent),
+      );
+    expect(await newSite.locator("[data-card-title]").count()).toBeGreaterThan(1);
+    expect(cut).toEqual([]);
+
+    // The theme list longer than its box shows its scrollbar with no pointer over it: the pointer
+    // is moved off the dialog first, so a hover left over can't show it.
+    await page.mouse.move(2, 2);
+    const themes = newSite.getByRole("group", { name: "Theme" });
+    const longer = await themes
+      .locator('[data-slot="scroll-area-viewport"]')
+      .evaluate((viewport) => viewport.scrollHeight > viewport.clientHeight + 1);
+    // At 960 × 600 it is longer than its box: the case this checks.
+    if (size.width === 960) expect(longer).toBe(true);
+    if (longer) {
+      await expect(themes.locator('[data-slot="scroll-area-scrollbar"]')).toHaveAttribute(
+        "data-state",
+        "visible",
+      );
+    }
+  });
+}
