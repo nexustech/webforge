@@ -45,14 +45,19 @@ async function expectFitsTheLine() {
   expect(toolbar.y).toBeGreaterThanOrEqual(line.y - 1);
   expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(line.y + line.height + 1);
   expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(line.x + line.width + 1);
-  // Nothing cut off inside it, nor wrapped onto a second row.
-  const overflow = await elementToolbar().evaluate((root) =>
-    [root, ...root.querySelectorAll<HTMLElement>("*")].some(
-      (each) =>
-        getComputedStyle(each).overflowX === "hidden" && each.scrollWidth > each.clientWidth + 1,
-    ),
+  // Nothing cut off inside it, nor wrapped onto a second row. A name for a screen reader only
+  // is a pixel wide, cut off on purpose.
+  const cut = await elementToolbar().evaluate((root) =>
+    [root, ...root.querySelectorAll<HTMLElement>("*")]
+      .filter(
+        (each) =>
+          each.clientWidth > 1 &&
+          getComputedStyle(each).overflowX === "hidden" &&
+          each.scrollWidth > each.clientWidth + 1,
+      )
+      .map((each) => `${each.tagName} ${each.textContent?.slice(0, 40)}`),
   );
-  expect(overflow, "something in the toolbar is cut off").toBe(false);
+  expect(cut, "cut off in the toolbar").toEqual([]);
 }
 
 test("has no band between the canvas toolbar and the crumbs, and the canvas keeps still (#1458)", async () => {
@@ -77,14 +82,19 @@ test("fits each element's toolbar on the line in the smallest window (#1458, #15
     await add(element);
     await expectFitsTheLine();
   }
-  // The Header's, in the Mobile view, and the Footer's: selected in Layers.
+  // The Header's, in the Mobile view, and the Footer's: selected on the canvas, where Puck's
+  // overlay takes the click.
   await canvasToolbar().getByRole("radio", { name: "Mobile" }).click();
-  await left().getByRole("tab", { name: "Layers", exact: true }).click();
-  for (const region of ["Header", "Footer"]) {
-    await left()
-      .getByRole("treeitem", { name: new RegExp(`^${region}`) })
+  const canvas = page.frameLocator(".editor__canvas iframe");
+  for (const [region, selector] of [
+    ["Header", ".site-header"],
+    ["Footer", ".site-footer"],
+  ] as const) {
+    await canvas
+      .locator(selector)
       .first()
-      .click();
+      .click({ force: true, position: { x: 20, y: 10 } });
+    await expect(crumbs().getByRole("button", { name: region })).toBeVisible();
     await expect(elementToolbar()).toBeVisible();
     await expectFitsTheLine();
   }
