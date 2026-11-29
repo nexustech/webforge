@@ -132,9 +132,11 @@ export function registerElementCommands(
       enabled: canHide(session.ui.getState().nodeId),
       label: toggleLabel(),
     });
+    // The layer is found once; why there's none only when there isn't (#1677).
+    const layer = selectedLayer();
     registry.update("edit.rename", {
-      enabled: selectedLayer() !== undefined,
-      disabledReason: renameRefusal(session),
+      enabled: layer !== undefined,
+      disabledReason: layer === undefined ? renameRefusal(session) : undefined,
     });
     registry.update("edit.selectSimilar", { enabled: similar() !== undefined });
   };
