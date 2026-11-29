@@ -194,3 +194,6 @@ These were found by reviews too, and a check now catches each. They are listed s
 | One renderer area importing another's files, and import cycles   | dependency-cruiser's area rules and `tools/src/check-area-cycles.ts` |
 | A panel without a story                                          | `tools/src/panel-stories.test.ts`                                    |
 | `t()` called with the wrong parameters                           | The type checker (typed parameters in `@webforge/i18n`)              |
+| A scroll area in a dialog that isn't positioned (#1535)          | `dialog-fit.spec.ts`'s rules 3 and 4; `TabsContent`                  |
+
+A scroll area that isn't positioned lets a child placed absolutely, such as a visually hidden input, sit against something outside it, so the dialog scrolls as well as the list. It was found three times: #1437 in Settings, #1443 in Page Settings and #1535 in Theme Studio. editor-ui's `TabsContent` is now positioned (`relative`), so a tab that scrolls holds its children, and `dialog-fit.spec.ts` fails any dialog that scrolls itself (rule 4) or sideways (rule 3).
