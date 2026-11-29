@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Editing on the page
@@ -116,10 +116,10 @@ When an AI writes a detail you didn't give it, such as a price, an opening time 
 
 ## Toolbars for some elements
 
-A row under the canvas toolbar offers extra buttons for the selected item:
+Some items have extra buttons of their own, at the right end of the line above the page that shows where the selected item sits:
 
 - **Heading:** its level, _Title_, _Heading_ or _Subheading_.
 - **List:** **Add item** before or after the selected item, or at the end.
-- **Columns:** **Add column**, **Remove last column**, the **Column widths** on the device you're viewing, and **Show column outlines**.
+- **Columns:** **Add column**, **Remove last column**, the **Column widths** on the device you're viewing, and **Show column outlines**. In a narrow window it hides its labels (point at a button to see its name), then moves **Show column outlines** into **…**.
 - **Header:** in the Mobile view, **Show mobile menu**, to see and edit the menu as it opens on a phone.
 - **Footer** and its columns: **Start from** _Simple_, _Columns_ or _Full_, **Add column** and **Remove last column**. See [Header and Footer](header-and-footer.md#header-and-footer).

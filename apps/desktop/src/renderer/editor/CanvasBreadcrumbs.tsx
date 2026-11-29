@@ -16,6 +16,10 @@ import { type Crumb, selectionPath } from "./breadcrumbs.js";
 import type { EditorSession } from "./editor-session.js";
 import { useDocument, useUi } from "./use-document.js";
 
+/** The breadcrumb line's own box: always there, one line tall (UI5b). Its stories draw it too. */
+export const BREADCRUMB_LINE_CLASS =
+  "flex h-8 shrink-0 items-center gap-2 border-border border-b px-2";
+
 /** Props of {@link CanvasBreadcrumbs}. */
 export type CanvasBreadcrumbsProps = {
   readonly session: EditorSession;
@@ -47,7 +51,7 @@ export function CanvasBreadcrumbs({ session, engine, end }: CanvasBreadcrumbsPro
   useEffect(() => () => engine?.outline(null), [engine, pageId, nodeId]);
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 border-border border-b px-2">
+    <div className={BREADCRUMB_LINE_CLASS}>
       {/* The steps keep room for the page, "…" and the element as the toolbar fits itself. */}
       <nav aria-label={t("canvas.breadcrumbs")} className="flex min-w-28 flex-1 items-center">
         <Trail
