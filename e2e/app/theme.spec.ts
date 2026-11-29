@@ -141,9 +141,12 @@ test("Theme Studio opens from the View menu, switches theme from a card, and und
 
   await studio.getByRole("button", { name: /Atelier/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Switch Theme" }).click();
+  // In use once Version History has saved its version (4.6), which a slow runner takes over 5 s
+  // to do (#1694).
   await expect(studio.getByRole("button", { name: /Atelier/ })).toHaveAttribute(
     "aria-pressed",
     "true",
+    SAVED,
   );
   await expect.poll(async () => (await themeOf(page)).preset, SAVED).toBe("atelier");
   // Switched once Version History's version is saved (4.6), while the question may still fade out.

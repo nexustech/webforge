@@ -62,6 +62,14 @@ const section = defineSection({
   // Wide, as Features and the other grids, so a new Section lines up with them (3.21, PF-4).
   // Sections saved before then are Medium (format 10).
   defaults: { gap: "medium", contentWidth: "wide", content: [] },
+  // Its previews show a heading and a line of text in it, to see its background, border and
+  // corners against (#1450).
+  sample: {
+    content: [
+      { type: "Heading", props: { id: "sample-heading", text: t("starter.sectionHeading") } },
+      { type: "Text", props: { id: "sample-text", text: `<p>${t("starter.sectionText")}</p>` } },
+    ],
+  },
   // A band across the page, its background too, with its column inside it (#643). At Medium on
   // the page's colours the column holds the padding, so it is 896 px padding included, as every
   // Section's was before 3.21: one made then doesn't move.

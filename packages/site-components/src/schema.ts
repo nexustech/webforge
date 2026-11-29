@@ -520,6 +520,11 @@ export type RenderContext = SiteBindings & {
   /** What an Image without its image shows instead (2.9): a hint on the canvas; nothing in the export. */
   readonly emptyImage?: () => ReactNode;
   /**
+   * Whether an Embed video or Embed map without its address draws its frame, empty: a preview's,
+   * to see its look against (#1450). The canvas shows its hint instead, and the export nothing.
+   */
+  readonly emptyEmbed?: true;
+  /**
    * Custom Code is written as it is (2.11, F-ED-15): set by the export pipeline only. Everywhere
    * else (the canvas, Storybook, the class collection) it is shown sanitised. It is never part of a
    * stored document, so no site file can ask for its code to be written raw into the editor.
