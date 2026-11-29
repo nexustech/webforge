@@ -534,10 +534,9 @@ function useWidth(element: RefObject<HTMLElement | null>, fallback: number): num
  * the canvas's do, so a value set for Mobile shows on Mobile. As `fit` says (#1712), the page is
  * scaled down to the width of its place (never up), or the element is drawn at its own size in a
  * box as wide as the place, scaled down only above {@link OWN_MAX_HEIGHT} (its text never below
- * {@link OWN_LEAST_TEXT}). Either is at least
- * {@link OWN_BOX}'s height as drawn, in the middle of it; what holds it scrolls (CT-11). The frame
- * runs no scripts (an empty `sandbox` but for reading its height); the markup is the site library's
- * static HTML, as the export writes it.
+ * {@link OWN_LEAST_TEXT}). Either is at least {@link OWN_BOX}'s height as drawn, in the middle of
+ * it; what holds it scrolls (CT-11). The frame runs no scripts (an empty `sandbox` but for reading
+ * its height); the markup is the site library's static HTML, as the export writes it.
  */
 function ItemFrame({
   drawn,
@@ -694,7 +693,11 @@ function ItemPreview({
   readonly theme?: Theme | undefined;
   readonly themePreview?: ThemePreviewStore | undefined;
 }) {
-  const [drawn, setDrawn] = useState<Drawn | undefined>(undefined);
+  // The drawing shown, with the fit of the item it's of: the last one shows until the next is drawn,
+  // as it was fitted, even once another kind is chosen (#1712).
+  const [drawn, setDrawn] = useState<{ readonly drawn: Drawn; readonly fit: ItemFit } | undefined>(
+    undefined,
+  );
   const drawnOnce = useRef(false);
   useEffect(() => {
     let current = true;
@@ -703,7 +706,7 @@ function ItemPreview({
         void draw(node, theme).then((result) => {
           if (!current || result === undefined) return;
           drawnOnce.current = true;
-          setDrawn(result);
+          setDrawn({ drawn: result, fit });
         });
       },
       drawnOnce.current ? SITE_CSS_DEBOUNCE_MS : 0,
@@ -712,7 +715,7 @@ function ItemPreview({
       current = false;
       clearTimeout(timer);
     };
-  }, [draw, node, theme]);
+  }, [draw, node, theme, fit]);
   // The space it takes until it's drawn, then hidden, not removed: a node removed from a dialog
   // while a Tab moves the focus threw the focus back to the dialog (#1672). The focus trap's patch
   // covers that too; this keeps it from resting on the patch alone.
@@ -725,7 +728,12 @@ function ItemPreview({
         style={{ height: ITEM_PLACEHOLDER_HEIGHT }}
       />
       {drawn !== undefined && (
-        <ItemFrame drawn={drawn} device={device} fit={fit} themePreview={themePreview} />
+        <ItemFrame
+          drawn={drawn.drawn}
+          device={device}
+          fit={drawn.fit}
+          themePreview={themePreview}
+        />
       )}
     </>
   );

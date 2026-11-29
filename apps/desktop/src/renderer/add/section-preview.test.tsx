@@ -401,6 +401,25 @@ describe("createItemPreviews (3.13a)", () => {
     width.mockRestore();
   });
 
+  it("shows the last drawing as it was fitted until the next kind is drawn (#1712)", async () => {
+    const { compileCss } = setUp();
+    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const hero: NodeDoc = { type: "Hero", props: { id: "h" } };
+    const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
+    const { container, rerender } = render(previews(hero, "desktop"));
+    await wait(0);
+    const page = () => container.querySelector("iframe")?.getAttribute("srcdoc") ?? "";
+    expect(page()).not.toContain("--wf-box-width");
+
+    // Another kind chosen: the Hero stays a page while the Button is drawn, then the Button is boxed.
+    rerender(previews(button, "desktop"));
+    await wait(0);
+    expect(page()).not.toContain("--wf-box-width");
+    await wait(SITE_CSS_DEBOUNCE_MS + 20);
+    expect(page()).toContain("Book now");
+    expect(page()).toContain("--wf-box-width");
+  });
+
   it("fits elements at their own size and the rest as a page (#1712)", () => {
     expect(itemFit(siteLibrary, "Button")).toBe("own");
     expect(itemFit(siteLibrary, "Divider")).toBe("own");
