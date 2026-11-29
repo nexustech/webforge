@@ -403,6 +403,8 @@ export const shell = {
   "columnsToolbar.layoutOn": "Column widths on {device}",
   "columnsToolbar.previewLabel": "Columns preview",
   "columnsToolbar.showOutlines": "Show column outlines",
+  // The "…" that holds Show column outlines when the line is short of room (#1577).
+  "columnsToolbar.more": "More column options",
   // The selected Footer's toolbar (HF-4, 5.39): start it from a preset, and its columns.
   "footerToolbar.startFrom": "Start from",
   "footerToolbar.preset.simple": "Simple",

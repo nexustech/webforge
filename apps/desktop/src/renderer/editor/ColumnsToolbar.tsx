@@ -1,5 +1,10 @@
 import {
   Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
   ToggleGroup,
   ToggleGroupItem,
   Tooltip,
@@ -14,11 +19,12 @@ import {
   columnLayoutsFor,
   MIN_COLUMNS,
 } from "@webforge/site-components";
-import { MinusIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useId, useRef } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
+import { useFitLevel } from "../shell/toolbar-fit.js";
 import type { PreviewChoices } from "./edit-previews.js";
 import type { EditorSession } from "./editor-session.js";
 import { holderOf } from "./element-holder.js";
@@ -113,6 +119,13 @@ export function IconButton({
 const OUTLINES = "outlines";
 
 /**
+ * How compact the Columns toolbar is drawn, as its line runs short of room (#1577, with
+ * {@link useFitLevel}): its group names only for a screen reader, then *Show column outlines* in a
+ * "…" menu.
+ */
+const FIT = { names: 1, outlines: 2 } as const;
+
+/**
  * A Columns element's toolbar under the canvas toolbar (SP-4, 2.17): its number of columns, with
  * Add and Remove; its layout on the device shown, from the presets that fit that number; and
  * *Show column outlines*, an edit-only preview.
@@ -143,13 +156,18 @@ export function ColumnsTools({
 }) {
   const columnsId = useId();
   const layoutId = useId();
+  const toolbar = useRef<HTMLDivElement>(null);
+  // Its overflow hidden, so what it needs is its scroll width; its words never wrap (#1577).
+  const fit = useFitLevel(toolbar, FIT.outlines);
   const layouts = columnLayoutsFor(count);
   // A layout that doesn't fit this many columns draws as equal widths.
   const shown = layouts.includes(layout) ? layout : "equal";
+  // Named still, for a screen reader, once there's no room to show the name.
+  const groupName = cn("text-xs font-medium whitespace-nowrap", fit >= FIT.names && "sr-only");
   return (
-    <div className="flex items-center gap-4">
-      <fieldset aria-labelledby={columnsId} className="flex items-center gap-1">
-        <span id={columnsId} className="mr-1 text-xs font-medium">
+    <div ref={toolbar} className="flex min-w-0 items-center gap-4 overflow-hidden">
+      <fieldset aria-labelledby={columnsId} className="flex shrink-0 items-center gap-1">
+        <span id={columnsId} className={cn("mr-1", groupName)}>
           {t("columnsToolbar.columns")}
         </span>
         <IconButton
@@ -164,8 +182,8 @@ export function ColumnsTools({
           <PlusIcon aria-hidden />
         </IconButton>
       </fieldset>
-      <div className="flex items-center gap-2">
-        <span id={layoutId} className="text-xs font-medium">
+      <div className="flex shrink-0 items-center gap-2">
+        <span id={layoutId} className={groupName}>
           {t("columnsToolbar.layoutOn", { device: t(`device.${device}`) })}
         </span>
         <ToggleGroup
@@ -189,14 +207,43 @@ export function ColumnsTools({
           ))}
         </ToggleGroup>
       </div>
-      <ToggleGroup
-        type="multiple"
-        aria-label={t("columnsToolbar.previewLabel")}
-        value={outlines ? [OUTLINES] : []}
-        onValueChange={(next) => onOutlines(next.includes(OUTLINES))}
-      >
-        <ToggleGroupItem value={OUTLINES}>{t("columnsToolbar.showOutlines")}</ToggleGroupItem>
-      </ToggleGroup>
+      {fit >= FIT.outlines ? (
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="outline"
+                  className="shrink-0"
+                  aria-label={t("columnsToolbar.more")}
+                >
+                  <EllipsisIcon aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{t("columnsToolbar.more")}</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align="end">
+            <DropdownMenuCheckboxItem checked={outlines} onCheckedChange={onOutlines}>
+              {t("columnsToolbar.showOutlines")}
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <ToggleGroup
+          type="multiple"
+          aria-label={t("columnsToolbar.previewLabel")}
+          className="shrink-0"
+          value={outlines ? [OUTLINES] : []}
+          onValueChange={(next) => onOutlines(next.includes(OUTLINES))}
+        >
+          <ToggleGroupItem value={OUTLINES} className="whitespace-nowrap">
+            {t("columnsToolbar.showOutlines")}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
     </div>
   );
 }

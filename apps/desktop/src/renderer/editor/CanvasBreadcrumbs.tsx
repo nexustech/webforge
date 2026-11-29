@@ -48,7 +48,8 @@ export function CanvasBreadcrumbs({ session, engine, end }: CanvasBreadcrumbsPro
 
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 border-border border-b px-2">
-      <nav aria-label={t("canvas.breadcrumbs")} className="flex min-w-0 flex-1 items-center">
+      {/* The steps keep room for the page, "…" and the element as the toolbar fits itself. */}
+      <nav aria-label={t("canvas.breadcrumbs")} className="flex min-w-28 flex-1 items-center">
         <Trail
           // Fitted afresh for another trail: what one needed says nothing of the next.
           key={crumbs.map((crumb) => crumb.id ?? "page").join(" ")}

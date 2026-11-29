@@ -17,7 +17,8 @@ export function ElementToolbarRow({ children }: { readonly children?: ReactNode 
     <div
       role="toolbar"
       aria-label={t("elementToolbar.label")}
-      className="flex min-w-0 shrink-0 items-center text-foreground"
+      // It may shrink: a toolbar too wide for the line fits itself to it (#1577).
+      className="flex min-w-0 items-center text-foreground"
     >
       {children}
     </div>
