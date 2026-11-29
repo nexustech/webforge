@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
@@ -231,6 +231,67 @@ describe("PagesPanel (F-ED-13)", () => {
 
     // The site-wide confirmation, with the pages it changes, is the action's (SitePanel).
     await vi.waitFor(() => expect(actions.remove).toHaveBeenCalledWith("page-about"));
+  });
+
+  it("shows a page's actions at rest, and the same on a right-click or Shift+F10 on its row (#1446)", async () => {
+    setUp();
+    const button = screen.getByRole("button", { name: "Actions for About" });
+    // Shown quietly at rest, not hidden until the row is hovered.
+    expect(button.className).not.toMatch(/opacity-0/);
+    expect(button.className).toContain("text-muted-foreground");
+    /** The open menu's items, in order. */
+    const items = () =>
+      [...screen.getByRole("menu").querySelectorAll('[role^="menuitem"]')].map(
+        (item) => item.textContent,
+      );
+
+    await userEvent.click(button);
+    const fromButton = items();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("button", { name: /^About/ }),
+    });
+    expect(items()).toEqual(fromButton);
+    // The issue's eight, with Hide in Menu and Draft.
+    expect(fromButton).toEqual([
+      "Page Settings…",
+      "Rename…",
+      "Duplicate",
+      "Move Up",
+      "Move Down",
+      "Move to Folder",
+      "Set as Home Page",
+      "Hide in Menu",
+      "Draft",
+      "Delete…",
+    ]);
+    await userEvent.keyboard("{Escape}");
+
+    // From the keyboard: the browser's contextmenu, with no pointer, on the focused row.
+    const row = screen.getByRole("button", { name: /^About/ });
+    row.focus();
+    fireEvent.contextMenu(row, { button: 0, clientX: 0, clientY: 0 });
+    expect(items()).toEqual(fromButton);
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("renames a page from its row's right-click menu, typing straight into the dialog (#1446)", async () => {
+    const { actions } = setUp();
+
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("button", { name: /^About/ }),
+    });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    const field = await screen.findByRole("textbox", { name: "Page name" });
+    expect((field as HTMLInputElement).value).toBe("About");
+    expect(document.activeElement).toBe(field);
+    await userEvent.keyboard("Our story");
+    await userEvent.click(screen.getByRole("button", { name: "Rename" }));
+
+    expect(actions.rename).toHaveBeenCalledWith("page-about", "Our story", false);
   });
 
   it("runs the other actions from a page's menu", async () => {

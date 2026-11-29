@@ -1,10 +1,15 @@
-import { cn, fieldControlClass, WithTooltip } from "@webforge/editor-ui";
+import {
+  cn,
+  fieldControlClass,
+  type MenuPoint,
+  menuPointOf,
+  WithTooltip,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { ChevronRightIcon, Link2Icon, LockIcon, SparklesIcon, StickyNoteIcon } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, memo, type ReactNode, useRef, useState } from "react";
 import { type Layer, type LayerShown, layerItem } from "../editor/layers.js";
-import type { MenuPoint } from "../element-menu/index.js";
 import { DRAGGABLE_ROW_CLASS, type RowDrag } from "../shell/use-row-drag.js";
 import type { TreeRow } from "./layer-rows.js";
 import { ShownMenu } from "./ShownMenu.js";
@@ -102,13 +107,8 @@ function LayerRowView({
       onContextMenu={(event) => {
         if (events.openMenu === undefined) return;
         event.preventDefault();
-        // From the keyboard (Shift+F10, the Menu key) there is no pointer: below the row.
-        const box = event.currentTarget.getBoundingClientRect();
-        const keyboard = event.button !== 2 || (event.clientX === 0 && event.clientY === 0);
-        events.openMenu(
-          layer.id,
-          keyboard ? { x: box.left + 16, y: box.bottom } : { x: event.clientX, y: event.clientY },
-        );
+        // At the pointer, or from the keyboard (Shift+F10, the Menu key) below the row.
+        events.openMenu(layer.id, menuPointOf(event));
       }}
       onKeyDown={(event) => events.keyDown(event, row)}
     >

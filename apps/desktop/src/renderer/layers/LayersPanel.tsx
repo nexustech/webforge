@@ -1,4 +1,11 @@
-import { Button, cn, EmptyState, fieldControlClass, ScrollArea } from "@webforge/editor-ui";
+import {
+  Button,
+  cn,
+  EmptyState,
+  fieldControlClass,
+  type MenuPoint,
+  ScrollArea,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
   ArrowDownIcon,
@@ -22,7 +29,6 @@ import {
 } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { type Layer, layerItem } from "../editor/layers.js";
-import type { MenuPoint } from "../element-menu/index.js";
 import { tipWithReason } from "../shell/CommandLabel.js";
 import { LayerRow, type LayerRowEvents } from "./LayerRow.js";
 import type { LayersPanelActions } from "./layer-rows.js";

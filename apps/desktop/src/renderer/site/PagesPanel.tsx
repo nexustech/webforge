@@ -18,8 +18,11 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  RowActions,
+  type RowMenu,
   ScrollArea,
   useMenuDialog,
+  useRowMenus,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
@@ -38,7 +41,6 @@ import {
 } from "@webforge/model";
 import { recipesFor, TEMPLATE_CATEGORIES } from "@webforge/templates";
 import {
-  EllipsisIcon,
   EyeOffIcon,
   FileIcon,
   FileQuestionIcon,
@@ -186,6 +188,8 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
   const menuDialog = useMenuDialog((next: OpenDialog | { kind: "delete"; pageId: PageId }) =>
     next.kind === "delete" ? actions.remove(next.pageId) : openDialog(next),
   );
+  // A right-click on a page or blog opens its "…" menu's items at the pointer (#1446).
+  const rowMenus = useRowMenus();
   const close = () => setOpen(false);
   const dialogPage = dialog !== null && "pageId" in dialog ? site.pages[dialog.pageId] : undefined;
   const dialogBlog =
@@ -198,7 +202,11 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
     const Icon = home ? HouseIcon : notFound ? FileQuestionIcon : FileIcon;
     const shown = page.id === shownPageId;
     return (
-      <li key={page.id} className="group relative">
+      <li
+        key={page.id}
+        className="group relative"
+        onContextMenu={rowMenus.of(page.id).onContextMenu}
+      >
         <button
           type="button"
           className={cn(
@@ -239,6 +247,7 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
           onNewFolder={() => menuDialog.choose({ kind: "folder", pageId: page.id })}
           onDelete={() => menuDialog.choose({ kind: "delete", pageId: page.id })}
           onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+          menu={rowMenus.of(page.id)}
         />
       </li>
     );
@@ -312,8 +321,12 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
             row.kind === "page" ? (
               pageRow(row.page, false)
             ) : row.kind === "collection" ? (
-              <li key={`collection:${row.collection.id}`}>
-                <div className="group/blog flex h-7 items-center gap-1.5 pr-1 pl-2 text-xs text-muted-foreground">
+              <li
+                key={`collection:${row.collection.id}`}
+                // Its posts' rows open their own menus (`useRowMenus` keeps them from reaching it).
+                onContextMenu={rowMenus.of(`collection:${row.collection.id}`).onContextMenu}
+              >
+                <div className="group flex h-7 items-center gap-1.5 pr-1 pl-2 text-xs text-muted-foreground">
                   <NewspaperIcon aria-hidden className="size-3.5 shrink-0" />
                   <span className="truncate">{row.collection.name}</span>
                   <Button
@@ -326,48 +339,46 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
                   >
                     <PlusIcon />
                   </Button>
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-7"
-                        aria-label={t("pages.actions", { name: row.collection.name })}
-                        tooltip={t("pages.actions", { name: row.collection.name })}
-                      >
-                        <EllipsisIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onCloseAutoFocus={menuDialog.onCloseAutoFocus}>
-                      <DropdownMenuItem onSelect={() => actions.addPost(row.collection.id)}>
-                        {t("blog.newPost")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => actions.importPosts(row.collection.id)}>
-                        {t("blog.import")}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          menuDialog.choose({ kind: "renameBlog", collectionId: row.collection.id })
-                        }
-                      >
-                        {t("blog.rename")}
-                      </DropdownMenuItem>
-                      {canDeleteBlog(site, row.collection.id) && (
+                  <RowActions
+                    label={t("pages.actions", { name: row.collection.name })}
+                    menu={rowMenus.of(`collection:${row.collection.id}`)}
+                    onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                    className=""
+                    items={() => (
+                      <>
+                        <DropdownMenuItem onSelect={() => actions.addPost(row.collection.id)}>
+                          {t("blog.newPost")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => actions.importPosts(row.collection.id)}>
+                          {t("blog.import")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          variant="destructive"
                           onSelect={() =>
                             menuDialog.choose({
-                              kind: "deleteBlog",
+                              kind: "renameBlog",
                               collectionId: row.collection.id,
                             })
                           }
                         >
-                          {t("blog.delete")}
+                          {t("blog.rename")}
                         </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        {canDeleteBlog(site, row.collection.id) && (
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() =>
+                              menuDialog.choose({
+                                kind: "deleteBlog",
+                                collectionId: row.collection.id,
+                              })
+                            }
+                          >
+                            {t("blog.delete")}
+                          </DropdownMenuItem>
+                        )}
+                      </>
+                    )}
+                  />
                 </div>
                 <ul aria-label={row.collection.name}>
                   {row.pages.length === 0 ? (
@@ -540,32 +551,19 @@ type PageMenuProps = {
   readonly onCloseAutoFocus: (event: Event) => void;
 };
 
-/** The "…" menu of one page, shown on hover or focus. */
-function PageMenu(props: PageMenuProps) {
-  const { page } = props;
+/**
+ * The "…" menu of one page: its button always shown, quietly, and its items on a right-click on the
+ * row too (#1446).
+ */
+function PageMenu(props: PageMenuProps & { readonly menu: RowMenu }) {
+  const { page, menu, onCloseAutoFocus } = props;
   return (
-    // Not modal: a modal menu hides the rest of the window from screen readers while its buttons
-    // stay focusable (axe: aria-hidden-focus), and this small row menu needs no focus trap.
-    // Placed by a wrapper: the trigger gives the button `disabled`, so its tooltip's wrapper
-    // would sit in the row's flow under an absolute button.
-    <span className="absolute top-0 right-0.5 flex">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("pages.actions", { name: page.title })}
-            tooltip={t("pages.actions", { name: page.title })}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-          >
-            <EllipsisIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" onCloseAutoFocus={props.onCloseAutoFocus}>
-          <PageMenuItems {...props} />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </span>
+    <RowActions
+      label={t("pages.actions", { name: page.title })}
+      menu={menu}
+      onCloseAutoFocus={onCloseAutoFocus}
+      items={() => <PageMenuItems {...props} />}
+    />
   );
 }
 
