@@ -1,10 +1,14 @@
 import { t } from "@webforge/i18n";
-import type {
-  BindableSetting,
-  NodeDoc,
-  SharedSectionId,
-  SiteCollection,
-  Theme,
+import {
+  type BindableSetting,
+  exportedAddress,
+  type ItemValue,
+  type NodeDoc,
+  type SharedSectionId,
+  type SiteCollection,
+  type SocialProfile,
+  type Theme,
+  tagPath,
 } from "@webforge/model";
 import {
   type ComponentLibrary,
@@ -144,10 +148,16 @@ function PreviewFrame({ drawn }: { readonly drawn: Drawn }) {
   );
 }
 
+/** Where the sample posts' pages are, in their Blog's folder. */
+const SAMPLE_FOLDER = "blog";
+
+/** A sample's address on the web: a reserved one, which goes nowhere (#1450). */
+const SAMPLE_ADDRESS = "https://example.com";
+
 /** A sample post of a Latest posts preview: its title, the 1st of `month` 2026 and a summary. */
 const samplePost = (title: string, month: number): SiteCollection["items"][number] => ({
   pageId: `sample-post-${month}`,
-  path: `blog/sample-post-${month}`,
+  path: `${SAMPLE_FOLDER}/sample-post-${month}`,
   values: {
     title: { kind: "text", text: title },
     date: { kind: "date", date: `2026-${String(month).padStart(2, "0")}-01` },
@@ -156,13 +166,6 @@ const samplePost = (title: string, month: number): SiteCollection["items"][numbe
 });
 
 /**
- * What a section's larger preview is drawn with (#1175): the editor's context, with sample contact
- * details, opening hours and posts where a section shows the site's, and the space a picture takes
- * where there's none yet. What the section looks like once filled in, never the site's own details,
- * and none of the canvas's hints. A Video or a Map shows its title and text: a sample address
- * would load the video or map from the web.
- */
-/**
  * A button without its link yet greyed out, as the canvas draws it (#1256), without the hint's
  * words, which would be too small to read in a preview.
  */
@@ -170,6 +173,19 @@ const UNLINKED_BUTTONS: Pick<RenderContext, "elementHint"> = {
   elementHint: (missing) => (missing === "buttonLink" ? "" : undefined),
 };
 
+/** Sample profiles for Social links (#1450): reserved addresses, which go nowhere. */
+const SAMPLE_PROFILES: readonly SocialProfile[] = (
+  ["facebook", "instagram", "linkedin"] as const
+).map((network) => ({ network, url: `${SAMPLE_ADDRESS}/${network}` }));
+
+/**
+ * What a preview is drawn with (#1175, #1450): the editor's context, with sample contact details,
+ * opening hours, posts and social profiles where a section shows the site's, a sample post for a
+ * Blog's design to show (its tags, its address to share), and the space a picture takes and an
+ * embed's empty frame where there's none yet (never the video or map, which would load from the web). What it looks like once filled in, never the site's own details, and none
+ * of the canvas's hints. Addresses are reserved ones (`example.com`), and nothing in it loads
+ * anything.
+ */
 export function previewContext(): RenderContext {
   const settings: Partial<Record<BindableSetting, string>> = {
     "general.name": t("add.sample.businessName"),
@@ -178,15 +194,21 @@ export function previewContext(): RenderContext {
     "contact.email": t("add.sample.email"),
     "contact.address": t("add.sample.address"),
   };
+  // The newest post, as its page would show it, with two tags.
+  const newest = samplePost(t("add.sample.post1"), 11);
   const posts: SiteCollection = {
     id: "sample-blog",
     name: "",
-    folder: "blog",
-    items: [
-      samplePost(t("add.sample.post1"), 11),
-      samplePost(t("add.sample.post2"), 10),
-      samplePost(t("add.sample.post3"), 9),
-    ],
+    folder: SAMPLE_FOLDER,
+    items: [newest, samplePost(t("add.sample.post2"), 10), samplePost(t("add.sample.post3"), 9)],
+  };
+  const tags = [t("add.sample.tag1"), t("add.sample.tag2")];
+  const item: Readonly<Record<string, ItemValue>> = {
+    ...newest.values,
+    tags: {
+      kind: "tags",
+      tags: tags.map((name) => ({ name, path: tagPath(SAMPLE_FOLDER, name) })),
+    },
   };
   return {
     ...EDITOR_RENDER_CONTEXT,
@@ -196,11 +218,46 @@ export function previewContext(): RenderContext {
       { days: ["sat"], opens: "10:00", closes: "14:00" },
     ],
     posts: () => posts,
+    socialProfiles: SAMPLE_PROFILES,
+    item: (field) => item[field],
+    pageAddress: exportedAddress(SAMPLE_ADDRESS, newest.path),
     // Defined, so an image not chosen yet draws the space it takes, as on the canvas: a Gallery's,
     // a logo's, a team member's photo.
     emptyImage: () => null,
+    emptyEmbed: true,
     ...UNLINKED_BUTTONS,
   };
+}
+
+/** Each kind's {@link sampleNode}, by library: made once, so its drawing is kept. */
+const sampleNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc>>();
+
+/**
+ * `type`'s node as a preview draws it (#1175, #1450): its defaults, with its definition's `sample`
+ * over them, which shows what it holds once filled in and never goes on a page. The same object
+ * each time, so its drawing is kept; none for a type `library` doesn't have.
+ */
+export function sampleNode(library: ComponentLibrary, type: string): NodeDoc | undefined {
+  const definition = library.components[type];
+  if (definition === undefined) return undefined;
+  let nodes = sampleNodes.get(library);
+  if (nodes === undefined) {
+    nodes = new Map();
+    sampleNodes.set(library, nodes);
+  }
+  let node = nodes.get(type);
+  if (node === undefined) {
+    node = {
+      type,
+      props: {
+        ...structuredClone(definition.defaults),
+        ...structuredClone(definition.sample ?? {}),
+        id: "preview",
+      },
+    };
+    nodes.set(type, node);
+  }
+  return node;
 }
 
 /** `node` as the export writes it, in `theme` with its kind's look, with the CSS its classes need. */
@@ -268,15 +325,21 @@ function SectionPreview({
   );
 }
 
-/** Markup a person sees something of: words, or a picture, a field or a button. */
-const VISIBLE_PART = /<(img|svg|picture|video|iframe|input|textarea|select|button)\b/;
+/** Markup a person sees something of: words, or a picture, a field, a button or a rule. */
+const VISIBLE_PART = /<(img|svg|picture|video|iframe|input|textarea|select|button|hr)\b/;
+
+/**
+ * The space a picture or an embed takes until it's chosen (#1450): an Image's dashed box, an
+ * embed's empty frame.
+ */
+const EMPTY_SPACE = /\b(border-dashed|site-embed)\b/;
 
 /**
  * Whether `html` shows anything (#1175): a Section with nothing in it yet draws an empty box, and
  * its preview would be an empty card.
  */
 export const showsAnything = (html: string) =>
-  VISIBLE_PART.test(html) || html.replace(/<[^>]*>/g, "").trim() !== "";
+  VISIBLE_PART.test(html) || EMPTY_SPACE.test(html) || html.replace(/<[^>]*>/g, "").trim() !== "";
 
 /** What a preview draws: a component type, or a shared section by its id. */
 type PreviewItem = Pick<AddItem, "type" | "sharedSectionId">;
@@ -312,9 +375,6 @@ function createPreviews(
     string,
     (node: NodeDoc | undefined, theme: Theme) => Promise<Drawn | undefined>
   >();
-  // A library section's node, with its defaults and its sample (#1175): made once, so its drawing
-  // is kept.
-  const defaults = new Map<string, NodeDoc>();
   // Library sections are drawn as they look once filled in (#1175); shared ones as the site has them.
   const sampleContext = previewContext();
   const contextOf = (item: PreviewItem) =>
@@ -334,19 +394,7 @@ function createPreviews(
     const definition = source.library.components[item.type];
     // An element when its place is left out.
     if (definition === undefined || !places.has(definition.place ?? "element")) return undefined;
-    let node = defaults.get(item.type);
-    if (node === undefined) {
-      node = {
-        type: item.type,
-        props: {
-          ...structuredClone(definition.defaults),
-          ...structuredClone(definition.sample ?? {}),
-          id: "preview",
-        },
-      };
-      defaults.set(item.type, node);
-    }
-    return node;
+    return sampleNode(source.library, item.type);
   };
   const drawerFor = (item: PreviewItem) => {
     let drawer = drawers.get(item.type);
@@ -599,9 +647,13 @@ function ItemPreview({
  * Studio's before and after, 4.10), drawn again as it changes. Both devices draw from one compile
  * of its CSS for each state of the item and theme (3.13a review); a before and after are kept
  * both, so switching between them draws nothing again.
+ *
+ * Drawn in the editor's context, as the person's own item is; or in `context`, as Theme Studio's
+ * kinds and sample page are, with {@link previewContext}'s sample details (#1450).
  */
 export function createItemPreviews(
   source: Omit<PreviewSource, "sharedSection">,
+  context?: RenderContext,
 ): (node: NodeDoc, device: ItemDevice, theme?: Theme) => ReactNode {
   const drawings = new WeakMap<NodeDoc, WeakMap<Theme, Promise<Drawn | undefined>>>();
   const draw: ItemDrawer = (node, given) => {
@@ -613,7 +665,7 @@ export function createItemPreviews(
     }
     const kept = byTheme.get(theme);
     if (kept !== undefined) return kept;
-    const drawing = drawNode(source, node, theme).catch((error: unknown) => {
+    const drawing = drawNode(source, node, theme, context).catch((error: unknown) => {
       reportFailure("style.preview", error);
       return undefined;
     });
