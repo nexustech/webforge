@@ -34,7 +34,8 @@ on:
 permissions: {}
 
 concurrency:
-  # One at a time, and none dropped: each run looks at every PR afresh.
+  # One at a time. GitHub keeps one run waiting per group, and a newer one replaces it: safe, as
+  # each run reads every PR afresh.
   group: awaiting-review
   cancel-in-progress: false
 

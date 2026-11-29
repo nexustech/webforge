@@ -205,21 +205,26 @@ jobs:
     steps:
       # The PRs waiting for their merge review, labelled as awaiting-review.yml does as CI runs: this
       # catches any it missed. It checks out `main` (the branch chosen, on "Run workflow"), never a
-      # pull request's code. If GitHub can't be read, the report still goes out, and says so.
+      # pull request's code. If any of these steps fails (GitHub, the registry or a setup), the
+      # report still goes out, and says so.
       - name: Check out main
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Set up pnpm
+        continue-on-error: true
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Set up Node
+        continue-on-error: true
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
 
       - name: Install the tools' dependencies
+        continue-on-error: true
         run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
       - name: Flag the pull requests awaiting their merge review
