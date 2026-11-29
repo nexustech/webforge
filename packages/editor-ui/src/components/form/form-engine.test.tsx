@@ -382,6 +382,34 @@ describe("Form (2.21)", () => {
     expect(screen.getByRole("radio", { name: "shop" })).toHaveProperty("checked", true);
   });
 
+  it("puts every label above its field in a stacked form, and a short one's beside it otherwise (#1453)", () => {
+    function Host({ layout }: { readonly layout?: "stacked" }) {
+      const state = useForm(
+        {
+          fields: [
+            { kind: "text", name: "email", label: "Email address" },
+            { kind: "text", name: "address", label: "Address", multiline: true },
+          ],
+          schema: z.unknown(),
+          toModel: (values) => values,
+        },
+        {},
+      );
+      return <Form form={state} {...(layout === undefined ? {} : { layout })} />;
+    }
+    const row = (name: string) =>
+      document.querySelector<HTMLElement>(`[data-field="${name}"]`)?.className ?? "";
+    const { unmount } = render(<Host />);
+    expect(row("email")).toContain("grid-cols");
+    expect(row("address")).not.toContain("grid-cols");
+    unmount();
+
+    render(<Host layout="stacked" />);
+    expect(row("email")).not.toContain("grid-cols");
+    expect(row("address")).not.toContain("grid-cols");
+    expect(screen.getByRole("textbox", { name: "Email address" })).toBeDefined();
+  });
+
   it("gives a text field that checks what's typed its kind of text and its limit too", () => {
     function Host() {
       const state = useForm(

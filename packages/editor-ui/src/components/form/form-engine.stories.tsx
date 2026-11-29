@@ -145,15 +145,17 @@ const APP_DRAWN: FieldRenderers = Object.fromEntries(
 function FormHost({
   spec,
   initial,
+  layout,
 }: {
   readonly spec: FormSpec<FormValues, unknown>;
   readonly initial: FormValues;
+  readonly layout?: "stacked";
 }) {
   const form = useForm(spec, initial);
   return (
     <FieldRenderersProvider renderers={APP_DRAWN}>
       <div className="grid w-[28rem] gap-3 p-3">
-        <Form form={form} groupsLabel="Sections" />
+        <Form form={form} groupsLabel="Sections" {...(layout === undefined ? {} : { layout })} />
         <button
           type="button"
           data-save=""
@@ -184,6 +186,12 @@ type Story = StoryObj<typeof meta>;
 
 /** A field of every kind, each drawn by its renderer; the app's own kinds by stand-ins. */
 export const EveryKind: Story = {};
+
+/**
+ * Every label above its field, for a form in a narrow column (Start a Site's details, #1453): a
+ * short field's too, which is otherwise beside it.
+ */
+export const Stacked: Story = { args: { layout: "stacked" } };
 
 /** Fields on tabs: a form with groups, such as Site Settings. */
 export const Tabs: Story = {

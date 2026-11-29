@@ -245,6 +245,35 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     expect(document.body.textContent).not.toContain(t("template.cafe.name"));
   });
 
+  it("asks for a name with no placeholder, its hint saying what an empty one is called (#1453)", async () => {
+    await render();
+    const name = field(t("quickStart.name"));
+
+    // A placeholder would read as a name typed in.
+    expect(name?.value).toBe("");
+    expect(name?.getAttribute("placeholder")).toBeNull();
+    const hint = document.getElementById(name?.getAttribute("aria-describedby") ?? "");
+    expect(hint?.textContent).toBe(t("quickStart.nameHint", { name: t("site.untitledName") }));
+    expect(hint?.textContent).toContain("“My site”");
+  });
+
+  it("draws the business types' row with an edge, and every detail's label above its field (#1453)", async () => {
+    await render();
+    // The row of a single choice: a radio group of buttons.
+    const types = [...document.querySelectorAll('[role="radio"]')]
+      .find((each) => each.textContent === t("template.category.food"))
+      ?.closest('[role="radiogroup"], [role="group"]');
+    expect(types?.className).toContain("border-control-edge");
+
+    await goTo(t("quickStart.step.details"));
+    const fields = [...document.querySelectorAll<HTMLElement>("[data-field]")];
+    expect(fields.map((each) => each.dataset.field)).toEqual(
+      expect.arrayContaining(["email", "phone", "address", "webAddress"]),
+    );
+    // Stacked: none is a two-column row with its label beside it.
+    for (const each of fields) expect(each.className).not.toContain("grid-cols");
+  });
+
   it("stops Create on the last step while a detail is in the wrong form, saying why", async () => {
     const { onCreate } = await render({ initialStep: "details" });
 
