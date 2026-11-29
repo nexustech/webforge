@@ -4,7 +4,7 @@ id: find-and-replace
 title: Find and Replace
 summary: Find text anywhere on your site and change it everywhere at once, or one place at a time.
 related: [editing-on-the-page, header-and-footer, pages, blog, site-settings, undo-and-history]
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Find and Replace
@@ -43,7 +43,7 @@ The list follows your changes as you work.
 Type the new text in **Replace with**, then:
 
 - **Replace**, beside a match, changes that one match only;
-- **Replace All** changes every match on the list.
+- **Replace All** changes every match on the list. With nothing found it's greyed out, and says why when you point at it or reach it with Tab.
 
 When **Replace All** changes more than one page, {appName} asks first, says how many pages will change, and saves a version of your site before it does.
 

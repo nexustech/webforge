@@ -4,7 +4,13 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import { similarTo, toggleSelectedHidden } from "./bulk-layers.js";
 import type { EditorSession } from "./editor-session.js";
-import { type Layer, type LayersSession, shownLayer, toggleLayerHidden } from "./layers.js";
+import {
+  type Layer,
+  type LayersSession,
+  renameRefusal,
+  shownLayer,
+  toggleLayerHidden,
+} from "./layers.js";
 import { splitText } from "./split-text.js";
 
 /**
@@ -126,7 +132,10 @@ export function registerElementCommands(
       enabled: canHide(session.ui.getState().nodeId),
       label: toggleLabel(),
     });
-    registry.update("edit.rename", { enabled: selectedLayer() !== undefined });
+    registry.update("edit.rename", {
+      enabled: selectedLayer() !== undefined,
+      disabledReason: renameRefusal(session),
+    });
     registry.update("edit.selectSimilar", { enabled: similar() !== undefined });
   };
   update();

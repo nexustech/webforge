@@ -99,6 +99,7 @@ function AddButton({
   item,
   kind,
   disabled,
+  why,
   onAdd,
   dragSource,
   withMenu,
@@ -108,6 +109,11 @@ function AddButton({
   readonly item: AddItem;
   readonly kind: ItemKind;
   readonly disabled: boolean;
+  /**
+   * Why it can't be added, where the panel's hint doesn't say (#1677): it's then unavailable,
+   * keeping the focus, rather than disabled.
+   */
+  readonly why?: string | undefined;
   readonly onAdd: (type: string) => void;
   readonly dragSource: AddPanelProps["dragSource"];
   /** Leaves room for the item's "…" menu. */
@@ -123,13 +129,14 @@ function AddButton({
       element === null ||
       dragSource === undefined ||
       disabled ||
+      why !== undefined ||
       item.sharedSectionId !== undefined ||
       item.preset === true
     ) {
       return;
     }
     return dragSource(element, item.type);
-  }, [dragSource, item.type, item.sharedSectionId, item.preset, disabled]);
+  }, [dragSource, item.type, item.sharedSectionId, item.preset, disabled, why]);
   const card = preview?.(item);
   const hasCard = card !== undefined && card !== null;
   // The preview card opens on hover from the pointer's own events: the canvas's drag handle
@@ -168,7 +175,7 @@ function AddButton({
       variant="ghost"
       // Relative: the canvas's drag handle covers the button.
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
-      disabled={disabled}
+      {...(why === undefined ? { disabled } : { unavailable: true, tooltip: why })}
       onClick={() => onAdd(item.type)}
     >
       <Icon aria-hidden className="text-muted-foreground" />
@@ -290,6 +297,8 @@ export function AddPanel({
 
   const list = (items: readonly AddItem[], kind: ItemKind, hint: string) => {
     const groups = groupItems(items, query);
+    // With nothing here to add, the hint says why; with some, each that can't says so (#1677).
+    const someAddable = items.some((item) => canAdd(item.type));
     return (
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>
@@ -339,6 +348,7 @@ export function AddPanel({
                           item={item}
                           kind={kind}
                           disabled={!canAdd(item.type)}
+                          why={someAddable && !canAdd(item.type) ? t("add.notHere") : undefined}
                           onAdd={onAdd}
                           dragSource={dragSource}
                           withMenu={shared !== undefined}

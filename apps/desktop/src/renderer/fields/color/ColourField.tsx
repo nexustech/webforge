@@ -584,7 +584,14 @@ export function AddToColours({
         <Button type="button" size="sm" variant="ghost" onClick={onLater}>
           {t("colour.addLater")}
         </Button>
-        <Button type="submit" size="sm" disabled={adding || name.trim() === ""}>
+        <Button
+          type="submit"
+          size="sm"
+          // Off for a moment while it adds, which needs no reason.
+          disabled={adding}
+          unavailable={name.trim() === ""}
+          tooltip={name.trim() === "" ? t("colour.addConfirm.noName") : undefined}
+        >
           {t("colour.addConfirm")}
         </Button>
       </div>

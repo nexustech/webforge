@@ -136,6 +136,8 @@ export const assistant = {
     "The assistant now sends your requests somewhere new. Read where before you turn it on again.",
   "assistant.siteDenied": "You chose not to use the assistant on this site.",
   "assistant.newConversation": "New Conversation",
+  // Why New Conversation is off before anything is said (#1677).
+  "assistant.newConversation.empty": "This conversation is new already.",
   "assistant.message": "Message the assistant",
   "assistant.messagePlaceholder": "Ask for a change, such as “Make the Hero's title shorter”",
   "assistant.send": "Send",
@@ -221,6 +223,8 @@ export const assistant = {
   "assistant.settings.setLimit": "Set Limit",
   "assistant.settings.limitHint":
     "Between $1 and $1,000. You're told at 80%, and the assistant stops at the limit until next month.",
+  // Why Set Limit is off, while the limit typed isn't one it takes (#1677).
+  "assistant.settings.setLimit.invalid": "Type a limit between $1 and $1,000 first.",
   "assistant.settings.close": "Close",
   // Where requests go, and signing in (ADR 0026 §2–§3).
   "assistant.provider.title": "Where requests go",
@@ -244,12 +248,16 @@ export const assistant = {
   "assistant.provider.key": "Key for this server, if it needs one",
   "assistant.provider.keyReplace": "A new key for this server",
   "assistant.provider.saveKey": "Save Key",
+  // Why Save Key is off, with no key pasted (#1677).
+  "assistant.provider.saveKey.empty": "Paste the key first.",
   "assistant.signIn.browser": "Sign In with OpenRouter…",
   "assistant.signIn.code": "Sign In with a Code…",
   "assistant.signIn.waiting": "Finish signing in in your browser.",
   "assistant.signIn.cancel": "Cancel",
   "assistant.signIn.codeField": "The code OpenRouter shows",
   "assistant.signIn.finish": "Sign In",
+  // Why Sign In is off, with no code pasted (#1677).
+  "assistant.signIn.finish.empty": "Paste the code first.",
   "assistant.signIn.done": "Signed in to OpenRouter.",
   "assistant.signIn.signed-in": "Signed in.",
   "assistant.signIn.cancelled": "Sign-in cancelled.",

@@ -398,7 +398,15 @@ function SignIn({
   return (
     <div className="space-y-2 pt-1 text-sm">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={waiting || !tokenTyped} onClick={onConnect}>
+        <Button
+          type="button"
+          size="sm"
+          // Off while it signs in, which its status line says.
+          disabled={waiting}
+          unavailable={!tokenTyped}
+          tooltip={tokenTyped || waiting ? undefined : t("publish.netlify.connect.noToken")}
+          onClick={onConnect}
+        >
           {t("publish.netlify.connect")}
         </Button>
         {canSignIn && (

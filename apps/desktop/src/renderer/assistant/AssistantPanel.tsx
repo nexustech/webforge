@@ -171,7 +171,10 @@ export function AssistantPanel(props: AssistantPanelProps) {
           <Button
             size="sm"
             variant="ghost"
-            disabled={turns.length === 0 || replying !== undefined}
+            // Off while it replies, which the conversation shows.
+            disabled={replying !== undefined}
+            unavailable={turns.length === 0}
+            tooltip={turns.length === 0 ? t("assistant.newConversation.empty") : undefined}
             onClick={() => void model.newConversation()}
           >
             <PlusIcon aria-hidden />

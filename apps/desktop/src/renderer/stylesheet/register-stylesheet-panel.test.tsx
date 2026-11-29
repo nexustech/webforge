@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { describedText } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -95,10 +96,12 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     // CodeMirror loads with the panel, never with the window.
     const editor = await findEditor();
     expect(editor.textContent).toBe(".hero { color: red; }");
-    expect(screen.getByRole("button", { name: "Target This Element" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    // Off with nothing selected, saying why to the keyboard too (#1677).
+    for (const name of ["Target This Element", "Move This Look to CSS"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect(describedText(button)).toBe("Select an element on the canvas first.");
+    }
   });
 
   it("puts the caret in a targeted rule once, not again when the panel reopens after Undo", async () => {

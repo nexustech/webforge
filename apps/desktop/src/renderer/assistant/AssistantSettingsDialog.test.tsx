@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
@@ -50,10 +51,16 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     const field = await dialog.findByRole("spinbutton", { name: "Limit in US dollars" });
     const set = dialog.getByRole("button", { name: "Set Limit" });
 
-    await user.type(field, "0");
-    expect((set as HTMLButtonElement).disabled).toBe(true);
+    // Off, saying why to the keyboard too, and Enter doesn't set it (#1677).
+    expect(set.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(set)).toBe("Type a limit between $1 and $1,000 first.");
+    await user.type(field, "0{Enter}");
+    await user.click(set);
+    expect(update).not.toHaveBeenCalled();
     await user.clear(field);
     await user.type(field, "12");
+    expect(set.getAttribute("aria-disabled")).toBe("false");
+    expect(describedText(set)).toBe("");
     await user.click(set);
     expect(update).toHaveBeenCalledWith({ monthlyLimitUsd: 12 });
     expect(await dialog.findByText("This month: $0.00 of $12.00")).toBeDefined();

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { CanvasSize } from "@webforge/engine";
 import type { PageId } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { describedText } from "@webforge/test-utils";
 import { cloneElement } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -318,9 +319,11 @@ describe("View menu and devices (F-ED-25)", () => {
 
     await user().click(screen.getByRole("button", { name: "Devices" }));
 
-    expect(
-      screen.getByRole("menuitem", { name: "Add Device…" }).getAttribute("aria-disabled"),
-    ).toBe("true");
+    const add = screen.getByRole("menuitem", { name: "Add Device…" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    // Saying why, under it and to a screen reader (#1677).
+    expect(describedText(add)).toBe("You can keep up to 20 devices.");
+    expect(add.textContent).toContain("You can keep up to 20 devices.");
   });
 
   it("adds a device of the person's own, and shows the page at its width", async () => {

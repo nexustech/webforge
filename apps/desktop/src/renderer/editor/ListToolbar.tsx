@@ -90,21 +90,25 @@ export function ListItemsToolbar({
       <span aria-hidden className="mr-1 text-xs font-medium">
         {t("listToolbar.addItem")}
       </span>
-      {(["before", "after", "end"] as const).map((place) => (
-        <Button
-          key={place}
-          type="button"
-          size="sm"
-          // Bordered, so they read as buttons beside their label.
-          variant="outline"
-          // Named in full ("Add item before"), its visible word included.
-          aria-label={t(`listToolbar.${place}Name`)}
-          disabled={place !== "end" && !itemSelected}
-          onClick={() => onAdd(place)}
-        >
-          {t(`listToolbar.${place}`)}
-        </Button>
-      ))}
+      {(["before", "after", "end"] as const).map((place) => {
+        const why = place !== "end" && !itemSelected ? t("listToolbar.noItem") : undefined;
+        return (
+          <Button
+            key={place}
+            type="button"
+            size="sm"
+            // Bordered, so they read as buttons beside their label.
+            variant="outline"
+            // Named in full ("Add item before"), its visible word included.
+            aria-label={t(`listToolbar.${place}Name`)}
+            unavailable={why !== undefined}
+            tooltip={why}
+            onClick={() => onAdd(place)}
+          >
+            {t(`listToolbar.${place}`)}
+          </Button>
+        );
+      })}
     </div>
   );
 }

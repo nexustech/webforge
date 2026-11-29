@@ -8,6 +8,7 @@ import {
   useMenuDialog,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { CommandLabel, LabelWithReason, reasonRow, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type Command, formatShortcut } from "../shell/commands.js";
@@ -51,6 +52,8 @@ export type ElementMenuProps = {
    * field keeps the focus; the menu keeps the function chosen, whatever it draws after closing.
    */
   readonly onRename: (() => void) | undefined;
+  /** Why Rename is off, while `onRename` is undefined and there's a reason to give (#1677). */
+  readonly renameReason?: string | undefined;
   /**
    * Puts the focus back where the menu was opened from (a row of Layers, the canvas) once it
    * closes without opening a dialog; the point it opens from can't take it.
@@ -67,7 +70,13 @@ export type ElementMenuProps = {
  * Resolve Note (UX-17); Help for This Element (5.4b); and Delete.
  * The element is selected before it opens, so each item acts on it.
  */
-export function ElementMenu({ at, onClose, onRename, onCloseFocus }: ElementMenuProps) {
+export function ElementMenu({
+  at,
+  onClose,
+  onRename,
+  renameReason,
+  onCloseFocus,
+}: ElementMenuProps) {
   const registry = useCommandRegistry();
   // Rename and Style this… open their dialogs as the other menus open theirs: once the menu has
   // closed.
@@ -100,9 +109,11 @@ export function ElementMenu({ at, onClose, onRename, onCloseFocus }: ElementMenu
       <DropdownMenuItem
         variant={destructive ? "destructive" : "default"}
         disabled={command.enabled === false}
+        // Why it's off, under its name, as the app menu says (#1010, #1677).
+        {...reasonRowProps(command)}
         onSelect={() => void registry.run(command.id)}
       >
-        {command.label}
+        <CommandLabel command={command} />
         {command.shortcut === undefined ? null : (
           <DropdownMenuShortcut>{formatShortcut(command.shortcut)}</DropdownMenuShortcut>
         )}
@@ -138,11 +149,15 @@ export function ElementMenu({ at, onClose, onRename, onCloseFocus }: ElementMenu
       >
         <DropdownMenuItem
           disabled={onRename === undefined}
+          {...reasonRow(onRename === undefined ? renameReason : undefined)}
           onSelect={() => {
             if (onRename !== undefined) menuDialog.choose(onRename);
           }}
         >
-          {t("layers.rename")}
+          <LabelWithReason
+            name={t("layers.rename")}
+            reason={onRename === undefined ? renameReason : undefined}
+          />
         </DropdownMenuItem>
         {item(duplicate)}
         {item(shared)}
@@ -157,9 +172,10 @@ export function ElementMenu({ at, onClose, onRename, onCloseFocus }: ElementMenu
         {styleThis === undefined ? null : (
           <DropdownMenuItem
             disabled={styleThis.enabled === false}
+            {...reasonRowProps(styleThis)}
             onSelect={() => menuDialog.choose(() => void registry.run(styleThis.id))}
           >
-            {styleThis.label}
+            <CommandLabel command={styleThis} />
           </DropdownMenuItem>
         )}
         {item(copyStyle)}
@@ -171,9 +187,10 @@ export function ElementMenu({ at, onClose, onRename, onCloseFocus }: ElementMenu
           // A note (UX-17): its dialog opens once the menu has closed, as Style this… does.
           <DropdownMenuItem
             disabled={note.enabled === false}
+            {...reasonRowProps(note)}
             onSelect={() => menuDialog.choose(() => void registry.run(note.id))}
           >
-            {note.label}
+            <CommandLabel command={note} />
           </DropdownMenuItem>
         )}
         {resolveNote?.enabled === true ? item(resolveNote) : null}

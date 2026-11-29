@@ -392,6 +392,8 @@ export const shell = {
   "listToolbar.beforeName": "Add item before",
   "listToolbar.afterName": "Add item after",
   "listToolbar.endName": "Add item at the end",
+  // Why Before and After are off, with the List itself selected (#1677).
+  "listToolbar.noItem": "Select an item in the list first.",
   // The selected Header's toolbar in the Mobile view (UX-26): shows its menu open on the canvas only.
   "headerToolbar.label": "Header preview",
   "headerToolbar.showMobileMenu": "Show mobile menu",
@@ -426,6 +428,8 @@ export const shell = {
   // Desktop fills the canvas, as a site fills a browser (PH2-18); fixed widths follow it.
   "canvasToolbar.desktopFills": "Desktop (Fills the Canvas)",
   "canvasToolbar.addDevice": "Add Device…",
+  // Why Add Device… is off, at the limit (#1677).
+  "canvasToolbar.addDevice.full": "You can keep up to {max} devices.",
   "canvasToolbar.addDevice.title": "Add a Device",
   "canvasToolbar.addDevice.description":
     "Its width and height show in the device list, for you only, on every site.",
