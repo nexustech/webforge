@@ -35,7 +35,10 @@ export function StartingPointCard({
           {preview}
         </span>
         <span className={cn("flex flex-col gap-0.5 p-2", details !== undefined && "pr-20")}>
-          <span className="truncate text-sm font-medium">{title}</span>
+          {/* Up to two lines, not cut: "Photographer / Portfolio" needs more than one (#1448). */}
+          <span data-card-title="" className="line-clamp-2 break-words text-sm font-medium">
+            {title}
+          </span>
           <span className="line-clamp-2 text-xs text-muted-foreground">{subtitle}</span>
         </span>
       </label>
