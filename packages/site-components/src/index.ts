@@ -48,7 +48,6 @@ export { consentBannerHtml } from "./consent-banner.js";
 export type { ComponentSpec } from "./define.js";
 export { createLibrary, defineComponent } from "./define.js";
 export { videoEmbed } from "./embed.js";
-export { EMBED_FRAME_CLASSES } from "./embed-frame.js";
 export type { FieldValueShape } from "./field-values.js";
 export { acceptsFieldValue, fieldValueSchema, MAX_TEXT_LENGTH } from "./field-values.js";
 export { PADDED_COLUMN_CLASS } from "./frame.js";

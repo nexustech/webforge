@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import {
   type BindableSetting,
+  exportedAddress,
   type ItemValue,
   type NodeDoc,
   type SharedSectionId,
@@ -12,7 +13,6 @@ import {
 import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
-  EMBED_FRAME_CLASSES,
   type RenderContext,
   renderNodesToHtml,
 } from "@webforge/site-components";
@@ -148,10 +148,16 @@ function PreviewFrame({ drawn }: { readonly drawn: Drawn }) {
   );
 }
 
+/** Where the sample posts' pages are, in their Blog's folder. */
+const SAMPLE_FOLDER = "blog";
+
+/** A sample's address on the web: a reserved one, which goes nowhere (#1450). */
+const SAMPLE_ADDRESS = "https://example.com";
+
 /** A sample post of a Latest posts preview: its title, the 1st of `month` 2026 and a summary. */
 const samplePost = (title: string, month: number): SiteCollection["items"][number] => ({
   pageId: `sample-post-${month}`,
-  path: `blog/sample-post-${month}`,
+  path: `${SAMPLE_FOLDER}/sample-post-${month}`,
   values: {
     title: { kind: "text", text: title },
     date: { kind: "date", date: `2026-${String(month).padStart(2, "0")}-01` },
@@ -167,27 +173,16 @@ const UNLINKED_BUTTONS: Pick<RenderContext, "elementHint"> = {
   elementHint: (missing) => (missing === "buttonLink" ? "" : undefined),
 };
 
-/**
- * What a preview draws in place of what an element lacks (#1450): a button greyed for want of a
- * link, and the space an Embed video or Embed map takes, its shape on a site without the canvas's
- * words. Never the video or map itself, which would load from the web.
- */
-const sampleHint: NonNullable<RenderContext["elementHint"]> = (missing) => {
-  if (missing === "videoAddress") return <span className={`block ${EMBED_FRAME_CLASSES.video}`} />;
-  if (missing === "mapAddress") return <span className={`block ${EMBED_FRAME_CLASSES.map}`} />;
-  return UNLINKED_BUTTONS.elementHint?.(missing);
-};
-
 /** Sample profiles for Social links (#1450): reserved addresses, which go nowhere. */
 const SAMPLE_PROFILES: readonly SocialProfile[] = (
   ["facebook", "instagram", "linkedin"] as const
-).map((network) => ({ network, url: `https://example.com/${network}` }));
+).map((network) => ({ network, url: `${SAMPLE_ADDRESS}/${network}` }));
 
 /**
  * What a preview is drawn with (#1175, #1450): the editor's context, with sample contact details,
  * opening hours, posts and social profiles where a section shows the site's, a sample post for a
- * Blog's design to show (its tags, its address to share), and the space a picture or an embed takes
- * where there's none yet. What it looks like once filled in, never the site's own details, and none
+ * Blog's design to show (its tags, its address to share), and the space a picture takes and an
+ * embed's empty frame where there's none yet (never the video or map, which would load from the web). What it looks like once filled in, never the site's own details, and none
  * of the canvas's hints. Addresses are reserved ones (`example.com`), and nothing in it loads
  * anything.
  */
@@ -199,23 +194,21 @@ export function previewContext(): RenderContext {
     "contact.email": t("add.sample.email"),
     "contact.address": t("add.sample.address"),
   };
-  const folder = "blog";
+  // The newest post, as its page would show it, with two tags.
+  const newest = samplePost(t("add.sample.post1"), 11);
   const posts: SiteCollection = {
     id: "sample-blog",
     name: "",
-    folder,
-    items: [
-      samplePost(t("add.sample.post1"), 11),
-      samplePost(t("add.sample.post2"), 10),
-      samplePost(t("add.sample.post3"), 9),
-    ],
+    folder: SAMPLE_FOLDER,
+    items: [newest, samplePost(t("add.sample.post2"), 10), samplePost(t("add.sample.post3"), 9)],
   };
-  // The newest post, as its page would show it, with two tags.
-  const [post] = posts.items;
   const tags = [t("add.sample.tag1"), t("add.sample.tag2")];
   const item: Readonly<Record<string, ItemValue>> = {
-    ...post?.values,
-    tags: { kind: "tags", tags: tags.map((name) => ({ name, path: tagPath(folder, name) })) },
+    ...newest.values,
+    tags: {
+      kind: "tags",
+      tags: tags.map((name) => ({ name, path: tagPath(SAMPLE_FOLDER, name) })),
+    },
   };
   return {
     ...EDITOR_RENDER_CONTEXT,
@@ -227,16 +220,17 @@ export function previewContext(): RenderContext {
     posts: () => posts,
     socialProfiles: SAMPLE_PROFILES,
     item: (field) => item[field],
-    pageAddress: `https://example.com/${post?.path ?? folder}.html`,
+    pageAddress: exportedAddress(SAMPLE_ADDRESS, newest.path),
     // Defined, so an image not chosen yet draws the space it takes, as on the canvas: a Gallery's,
     // a logo's, a team member's photo.
     emptyImage: () => null,
-    elementHint: sampleHint,
+    emptyEmbed: true,
+    ...UNLINKED_BUTTONS,
   };
 }
 
 /** Each kind's {@link sampleNode}, by library: made once, so its drawing is kept. */
-const sampleNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc | undefined>>();
+const sampleNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc>>();
 
 /**
  * `type`'s node as a preview draws it (#1175, #1450): its defaults, with its definition's `sample`
@@ -244,28 +238,26 @@ const sampleNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc | undefine
  * each time, so its drawing is kept; none for a type `library` doesn't have.
  */
 export function sampleNode(library: ComponentLibrary, type: string): NodeDoc | undefined {
+  const definition = library.components[type];
+  if (definition === undefined) return undefined;
   let nodes = sampleNodes.get(library);
   if (nodes === undefined) {
     nodes = new Map();
     sampleNodes.set(library, nodes);
   }
-  if (!nodes.has(type)) {
-    const definition = library.components[type];
-    nodes.set(
+  let node = nodes.get(type);
+  if (node === undefined) {
+    node = {
       type,
-      definition === undefined
-        ? undefined
-        : {
-            type,
-            props: {
-              ...structuredClone(definition.defaults),
-              ...structuredClone(definition.sample ?? {}),
-              id: "preview",
-            },
-          },
-    );
+      props: {
+        ...structuredClone(definition.defaults),
+        ...structuredClone(definition.sample ?? {}),
+        id: "preview",
+      },
+    };
+    nodes.set(type, node);
   }
-  return nodes.get(type);
+  return node;
 }
 
 /** `node` as the export writes it, in `theme` with its kind's look, with the CSS its classes need. */
@@ -337,10 +329,10 @@ function SectionPreview({
 const VISIBLE_PART = /<(img|svg|picture|video|iframe|input|textarea|select|button|hr)\b/;
 
 /**
- * The dashed space a picture or an embed takes until it's chosen (#1450): an Image's (its class),
- * an Embed video's or map's (styled inline, as the canvas's site CSS has only the site's classes).
+ * The space a picture or an embed takes until it's chosen (#1450): an Image's dashed box, an
+ * embed's empty frame.
  */
-const EMPTY_SPACE = /\bborder-dashed\b|border:\s*2px dashed/;
+const EMPTY_SPACE = /\b(border-dashed|site-embed)\b/;
 
 /**
  * Whether `html` shows anything (#1175): a Section with nothing in it yet draws an empty box, and

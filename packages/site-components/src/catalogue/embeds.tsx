@@ -4,7 +4,7 @@ import { bindingOf } from "@webforge/model";
 import type { ReactNode } from "react";
 import { defineComponent } from "../define.js";
 import { type Embed, mapEmbed, videoEmbed } from "../embed.js";
-import { EmbedFrame, type EmbedKind } from "../embed-frame.js";
+import { EmbedFrame, type EmbedKind, EmptyEmbedFrame } from "../embed-frame.js";
 import {
   type ContentWidth,
   contentWidthClass,
@@ -211,6 +211,17 @@ function embedElement({
 }) {
   // Bound to an empty Site Settings value: filled in there, as other bound elements say.
   const key = bindingOf(values.bindings, "address");
+  // A preview's: its frame, empty, to see its look against (#1450).
+  if (embed === null && context.emptyEmbed === true) {
+    return (
+      <div
+        className={`site-${name}${marginClasses(values.margin)}${entranceClasses(values)}`}
+        {...entranceAttributes(values)}
+      >
+        <EmptyEmbedFrame kind={kind} />
+      </div>
+    );
+  }
   const hint =
     embed !== null
       ? undefined
