@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started]
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Saving, copies and backups
@@ -95,7 +95,7 @@ A report says which version of {appName} you have, what kind of computer it runs
 
 {appName} never sends it. It helps the people testing {appName} tell us what to improve, if they choose to send it with their report.
 
-To see it, choose **Help › Diagnostics…**. It shows everything the summary holds, in words, such as _Sites exported: 2_. It also shows a random install number, which tells two reports from the same computer apart without saying whose they are, and your computer's details: its system, memory and display scale.
+To see it, choose **Help › Diagnostics…**. It shows everything the summary holds, in words, such as _Sites exported: 2_ or _Sites started › Start a Site: 1_: each part named as {appName} names it everywhere else. The saved report keeps the short names {appName} stores them by, as the people reading it need. It also shows a random install number, which tells two reports from the same computer apart without saying whose they are, and your computer's details: its system, memory and display scale.
 
 - **Save Report…** saves one file, the summary and your newest crash reports, wherever you choose. Attach it to your report or email.
 - **Open the Folder** opens the folder that holds the summary and the crash reports.

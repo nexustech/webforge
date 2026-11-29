@@ -28,7 +28,7 @@ const SHOWN: Diagnostics = {
   counts: [
     { field: "sites.started", name: "template", count: 3 },
     { field: "sites.exports", count: 1 },
-    { field: "failures.export", name: "folder-unwritable", count: 1 },
+    { field: "failures.export", name: "write-failed", count: 1 },
   ],
   timings: [
     { field: "startup", samples: 3, medianMs: 1100 },
@@ -70,7 +70,7 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
       expect(words, field).not.toBe(`diagnostics.field.${field}`);
       expect(words.trim(), field).not.toBe("");
     }
-    expect(countWords("sites.started", "template")).toBe("Sites started › template");
+    expect(countWords("sites.started", "template")).toBe("Sites started › A template");
   });
 
   it("is in the Help menu, and shows the summary in words, the install number and the computer", async () => {
@@ -80,7 +80,15 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
       menu: "help",
     });
     const dialog = await open();
-    expect(await dialog.findByText("Sites started › template: 3")).toBeDefined();
+    // Each name in the app's words, not as the summary stores it (#1447).
+    expect(await dialog.findByText("Sites started › A template: 3")).toBeDefined();
+    expect(
+      dialog.getByText("Exports that failed › Its files couldn't be written: 1"),
+    ).toBeDefined();
+    // Its counts' box is padded: its text keeps clear of the edge and the focus outline (#1447).
+    expect(dialog.getByRole("region", { name: t("diagnostics.counted") }).className).toContain(
+      "p-3",
+    );
     expect(dialog.getByText("Sites exported: 1")).toBeDefined();
     expect(dialog.getByText(SHOWN.installId)).toBeDefined();
     expect(dialog.getByText(/0\.3\.0 \(beta\) on Windows 10\.0\.26300, x64, 16 GB/)).toBeDefined();

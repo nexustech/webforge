@@ -60,6 +60,46 @@ export function usageCommandOf(id: string): string | undefined {
   return family;
 }
 
+// What main counts by these names (main/usage.ts), here so Help › Diagnostics… can word each one
+// (#1447): written once, for both processes.
+
+/** How a new site was made: empty, from a template, through the quick start, or from a brief. */
+export const SITE_STARTS = ["blank", "template", "quickStart", "brief"] as const;
+
+/** Where a site was published to: Netlify, or by file transfer with its protocol. */
+export const HOST_KINDS = ["netlify", "ftps", "ftp", "sftp"] as const;
+
+/** What an AI app's request came to (`AiResponse`'s statuses). */
+export const AI_OUTCOMES = [
+  "done",
+  "invalid",
+  "not-found",
+  "refused",
+  "busy",
+  "declined",
+  "waiting",
+] as const;
+
+/** What became of one of the Assistant's tool calls. */
+export const ASSISTANT_TOOL_STATES = [
+  "done",
+  "refused",
+  "declined",
+  "busy",
+  "invalid",
+  "failed",
+] as const;
+
+/** Why adding files to Media left one out, or failed. */
+export const FILE_FAILURES = [
+  "unsupported",
+  "too-large",
+  "not-text",
+  "no-site",
+  "read-only",
+  "unknown",
+] as const;
+
 /** The quick start's steps, in order (QS-1). */
 export const QUICK_START_STEPS = ["business", "look", "pages", "details"] as const;
 
