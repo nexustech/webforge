@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { notTitleCase } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -41,7 +42,7 @@ describe("shortcutSheet", () => {
     ]);
     // Saving is the main process's, not a command, and Preview isn't registered yet.
     expect(sheet.find(({ group }) => group === "site")?.rows).toEqual([
-      { label: "Save now", keys: ["Ctrl+S"] },
+      { label: "Save Now", keys: ["Ctrl+S"] },
     ]);
   });
 
@@ -70,7 +71,7 @@ describe("shortcutSheet", () => {
     };
     const rows = (mac: boolean) =>
       shortcutSheet(registry(mac).list(), mac).flatMap((group) => group.rows);
-    const reset = "Reset an option or group to its default";
+    const reset = "Reset an Option or Group to Its Default";
 
     expect(rows(false).find((row) => row.label === "Move Up")?.keys).toEqual([
       "Ctrl+Alt+↑",
@@ -79,6 +80,39 @@ describe("shortcutSheet", () => {
     expect(rows(false).some((row) => row.label === reset)).toBe(false);
     expect(rows(true).find((row) => row.label === "Move Up")?.keys).toEqual(["⌥⌘↑"]);
     expect(rows(true).find((row) => row.label === reset)?.keys).toEqual(["⌘⎋"]);
+  });
+
+  it("names each row in Title Case, as the commands beside it are (T5, #1457)", () => {
+    for (const mac of [false, true]) {
+      for (const { rows } of shortcutSheet([], mac)) {
+        for (const row of rows) expect(notTitleCase(row.label), row.label).toBeUndefined();
+      }
+    }
+  });
+
+  it("names zoom's plus and minus keys, so they read as keys, but a Mac's signs (#1457)", () => {
+    const registry = (mac: boolean) => {
+      const commands = createCommandRegistry({ mac });
+      commands.register({ id: COMMAND_IDS.zoomIn, label: "Zoom In", menu: "view", run: vi.fn() });
+      commands.register({ id: COMMAND_IDS.zoomOut, label: "Zoom Out", menu: "view", run: vi.fn() });
+      return commands;
+    };
+    const keys = (mac: boolean, label: string) =>
+      shortcutSheet(registry(mac).list(), mac, [])
+        .flatMap((group) => group.rows)
+        .find((row) => row.label === label)?.keys;
+
+    expect(keys(false, "Zoom In")).toEqual(["Ctrl+=", "Ctrl+Plus"]);
+    expect(keys(false, "Zoom Out")).toEqual(["Ctrl+Minus"]);
+    expect(keys(true, "Zoom In")).toEqual(["⌘=", "⌘+"]);
+    expect(keys(true, "Zoom Out")).toEqual(["⌘−"]);
+    // Found by the key's name and by its sign.
+    const found = (search: string) =>
+      filterSheet(shortcutSheet(registry(false).list(), false, []), search).flatMap((group) =>
+        group.rows.map((row) => row.label),
+      );
+    expect(found("ctrl+plus")).toEqual(["Zoom In"]);
+    expect(found("minus")).toEqual(["Zoom Out"]);
   });
 });
 
@@ -91,9 +125,9 @@ describe("Layers' rows", () => {
       for (const row of layers(mac)) expect(row.keys.length, row.label).toBeLessThanOrEqual(2);
     }
     expect(layers(false).slice(0, 9)).toEqual([
-      { label: "Previous layer", keys: ["↑"] },
-      { label: "Next layer", keys: ["↓"] },
-      { label: "Open or close a layer", keys: ["→", "←"] },
+      { label: "Previous Layer", keys: ["↑"] },
+      { label: "Next Layer", keys: ["↓"] },
+      { label: "Open or Close a Layer", keys: ["→", "←"] },
       { label: "Select Parent", keys: ["Ctrl+↑"] },
       { label: "Select First Element Inside", keys: ["Ctrl+↓"] },
       { label: "Select Previous Element Beside It", keys: ["Ctrl+←"] },

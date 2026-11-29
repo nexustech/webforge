@@ -4,7 +4,7 @@ id: keyboard-shortcuts
 title: Keyboard shortcuts
 summary: Every keyboard shortcut in {appName}, by what it does.
 related: [the-editor, editing-on-the-page, layers, edit-panel]
-updated: 2026-11-25
+updated: 2026-11-29
 ---
 
 # Keyboard shortcuts
@@ -21,7 +21,7 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 | ---------- | ----------------------------------------- |
 | Ctrl+N     | New Site…                                 |
 | Ctrl+O     | Open Site…                                |
-| Ctrl+S     | Save now ({appName} also saves by itself) |
+| Ctrl+S     | Save Now ({appName} also saves by itself) |
 | Ctrl+Alt+S | Save Version…                             |
 | Ctrl+I     | Preview (when you're not typing text)     |
 | Ctrl+E     | Export Site…                              |
@@ -46,7 +46,7 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 | Enter                     | Edit Text                                                                |
 | A letter, digit or sign   | Edit the text, starting with what you typed                              |
 | Backspace                 | Clear the text and edit it (deletes an item with no text of its own)     |
-| Esc                       | Cancel a drag                                                            |
+| Esc                       | Cancel a Drag                                                            |
 
 ## Selecting
 
@@ -59,23 +59,23 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 
 ## View
 
-| Keys                     | What they do                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Ctrl+P, or Ctrl+K        | Search Commands…                                                                                                 |
-| Ctrl+1 · Ctrl+2 · Ctrl+3 | Desktop · Tablet · Mobile                                                                                        |
-| Ctrl+= · Ctrl+−          | Zoom the page in · out                                                                                           |
-| Ctrl+0                   | Actual size                                                                                                      |
-| Ctrl+9                   | Zoom to fit                                                                                                      |
-| Ctrl+Alt+= · Ctrl+Alt+−  | Make all of {appName} bigger · smaller (Zoom In Interface · Zoom Out Interface)                                  |
-| Ctrl+Alt+0               | Back to 100% (Reset Interface Zoom)                                                                              |
-| Ctrl+Shift+O             | Show or hide outlines on the page                                                                                |
-| Ctrl+Shift+N             | Show or hide element names on the page                                                                           |
-| Ctrl+Alt+B               | Show or hide the left panels                                                                                     |
-| Ctrl+Alt+Shift+B         | Show or hide the right panels                                                                                    |
-| Ctrl+J                   | Show or hide the bottom panel (Site Check, Find and Replace)                                                     |
-| F6 · Shift+F6            | Next · previous part of the window: the title bar, the left panels, the page, the bottom panel, the right panels |
-| ?                        | Keyboard shortcuts (with a text item selected on the page, it types a question mark there)                       |
-| F1                       | {appName} Help                                                                                                   |
+| Keys                                         | What they do                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Ctrl+P, or Ctrl+K                            | Search Commands…                                                                                                 |
+| Ctrl+1 · Ctrl+2 · Ctrl+3                     | Desktop · Tablet · Mobile                                                                                        |
+| Ctrl+= or Ctrl+Plus · Ctrl+Minus             | Zoom the page in · out                                                                                           |
+| Ctrl+0                                       | Actual size                                                                                                      |
+| Ctrl+9                                       | Zoom to fit                                                                                                      |
+| Ctrl+Alt+= or Ctrl+Alt+Plus · Ctrl+Alt+Minus | Make all of {appName} bigger · smaller (Zoom In Interface · Zoom Out Interface)                                  |
+| Ctrl+Alt+0                                   | Back to 100% (Reset Interface Zoom)                                                                              |
+| Ctrl+Shift+O                                 | Show or hide outlines on the page                                                                                |
+| Ctrl+Shift+N                                 | Show or hide element names on the page                                                                           |
+| Ctrl+Alt+B                                   | Show or hide the left panels                                                                                     |
+| Ctrl+Alt+Shift+B                             | Show or hide the right panels                                                                                    |
+| Ctrl+J                                       | Show or hide the bottom panel (Site Check, Find and Replace)                                                     |
+| F6 · Shift+F6                                | Next · previous part of the window: the title bar, the left panels, the page, the bottom panel, the right panels |
+| ?                                            | Keyboard shortcuts (with a text item selected on the page, it types a question mark there)                       |
+| F1                                           | {appName} Help                                                                                                   |
 
 ## While typing text
 
@@ -83,8 +83,8 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 | ------------------------ | ------------------------------------ |
 | Ctrl+B · Ctrl+I · Ctrl+U | Bold · italic · underline            |
 | Ctrl+K                   | Link…                                |
-| Shift+Enter              | New line                             |
-| Alt+Enter                | Split into two elements              |
+| Shift+Enter              | New Line                             |
+| Alt+Enter                | Split into Two Elements              |
 | Shift+Space              | Space that never breaks across lines |
 
 While you type, Ctrl+I, Ctrl+U and Ctrl+K style your text instead of opening Preview, Publish or Search Commands.

@@ -24,7 +24,7 @@ function commands(mac: boolean): readonly Command[] {
     ["edit.toggleHidden", "Leave Off the Website"],
     ["edit.rename", "Rename…"],
     ["edit.selectParent", "Select Parent"],
-    ["edit.selectChild", "Select first child"],
+    ["edit.selectChild", "Select First Element Inside"],
     [COMMAND_IDS.commandBox, "Search Commands…"],
     [COMMAND_IDS.zoomIn, "Zoom In"],
     [COMMAND_IDS.zoomOut, "Zoom Out"],

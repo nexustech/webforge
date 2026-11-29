@@ -358,8 +358,8 @@ test("a page with 200+ elements against the editing budgets", async () => {
     // column is a strip of icons, as on macOS' smaller screen (#1166, #1337).
     const selected = rightPanels.getByRole("tab", { selected: true }).first();
     const shownTab = (await selected.count()) > 0 ? await selected.textContent() : null;
-    // Site › Theme…: the Theme tab wherever the panels put it.
-    await chooseFromMenu(app, page, "Site", "Theme…");
+    // Site › Show Theme Tab: the Theme tab wherever the panels put it.
+    await chooseFromMenu(app, page, "Site", "Show Theme Tab");
     await page
       .locator('[data-field="color.primary"]')
       .getByRole("button", { name: "Brand" })

@@ -261,8 +261,13 @@ describe("shortcuts", () => {
     expect(formatShortcut("Mod+Backspace", true)).toBe("⌘⌫");
     expect(formatShortcut("Mod+Alt+ArrowUp", false)).toBe("Ctrl+Alt+↑");
     expect(formatShortcut("Mod+Alt+ArrowUp", true)).toBe("⌥⌘↑");
-    expect(formatShortcut("Mod+-", false)).toBe("Ctrl+−");
-    expect(formatShortcut("Mod+Plus", false)).toBe("Ctrl++");
+    // Plus and minus by name, as "+" joins the keys (#1457); a Mac joins none, so keeps the signs.
+    expect(formatShortcut("Mod+-", false)).toBe("Ctrl+Minus");
+    expect(formatShortcut("Mod+Plus", false)).toBe("Ctrl+Plus");
+    expect(formatShortcut("Mod+Alt+Plus", false)).toBe("Ctrl+Alt+Plus");
+    expect(formatShortcut("Mod+=", false)).toBe("Ctrl+=");
+    expect(formatShortcut("Mod+-", true)).toBe("⌘−");
+    expect(formatShortcut("Mod+Plus", true)).toBe("⌘+");
     // Modifiers alone, held while dragging (1.35): shown, never matched.
     expect(formatShortcut("Mod", false)).toBe("Ctrl");
     expect(formatShortcut("Mod+Shift", false)).toBe("Ctrl+Shift");
