@@ -70,7 +70,7 @@ Checked at 960 × 600 and 1366 × 768, in Dark and Light, and at 125% interface 
 
 In the order a check would pay back, by how often each fault came back:
 
-1. **A disabled control with no reason** (four times). A walk of every menu and every story's disabled controls, failing one with no reason. #1714 asks for the test for menus.
+1. **A disabled control with no reason** (four times). A walk of every menu and every story's disabled controls, failing one with no reason. #1714 asks for a test of each control it names (three menu items and the Edit panel's disabled group buttons); the walk itself has no issue yet.
 2. **Cut text** (three times). A story and E2E helper that fails a label whose text is wider than its box. #1719 asks for it in the Edit panel.
 3. **A control hidden until hovered** (twice). `target-size.spec.ts` already finds hover-only controls; it could fail one that has no resting state. #1697.
 4. **A menu opened at a point** (once, after two faults of the same kind in dialogs and the View menu). A right-click case low on the canvas in `CASES`. #1713.
@@ -84,7 +84,7 @@ The fixes for the 25 Nov review brought or left six new faults in the screens be
 
 ## 8. Rules from the earlier reviews, and states not yet tested
 
-**Adopted (product owner, 29 Nov 2026).** Sections 1 to 5 write down what was already decided and fixed. These thirty-five are rules the same reviews point to that nothing stated as a rule, and states no review has tested. They are held by review until a check is written. **What already holds each one was not checked beyond what its row says:** many of the faults named were fixed at the time, so a row may already have a test, and it will name it once that's looked at.
+**UR-1. Adopted (product owner, 29 Nov 2026).** Sections 1 to 5 write down what was already decided and fixed. These thirty-five are rules the same reviews point to that nothing stated as a rule, and states no review has tested. They are held by review until a check is written. **What already holds each one was not checked beyond what its row says:** many of the faults named were fixed at the time, so a row may already have a test, and it will name it once that's looked at.
 
 ### 8.1 The app says what it did, and what it's doing
 
@@ -94,7 +94,7 @@ The fixes for the 25 Nov review brought or left six new faults in the screens be
 | **What a click opens shows what it promised.** A panel opened from a count shows the first rows of what was counted, at the smallest window too.                                                                                | F2 (Site Check opened one line tall)                                                                                      |
 | **Selecting something from outside the canvas brings it into view:** from Site Check, Layers, Find, Undo History. A new page opens at its top.                                                                                  | F3, F19                                                                                                                   |
 | **Work that takes over a second shows that it's going,** and half-drawn content is never shown: no unstyled page, no blank canvas, no picture arriving late into a space that wasn't kept for it. One shared loading component. | Audit fix 7, F21, L2, #1682; audit §9.5 found no loading component, and editor-ui exports none today                      |
-| **A button that starts work can't be pressed twice,** and work that takes more than a few seconds can be stopped.                                                                                                               | No finding: no review has tested it                                                                                       |
+| **A button that starts work can't be pressed twice,** and work that takes over 10 seconds can be stopped (§9.2).                                                                                                                | No finding: no review has tested it                                                                                       |
 | **An empty state says the next step, and the right one for now.** It is `EmptyState`, never a bare sentence.                                                                                                                    | Audit fix 6 (Elements said "Add a section first" with a section selected)                                                 |
 | **An error says what went wrong and what to do next,** where the person is looking. On a form, the first field at fault is scrolled to and focused. No "Fill this in.", no "… didn't work." alone.                              | F18, audit §7.5, audit fix 8                                                                                              |
 | **A warning comes with the change that causes it,** not later in Site Check.                                                                                                                                                    | F15 (a brand colour that failed contrast gave no warning when chosen)                                                     |
@@ -150,7 +150,7 @@ The three reviews ran one synthetic site, on Windows, at two window sizes. These
 
 ## 9. Established practice
 
-**Adopted (product owner, 29 Nov 2026).** Twenty-two practices from outside this project: Nielsen's heuristics and response-time limits, the laws of Fitts, Hick and Jakob, and WCAG 2.2. They are held by review until a check is written, and **the app hasn't been checked against them yet**: where it already follows one, the row will say so once that's looked at; where it doesn't, the fault gets an issue.
+**UR-2. Adopted (product owner, 29 Nov 2026).** Twenty-two practices from outside this project: Nielsen's heuristics and response-time limits, the laws of Fitts, Hick and Jakob, and WCAG 2.2. They are held by review until a check is written, and **the app hasn't been checked against them yet**: where it already follows one, the row will say so once that's looked at; where it doesn't, the fault gets an issue.
 
 ### 9.1 Forms and input
 
@@ -187,7 +187,7 @@ The three reviews ran one synthetic site, on Windows, at two window sizes. These
 | Rule                                                                                                                                                                                                              | Source      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | **Colour is never the only signal.** A problem or a state has an icon or words too.                                                                                                                               | WCAG 1.4.1  |
-| **A tooltip can be closed with Esc, pointed at without vanishing, and stays until it's dismissed.**                                                                                                               | WCAG 1.4.13 |
+| **A tooltip can be closed with Esc, pointed at without vanishing, and stays while the pointer or the focus is on it,** until Esc or until it no longer applies.                                                   | WCAG 1.4.13 |
 | **The interface works at 200% text.** How this meets the 960 × 600 minimum is an open question: at 200% that window has the room of 480 × 300. Decide the size at which 200% must work before a check is written. | WCAG 1.4.4  |
 | **Help is in the same place on every screen:** each dialog's link to its help page sits in the same corner.                                                                                                       | WCAG 3.2.6  |
 
