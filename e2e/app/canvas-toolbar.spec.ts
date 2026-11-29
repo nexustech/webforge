@@ -417,8 +417,13 @@ test("shows the Header's mobile menu open in the Mobile view, as a preview only 
   await canvas()
     .locator(".site-header")
     .click({ force: true, position: { x: 400, y: 10 } });
-  await expect(selected).toBeVisible();
-  // Wide screens have no small-screen menu to preview.
+  await expect(
+    page.getByRole("navigation", { name: "Where the selection is" }).getByRole("button", {
+      name: "Header",
+    }),
+  ).toBeVisible();
+  // Wide screens have no small-screen menu to preview: its toolbar, on the breadcrumb line
+  // (UI5b), shows nothing.
   await expect(selected.getByRole("button", { name: "Show mobile menu" })).toHaveCount(0);
 
   await toolbar().getByRole("radio", { name: "Mobile" }).click();

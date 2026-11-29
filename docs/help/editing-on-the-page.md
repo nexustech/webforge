@@ -116,10 +116,10 @@ When an AI writes a detail you didn't give it, such as a price, an opening time 
 
 ## Toolbars for some elements
 
-A row under the canvas toolbar offers extra buttons for the selected item:
+Some items have extra buttons of their own, at the right end of the line above the page that shows where the selected item sits:
 
 - **Heading:** its level, _Title_, _Heading_ or _Subheading_.
 - **List:** **Add item** before or after the selected item, or at the end. With the whole List selected, only **At the end** works: the others say to select an item first.
-- **Columns:** **Add column**, **Remove last column**, the **Column widths** on the device you're viewing, and **Show column outlines**.
+- **Columns:** **Add column**, **Remove last column**, the **Column widths** on the device you're viewing, and **Show column outlines**. In a narrow window it hides its labels (point at a button to see its name), then moves **Show column outlines** into **…**.
 - **Header:** in the Mobile view, **Show mobile menu**, to see and edit the menu as it opens on a phone.
 - **Footer** and its columns: **Start from** _Simple_, _Columns_ or _Full_, **Add column** and **Remove last column**. See [Header and Footer](header-and-footer.md#header-and-footer).
