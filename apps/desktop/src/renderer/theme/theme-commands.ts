@@ -6,7 +6,7 @@ import { THEME_PANEL_ID } from "./register-theme-panel.js";
 import type { StudioState } from "./studio/studio-state.js";
 
 /**
- * Site › Theme… (#452, #1016), which shows the Theme tab, opening the right column if it's closed,
+ * Site › Show Theme Tab (#452, #1016, #1457), which shows the Theme tab, opening the right column if it's closed,
  * so the site's theme is found from the menu bar, the command box and the shortcut sheet too; and
  * Site › Theme Studio… (2.3b), which opens Theme Studio, drawn by the window whatever the panels
  * show. Returns a function that removes them.

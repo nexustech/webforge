@@ -80,6 +80,23 @@ describe("Site Check's Write One… (#873)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("says why Use This is off while the text is empty, and uses nothing (#1451)", async () => {
+    const { session, user } = setUp({
+      draft: { status: "ok", texts: ["Sourdough baked daily in Leeds."], costUsd: 0.001 },
+    });
+    await user.click(await screen.findByRole("button", { name: "Write One…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Write a Description" });
+    await user.clear(await within(dialog).findByRole("textbox", { name: "Description" }));
+    const use = within(dialog).getByRole("button", { name: "Use This" });
+    expect(use.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(use.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Write the text first.",
+    );
+    await user.click(use);
+    expect(session.history.entries()).toEqual([]);
+    expect(screen.getByRole("dialog", { name: "Write a Description" })).toBeTruthy();
+  });
+
   it("changes nothing on Cancel, and says why there's no draft", async () => {
     const { session, user } = setUp({ draft: { status: "limit-reached" } });
     await user.click(await screen.findByRole("button", { name: "Write One…" }));

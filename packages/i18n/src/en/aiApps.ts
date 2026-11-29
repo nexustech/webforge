@@ -30,6 +30,8 @@ export const aiApps = {
     "“{name}” can't reach your sites any more. To use it again, add it again with a new key.",
   "aiApps.removeConfirm": "Remove",
   "aiApps.add": "Add AI App…",
+  // Why Add AI App is off, while it is (#1451).
+  "aiApps.add.off": "Turn on “Let AI apps connect” first.",
   "aiApps.add.which": "Which app?",
   "aiApps.client.claude.label": "Claude Desktop",
   "aiApps.client.claude.hint":

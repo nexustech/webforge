@@ -555,6 +555,61 @@ describe("Tooltip", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it("says why only while unavailable, without remounting the button as the reason comes and goes (#1451)", async () => {
+    const user = userEvent.setup();
+    const button = (off: boolean) => (
+      <Button unavailable={off} tooltip={off ? "Write what happened first." : undefined}>
+        Copy
+      </Button>
+    );
+    const view = render(button(true));
+    const copy = screen.getByRole("button", { name: "Copy" });
+    const describedBy = () => copy.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(describedBy())?.textContent).toBe("Write what happened first.");
+
+    view.rerender(button(false));
+    // The same element, now described by nothing, and with no tooltip to open.
+    expect(screen.getByRole("button", { name: "Copy" })).toBe(copy);
+    expect(copy.getAttribute("aria-disabled")).toBe("false");
+    expect(copy.hasAttribute("aria-describedby")).toBe(false);
+    await user.hover(copy);
+    await user.tab();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    view.rerender(button(true));
+    expect(screen.getByRole("button", { name: "Copy" })).toBe(copy);
+    expect(document.getElementById(describedBy())?.textContent).toBe("Write what happened first.");
+  });
+
+  it("holds a menu's trigger closed while unavailable, to the pointer and the keyboard (#1451)", async () => {
+    const user = userEvent.setup();
+    const menu = (off: boolean) => (
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button unavailable={off} tooltip={off ? "A site can have up to 10." : undefined}>
+            Add Destination
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Netlify…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    const view = render(menu(true));
+    const trigger = screen.getByRole("button", { name: "Add Destination" });
+    await user.click(trigger);
+    expect(screen.queryByRole("menu")).toBeNull();
+    trigger.focus();
+    for (const key of ["{Enter}", " ", "{ArrowDown}"]) {
+      await user.keyboard(key);
+      expect(screen.queryByRole("menu"), key).toBeNull();
+    }
+
+    view.rerender(menu(false));
+    await user.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "Netlify…" })).toBeTruthy();
+  });
+
   it("keeps a button with a tooltip working as a menu's trigger (#1011)", async () => {
     render(
       <DropdownMenu modal={false}>

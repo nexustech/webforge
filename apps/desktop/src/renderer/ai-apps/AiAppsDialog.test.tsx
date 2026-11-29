@@ -440,7 +440,13 @@ describe("AI apps (4.9)", () => {
     cleanup();
     const off = setUp({ enabled: false, address: null });
     const add = await off.dialog().findByRole("button", { name: "Add AI App…" });
-    expect((add as HTMLButtonElement).disabled).toBe(true);
+    // Off, but reachable, saying why to the keyboard and a screen reader too (#1451).
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(add.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Turn on “Let AI apps connect” first.",
+    );
+    await off.user.click(add);
+    expect(off.dialog().queryByRole("textbox", { name: "Name" })).toBeNull();
   });
 
   it("turns AI apps on and off at once", async () => {
@@ -450,9 +456,13 @@ describe("AI apps (4.9)", () => {
     expect(mcp.setEnabled).toHaveBeenCalledWith(true);
     await waitFor(() =>
       expect(
-        (dialog().getByRole("button", { name: "Add AI App…" }) as HTMLButtonElement).disabled,
-      ).toBe(false),
+        dialog().getByRole("button", { name: "Add AI App…" }).getAttribute("aria-disabled"),
+      ).toBe("false"),
     );
+    // On, it has no reason to give.
+    expect(
+      dialog().getByRole("button", { name: "Add AI App…" }).hasAttribute("aria-describedby"),
+    ).toBe(false);
   });
 
   it("removes an app after asking, cutting it off", async () => {

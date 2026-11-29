@@ -190,7 +190,9 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
           <DialogFooter className="flex-wrap gap-2">
             <Button
               variant="ghost"
-              disabled={diagnostics === undefined || diagnostics === null}
+              // Off while they load (briefly, no reason) or while nothing is counted (#1451).
+              unavailable={diagnostics === undefined || diagnostics === null}
+              tooltip={diagnostics === null ? t("diagnostics.clear.nothing") : undefined}
               onClick={() => setConfirming(true)}
             >
               {t("diagnostics.clear")}

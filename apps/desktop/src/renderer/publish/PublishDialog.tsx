@@ -424,6 +424,12 @@ export function PublishDialog({
   const editedNetlify = edited?.destination.kind === "netlify" ? edited.destination : undefined;
   const cannotAdd =
     listed === undefined || listed === "unreadable" || listed.length >= PUBLISH_DESTINATIONS_MAX;
+  // Why Add Destination is off at the limit, to the keyboard too (#1451). While the list loads it's
+  // off for a moment with no reason; one that can't be read hides it, and says so.
+  const whyNotAdd =
+    Array.isArray(listed) && listed.length >= PUBLISH_DESTINATIONS_MAX
+      ? t("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
+      : undefined;
 
   return (
     <>
@@ -550,7 +556,8 @@ export function PublishDialog({
                 {listed === "unreadable" || listed?.length === 0 ? null : netlify === undefined ? (
                   <Button
                     variant="outline"
-                    disabled={cannotAdd}
+                    unavailable={cannotAdd}
+                    tooltip={whyNotAdd}
                     data-destination-add=""
                     onClick={() => edit({ kind: "file-transfer", listed: undefined }, ADD_BUTTON)}
                   >
@@ -561,7 +568,13 @@ export function PublishDialog({
                   // first one is chosen from cards instead (#1014).
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" disabled={cannotAdd} data-destination-add="">
+                      {/* Unavailable holds the menu closed too, as Radix opens it on pointer down. */}
+                      <Button
+                        variant="outline"
+                        unavailable={cannotAdd}
+                        tooltip={whyNotAdd}
+                        data-destination-add=""
+                      >
                         {t("publish.destinations.add")}
                         <ChevronDownIcon aria-hidden />
                       </Button>

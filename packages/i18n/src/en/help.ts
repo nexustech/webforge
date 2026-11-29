@@ -70,6 +70,8 @@ export const help = {
   "diagnostics.save": "Save Report…",
   "diagnostics.openFolder": "Open the Folder",
   "diagnostics.clear": "Clear…",
+  // Why Clear… is off, while nothing is counted (#1451).
+  "diagnostics.clear.nothing": "Nothing to clear yet.",
   "diagnostics.status.saved": "Report saved. Attach it to your report or email.",
   "diagnostics.status.save-failed": "The report couldn't be saved. Try another folder.",
   "diagnostics.status.folder-failed": "The folder didn't open.",
@@ -106,6 +108,8 @@ export const help = {
     "It isn't added to the report: save it, then attach it to your issue or email.",
   "help.report.screenshot.save": "Save Screenshot…",
   "help.report.screenshot.remove": "Remove",
+  // Why the message's buttons are off, while it's empty (#1451).
+  "help.report.writeFirst": "Write what happened first.",
   "help.report.clear": "Clear Message",
   "help.report.copy": "Copy My Message",
   "help.report.issue": "Open a GitHub Issue",
