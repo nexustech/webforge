@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { type Budget, checkWork, expectMedianWithin, type Work } from "./budget.js";
+import { type Budget, checkWork, expectMedianWithin, timeForRun, type Work } from "./budget.js";
 
 // The openings' budgets, with made-up openings: no app is launched.
 // - The median of a spec's openings (#569): Windows' backstop catches a hang only (#561), so the
@@ -99,4 +99,27 @@ test("fails an opening over its wall-clock backstop, whatever its CPU", async ()
   const verdict = await checkWork(work(2, 6_500), budget(4.4, 0.163), "Opening", second.again);
   expect(second.calls()).toBe(0);
   expect(verdict.failure).toBe("Opening took 6500 ms, over its 6000 ms backstop");
+});
+
+test("gives a time limit as it is on CI, and times the local factor off it (#1690)", () => {
+  /** `timeForRun(ms)` with CI and the local factor set as given, then put back. */
+  const timeWith = (ci: string | undefined, scale: string | undefined, ms: number) => {
+    const saved = { ci: process.env.CI, scale: process.env.WEBFORGE_E2E_CPU_SCALE };
+    const set = (key: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    };
+    set("CI", ci);
+    set("WEBFORGE_E2E_CPU_SCALE", scale);
+    try {
+      return timeForRun(ms);
+    } finally {
+      set("CI", saved.ci);
+      set("WEBFORGE_E2E_CPU_SCALE", saved.scale);
+    }
+  };
+
+  expect(timeWith("true", undefined, 240_000)).toBe(240_000);
+  expect(timeWith(undefined, undefined, 240_000)).toBe(720_000);
+  expect(timeWith(undefined, "2", 10_000)).toBe(20_000);
 });
