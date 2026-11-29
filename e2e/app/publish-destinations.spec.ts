@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { startSftpServer } from "../packaged/sftp-server.js";
+import { expectGone } from "./gone.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";
 
 // A made-up password: the test never touches a real credential.
@@ -301,7 +302,8 @@ test("republishes an earlier version, the site as it is left be, and says where 
   const naming = page.getByRole("dialog", { name: "Save Version" });
   await naming.getByLabel("Version name").fill("With About");
   await naming.getByRole("button", { name: "Save Version" }).click();
-  await expect(naming).toHaveCount(0);
+  // Once Windows CI kept it in the page past 5 s (#1463): this says what kept it, if it does again.
+  await expectGone(naming, "The Save Version dialog");
   await page
     .getByRole("region", { name: "Right panels" })
     .getByRole("tab", { name: "Site" })
