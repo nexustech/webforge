@@ -123,9 +123,25 @@ describe("the plan", () => {
   });
 
   it("takes it off a PR that closed, merged or left main, found by search alone", () => {
-    const changes = plan({ open: [pr(1)], labelled: [7, 1, 5], passed, commented: new Map() });
+    const changes = plan({
+      open: [pr(1, { labels: LABELLED })],
+      labelled: [7, 1, 5],
+      passed,
+      commented: new Map(),
+    });
     expect(changes.add).toEqual([]);
     expect(changes.remove).toEqual([5, 7]);
+  });
+
+  it("trusts an open PR's own labels over a search that lags", () => {
+    // The search still lists #1 as labelled after its label came off, and not yet #2 as labelled.
+    const changes = plan({
+      open: [pr(1), pr(2, { labels: LABELLED, isDraft: true })],
+      labelled: [1],
+      passed,
+      commented: new Map(),
+    });
+    expect(changes).toMatchObject({ add: [1], remove: [2] });
   });
 
   it("lists the waiting PRs longest first", () => {
@@ -243,7 +259,7 @@ describe("flagging the pull requests on GitHub", () => {
       "api -X DELETE repos/{owner}/{repo}/issues/2/labels/awaiting%20merge%20review",
       "api -X DELETE repos/{owner}/{repo}/issues/9/labels/awaiting%20merge%20review",
     ]);
-    expect(result.lines).toContain(`Labelled #1 "${LABEL}".`);
+    expect(result.lines).toContain(`Done: label #1 "${LABEL}".`);
     expect(result.lines).toContain("#1 waits for its merge review: CI passed 30 min ago.");
     expect(result.section).toContain("| [#1](https://github.com/o/r/pull/1) PR 1 | 30 min |");
   });

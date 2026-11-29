@@ -220,20 +220,15 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install the tools' dependencies
-        run: pnpm install --frozen-lockfile --filter @webforge/tools --ignore-scripts
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
       - name: Flag the pull requests awaiting their merge review
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DRY_RUN: ${{ inputs.dry-run == true }}
-        run: |
-          if [ "$DRY_RUN" = true ]; then
-            node tools/src/awaiting-review.ts --dry-run --section "$RUNNER_TEMP/awaiting-review.md"
-          else
-            node tools/src/awaiting-review.ts --section "$RUNNER_TEMP/awaiting-review.md"
-          fi
+          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
+        run: node tools/src/awaiting-review.ts $DRY_RUN --section "$RUNNER_TEMP/awaiting-review.md"
 
       - name: Write the report
         shell: bash
@@ -248,7 +243,8 @@ jobs:
           now=$(date -u +%s)
           # The latest pull-request CI run on commit `$1`, as "state created": state as the queue's
           # job reads it (NONE, WAITING, RUNNING, SUCCESS or the conclusion), and when GitHub started
-          # the run, which is when the commit was pushed ("-" with no run).
+          # the run, which is when the commit was pushed ("-" with no run). awaiting-review.ts reads
+          # "CI passed" the same way (keep them in step).
           ci_of() {
             gh run list --workflow ci.yml --commit "$1" --event pull_request \
               --json status,conclusion,createdAt \
@@ -320,7 +316,8 @@ jobs:
           # Open, ready PRs into main from this repository, oldest first, one per line:
           # number, head, mergeable, auto-merge, branch, URL and title, tab-separated. (Asking for
           # their commits here exceeds GraphQL's limit, so dates are read per PR above.) A title's
-          # tabs, pipes and backslashes become spaces, and an @ in it can't mention anyone.
+          # tabs, pipes and backslashes become spaces, and an @ in it can't mention anyone, as
+          # awaiting-review.ts writes its section (keep the two in step).
           prs=$(gh pr list --base main --state open --limit 100 \
             --json number,title,url,isDraft,isCrossRepository,headRefName,headRefOid,mergeable,autoMergeRequest \
             --jq 'map(select((.isDraft | not) and (.isCrossRepository | not))) | sort_by(.number) | .[]

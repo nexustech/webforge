@@ -30,7 +30,8 @@ export const LABEL = "awaiting merge review";
 const LABEL_COLOUR = "fbca04";
 const LABEL_DESCRIPTION = "CI passed: waits for the coordinating session's merge review";
 
-/** The release pull request's branch, which release-please names (docs/releasing.md). */
+/** The release pull request's branch, which release-please names (docs/releasing.md). The merge
+ * queue's `report` job leaves it out by the same name (keep the two in step). */
 const RELEASE_BRANCH = /^release-please--/;
 
 const sha = z.string().regex(/^[0-9a-f]{40}$/);
@@ -116,7 +117,8 @@ export interface Plan {
 /**
  * Which pull requests get or lose the label, and which are due a comment.
  * - `open`: the open pull requests into `main`.
- * - `labelled`: every pull request with the label, open or not, into `main` or not.
+ * - `labelled`: every pull request with the label, by search: open or not, into `main` or not.
+ *   It can lag, so an open PR's own labels count instead.
  * - `passed`: when CI passed on each candidate's head (by PR number), for those it has.
  * - `commented`: the heads each waiting PR already has a comment for.
  */
@@ -135,7 +137,8 @@ export function plan(input: {
   }
   waiting.sort((a, b) => a.passedAt.localeCompare(b.passedAt) || a.number - b.number);
   const waits = new Set(waiting.map((pr) => pr.number));
-  const labelled = new Set(input.labelled);
+  const open = new Set(input.open.map((pr) => pr.number));
+  const labelled = new Set(input.labelled.filter((number) => !open.has(number)));
   for (const pr of input.open) {
     if (pr.labels.some((label) => label.name === LABEL)) labelled.add(pr.number);
   }
@@ -155,7 +158,8 @@ export function comment(head: string): string {
     "",
     "Its stream sends it to the coordinating session, which reviews it and turns auto-merge on " +
       `(CLAUDE.md, Workflow › CI and merging). Until then it carries the \`${LABEL}\` label and ` +
-      "is listed in the pinned issue **Stuck pull requests**.",
+      "is listed in the pinned issue **Stuck pull requests**. (A PR reviewed already, whose " +
+      "auto-merge is held while another is in flight, keeps it until auto-merge is on.)",
   ].join("\n");
 }
 
@@ -166,7 +170,10 @@ export function waited(from: string, now: Date): string {
   return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`;
 }
 
-/** A title as a table cell: no tabs, pipes or backslashes, and an @ that can't mention anyone. */
+/**
+ * A title as a table cell: no tabs, pipes or backslashes, and an @ that can't mention anyone, as
+ * the merge queue's `report` job writes its own table in the same issue (keep the two in step).
+ */
 function cell(title: string): string {
   return title.replace(/[|\t\\]/g, " ").replaceAll("@", "@​");
 }
@@ -177,7 +184,8 @@ export function section(waiting: readonly Waiting[], now: Date): string {
     "### Waiting for their merge review",
     "",
     `Ready pull requests into \`main\` whose CI has passed and whose auto-merge is off, labelled \`${LABEL}\`:`,
-    "each waits for the coordinating session's merge review, however long it has waited.",
+    "each waits for the coordinating session's merge review, however long it has waited",
+    "(or, reviewed already, for its auto-merge while another PR is in flight).",
     "",
   ];
   if (waiting.length === 0) {
@@ -194,11 +202,16 @@ export function section(waiting: readonly Waiting[], now: Date): string {
 /** Runs GitHub's CLI with `args` and gives what it printed. */
 export type Gh = (args: readonly string[]) => string;
 
-/** {@link Gh} on the real `gh`, which fails on a failing command. */
+/** {@link Gh} on the real `gh`, which fails on a failing command (stage-rollout.ts has its twin). */
 const realGh: Gh = (args) =>
   execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 const ISSUE = "repos/{owner}/{repo}/issues";
+
+/** What `gh` prints for `args`, parsed as JSON: an array of `schema`'s. */
+function ghJson<T extends z.ZodType>(schema: T, gh: Gh, args: readonly string[]): z.infer<T>[] {
+  return z.array(schema).parse(JSON.parse(gh(args)));
+}
 
 /** The heads `number` already has a comment for, from this workflow's bot alone. */
 function commentedHeads(number: number, gh: Gh): Set<string> {
@@ -222,64 +235,24 @@ export function flagAwaitingReview(
   options: { readonly dryRun: boolean; readonly now: Date },
   gh: Gh = realGh,
 ): { readonly lines: readonly string[]; readonly section: string } {
-  const open = z
-    .array(pullRequestSchema)
-    .parse(
-      JSON.parse(
-        gh([
-          "pr",
-          "list",
-          "--base",
-          "main",
-          "--state",
-          "open",
-          "--limit",
-          "200",
-          "--json",
-          PR_FIELDS,
-        ]),
-      ),
-    );
+  const open = ghJson(pullRequestSchema, gh, [
+    ...["pr", "list", "--base", "main", "--state", "open", "--limit", "200"],
+    ...["--json", PR_FIELDS],
+  ]);
   // By search, which can lag a change by a minute; the open PRs' own labels above can't.
-  const labelled = z
-    .array(z.object({ number: z.number().int().positive() }))
-    .parse(
-      JSON.parse(
-        gh([
-          "pr",
-          "list",
-          "--state",
-          "all",
-          "--label",
-          LABEL,
-          "--limit",
-          "200",
-          "--json",
-          "number",
-        ]),
-      ),
-    )
-    .map((pr) => pr.number);
+  const labelled = ghJson(z.object({ number: z.number().int().positive() }), gh, [
+    ...["pr", "list", "--state", "all", "--label", LABEL, "--limit", "200"],
+    ...["--json", "number"],
+  ]).map((pr) => pr.number);
   const passed = new Map<number, string>();
   const commented = new Map<number, ReadonlySet<string>>();
   for (const pr of open.filter(isCandidate)) {
-    const runs = z.array(runSchema).parse(
-      JSON.parse(
-        // As the merge queue reads it: a "Run workflow" run on the same commit isn't the PR's.
-        gh([
-          "run",
-          "list",
-          "--workflow",
-          "ci.yml",
-          "--commit",
-          pr.headRefOid,
-          "--event",
-          "pull_request",
-          "--json",
-          RUN_FIELDS,
-        ]),
-      ),
-    );
+    // As the merge queue's `ci_of` reads it (keep the two in step): a "Run workflow" run on the
+    // same commit isn't the PR's.
+    const runs = ghJson(runSchema, gh, [
+      ...["run", "list", "--workflow", "ci.yml", "--commit", pr.headRefOid],
+      ...["--event", "pull_request", "--json", RUN_FIELDS],
+    ]);
     const at = passedAt(runs);
     if (at === null) continue;
     passed.set(pr.number, at);
@@ -288,58 +261,43 @@ export function flagAwaitingReview(
   const changes = plan({ open, labelled, passed, commented });
 
   const lines: string[] = [];
-  /** Runs `args`, or on a dry run says it would. `did` and `would` say what it does. */
-  const act = (did: string, would: string, args: readonly string[]): boolean => {
+  /** Runs `args`, or on a dry run says it would; `what` says what it does. */
+  const act = (what: string, args: readonly string[]): boolean => {
     if (options.dryRun) {
-      lines.push(`Would ${would}.`);
+      lines.push(`Would ${what}.`);
       return true;
     }
     try {
       gh(args);
-      lines.push(`${did}.`);
+      lines.push(`Done: ${what}.`);
       return true;
     } catch (error) {
       const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
-      lines.push(`::warning::Couldn't ${would}: ${why}`);
+      lines.push(`::warning::Couldn't ${what}: ${why}`);
       return false;
     }
   };
   // Creates the label, or leaves it as it is (`--force` only sets its colour and description).
   const label =
     changes.add.length === 0 ||
-    act(`Made sure the label "${LABEL}" exists`, `make sure the label "${LABEL}" exists`, [
-      "label",
-      "create",
-      LABEL,
-      "--color",
-      LABEL_COLOUR,
-      "--description",
-      LABEL_DESCRIPTION,
-      "--force",
+    act(`make sure the label "${LABEL}" exists`, [
+      ...["label", "create", LABEL, "--color", LABEL_COLOUR],
+      ...["--description", LABEL_DESCRIPTION, "--force"],
     ]);
   for (const number of label ? changes.add : []) {
-    act(`Labelled #${number} "${LABEL}"`, `label #${number} "${LABEL}"`, [
-      "api",
-      "-X",
-      "POST",
-      `${ISSUE}/${number}/labels`,
-      "-f",
-      `labels[]=${LABEL}`,
+    act(`label #${number} "${LABEL}"`, [
+      ...["api", "-X", "POST", `${ISSUE}/${number}/labels`],
+      ...["-f", `labels[]=${LABEL}`],
     ]);
   }
   for (const pr of changes.comment) {
-    const what = `#${pr.number}: CI passed on ${pr.head.slice(0, 7)}`;
-    act(`Commented on ${what}`, `comment on ${what}`, [
-      "api",
-      "-X",
-      "POST",
-      `${ISSUE}/${pr.number}/comments`,
-      "-f",
-      `body=${comment(pr.head)}`,
+    act(`comment on #${pr.number}: CI passed on ${pr.head.slice(0, 7)}`, [
+      ...["api", "-X", "POST", `${ISSUE}/${pr.number}/comments`],
+      ...["-f", `body=${comment(pr.head)}`],
     ]);
   }
   for (const number of changes.remove) {
-    act(`Took "${LABEL}" off #${number}`, `take "${LABEL}" off #${number}`, [
+    act(`take "${LABEL}" off #${number}`, [
       "api",
       "-X",
       "DELETE",

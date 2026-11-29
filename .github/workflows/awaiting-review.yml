@@ -42,6 +42,9 @@ jobs:
   flag:
     name: Flag the pull requests awaiting their merge review
     runs-on: ubuntu-latest
+    # Only a pull request's own CI runs can change its label: not the nightly run on `main` or a
+    # "Run workflow" run.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     timeout-minutes: 5
     permissions:
       contents: read
@@ -65,16 +68,11 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install the tools' dependencies
-        run: pnpm install --frozen-lockfile --filter @webforge/tools --ignore-scripts
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
       - name: Label and comment
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DRY_RUN: ${{ inputs.dry-run == true }}
-        run: |
-          if [ "$DRY_RUN" = true ]; then
-            node tools/src/awaiting-review.ts --dry-run
-          else
-            node tools/src/awaiting-review.ts
-          fi
+          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
+        run: node tools/src/awaiting-review.ts $DRY_RUN
