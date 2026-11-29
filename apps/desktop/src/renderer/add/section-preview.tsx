@@ -172,7 +172,7 @@ const UNLINKED_BUTTONS: Pick<RenderContext, "elementHint"> = {
  * link, and the space an Embed video or Embed map takes, its shape on a site without the canvas's
  * words. Never the video or map itself, which would load from the web.
  */
-const sampleHint: RenderContext["elementHint"] = (missing) => {
+const sampleHint: NonNullable<RenderContext["elementHint"]> = (missing) => {
   if (missing === "videoAddress") return <span className={`block ${EMBED_FRAME_CLASSES.video}`} />;
   if (missing === "mapAddress") return <span className={`block ${EMBED_FRAME_CLASSES.map}`} />;
   return UNLINKED_BUTTONS.elementHint?.(missing);
