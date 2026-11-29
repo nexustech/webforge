@@ -114,7 +114,7 @@ function ColourRow({
         const color = colours[palette][role];
         return (
           <td key={palette} className="py-2 pr-3">
-            <div className="flex w-56 flex-col gap-1">
+            <div className="flex w-full max-w-56 min-w-0 flex-col gap-1">
               <ThemeColorField
                 id={`${nameId}-${palette}`}
                 // "Brand Reversed sections": the row's name, then the column's.
@@ -161,8 +161,16 @@ export function StudioColours({
   const headers = { colors: pageId, inverse: reversedId };
   const issues = contrastIssues(theme);
   return (
-    <table className="w-full border-collapse text-xs">
+    // Laid out by its columns, not by what's in its cells: the role's name a set width, and the
+    // page's and reversed sections' colours sharing the rest, so the table fits the tab at
+    // 960 × 600 without scrolling sideways (#1535).
+    <table className="w-full table-fixed border-collapse text-xs">
       <caption className="sr-only">{t("theme.studio.section.colors")}</caption>
+      <colgroup>
+        <col className="w-24" />
+        <col />
+        <col />
+      </colgroup>
       <thead>
         <tr>
           <td />
