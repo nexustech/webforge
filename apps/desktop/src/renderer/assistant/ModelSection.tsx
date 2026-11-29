@@ -165,6 +165,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
               className="flex items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
+                if (key === "") return;
                 setSaid(undefined);
                 void api
                   .setKey(key)
@@ -186,7 +187,12 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
                   onChange={(event) => setKey(event.currentTarget.value)}
                 />
               </label>
-              <Button size="sm" type="submit" disabled={key === ""}>
+              <Button
+                size="sm"
+                type="submit"
+                unavailable={key === ""}
+                tooltip={key === "" ? t("assistant.provider.saveKey.empty") : undefined}
+              >
                 {t("assistant.provider.saveKey")}
               </Button>
             </form>

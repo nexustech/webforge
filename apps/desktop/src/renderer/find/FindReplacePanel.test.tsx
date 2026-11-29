@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { NodeDoc } from "@webforge/model";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
@@ -97,6 +98,10 @@ describe("Find and Replace, as the area registers it", () => {
     type("Find", "smith");
     fireEvent.click(screen.getByRole("checkbox", { name: "Match case" }));
     expect(screen.getByRole("status").textContent).toBe("Nothing found.");
+    // Replace All says so too, to the keyboard (#1677).
+    expect(describedText(screen.getByRole("button", { name: "Replace All" }))).toBe(
+      "Nothing found.",
+    );
 
     type("Find", "Smit");
     fireEvent.click(screen.getByRole("checkbox", { name: "Whole words" }));
@@ -153,6 +158,9 @@ describe("FindReplacePanel", () => {
     draw("");
 
     expect(screen.getByRole("status").textContent).toMatch(/^Type the text to find/);
-    expect(screen.getByRole("button", { name: "Replace All" }).hasAttribute("disabled")).toBe(true);
+    // Off, saying why to the keyboard too (#1677).
+    const replaceAll = screen.getByRole("button", { name: "Replace All" });
+    expect(replaceAll.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(replaceAll)).toBe("Type the text to find first.");
   });
 });

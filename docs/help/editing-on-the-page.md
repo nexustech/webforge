@@ -77,7 +77,7 @@ When a section or element is selected, drag the handles on its edges to change i
 
 Right-click a section or element, on the page or in [Layers](layers.md), for:
 
-- **Rename** and **Duplicate**;
+- **Rename** and **Duplicate**. On the page, an element of the Header or Footer is renamed in Layers, and one inside a linked copy of a shared section can't be renamed: the menu says which under **Rename**. Any item that's greyed out says why under it;
 - **Save as Shared Section…**, or **Detach from Shared Section** (see [Header, Footer and shared sections](header-and-footer.md));
 - **Select Similar** (every item like this one on the page) and **Select Parent**;
 - **Cut**, **Copy**, **Paste** and **Paste as Linked Copy**;
@@ -119,7 +119,7 @@ When an AI writes a detail you didn't give it, such as a price, an opening time 
 Some items have extra buttons of their own, at the right end of the line above the page that shows where the selected item sits:
 
 - **Heading:** its level, _Title_, _Heading_ or _Subheading_.
-- **List:** **Add item** before or after the selected item, or at the end.
+- **List:** **Add item** before or after the selected item, or at the end. With the whole List selected, only **At the end** works: the others say to select an item first.
 - **Columns:** **Add column**, **Remove last column**, the **Column widths** on the device you're viewing, and **Show column outlines**. In a narrow window it hides its labels (point at a button to see its name), then moves **Show column outlines** into **…**.
 - **Header:** in the Mobile view, **Show mobile menu**, to see and edit the menu as it opens on a phone.
 - **Footer** and its columns: **Start from** _Simple_, _Columns_ or _Full_, **Add column** and **Remove last column**. See [Header and Footer](header-and-footer.md#header-and-footer).

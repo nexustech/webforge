@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { copiedNodeId, type NodeDoc } from "@webforge/model";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createCanvasView } from "../shell/canvas-view.js";
@@ -78,8 +79,14 @@ describe("the List toolbar (SP-4)", () => {
     const { session, items } = setUp();
     act(() => session.select("list"));
 
-    expect(button("Add item before")).toHaveProperty("disabled", true);
-    expect(button("Add item after")).toHaveProperty("disabled", true);
+    // Off, saying why to the keyboard too (#1677).
+    for (const name of ["Add item before", "Add item after"]) {
+      expect(button(name).getAttribute("aria-disabled")).toBe("true");
+      expect(describedText(button(name))).toBe("Select an item in the list first.");
+      await userEvent.click(button(name));
+    }
+    expect(items()).toEqual(["Bread", "Cakes"]);
+    expect(describedText(button("Add item at the end"))).toBe("");
     await userEvent.click(button("Add item at the end"));
 
     expect(items()).toEqual(["Bread", "Cakes", "List item"]);
