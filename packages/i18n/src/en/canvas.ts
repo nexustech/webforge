@@ -88,6 +88,9 @@ export const canvas = {
   "canvas.rename.many": "Select one element to rename it.",
   "canvas.rename.inLayers": "Rename this element in Layers.",
   "canvas.rename.inCopy": "Elements inside a linked copy can't be renamed.",
+  // Why Leave Off the Website is off (#1714): one Layers leaves off; one inside a linked copy.
+  "canvas.hide.inLayers": "Leave this element off the website in Layers.",
+  "canvas.hide.inCopy": "Elements inside a linked copy go with their copy.",
   // Selects every element of the page like the selected one (1.35, the element menu).
   "canvas.selectSimilar": "Select Similar",
   "canvas.sharedRegion.header": "Header",
