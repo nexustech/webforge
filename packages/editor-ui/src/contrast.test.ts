@@ -85,8 +85,13 @@ const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
   ring: ["background", "panel", "panel-group", "tabs", "titlebar", "toolbar", "card", "input"],
   // The active panel tab's edge, which tells it from the strip and from its lifted top (#524).
   "tab-active-edge": ["tabs", "tab-active-top", "panel"],
-  // A control's edge, which tells it from what it sits on (#1453).
-  "control-edge": ["popover", "panel", "background"],
+  // A control's edge, which tells it from what it sits on (#1453), and the brighter one the
+  // toolbars, the title bar and a muted inset give the controls on them (#1683).
+  "control-edge": ["popover", "panel", "background", "card"],
+  "control-edge-raised": ["toolbar", "titlebar", "muted"],
+  // What's chosen, its edge, and the scrollbars' thumbs, on what they sit on (#1683).
+  "selected-edge": ["popover", "panel", "background", "card"],
+  "scrollbar-thumb": ["popover", "panel", "background", "card"],
   // Colour-coded title-bar icons (UI1).
   success: ["titlebar"],
   warning: ["titlebar"],
@@ -188,6 +193,13 @@ describe("theme contrast (WCAG AA)", () => {
       expect(failures(theme, UI_PAIRS, 3)).toEqual([]);
     },
   );
+
+  it("gives the controls on the toolbars, the title bar and a muted inset their brighter edge", () => {
+    // The surface redefines the edge, so a control's `border-control-edge` takes it (#1683).
+    expect(themeCss.replaceAll(/\s+/g, " ")).toContain(
+      ":is(.bg-toolbar, .bg-titlebar, .bg-muted) { --control-edge: var(--control-edge-raised); }",
+    );
+  });
 
   it.each(["dark", "light"] as const)(
     "has disabled controls at 3:1 or more in the %s theme",

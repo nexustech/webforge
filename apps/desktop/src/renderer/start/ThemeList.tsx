@@ -23,7 +23,7 @@ function ThemeOption({
     <label
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded-sm border border-transparent px-2 py-1.5 text-sm",
-        "hover:bg-hover has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
+        "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
         "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
       )}
     >

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
+import { controlEdgeFaults } from "./control-edges.js";
 
 // Every story of the editor UI in both themes, and of the site components in each theme on Desktop
 // and Mobile (standards §5): no serious or critical axe violations, and (in CI's Linux container)
@@ -312,6 +313,17 @@ for (const build of BUILDS) {
                 ? `${story.id}--${theme}.png`
                 : `${story.id}--${theme}--${device.name}.png`;
             await expect(page).toHaveScreenshot(name, { fullPage: true });
+          }
+
+          // Every field, toggle row and switch has an edge at 3:1 on what it sits on, at rest
+          // (WCAG 1.4.11, #1683): `--control-edge`, which a control styled by hand would miss.
+          // After the screenshot, as moving the pointer away could change it.
+          if (build.package === "editor-ui") {
+            await page.mouse.move(0, 0);
+            expect(
+              await page.evaluate(controlEdgeFaults),
+              `${story.title} › ${story.name}: controls' edges under 3:1`,
+            ).toEqual([]);
           }
         });
       }
