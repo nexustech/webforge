@@ -280,11 +280,30 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   // its fix removes this line, so the test takes a person's path (right-click, then arrows).
   await menu().focus();
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
-  for (let step = 0; step < 30; step++) {
+  // What each press found, for a failure to say what it saw (#1707): where the focus is, whether
+  // the window has it, the highlighted item, and whether the menu is still open.
+  const seen: string[] = [];
+  const focusNow = () =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      const name = (element: Element | null | undefined) =>
+        element == null
+          ? "none"
+          : `${element.tagName.toLowerCase()}[${element.getAttribute("role") ?? ""}] "${(element.textContent ?? "").slice(0, 30)}"`;
+      return [
+        `focus ${name(active)}`,
+        `window ${document.hasFocus() ? "has" : "lacks"} the focus`,
+        `highlighted ${name(document.querySelector('[role="menu"] [data-highlighted]'))}`,
+        `menu ${document.querySelector('[role="menu"]') === null ? "closed" : "open"}`,
+      ].join(", ");
+    });
+  seen.push(`opened: ${await focusNow()}`);
+  for (let step = 1; step <= 30; step++) {
     if (await remove.evaluate((item) => item === document.activeElement)) break;
     await page.keyboard.press("ArrowDown");
+    seen.push(`press ${step}: ${await focusNow()}`);
   }
-  await expect(remove).toBeFocused();
+  await expect(remove, ["Delete never took the focus:", ...seen].join("\n")).toBeFocused();
   const box = await remove.boundingBox();
   const room = await menu().boundingBox();
   if (box === null || room === null) throw new Error("not shown");
