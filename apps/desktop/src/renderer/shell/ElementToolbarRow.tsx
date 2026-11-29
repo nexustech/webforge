@@ -1,10 +1,11 @@
 import { t } from "@webforge/i18n";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
 import { fieldTarget } from "../editor/field-target.js";
 import { useDocument, useUi } from "../editor/use-document.js";
 import { useContextualToolbar } from "./contextual-toolbar-context.js";
 import { type PreferencesStore, usePreferences } from "./preferences-store.js";
+import { useFitLevel } from "./toolbar-fit.js";
 
 /**
  * The selected element's own toolbar (SP-4): a Heading's level, a List's *Add item*, the Columns'
@@ -13,12 +14,17 @@ import { type PreferencesStore, usePreferences } from "./preferences-store.js";
  * canvas. After the crumbs in the Tab order.
  */
 export function ElementToolbarRow({ children }: { readonly children?: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  // Too wide for the line, its toolbar's group names go (`TOOLBAR_NAME_CLASS`); its words never
+  // wrap up over the canvas toolbar (#1577). Its overflow is hidden, so what it needs is measured.
+  const compact = useFitLevel(row, 1) === 1;
   return (
     <div
+      ref={row}
       role="toolbar"
       aria-label={t("elementToolbar.label")}
-      // It may shrink: a toolbar too wide for the line fits itself to it (#1577).
-      className="flex min-w-0 items-center text-foreground"
+      data-compact={compact ? "" : undefined}
+      className="group/element-toolbar flex min-w-0 items-center overflow-hidden whitespace-nowrap text-foreground"
     >
       {children}
     </div>

@@ -237,7 +237,7 @@ describe("the Columns toolbar on a short line (#1577)", () => {
   it("shows everything where it fits", () => {
     toolbarOf(600, 600);
     draw();
-    expect(screen.getByText("Columns").className).not.toContain("sr-only");
+    expect(screen.getByText("Columns").classList.contains("sr-only")).toBe(false);
     expect(screen.getByRole("button", { name: "Show column outlines" })).toBeDefined();
   });
 
@@ -246,7 +246,7 @@ describe("the Columns toolbar on a short line (#1577)", () => {
     const onOutlines = draw();
 
     // Unseen, still naming the groups.
-    expect(screen.getByText("Columns").className).toContain("sr-only");
+    expect(screen.getByText("Columns").classList.contains("sr-only")).toBe(true);
     expect(screen.getByRole("group", { name: "Columns" })).toBeDefined();
     expect(screen.getByRole("radiogroup", { name: "Column widths on Desktop" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Show column outlines" })).toBeNull();

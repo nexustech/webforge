@@ -64,3 +64,11 @@ export function useFitLevel(ref: RefObject<HTMLElement | null>, most: number): n
   }, [ref]);
   return level;
 }
+
+/**
+ * A toolbar's group name ("Heading level", "Start from"): shown while there's room on the line,
+ * then for a screen reader only (the selected element's toolbar, #1577). The Columns toolbar fits
+ * itself, with its "…" menu too.
+ */
+export const TOOLBAR_NAME_CLASS =
+  "text-xs font-medium whitespace-nowrap group-data-[compact]/element-toolbar:sr-only";

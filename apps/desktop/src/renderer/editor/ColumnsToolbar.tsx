@@ -24,7 +24,7 @@ import { type ReactNode, useId, useRef } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
-import { useFitLevel } from "../shell/toolbar-fit.js";
+import { TOOLBAR_NAME_CLASS, useFitLevel } from "../shell/toolbar-fit.js";
 import type { PreviewChoices } from "./edit-previews.js";
 import type { EditorSession } from "./editor-session.js";
 import { holderOf } from "./element-holder.js";
@@ -163,7 +163,7 @@ export function ColumnsTools({
   // A layout that doesn't fit this many columns draws as equal widths.
   const shown = layouts.includes(layout) ? layout : "equal";
   // Named still, for a screen reader, once there's no room to show the name.
-  const groupName = cn("text-xs font-medium whitespace-nowrap", fit >= FIT.names && "sr-only");
+  const groupName = cn(TOOLBAR_NAME_CLASS, fit >= FIT.names && "sr-only");
   return (
     <div ref={toolbar} className="flex min-w-0 items-center gap-4 overflow-hidden">
       <fieldset aria-labelledby={columnsId} className="flex shrink-0 items-center gap-1">
