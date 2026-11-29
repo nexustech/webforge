@@ -7,13 +7,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  RowActions,
+  type RowMenu,
   useMenuDialog,
+  useRowMenus,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { MENU_LABEL_MAX, type MenuItem, type MenuItemId, type SiteDoc } from "@webforge/model";
 import {
   ChevronDownIcon,
-  EllipsisIcon,
   EyeOffIcon,
   FileIcon,
   HashIcon,
@@ -167,6 +169,8 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
     },
   });
 
+  // A right-click on an item opens its "…" menu's items at the pointer (#1446).
+  const rowMenus = useRowMenus();
   const itemRow = (row: Row) => {
     const { item } = row;
     const name = itemLabel(site, item);
@@ -186,6 +190,8 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
           rowDrag.indicatorClass(row),
         )}
         {...rowDrag.rowProps(row)}
+        // A dropdown's items are rows of their own, with their own menus.
+        onContextMenu={rowMenus.of(item.id).onContextMenu}
       >
         <button
           type="button"
@@ -227,6 +233,7 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
           actions={actions}
           onEdit={() => menuDialog.choose({ kind: "edit", id: item.id })}
           onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+          menu={rowMenus.of(item.id)}
         />
       </li>
     );
@@ -350,29 +357,24 @@ type ItemMenuProps = {
   readonly onEdit: () => void;
   /** Decides where focus goes as the menu closes (to the dialog it opened, if any). */
   readonly onCloseAutoFocus: (event: Event) => void;
+  /** The row's right-click menu. */
+  readonly menu: RowMenu;
 };
 
-/** The "…" menu of one item, shown on hover or focus. */
-function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus }: ItemMenuProps) {
+/**
+ * The "…" menu of one item: its button always shown, quietly, and its items on a right-click on the
+ * row too (#1446).
+ */
+function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }: ItemMenuProps) {
   const { item } = row;
   const id = item.id;
   return (
-    // Not modal, as the Pages panel's: a modal menu hides the window from screen readers. Placed
-    // by a wrapper, as the Pages panel's, so the tooltip's wrapper isn't in the row's flow.
-    <span className="absolute top-0 right-0.5 flex">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("menu.actions", { name })}
-            tooltip={t("menu.actions", { name })}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-          >
-            <EllipsisIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" onCloseAutoFocus={onCloseAutoFocus}>
+    <RowActions
+      label={t("menu.actions", { name })}
+      menu={menu}
+      onCloseAutoFocus={onCloseAutoFocus}
+      items={() => (
+        <>
           <DropdownMenuItem onSelect={onEdit}>
             {item.kind === "page" || item.kind === "group"
               ? t("menu.rename")
@@ -424,8 +426,8 @@ function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus }: Item
           <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(id)}>
             {item.kind === "page" ? t("menu.removePage") : t("menu.delete")}
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </span>
+        </>
+      )}
+    />
   );
 }

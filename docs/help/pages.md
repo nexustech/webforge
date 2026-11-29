@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Pages and the menu
@@ -35,7 +35,7 @@ Click **+** (**Add Page**):
 
 ### The page's … menu
 
-Point at a page and click **…** for:
+Click **…** beside a page, or right-click the page, for:
 
 - **Page Settings…:** see [below](#page-settings).
 - **Rename…:** the file name follows the new name, unless you've set the file name yourself. When it changes, **Keep the old address working** sends anyone who uses the old address on to the page. See [Keeping old addresses working](#keeping-old-addresses-working).
@@ -70,7 +70,7 @@ Click **+** (**Add to Menu**) to add:
 - a **Button…**: a link that stands out as a button;
 - a **Dropdown…**: a heading that opens a list of links.
 
-Each item's menu can rename it, change its link, hide it, move it up or down, or move it into or out of a dropdown.
+Click **…** beside an item, or right-click it, to rename it, change its link, hide it, move it up or down, or move it into or out of a dropdown.
 
 Once you change the menu yourself, it stops following the pages. **Follow Page Order** makes it follow them again.
 
