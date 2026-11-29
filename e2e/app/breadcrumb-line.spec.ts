@@ -82,20 +82,18 @@ test("fits each element's toolbar on the line in the smallest window (#1458, #15
     await add(element);
     await expectFitsTheLine();
   }
-  // The Header's, in the Mobile view, and the Footer's: selected on the canvas, where Puck's
-  // overlay takes the click.
+  // The Header's, in the Mobile view, and the Footer's: selected in Layers. Not by their crumb,
+  // which a long trail may fold into "…".
   await canvasToolbar().getByRole("radio", { name: "Mobile" }).click();
-  const canvas = page.frameLocator(".editor__canvas iframe");
-  for (const [region, selector] of [
-    ["Header", ".site-header"],
-    ["Footer", ".site-footer"],
-  ] as const) {
-    await canvas
-      .locator(selector)
+  await left().getByRole("tab", { name: "Layers", exact: true }).click();
+  for (const region of ["Header", "Footer"]) {
+    await left()
+      .getByRole("tree", { name: "Layers" })
+      .getByRole("treeitem", { name: new RegExp(region) })
       .first()
-      .click({ force: true, position: { x: 20, y: 10 } });
-    await expect(crumbs().getByRole("button", { name: region })).toBeVisible();
-    await expect(elementToolbar()).toBeVisible();
+      .click();
+    // Its own toolbar, with a control in it.
+    await expect(elementToolbar().getByRole("button").first()).toBeVisible();
     await expectFitsTheLine();
   }
 });
