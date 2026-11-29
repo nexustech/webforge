@@ -33,6 +33,8 @@ const JOINING = new Set([
  * or `undefined` when none does (#1457). Every word starts with a capital, but a short joining word
  * inside the name, which may be either. A note after a colon is sentence case, so isn't checked
  * ("Copy: hold while dragging"), nor is a word that starts with no letter (`{name}`, `…`, `“Home”`).
+ * Only a word's first letter is checked: T5 says nothing of the part after a hyphen, where
+ * "Non-Breaking" and "Built-in" may both be right.
  */
 export function notTitleCase(label: string): string | undefined {
   const name = label.split(":")[0] ?? "";
