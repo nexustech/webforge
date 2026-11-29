@@ -34,6 +34,7 @@ import {
 import { ContextualToolbarsProvider } from "./shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "./shell/contextual-toolbars.js";
 import { DiagnosticsWindow } from "./shell/Diagnostics.js";
+import { SelectedElementToolbar } from "./shell/ElementToolbarRow.js";
 import { ModeToggle } from "./shell/ModeToggle.js";
 import { OpenSourceLicences } from "./shell/OpenSourceLicences.js";
 import { PanelsMenu } from "./shell/PanelsMenu.js";
@@ -289,6 +290,9 @@ export function App({
                             areas={EDITOR_AREAS}
                             {...(createEngine === undefined ? {} : { createEngine })}
                             preferences={preferences}
+                            breadcrumbsEnd={
+                              <SelectedElementToolbar session={session} preferences={preferences} />
+                            }
                             siteWide={siteWide}
                             ownThemes={ownThemes}
                             canvasView={canvasView}

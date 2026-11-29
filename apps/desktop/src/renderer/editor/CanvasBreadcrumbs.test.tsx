@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { TooltipProvider } from "@webforge/editor-ui";
 import {
   copiedNodeId,
   type NodeDoc,
@@ -10,7 +11,7 @@ import {
 } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { selectionPath } from "./breadcrumbs.js";
@@ -130,6 +131,56 @@ describe("CanvasBreadcrumbs", () => {
     // The page: nothing selected.
     await userEvent.click(screen.getByRole("button", { name: "Home" }));
     expect(session.ui.getState().nodeId).toBeNull();
+  });
+
+  it("has the selected element's toolbar at its end, after the steps (UI5b, #1458)", () => {
+    const session = sessionWith(site());
+    render(
+      <CanvasBreadcrumbs
+        session={session}
+        engine={null}
+        end={<div role="toolbar" aria-label="Selected element" />}
+      />,
+    );
+    const line = screen.getByRole("navigation", { name: "Where the selection is" }).parentElement;
+    expect(line?.lastElementChild?.getAttribute("aria-label")).toBe("Selected element");
+  });
+
+  it("folds the steps between the page and the element into a menu when short of room (#1458)", async () => {
+    // The steps' list 300 px wide, its content 600 however many fold: all that can, fold.
+    for (const [key, value] of [
+      ["clientWidth", 300],
+      ["scrollWidth", 600],
+    ] as const) {
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.tagName === "OL" ? value : 0;
+        },
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(HTMLElement.prototype, key);
+      });
+    }
+    const session = sessionWith(site());
+    session.select("a");
+    render(
+      <TooltipProvider>
+        <CanvasBreadcrumbs session={session} engine={null} />
+      </TooltipProvider>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Where the selection is" });
+
+    // The page and the element stay; Section is folded, still read in the list.
+    const more = screen.getByRole("button", { name: "More steps: Section" });
+    expect(screen.getByRole("button", { name: "Home" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Intro" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Section" })).toBeNull();
+    expect(nav.textContent).toContain("Section");
+
+    await userEvent.click(more);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Section" }));
+    expect(session.ui.getState().nodeId).toBe("s1");
   });
 
   it("takes the outline away when the step under the pointer goes, or the bar (#253 review)", async () => {
