@@ -91,14 +91,25 @@ export type CopiedGroup = {
 function GroupButton({
   label,
   onClick,
+  why,
   children,
 }: {
   readonly label: string;
   readonly onClick: (() => void) | undefined;
+  /** Why it's off, while it is: its tooltip says so under its name, as does a screen reader (#1714). */
+  readonly why?: string | undefined;
   readonly children: ReactNode;
 }) {
+  const tip =
+    onClick === undefined && why !== undefined ? (
+      <span className="flex flex-col">
+        <span>{label}</span> <span>{why}</span>
+      </span>
+    ) : (
+      label
+    );
   return (
-    <WithTooltip tooltip={label} disableable>
+    <WithTooltip tooltip={tip} disableable>
       <button
         type="button"
         aria-label={label}
@@ -298,7 +309,15 @@ export function FieldList({
                 <CopyIcon />
               </GroupButton>
               {onPaste === undefined ? null : (
-                <GroupButton label={t("editPanel.group.paste", { group: name })} onClick={paste}>
+                <GroupButton
+                  label={t("editPanel.group.paste", { group: name })}
+                  onClick={paste}
+                  why={t(
+                    copied === null
+                      ? "editPanel.group.paste.nothing"
+                      : "editPanel.group.paste.notHere",
+                  )}
+                >
                   <ClipboardPasteIcon />
                 </GroupButton>
               )}
@@ -306,6 +325,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.reset", { group: name })}
                   onClick={resetGroup}
+                  why={t("editPanel.group.reset.nothing")}
                 >
                   <RotateCcwIcon />
                 </GroupButton>

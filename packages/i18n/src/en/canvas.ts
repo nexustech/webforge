@@ -173,6 +173,11 @@ export const canvas = {
   "editPanel.group.copy": "Copy {group}",
   "editPanel.group.paste": "Paste {group}",
   "editPanel.group.reset": "Reset {group}",
+  // Why a group's Paste or Reset is off (#1714): nothing copied; what's copied fits none of its
+  // settings; nothing in it changed.
+  "editPanel.group.paste.nothing": "Copy a group first.",
+  "editPanel.group.paste.notHere": "What's copied doesn't fit this group.",
+  "editPanel.group.reset.nothing": "Nothing in this group is changed.",
   /** A group heading's description when a setting in it is set here, beside its dot (#1517). */
   "editPanel.group.changed": "Changed",
   // The Edit panel's groups (UX-13): Ctrl/Cmd + Enter on a group's title opens or closes them all.
