@@ -17,7 +17,10 @@ export function ToggleGroup({
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
-      className={cn("inline-flex items-center rounded-md bg-input p-px", className)}
+      className={cn(
+        "inline-flex items-center rounded-md border border-control-edge bg-input",
+        className,
+      )}
       {...useRovingEntry(onFocus)}
       {...props}
     />
