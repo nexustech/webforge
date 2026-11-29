@@ -15,7 +15,9 @@ name: Merge queue
 # It runs after every push to `main` (a merge), every finished CI run, when auto-merge is turned
 # on, and once an hour as a safety net (every 15 minutes until 31 Oct 2026: the schedule made 256
 # of the 440 runs from 28 to 31 Oct; research/stack/09). The hourly run also reports every PR that
-# has waited more than an hour, and whose move it is: the `report` job below (#1523).
+# has waited more than an hour, and whose move it is: the `report` job below (#1523). It also
+# labels `awaiting merge review` the ready PRs whose CI has passed with auto-merge off, and lists
+# them however briefly they've waited: the backstop of awaiting-review.yml, which does it as CI runs.
 on:
   push:
     branches: [main]
@@ -196,10 +198,43 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      # Labels and comments on the PRs waiting for their merge review.
+      pull-requests: write
       actions: read
       issues: write
     steps:
+      # The PRs waiting for their merge review, labelled as awaiting-review.yml does as CI runs: this
+      # catches any it missed. It checks out `main` (the branch chosen, on "Run workflow"), never a
+      # pull request's code. If any of these steps fails (GitHub, the registry or a setup), the
+      # report still goes out, and says so.
+      - name: Check out main
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        continue-on-error: true
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Set up Node
+        continue-on-error: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the tools' dependencies
+        continue-on-error: true
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
+
+      - name: Flag the pull requests awaiting their merge review
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
+        run: node tools/src/awaiting-review.ts $DRY_RUN --section "$RUNNER_TEMP/awaiting-review.md"
+
       - name: Write the report
         shell: bash
         env:
@@ -213,7 +248,8 @@ jobs:
           now=$(date -u +%s)
           # The latest pull-request CI run on commit `$1`, as "state created": state as the queue's
           # job reads it (NONE, WAITING, RUNNING, SUCCESS or the conclusion), and when GitHub started
-          # the run, which is when the commit was pushed ("-" with no run).
+          # the run, which is when the commit was pushed ("-" with no run). awaiting-review.ts reads
+          # "CI passed" the same way (keep them in step).
           ci_of() {
             gh run list --workflow ci.yml --commit "$1" --event pull_request \
               --json status,conclusion,createdAt \
@@ -285,7 +321,8 @@ jobs:
           # Open, ready PRs into main from this repository, oldest first, one per line:
           # number, head, mergeable, auto-merge, branch, URL and title, tab-separated. (Asking for
           # their commits here exceeds GraphQL's limit, so dates are read per PR above.) A title's
-          # tabs, pipes and backslashes become spaces, and an @ in it can't mention anyone.
+          # tabs, pipes and backslashes become spaces, and an @ in it can't mention anyone, as
+          # awaiting-review.ts writes its section (keep the two in step).
           prs=$(gh pr list --base main --state open --limit 100 \
             --json number,title,url,isDraft,isCrossRepository,headRefName,headRefOid,mergeable,autoMergeRequest \
             --jq 'map(select((.isDraft | not) and (.isCrossRepository | not))) | sort_by(.number) | .[]
@@ -347,6 +384,14 @@ jobs:
             if [ -n "$release" ]; then
               echo
               echo "Left out: the release pull request, #$release, which waits for a release on purpose."
+            fi
+            echo
+            if [ -s "$RUNNER_TEMP/awaiting-review.md" ]; then
+              cat "$RUNNER_TEMP/awaiting-review.md"
+            else
+              echo "### Waiting for their merge review"
+              echo
+              echo "GitHub couldn't be read for them this hour: see the run."
             fi
           } > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
