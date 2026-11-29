@@ -167,7 +167,7 @@ export function StudioColours({
     <table className="w-full table-fixed border-collapse text-xs">
       <caption className="sr-only">{t("theme.studio.section.colors")}</caption>
       <colgroup>
-        <col className="w-24" />
+        <col className="w-28" />
         <col />
         <col />
       </colgroup>
