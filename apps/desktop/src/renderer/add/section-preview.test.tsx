@@ -10,6 +10,7 @@ import { stubFrames } from "../testing/frames.test-helper.js";
 import {
   createItemPreviews,
   createSectionPreviews,
+  itemFit,
   previewContext,
   sampleNode,
   showsAnything,
@@ -352,7 +353,29 @@ describe("createItemPreviews (3.13a)", () => {
     expect(compileCss).toHaveBeenCalledTimes(2);
   });
 
-  it("is never drawn larger than the device, and shown at its place's width (CT-11)", async () => {
+  it("draws a section as a page, never larger than the device, and shown at its place's width (CT-11)", async () => {
+    const { compileCss } = setUp();
+    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const hero: NodeDoc = { type: "Hero", props: { id: "h" } };
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+
+    const { container } = render(previews(hero, "desktop"));
+    await wait(0);
+    const frame = () => container.querySelector("iframe");
+    expect(frame()?.style.transform).toBe("translate(0px, 0px) scale(0.5)");
+    // A page has no box of its own.
+    expect(frame()?.getAttribute("srcdoc")).not.toContain("--wf-box-width");
+    width.mockReturnValue(2560);
+    cleanup();
+    const again = render(previews(hero, "desktop"));
+    await wait(0);
+    expect(again.container.querySelector("iframe")?.style.transform).toBe(
+      "translate(0px, 0px) scale(1)",
+    );
+    width.mockRestore();
+  });
+
+  it("draws an element at its own size, in a box as wide as its place (#1712)", async () => {
     const { compileCss } = setUp();
     const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
@@ -360,12 +383,30 @@ describe("createItemPreviews (3.13a)", () => {
 
     const { container } = render(previews(button, "desktop"));
     await wait(0);
-    expect(container.querySelector("iframe")?.style.transform).toBe("scale(0.5)");
-    width.mockReturnValue(2560);
-    cleanup();
-    const again = render(previews(button, "desktop"));
-    await wait(0);
-    expect(again.container.querySelector("iframe")?.style.transform).toBe("scale(1)");
+    const frame = container.querySelector("iframe");
+    // Not scaled to the device's width, as a page is: a Button stays as big as it is.
+    expect(frame?.style.transform).toBe("translate(0px, 0px) scale(1)");
+    // Still as wide as the device, for its media queries.
+    expect(frame?.style.width).toBe("1280px");
+    const page = frame?.getAttribute("srcdoc") ?? "";
+    // Its box: the place's width, a least height, and the containing block of anything fixed.
+    expect(page).toContain("width: var(--wf-box-width)");
+    expect(page).toContain("min-height: 72px");
+    expect(page).toContain("contain: layout");
+    expect(frame?.contentDocument?.documentElement.style.getPropertyValue("--wf-box-width")).toBe(
+      "640px",
+    );
+    // The box shown is the place's width.
+    expect(frame?.parentElement?.style.width).toBe("640px");
     width.mockRestore();
+  });
+
+  it("fits elements at their own size and the rest as a page (#1712)", () => {
+    expect(itemFit(siteLibrary, "Button")).toBe("own");
+    expect(itemFit(siteLibrary, "Divider")).toBe("own");
+    expect(itemFit(siteLibrary, "Hero")).toBe("page");
+    expect(itemFit(siteLibrary, "ContactButtons")).toBe("page");
+    // A type the library doesn't have is drawn as an element would be.
+    expect(itemFit(siteLibrary, "Unknown")).toBe("own");
   });
 });

@@ -460,6 +460,55 @@ type ItemDevice = keyof typeof ITEM_WIDTHS;
 const ITEM_PLACEHOLDER_HEIGHT = 80;
 
 /**
+ * How an item is fitted to its preview's place (#1712): a section (or a layout) as a page, drawn at
+ * the device's width and scaled down to the place's; an element at its own size, as it would be in
+ * a column as wide as the place, so a Button or a Divider isn't a strip too thin to see.
+ */
+export type ItemFit = "page" | "own";
+
+/**
+ * An element's box, in CSS pixels as drawn (#1712): at least this tall, its element in the middle
+ * with room around it, so a rule or an icon doesn't touch its edges.
+ */
+const OWN_BOX = { minHeight: 72, padding: 12 } as const;
+
+/**
+ * At most how tall an element is drawn at its own size (#1712), about a section's preview: a taller
+ * one (an Image, a Map) is scaled down to it, so it doesn't push the rest of a dialog down; but
+ * never so far that its text is smaller than {@link OWN_LEAST_TEXT}, where what holds it scrolls.
+ */
+const OWN_MAX_HEIGHT = 200;
+
+/** The smallest an element's text is drawn, in CSS pixels, when it's scaled down (#1712). */
+const OWN_LEAST_TEXT = 11;
+
+/** The size of the smallest text in `body`, in CSS pixels; none when it holds no words. */
+function smallestText(body: HTMLElement): number | undefined {
+  const view = body.ownerDocument.defaultView;
+  if (view === null) return undefined;
+  let smallest: number | undefined;
+  for (const element of body.querySelectorAll("*")) {
+    const words = [...element.childNodes].some(
+      (node) => node.nodeType === node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
+    );
+    if (!words) continue;
+    const size = Number.parseFloat(view.getComputedStyle(element).fontSize);
+    if (size > 0 && (smallest === undefined || size < smallest)) smallest = size;
+  }
+  return smallest;
+}
+
+/** The custom property an element's box takes its width from, in its frame's document. */
+const BOX_WIDTH_PROPERTY = "--wf-box-width";
+
+/**
+ * An element's frame's body as its box (#1712): as wide as the preview's place, centred in a least
+ * height, a flex column (so a rule's margins stay in it), and the containing block of anything
+ * fixed in it, so nothing lands outside what's shown.
+ */
+const OWN_BOX_CSS = `body { width: var(${BOX_WIDTH_PROPERTY}); box-sizing: border-box; min-height: ${OWN_BOX.minHeight}px; padding: ${OWN_BOX.padding}px; display: flex; flex-direction: column; justify-content: center; contain: layout; }`;
+
+/**
  * How wide the preview's place is (CT-11): the preview fills it, never drawn larger than the
  * device's width. Followed as the dialog or the divider between its preview and controls moves.
  */
@@ -481,19 +530,24 @@ function useWidth(element: RefObject<HTMLElement | null>, fallback: number): num
 }
 
 /**
- * `drawn` at `device`'s width, scaled down to the width of its place (never up), in a frame of its
- * own: its media queries see the device's width, as the canvas's do, so a value set for Mobile shows
- * on Mobile. It is as tall as the item, scaled; what holds it scrolls (CT-11). The frame runs no
- * scripts (an empty `sandbox` but for reading its height); the markup is the site library's static
- * HTML, as the export writes it.
+ * `drawn` in a frame of its own as wide as `device`: its media queries see the device's width, as
+ * the canvas's do, so a value set for Mobile shows on Mobile. As `fit` says (#1712), the page is
+ * scaled down to the width of its place (never up), or the element is drawn at its own size in a
+ * box as wide as the place, scaled down only above {@link OWN_MAX_HEIGHT} (its text never below
+ * {@link OWN_LEAST_TEXT}). Either is at least
+ * {@link OWN_BOX}'s height as drawn, in the middle of it; what holds it scrolls (CT-11). The frame
+ * runs no scripts (an empty `sandbox` but for reading its height); the markup is the site library's
+ * static HTML, as the export writes it.
  */
 function ItemFrame({
   drawn,
   device,
+  fit,
   themePreview,
 }: {
   readonly drawn: Drawn;
   readonly device: ItemDevice;
+  readonly fit: ItemFit;
   readonly themePreview?: ThemePreviewStore | undefined;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -509,30 +563,64 @@ function ItemFrame({
   }, [preview]);
   const place = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
+  // An element's smallest text, which it's never scaled down below the least size of.
+  const [text, setText] = useState<number | undefined>(undefined);
   const width = ITEM_WIDTHS[device];
-  const scale = Math.min(1, useWidth(place, width) / width);
+  const placeWidth = useWidth(place, width);
+  const own = fit === "own";
+  // An element's box: as wide as its place, never wider than the device.
+  const boxWidth = Math.min(placeWidth, width);
+  const scale = own
+    ? Math.min(
+        1,
+        Math.max(
+          OWN_MAX_HEIGHT / Math.max(height, 1),
+          text === undefined ? 0 : OWN_LEAST_TEXT / text,
+        ),
+      )
+    : Math.min(1, placeWidth / width);
   const page = [
     "<!doctype html>",
     `<html data-theme="${drawn.theme}"><head><meta charset="utf-8"><style>`,
-    [...drawn.fontFaces, drawn.css, "body { margin: 0; }"].join("\n"),
+    [...drawn.fontFaces, drawn.css, "body { margin: 0; }", ...(own ? [OWN_BOX_CSS] : [])].join(
+      "\n",
+    ),
     `</style></head><body class="${drawn.pageClass}">${drawn.html}</body></html>`,
   ].join("");
-  // Its height once drawn, and again once its fonts have loaded.
+  // Its height once drawn, again once its fonts have loaded, and as its box's width changes.
   const measure = () => {
     const document = frame.current?.contentDocument;
-    if (document !== null && document !== undefined && preview?.chosen === false) {
-      showPreview(document, preview);
-    }
-    const body = frame.current?.contentDocument?.body;
-    if (body === undefined || body === null) return;
-    setHeight(body.scrollHeight);
-    void frame.current?.contentDocument?.fonts?.ready.then(() => setHeight(body.scrollHeight));
+    if (document === null || document === undefined) return;
+    if (preview?.chosen === false) showPreview(document, preview);
+    // The box's width is set here, not in the page, so a new width doesn't load the frame again.
+    if (own) document.documentElement.style.setProperty(BOX_WIDTH_PROPERTY, `${boxWidth}px`);
+    const body = document.body as HTMLElement | null;
+    if (body === null) return;
+    // A page as tall as all it holds; an element's box as tall as itself.
+    const heightOf = () => (own ? body.offsetHeight : body.scrollHeight);
+    const read = () => {
+      setHeight(heightOf());
+      if (own) setText(smallestText(body));
+    };
+    read();
+    void document.fonts?.ready.then(read);
+  };
+  // Measured again as an element's box widens or narrows: its height follows its width.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measures again for a new box width only.
+  useLayoutEffect(measure, [boxWidth]);
+  // As drawn: the page or the box scaled, at least the least height, the drawing in its middle.
+  const drawnWidth = own ? boxWidth : width * scale;
+  const drawnHeight = height * scale;
+  const shownHeight = height === 0 ? undefined : Math.max(drawnHeight, OWN_BOX.minHeight);
+  const offset = {
+    x: own ? (boxWidth - boxWidth * scale) / 2 : 0,
+    y: shownHeight === undefined ? 0 : (shownHeight - drawnHeight) / 2,
   };
   return (
     <div ref={place} aria-hidden className="pointer-events-none w-full">
       <div
         className="overflow-hidden rounded-sm border border-border"
-        style={{ width: width * scale, height: height * scale || undefined }}
+        style={{ width: drawnWidth, height: shownHeight }}
       >
         <iframe
           ref={frame}
@@ -545,7 +633,7 @@ function ItemFrame({
             width,
             height: height || ITEM_PLACEHOLDER_HEIGHT / scale,
             border: 0,
-            transform: `scale(${scale})`,
+            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
             transformOrigin: "top left",
           }}
         />
@@ -595,12 +683,14 @@ function ItemPreview({
   draw,
   node,
   device,
+  fit,
   theme,
   themePreview,
 }: {
   readonly draw: ItemDrawer;
   readonly node: NodeDoc;
   readonly device: ItemDevice;
+  readonly fit: ItemFit;
   readonly theme?: Theme | undefined;
   readonly themePreview?: ThemePreviewStore | undefined;
 }) {
@@ -635,11 +725,18 @@ function ItemPreview({
         style={{ height: ITEM_PLACEHOLDER_HEIGHT }}
       />
       {drawn !== undefined && (
-        <ItemFrame drawn={drawn} device={device} themePreview={themePreview} />
+        <ItemFrame drawn={drawn} device={device} fit={fit} themePreview={themePreview} />
       )}
     </>
   );
 }
+
+/**
+ * How `type`'s preview fits it to its place (#1712): an element at its own size, anything placed
+ * as a section or a layout (or a part of one) as a page.
+ */
+export const itemFit = (library: ComponentLibrary, type: string): ItemFit =>
+  (library.components[type]?.place ?? "element") === "element" ? "own" : "page";
 
 /**
  * *Style this ‹kind›…*'s previews (3.13a, CT-2): the item itself, as the person is styling it, on
@@ -677,6 +774,7 @@ export function createItemPreviews(
       draw={draw}
       node={node}
       device={device}
+      fit={itemFit(source.library, node.type)}
       theme={theme}
       themePreview={source.themePreview}
     />
