@@ -72,3 +72,17 @@ test("adds a button, reorders by keyboard and drag, and undoes it all", async ()
   }
   await expect(rows()).toHaveText(["My site", "New page"]);
 });
+
+test("shows an item's actions with the pointer away, and opens them on a right-click (#1446)", async () => {
+  await page.mouse.move(0, 0);
+  const actions = menu().getByRole("button", { name: "Actions for My site" });
+  await expect(actions).toBeVisible();
+  expect(await actions.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
+
+  // A right-click on the row opens the same items, and starts no drag.
+  await rows().first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Hide in Menu" }).click();
+  await expect(menu().getByRole("button", { name: "My site, page, hidden" })).toBeVisible();
+  await expect(steps().first()).toHaveText("Hid menu item “My site”");
+  await expect(rows()).toHaveText(["My site"]);
+});

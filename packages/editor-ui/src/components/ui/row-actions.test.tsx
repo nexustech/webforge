@@ -1,0 +1,128 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DropdownMenuItem } from "./dropdown-menu.js";
+import { menuPointOf, QUIET_CONTROL_CLASSES, RowActions, useRowMenus } from "./row-actions.js";
+
+afterEach(cleanup);
+
+/** A row as the panels draw one: its own button, and its actions. */
+function Row({ onRename = () => {} }: { readonly onRename?: () => void }) {
+  const menu = useRowMenus().of("about");
+  return (
+    <ul>
+      <li className="group relative" onContextMenu={menu.onContextMenu}>
+        <button type="button">About</button>
+        <RowActions
+          label="Actions for “About”"
+          menu={menu}
+          items={() => (
+            <>
+              <DropdownMenuItem onSelect={onRename}>Rename…</DropdownMenuItem>
+              <DropdownMenuItem>Delete…</DropdownMenuItem>
+            </>
+          )}
+        />
+      </li>
+    </ul>
+  );
+}
+
+const names = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+describe("a row's actions (#1446)", () => {
+  it("shows its button at rest, quietly, not hidden until the row is hovered", () => {
+    render(<Row />);
+
+    const button = screen.getByRole("button", { name: "Actions for “About”" });
+    expect(button.className).not.toMatch(/opacity-0/);
+    // Muted at rest, a text colour, so 4.5:1 on the panels (contrast.test.ts).
+    expect(button.className).toContain("text-muted-foreground");
+    expect(QUIET_CONTROL_CLASSES).toContain("group-hover:text-foreground");
+  });
+
+  it("opens the same items from its button and from a right-click on the row", async () => {
+    const user = userEvent.setup();
+    render(<Row />);
+
+    await user.click(screen.getByRole("button", { name: "Actions for “About”" }));
+    const fromButton = names();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "About" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+    expect(names()).toEqual(fromButton);
+    expect(fromButton).toEqual(["Rename…", "Delete…"]);
+    // Named as its button is.
+    expect(screen.getByRole("menu", { name: "Actions for “About”" })).toBeTruthy();
+  });
+
+  it("opens from the keyboard's context-menu key too, and gives the focus back as it closes", async () => {
+    const user = userEvent.setup();
+    const onRename = vi.fn();
+    render(<Row onRename={onRename} />);
+    const row = screen.getByRole("button", { name: "About" });
+    row.focus();
+
+    // Shift+F10 or the Menu key: the browser's contextmenu, with no pointer.
+    fireEvent.contextMenu(row, { button: 0, clientX: 0, clientY: 0 });
+    expect(names()).toEqual(["Rename…", "Delete…"]);
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(row);
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it("runs the item chosen from the right-click menu", async () => {
+    const user = userEvent.setup();
+    const onRename = vi.fn();
+    render(<Row onRename={onRename} />);
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "About" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+    await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
+
+    expect(onRename).toHaveBeenCalledOnce();
+  });
+});
+
+describe("menuPointOf", () => {
+  const event = (init: { button: number; clientX: number; clientY: number }) => {
+    const target = document.createElement("div");
+    target.getBoundingClientRect = () => new DOMRect(100, 200, 300, 28);
+    return { ...init, currentTarget: target } as unknown as Parameters<typeof menuPointOf>[0];
+  };
+
+  it("opens at the pointer for a right-click", () => {
+    expect(menuPointOf(event({ button: 2, clientX: 140, clientY: 210 }))).toEqual({
+      x: 140,
+      y: 210,
+    });
+  });
+
+  it("opens below the row's start from the keyboard, where there is no pointer", () => {
+    expect(menuPointOf(event({ button: 0, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
+    // Some systems give the keyboard's contextmenu button 2 at (0, 0).
+    expect(menuPointOf(event({ button: 2, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
+  });
+});
+
+describe("a row's items", () => {
+  it("are worked out only while a menu is open", async () => {
+    const user = userEvent.setup();
+    const items = vi.fn(() => <DropdownMenuItem>Rename…</DropdownMenuItem>);
+    render(<RowActions label="Actions for “About”" items={items} />);
+
+    expect(items).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Actions for “About”" }));
+    expect(items).toHaveBeenCalled();
+  });
+});

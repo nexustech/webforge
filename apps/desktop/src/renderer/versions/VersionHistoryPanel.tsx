@@ -8,17 +8,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
   EmptyState,
+  RowActions,
   useMenuDialog,
+  useRowMenus,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { BrushCleaningIcon, HistoryIcon, MoreHorizontalIcon, SaveIcon } from "lucide-react";
+import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
@@ -56,6 +55,8 @@ type MenuChoice = Asked | { readonly kind: "republish"; readonly version: Versio
 export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionHistoryPanelProps) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const [busy, setBusy] = useState(false);
+  // A right-click on a version opens its "…" menu's items at the pointer (#1446).
+  const rowMenus = useRowMenus();
   // Opened once the menu has closed, so the dialog keeps the focus.
   const menuDialog = useMenuDialog<MenuChoice>((choice) => {
     if (choice.kind === "republish") actions.republish(choice.version);
@@ -107,7 +108,9 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
               return (
                 <li
                   key={version.id}
-                  className="version-history__version flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-hover"
+                  className="version-history__version group flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-hover"
+                  // Its "…" menu's items at the pointer (#1446), unless a change is under way.
+                  onContextMenu={busy ? undefined : rowMenus.of(version.id).onContextMenu}
                 >
                   {version.thumbnailHash === undefined ? (
                     <span
@@ -136,44 +139,42 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
                       </WithTooltip>
                     )}
                   </div>
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("versionHistory.actions", { name })}
-                        tooltip={t("versionHistory.actions", { name })}
-                        disabled={busy}
-                      >
-                        <MoreHorizontalIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onCloseAutoFocus={menuDialog.onCloseAutoFocus}>
-                      <DropdownMenuItem onSelect={() => run(() => actions.preview(version))}>
-                        {t("versionHistory.preview")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => menuDialog.choose({ kind: "restore", version })}
-                      >
-                        {t("versionHistory.restore")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => menuDialog.choose({ kind: "republish", version })}
-                      >
-                        {t("versionHistory.republish")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => run(() => actions.openAsNewSite(version))}>
-                        {t("versionHistory.openAsNewSite")}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => menuDialog.choose({ kind: "delete", version })}
-                      >
-                        {t("versionHistory.delete")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <RowActions
+                    label={t("versionHistory.actions", { name })}
+                    menu={rowMenus.of(version.id)}
+                    onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                    disabled={busy}
+                    className=""
+                    items={() => (
+                      <>
+                        <DropdownMenuItem onSelect={() => run(() => actions.preview(version))}>
+                          {t("versionHistory.preview")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => menuDialog.choose({ kind: "restore", version })}
+                        >
+                          {t("versionHistory.restore")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => menuDialog.choose({ kind: "republish", version })}
+                        >
+                          {t("versionHistory.republish")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => run(() => actions.openAsNewSite(version))}
+                        >
+                          {t("versionHistory.openAsNewSite")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => menuDialog.choose({ kind: "delete", version })}
+                        >
+                          {t("versionHistory.delete")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  />
                 </li>
               );
             })}
