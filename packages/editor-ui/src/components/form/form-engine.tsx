@@ -71,6 +71,12 @@ export type FormProps<V extends FormValues, Out> = {
   readonly initialGroup?: string;
   /** Drawn at the top of a group's tab, at its end: a **?** for that section (5.4b). */
   readonly groupHelp?: (group: string) => ReactNode;
+  /**
+   * `stacked`: every field's label above it, for a form in a narrow column, where a label beside
+   * a short field and above a wide one read as two layouts (Start a Site's details, #1453). Left
+   * out, a short field's label is beside it and a wide one's above (LF-7).
+   */
+  readonly layout?: "stacked";
 };
 
 /**
@@ -85,6 +91,7 @@ export function Form<V extends FormValues, Out>({
   groupsLabel,
   initialGroup,
   groupHelp,
+  layout,
 }: FormProps<V, Out>) {
   const renderers: FieldRenderers = { ...PANEL_RENDERERS, ...useFieldRenderers(), ...FORM_OWN };
   const navId = useId();
@@ -169,6 +176,7 @@ export function Form<V extends FormValues, Out>({
           ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
           : {})}
         renderers={renderers}
+        stacked={layout === "stacked"}
         onChange={(value) => form.change(field.name, value)}
       />
       {after[field.name]}
@@ -375,6 +383,7 @@ function FormFieldRow({
   reserveError,
   itemErrors,
   renderers,
+  stacked,
   onChange,
 }: {
   readonly field: FormField;
@@ -383,6 +392,8 @@ function FormFieldRow({
   readonly reserveError: boolean;
   readonly itemErrors?: FieldRendererProps["itemErrors"];
   readonly renderers: FieldRenderers;
+  /** Its label above it whatever its kind ({@link FormProps.layout}). */
+  readonly stacked: boolean;
   readonly onChange: (value: unknown) => void;
 }) {
   const control = (props: Omit<FieldRendererProps, "field" | "value" | "onChange" | "onCommit">) =>
@@ -409,7 +420,7 @@ function FormFieldRow({
       hint={field.help}
       error={error}
       reserveError={reserveError}
-      layout={isWide(field) ? "stacked" : "row"}
+      layout={stacked || isWide(field) ? "stacked" : "row"}
     >
       {(ids, { labelId, hintId, errorId }) =>
         wide(

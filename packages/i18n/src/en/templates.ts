@@ -132,6 +132,8 @@ export const templates = {
   // Your business.
   "quickStart.businessType": "What kind of business is it?",
   "quickStart.name": "Business or site name",
+  // Under the name field, which has no placeholder: one would read as a name typed in (#1453).
+  "quickStart.nameHint": "Leave it empty to call it “{name}”. You can rename it any time.",
   "quickStart.whatYouDo": "What you do",
   "quickStart.whatYouDoHint":
     "One line, such as “Bread and cakes, baked every morning”. Search engines show it under your site's name.",

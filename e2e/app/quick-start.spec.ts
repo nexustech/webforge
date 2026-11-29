@@ -45,10 +45,14 @@ test("starts a site from the quick start's answers: the business, a look, pages,
 
   // Your business.
   await quickStart.getByRole("radio", { name: "Food and drink" }).click();
-  // Empty, not filled in with a name to delete; an empty one makes "My site" (#1167).
+  // Empty, not filled in with a name to delete; an empty one makes "My site" (#1167), as its
+  // hint says: no placeholder, which would read as a name typed in (#1453).
   const name = quickStart.getByRole("textbox", { name: "Business or site name" });
   await expect(name).toHaveValue("");
-  await expect(name).toHaveAttribute("placeholder", "My site");
+  await expect(name).not.toHaveAttribute("placeholder");
+  await expect(name).toHaveAccessibleDescription(
+    "Leave it empty to call it “My site”. You can rename it any time.",
+  );
   await name.fill("Rosa's Bakery");
   await quickStart.getByRole("textbox", { name: "What you do" }).fill("Bread and cakes");
   await quickStart.getByRole("button", { name: "Next" }).click();

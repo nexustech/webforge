@@ -46,6 +46,9 @@
      panels, the canvas and the title bar: 3:1 on the dimmed editor around a dialog, 1.5:1 on the
      surfaces either side of a divider (#1409). Grey, not the accent, which means selected. */
   --border-strong: #6c757b;
+  /* A control's edge, which tells it from what it sits on: 3:1 on a dialog, a panel and the
+     editor's background (WCAG 1.4.11, #1453). */
+  --control-edge: #7b848a;
   --muted: #353b3f;
   --muted-foreground: #b3babd;
   --secondary: #41474c;
@@ -103,6 +106,8 @@
   /* Darker than UI1's #c4c9cf, which was 1.17:1 on the title bar: 1.5:1 on each side of a
      divider (#1409). */
   --border-strong: #acb1b7;
+  /* A control's edge: 3:1 on a dialog's white, a panel and the editor's background (#1453). */
+  --control-edge: #82888e;
   --muted: #e5e9ef;
   --muted-foreground: #575d65;
   --secondary: #e5e9ef;
@@ -167,6 +172,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-control-edge: var(--control-edge);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-secondary: var(--secondary);
