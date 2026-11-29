@@ -230,7 +230,12 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
       {/* At the bottom right, as every dialog has them (#1444), not under the left column. */}
       <DialogFooter>
         <DialogCancel onClick={onCancel}>{t("newSite.cancel")}</DialogCancel>
-        <Button type="submit" disabled={trimmed === ""}>
+        {/* Off without a name, saying so (#1451); the form's submit checks it too, for Enter. */}
+        <Button
+          type="submit"
+          unavailable={trimmed === ""}
+          tooltip={trimmed === "" ? t("newSite.create.noName") : undefined}
+        >
           {t("newSite.create")}
         </Button>
       </DialogFooter>

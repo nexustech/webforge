@@ -659,7 +659,13 @@ export function AiAppsDialog({
         {/* At the bottom right (#1444): Add AI App while nothing is being added, then Close. */}
         <DialogFooter>
           {status === null || shown !== null || adding !== null ? null : (
-            <Button variant="outline" disabled={!enabled} onClick={() => choose(DEFAULT_CLIENT)}>
+            // Off until AI apps may connect, saying so to the keyboard too (#1451).
+            <Button
+              variant="outline"
+              unavailable={!enabled}
+              tooltip={enabled ? undefined : t("aiApps.add.off")}
+              onClick={() => choose(DEFAULT_CLIENT)}
+            >
               {t("aiApps.add")}
             </Button>
           )}

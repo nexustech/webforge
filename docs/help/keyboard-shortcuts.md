@@ -17,16 +17,16 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 
 ## Site
 
-| Keys       | What they do                              |
-| ---------- | ----------------------------------------- |
-| Ctrl+N     | New Site…                                 |
-| Ctrl+O     | Open Site…                                |
-| Ctrl+S     | Save Now ({appName} also saves by itself) |
-| Ctrl+Alt+S | Save Version…                             |
-| Ctrl+I     | Preview (when you're not typing text)     |
-| Ctrl+E     | Export Site…                              |
-| Ctrl+U     | Publish… (when you're not typing text)    |
-| Ctrl+,     | Settings…, on the start screen too        |
+| Keys       | What they do                                  |
+| ---------- | --------------------------------------------- |
+| Ctrl+N     | New Site…                                     |
+| Ctrl+O     | Open Site…                                    |
+| Ctrl+S     | **Save Now** ({appName} also saves by itself) |
+| Ctrl+Alt+S | Save Version…                                 |
+| Ctrl+I     | Preview (when you're not typing text)         |
+| Ctrl+E     | Export Site…                                  |
+| Ctrl+U     | Publish… (when you're not typing text)        |
+| Ctrl+,     | Settings…, on the start screen too            |
 
 ## Editing
 
@@ -46,7 +46,7 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 | Enter                     | Edit Text                                                                |
 | A letter, digit or sign   | Edit the text, starting with what you typed                              |
 | Backspace                 | Clear the text and edit it (deletes an item with no text of its own)     |
-| Esc                       | Cancel a Drag                                                            |
+| Esc                       | **Cancel a Drag**                                                        |
 
 ## Selecting
 
@@ -83,8 +83,8 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 | ------------------------ | ------------------------------------ |
 | Ctrl+B · Ctrl+I · Ctrl+U | Bold · italic · underline            |
 | Ctrl+K                   | Link…                                |
-| Shift+Enter              | New Line                             |
-| Alt+Enter                | Split into Two Elements              |
+| Shift+Enter              | **New Line**                         |
+| Alt+Enter                | **Split into Two Elements**          |
 | Shift+Space              | Space that never breaks across lines |
 
 While you type, Ctrl+I, Ctrl+U and Ctrl+K style your text instead of opening Preview, Publish or Search Commands.

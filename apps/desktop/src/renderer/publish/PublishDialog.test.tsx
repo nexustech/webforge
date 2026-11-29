@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
-import type { PublishDestination } from "@webforge/model";
+import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
@@ -636,6 +636,25 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     expect(screen.getByRole("menuitem", { name: "Netlify…" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "Web Host with a Control Panel…" }));
     expect(await screen.findByRole("dialog", { name: "Publish to Your Web Host" })).toBeTruthy();
+  });
+
+  it("holds Add Destination's menu closed at the limit, saying why (#1451)", async () => {
+    const full = Array.from({ length: PUBLISH_DESTINATIONS_MAX }, (_, index) => ({
+      destination: { ...old, id: `0b9a8f6e-3c2d-4e1f-8a7b-${String(index).padStart(12, "0")}` },
+      signIn: "saved" as const,
+      trust: {},
+    }));
+    const { user } = setUpNetlify(full);
+    const add = await screen.findByRole("button", { name: "Add Destination" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(add.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      `A site can have up to ${PUBLISH_DESTINATIONS_MAX} destinations.`,
+    );
+    // Radix opens a menu on pointer down, and from the keyboard: neither opens it.
+    await user.click(add);
+    add.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("lists one by its site, publishes and tests it, and can't before it has its site", async () => {
