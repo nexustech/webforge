@@ -1,6 +1,7 @@
 import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
-import { previewNode } from "./StudioComponents.js";
+import { previewContext, showsAnything } from "../../add/index.js";
+import { type Kind, lookKinds, previewNode, previewTypeOf } from "./StudioComponents.js";
 
 /** As the canvas and the item previews draw: a button without a link greyed, with its hint. */
 const canvas = { ...EDITOR_RENDER_CONTEXT, elementHint: () => "[hint]" };
@@ -18,5 +19,42 @@ describe("Theme Studio's sample nodes (#1256)", () => {
 
   it("gives the same node each time, so its drawing is kept", () => {
     expect(previewNode(siteLibrary, "Hero")).toBe(previewNode(siteLibrary, "Hero"));
+  });
+});
+
+describe("Components' previews show something to see a look against (#1450)", () => {
+  const kinds = lookKinds(siteLibrary).flatMap((group) => group.kinds);
+  /** `kind`'s preview as Theme Studio draws it: its sample node, with sample details. */
+  const drawn = (kind: Kind) =>
+    renderNodesToHtml(
+      [previewNode(siteLibrary, previewTypeOf(siteLibrary, kind))],
+      siteLibrary,
+      previewContext(),
+    );
+
+  it("draws every kind with something in it but a Spacer", () => {
+    expect(kinds.length).toBeGreaterThan(40);
+    // A Spacer's preview is its height alone: space is what it is.
+    expect(kinds.filter((kind) => !showsAnything(drawn(kind))).map(({ type }) => type)).toEqual([
+      "Spacer",
+    ]);
+  });
+
+  it("loads nothing from the web", () => {
+    const loading = kinds.filter((kind) => /\b(src|srcset|poster)="https?:/.test(drawn(kind)));
+    expect(loading.map(({ type }) => type)).toEqual([]);
+  });
+
+  it("draws the kinds that show what the site gives them with sample details", () => {
+    const of = (type: string) => drawn({ type, label: type });
+    expect(of("Section")).toContain("A heading for this section");
+    expect(of("Carousel")).toContain("Say what this slide shows.");
+    // Reserved addresses, which go nowhere.
+    expect(of("SocialLinks")).toContain('href="https://example.com/instagram"');
+    expect(of("PostTags")).toContain("Opening times");
+    expect(of("ShareButtons")).toContain(encodeURIComponent("https://example.com/"));
+    // An embed's space, without the video or map, which would load from the web.
+    expect(of("EmbedVideo")).toContain("dashed");
+    expect(of("EmbedMap")).not.toContain("<iframe");
   });
 });

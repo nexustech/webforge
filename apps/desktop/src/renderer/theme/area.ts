@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { createItemPreviews } from "../add/index.js";
+import { createItemPreviews, previewContext } from "../add/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { itemCssThrough } from "../editor/ItemCssView.js";
@@ -35,7 +35,7 @@ export const themePanelArea: Area<WindowContext> = {
     const tips = use(TipPlaces);
     // The previews at the top of *Style this ‹kind›…* and Theme Studio (3.13a, CT-11), drawn by the
     // canvas's CSS compiler, as the Add panel's are: made once, as the window's areas register once.
-    const itemPreviews = createItemPreviews({
+    const previewSource: Parameters<typeof createItemPreviews>[0] = {
       library: session.library,
       theme: () => session.history.document.getState().theme,
       compileCss: (request) => api.canvas.compileCss(request),
@@ -43,7 +43,12 @@ export const themePanelArea: Area<WindowContext> = {
       subscribe: (listener: () => void) => session.history.document.subscribe(listener),
       // A colour being dragged shows on the sample page at once (5.30).
       themePreview: themePreviewOf(session),
-    });
+    };
+    // Style This draws the person's own item, in the editor's context.
+    const itemPreviews = createItemPreviews(previewSource);
+    // Theme Studio draws each kind and its sample page with sample details (#1450): a Social links'
+    // profiles, a post's tags. The site's own were never drawn there.
+    const studioPreviews = createItemPreviews(previewSource, previewContext());
     const studio = createStudio();
     // The first Theme Studio's tip (OB-4), once it has closed.
     const stopTip = whenClosed(
@@ -64,7 +69,7 @@ export const themePanelArea: Area<WindowContext> = {
     const removeStudio = registerThemeStudio(windowDialogs, session, studio, {
       siteWide,
       ownThemes,
-      itemPreviews,
+      itemPreviews: studioPreviews,
     });
     const removeOwn = registerOwnThemes(windowDialogs, session, ownThemes);
     const removeStyle = registerStyleDialog(
