@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+
 import {
   copiedNodeId,
   type NodeDoc,
@@ -229,12 +230,23 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     registry.run("edit.rename");
     expect(rename).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "a" }));
 
-    for (const id of [copiedNodeId("c1", "t"), "header-logo", null]) {
+    // Off, and why (#1677): inside a linked copy. None for an element it can't find, nor with
+    // nothing selected (the Edit menu would scroll). The Header's reason is the element menu's test.
+    const reason = () => registry.get("edit.rename")?.disabledReason;
+    for (const [id, why] of [
+      [copiedNodeId("c1", "t"), "Elements inside a linked copy can't be renamed."],
+      ["header-logo", undefined],
+      [null, undefined],
+    ] as const) {
       session.select(id);
       expect(renameEnabled()).toBe(false);
+      expect(reason()).toBe(why);
     }
+    session.selectElements(["a", copiedNodeId("c1", "s")]);
+    expect(reason()).toBe("Select one element to rename it.");
     session.select(copiedNodeId("c1", "s"));
     expect(renameEnabled()).toBe(true);
+    expect(reason()).toBeUndefined();
   });
 
   it("selects every element like the selected one, in Content mode too, and never the Header (1.35)", () => {

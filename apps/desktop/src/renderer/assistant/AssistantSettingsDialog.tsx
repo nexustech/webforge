@@ -156,7 +156,12 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
                     onChange={(event) => setLimit(event.currentTarget.value)}
                   />
                 </label>
-                <Button size="sm" type="submit" disabled={!limitValid}>
+                <Button
+                  size="sm"
+                  type="submit"
+                  unavailable={!limitValid}
+                  tooltip={limitValid ? undefined : t("assistant.settings.setLimit.invalid")}
+                >
                   {t("assistant.settings.setLimit")}
                 </Button>
               </form>

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { type CanvasPreferences, DEVICE_SIZE, MAX_DEVICES } from "../../shared/ipc/prefs.js";
+import { LabelWithReason, reasonRow } from "./CommandLabel.js";
 import {
   DESKTOP_SIZES,
   DEVICE_WIDTHS,
@@ -378,6 +379,11 @@ function DeviceMenu({
 }) {
   const [adding, setAdding] = useState(false);
   const dialog = useMenuDialog<"add">(() => setAdding(true));
+  // The preferences keep so many devices; past that, one has to go first.
+  const full =
+    canvas.devices.length >= MAX_DEVICES
+      ? t("canvasToolbar.addDevice.full", { max: MAX_DEVICES })
+      : undefined;
   const readout =
     size === null
       ? undefined
@@ -443,12 +449,12 @@ function DeviceMenu({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          {/* The preferences keep so many devices; past that, one has to go first. */}
           <DropdownMenuItem
-            disabled={canvas.devices.length >= MAX_DEVICES}
+            disabled={full !== undefined}
+            {...reasonRow(full)}
             onSelect={() => dialog.choose("add")}
           >
-            {t("canvasToolbar.addDevice")}
+            <LabelWithReason name={t("canvasToolbar.addDevice")} reason={full} />
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -9,6 +9,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -128,6 +129,21 @@ describe("AddPanel (F-ED-1)", () => {
     expect(screen.getByText("Nothing matches “heroes and more”.")).toBeTruthy();
   });
 
+  it("says why one element can't go where others can, keeping it reachable (#1677)", async () => {
+    const { onAdd, show } = setUp((type) => type !== "Heading");
+    show("elements");
+    const heading = button("Heading");
+
+    expect(heading.getAttribute("aria-disabled")).toBe("true");
+    expect((heading as HTMLButtonElement).disabled).toBe(false);
+    expect(describedText(heading)).toBe("This can't be added to what's selected.");
+    await userEvent.click(heading);
+    expect(onAdd).not.toHaveBeenCalled();
+    // Those that can go have no reason.
+    const off = screen.getAllByRole("button").filter((each) => describedText(each) !== "");
+    expect(off.map((each) => each.textContent)).toEqual(["Heading"]);
+  });
+
   it("switches tabs, and disables elements with nowhere to go", async () => {
     const { onTabChange, show } = setUp(() => false);
 
@@ -135,7 +151,9 @@ describe("AddPanel (F-ED-1)", () => {
     expect(onTabChange).toHaveBeenCalledWith("elements");
     show("elements");
 
+    // The hint says why, so each element doesn't (#1677).
     expect((button("Heading") as HTMLButtonElement).disabled).toBe(true);
+    expect(describedText(button("Heading"))).toBe("");
     expect(
       screen.getByText(
         "This page has no sections yet. Add a Section from Sections, then elements inside it.",

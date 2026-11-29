@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent } from "@webforge/editor-ui";
+import { describedText } from "@webforge/test-utils";
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -107,6 +108,12 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
       await screen.findByText("Sign in to Netlify, or paste a token and choose Connect."),
     ).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
+    // With no token, Connect is off and says why to the keyboard too (#1677).
+    const connectButton = screen.getByRole("button", { name: "Connect" });
+    expect(connectButton.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(connectButton)).toBe("Paste your token first.");
+    await user.click(connectButton);
+    expect(netlify.signInWithToken).not.toHaveBeenCalled();
 
     await connect(" nfp_secret-token ");
     expect(netlify.signInWithToken).toHaveBeenCalledWith("nfp_secret-token");
