@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 
-import { t } from "@webforge/i18n";
 import {
   copiedNodeId,
   type NodeDoc,
@@ -231,13 +230,13 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     registry.run("edit.rename");
     expect(rename).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "a" }));
 
-    // Off, and why (#1677): inside a linked copy; nothing; none for an element it can't find. The
-    // Header's reason is the element menu's test.
+    // Off, and why (#1677): inside a linked copy. None for an element it can't find, nor with
+    // nothing selected (the Edit menu would scroll). The Header's reason is the element menu's test.
     const reason = () => registry.get("edit.rename")?.disabledReason;
     for (const [id, why] of [
       [copiedNodeId("c1", "t"), "Elements inside a linked copy can't be renamed."],
       ["header-logo", undefined],
-      [null, t("shell.disabled.noSelection")],
+      [null, undefined],
     ] as const) {
       session.select(id);
       expect(renameEnabled()).toBe(false);
