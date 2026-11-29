@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_PREPARED_THUMBNAILS } from "../../shared/ipc/media.js";
 import { siteSession } from "../storage/index.js";
 import {
+  AFTER_DRAWN_MS,
   CANVAS_STYLED_MARK,
   prepareThumbnailsOnceDrawn,
   resetThumbnailsAskedForTest,
@@ -43,20 +44,34 @@ const site = media(
 
 /** A timeline the test moves on: the mark, then the window's idle time. */
 function timing() {
-  const waiting: { mark?: () => void; idle?: () => void } = {};
-  const stopped = { mark: vi.fn(), idle: vi.fn() };
+  const waiting: { mark?: () => void; after?: () => void; idle?: () => void } = {};
+  const stopped = { mark: vi.fn(), after: vi.fn(), idle: vi.fn() };
   const fake: ThumbnailTiming = {
     afterMark: (mark, then) => {
       expect(mark).toBe(CANVAS_STYLED_MARK);
       waiting.mark = then;
       return stopped.mark;
     },
+    after: (ms, work) => {
+      expect(ms).toBe(AFTER_DRAWN_MS);
+      waiting.after = work;
+      return stopped.after;
+    },
     whenIdle: (work) => {
       waiting.idle = work;
       return stopped.idle;
     },
   };
-  return { fake, mark: () => waiting.mark?.(), idle: () => waiting.idle?.(), stopped };
+  return {
+    fake,
+    // The canvas draws the site; a moment later, the window is idle.
+    mark: () => waiting.mark?.(),
+    idle: () => {
+      waiting.after?.();
+      waiting.idle?.();
+    },
+    stopped,
+  };
 }
 
 afterEach(() => resetThumbnailsAskedForTest());
@@ -112,7 +127,9 @@ describe("prepareThumbnailsOnceDrawn (#1682)", () => {
     unmounted.mark();
     stop();
     expect(unmounted.stopped.mark).toHaveBeenCalled();
-    expect(unmounted.stopped.idle).toHaveBeenCalled();
+    // Waiting for the moment after the canvas drew, not yet for idle time.
+    expect(unmounted.stopped.after).toHaveBeenCalled();
+    expect(unmounted.stopped.idle).not.toHaveBeenCalled();
 
     const empty = timing();
     prepareThumbnailsOnceDrawn(() => media(), api, empty.fake);

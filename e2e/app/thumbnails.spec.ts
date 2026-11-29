@@ -19,8 +19,11 @@ import { createFromTemplate, TEMPLATES } from "./templates.js";
 // They're made in the background once the canvas has drawn the site, so a person opening Settings
 // a moment later finds them made. Each test prints how long they took, for CI's runs to compare.
 
-/** How long after the page shows a person opens Settings, at the soonest. */
-const A_MOMENT_MS = 3_000;
+/**
+ * How long after the page shows a person opens Settings, at the soonest: the background starts 2 s
+ * after (`AFTER_DRAWN_MS`), leaving the opening's last work to go first.
+ */
+const A_MOMENT_MS = 5_000;
 
 /** The issue's limit: the Logo picker's last thumbnail drawn within this of Settings opening. */
 const THUMBNAILS_SHOWN_MS = 300;
