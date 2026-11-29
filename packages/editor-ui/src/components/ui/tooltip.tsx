@@ -110,7 +110,7 @@ export function useTooltipRoot(whenCut: boolean) {
  *   the control gets the description itself while it's open, as a control under the trigger would,
  *   and for as long as it's disabled, when the keyboard can't reach it to open the tooltip.
  * - `whenCut`: only while its text is cut short, to show the whole of it.
- * - `tooltip` undefined, null or "": none for now, with its wrapper kept, so one that comes and goes
+ * - `tooltip` undefined, null, false or "": none for now, with its wrapper kept, so one that comes and goes
  *   (an unavailable button's reason, #1451) doesn't remount its control.
  *
  * Not for an element that sets `data-state` itself (a toggle or a tab): the tooltip's would
@@ -134,7 +134,8 @@ export function WithTooltip({
 }) {
   const tooltipRoot = useTooltipRoot(whenCut);
   const { trigger } = tooltipRoot;
-  const none = tooltip === undefined || tooltip === null || tooltip === "";
+  const none =
+    tooltip === undefined || tooltip === null || typeof tooltip === "boolean" || tooltip === "";
   // None for now: never opened, and describing nothing.
   const root: ComponentProps<typeof Tooltip> = none
     ? { open: false, onOpenChange: () => undefined }
