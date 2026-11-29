@@ -12,6 +12,18 @@ const FRAME_CLASSES: Readonly<Record<EmbedKind, string>> = {
   map: "h-80 md:h-96",
 };
 
+/** The frame's classes: its shape, corners and colours. */
+const frameClass = (kind: EmbedKind) =>
+  `site-embed relative w-full overflow-hidden rounded-box bg-base-300 text-base-content ${FRAME_CLASSES[kind]}`;
+
+/**
+ * The frame of an embed without its address, empty: what a preview draws (`emptyEmbed`, #1450),
+ * its shape, corners and colours as the theme draws them, with nothing in it to load.
+ */
+export function EmptyEmbedFrame({ kind }: { readonly kind: EmbedKind }) {
+  return <div className={frameClass(kind)} />;
+}
+
 const PLAY_ICON = "M7 4v16l13-8z";
 const MAP_ICON = "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14";
 
@@ -38,12 +50,7 @@ export function EmbedFrame({
 }) {
   const provider = siteText(`siteText.embed.provider.${embed.provider}`);
   return (
-    <div
-      className={`site-embed relative w-full overflow-hidden rounded-box bg-base-300 text-base-content ${FRAME_CLASSES[kind]}`}
-      data-wf-embed=""
-      data-src={embed.src}
-      data-title={title}
-    >
+    <div className={frameClass(kind)} data-wf-embed="" data-src={embed.src} data-title={title}>
       <div
         className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center"
         data-wf-embed-placeholder=""

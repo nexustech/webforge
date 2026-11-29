@@ -1,4 +1,4 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, cn, fieldControlClass } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import { PlusIcon } from "lucide-react";
@@ -361,7 +361,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
           placeholder={t("assistant.messagePlaceholder")}
           value={text}
           rows={3}
-          className="w-full resize-none rounded-sm border border-border bg-input px-2 py-1 text-sm"
+          className={cn(fieldControlClass, "h-auto resize-none py-1")}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter is a new line. Not while an input method composes a word:

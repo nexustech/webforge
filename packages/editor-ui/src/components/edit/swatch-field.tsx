@@ -67,7 +67,7 @@ export function SwatchField({ id, labelId, options, value, onChoose, warning }: 
                 className={cn(
                   "size-4 shrink-0 rounded-full border",
                   option.colour === undefined
-                    ? "border-border-strong"
+                    ? "border-control-edge"
                     : "border-transparent bg-(--swatch)",
                 )}
                 style={

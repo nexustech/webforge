@@ -1,3 +1,4 @@
+import type { MenuPoint } from "@webforge/editor-ui";
 import type { CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
@@ -5,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, renameLayer, renameRefusal, shownLayer } from "../editor/layers.js";
 import { NameDialog } from "../shell/NameDialog.js";
-import { ElementMenu, type MenuPoint } from "./ElementMenu.js";
+import { ElementMenu } from "./ElementMenu.js";
 
 /** The selected element's layer on the shown page, if it is one (not the Header or Footer). */
 function selectedLayer(session: EditorSession): Layer | undefined {

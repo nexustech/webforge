@@ -8,6 +8,8 @@ import {
   AlertDialogTitle,
   Button,
   ColourPicker,
+  cn,
+  fieldControlClass,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
@@ -112,7 +114,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
       {colors.length < SEARCH_FROM ? null : (
         <input
           type="search"
-          className="h-7 rounded-sm border border-border bg-input px-2 text-xs"
+          className={cn(fieldControlClass, "w-auto text-xs")}
           aria-label={t("theme.studio.own.search")}
           placeholder={t("theme.studio.own.search")}
           value={query}
@@ -142,7 +144,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
                     aria-label={t("theme.studio.own.name", { name: colour.name })}
                     defaultValue={colour.name}
                     maxLength={OWN_COLOR_NAME_MAX}
-                    className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-input px-2 text-xs"
+                    className={cn(fieldControlClass, "flex-1 text-xs")}
                     onBlur={(event) => {
                       const name = event.currentTarget.value.trim();
                       if (name !== "" && name !== colour.name) props.onRename(colour.id, name);
@@ -206,7 +208,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
               {t("theme.studio.own.replaceWith")}
               <select
                 value={to}
-                className="h-8 rounded-sm border border-border bg-input px-2 text-sm"
+                className={cn(fieldControlClass, "h-8 w-auto")}
                 onChange={(event) => setReplacement(event.currentTarget.value)}
               >
                 {others.map((other) => (

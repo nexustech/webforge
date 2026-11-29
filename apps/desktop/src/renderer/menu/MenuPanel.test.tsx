@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MENU_LABEL_MAX } from "@webforge/model";
 import { afterEach, describe, expect, it } from "vitest";
@@ -121,6 +121,45 @@ describe("MenuPanel (F-ED-17)", () => {
       "Hid menu item “About”",
       "Deleted menu item “My site”",
     ]);
+    remove();
+  });
+
+  it("shows an item's actions at rest, and the same on a right-click or Shift+F10 on its row (#1446)", async () => {
+    const { menu, rows, labels, user, remove } = setUp();
+    const button = menu().getByRole("button", { name: "Actions for About" });
+    // Shown quietly at rest, not hidden until the row is hovered.
+    expect(button.className).not.toMatch(/opacity-0/);
+    expect(button.className).toContain("text-muted-foreground");
+    /** The open menu's items, in order. */
+    const items = () =>
+      [...screen.getByRole("menu").querySelectorAll('[role^="menuitem"]')].map(
+        (item) => item.textContent,
+      );
+    const about = menu().getByRole("button", { name: "About, page" });
+
+    await user.click(button);
+    const fromButton = items();
+    await user.keyboard("{Escape}");
+    await user.pointer({ keys: "[MouseRight]", target: about });
+    expect(items()).toEqual(fromButton);
+    expect(fromButton).toEqual([
+      "Rename…",
+      "Hide in Menu",
+      "Move Up",
+      "Move Down",
+      "Remove from Menu",
+    ]);
+    // A right-click starts no drag: the item is where it was.
+    expect(rows()).toEqual(["My site, page", "About, page"]);
+    await user.keyboard("{Escape}");
+
+    // From the keyboard: the browser's contextmenu, with no pointer, on the focused row.
+    about.focus();
+    fireEvent.contextMenu(about, { button: 0, clientX: 0, clientY: 0 });
+    expect(items()).toEqual(fromButton);
+    await user.click(screen.getByRole("menuitem", { name: "Hide in Menu" }));
+    expect(rows()).toEqual(["My site, page", "About, page, hidden"]);
+    expect(labels().at(-1)).toBe("Hid menu item “About”");
     remove();
   });
 

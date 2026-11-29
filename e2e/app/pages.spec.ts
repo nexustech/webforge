@@ -51,6 +51,31 @@ test.describe("Pages panel", () => {
     await expect(settings.getByRole("textbox").first()).toBeFocused();
   });
 
+  test("shows a page's actions with the pointer away, and opens them on a right-click or Shift+F10 (#1446)", async () => {
+    // The pointer away from the panel: the button is still there to see, at 3:1 or more.
+    await page.mouse.move(0, 0);
+    const actions = pages().getByRole("button", { name: "Actions for My site" });
+    await expect(actions).toBeVisible();
+    expect(await actions.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
+
+    // A right-click on the row: the same menu, and Rename… types straight into its dialog.
+    await pageButton("My site").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    const field = page.getByRole("dialog").getByRole("textbox", { name: "Page name" });
+    await expect(field).toBeFocused();
+    await page.keyboard.type("Start");
+    await page.keyboard.press("Enter");
+    await expect(pageButton("Start")).toBeVisible();
+
+    // From the keyboard, on the focused row; Escape gives the row its focus back.
+    await pageButton("Start").focus();
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu", { name: "Actions for Start" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(pageButton("Start")).toBeFocused();
+  });
+
   test("adds a page, deletes it after confirming, and undo brings it back", async () => {
     await page.getByRole("button", { name: "Add Page" }).click();
     await page.getByRole("menuitem", { name: "Blank Page…" }).click();

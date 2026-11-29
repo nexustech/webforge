@@ -34,7 +34,7 @@ export function ToggleField({
       <span
         aria-hidden
         className={cn(
-          "relative h-4 w-7 rounded-full border border-border transition-colors",
+          "relative h-4 w-7 rounded-full border border-control-edge transition-colors",
           "group-focus-visible:ring-2 group-focus-visible:ring-ring group-aria-invalid:border-destructive",
           // Disabled, a muted track and knob, on or off (#1010).
           on ? "bg-primary" : "bg-input",

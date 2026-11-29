@@ -172,6 +172,17 @@ export {
   type ResizablePanelGroupHandle,
   type ResizablePanelHandle,
 } from "./components/ui/resizable.js";
+export {
+  type MenuPoint,
+  MenuPointTrigger,
+  menuPointOf,
+  QUIET_CONTROL_CLASSES,
+  RowActions,
+  type RowActionsProps,
+  type RowMenu,
+  type RowMenus,
+  useRowMenus,
+} from "./components/ui/row-actions.js";
 export { ScrollArea, ScrollBar } from "./components/ui/scroll-area.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs.js";

@@ -3,4 +3,10 @@
  * here is the area's own.
  */
 export { type AddTarget, addTarget, footerTargetFor, insertAt } from "./add-items.js";
-export { createItemPreviews, createSectionPreviews } from "./section-preview.js";
+export {
+  createItemPreviews,
+  createSectionPreviews,
+  previewContext,
+  sampleNode,
+  showsAnything,
+} from "./section-preview.js";
