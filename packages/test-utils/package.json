@@ -11,7 +11,8 @@
     "./vitest": "./src/vitest.ts"
   },
   "devDependencies": {
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "happy-dom": "21.0.4"
   },
   "dependencies": {
     "@webforge/engine": "workspace:*",

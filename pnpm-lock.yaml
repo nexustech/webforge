@@ -1276,6 +1276,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
 
   packages/themes:
     dependencies:
