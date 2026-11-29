@@ -80,7 +80,7 @@ export const canvas = {
   "canvas.breadcrumbs": "Where the selection is",
   "canvas.breadcrumbs.page": "Page",
   // The steps folded into "…" when the line is short of room (#1458).
-  "canvas.breadcrumbs.more": "More steps: {steps}",
+  "canvas.breadcrumbs.more": "More steps",
   // F2 on the canvas (1.30): asks for the selected element's name, as the element menu does.
   "canvas.rename": "Rename…",
   // Selects every element of the page like the selected one (1.35, the element menu).

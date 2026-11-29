@@ -16,7 +16,7 @@ import { useFitLevel } from "./toolbar-fit.js";
 export function ElementToolbarRow({ children }: { readonly children?: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   // Too wide for the line, its toolbar's group names go (`TOOLBAR_NAME_CLASS`); its words never
-  // wrap up over the canvas toolbar (#1577). Its overflow is hidden, so what it needs is measured.
+  // wrap up over the canvas toolbar (#1577). Clipped sideways only, so a focus ring shows whole.
   const compact = useFitLevel(row, 1) === 1;
   return (
     <div
@@ -24,7 +24,7 @@ export function ElementToolbarRow({ children }: { readonly children?: ReactNode 
       role="toolbar"
       aria-label={t("elementToolbar.label")}
       data-compact={compact ? "" : undefined}
-      className="group/element-toolbar flex min-w-0 items-center overflow-hidden whitespace-nowrap text-foreground"
+      className="group/element-toolbar flex min-w-0 items-center overflow-x-clip whitespace-nowrap text-foreground"
     >
       {children}
     </div>

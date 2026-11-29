@@ -146,6 +146,18 @@ describe("CanvasBreadcrumbs", () => {
     expect(line?.lastElementChild?.getAttribute("aria-label")).toBe("Selected element");
   });
 
+  it("keeps the focus on a step chosen with the keyboard, as the trail changes (#1458)", async () => {
+    const session = sessionWith(site());
+    session.select("a");
+    render(<CanvasBreadcrumbs session={session} engine={null} />);
+    screen.getByRole("button", { name: "Section" }).focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(session.ui.getState().nodeId).toBe("s1");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Section" }));
+  });
+
   it("folds the steps between the page and the element into a menu when short of room (#1458)", async () => {
     // The steps' list 300 px wide, its content 600 however many fold: all that can, fold.
     for (const [key, value] of [
@@ -172,7 +184,7 @@ describe("CanvasBreadcrumbs", () => {
     const nav = screen.getByRole("navigation", { name: "Where the selection is" });
 
     // The page and the element stay; Section is folded, still read in the list.
-    const more = screen.getByRole("button", { name: "More steps: Section" });
+    const more = screen.getByRole("button", { name: "More steps" });
     expect(screen.getByRole("button", { name: "Home" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Intro" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Section" })).toBeNull();

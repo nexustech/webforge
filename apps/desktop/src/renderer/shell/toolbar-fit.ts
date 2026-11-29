@@ -29,15 +29,25 @@ export function nextFitLevel(
 /**
  * The level {@link nextFitLevel} gives the toolbar `ref` points at, measured after every render
  * and whenever the toolbar is resized. The toolbar hides its overflow, so its scroll width is
- * what its content takes.
+ * what its content takes. A new `content` key (another trail of crumbs) starts afresh from
+ * level 0: what the last content needed says nothing of the next, and the toolbar stays mounted,
+ * keeping the focus in it (#1458).
  */
-export function useFitLevel(ref: RefObject<HTMLElement | null>, most: number): number {
+export function useFitLevel(
+  ref: RefObject<HTMLElement | null>,
+  most: number,
+  content?: string,
+): number {
   const [level, setLevel] = useState(0);
-  const state = useRef({ level: 0, needed: [] as number[] });
+  const state = useRef({ level: 0, needed: [] as number[], content });
   const fit = useRef<() => void>(() => undefined);
   // After every render, before paint: a level that doesn't fit is never seen, and a read-out
   // grown longer is fitted as it changes.
   useLayoutEffect(() => {
+    if (state.current.content !== content) {
+      state.current = { level: 0, needed: [], content };
+      setLevel(0);
+    }
     fit.current = () => {
       const element = ref.current;
       if (element === null) return;

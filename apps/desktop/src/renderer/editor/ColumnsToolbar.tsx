@@ -157,7 +157,7 @@ export function ColumnsTools({
   const columnsId = useId();
   const layoutId = useId();
   const toolbar = useRef<HTMLDivElement>(null);
-  // Its overflow hidden, so what it needs is its scroll width; its words never wrap (#1577).
+  // Clipped sideways, so what it needs is its scroll width; its words never wrap (#1577).
   const fit = useFitLevel(toolbar, FIT.outlines);
   const layouts = columnLayoutsFor(count);
   // A layout that doesn't fit this many columns draws as equal widths.
@@ -165,7 +165,7 @@ export function ColumnsTools({
   // Named still, for a screen reader, once there's no room to show the name.
   const groupName = cn(TOOLBAR_NAME_CLASS, fit >= FIT.names && "sr-only");
   return (
-    <div ref={toolbar} className="flex min-w-0 items-center gap-4 overflow-hidden">
+    <div ref={toolbar} className="flex min-w-0 items-center gap-4 overflow-x-clip">
       <fieldset aria-labelledby={columnsId} className="flex shrink-0 items-center gap-1">
         <span id={columnsId} className={cn("mr-1", groupName)}>
           {t("columnsToolbar.columns")}

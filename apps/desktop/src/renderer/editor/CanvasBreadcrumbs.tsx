@@ -54,13 +54,7 @@ export function CanvasBreadcrumbs({ session, engine, end }: CanvasBreadcrumbsPro
     <div className={BREADCRUMB_LINE_CLASS}>
       {/* The steps keep room for the page, "…" and the element as the toolbar fits itself. */}
       <nav aria-label={t("canvas.breadcrumbs")} className="flex min-w-28 flex-1 items-center">
-        <Trail
-          // Fitted afresh for another trail: what one needed says nothing of the next.
-          key={crumbs.map((crumb) => crumb.id ?? "page").join(" ")}
-          crumbs={crumbs}
-          onSelect={(id) => session.select(id)}
-          onOutline={outline}
-        />
+        <Trail crumbs={crumbs} onSelect={(id) => session.select(id)} onOutline={outline} />
       </nav>
       {end}
     </div>
@@ -81,7 +75,8 @@ function Trail({
   // Each level folds one more step, from the first after the page; the page and the selected
   // element always show.
   const most = Math.max(0, crumbs.length - 2);
-  const folded = useFitLevel(list, most);
+  // Fitted afresh for another trail, staying mounted so a focused step keeps the focus.
+  const folded = useFitLevel(list, most, crumbs.map((crumb) => crumb.id ?? "page").join(" "));
   const hidden = crumbs.slice(1, 1 + folded);
   const names = hidden.map((crumb) => crumb.label).join(" › ");
   const step = (crumb: Crumb, index: number) => {
@@ -117,7 +112,8 @@ function Trail({
   return (
     <ol
       ref={list}
-      className="m-0 flex min-w-0 flex-1 list-none items-center gap-0.5 overflow-hidden p-0 text-xs"
+      // Clipped sideways only, so a focused step's ring shows above and below it.
+      className="m-0 flex min-w-0 flex-1 list-none items-center gap-0.5 overflow-x-clip p-0 text-xs"
     >
       {crumbs[0] === undefined ? null : step(crumbs[0], 0)}
       {hidden.length === 0 ? null : (
@@ -136,7 +132,8 @@ function Trail({
                   "h-7 rounded-sm px-1.5 text-muted-foreground outline-none",
                   "hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
                 )}
-                aria-label={t("canvas.breadcrumbs.more", { steps: names })}
+                // The steps it holds are in the list for a screen reader already.
+                aria-label={t("canvas.breadcrumbs.more")}
               >
                 …
               </DropdownMenuTrigger>

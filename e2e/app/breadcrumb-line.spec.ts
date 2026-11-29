@@ -52,7 +52,7 @@ async function expectFitsTheLine() {
       .filter(
         (each) =>
           each.clientWidth > 1 &&
-          getComputedStyle(each).overflowX === "hidden" &&
+          ["hidden", "clip"].includes(getComputedStyle(each).overflowX) &&
           each.scrollWidth > each.clientWidth + 1,
       )
       .map((each) => `${each.tagName} ${each.textContent?.slice(0, 40)}`),
