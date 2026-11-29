@@ -8,17 +8,19 @@ import { COMMIT_FAILURES } from "../shared/ipc/project.js";
 import { PUBLISH_FAILURE_REASONS } from "../shared/ipc/publish.js";
 import { EXPORT_FAILURES } from "../shared/ipc/site.js";
 import { updateChannelSchema } from "../shared/update-channel.js";
-import { QUICK_START_STEPS, TOUR_STEPS_MAX, USAGE_COMMANDS } from "../shared/usage.js";
-import { createJsonStore, type JsonStoreFiles } from "./json-store.js";
-import { logFailure } from "./log.js";
 import {
   AI_OUTCOMES,
   ASSISTANT_TOOL_STATES,
   FILE_FAILURES,
   HOST_KINDS,
+  QUICK_START_STEPS,
   SITE_STARTS,
-  type UsageEvent,
-} from "./usage.js";
+  TOUR_STEPS_MAX,
+  USAGE_COMMANDS,
+} from "../shared/usage.js";
+import { createJsonStore, type JsonStoreFiles } from "./json-store.js";
+import { logFailure } from "./log.js";
+import type { UsageEvent } from "./usage.js";
 
 // The usage summary (5.40, BD-1, BD-5, research/product/22 §4): counts and timings of how
 // Webforge is used, kept beside the crash reports and never sent. It leaves the computer only when

@@ -57,6 +57,37 @@ type Story = StoryObj<typeof meta>;
 /** A tester's summary after a few days: what they did, what failed, and how long things took. */
 export const Summary: Story = {};
 
+/**
+ * A count by each kind of name (#1447), each in the app's words, never as stored: a way of
+ * starting, a template, a step, the tour's step, a command and a command not registered here, a
+ * component, a failure, a Site Check rule, an AI app, a tool and what came of it, and a name
+ * this version doesn't list.
+ */
+export const EveryKindOfName: Story = {
+  args: {
+    diagnostics: {
+      ...meta.args.diagnostics,
+      counts: [
+        { field: "sites.started", name: "quickStart", count: 2 },
+        { field: "sites.templates", name: "photographer", count: 1 },
+        { field: "sites.published", name: "sftp", count: 1 },
+        { field: "quickStart.cancelled", name: "details", count: 1 },
+        { field: "tour.closedAt", name: "2", count: 1 },
+        { field: "used.commands", name: "page.goto", count: 6 },
+        { field: "used.commands", name: "view.zoomIn", count: 2 },
+        { field: "used.added", name: "Hero", count: 2 },
+        { field: "used.added", name: "shared", count: 1 },
+        { field: "failures.publish", name: "network", count: 1 },
+        { field: "siteCheck.should", name: "altText", count: 3 },
+        { field: "aiApps.apps", name: "claude", count: 1 },
+        { field: "aiApps.tools", name: "editText", count: 4 },
+        { field: "aiApps.outcomes", name: "declined", count: 1 },
+        { field: "sites.templates", name: "bakery-2027", count: 1 },
+      ],
+    },
+  },
+};
+
 /** Just saved, to attach to a report. */
 export const Saved: Story = { args: { status: "saved" } };
 
