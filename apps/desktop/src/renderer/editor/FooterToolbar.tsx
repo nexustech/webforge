@@ -1,4 +1,4 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, cn } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
   findNode,
@@ -18,6 +18,7 @@ import {
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { useId } from "react";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
+import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 import { IconButton } from "./ColumnsToolbar.js";
 import type { EditorSession } from "./editor-session.js";
 import { labelFor } from "./labels.js";
@@ -207,7 +208,7 @@ export function FooterTools({
   return (
     <div className="flex items-center gap-4">
       <fieldset aria-labelledby={startId} className="flex items-center gap-1">
-        <span id={startId} className="mr-1 text-xs font-medium">
+        <span id={startId} className={cn("mr-1", TOOLBAR_NAME_CLASS)}>
           {t("footerToolbar.startFrom")}
         </span>
         {FOOTER_PRESETS.map((preset) => (
@@ -223,7 +224,7 @@ export function FooterTools({
         ))}
       </fieldset>
       <fieldset aria-labelledby={columnsId} className="flex items-center gap-1">
-        <span id={columnsId} className="mr-1 text-xs font-medium">
+        <span id={columnsId} className={cn("mr-1", TOOLBAR_NAME_CLASS)}>
           {t("footerToolbar.columns")}
         </span>
         <IconButton

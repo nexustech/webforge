@@ -20,7 +20,7 @@ The **Add** panel, the first tab of the left column (the square with a plus), li
 - **Click** an element to add it to the selected section.
 - Or **drag** either one onto the page, to just where you want it.
 
-Items that can't go anywhere at the moment are greyed out, and the Elements tab says why. Elements go inside a **Section**: a Hero, an FAQ and the other ready-made sections hold none of their own. So on a page with no Section, the elements are greyed out until you add one from **Sections**.
+Items that can't go anywhere at the moment are greyed out, and the Elements tab says why. Elements go inside a **Section**: a Hero, an FAQ and the other ready-made sections hold none of their own. So on a page with no Section, the elements are greyed out until you add one from **Sections**. When some elements can go where you've selected and one can't, that one says so when you point at it or reach it with Tab.
 
 Hover over a section to see a larger preview of it, as it looks once filled in. Where a section shows your contact details or blog posts, the preview shows sample ones, and a Gallery shows where its pictures go. A **Section** starts empty, so its preview shows a sample heading and line of text in it, to show where yours will go.
 

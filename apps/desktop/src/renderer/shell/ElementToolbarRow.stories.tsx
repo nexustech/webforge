@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { BREADCRUMB_LINE_CLASS } from "../editor/CanvasBreadcrumbs.js";
 import { ColumnsTools } from "../editor/ColumnsToolbar.js";
 import { FooterTools } from "../editor/FooterToolbar.js";
 import { MobileMenuToggle } from "../editor/HeaderToolbar.js";
@@ -9,18 +10,18 @@ import { ElementToolbarRow } from "./ElementToolbarRow.js";
 const meta = {
   title: "Shell/ElementToolbarRow",
   component: ElementToolbarRow,
-  // Under the canvas toolbar, as wide as the canvas in a 1280 px window.
-  render: (args) => (
-    <div className="w-[760px]">
+  // At the breadcrumb line's right end (UI5b), as wide as the canvas in a 1280 px window.
+  render: (args, { parameters }) => (
+    <div className={BREADCRUMB_LINE_CLASS} style={{ width: parameters.lineWidth ?? 760 }}>
+      <span className="min-w-28 flex-1 truncate text-xs text-muted-foreground">
+        My site › Section › Element
+      </span>
       <ElementToolbarRow {...args} />
     </div>
   ),
 } satisfies Meta<typeof ElementToolbarRow>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/** Nothing selected, or an element without a toolbar of its own: the row stays, empty. */
-export const Empty: Story = {};
 
 /** A Heading selected: its level, centred (SP-4). */
 export const HeadingSelected: Story = {
@@ -47,6 +48,26 @@ const columnsActions = {
 
 /** A Columns selected (2.17): three columns, the middle one wide on Desktop, outlines shown. */
 export const ColumnsSelected: Story = {
+  args: {
+    children: (
+      <ColumnsTools
+        count={3}
+        canAdd
+        layout="wideMiddle"
+        device="desktop"
+        outlines
+        {...columnsActions}
+      />
+    ),
+  },
+};
+
+/**
+ * A Columns selected in a 960 × 600 window, whose canvas is about 385 px wide (#1577): the
+ * toolbar's group names for a screen reader only, and *Show column outlines* in its "…" menu.
+ */
+export const ColumnsNarrow: Story = {
+  parameters: { lineWidth: 385 },
   args: {
     children: (
       <ColumnsTools

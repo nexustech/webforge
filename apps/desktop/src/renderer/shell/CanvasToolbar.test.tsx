@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { CanvasSize } from "@webforge/engine";
 import type { PageId } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { describedText } from "@webforge/test-utils";
 import { cloneElement } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -12,9 +13,9 @@ import { createPreviewStore } from "../editor/edit-previews.js";
 import { currentPage, type EditorSession } from "../editor/editor-session.js";
 import { headerToolbar } from "../editor/HeaderToolbar.js";
 import { HEADING_LEVELS, headingToolbar } from "../editor/HeadingToolbar.js";
+import { CanvasTop } from "../testing/canvas-top.test-helper.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
-import { CanvasToolbarHost } from "./CanvasToolbarHost.js";
 import { viewportFor, widthOf } from "./canvas-size.js";
 import { type CanvasZoom, connectCanvasView, createCanvasView } from "./canvas-view.js";
 import { ContextualToolbarsProvider } from "./contextual-toolbar-context.js";
@@ -318,9 +319,11 @@ describe("View menu and devices (F-ED-25)", () => {
 
     await user().click(screen.getByRole("button", { name: "Devices" }));
 
-    expect(
-      screen.getByRole("menuitem", { name: "Add Device…" }).getAttribute("aria-disabled"),
-    ).toBe("true");
+    const add = screen.getByRole("menuitem", { name: "Add Device…" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    // Saying why, under it and to a screen reader (#1677).
+    expect(describedText(add)).toBe("You can keep up to 20 devices.");
+    expect(add.textContent).toContain("You can keep up to 20 devices.");
   });
 
   it("adds a device of the person's own, and shows the page at its width", async () => {
@@ -469,7 +472,7 @@ function host(
 ) {
   render(
     <ContextualToolbarsProvider registry={toolbars}>
-      <CanvasToolbarHost session={session} view={view} preferences={createPreferencesStore()} />
+      <CanvasTop session={session} view={view} preferences={createPreferencesStore()} />
     </ContextualToolbarsProvider>,
   );
   return toolbars;
@@ -498,13 +501,12 @@ describe("CanvasToolbarHost", () => {
     expect(session.history.entries()).toEqual([]);
   });
 
-  it("keeps the row under it, empty, while the selection has no toolbar (SP-4)", () => {
+  it("draws no row for an element's toolbar while the selection has none (UI5b, #1458)", () => {
     host(sessionWith());
-    const row = screen.getByRole("toolbar", { name: "Selected element" });
-    expect(row.childElementCount).toBe(0);
+    expect(screen.queryByRole("toolbar", { name: "Selected element" })).toBeNull();
   });
 
-  it("shows the selected element's own toolbar in the row under it, if its type has one (SP-4)", () => {
+  it("shows the selected element's own toolbar at the breadcrumb line's end, if its type has one (UI5b)", () => {
     const session = sessionWith();
     const toolbars = host(session);
     act(() => {
@@ -518,6 +520,9 @@ describe("CanvasToolbarHost", () => {
     expect(screen.queryByText(/Toolbar for/)).toBeNull();
     act(() => session.select("text-1"));
     expect(screen.getByText("Toolbar for text-1")).toBeTruthy();
+    // On the breadcrumb line, after the crumbs.
+    const line = screen.getByRole("navigation", { name: "Where the selection is" }).parentElement;
+    expect(line?.lastElementChild).toBe(screen.getByRole("toolbar", { name: "Selected element" }));
     // A Heading has no toolbar here.
     act(() => session.select("heading-1"));
     expect(screen.queryByText(/Toolbar for/)).toBeNull();
@@ -541,12 +546,13 @@ describe("Heading level toolbar (SP-4)", () => {
     return { session, flush, size };
   }
 
-  it("is next in the Tab order after the canvas toolbar, in the row under it", async () => {
+  it("is next in the Tab order after the crumbs, on the breadcrumb line (UI5b)", async () => {
     setUpHeading();
     const row = screen.getByRole("toolbar", { name: "Selected element" });
-    const toolbar = screen.getByRole("toolbar", { name: "Canvas" });
-    const controls = toolbar.querySelectorAll<HTMLElement>("button, select, input");
-    controls[controls.length - 1]?.focus();
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Where the selection is" }),
+    ).getAllByRole("button");
+    crumbs[crumbs.length - 1]?.focus();
 
     await userEvent.tab();
 
@@ -562,12 +568,12 @@ describe("Heading level toolbar (SP-4)", () => {
     preferences.changeMode("content");
     render(
       <ContextualToolbarsProvider registry={toolbars}>
-        <CanvasToolbarHost session={session} view={createCanvasView()} preferences={preferences} />
+        <CanvasTop session={session} view={createCanvasView()} preferences={preferences} />
       </ContextualToolbarsProvider>,
     );
     act(() => session.select("heading-1"));
 
-    expect(screen.getByRole("toolbar", { name: "Selected element" }).childElementCount).toBe(0);
+    expect(screen.queryByRole("toolbar", { name: "Selected element" })).toBeNull();
     act(() => preferences.changeMode("design"));
     expect(screen.getByRole("radiogroup", { name: "Heading level" })).toBeTruthy();
   });
@@ -615,7 +621,7 @@ describe("Show mobile menu (UX-26)", () => {
     preferences.changeMode(mode);
     render(
       <ContextualToolbarsProvider registry={toolbars}>
-        <CanvasToolbarHost session={session} view={createCanvasView()} preferences={preferences} />
+        <CanvasTop session={session} view={createCanvasView()} preferences={preferences} />
       </ContextualToolbarsProvider>,
     );
     act(() => session.select("header"));

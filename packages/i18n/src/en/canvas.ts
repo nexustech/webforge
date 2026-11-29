@@ -79,8 +79,15 @@ export const canvas = {
   // The breadcrumb bar under the canvas toolbar (1.30): the selected element's place on the page.
   "canvas.breadcrumbs": "Where the selection is",
   "canvas.breadcrumbs.page": "Page",
+  // The steps folded into "…" when the line is short of room (#1458).
+  "canvas.breadcrumbs.more": "More steps",
   // F2 on the canvas (1.30): asks for the selected element's name, as the element menu does.
   "canvas.rename": "Rename…",
+  // Why Rename… is off (#1677): more than one element selected; one Layers renames; one inside a
+  // linked copy of a shared section.
+  "canvas.rename.many": "Select one element to rename it.",
+  "canvas.rename.inLayers": "Rename this element in Layers.",
+  "canvas.rename.inCopy": "Elements inside a linked copy can't be renamed.",
   // Selects every element of the page like the selected one (1.35, the element menu).
   "canvas.selectSimilar": "Select Similar",
   "canvas.sharedRegion.header": "Header",

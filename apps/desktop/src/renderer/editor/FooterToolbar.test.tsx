@@ -6,11 +6,11 @@ import type { NodeDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { CanvasToolbarHost } from "../shell/CanvasToolbarHost.js";
 import { createCanvasView } from "../shell/canvas-view.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
+import { CanvasTop } from "../testing/canvas-top.test-helper.js";
 import { type Announcement, createEditorSession } from "./editor-session.js";
 import { footerToolbar } from "./FooterToolbar.js";
 
@@ -30,7 +30,7 @@ function setUp(columns: NodeDoc[] = []) {
   render(
     <TooltipProvider>
       <ContextualToolbarsProvider registry={toolbars}>
-        <CanvasToolbarHost session={session} view={createCanvasView()} preferences={preferences} />
+        <CanvasTop session={session} view={createCanvasView()} preferences={preferences} />
       </ContextualToolbarsProvider>
     </TooltipProvider>,
   );

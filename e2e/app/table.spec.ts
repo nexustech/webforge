@@ -283,13 +283,18 @@ test("outlines a row, names its size, opens its menu where it is, edits a cell a
     `Table row · ${size.width} × ${size.height}`,
   );
 
-  // Right-clicked, its menu opens where the pointer is.
+  // Right-clicked, its menu opens where the pointer is: below it, or above it where there's no
+  // room below (a smaller window, a menu with reasons under its items, #1677).
   await page.mouse.click(second.x, second.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Element actions" });
   await expect(menu).toBeVisible();
   const menuBox = await boxOf(menu);
   expect(Math.abs(menuBox.x - second.x)).toBeLessThan(24);
-  expect(Math.abs(menuBox.y - second.y)).toBeLessThan(24);
+  const fromPointer = Math.min(
+    Math.abs(menuBox.y - second.y),
+    Math.abs(menuBox.y + menuBox.height - second.y),
+  );
+  expect(fromPointer).toBeLessThan(24);
   await page.keyboard.press("Escape");
   // Gone before the canvas is clicked again: it closes with an animation.
   await expect(menu).toBeHidden();
