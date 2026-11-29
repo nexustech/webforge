@@ -11,6 +11,7 @@ import type { ProjectStore, VersionManifest, VersionPublish } from "@webforge/st
 import type { IpcMain } from "electron";
 import type { PublishOutcome } from "../shared/export-worker-protocol.js";
 import type { PublishProgress, PublishResult } from "../shared/ipc/publish.js";
+import type { HOST_KINDS } from "../shared/usage.js";
 import type { AppFeature } from "./app-feature.js";
 import type { TrustedCode } from "./code-trust.js";
 import type { ExportRunner } from "./export-worker-client.js";
@@ -20,7 +21,7 @@ import type { SessionSite } from "./project-session.js";
 import type { PublishSecrets } from "./publish-secrets.js";
 import type { SiteFonts } from "./site-fonts.js";
 import type { SiteStore } from "./site-store.js";
-import { type HOST_KINDS, recordUsage } from "./usage.js";
+import { recordUsage } from "./usage.js";
 
 /**
  * Remembers in the site's file that it went live `at` (4.5). The publish has happened whatever

@@ -18,7 +18,6 @@ import {
 import { plural, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_NAME_MAX } from "@webforge/model";
 import { TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateId } from "@webforge/templates";
-import { THEME_PRESETS } from "@webforge/themes";
 import { FileIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type { NewSiteRequest } from "../../shared/ipc/project.js";
@@ -26,7 +25,7 @@ import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { ThemeOption } from "./ThemeOption.js";
+import { ThemeList } from "./ThemeOption.js";
 import { TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** Props of {@link NewSiteDialog}. */
@@ -147,22 +146,10 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
             <span id={themeId} className="text-xs text-muted-foreground">
               {t("newSite.theme")}
             </span>
-            <ScrollArea className="min-h-0 flex-1">
-              <div className="flex flex-col gap-1 p-px">
-                {THEME_PRESETS.map((preset) => (
-                  <ThemeOption
-                    key={preset.preset}
-                    preset={preset}
-                    name={`${choiceName}-theme`}
-                    checked={theme === preset.preset}
-                    onChoose={() => setTheme(preset.preset)}
-                  />
-                ))}
-              </div>
-            </ScrollArea>
+            <ThemeList name={`${choiceName}-theme`} value={theme} onChoose={setTheme} />
           </fieldset>
         </div>
-        <ScrollArea className="min-h-0 flex-1 rounded-md border border-border bg-panel">
+        <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
           <div className="flex flex-col gap-4 p-3">
             <section className="flex flex-col gap-2">
               <h3 className="m-0 text-sm font-semibold">{t("newSite.blankHeading")}</h3>
@@ -197,23 +184,26 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <label htmlFor={sortId} className="text-xs text-muted-foreground">
-                  {t("newSite.sort")}
-                </label>
-                <select
-                  id={sortId}
-                  className={cn(fieldControlClass, "w-auto")}
-                  value={sort}
-                  onChange={(event) =>
-                    setSort(SORTS.find((each) => each === event.target.value) ?? "name")
-                  }
-                >
-                  {SORTS.map((each) => (
-                    <option key={each} value={each}>
-                      {t(`newSite.sort.${each}`)}
-                    </option>
-                  ))}
-                </select>
+                {/* One item, so the row never wraps between the label and its list (#1448). */}
+                <span className="flex shrink-0 items-center gap-2">
+                  <label htmlFor={sortId} className="text-xs text-muted-foreground">
+                    {t("newSite.sort")}
+                  </label>
+                  <select
+                    id={sortId}
+                    className={cn(fieldControlClass, "w-auto")}
+                    value={sort}
+                    onChange={(event) =>
+                      setSort(SORTS.find((each) => each === event.target.value) ?? "name")
+                    }
+                  >
+                    {SORTS.map((each) => (
+                      <option key={each} value={each}>
+                        {t(`newSite.sort.${each}`)}
+                      </option>
+                    ))}
+                  </select>
+                </span>
               </div>
               {shown.length === 0 ? (
                 <p className="m-0 text-sm text-muted-foreground">{t("newSite.noTemplates")}</p>
@@ -240,7 +230,12 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
       {/* At the bottom right, as every dialog has them (#1444), not under the left column. */}
       <DialogFooter>
         <DialogCancel onClick={onCancel}>{t("newSite.cancel")}</DialogCancel>
-        <Button type="submit" disabled={trimmed === ""}>
+        {/* Off without a name, saying so (#1451); the form's submit checks it too, for Enter. */}
+        <Button
+          type="submit"
+          unavailable={trimmed === ""}
+          tooltip={trimmed === "" ? t("newSite.create.noName") : undefined}
+        >
           {t("newSite.create")}
         </Button>
       </DialogFooter>

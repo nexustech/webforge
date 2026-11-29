@@ -57,11 +57,37 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     // A GitHub issue is public: said before anything is sent.
     expect(dialog.getByText(/A GitHub issue is public/)).toBeDefined();
     // Nothing to send yet; no email until the beta has an address.
-    expect(dialog.getByRole("button", { name: "Open a GitHub Issue" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(
+      dialog.getByRole("button", { name: "Open a GitHub Issue" }).getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(dialog.queryByRole("button", { name: "Write an Email" })).toBeNull();
+  });
+
+  it("says why its buttons are off while the message is empty, and goes once it isn't (#1451)", async () => {
+    const { api, copyText, open, user } = setUp("", { ...INFO, mail: true });
+    const dialog = await open();
+    await dialog.findByText(/Sent with it/);
+    const names = ["Clear Message", "Copy My Message", "Write an Email", "Open a GitHub Issue"];
+    const reason = (name: string) => {
+      const button = dialog.getByRole("button", { name });
+      return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+    };
+    for (const name of names) {
+      const button = dialog.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled"), name).toBe("true");
+      expect(reason(name), name).toBe("Write what happened first.");
+      // Reachable, so the keyboard hears why; a click does nothing.
+      await user.click(button);
+    }
+    expect(api.openReport).not.toHaveBeenCalled();
+    expect(copyText).not.toHaveBeenCalled();
+
+    await user.type(dialog.getByRole("textbox", { name: "What happened?" }), "It froze");
+    for (const name of names) {
+      const button = dialog.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled"), name).toBe("false");
+      expect(button.hasAttribute("aria-describedby"), name).toBe(false);
+    }
   });
 
   it("keeps the message until it's cleared, opens it as an issue, and copies it", async () => {

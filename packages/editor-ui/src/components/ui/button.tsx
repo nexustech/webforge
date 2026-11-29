@@ -44,17 +44,26 @@ export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
      * What the button does, shown on hover and on keyboard focus, disabled or not (#1011). The
      * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
      * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
-     * `disabled`) given or not for good: adding or dropping either one remounts the button.
+     * `disabled`) given or not for good: adding or dropping either one remounts the button. With
+     * `unavailable` given, it may come and go: the button then keeps its tooltip's wrapper, and
+     * shows none while `tooltip` is undefined (#1451).
      */
     readonly tooltip?: ReactNode;
     /**
      * Unavailable but still reachable (#1517, #1451): looks disabled and ignores clicks, but keeps
      * the keyboard's focus, so its `tooltip`, which should say why, reaches the keyboard and a
      * screen reader as well as the pointer. Use it, rather than `disabled`, where the reason
-     * matters. Like `disabled`, keep it given or not for good.
+     * matters. Give the reason as `tooltip` only while it's unavailable: an available button
+     * needs no tooltip that repeats its name. It holds a menu's trigger closed too (`asChild`
+     * under a `DropdownMenuTrigger`): Radix opens one on pointer down and on Enter, Space or the
+     * down arrow, unless that event's default is prevented. Like `disabled`, keep it given or not
+     * for good.
      */
     readonly unavailable?: boolean;
   };
+
+/** The keys that press a button or open a menu from its trigger. */
+const OPENING_KEYS = new Set(["Enter", " ", "ArrowDown"]);
 
 /** A button. Defaults to `type="button"` so it never submits a form by accident. */
 export function Button({
@@ -66,6 +75,8 @@ export function Button({
   tooltip,
   unavailable,
   onClick,
+  onPointerDown,
+  onKeyDown,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
@@ -85,9 +96,19 @@ export function Button({
         }
         onClick?.(event);
       }}
+      // Prevented first, so a menu's trigger (its handlers come in through these props) sees the
+      // default prevented and stays closed.
+      onPointerDown={(event) => {
+        if (unavailable === true) event.preventDefault();
+        onPointerDown?.(event);
+      }}
+      onKeyDown={(event) => {
+        if (unavailable === true && OPENING_KEYS.has(event.key)) event.preventDefault();
+        onKeyDown?.(event);
+      }}
     />
   );
-  if (tooltip === undefined) return button;
+  if (tooltip === undefined && unavailable === undefined) return button;
   return (
     <WithTooltip
       tooltip={tooltip}

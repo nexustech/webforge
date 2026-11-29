@@ -22,7 +22,7 @@ import {
 import { plural, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_DESCRIPTION_MAX, SITE_NAME_MAX, sameJson } from "@webforge/model";
 import { type BusinessDetails, TEMPLATE_CATEGORIES } from "@webforge/templates";
-import { hexOf, type ImageColour, imageColours, oklchCss, THEME_PRESETS } from "@webforge/themes";
+import { hexOf, type ImageColour, imageColours, oklchCss } from "@webforge/themes";
 import { FileIcon, ImageIcon } from "lucide-react";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { BUSINESS_ABOUT_MAX, type NewSiteRequest } from "../../shared/ipc/project.js";
@@ -53,7 +53,7 @@ import {
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { ThemeOption } from "./ThemeOption.js";
+import { ThemeList } from "./ThemeOption.js";
 import { presetLabel, TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** One of {@link QUICK_START_STEPS}. */
@@ -374,19 +374,7 @@ function LookStep({
         <span id={themeId} className="text-xs text-muted-foreground">
           {t("quickStart.theme")}
         </span>
-        <ScrollArea type="auto" className="min-h-0 flex-1">
-          <div className="flex flex-col gap-1 p-px">
-            {THEME_PRESETS.map((preset) => (
-              <ThemeOption
-                key={preset.preset}
-                preset={preset}
-                name={`${choiceName}-theme`}
-                checked={answers.theme === preset.preset}
-                onChoose={() => onTheme(preset.preset)}
-              />
-            ))}
-          </div>
-        </ScrollArea>
+        <ThemeList name={`${choiceName}-theme`} value={answers.theme} onChoose={onTheme} />
       </fieldset>
       <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
         <div className="flex flex-col gap-3 p-3">
