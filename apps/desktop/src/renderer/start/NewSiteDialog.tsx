@@ -18,7 +18,6 @@ import {
 import { plural, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_NAME_MAX } from "@webforge/model";
 import { TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateId } from "@webforge/templates";
-import { THEME_PRESETS } from "@webforge/themes";
 import { FileIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type { NewSiteRequest } from "../../shared/ipc/project.js";
@@ -26,7 +25,7 @@ import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { ThemeOption } from "./ThemeOption.js";
+import { ThemeList } from "./ThemeOption.js";
 import { TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** Props of {@link NewSiteDialog}. */
@@ -147,21 +146,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
             <span id={themeId} className="text-xs text-muted-foreground">
               {t("newSite.theme")}
             </span>
-            {/* Its scrollbar shown whenever there's more, not only on hover (#1448). */}
-            <ScrollArea type="auto" className="min-h-0 flex-1">
-              {/* Room on the right for the scrollbar, which would cover the themes' edges. */}
-              <div className="flex flex-col gap-1 p-px pr-3">
-                {THEME_PRESETS.map((preset) => (
-                  <ThemeOption
-                    key={preset.preset}
-                    preset={preset}
-                    name={`${choiceName}-theme`}
-                    checked={theme === preset.preset}
-                    onChoose={() => setTheme(preset.preset)}
-                  />
-                ))}
-              </div>
-            </ScrollArea>
+            <ThemeList name={`${choiceName}-theme`} value={theme} onChoose={setTheme} />
           </fieldset>
         </div>
         <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
