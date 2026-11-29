@@ -189,6 +189,16 @@ export function hotSwapBudgetMs(): number {
   return process.env.CI === "true" ? CI_HOT_SWAP_MS : CI_HOT_SWAP_MS * localCpuScale();
 }
 
+/**
+ * A time limit for this run: `ciMs` on CI, and on a local run that times the local factor, as the
+ * CPU budgets are. For a test's or a wait's limit, where the work is the same and only the machine
+ * differs: a development machine running other worktrees' checks ran `dialog-fit.spec.ts`'s rounds
+ * 4–10 times slower than CI, where the slowest round takes 30% of its limit (#1690).
+ */
+export function timeForRun(ciMs: number): number {
+  return process.env.CI === "true" ? ciMs : ciMs * localCpuScale();
+}
+
 /** The median opening's budget in this run: CI's, or locally the local backstop. */
 export function openMedianBudgetMs(): number {
   return process.env.CI === "true"

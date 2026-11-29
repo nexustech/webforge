@@ -53,7 +53,7 @@ import {
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { ThemeList } from "./ThemeOption.js";
+import { ThemeList } from "./ThemeList.js";
 import { presetLabel, TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** One of {@link QUICK_START_STEPS}. */
@@ -259,7 +259,7 @@ function StepList({
             className={cn(
               "flex w-full flex-col gap-0.5 border-t-2 pt-2 text-left text-sm",
               "focus-visible:outline-2 focus-visible:outline-ring",
-              index <= step ? "border-primary" : "border-border",
+              index <= step ? "border-selected-edge" : "border-border",
               index === step ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >
@@ -300,9 +300,8 @@ function BusinessStep({
           <ToggleGroup
             type="single"
             aria-labelledby={typeId}
-            // Its edge at 3:1 on the dialog, in Light too, where its track is the dialog's white:
-            // without it, seven words that don't look like choices (#1453).
-            className="flex-wrap justify-start self-start border border-control-edge"
+            // Its edge is every toggle row's, at 3:1 (#1453, #1683): here it hugs its choices.
+            className="flex-wrap justify-start self-start"
             value={answers.category ?? ""}
             onValueChange={(next) =>
               onCategory(TEMPLATE_CATEGORIES.find((each) => each === next) ?? null)
@@ -687,7 +686,7 @@ function LayoutOption({
     <label
       className={cn(
         "flex cursor-pointer flex-col gap-0.5 rounded-sm border border-border px-3 py-2 text-sm",
-        "hover:bg-hover has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
+        "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
         "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
       )}
     >
@@ -723,7 +722,7 @@ function ColoursOption({
     <label
       className={cn(
         "flex min-w-0 cursor-pointer items-center gap-2 rounded-sm border border-transparent px-2 py-1.5 text-sm",
-        "hover:bg-hover has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
+        "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
         "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
       )}
     >
