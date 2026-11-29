@@ -114,3 +114,15 @@ describe("menuPointOf", () => {
     expect(menuPointOf(event({ button: 2, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
   });
 });
+
+describe("a row's items", () => {
+  it("are worked out only while a menu is open", async () => {
+    const user = userEvent.setup();
+    const items = vi.fn(() => <DropdownMenuItem>Rename…</DropdownMenuItem>);
+    render(<RowActions label="Actions for “About”" items={items} />);
+
+    expect(items).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Actions for “About”" }));
+    expect(items).toHaveBeenCalled();
+  });
+});

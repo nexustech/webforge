@@ -87,6 +87,14 @@ export function useRowMenus(): RowMenus {
   };
 }
 
+/**
+ * A menu's items, drawn by calling `render` only once the menu's content is mounted, as it opens:
+ * a list of rows doesn't build every row's items on each render.
+ */
+function RowItems({ render }: { readonly render: () => ReactNode }) {
+  return render();
+}
+
 /** Props of {@link RowActions}. */
 export type RowActionsProps = {
   /** The button's name and tooltip, such as "Actions for “About”". */
@@ -138,7 +146,7 @@ export function RowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={onCloseAutoFocus}>
-          {items()}
+          <RowItems render={items} />
         </DropdownMenuContent>
       </DropdownMenu>
       {menu !== undefined && (
@@ -162,7 +170,7 @@ export function RowActions({
               menu.restoreFocus();
             }}
           >
-            {items()}
+            <RowItems render={items} />
           </DropdownMenuContent>
         </DropdownMenu>
       )}
