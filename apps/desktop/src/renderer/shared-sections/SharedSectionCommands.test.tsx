@@ -62,13 +62,13 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([false, false, false]);
     // Each says why it's off (#1010).
     expect([reason(RENAME), reason(DETACH), reason(DELETE)]).toEqual(
-      Array(3).fill("Select a shared section on this page first."),
+      Array(3).fill("No shared section selected: select one on this page first."),
     );
 
     const selected = saveAndSelectCopy(session);
     expect(selected).toBeDefined();
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Select a section of this page to save it.");
+    expect(reason(SAVE)).toBe("Not a section of this page: select one to save it.");
     expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([true, true, true]);
   });
 
@@ -77,13 +77,15 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
 
     registered.setLayoutLocked(true);
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Switch to Design mode to change the layout.");
+    expect(reason(SAVE)).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
     registered.setLayoutLocked(false);
     expect(enabled(SAVE)).toBe(true);
     // Another element selected too (1.31).
     session.toggleSelected("heading-1");
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Select just one section.");
+    expect(reason(SAVE)).toBe("More than one selected: select just one section.");
   });
 
   it("asks for a name to save under, the section's own, and for one to rename to", () => {

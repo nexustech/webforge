@@ -558,14 +558,19 @@ describe("Tooltip", () => {
   it("says why only while unavailable, without remounting the button as the reason comes and goes (#1451)", async () => {
     const user = userEvent.setup();
     const button = (off: boolean) => (
-      <Button unavailable={off} tooltip={off ? "Write what happened first." : undefined}>
+      <Button
+        unavailable={off}
+        tooltip={off ? "Nothing written yet: say what happened first." : undefined}
+      >
         Copy
       </Button>
     );
     const view = render(button(true));
     const copy = screen.getByRole("button", { name: "Copy" });
     const describedBy = () => copy.getAttribute("aria-describedby") ?? "";
-    expect(document.getElementById(describedBy())?.textContent).toBe("Write what happened first.");
+    expect(document.getElementById(describedBy())?.textContent).toBe(
+      "Nothing written yet: say what happened first.",
+    );
 
     view.rerender(button(false));
     // The same element, now described by nothing, and with no tooltip to open.
@@ -578,7 +583,9 @@ describe("Tooltip", () => {
 
     view.rerender(button(true));
     expect(screen.getByRole("button", { name: "Copy" })).toBe(copy);
-    expect(document.getElementById(describedBy())?.textContent).toBe("Write what happened first.");
+    expect(document.getElementById(describedBy())?.textContent).toBe(
+      "Nothing written yet: say what happened first.",
+    );
   });
 
   it("holds a menu's trigger closed while unavailable, to the pointer and the keyboard (#1451)", async () => {

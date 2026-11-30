@@ -100,7 +100,9 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     for (const name of ["Target This Element", "Move This Look to CSS"]) {
       const button = screen.getByRole("button", { name });
       expect(button.getAttribute("aria-disabled")).toBe("true");
-      expect(describedText(button)).toBe("Select an element on the canvas first.");
+      expect(describedText(button)).toBe(
+        "Nothing selected: select an element on the canvas first.",
+      );
     }
   });
 

@@ -169,7 +169,7 @@ describe("registerStyleCommands", () => {
 
     expect(command("edit.copyStyle")).toMatchObject({ enabled: false, shortcut: "Mod+Alt+C" });
     // Paste Style says why it's off (#1010).
-    expect(command("edit.pasteStyle")?.disabledReason).toBe("Copy a style first.");
+    expect(command("edit.pasteStyle")?.disabledReason).toBe("No style copied: copy one first.");
     select("big");
     expect(command("edit.copyStyle")?.enabled).toBe(true);
     registry.run("edit.copyStyle");
@@ -178,7 +178,7 @@ describe("registerStyleCommands", () => {
     expect(command("edit.pasteStyle")).toMatchObject({
       enabled: false,
       label: "Paste Style (onto Another Heading)",
-      disabledReason: "Select another Heading to paste its style onto.",
+      disabledReason: "A Heading's style is copied: select another Heading to paste it onto.",
     });
     select("plain");
     expect(command("edit.pasteStyle")).toMatchObject({ enabled: true, label: "Paste Style" });
@@ -187,7 +187,7 @@ describe("registerStyleCommands", () => {
     expect(command("edit.copyStyle")?.enabled).toBe(false);
     expect(command("edit.pasteStyle")).toMatchObject({
       enabled: false,
-      disabledReason: "Switch to Design mode to change the layout.",
+      disabledReason: "The layout is locked in Content mode: switch to Design mode to change it.",
     });
     expect(registry.run("edit.pasteStyle")).toBe(false);
     commands.setLayoutLocked(false);

@@ -83,7 +83,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     // With no key, Save Key is off and says why; Enter sends nothing (#1677).
     const save = screen.getByRole("button", { name: "Save Key" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(save)).toBe("Paste the key first.");
+    expect(describedText(save)).toBe("No key yet: paste it first.");
     await user.type(screen.getByLabelText("An OpenRouter key, instead of signing in"), "{Enter}");
     expect(api.setKey).not.toHaveBeenCalled();
 

@@ -136,7 +136,9 @@ describe("AddPanel (F-ED-1)", () => {
 
     expect(heading.getAttribute("aria-disabled")).toBe("true");
     expect((heading as HTMLButtonElement).disabled).toBe(false);
-    expect(describedText(heading)).toBe("This can't be added to what's selected.");
+    expect(describedText(heading)).toBe(
+      "Doesn't fit what's selected: select where it can go first.",
+    );
     await userEvent.click(heading);
     expect(onAdd).not.toHaveBeenCalled();
     // Those that can go have no reason.

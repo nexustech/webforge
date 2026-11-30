@@ -393,7 +393,7 @@ describe("LayersPanel (F-ED-12)", () => {
     );
     expect(disabled()).toBe("true");
     // Saying why, under it and to a screen reader (#1677).
-    const why = "The Header is on every page. Don't Publish leaves it off this one.";
+    const why = "The Header is on every page: Don't Publish leaves it off this one.";
     expect(describedText(item())).toBe(why);
     expect(item().textContent).toContain(why);
     await userEvent.keyboard("{Escape}");
@@ -535,7 +535,7 @@ describe("LayersPanel (F-ED-12)", () => {
     render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
     const moveUp = screen.getByRole("button", { name: "Move up" });
     expect(await tooltipOf(moveUp.parentElement)).toBe(
-      "Move up Switch to Design mode to change the layout.",
+      "Move up The layout is locked in Content mode: switch to Design mode to change it.",
     );
     cleanup();
     // Hiding isn't a command: the panel says why itself.
@@ -572,7 +572,9 @@ describe("LayersPanel (F-ED-12)", () => {
     );
     // Its name with nothing after it, not "Don't publish " (#1011); its tooltip says why it's off.
     const hide = screen.getByRole("button", { name: "Don't publish" });
-    expect(await tooltipOf(hide.parentElement)).toBe("Don't publish Select an element first.");
+    expect(await tooltipOf(hide.parentElement)).toBe(
+      "Don't publish Nothing selected: select an element first.",
+    );
     expect(screen.getAllByRole("treeitem")[0]?.tabIndex).toBe(0);
     cleanup();
 

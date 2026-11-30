@@ -9,9 +9,10 @@ export const shell = {
   "editor.undo.step": "Undo {step}",
   "editor.redo.step": "Redo {step}",
   // Content mode's lock (M3) on a command that changes the layout.
-  "shell.disabled.layoutLocked": "Switch to Design mode to change the layout.",
+  "shell.disabled.layoutLocked":
+    "The layout is locked in Content mode: switch to Design mode to change it.",
   // A control that acts on the selected element, with nothing selected.
-  "shell.disabled.noSelection": "Select an element first.",
+  "shell.disabled.noSelection": "Nothing selected: select an element first.",
   // The arrow beside Undo (UX-16).
   "shell.undoSteps": "Undo several steps",
   "shell.undoSteps.title": "Undo back to…",
@@ -356,8 +357,9 @@ export const shell = {
   "edit.copyStyle": "Copy Style",
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
-  "edit.pasteStyle.nothingCopied": "Copy a style first.",
-  "edit.pasteStyle.selectKind": "Select another {item} to paste its style onto.",
+  "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",
+  "edit.pasteStyle.selectKind":
+    "A {item}'s style is copied: select another {item} to paste it onto.",
   // Gives every other one of the selected kind its look (2.27, ST-4); "any" while none is selected.
   "edit.applyLook.page": "Apply Look to Every {item} on This Page",
   "edit.applyLook.page.any": "Apply Look to All Like It on This Page",
@@ -398,7 +400,7 @@ export const shell = {
   "listToolbar.afterName": "Add item after",
   "listToolbar.endName": "Add item at the end",
   // Why Before and After are off, with the List itself selected (#1677).
-  "listToolbar.noItem": "Select an item in the list first.",
+  "listToolbar.noItem": "Nothing selected: select an item in the list first.",
   // The selected Header's toolbar in the Mobile view (UX-26): shows its menu open on the canvas only.
   "headerToolbar.label": "Header preview",
   "headerToolbar.showMobileMenu": "Show mobile menu",
@@ -436,7 +438,7 @@ export const shell = {
   "canvasToolbar.desktopFills": "Desktop (Fills the Canvas)",
   "canvasToolbar.addDevice": "Add Device…",
   // Why Add Device… is off, at the limit (#1677).
-  "canvasToolbar.addDevice.full": "You can keep up to {max} devices.",
+  "canvasToolbar.addDevice.full": "{max} devices already: remove one to add another.",
   "canvasToolbar.addDevice.title": "Add a Device",
   "canvasToolbar.addDevice.description":
     "Its width and height show in the device list, for you only, on every site.",

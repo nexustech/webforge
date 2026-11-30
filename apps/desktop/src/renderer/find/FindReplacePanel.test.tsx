@@ -161,6 +161,6 @@ describe("FindReplacePanel", () => {
     // Off, saying why to the keyboard too (#1677).
     const replaceAll = screen.getByRole("button", { name: "Replace All" });
     expect(replaceAll.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(replaceAll)).toBe("Type the text to find first.");
+    expect(describedText(replaceAll)).toBe("Nothing to find yet: type the text to find first.");
   });
 });

@@ -648,7 +648,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     const add = await screen.findByRole("button", { name: "Add Destination" });
     expect(add.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(add.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      `A site can have up to ${PUBLISH_DESTINATIONS_MAX} destinations.`,
+      `${PUBLISH_DESTINATIONS_MAX} destinations already: remove one to add another.`,
     );
     // Radix opens a menu on pointer down, and from the keyboard: neither opens it.
     await user.click(add);

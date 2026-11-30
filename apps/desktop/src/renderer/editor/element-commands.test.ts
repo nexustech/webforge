@@ -228,12 +228,14 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     expect(reason()).toBeUndefined();
     // Inside a linked copy: it goes with its copy.
     session.select(copiedNodeId("c1", "t"));
-    expect(reason()).toBe("Elements inside a linked copy go with their copy.");
+    expect(reason()).toBe("Inside a linked copy: leave the whole copy off instead.");
     // Content mode locks the layout.
     session.select("a");
     expect(reason()).toBeUndefined();
     commands.setLayoutLocked(true);
-    expect(reason()).toBe("Switch to Design mode to change the layout.");
+    expect(reason()).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
   });
 
   it("asks for a layer's name with F2, in Content mode too; nothing else has one (1.30)", () => {
@@ -250,7 +252,10 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     // nothing selected (the Edit menu would scroll). The Header's reason is the element menu's test.
     const reason = () => registry.get("edit.rename")?.disabledReason;
     for (const [id, why] of [
-      [copiedNodeId("c1", "t"), "Elements inside a linked copy can't be renamed."],
+      [
+        copiedNodeId("c1", "t"),
+        "Inside a linked copy: detach it from its shared section to rename this.",
+      ],
       ["header-logo", undefined],
       [null, undefined],
     ] as const) {
@@ -259,7 +264,7 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
       expect(reason()).toBe(why);
     }
     session.selectElements(["a", copiedNodeId("c1", "s")]);
-    expect(reason()).toBe("Select one element to rename it.");
+    expect(reason()).toBe("More than one selected: select just one element to rename it.");
     session.select(copiedNodeId("c1", "s"));
     expect(renameEnabled()).toBe(true);
     expect(reason()).toBeUndefined();

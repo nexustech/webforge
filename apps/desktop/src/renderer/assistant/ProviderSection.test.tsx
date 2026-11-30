@@ -63,7 +63,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     // With no code, Sign In is off and says why; Enter sends nothing (#1677).
     const finish = screen.getByRole("button", { name: "Sign In" });
     expect(finish.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(finish)).toBe("Paste the code first.");
+    expect(describedText(finish)).toBe("No code yet: paste it first.");
     await user.type(field, "  {Enter}");
     expect(api.finishSignIn).not.toHaveBeenCalled();
     await user.clear(field);
@@ -133,7 +133,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     api.setKey.mockResolvedValue({ status: "insecure-server" });
     // With no key, Save Key is off and says why; Enter sends nothing (#1677).
     const save = screen.getByRole("button", { name: "Save Key" });
-    expect(describedText(save)).toBe("Paste the key first.");
+    expect(describedText(save)).toBe("No key yet: paste it first.");
     await user.type(screen.getByLabelText("Key for this server, if it needs one"), "{Enter}");
     expect(api.setKey).not.toHaveBeenCalled();
 

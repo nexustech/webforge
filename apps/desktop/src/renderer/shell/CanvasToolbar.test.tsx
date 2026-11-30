@@ -322,8 +322,8 @@ describe("View menu and devices (F-ED-25)", () => {
     const add = screen.getByRole("menuitem", { name: "Add Device…" });
     expect(add.getAttribute("aria-disabled")).toBe("true");
     // Saying why, under it and to a screen reader (#1677).
-    expect(describedText(add)).toBe("You can keep up to 20 devices.");
-    expect(add.textContent).toContain("You can keep up to 20 devices.");
+    expect(describedText(add)).toBe("20 devices already: remove one to add another.");
+    expect(add.textContent).toContain("20 devices already: remove one to add another.");
   });
 
   it("adds a device of the person's own, and shows the page at its width", async () => {

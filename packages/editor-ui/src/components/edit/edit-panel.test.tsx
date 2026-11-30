@@ -160,13 +160,13 @@ describe("EditPanel", () => {
       document.getElementById(element?.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
     // Nothing copied, nothing changed: each off, saying why.
     expect(button("Paste")?.disabled).toBe(true);
-    expect(described(button("Paste"))).toContain("Copy a group first.");
+    expect(described(button("Paste"))).toContain("Nothing copied: copy a group first.");
     expect(button("Reset")?.disabled).toBe(true);
     expect(described(button("Reset"))).toContain("Nothing in this group is changed.");
     // Copied: Paste is on, and its tooltip is its name alone.
     fireEvent.click(button("Copy") as HTMLButtonElement);
     expect(button("Paste")?.disabled).toBe(false);
-    expect(described(button("Paste"))).not.toContain("Copy a group first.");
+    expect(described(button("Paste"))).not.toContain("Nothing copied: copy a group first.");
   });
 
   it("says a locked group's options can't change, not that nothing changed or fits (#1714)", () => {
@@ -203,10 +203,14 @@ describe("EditPanel", () => {
 
     // Reset: changed, but locked.
     expect(button("Reset")?.disabled).toBe(true);
-    expect(described(button("Reset"))).toContain("Its options can't change now.");
+    expect(described(button("Reset"))).toContain(
+      "Its options are locked here: change them in Design mode, or in the shared section.",
+    );
     // Paste: what's copied fits, but only a locked setting.
     expect(button("Paste")?.disabled).toBe(true);
-    expect(described(button("Paste"))).toContain("Its options can't change now.");
+    expect(described(button("Paste"))).toContain(
+      "Its options are locked here: change them in Design mode, or in the shared section.",
+    );
   });
 
   it("shows the element's content fields first, its style fields on the Style tab", async () => {
