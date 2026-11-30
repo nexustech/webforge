@@ -6,6 +6,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  toast,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
@@ -76,6 +77,12 @@ function OpenStyleDialog({
     (prefs) => prefs.preferences.editorLevel === "advanced",
   );
   const [busy, setBusy] = useState(false);
+  // The notices showing as it opens go (#1528): their Undo, which the keyboard reaches in a dialog,
+  // would take back their step and every step after it, this dialog's changes among them, leaving
+  // its Cancel pointing past them. Their steps stay in Undo History and on Ctrl/Cmd+Z.
+  useEffect(() => {
+    toast.dismiss();
+  }, []);
   // The item as the dialog changes it: the preview and the counts follow the site and selection.
   const site = useDocument(session, (doc) => doc);
   const selection = useUi(session, (ui) => ui);

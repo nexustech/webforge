@@ -80,35 +80,41 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
     .toBe(true);
 });
 
-test("a colour's notice from the open colour picker: Undo reached by keyboard, and the picker follows it", async () => {
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
-  const brand = page.locator('[data-field="color.primary"]');
-  const swatch = brand.getByRole("button", { name: "Brand" });
-  const before = (await swatch.getAttribute("aria-description")) ?? "";
-  await swatch.click();
-  const picker = page.getByRole("dialog", { name: "Colour picker" });
-  const code = picker.getByRole("textbox", { name: "Hex code" });
-  const opened = await code.inputValue();
-  await code.fill("#d8d4ff");
-  await code.press("Enter");
-
-  const notice = page.locator("[data-sonner-toast]", { hasText: /^Brand colour changed on/ });
+test("reaches a delete's Undo from Settings, opened while its notice shows, and Tabs back into Settings", async () => {
+  // A delete's notice, then Settings opened over it within its few seconds.
+  await canvas().locator("h1").first().click();
+  await page.keyboard.press("Delete");
+  const notice = page.locator("[data-sonner-toast]", { hasText: "Deleted Heading" });
   const undo = notice.getByRole("button", { name: "Undo" });
-  // The picker is still open while its notice shows.
   await expect(undo).toBeVisible();
-  await expect(picker).toBeVisible();
+  await expect(canvas().locator("h1")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
 
   await page.keyboard.press("Alt+T");
   expect(await tabTo(undo), "Tab reaches the notice's Undo").toBe(true);
-  await page.keyboard.press("Enter");
+  // Tab past the notice goes back into Settings, never onto the page behind it.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.activeElement?.closest('[role="dialog"]') !== null ||
+          document.activeElement?.closest("[data-sonner-toaster]") !== null,
+      ),
+    )
+    .toBe(true);
 
-  // The picker follows the undo: its code is the colour it opened on, as the swatch is, and Done
-  // doesn't put the undone colour back.
-  await expect(code).toHaveValue(opened);
-  await picker.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(picker).toBeHidden();
-  await expect(swatch).toHaveAttribute("aria-description", before);
+  await page.keyboard.press("Alt+T");
+  expect(await tabTo(undo), "Alt+T reaches it again").toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(canvas().locator("h1")).toHaveCount(1);
+  // Settings is as it was: open, with the focus back in it.
+  await expect(settings).toBeVisible();
+  await expect
+    .poll(() => settings.evaluate((dialog) => dialog.contains(document.activeElement)))
+    .toBe(true);
 });

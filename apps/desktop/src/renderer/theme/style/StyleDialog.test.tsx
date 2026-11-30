@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "@webforge/editor-ui";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../../shared/ipc/prefs.js";
@@ -80,6 +81,13 @@ function setUp(
 }
 
 describe("StyleDialog (3.13a, CT-2)", () => {
+  it("dismisses the notices showing as it opens, whose Undo would take back its changes too (#1528)", () => {
+    // A step's notice from before it opened, as a delete's is.
+    toast("Deleted Heading", { action: { label: "Undo", onClick: () => undefined } });
+    expect(toast.getToasts()).toHaveLength(1);
+    setUp();
+    expect(toast.getToasts()).toEqual([]);
+  });
   it("shows the item's Appearance fields with their sources, and previews it on Desktop and Mobile", async () => {
     const { dialog, session } = setUp();
 
