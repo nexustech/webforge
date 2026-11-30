@@ -281,9 +281,14 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   // its fix removes this line, so the test takes a person's path (right-click, then arrows).
   await menu().focus();
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
+  // Each press waits for the focus to move: Radix moves it a moment after the key, and presses made
+  // before then all aim at the same next item, so on a busy machine many come to one move (#1707).
+  const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
   for (let step = 0; step < 30; step++) {
     if (await remove.evaluate((item) => item === document.activeElement)) break;
+    const before = await focused();
     await page.keyboard.press("ArrowDown");
+    await expect.poll(focused, { timeout: 2_000 }).not.toBe(before);
   }
   await expect(remove).toBeFocused();
   const box = await remove.boundingBox();
