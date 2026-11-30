@@ -55,8 +55,13 @@ type Drawn = {
   readonly fontFaces: readonly string[];
   readonly pageClass: string;
   readonly theme: string;
-  /** Whether it shows a sample value filled in for one the site hasn't set (#1772). */
-  readonly samples?: boolean;
+  /** The samples it shows, filled in for contact details the site hasn't set (#1772, #1785). */
+  readonly samples?: readonly SampleDetail[];
+  /**
+   * It shows nothing (#1785): not drawn, its place kept, with why in the canvas's words where it
+   * says.
+   */
+  readonly nothing?: { readonly why: string | undefined };
 };
 
 /** Exported pages' `<body>` classes that lay out a whole page; a preview is one section. */
@@ -200,20 +205,33 @@ function sampleSettings(): Partial<Record<BindableSetting, string>> {
 }
 
 /** The contact details *Style this* fills in from the samples where the site has none (#1772). */
-const SAMPLE_CONTACT_DETAILS: readonly BindableSetting[] = [
+const SAMPLE_CONTACT_DETAILS = [
   "contact.businessName",
   "contact.phone",
   "contact.email",
   "contact.address",
-];
+] as const satisfies readonly BindableSetting[];
+
+/** A contact detail a preview can show a sample of. */
+type SampleDetail = (typeof SAMPLE_CONTACT_DETAILS)[number];
 
 /**
- * What an item preview is drawn with: its context and, when sample values were filled into it,
- * the same without them, to tell whether the item shows any (#1772).
+ * What an item preview is drawn with: its context and, for the person's own item, what tells
+ * which samples it shows and why it shows nothing (#1772, #1785).
  */
 export type ItemContext = {
   readonly context: RenderContext;
-  readonly withoutSamples?: RenderContext | undefined;
+  readonly own?: OwnItemContext | undefined;
+};
+
+/** What tells what the person's own item shows of the samples, or why it shows nothing. */
+type OwnItemContext = {
+  /** The item's context without any sample. */
+  readonly bare: RenderContext;
+  /** Each sample filled in, with the context it alone is filled into. */
+  readonly samples: readonly { readonly detail: SampleDetail; readonly context: RenderContext }[];
+  /** The canvas's context, its hints and all, without the samples: why it shows nothing. */
+  readonly hinted: RenderContext;
 };
 
 /**
@@ -225,25 +243,32 @@ export type ItemContext = {
  * without its link is greyed out without them, as the Add panel's.
  */
 function ownItemContext(bindings: SiteBindings): ItemContext {
+  const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
   const {
-    logo: _logo,
-    logoOnDark: _logoOnDark,
     emptySetting: _emptySetting,
     socialHint: _socialHint,
     formHint: _formHint,
     elementHint: _elementHint,
     ...shown
-  } = bindings;
-  const context: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
+  } = canvas;
+  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
   const samples = sampleSettings();
+  /** `bare` with the samples of `details` filled in. */
+  const filled = (details: readonly SampleDetail[]): RenderContext => {
+    const sampled = new Set<BindableSetting>(details);
+    return {
+      ...bare,
+      setting: (key) => bindings.setting(key) ?? (sampled.has(key) ? samples[key] : undefined),
+    };
+  };
   const missing = SAMPLE_CONTACT_DETAILS.filter((key) => bindings.setting(key) === undefined);
-  if (missing.length === 0) return { context };
   return {
-    context: {
-      ...context,
-      setting: (key) => bindings.setting(key) ?? (missing.includes(key) ? samples[key] : undefined),
+    context: missing.length === 0 ? bare : filled(missing),
+    own: {
+      bare,
+      samples: missing.map((detail) => ({ detail, context: filled([detail]) })),
+      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas },
     },
-    withoutSamples: context,
   };
 }
 
@@ -347,17 +372,36 @@ async function drawNode(
   node: NodeDoc,
   theme: Theme,
   base: RenderContext = DEFAULT_ITEM_CONTEXT,
-  withoutSamples?: RenderContext,
+  own?: OwnItemContext,
 ): Promise<Drawn | undefined> {
   // With the theme's look for its kind, as the canvas will draw it once added (3.12).
-  const withLooks = (context: RenderContext) =>
-    theme.looks === undefined ? context : { ...context, looks: theme.looks };
-  const html = renderNodesToHtml([node], source.library, withLooks(base));
-  // A sample shows where the item drawn without them is drawn otherwise (#1772): what it reads
-  // and what it shows, whichever field or component reads it.
+  const drawn = (context: RenderContext) =>
+    renderNodesToHtml(
+      [node],
+      source.library,
+      theme.looks === undefined ? context : { ...context, looks: theme.looks },
+    );
+  const html = drawn(base);
+  // The person's own item showing nothing isn't drawn: the canvas's hint says why (#1785).
+  if (own !== undefined && !showsAnything(html)) {
+    return {
+      html: "",
+      css: "",
+      fontFaces: [],
+      pageClass: "",
+      theme: theme.preset,
+      nothing: { why: textOf(drawn(own.hinted)) },
+    };
+  }
+  // A sample shows where the item drawn with it alone is drawn otherwise than without any (#1772,
+  // #1785): whichever field or component reads it.
+  const bare = own === undefined || own.samples.length === 0 ? undefined : drawn(own.bare);
   const samples =
-    withoutSamples !== undefined &&
-    renderNodesToHtml([node], source.library, withLooks(withoutSamples)) !== html;
+    bare === undefined
+      ? []
+      : (own?.samples ?? [])
+          .filter((sample) => drawn(sample.context) !== bare)
+          .map((sample) => sample.detail);
   const result = await source.compileCss({
     theme,
     candidates: [...new Set(classesOfHtml(html))].sort(),
@@ -374,8 +418,14 @@ async function drawNode(
       .filter((name) => name !== "" && !WHOLE_PAGE_CLASSES.has(name))
       .join(" "),
     theme: theme.preset,
-    ...(samples ? { samples } : {}),
+    ...(samples.length === 0 ? {} : { samples }),
   };
+}
+
+/** The words in `html`, without its markup; none when it has none. Parsed inert: nothing loads. */
+function textOf(html: string): string | undefined {
+  const text = new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
+  return text === "" ? undefined : text;
 }
 
 /**
@@ -787,6 +837,7 @@ function ItemPreview({
   themePreview,
   context,
   subscribe,
+  note,
 }: {
   readonly draw: ItemDrawer;
   readonly node: NodeDoc;
@@ -797,6 +848,8 @@ function ItemPreview({
   /** What it's drawn with now: the same object until Site Settings change (#1772). */
   readonly context: () => ItemContext;
   readonly subscribe?: ((listener: () => void) => () => void) | undefined;
+  /** Whether it says what the previews show, under it: the first of them shown does (#1785). */
+  readonly note: boolean;
 }) {
   // Drawn again once what it's drawn with changes while it's shown: a contact detail typed in Site
   // Settings with Style This… open (#1772).
@@ -835,18 +888,32 @@ function ItemPreview({
         className="w-full"
         style={{ height: ITEM_PLACEHOLDER_HEIGHT }}
       />
-      {drawn !== undefined && (
-        <ItemFrame
-          drawn={drawn.drawn}
-          device={device}
-          fit={drawn.fit}
-          themePreview={themePreview}
-        />
-      )}
-      {/* Under the picture, not in it (§8.2): the details shown aren't the site's (#1772). */}
-      {drawn?.drawn.samples === true && (
+      {drawn !== undefined &&
+        (drawn.drawn.nothing === undefined ? (
+          <ItemFrame
+            drawn={drawn.drawn}
+            device={device}
+            fit={drawn.fit}
+            themePreview={themePreview}
+          />
+        ) : (
+          // Nothing to draw: its place kept, so the previews don't jump (#1785), and on the first
+          // one shown why, in the canvas's words, which are the editor's, not a picture (§8.2).
+          <p
+            className="m-0 flex w-full items-center text-xs text-muted-foreground"
+            style={{ minHeight: ITEM_PLACEHOLDER_HEIGHT }}
+          >
+            {note ? (drawn.drawn.nothing.why ?? t("style.preview.nothing")) : null}
+          </p>
+        ))}
+      {/* Under the picture, not in it (§8.2): the details shown aren't the site's (#1772), named
+          (#1785), once for all the previews. */}
+      {note && drawn?.drawn.samples !== undefined && (
         <p className="mt-1 text-xs text-muted-foreground">
-          {t("style.preview.sampleDetails", {
+          {t("style.preview.sample", {
+            details: SAMPLE_LIST.format(
+              drawn.drawn.samples.map((detail) => t(`style.preview.sample.${detail}`)),
+            ),
             section: t("site.settings.section.contact"),
           })}
         </p>
@@ -854,6 +921,9 @@ function ItemPreview({
     </>
   );
 }
+
+/** "phone number and email address": in English, as the editor is (#1785). */
+const SAMPLE_LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * How `type`'s preview fits it to its place (#1712): an element at its own size, and a section that
@@ -882,7 +952,7 @@ export function itemFit(library: ComponentLibrary, type: string): ItemFit {
 export function createItemPreviews(
   source: Omit<PreviewSource, "sharedSection">,
   context?: RenderContext | (() => ItemContext),
-): (node: NodeDoc, device: ItemDevice, theme?: Theme) => ReactNode {
+): (node: NodeDoc, device: ItemDevice, theme?: Theme, note?: boolean) => ReactNode {
   const contextNow =
     typeof context === "function" ? context : fixedContext(context ?? DEFAULT_ITEM_CONTEXT);
   // Each drawing by the node, theme and context it's drawn from: one changed draws it again.
@@ -905,21 +975,18 @@ export function createItemPreviews(
     }
     const kept = byContext.get(drawnWith);
     if (kept !== undefined) return kept;
-    const drawing = drawNode(
-      source,
-      node,
-      theme,
-      drawnWith.context,
-      drawnWith.withoutSamples,
-    ).catch((error: unknown) => {
-      reportFailure("style.preview", error);
-      return undefined;
-    });
+    const drawing = drawNode(source, node, theme, drawnWith.context, drawnWith.own).catch(
+      (error: unknown) => {
+        reportFailure("style.preview", error);
+        return undefined;
+      },
+    );
     byContext.set(drawnWith, drawing);
     return drawing;
   };
-  return (node, device, theme) => (
+  return (node, device, theme, note = true) => (
     <ItemPreview
+      note={note}
       draw={draw}
       node={node}
       device={device}

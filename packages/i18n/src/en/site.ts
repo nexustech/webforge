@@ -170,6 +170,9 @@ export const site = {
     "Add a blog (Site panel › Add Page › Blog) to list its posts here",
   "site.binding.elementHint.contactButtons":
     "Add a phone number or email address in Site Settings › Contact, or in the Edit panel",
+  // Contact buttons with none of their buttons turned on (#1785).
+  "site.binding.elementHint.contactButtonsOff":
+    "Turn on the Call, WhatsApp or Email button in the Edit panel",
   "site.binding.elementHint.whatsappNumber":
     "Give the WhatsApp number with its country code (+44 …) in the Edit panel",
   "site.binding.elementHint.paymentLink":

@@ -179,10 +179,12 @@ const contactButtons = defineSection({
         </>
       );
     }
+    // None turned on is told apart from none with a detail to link to (#1785).
+    const noneOn = !values.call && !values.whatsapp && !values.email;
     const hint = links.whatsappMissing
       ? context.elementHint?.("whatsappNumber")
       : buttons.length === 0
-        ? context.elementHint?.("contactButtons")
+        ? context.elementHint?.(noneOn ? "contactButtonsOff" : "contactButtons")
         : undefined;
     if (buttons.length === 0 && (hint === undefined || hint === null)) return null;
     // At the content width and in the padding, which only the canvas has: on the site they keep
