@@ -193,60 +193,61 @@ export function FieldRow({
       )}
       data-field={field.name}
     >
-      {/* The menu is the label's: a right-click in a text field keeps its own (spelling, F-ED-19). */}
+      {/* The menu is the label's: a right-click in a text field keeps its own (spelling, F-ED-19).
+          The label wraps between its words, never cut (#1719): "Text alignment" beside its device
+          dot at 960 × 600. Its dots and its per-device arrow follow its last word, in its line of
+          text, so they never narrow it; a word breaks only if it's wider than the column on its
+          own. */}
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1">
-            {/* The label wraps between its words, never cut (#1719): "Text alignment" beside its
-                device dot at 960 × 600. Its dots follow its last word, so they never narrow it; a
-                word breaks only if it's wider than the column on its own. The per-device arrow
-                goes under the label when the label leaves it no room. */}
-            <span className="min-w-0 break-words text-xs">
-              <label id={labelId} htmlFor={id} className="text-muted-foreground">
-                {withMatch(field.label, query)}
-              </label>
-              {marked(field) ? (
-                <>
-                  {" "}
-                  <span className="inline-flex align-middle">
-                    <ChangedDot />
-                  </span>
-                </>
-              ) : null}
-              {field.responsive === true || field.overridden === true ? (
-                <>
-                  {" "}
-                  <DeviceDot
-                    label={field.label}
-                    device={device ?? ""}
-                    overridden={field.overridden === true}
-                    onClear={
-                      onReset === undefined || field.disabled === true
-                        ? undefined
-                        : () => onReset(field.name)
-                    }
-                  />
-                </>
-              ) : null}
-            </span>
+          <div className="min-w-0 break-words text-xs">
+            <label id={labelId} htmlFor={id} className="text-muted-foreground">
+              {withMatch(field.label, query)}
+            </label>
+            {marked(field) ? (
+              <>
+                {" "}
+                <span className="inline-flex align-middle">
+                  <ChangedDot />
+                </span>
+              </>
+            ) : null}
+            {field.responsive === true || field.overridden === true ? (
+              <>
+                {" "}
+                <DeviceDot
+                  label={field.label}
+                  device={device ?? ""}
+                  overridden={field.overridden === true}
+                  onClear={
+                    onReset === undefined || field.disabled === true
+                      ? undefined
+                      : () => onReset(field.name)
+                  }
+                />
+              </>
+            ) : null}
             {devices === undefined ? null : (
-              <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
-                <button
-                  type="button"
-                  aria-expanded={perDevice}
-                  aria-controls={perDevice ? devicesId : undefined}
-                  aria-label={t("editPanel.devices.show", { field: field.label })}
-                  // A 24 px target round its small chevron (LF-18): over the row's padding and into
-                  // the gap before the field, so the label keeps its room.
-                  className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
-                  onClick={() => setPerDevice(!perDevice)}
-                >
-                  <ChevronRightIcon
-                    aria-hidden
-                    className={cn("size-3 transition-transform", perDevice && "rotate-90")}
-                  />
-                </button>
-              </WithTooltip>
+              <>
+                {" "}
+                <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
+                  <button
+                    type="button"
+                    aria-expanded={perDevice}
+                    aria-controls={perDevice ? devicesId : undefined}
+                    aria-label={t("editPanel.devices.show", { field: field.label })}
+                    // A 24 px target round its small chevron (LF-18), over the lines above and
+                    // below it, so it doesn't make its line taller.
+                    className="-my-1.5 inline-flex size-7 items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={() => setPerDevice(!perDevice)}
+                  >
+                    <ChevronRightIcon
+                      aria-hidden
+                      className={cn("size-3 transition-transform", perDevice && "rotate-90")}
+                    />
+                  </button>
+                </WithTooltip>
+              </>
             )}
           </div>
         </ContextMenuTrigger>
