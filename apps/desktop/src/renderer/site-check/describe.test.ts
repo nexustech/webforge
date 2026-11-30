@@ -140,7 +140,7 @@ describe("describePlace", () => {
 
 describe("describeDetail", () => {
   it("says a linked picture without alt text is a link with no name (#1541)", () => {
-    const place = { kind: "element", on: "home", nodeId: "logo" } as const;
+    const place = { kind: "element", on: "home" as PageId, nodeId: "logo" } as const;
     expect(describeDetail(at(place, { image: "logo.png", mediaId: "logo", linked: 1 }))).toBe(
       "This picture is a link, and without alt text its link has no name",
     );
