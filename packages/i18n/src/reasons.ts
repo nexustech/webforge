@@ -1,10 +1,12 @@
+import type { ComponentMessageKey } from "./components.js";
 import type { MessageKey } from "./translate.js";
 
 /**
  * Every message that says why a control is off, in a menu, the command box or a disabled
  * control's tooltip (UR-11, #1773). Each reads "why: what to do" ("Nothing selected: select an
  * element first."), or, where there's nothing to do, the why alone ({@link REASONS_WITHOUT_ACTION}).
- * A new reason is added here, and `reasons.test.ts` holds it to the form.
+ * A new reason is added here, and `reasons.test.ts` holds it to the form. A site component's field
+ * (the colour field's) has its reason in the components' catalogue.
  */
 export const DISABLED_REASON_KEYS = [
   "shell.disabled.noSelection",
@@ -51,7 +53,7 @@ export const DISABLED_REASON_KEYS = [
   "colour.addConfirm.noName",
   "newSite.create.noName",
   "theme.components.none",
-] as const satisfies readonly MessageKey[];
+] as const satisfies readonly (MessageKey | ComponentMessageKey)[];
 
 /**
  * The reasons with nothing to do but wait or leave it (UR-11): the why alone, kept short. Where
