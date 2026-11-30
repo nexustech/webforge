@@ -6,11 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
 import { previewTheme, themePreviewOf } from "../editor/theme-preview.js";
+import { canvasSettingsContext } from "../site-settings/index.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
 import {
   createItemPreviews,
   createSectionPreviews,
+  type ItemContext,
   itemFit,
+  ownItemContext,
   previewContext,
   sampleNode,
   showsAnything,
@@ -482,5 +485,117 @@ describe("createItemPreviews (3.13a)", () => {
     expect(itemFit(siteLibrary, "Footer")).toBe("page");
     // A type the library doesn't have is drawn as an element would be.
     expect(itemFit(siteLibrary, "Unknown")).toBe("own");
+  });
+});
+
+describe("Style This… with the site's contact details (#1772)", () => {
+  const { settings } = starterSite();
+  /** Site Settings with `phone` and `email` as the site's contact details. */
+  const withContact = (phone: string, email: string) => ({
+    ...settings,
+    contact: { ...settings.contact, phone, email },
+  });
+  const buttons: NodeDoc = sampleNode(siteLibrary, "ContactButtons") ?? {
+    type: "ContactButtons",
+    props: { id: "c" },
+  };
+  /** Settings that stay the same object, as the document's do until they change. */
+  const fixed = (shown: ReturnType<typeof withContact>) => () => shown;
+  const SAMPLE_LINE = "Sample details: add yours in Site Settings › Contact & hours";
+
+  /** Style This's previews, drawn from `current()`'s settings, with a way to say they changed. */
+  function styleThis(current: () => ReturnType<typeof withContact>) {
+    const { compileCss } = setUp();
+    const listeners = new Set<() => void>();
+    let drawnFrom: { settings: unknown; context: ItemContext } | undefined;
+    const context = () => {
+      const now = current();
+      if (drawnFrom?.settings !== now) {
+        drawnFrom = { settings: now, context: ownItemContext(canvasSettingsContext(now)) };
+      }
+      return drawnFrom.context;
+    };
+    const previews = createItemPreviews(
+      {
+        library: siteLibrary,
+        theme: () => theme,
+        compileCss,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+      context,
+    );
+    const changed = () =>
+      act(() => {
+        for (const listener of listeners) listener();
+      });
+    return { previews, compileCss, changed };
+  }
+
+  /** What the preview of `node` shows: its page, and the words under it. */
+  async function shownPreview(previews: ReturnType<typeof createItemPreviews>, node: NodeDoc) {
+    const { container } = render(previews(node, "desktop"));
+    await wait(0);
+    return {
+      page: () => container.querySelector("iframe")?.getAttribute("srcdoc") ?? "",
+      words: () => container.querySelector("p")?.textContent ?? "",
+    };
+  }
+
+  it("shows the site's own contact details, with no line under it", async () => {
+    const { previews } = styleThis(fixed(withContact("+44 20 7946 0000", "rosa@bakery.test")));
+    const { page, words } = await shownPreview(previews, buttons);
+    expect(page()).toContain("tel:");
+    expect(page()).toContain("mailto:rosa@bakery.test");
+    expect(page()).not.toContain("example.com");
+    expect(words()).toBe("");
+  });
+
+  it("fills in the samples for the details the site hasn't set, and says so under it", async () => {
+    const { previews } = styleThis(fixed(withContact("", "")));
+    const { page, words } = await shownPreview(previews, buttons);
+    // The Add panel's samples, the one set: never an empty box.
+    expect(page()).toContain("mailto:hello@example.com");
+    expect(page()).toContain("tel:");
+    expect(words()).toBe(SAMPLE_LINE);
+  });
+
+  it("fills in only what's missing: the site's phone, the sample email", async () => {
+    const { previews } = styleThis(fixed(withContact("+44 20 7946 0000", "")));
+    const { page, words } = await shownPreview(previews, buttons);
+    expect(page()).toContain("mailto:hello@example.com");
+    expect(page()).toContain("tel:+442079460000");
+    expect(words()).toBe(SAMPLE_LINE);
+  });
+
+  it("draws the preview shown again once Site Settings change, and not for any other change", async () => {
+    let current = withContact("", "");
+    const { previews, compileCss, changed } = styleThis(() => current);
+    const { page, words } = await shownPreview(previews, buttons);
+    expect(words()).toBe(SAMPLE_LINE);
+    expect(compileCss).toHaveBeenCalledTimes(1);
+
+    // Another change to the site: the same settings, the same context, nothing drawn again.
+    changed();
+    await wait(SITE_CSS_DEBOUNCE_MS + 20);
+    expect(compileCss).toHaveBeenCalledTimes(1);
+
+    // The email typed in Site Settings with Style This open: drawn again with it.
+    current = withContact("+44 20 7946 0000", "rosa@bakery.test");
+    changed();
+    await wait(SITE_CSS_DEBOUNCE_MS + 20);
+    expect(page()).toContain("mailto:rosa@bakery.test");
+    expect(words()).toBe("");
+    expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("says nothing under an item that shows no contact detail", async () => {
+    const { previews } = styleThis(fixed(withContact("", "")));
+    const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
+    const { page, words } = await shownPreview(previews, button);
+    expect(page()).toContain("Book now");
+    expect(words()).toBe("");
   });
 });
