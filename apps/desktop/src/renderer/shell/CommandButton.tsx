@@ -7,11 +7,12 @@ import {
   DropdownMenuItem,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  tipWithReason,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandLabel, reasonOf, reasonRowProps, tipWithReason } from "./CommandLabel.js";
+import { CommandLabel, reasonOf, reasonRowProps } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, formatShortcut } from "./commands.js";
 
