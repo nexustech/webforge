@@ -1,4 +1,5 @@
 import { configure } from "@testing-library/react";
+import { settleToastsAfterEachTest } from "@webforge/editor-ui/testing";
 import { vi } from "vitest";
 import { WAIT_MS } from "../../vitest.load.js";
 
@@ -11,3 +12,6 @@ vi.waitFor = ((callback, options) =>
     callback,
     typeof options === "number" ? options : { timeout: WAIT_MS, ...options },
   )) as typeof vi.waitFor;
+
+// No toast still closing as a test ends, nor any left for the next test's Toaster (#1477, #1487).
+settleToastsAfterEachTest();
