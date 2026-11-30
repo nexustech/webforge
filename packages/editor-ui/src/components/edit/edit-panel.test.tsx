@@ -169,7 +169,7 @@ describe("EditPanel", () => {
     expect(described(button("Paste"))).not.toContain("Copy a group first.");
   });
 
-  it("says a locked group's settings can't change, not that nothing changed or fits (#1714)", () => {
+  it("says a locked group's options can't change, not that nothing changed or fits (#1714)", () => {
     const field = (disabled: boolean) =>
       ({
         name: "corners",
@@ -203,10 +203,10 @@ describe("EditPanel", () => {
 
     // Reset: changed, but locked.
     expect(button("Reset")?.disabled).toBe(true);
-    expect(described(button("Reset"))).toContain("Its settings can't change now.");
+    expect(described(button("Reset"))).toContain("Its options can't change now.");
     // Paste: what's copied fits, but only a locked setting.
     expect(button("Paste")?.disabled).toBe(true);
-    expect(described(button("Paste"))).toContain("Its settings can't change now.");
+    expect(described(button("Paste"))).toContain("Its options can't change now.");
   });
 
   it("shows the element's content fields first, its style fields on the Style tab", async () => {
