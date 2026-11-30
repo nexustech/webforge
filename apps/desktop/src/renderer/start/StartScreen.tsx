@@ -207,21 +207,18 @@ export function StartScreen({
     busy.current = true;
     setOpening(what);
     let opened = false;
-    try {
-      const text = await openSiteWith(request, () => {
-        opened = true;
-        (restart ?? (() => window.location.reload()))();
-      });
-      setMessage(text === undefined ? undefined : { text, open: true });
-      // A site that turned out to be missing has left the list.
-      setRecent(await api.listRecent().catch(() => recent ?? []));
-    } finally {
-      // Opened, the window starts over: it stays waiting until then.
-      if (!opened) {
-        busy.current = false;
-        setOpening(undefined);
-      }
-    }
+    // `openSiteWith` never throws: a failure comes back as its message.
+    const text = await openSiteWith(request, () => {
+      opened = true;
+      (restart ?? (() => window.location.reload()))();
+    });
+    // Opened, the window starts over: it stays waiting until then.
+    if (opened) return;
+    setMessage(text === undefined ? undefined : { text, open: true });
+    // A site that turned out to be missing has left the list.
+    setRecent(await api.listRecent().catch(() => recent ?? []));
+    busy.current = false;
+    setOpening(undefined);
   };
 
   /** Changes the Recent list with `change`, saying so if it can't, as Open's failures are. */
