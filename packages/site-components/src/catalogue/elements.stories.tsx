@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n/components";
 import type { NodeDoc } from "@webforge/model";
-import { userEvent } from "storybook/test";
 import { SiteNodes } from "../stories/site-nodes.js";
 
 const meta = {
@@ -268,8 +267,8 @@ export const ImageOpensLarger: Story = {
 
 /**
  * Images with a link (CP-9, #1541): one that goes to a web address, and one cut to Wide with
- * rounded corners and the Grow effect, its focus ring shown as the keyboard leaves it, outside the
- * picture and round at its corners.
+ * rounded corners and the Grow effect, which a link takes over from Open larger. The keyboard check
+ * every story ends with tabs to each, and fails unless it shows its focus ring.
  */
 export const ImageLinked: Story = {
   args: {
@@ -298,15 +297,6 @@ export const ImageLinked: Story = {
         },
       },
     ]),
-  },
-  play: async ({ canvasElement }) => {
-    // The second picture's link, focused from the keyboard: its ring shows.
-    await userEvent.tab();
-    await userEvent.tab();
-    const focused = canvasElement.ownerDocument.activeElement;
-    if (focused?.getAttribute("href") !== "https://example.com/cakes") {
-      throw new Error("The linked picture didn't take the focus");
-    }
   },
 };
 
