@@ -1,5 +1,5 @@
 import { settingValues } from "./bindings.js";
-import { collectionItems, collectionOf, itemValues } from "./collections.js";
+import { collectionItems, collectionOf, itemValues, withoutPictureLinks } from "./collections.js";
 import { fileKey, keptAddressesOf, keptAddressWorks, pageFiles } from "./kept-addresses.js";
 import { isImageMeta } from "./media.js";
 import { type SiteSettings, siteLabelsOf } from "./settings.js";
@@ -70,7 +70,12 @@ export function siteToSnapshot(
           content:
             collection === undefined
               ? content
-              : [...collection.design.before, ...content, ...collection.design.after],
+              : [
+                  // A design's pictures link nowhere: one link would be every post's (#1541).
+                  ...withoutPictureLinks(collection.design.before),
+                  ...content,
+                  ...withoutPictureLinks(collection.design.after),
+                ],
         },
       },
     ];

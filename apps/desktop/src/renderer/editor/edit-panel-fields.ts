@@ -305,6 +305,8 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
     menuLinksToSections: site?.menuLinksToSections ?? false,
     hasLogo: site?.hasLogo,
     parent: parentOf(target.parent, library, theme),
+    // A Blog's design: a picture's link would be every post's there (#1541).
+    inDesign: target.design !== undefined,
   });
   // What the Appearance group's words say its values come from (3.12, CT-3).
   const look: Readonly<Record<string, unknown>> = theme.looks?.[node.type] ?? {};
@@ -351,6 +353,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
           : fieldsHiddenBy(itemType, itemType.defaults, {
               menuLinksToSections: site?.menuLinksToSections ?? false,
               parent: { type: node.type, values },
+              inDesign: target.design !== undefined,
             });
       return [listField(name, field, list, node.props[name], itemHidden)];
     }
