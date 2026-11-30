@@ -11,7 +11,7 @@ updated: 2026-11-30
 
 Buttons, pictures, menu items and text can link somewhere. To add a link:
 
-- **Buttons, pictures and other items:** click **Add Link…** in the Edit panel. A picture's link is its **Link**, beside **Open larger when clicked**, which it takes the place of.
+- **Buttons, pictures and other items:** click **Add Link…** in the Edit panel. A picture's is its **Picture link**, beside **Open larger when clicked**, which it takes the place of.
 - **Text:** select some words while typing and press Ctrl+K (Cmd+K on a Mac), or click **Link…** on the text toolbar.
 
 **Link to** offers five kinds of link:
