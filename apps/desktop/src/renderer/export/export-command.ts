@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { formatFileSize, plural, t } from "@webforge/i18n";
 import {
   DEFAULT_EXPORT_CHOICES,
   mediaItem,
@@ -67,16 +67,6 @@ export function progressText(progress: ExportProgress): string {
   }
 }
 
-/** `bytes` in kB, or MB from a megabyte, as the person's system writes them. */
-export function sizeText(bytes: number): string {
-  const megabytes = bytes >= 1_000_000;
-  return new Intl.NumberFormat(undefined, {
-    style: "unit",
-    unit: megabytes ? "megabyte" : "kilobyte",
-    maximumFractionDigits: megabytes ? 1 : 0,
-  }).format(megabytes ? bytes / 1_000_000 : Math.max(1, Math.round(bytes / 1000)));
-}
-
 /** Whether `site` has its web address in Site Settings (X3). */
 const hasWebAddress = (site: SiteDoc) => (site.settings.address.url ?? "") !== "";
 
@@ -111,7 +101,7 @@ export function exportReport(
     summary: t("export.report.summary", {
       pages: result.pages,
       files: result.files,
-      size: sizeText(result.bytes),
+      size: formatFileSize(result.bytes),
     }),
     issues: result.warnings.map((warning) =>
       t(WARNING_TEXTS[warning.code], {
