@@ -77,6 +77,7 @@ This builds the app in perf mode (`electron-vite build --mode perf`, which adds 
   - Each case is a step with soft checks, so one failing dialog doesn't hide the rest; a case that leaves something open starts the app again for the next, and the round lists it. A round stops after five cases it couldn't check, as something they share is broken then.
   - A fault filed and not yet fixed goes in `KNOWN_FAULTS`, with its issue, and the change of state it shows after where the case drives several. The check then asserts that exact rule still fails there, and fails once it passes, so the fix removes the entry. Nothing is skipped silently.
   - A failure names the case, the round and what was measured (anti-pattern 20). Its last test breaks one dialog per rule on purpose, to show each check catches it.
+- **Waiting for a dialog or popover to leave:** `expectGone(target, what)` from `app/gone.ts` (#1671) waits as `expect(target).toHaveCount(0)` does, within `timeForRun`'s limit. If it's still there, its failure says what kept it: never closed, an exit animation still running, or a window that had stopped drawing. Use it for a wait like that which has flaked, as the Colour picker's (`app/colour-picker.ts`) and Save Version's did.
 
 ### Motion is off (#1493)
 

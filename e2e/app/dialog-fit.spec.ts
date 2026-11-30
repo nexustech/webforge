@@ -284,7 +284,24 @@ const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "Site", "Theme Studio…");
       return shown(page.getByRole("dialog", { name: "Theme Studio" }));
     },
-    changes: [tab("Colours"), tab("Text"), tab("Styles"), tab("Components"), tab("Themes")],
+    changes: [
+      tab("Colours"),
+      tab("Text"),
+      tab("Styles"),
+      tab("Components"),
+      // From a section, drawn as a page, to the tallest elements, drawn at their own size (#1712).
+      ...["Hero", "Text", "Image", "EmbedMap"].map(
+        (kind): Change => ({
+          name: `Components' ${kind}`,
+          run: async (target) => {
+            await target
+              .getByRole("combobox", { name: "Sections and elements" })
+              .selectOption({ value: kind });
+          },
+        }),
+      ),
+      tab("Themes"),
+    ],
   },
   {
     name: "Colour picker",
@@ -293,6 +310,8 @@ const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "Site", "Theme Studio…");
       const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
       await studio.getByRole("tab", { name: "Colours", exact: true }).click();
+      // Its panel shown before its swatch is clicked, not clicked into while it draws (#1687).
+      await shown(studio.getByRole("tabpanel", { name: "Colours" }));
       await studio.getByRole("button", { name: "Brand Page", exact: true }).click();
       return shown(page.getByRole("dialog", { name: "Colour picker" }));
     },

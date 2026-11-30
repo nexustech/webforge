@@ -545,6 +545,23 @@ export function renameRefusal(session: LayersSession): string | undefined {
 }
 
 /**
+ * Why Edit › Leave Off the Website can't act on the selection, while it can't (#1714): the layout
+ * locked (Content mode); an element of the shared Header or Footer, or of a blog's design, which
+ * Layers leaves off; one inside a linked copy, which goes with its copy. No reason with nothing
+ * selected: the Edit menu is at its height limit then (`title-bar-menu.spec.ts`), as for Rename.
+ */
+export function hideRefusal(session: LayersSession, locked: boolean): string | undefined {
+  const { nodeId } = session.ui.getState();
+  if (nodeId === null) return undefined;
+  if (locked) return t("shell.disabled.layoutLocked");
+  if (shownLayer(session, nodeId) !== undefined) return undefined;
+  if (layerOf(session, nodeId) !== undefined) return t("canvas.hide.inLayers");
+  const site = session.history.document.getState();
+  const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
+  return copyHolding(content, nodeId) === undefined ? undefined : t("canvas.hide.inCopy");
+}
+
+/**
  * *Don't publish* a layer, or shows it again if it isn't published (F-ED-27: Mod + /, and the
  * chip's *Don't publish*).
  */
