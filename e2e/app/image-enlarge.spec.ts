@@ -151,3 +151,41 @@ test("opens the one picture larger in Preview, whole, and gives the focus back o
     await browser.close();
   }
 });
+
+test("a link on the picture takes Open larger's place, which comes back as it was without it (#1541)", async () => {
+  const left = page.getByRole("region", { name: "Left panels" });
+  await left.getByRole("tab", { name: "Layers" }).click();
+  await left
+    .getByRole("tree", { name: "Layers" })
+    .getByRole("treeitem", { name: /^Image/ })
+    .click();
+  // Undo History beside it, to read each change's label.
+  await left.getByRole("tab", { name: "Undo History" }).click();
+  const steps = page.locator(".undo-history__step");
+  const panel = page.getByRole("region", { name: "Right panels" });
+  await panel.getByRole("tab", { name: "Content" }).click();
+  const enlarge = panel.getByRole("switch", { name: "Open larger when clicked" });
+  await expect(enlarge).toBeChecked();
+
+  const field = panel.locator('[data-field="link"]');
+  await field.getByRole("button", { name: "Add Link…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Link" });
+  await dialog.getByRole("radio", { name: "Web address", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "Web address" }).fill("shop.example");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+
+  // One step, named; Open larger hidden, and the picture links there.
+  const after = await steps.count();
+  await expect(page.locator('.undo-history__step[aria-current="step"]')).toContainText(/link/i);
+  await expect(enlarge).toHaveCount(0);
+  // The canvas draws every link's address as "#", so nothing is followed while editing: the
+  // picture is a link named by its alt text, and no longer the Open larger one.
+  await expect(canvas().getByRole("link", { name: "Our shop front", exact: true })).toHaveCount(1);
+  await expect(canvas().getByRole("link", { name: NAME })).toHaveCount(0);
+
+  await field.getByRole("button", { name: "Remove Link" }).click();
+  await expect(steps).toHaveCount(after + 1);
+  // Back as it was: on.
+  await expect(enlarge).toBeChecked();
+  await expect(canvas().getByRole("link", { name: NAME })).toHaveCount(1);
+});

@@ -52,3 +52,19 @@ export function removeNode(nodes: NodeDoc[], id: string): boolean {
     ),
   );
 }
+
+/**
+ * `nodes` as `change` makes each of them, the nodes in their slots changed first: a new tree,
+ * `nodes` left as they are. Only arrays of nodes are slots, as {@link removeNode}'s.
+ */
+export function mapNodes(nodes: readonly NodeDoc[], change: (node: NodeDoc) => NodeDoc): NodeDoc[] {
+  return nodes.map((node) => {
+    const props = { ...node.props } as Record<string, unknown>;
+    for (const [key, value] of Object.entries(node.props)) {
+      if (Array.isArray(value) && value.length > 0 && value.every(isNodeDoc)) {
+        props[key] = mapNodes(value, change);
+      }
+    }
+    return change({ ...node, props: props as NodeDoc["props"] });
+  });
+}

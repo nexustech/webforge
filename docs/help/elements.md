@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-11-27
+updated: 2026-11-30
 ---
 
 # Elements
@@ -37,7 +37,8 @@ A picture from [Media](media.md).
 - **Width:** _Small_, _Medium_, _Large_ or _Full width_. In a [Footer column](header-and-footer.md), **Size** takes its place, and Shape's: _Small_, _Medium_ or _Large_, as high as the Header's logo.
 - **Shape:** _Original_, _Square_, _Landscape (4:3)_, _Wide (16:9)_, _Portrait (3:4)_ or _Set height_. Every shape but Original cuts the picture to fit, keeping its focal point in view. It never stretches the picture.
 - **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**.
-- **Open larger when clicked:** on your site, a click shows the whole picture larger. In the editor a click still selects it.
+- **Picture link:** where a click on the picture goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The picture is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked picture has none. A picture in a Blog's design can't have one, as it would be every post's.
+- **Open larger when clicked:** on your site, a click shows the whole picture larger. A picture with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.
 - **Alt text here:** a description for this one place. Leave it empty to use the image's own alt text from Media. Choosing or pasting another picture clears it, as it described the old picture, and {appName} says so and asks you to describe the new one.
 
 ### Carousel
