@@ -5,6 +5,7 @@ import {
   fieldControlClass,
   type MenuPoint,
   ScrollArea,
+  tipWithReason,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
@@ -29,7 +30,6 @@ import {
 } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { type Layer, layerItem } from "../editor/layers.js";
-import { tipWithReason } from "../shell/CommandLabel.js";
 import { LayerRow, type LayerRowEvents } from "./LayerRow.js";
 import type { LayersPanelActions } from "./layer-rows.js";
 import { useLayerDrag } from "./use-layer-drag.js";

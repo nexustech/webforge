@@ -374,6 +374,9 @@ export const theme = {
   "style.description":
     "Changes show on the page as you make them. Choose where they apply, then select Apply.",
   "style.preview": "Preview",
+  // Under the preview when it fills in a contact detail the site hasn't set (#1772); {section} is
+  // Site Settings' section for them (site.settings.section.contact).
+  "style.preview.sampleDetails": "Sample details: add yours in Site Settings › {section}",
   "style.scope": "Where it applies",
   "style.scope.this": "This {item} only",
   "style.scope.page": "Every {item} on this page",
