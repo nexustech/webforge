@@ -34,6 +34,7 @@ describe("file sizes (#1732)", () => {
       files: 1,
       bytes: BYTES,
       warnings: [],
+      warningCount: 0,
     };
     const site = createSite({
       name: "Bakery",
