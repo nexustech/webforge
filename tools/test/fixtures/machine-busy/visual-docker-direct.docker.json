@@ -1,0 +1,15 @@
+[
+  {
+    "Id": "a5e1308d56b287bfdc2e6daf798d2dbe053110ff1a2eb562f930ff89e975739a",
+    "State": {
+      "StartedAt": "2026-11-30T12:41:26.082240691Z"
+    },
+    "HostConfig": {
+      "Binds": [
+        "C:\\Users\\sam\\AppData\\Local\\Temp\\webforge-visual-pYLfFI\\files.list:/files.list:ro",
+        "webforge-visual-cache:/cache",
+        "/run/desktop/mnt/host/d/dev/webforge/.claude/worktrees/stream-c:/src"
+      ]
+    }
+  }
+]

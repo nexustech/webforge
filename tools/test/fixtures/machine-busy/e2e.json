@@ -1,0 +1,65 @@
+[
+  {
+    "ProcessId": 14412,
+    "ParentProcessId": 30216,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -Command pnpm e2e app/palette.spec.ts",
+    "Started": "2026-11-30T09:21:34.5035110Z"
+  },
+  {
+    "ProcessId": 26004,
+    "ParentProcessId": 14412,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" e2e app/palette.spec.ts",
+    "Started": "2026-11-30T09:21:36.0759960Z"
+  },
+  {
+    "ProcessId": 5660,
+    "ParentProcessId": 26004,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c turbo run build --filter=@webforge/desktop && pnpm --filter @webforge/e2e e2e app/palette.spec.ts",
+    "Started": "2026-11-30T09:21:36.3832660Z"
+  },
+  {
+    "ProcessId": 50976,
+    "ParentProcessId": 5660,
+    "Name": "node.exe",
+    "CommandLine": "node   \"D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.bin\\\\..\\turbo\\bin\\turbo\" run build --filter=@webforge/desktop",
+    "Started": "2026-11-30T09:21:36.5445390Z"
+  },
+  {
+    "ProcessId": 34176,
+    "ParentProcessId": 50976,
+    "Name": "turbo.exe",
+    "CommandLine": "D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\@turbo+windows-64@2.11.10\\node_modules\\@turbo\\windows-64\\bin\\turbo.exe run build --filter=@webforge/desktop",
+    "Started": "2026-11-30T09:21:36.7440540Z"
+  },
+  {
+    "ProcessId": 51136,
+    "ParentProcessId": 34176,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" run build",
+    "Started": "2026-11-30T09:21:37.4724700Z"
+  },
+  {
+    "ProcessId": 40988,
+    "ParentProcessId": 51136,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c electron-vite build",
+    "Started": "2026-11-30T09:21:37.8458160Z"
+  },
+  {
+    "ProcessId": 9876,
+    "ParentProcessId": 40988,
+    "Name": "node.exe",
+    "CommandLine": "node   \"D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\apps\\desktop\\node_modules\\.bin\\\\..\\electron-vite\\bin\\electron-vite.js\" build",
+    "Started": "2026-11-30T09:21:37.9716330Z"
+  },
+  {
+    "ProcessId": 40828,
+    "ParentProcessId": 9876,
+    "Name": "esbuild.exe",
+    "CommandLine": "D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\@esbuild+win32-x64@0.28.2\\node_modules\\@esbuild\\win32-x64\\esbuild.exe --service=0.28.2 --ping",
+    "Started": "2026-11-30T09:22:03.8420140Z"
+  }
+]

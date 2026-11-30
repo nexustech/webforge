@@ -1,0 +1,44 @@
+[
+  {
+    "ProcessId": 47908,
+    "ParentProcessId": 45756,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -Command pnpm e2e:packaged",
+    "Started": "2026-11-30T11:45:40.2256810Z"
+  },
+  {
+    "ProcessId": 11140,
+    "ParentProcessId": 47908,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" e2e:packaged",
+    "Started": "2026-11-30T11:45:40.9656850Z"
+  },
+  {
+    "ProcessId": 3804,
+    "ParentProcessId": 11140,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c pnpm --filter @webforge/desktop package:e2e && pnpm --filter @webforge/e2e e2e:packaged",
+    "Started": "2026-11-30T11:45:41.0561680Z"
+  },
+  {
+    "ProcessId": 20484,
+    "ParentProcessId": 3804,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\\\node_modules\\pnpm\\pnpm.exe\"    --filter @webforge/desktop package:e2e",
+    "Started": "2026-11-30T11:45:41.1349750Z"
+  },
+  {
+    "ProcessId": 54308,
+    "ParentProcessId": 20484,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c electron-vite build --mode e2e && electron-builder --dir --publish never",
+    "Started": "2026-11-30T11:45:41.2421650Z"
+  },
+  {
+    "ProcessId": 33548,
+    "ParentProcessId": 54308,
+    "Name": "node.exe",
+    "CommandLine": "node   \"D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\apps\\desktop\\node_modules\\.bin\\\\..\\electron-builder\\cli.js\" --dir --publish never",
+    "Started": "2026-11-30T11:46:32.5658620Z"
+  }
+]
