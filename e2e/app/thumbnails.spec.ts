@@ -115,28 +115,20 @@ test("shows Settings' Logo picker's thumbnails at once, opened a moment after a 
   // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: a person's pause, the case measured.
   await page.waitForTimeout(A_MOMENT_MS);
 
-  // Three openings, each timed from the Logo picker's first frame to its last thumbnail drawn: the
-  // thumbnails' own time, not the dialog's opening, checked by their median as budget.ts's
-  // openings are (#1728). On Windows CI one opening timed from the menu's click took 301 ms once.
-  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
-  const times: number[] = [];
-  for (let opening = 0; opening < 3; opening++) {
-    times.push(
-      await timeThumbnails(
-        page,
-        '[role="dialog"]',
-        8,
-        () => chooseFromMenu(app, page, "Site", "Site Settings…"),
-        { from: "shown" },
-      ),
-    );
-    await page.keyboard.press("Escape");
-    await expect(settings).toBeHidden();
-  }
-  const median = times.toSorted((a, b) => a - b)[1] ?? Number.POSITIVE_INFINITY;
+  // Timed from the Logo picker's first frame to its last thumbnail drawn: the thumbnails' own time,
+  // not the dialog's opening, which took most of the 301 ms that one Windows CI run measured from
+  // the menu's click (#1728). The first opening only: after it, the window has the pictures, and a
+  // second opening says nothing about whether they were made before Settings was opened.
+  const ms = await timeThumbnails(
+    page,
+    '[role="dialog"]',
+    8,
+    () => chooseFromMenu(app, page, "Site", "Site Settings…"),
+    { from: "shown" },
+  );
 
-  report(`Settings › General, a moment after the page shows (${times.join(", ")})`, median);
-  expect(median).toBeLessThanOrEqual(timeForRun(THUMBNAILS_SHOWN_MS));
+  report("Settings › General, a moment after the page shows, from its first frame", ms);
+  expect(ms).toBeLessThanOrEqual(timeForRun(THUMBNAILS_SHOWN_MS));
 });
 
 test("shows Settings' thumbnails opened the instant the page shows", async () => {
