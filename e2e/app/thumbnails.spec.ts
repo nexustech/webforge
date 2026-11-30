@@ -104,6 +104,9 @@ const report = (what: string, ms: number) => {
 };
 
 test("shows Settings' Logo picker's thumbnails at once, opened a moment after a new site", async () => {
+  // Quarantined on Windows: 301 ms against its 300 ms on CI once (run 46325248974), and 247 ms on
+  // the re-run (46328702627). Fixed or deleted within a week, under the flaky-test rule.
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #1728");
   const { app, page } = await newCafe();
   // As a person would: not in the same instant the page shows. A pause, which is what's measured,
   // not a wait for something to happen.
