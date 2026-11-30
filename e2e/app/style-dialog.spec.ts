@@ -82,9 +82,11 @@ test("shows Contact buttons with the site's details, or sample ones it says are 
   await panel().getByRole("tab", { name: "Style" }).click();
   const open = panel().getByRole("button", { name: /^Style This .*…$/ });
   const styleThis = page.getByRole("dialog", { name: /^Style this Contact buttons$/i });
+  // The Desktop preview's: a large window shows Mobile's beside it, each with its line.
+  const desktop = styleThis.getByRole("region", { name: "Preview on Desktop" });
   const buttons = () =>
-    styleThis.frameLocator('iframe[title="Desktop"]').locator(".site-contact-button");
-  const sampleLine = styleThis.getByText(
+    desktop.frameLocator('iframe[title="Desktop"]').locator(".site-contact-button");
+  const sampleLine = desktop.getByText(
     "Sample details: add yours in Site Settings › Contact & hours",
   );
 
