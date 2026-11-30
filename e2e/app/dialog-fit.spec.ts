@@ -327,6 +327,27 @@ const CASES: readonly FitCase[] = [
     },
   },
   {
+    // An item that shows nothing: no preview, its place kept, why in the canvas's words (#1785).
+    name: "Style This Contact buttons, none turned on",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const left = await sideTab(page, "Left", "Add");
+      await left.getByRole("button", { name: "Contact buttons", exact: true }).click();
+      const panel = await sideTab(page, "Right", "Edit");
+      for (const name of ["Call button", "Email button"]) {
+        await panel.getByRole("switch", { name }).click();
+        await expect(panel.getByRole("switch", { name })).not.toBeChecked();
+      }
+      await panel.getByRole("tab", { name: "Style" }).click();
+      await panel.getByRole("button", { name: "Style This Contact buttons…" }).click();
+      const dialog = await shown(page.getByRole("dialog", { name: "Style this Contact buttons" }));
+      await expect(
+        dialog.getByText("Turn on the Call, WhatsApp or Email button in the Edit panel"),
+      ).toBeVisible();
+      return dialog;
+    },
+  },
+  {
     name: "Settings",
     kind: "dialog",
     open: async ({ page }) => {

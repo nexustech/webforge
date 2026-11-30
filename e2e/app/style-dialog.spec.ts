@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -77,17 +78,19 @@ test("takes the dialog's changes back on Cancel (3.13a)", async () => {
 });
 
 test("shows Contact buttons with the site's details, or sample ones it says are samples (#1772)", async () => {
+  // Desktop and Mobile side by side: the line shows once for both (#1785).
+  await sizeWindow(app, page, { width: 1366, height: 768 });
   await left().getByRole("tab", { name: "Add" }).click();
   await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
   await panel().getByRole("tab", { name: "Style" }).click();
   const open = panel().getByRole("button", { name: /^Style This .*…$/ });
   const styleThis = page.getByRole("dialog", { name: /^Style this Contact buttons$/i });
-  // The Desktop preview's: a large window shows Mobile's beside it, each with its line.
   const desktop = styleThis.getByRole("region", { name: "Preview on Desktop" });
   const buttons = () =>
     desktop.frameLocator('iframe[title="Desktop"]').locator(".site-contact-button");
-  const sampleLine = desktop.getByText(
-    "Sample details: add yours in Site Settings › Contact & hours",
+  // Each sample named, once under the previews (#1785).
+  const sampleLine = styleThis.getByText(
+    "Sample phone number and email address: add yours in Site Settings › Contact & hours",
   );
 
   // A new site has no contact details: the Add panel's samples, said to be samples, never an
@@ -95,6 +98,8 @@ test("shows Contact buttons with the site's details, or sample ones it says are 
   await open.click();
   await expect(buttons()).toHaveCount(2);
   await expect(buttons().first()).toHaveAttribute("href", /^tel:/);
+  await expect(styleThis.getByRole("region", { name: "Preview on Mobile" })).toBeVisible();
+  await expect(sampleLine).toHaveCount(1);
   await expect(sampleLine).toBeVisible();
   await styleThis.getByRole("button", { name: "Cancel" }).click();
   await expect(styleThis).toBeHidden();
@@ -112,4 +117,25 @@ test("shows Contact buttons with the site's details, or sample ones it says are 
   await expect(buttons().first()).toHaveAttribute("href", "tel:+441234567890");
   await expect(buttons().last()).toHaveAttribute("href", "mailto:rosa@bakery.test");
   await expect(sampleLine).toBeHidden();
+});
+
+test("says why Contact buttons with none turned on have no preview, in its place (#1785)", async () => {
+  await left().getByRole("tab", { name: "Add" }).click();
+  await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
+  await panel().getByRole("tab", { name: "Edit" }).click();
+  for (const name of ["Call button", "Email button"]) {
+    await panel().getByRole("switch", { name }).click();
+  }
+  // The canvas says it too, in the same words: one string for one message.
+  const why = "Turn on the Call, WhatsApp or Email button in the Edit panel";
+  await expect(canvas().getByText(why)).toBeVisible();
+  await panel().getByRole("tab", { name: "Style" }).click();
+  await panel()
+    .getByRole("button", { name: /^Style This .*…$/ })
+    .click();
+  const styleThis = page.getByRole("dialog", { name: /^Style this Contact buttons$/i });
+
+  // No picture, never an empty box: why, once, outside any preview.
+  await expect(styleThis.getByText(why)).toHaveCount(1);
+  await expect(styleThis.locator("iframe")).toHaveCount(0);
 });
