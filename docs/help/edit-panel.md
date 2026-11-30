@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # The Edit panel
@@ -43,7 +43,7 @@ On the Style tab, a small dot beside an option's name means it's set on this ite
 
 ## Copying a group to another item
 
-Point at a group's title for **Copy**, **Paste** and **Reset** buttons. Copy a group, such as _Spacing_, select another item, and paste it there. It's one step you can undo.
+Beside each group's title are **Copy**, **Paste** and **Reset** buttons, faint until you point at the title. Copy a group, such as _Spacing_, select another item, and paste it there. It's one step you can undo.
 
 ## Different on each device
 

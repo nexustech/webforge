@@ -2,6 +2,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { useMenuCollision } from "./menu-clearance.js";
 import { menuStyles } from "./menu-styles.js";
 
 /** A right-click menu (canvas, Layers, Pages). */
@@ -17,12 +18,15 @@ export function ContextMenuTrigger(props: ComponentProps<typeof ContextMenuPrimi
 /** The open menu. */
 export function ContextMenuContent({
   className,
+  collisionPadding,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  const collision = useMenuCollision(collisionPadding);
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
         data-slot="context-menu-content"
+        collisionPadding={collision}
         className={cn(menuStyles.content, menuStyles.height.contextMenu, className)}
         {...props}
       />
@@ -137,12 +141,15 @@ export function ContextMenuSubTrigger({
 /** The open submenu. */
 export function ContextMenuSubContent({
   className,
+  collisionPadding,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  const collision = useMenuCollision(collisionPadding);
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.SubContent
         data-slot="context-menu-sub-content"
+        collisionPadding={collision}
         className={cn(menuStyles.content, menuStyles.height.contextMenu, className)}
         {...props}
       />

@@ -163,6 +163,29 @@ describe("createExportRunner", () => {
     expect(latest().worker.kill).not.toHaveBeenCalled();
   });
 
+  it("says when no export is running or waiting, for work that can wait (#1682)", async () => {
+    const { runner, latest, sent } = runnerOf();
+    await runner.whenIdle();
+
+    const first = runner.run(job, options());
+    const second = runner.run(job, options());
+    let idle = false;
+    const idling = runner.whenIdle().then(() => {
+      idle = true;
+    });
+    await sent();
+    latest().reply(exported);
+    await first;
+    await vi.waitFor(() => expect(latest().worker.posted).toHaveLength(2));
+    // One is done; the one queued behind it isn't.
+    expect(idle).toBe(false);
+
+    latest().reply({ type: "cancelled" });
+    await second;
+    await idling;
+    expect(idle).toBe(true);
+  });
+
   it("runs one export at a time, the next once the one before is done", async () => {
     const { runner, latest, sent } = runnerOf();
 
