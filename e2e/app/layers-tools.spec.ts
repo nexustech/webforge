@@ -405,11 +405,19 @@ test("shows every item from Layers' last row, where the room above it is a few p
   await page.evaluate(() =>
     window.addEventListener(
       "contextmenu",
-      (event) =>
+      (event) => {
         document.documentElement.setAttribute(
           "data-test-pointer",
           `${event.clientX},${event.clientY}`,
-        ),
+        );
+        // What the event was, for a failure to say (#1792): a keyboard's has button −1.
+        const { button, buttons, detail, ctrlKey } = event;
+        const pointerType = (event as PointerEvent).pointerType;
+        document.documentElement.setAttribute(
+          "data-test-event",
+          JSON.stringify({ button, buttons, pointerType, detail, ctrlKey }),
+        );
+      },
       { capture: true, once: true },
     ),
   );
@@ -428,9 +436,15 @@ test("shows every item from Layers' last row, where the room above it is a few p
   expect(scrolls, "the menu scrolls, with room for all of it under the title bar").toBe(false);
   // Never under the pointer (#1771): beside it where lifted, above it where it fits there (on
   // macOS, whose text sets the menu a few pixels shorter).
+  const anchor = await page
+    .locator("span.fixed.size-0")
+    .evaluateAll((spans) =>
+      spans.map((span) => `${span.style.left},${span.style.top}`).join(" | "),
+    );
+  const event = await page.locator("html").getAttribute("data-test-event");
   expect(
     await clearOfPointer(pointerX, pointerY),
-    "the pointer clear of the menu",
+    `the pointer (${pointerX}, ${pointerY}) clear of the menu; the event ${event}; the menu opened from ${anchor}`,
   ).toBeGreaterThanOrEqual(3.5);
 });
 
