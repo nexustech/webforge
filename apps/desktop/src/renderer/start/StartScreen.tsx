@@ -260,12 +260,12 @@ export function StartScreen({
           <div className="relative flex min-h-0 flex-1">
             {/* Outside the inert screen, so a screen reader hears it (#1745). On the pressed card
                 it's drawn there, so here it's for the screen reader only; otherwise it shows, over
-                the dimmed screen. */}
+                the dimmed screen at the end of the tabs' row, where it hides nothing. */}
             <Loading
               busy={busy}
               className={
                 openingName === undefined
-                  ? "pointer-events-none absolute top-6 left-1/2 z-10 -translate-x-1/2 flex-row rounded-full border border-border bg-panel px-4 py-2 text-foreground shadow-md"
+                  ? "pointer-events-none absolute top-9 right-10 z-10 flex-row rounded-full border border-border bg-panel px-4 py-2 text-foreground shadow-md"
                   : "sr-only"
               }
             >
