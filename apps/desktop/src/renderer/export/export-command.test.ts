@@ -13,7 +13,6 @@ import {
   exportReport,
   progressText,
   registerExportCommand,
-  sizeText,
 } from "./export-command.js";
 import { createExportDialogs, type ExportDialogShown } from "./export-dialogs.js";
 
@@ -118,14 +117,6 @@ describe("progressText", () => {
     expect(progressText({ stage: "styles" })).toBe("Building the styles");
     expect(progressText({ stage: "fonts" })).toBe("Adding the fonts");
     expect(progressText({ stage: "writing" })).toBe("Saving the files");
-  });
-});
-
-describe("sizeText", () => {
-  it("writes kilobytes, and megabytes from one", () => {
-    expect(sizeText(400)).toMatch(/^1\s?kB$/);
-    expect(sizeText(240_000)).toMatch(/^240\s?kB$/);
-    expect(sizeText(2_400_000)).toMatch(/^2\.4\s?MB$/);
   });
 });
 

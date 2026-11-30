@@ -18,7 +18,7 @@ import {
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatFileSize, t } from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
@@ -27,7 +27,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { useGesture } from "../editor/use-gesture.js";
 import { siteSession } from "../storage/index.js";
-import { documentIcon, documentTypeName, fileSizeLabel } from "./document-types.js";
+import { documentFacts, documentIcon } from "./document-types.js";
 import { importDrop, importItems } from "./import-media.js";
 import {
   addMedia,
@@ -308,18 +308,10 @@ function DocumentTile({ file }: { readonly file: FileMeta }) {
     <span className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1">
       <Icon aria-hidden className="size-6 text-muted-foreground" />
       {file.size === undefined ? null : (
-        <span className="text-2xs text-muted-foreground">{fileSizeLabel(file.size)}</span>
+        <span className="text-2xs text-muted-foreground">{formatFileSize(file.size)}</span>
       )}
     </span>
   );
-}
-
-/** What a document is, for its details: "Word document, 820 KB". */
-function documentFacts(file: FileMeta): string {
-  const type = documentTypeName(file.mimeType);
-  return file.size === undefined
-    ? type
-    : t("site.media.documentFacts", { type, size: fileSizeLabel(file.size) });
 }
 
 type ImageDetailsProps = {
