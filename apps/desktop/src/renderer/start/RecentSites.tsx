@@ -1,4 +1,4 @@
-import { Button, cn, fieldControlClass, Loading, useShownAfterDelay } from "@webforge/editor-ui";
+import { Button, cn, fieldControlClass, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -13,7 +13,9 @@ export type RecentSitesProps = {
   readonly onOpen: (site: RecentSite) => void;
   readonly onPin: (site: RecentSite, pinned: boolean) => void;
   readonly onRemove: (site: RecentSite) => void;
-  /** The site being opened (#1745): its card says so after a second, and the list waits. */
+  /** Whether a site is being opened (#1745): the cards wait, dimmed, but for the one opening. */
+  readonly busy?: boolean;
+  /** The site whose card was pressed, while it opens: its card says so after a second. */
   readonly opening?: string | undefined;
 };
 
@@ -29,10 +31,16 @@ function matchesSearch(site: RecentSite, query: string): boolean {
  * picture of its home page (#1175), name, folder and file, and when it was last edited, and buttons
  * beside them to pin it to the top or take it off the list. A card opens its site; one whose file is gone can't.
  */
-export function RecentSites({ sites, locale, onOpen, onPin, onRemove, opening }: RecentSitesProps) {
+export function RecentSites({
+  sites,
+  locale,
+  onOpen,
+  onPin,
+  onRemove,
+  busy = false,
+  opening,
+}: RecentSitesProps) {
   const [query, setQuery] = useState("");
-  // Said on the card once opening takes a while (#1745): a quick open shows nothing flash past.
-  const slow = useShownAfterDelay(opening !== undefined);
   const searchId = useId();
   const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const shown = sites.filter((site) => matchesSearch(site, query));
@@ -63,10 +71,7 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove, opening }:
             <li
               key={site.id}
               // While one opens, the others wait, dimmed (#1745).
-              className={cn(
-                "relative",
-                opening !== undefined && site.id !== opening && "opacity-60",
-              )}
+              className={cn("relative", busy && site.id !== opening && "opacity-60")}
               aria-busy={site.id === opening || undefined}
             >
               <button
@@ -100,7 +105,10 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove, opening }:
                   </span>
                 </span>
               </button>
-              {slow && site.id === opening ? (
+              {/* Said on the card once opening takes a while (#1745): a quick open shows nothing
+                  flash past. The screen waits, inert, so the start screen says it to a screen
+                  reader too, from outside it. */}
+              {site.id === opening ? (
                 <Loading className="absolute inset-x-0 top-0 aspect-video justify-center rounded-t-md bg-panel/85">
                   {t("site.start.opening")}
                 </Loading>

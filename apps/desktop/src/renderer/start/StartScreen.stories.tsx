@@ -3,6 +3,7 @@ import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { endSiteOpening } from "./open-site.js";
 import { StartScreen, type StartScreenProps } from "./StartScreen.js";
 
 // The window with no site open (F-SITE-1, F-SITE-2, LF-10): start one, open one, try an example,
@@ -60,6 +61,8 @@ const meta = {
   // The whole window, as the app shows it: screenshotted at 1280×800 (e2e/visual).
   tags: ["full-window"],
   parameters: { layout: "fullscreen" },
+  // A story that opens a site leaves the window waiting, which the next one mustn't inherit.
+  beforeEach: () => endSiteOpening,
   decorators: [
     (Story) => (
       <div style={{ height: "100vh" }}>
@@ -140,7 +143,27 @@ export const Opening: Story = {
     card.click();
     // The card says it's opening once the one delay has passed.
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
-    await waitFor(() => canvasElement.querySelector('li[aria-busy="true"] [role="status"]'));
+    await waitFor(() => canvasElement.querySelector('li[aria-busy="true"] [role="status"] svg'));
+  },
+};
+
+/**
+ * A site opening that was asked for with Open…, the title bar or the File menu, not a card (#1745):
+ * the screen waits, dimmed, and says a site is opening over it.
+ */
+export const OpeningElsewhere: Story = {
+  args: {
+    project: { ...project(many), open: () => new Promise(() => undefined) },
+  },
+  play: async ({ canvasElement }) => {
+    const open = await waitFor(() =>
+      [...canvasElement.querySelectorAll<HTMLButtonElement>("aside button")].find(
+        (each) => each.textContent === t("site.start.open"),
+      ),
+    );
+    open.click();
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
+    await waitFor(() => canvasElement.querySelector('[role="status"]:not(.sr-only) svg'));
   },
 };
 

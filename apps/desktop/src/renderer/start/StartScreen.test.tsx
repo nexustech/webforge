@@ -12,6 +12,7 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { endSiteOpening } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
 const info = { name: "Webforge", version: "1.0.0" };
@@ -58,6 +59,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  // A site opened keeps the window waiting until it starts over, which `restart` here doesn't do.
+  endSiteOpening();
 });
 
 function api(recent: RecentSite[], result: ProjectResult = { status: "opened", project }) {
@@ -130,6 +133,12 @@ async function render(
 
 const button = (name: string) =>
   [...container.querySelectorAll("button")].find((element) => element.textContent?.includes(name));
+
+/** What the start screen says while a site opens, from outside the inert screen (#1745). */
+const openingStatus = () =>
+  [...container.querySelectorAll('[role="status"]')].find(
+    (status) => status.closest("main") === null,
+  );
 
 describe("StartScreen", () => {
   it("says an update is ready to install, as the editor does (0.5a)", async () => {
@@ -223,6 +232,8 @@ describe("StartScreen", () => {
       onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour: "offer" },
     });
     prefs.set.mockClear();
+    // The window would start over with the site; here it waits, so end that, as starting over does.
+    endSiteOpening();
 
     await act(async () => button("Choose a Template Yourself…")?.click());
     // New Site's dialog, in a portal on the body (2.14a).
@@ -234,6 +245,7 @@ describe("StartScreen", () => {
     expect(restart).toHaveBeenCalled();
     // New Site's: no tour offered.
     expect(prefs.set).not.toHaveBeenCalled();
+    endSiteOpening();
     await act(async () => button("Open a Site…")?.click());
     expect(project.open).toHaveBeenCalled();
   });
@@ -334,10 +346,13 @@ describe("StartScreen", () => {
       expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
       const card = container.querySelector('li[aria-busy="true"]');
       expect(card?.textContent).toContain("Rosa's Bakery");
-      // Quick opens show nothing; a slow one says so on its card.
-      expect(card?.querySelector('[role="status"]')).toBeNull();
+      // Quick opens show nothing; a slow one says so on its card, and to a screen reader from
+      // outside the inert screen, whose status was there, empty, from the start.
+      expect(card?.querySelector('[role="status"]')?.textContent).toBe("");
+      expect(openingStatus()?.textContent).toBe("");
       await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
       expect(card?.querySelector('[role="status"]')?.textContent).toBe("Opening…");
+      expect(openingStatus()?.textContent).toBe("Opening Rosa's Bakery…");
 
       await act(async () => finish({ status: "opened", project }));
       expect(restart).toHaveBeenCalledOnce();
@@ -346,16 +361,66 @@ describe("StartScreen", () => {
     }
   });
 
-  it("is as it was after an open that fails, with the reason (#1745)", async () => {
+  it("is as it was after an open that fails, with the reason and the focus back (#1745)", async () => {
     const project = api([bakery], { status: "failed", reason: "newer-format" });
     await render(project);
 
-    await act(async () => button("Rosa's Bakery")?.click());
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
 
     expect(container.querySelector("main")?.hasAttribute("inert")).toBe(false);
     expect(container.querySelector('li[aria-busy="true"]')).toBeNull();
+    // The reason is said outside any inert screen, and the focus is back on the card.
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(card);
     await act(async () => button("Rosa's Bakery")?.click());
     expect(project.openRecent).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens nothing else while a site opens, from the title bar, Ctrl+O or Open… (#1745)", async () => {
+    const sites = api([bakery, florist]);
+    sites.openRecent.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+    await render(sites);
+
+    await act(async () => button("Rosa's Bakery")?.click());
+    const titleBarOpen = [...container.querySelectorAll("button")].find((each) =>
+      each.getAttribute("aria-label")?.startsWith("Open Site…"),
+    );
+    expect(titleBarOpen).toBeDefined();
+    await act(async () => titleBarOpen?.click());
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true }));
+    });
+    await act(async () => button("Open…")?.click());
+
+    expect(sites.open).not.toHaveBeenCalled();
+    expect(sites.openRecent).toHaveBeenCalledOnce();
+  });
+
+  it("says a site is opening over the dimmed screen when it wasn't a card (#1745)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const sites = api([bakery]);
+      sites.open.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+      await render(sites);
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true }));
+      });
+      expect(sites.open).toHaveBeenCalledOnce();
+      expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
+      // The ways in wait, dimmed, so they don't look as if they'd work.
+      expect(container.querySelector("aside")?.className).toContain("opacity-60");
+      expect(container.querySelector("main section")?.className).toContain("opacity-60");
+      expect(openingStatus()?.textContent).toBe("");
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      expect(openingStatus()?.textContent).toBe("Opening your site…");
+      expect(openingStatus()?.className).not.toContain("sr-only");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says when the list can't be changed, and changes nothing (#448 review)", async () => {

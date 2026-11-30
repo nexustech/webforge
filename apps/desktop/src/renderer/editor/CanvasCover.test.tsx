@@ -24,7 +24,8 @@ describe("the canvas's cover (#1013)", () => {
     const { container } = render(<CanvasCover engine={engine} />);
     // Covered at once, but plain: a site that draws sooner shows no message flashing past.
     expect(container.querySelector(".editor__canvas-cover")).not.toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    // The status is there from the start, empty, so the words are read out when they come.
+    expect(screen.getByRole("status").textContent).toBe("");
     act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
     expect(screen.getByRole("status").textContent).toBe("Opening your site…");
 
