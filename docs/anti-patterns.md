@@ -117,14 +117,14 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Looks like:** disabled menu items and title-bar buttons with no reason given; a handler that returns quietly on a state it doesn't accept.
 - **Why it hurts:** "why can't I click this?" is the most common dead end for someone new, and a click that does nothing looks like a broken app.
 - **Instead:** the rule in [standards §4](../spec/03-engineering-standards.md#4-code-style--conventions), _Refusals_ (OL-11): every refusal says why, in words from the catalogue. A command gives its `disabledReason`; a drop or paste that isn't allowed says what is.
-- **Found by:** UI/UX audit §3 fix 4, §8.3; [UX/UI review](reviews/2026-11-19-ux-ui-review.md) §5.
+- **Found by:** UI/UX audit §3 fix 4, §8.3; [UX/UI review](reviews/2026-11-19-ux-ui-review.md) §5; [UX/UI review of 25 Nov](reviews/2026-11-25-ux-ui-review.md) L1, then #1677; [its verification](reviews/2026-11-29-ux-ui-review-verification.md) (#1714). Four times, so it needs a check ([UI rules](ui-rules.md#6-rules-still-held-by-review-alone)).
 
 ### 16. An internal value on screen when a lookup misses
 
 - **Looks like:** Site Check listed "LD5wURuiGOJhw1YE on Home" for an element added since the site opened, because the description fell back to the element's ID (F1). A raw string key shown when a string was missing.
 - **Why it hurts:** the person can't tell what to change, just before publishing.
 - **Instead:** fall back to the kind's name in words, never an ID or a key, and test with elements added in the same sitting, nested ones and shared sections.
-- **Found by:** UX/UI review F1, F15, §5; UI/UX audit §7.5.
+- **Found by:** UX/UI review F1, F15, §5; UI/UX audit §7.5; UX/UI review of 25 Nov M6 (Diagnostics' stored names); its verification (#1718, a language shown as its code, "in en").
 
 ### 17. A confirmation, or a red button, for a change Undo reverses
 
@@ -139,6 +139,27 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Why it hurts:** the same control looks and behaves differently a few pixels apart, and keyboard users lose their place.
 - **Instead:** the `@webforge/editor-ui` component (`Button`, the form engine, `FormDialog`); where one is missing, add it there and use it everywhere.
 - **Found by:** UI/UX audit §9.5, §10; UX/UI review F12; extensibility review ext E3, E5.
+
+### 24. Text cut where the window can't be made larger
+
+- **Looks like:** New Site cut a template's name (M7). Settings' logo picker broke a file name inside its extension (L2). Two colours to a row cut their names to "Sur…" in the Edit panel (#1007), and after the fixes for those, the Edit panel still showed "Text alignme…" at 960 × 600 (#1719).
+- **Why it hurts:** 960 × 600 is the smallest window, so the person can't make room, and a cut label is one they can't read. Each fix was made for the one label reported, at the size it was reported.
+- **Instead:** let the text wrap to a second line, or give its column the width its longest text needs. Check every label of the panel or dialog at 960 × 600 and at 125% text, not the one in the issue. No test fails a cut label yet ([UI rules](ui-rules.md#6-rules-still-held-by-review-alone)).
+- **Found by:** UX/UI review of 25 Nov M7, L2; its verification (#1719); #1007 before them.
+
+### 25. A control hidden until the pointer is on it
+
+- **Looks like:** a page's "…" button at `opacity-0` until its row was hovered (M5, #1446). The same class on a field group's actions in the Edit panel and on a shown layer's eye in Layers, found after the first was fixed (#1697).
+- **Why it hurts:** people who don't point at the row never learn the control is there, and a touch screen has no hover.
+- **Instead:** `RowActions` for a row's menu, and `QUIET_CONTROL_CLASSES` for any other quiet control: muted at rest, full strength on hover or focus ([extending.md](extending.md#a-rows-actions)). Search for `opacity-0 group-hover` before adding one.
+- **Found by:** UX/UI review of 25 Nov M5; #1697.
+
+### 26. The editor's own marks in a picture of the site
+
+- **Looks like:** a recent site's card on the start screen showed the blue section bar and the spacing grips over the page (F13). After that was fixed, a version's thumbnail in Version History showed the editor's outlines and badges (#1561).
+- **Why it hurts:** the picture is how the person recognises their site or picks a version to go back to, and it shows the tool instead.
+- **Instead:** a thumbnail, a preview or a version's picture is taken of the page alone, with the editor's outlines, bars, badges and grips off. A new place that takes one uses the way the others do, and its test looks for those marks in the picture ([UI rules](ui-rules.md#8-rules-from-the-earlier-reviews-and-states-not-yet-tested)).
+- **Found by:** UX/UI review of 19 Nov F13; #1561.
 
 ## Tests
 
