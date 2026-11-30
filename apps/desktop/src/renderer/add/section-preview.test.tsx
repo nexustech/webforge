@@ -14,6 +14,7 @@ import {
   previewContext,
   sampleNode,
   showsAnything,
+  smallestText,
 } from "./section-preview.js";
 
 afterEach(() => {
@@ -215,6 +216,37 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     const css = root?.querySelector("style")?.textContent ?? "";
     expect(css).toContain(".wf-preview { width: 960px; min-height: 360px;");
     expect(css).toContain("transform: scale(0.3333333333333333)");
+  });
+
+  it("draws the Contact buttons, which float on a site, at their own size; a shared copy as a page (#1725)", async () => {
+    const { compileCss } = setUp();
+    const shared = "shared-buttons" as SharedSectionId;
+    const previews = createSectionPreviews({
+      library: siteLibrary,
+      theme: () => theme,
+      sharedSection: (id) =>
+        id === shared ? (sampleNode(siteLibrary, "ContactButtons") ?? undefined) : undefined,
+      compileCss,
+    });
+    const cssOf = async (item: Parameters<typeof previews>[0]) =>
+      (await shown(previews(item)))?.querySelector("style")?.textContent ?? "";
+
+    const own = await cssOf({
+      type: "ContactButtons",
+      label: "Contact buttons",
+      category: "Contact",
+    });
+    expect(own).toContain(".wf-preview { width: 320px; min-height: 120px;");
+    expect(own).toContain("transform: scale(1)");
+    cleanup();
+    // A shared section is drawn as the site holds it, as a page, whatever its kind.
+    const page = await cssOf({
+      type: shared,
+      label: "Buttons",
+      category: "Shared",
+      sharedSectionId: shared,
+    });
+    expect(page).toContain(".wf-preview { width: 960px;");
   });
 });
 
@@ -420,11 +452,34 @@ describe("createItemPreviews (3.13a)", () => {
     expect(page()).toContain("--wf-box-width");
   });
 
+  it("reads the smallest text drawn, not text hidden or in a closed details (#1725 review)", () => {
+    document.body.innerHTML = `
+      <div id="box">
+        <h2 style="font-size: 24px">Questions</h2>
+        <p style="font-size: 16px">Shown</p>
+        <p style="font-size: 6px; display: none">Hidden</p>
+        <details><summary style="font-size: 14px">Opening hours</summary>
+          <p id="closed" style="font-size: 8px">Nine to five</p></details>
+      </div>`;
+    const box = document.getElementById("box") as HTMLElement;
+    // Chromium gives a closed details' content a rect, but doesn't draw it: checkVisibility()
+    // says so. The test DOM has no layout, so a stub plays Chromium's part.
+    const closed = document.getElementById("closed") as HTMLElement;
+    closed.checkVisibility = () => false;
+    expect(smallestText(box)).toBe(14);
+    closed.checkVisibility = () => true;
+    expect(smallestText(box)).toBe(8);
+    document.body.innerHTML = "<div id='empty'><span> </span></div>";
+    expect(smallestText(document.getElementById("empty") as HTMLElement)).toBeUndefined();
+  });
+
   it("fits elements at their own size and the rest as a page (#1712)", () => {
     expect(itemFit(siteLibrary, "Button")).toBe("own");
     expect(itemFit(siteLibrary, "Divider")).toBe("own");
     expect(itemFit(siteLibrary, "Hero")).toBe("page");
-    expect(itemFit(siteLibrary, "ContactButtons")).toBe("page");
+    // A section that floats at its own size on a site (#1725).
+    expect(itemFit(siteLibrary, "ContactButtons")).toBe("own");
+    expect(itemFit(siteLibrary, "Footer")).toBe("page");
     // A type the library doesn't have is drawn as an element would be.
     expect(itemFit(siteLibrary, "Unknown")).toBe("own");
   });
