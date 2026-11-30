@@ -38,6 +38,8 @@ const steps = () => page.locator(".undo-history__step");
 /** The Heading's own colour field, apart from the Appearance group's colours (2.22). */
 const headingColour = () => panel().locator('[data-field="color"]');
 /** A device view in the canvas toolbar (1.15). */
+/** Each field label's cell (#1719), which `cutText` measures. */
+const LABELS = "[data-field-label]";
 const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
 
@@ -70,24 +72,23 @@ test.describe("Edit panel", () => {
       expect(await width(), "the right column at its 200 px minimum").toBeLessThanOrEqual(201);
 
       const left = page.getByRole("region", { name: "Left panels" });
-      const labels = () => panel().locator("[data-field] label");
       /**
        * Every label of the selected element's Content and Style tabs, whole. A tab can have none
-       * (a Text's words are edited on the canvas), but the element has some between them.
+       * (a Text's words are edited on the canvas), but the element has some measured between them.
        */
       const expectWhole = async (element: string) => {
-        let seen = 0;
+        let checked = 0;
         for (const tab of ["Content", "Style"]) {
           await panel().getByRole("tab", { name: tab, exact: true }).click();
           await expect(panel().getByRole("tabpanel", { name: tab, exact: true })).toBeVisible();
-          seen += await labels().count();
           await expect
-            .poll(() => cutText(panel(), "[data-field] label"), {
+            .poll(async () => (await cutText(panel(), LABELS)).cut, {
               message: `${element}'s ${tab} tab at ${size.name}`,
             })
             .toEqual([]);
+          checked += (await cutText(panel(), LABELS)).checked;
         }
-        expect(seen, `${element}'s tabs have labels to check`).toBeGreaterThan(0);
+        expect(checked, `${element}'s tabs have labels measured`).toBeGreaterThan(0);
       };
       const select = async (element: string) => {
         await left
@@ -110,10 +111,12 @@ test.describe("Edit panel", () => {
       await panel().getByRole("button", { name: "Space between elements on each device" }).click();
       await expect(panel().locator("[data-device]").first()).toBeVisible();
       await expect
-        .poll(() => cutText(panel(), "[data-field] label"), {
+        .poll(async () => (await cutText(panel(), LABELS)).cut, {
           message: `the Section on Tablet, its rows per device open, at ${size.name}`,
         })
         .toEqual([]);
+      // Its label and the three devices' at least.
+      expect((await cutText(panel(), LABELS)).checked).toBeGreaterThanOrEqual(4);
       await deviceView("Desktop").click();
 
       // A Button and an Image, added: the starter page has neither.
@@ -126,6 +129,36 @@ test.describe("Edit panel", () => {
       }
     });
   }
+
+  test("fails a label cut short or split inside a word, so the check above can catch one (#1719)", async () => {
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await page
+      .getByRole("region", { name: "Left panels" })
+      .getByRole("tree", { name: "Layers" })
+      .getByRole("treeitem", { name: /^Section/ })
+      .first()
+      .click();
+    await panel().getByRole("tab", { name: "Style", exact: true }).click();
+    const breaking = async (css: string) => {
+      const sheet = await page.addStyleTag({ content: css });
+      const found = await cutText(panel(), LABELS);
+      await sheet.evaluate((element) => element.parentNode?.removeChild(element));
+      return found;
+    };
+    // Cut with an ellipsis, as `truncate` cut them before #1719.
+    const truncated = await breaking(
+      "[data-field-label] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40px; }",
+    );
+    expect(truncated.checked).toBeGreaterThan(0);
+    expect(truncated.cut).toContain("Space between elements (wider than its box)");
+    // A word broken anywhere, as `break-words` broke "element / s" beside the dot and arrow.
+    const split = await breaking(
+      "[data-field-label] { overflow-wrap: anywhere; flex-basis: auto; max-width: 40px; }",
+    );
+    expect(split.cut.some((text) => text.startsWith("Space between elements (split:"))).toBe(true);
+    // Whole again with neither.
+    expect((await cutText(panel(), LABELS)).cut).toEqual([]);
+  });
 
   test("asks for a selection, then shows the selected element's fields", async () => {
     await expect(panel().getByText("Select an element to edit it")).toBeVisible();

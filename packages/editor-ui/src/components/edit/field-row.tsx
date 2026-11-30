@@ -18,10 +18,13 @@ import type {
 import { drawField, useFieldRenderers } from "./field-context.js";
 
 /**
- * A dot in a label's line of text (#1719): after its last word, on the line's middle, so it never
- * takes the label's room, and on a line of its own when the last word leaves none.
+ * A dot in a label's line of text (#1719): after its last word, on the line's middle, glued to it
+ * by a no-break space ({@link GLUE}) so it never sits on a line alone.
  */
 const DOT_IN_LINE = "inline-flex p-1 align-middle";
+
+/** A no-break space: keeps a label's dot on its last word's line (#1719). */
+const GLUE = " ";
 
 /**
  * A field's per-device dot (UX-19): grey while the device shown uses Desktop's value, the accent
@@ -195,59 +198,61 @@ export function FieldRow({
     >
       {/* The menu is the label's: a right-click in a text field keeps its own (spelling, F-ED-19).
           The label wraps between its words, never cut (#1719): "Text alignment" beside its device
-          dot at 960 × 600. Its dots and its per-device arrow follow its last word, in its line of
-          text, so they never narrow it; a word breaks only if it's wider than the column on its
-          own. */}
+          dot at 960 × 600. Its dots follow its last word, glued to it. The per-device arrows keep
+          their column at the label column's right edge (the product owner, 30 Nov): the label
+          wraps in the room to their left, and where even its longest word doesn't fit beside the
+          arrow (the 200 px column), the arrow goes under it at the same edge, rather than a word
+          breaking. A word breaks only if it's wider than the whole column. */}
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div className="min-w-0 break-words text-xs">
-            <label id={labelId} htmlFor={id} className="text-muted-foreground">
-              {withMatch(field.label, query)}
-            </label>
-            {marked(field) ? (
-              <>
-                {" "}
-                <span className="inline-flex align-middle">
-                  <ChangedDot />
-                </span>
-              </>
-            ) : null}
-            {field.responsive === true || field.overridden === true ? (
-              <>
-                {" "}
-                <DeviceDot
-                  label={field.label}
-                  device={device ?? ""}
-                  overridden={field.overridden === true}
-                  onClear={
-                    onReset === undefined || field.disabled === true
-                      ? undefined
-                      : () => onReset(field.name)
-                  }
-                />
-              </>
-            ) : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+            {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
+            <span data-field-label className="min-w-0 grow basis-[min-content] break-words text-xs">
+              <label id={labelId} htmlFor={id} className="text-muted-foreground">
+                {withMatch(field.label, query)}
+              </label>
+              {marked(field) ? (
+                <>
+                  {GLUE}
+                  <span className="inline-flex align-middle">
+                    <ChangedDot />
+                  </span>
+                </>
+              ) : null}
+              {field.responsive === true || field.overridden === true ? (
+                <>
+                  {GLUE}
+                  <DeviceDot
+                    label={field.label}
+                    device={device ?? ""}
+                    overridden={field.overridden === true}
+                    onClear={
+                      onReset === undefined || field.disabled === true
+                        ? undefined
+                        : () => onReset(field.name)
+                    }
+                  />
+                </>
+              ) : null}
+            </span>
             {devices === undefined ? null : (
-              <>
-                {" "}
-                <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
-                  <button
-                    type="button"
-                    aria-expanded={perDevice}
-                    aria-controls={perDevice ? devicesId : undefined}
-                    aria-label={t("editPanel.devices.show", { field: field.label })}
-                    // A 24 px target round its small chevron (LF-18), over the lines above and
-                    // below it, so it doesn't make its line taller.
-                    className="-my-1.5 inline-flex size-7 items-center justify-center rounded-sm align-middle text-muted-foreground hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
-                    onClick={() => setPerDevice(!perDevice)}
-                  >
-                    <ChevronRightIcon
-                      aria-hidden
-                      className={cn("size-3 transition-transform", perDevice && "rotate-90")}
-                    />
-                  </button>
-                </WithTooltip>
-              </>
+              <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
+                <button
+                  type="button"
+                  aria-expanded={perDevice}
+                  aria-controls={perDevice ? devicesId : undefined}
+                  aria-label={t("editPanel.devices.show", { field: field.label })}
+                  // A 24 px target round its small chevron (LF-18): over the row's padding and into
+                  // the gap before the field, so the label keeps its room.
+                  className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
+                  onClick={() => setPerDevice(!perDevice)}
+                >
+                  <ChevronRightIcon
+                    aria-hidden
+                    className={cn("size-3 transition-transform", perDevice && "rotate-90")}
+                  />
+                </button>
+              </WithTooltip>
             )}
           </div>
         </ContextMenuTrigger>
@@ -364,7 +369,7 @@ function DeviceRow({
       data-device={device.id}
     >
       {/* As a field's label: wrapped between its words, its dot after its last (#1719). */}
-      <span className="min-w-0 break-words text-xs">
+      <span data-field-label className="min-w-0 break-words text-xs">
         <label
           id={labelId}
           htmlFor={id}
@@ -375,7 +380,7 @@ function DeviceRow({
         </label>
         {device.inEffect ? (
           <>
-            {" "}
+            {GLUE}
             <WithTooltip tooltip={t("editPanel.devices.inEffect")}>
               <span role="img" aria-label={t("editPanel.devices.inEffect")} className={DOT_IN_LINE}>
                 <span aria-hidden className="block size-2 rounded-full bg-ring" />
