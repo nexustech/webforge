@@ -125,6 +125,11 @@ export {
   useUnsavedChanges,
 } from "./components/ui/dialog.js";
 export {
+  DisabledReason,
+  LabelWithReason,
+  tipWithReason,
+} from "./components/ui/disabled-reason.js";
+export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,

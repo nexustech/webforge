@@ -63,7 +63,17 @@ const SURFACES = [
 const TEXT_PAIRS: Readonly<Record<string, readonly string[]>> = {
   foreground: [...SURFACES, "hover@panel", "hover@popover", "tab-active-top"],
   // On `input` too as the placeholder in a field (theme.css's `::placeholder`, #1015).
-  "muted-foreground": ["background", "panel", "panel-group", "tabs", "titlebar", "card", "input"],
+  // A disabled item's reason in a menu, the command box and a tooltip, all on `popover` (UR-11).
+  "muted-foreground": [
+    "background",
+    "panel",
+    "panel-group",
+    "tabs",
+    "titlebar",
+    "card",
+    "input",
+    "popover",
+  ],
   "tab-inactive": ["tabs"],
   "card-foreground": ["card"],
   "popover-foreground": ["popover"],

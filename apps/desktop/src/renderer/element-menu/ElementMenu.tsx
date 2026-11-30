@@ -4,6 +4,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  LabelWithReason,
   type MenuPoint,
   MenuPointTrigger,
   useMenuClearance,
@@ -11,7 +12,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useLayoutEffect, useState } from "react";
-import { CommandLabel, LabelWithReason, reasonRow, reasonRowProps } from "../shell/CommandLabel.js";
+import { CommandLabel, reasonRow, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type Command, formatShortcut } from "../shell/commands.js";

@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   fieldControlClass,
+  LabelWithReason,
   ToggleGroup,
   ToggleGroupItem,
   useMenuDialog,
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { type CanvasPreferences, DEVICE_SIZE, MAX_DEVICES } from "../../shared/ipc/prefs.js";
-import { LabelWithReason, reasonRow } from "./CommandLabel.js";
+import { reasonRow } from "./CommandLabel.js";
 import {
   DESKTOP_SIZES,
   DEVICE_WIDTHS,
