@@ -1,0 +1,37 @@
+[
+  {
+    "ProcessId": 15436,
+    "ParentProcessId": 45756,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -Command pnpm template-thumbnails",
+    "Started": "2026-11-30T14:06:21.0295100Z"
+  },
+  {
+    "ProcessId": 28196,
+    "ParentProcessId": 15436,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" template-thumbnails",
+    "Started": "2026-11-30T14:06:22.1222990Z"
+  },
+  {
+    "ProcessId": 22688,
+    "ParentProcessId": 28196,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c node tools/src/visual-docker.ts --update -- --project=template-thumbnails",
+    "Started": "2026-11-30T14:06:22.3441140Z"
+  },
+  {
+    "ProcessId": 26460,
+    "ParentProcessId": 22688,
+    "Name": "node.exe",
+    "CommandLine": "node  tools/src/visual-docker.ts --update -- --project=template-thumbnails",
+    "Started": "2026-11-30T14:06:22.4035870Z"
+  },
+  {
+    "ProcessId": 18028,
+    "ParentProcessId": 26460,
+    "Name": "docker.exe",
+    "CommandLine": "docker run --rm --init --ipc=host -v D:\\dev\\webforge\\.claude\\worktrees\\stream-c:/src -v C:\\Users\\sam\\AppData\\Local\\Temp\\webforge-visual-A2CBB9\\files.list:/files.list:ro -v webforge-visual-cache:/cache mcr.microsoft.com/playwright:v1.64.1-noble bash -c \"set -euo pipefail\nexport CI=1 VISUAL_SCREENSHOTS=1 STORYBOOK_DISABLE_TELEMETRY=1 ELECTRON_SKIP_BINARY_DOWNLOAD=1\nexport COREPACK_HOME=/cache/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0\nwant=$(tr -d \\\"[:space:]v\\\" < /src/.nvmrc)\nif [ \\\"$(node -p \\\"process.versions.node.split('.')[0]\\\")\\\" != \\\"$want\\\" ]; then\n  node_dir=/cache/node-$want\n  if [ ! -x \\\"$node_dir/bin/node\\\" ]; then\n    echo \\\"Downloading Node $want\\\"\n    base=\\\"https://nodejs.org/dist/latest-v$want.x\\\"\n    sums=$(curl -fsSL \\\"$base/SHASUMS256.txt\\\")\n    line=$(grep -E \\\"  node-v[0-9.]+-linux-x64\\.tar\\.gz$\\\" <<< \\\"$sums\\\" | head -1)\n    sum=$(awk '{print $1}' <<< \\\"$line\\\") file=$(awk '{print $2}' <<< \\\"$line\\\")\n    curl -fsSL -o /tmp/node.tar.gz \\\"$base/$file\\\"\n    sha256sum -c <<< \\\"$sum  /tmp/node.tar.gz\\\"\n    mkdir -p \\\"$node_dir\\\"\n    tar -xz -C \\\"$node_dir\\\" --strip-components=1 -f /tmp/node.tar.gz\n  fi\n  export PATH=\\\"$node_dir/bin:$PATH\\\"\nfi\ncorepack enable pnpm\nrm -rf /work && mkdir /work\ntar -C /src --null --ignore-failed-read -T /files.list -cf - | tar -C /work -xf -\ncd /work\ngit init -q\npnpm install --frozen-lockfile --store-dir /cache/pnpm-store\npnpm --filter @webforge/editor-ui --filter @webforge/site-components build-storybook\nstatus=0\npnpm --filter @webforge/e2e e2e:visual --update-snapshots=changed '--project=template-thumbnails' || status=$?\ncp -r /work/e2e/visual/__screenshots__/. /src/e2e/visual/__screenshots__/\n(cd /work/packages/templates/templates && find . -name thumbnail.png -exec cp --parents {} /src/packages/templates/templates/ \\;)\nif [ \\\"$status\\\" -ne 0 ]; then\n  rm -rf /src/e2e/test-results /src/e2e/playwright-report\n  cp -r /work/e2e/test-results /work/e2e/playwright-report /src/e2e/ 2>/dev/null || true\nfi\nexit \\\"$status\\\"\"",
+    "Started": "2026-11-30T14:06:28.3771440Z"
+  }
+]

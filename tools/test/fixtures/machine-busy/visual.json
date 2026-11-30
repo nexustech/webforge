@@ -1,0 +1,65 @@
+[
+  {
+    "ProcessId": 17296,
+    "ParentProcessId": 45756,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -Command pnpm visual",
+    "Started": "2026-11-30T11:56:37.6905020Z"
+  },
+  {
+    "ProcessId": 49688,
+    "ParentProcessId": 17296,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" visual",
+    "Started": "2026-11-30T11:56:38.3842220Z"
+  },
+  {
+    "ProcessId": 28108,
+    "ParentProcessId": 49688,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c pnpm --filter @webforge/editor-ui --filter @webforge/site-components build-storybook && pnpm --filter @webforge/e2e e2e:visual",
+    "Started": "2026-11-30T11:56:38.4653330Z"
+  },
+  {
+    "ProcessId": 33580,
+    "ParentProcessId": 28108,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\\\node_modules\\pnpm\\pnpm.exe\"    --filter @webforge/editor-ui --filter @webforge/site-components build-storybook",
+    "Started": "2026-11-30T11:56:38.5510300Z"
+  },
+  {
+    "ProcessId": 25656,
+    "ParentProcessId": 33580,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c storybook build -o storybook-static --quiet",
+    "Started": "2026-11-30T11:56:38.6552720Z"
+  },
+  {
+    "ProcessId": 47276,
+    "ParentProcessId": 25656,
+    "Name": "node.exe",
+    "CommandLine": "node   \"D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\packages\\editor-ui\\node_modules\\.bin\\\\..\\storybook\\dist\\bin\\dispatcher.js\" build -o storybook-static --quiet",
+    "Started": "2026-11-30T11:56:38.7485430Z"
+  },
+  {
+    "ProcessId": 53792,
+    "ParentProcessId": 47276,
+    "Name": "esbuild.exe",
+    "CommandLine": "D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\@esbuild+win32-x64@0.28.2\\node_modules\\@esbuild\\win32-x64\\esbuild.exe --service=0.28.2 --ping",
+    "Started": "2026-11-30T11:56:46.1696370Z"
+  },
+  {
+    "ProcessId": 3992,
+    "ParentProcessId": 47276,
+    "Name": "esbuild.exe",
+    "CommandLine": "D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\@esbuild+win32-x64@0.28.2\\node_modules\\@esbuild\\win32-x64\\esbuild.exe --service=0.28.2 --ping",
+    "Started": "2026-11-30T11:56:55.4657870Z"
+  },
+  {
+    "ProcessId": 48588,
+    "ParentProcessId": 47276,
+    "Name": "esbuild.exe",
+    "CommandLine": "D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\@esbuild+win32-x64@0.28.2\\node_modules\\@esbuild\\win32-x64\\esbuild.exe --service=0.28.2 --ping",
+    "Started": "2026-11-30T11:56:57.8631690Z"
+  }
+]
