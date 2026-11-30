@@ -71,9 +71,15 @@ const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
 /** pnpm options that take the next argument as their value. */
 const PNPM_VALUE_OPTIONS = new Set(["--filter", "-F", "--dir", "-C", "--workspace-dir"]);
 
-/** The command line as words: slashes made forward, quotes dropped (a shell's `-c '…'` too). */
+/**
+ * The command line as words, slashes made forward. A quoted string is one word, so a shell's
+ * `-c "…"` script is never read as the commands it names: a loop that waits for the machine
+ * before a `pnpm check:quick` isn't one. The processes the script starts are found on their own.
+ */
 function words(command: string): string[] {
-  return command.replaceAll("\\", "/").replaceAll(/["']/g, " ").split(/\s+/).filter(Boolean);
+  return [...command.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g)].map((match) =>
+    (match[1] ?? match[2] ?? match[3] ?? "").replaceAll("\\", "/"),
+  );
 }
 
 /** The word's file name, without a Windows launcher's extension. */

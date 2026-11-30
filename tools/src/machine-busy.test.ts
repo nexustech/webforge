@@ -116,6 +116,41 @@ describe("heavyRuns, on processes whose parent's pid was reused", () => {
   });
 });
 
+describe("heavyRuns, on a shell script that names a heavy run", () => {
+  // Found on the shared machine: a script that waited for a free machine before its own
+  // `pnpm check:quick` was taken for that run, so it waited out its 90 minutes for itself.
+  const script = `"C:\\Program Files\\Git\\bin\\bash.exe" -c "cd ${STREAM_C} && for i in $(seq 1 90); do node tools/dist/machine-busy.ts >/dev/null && break; sleep 60; done; pnpm check:quick 2>&1 | tail -8"`;
+  const at = new Date(Date.UTC(2026, 10, 30, 9, 40));
+  const shell: Process = { pid: 1, ppid: 0, command: script, started: at };
+
+  it("isn't a run while it waits", () => {
+    const waiting = [
+      shell,
+      { pid: 2, ppid: 1, command: "node tools/dist/machine-busy.ts", started: at },
+    ];
+    expect(found(waiting)).toEqual([]);
+  });
+
+  it("finds the run once it starts it", () => {
+    const running = [
+      shell,
+      {
+        pid: 3,
+        ppid: 1,
+        command: "node C:\\nodejs\\node_modules\\pnpm\\bin\\pnpm.cjs check:quick",
+        started: at,
+      },
+      {
+        pid: 4,
+        ppid: 3,
+        command: `node ${STREAM_C.replaceAll("/", "\\")}\\node_modules\\typescript\\bin\\tsc -b`,
+        started: at,
+      },
+    ];
+    expect(found(running)).toEqual([{ run: "check:quick", worktree: STREAM_C }]);
+  });
+});
+
 describe("heavyRuns, with working directories (Linux and macOS)", () => {
   it("takes a run's worktree from its working directory first", () => {
     const processes = parsePs("  700     1 01:02 pnpm check:quick\n", new Date());
@@ -158,7 +193,11 @@ describe("classify", () => {
     ["node D:/w/node_modules/vitest/vitest.mjs run --coverage", "test"],
     ["vitest run --config vitest.compiled.config.ts --maxWorkers=50%", "test:compiled"],
     ["docker run --rm -v D:\\w\\stream-a:/src -v cache:/cache image bash", "visual:docker"],
-    ["bash -c 'pnpm check:quick 2>&1 | tail -5'", "check:quick"],
+    [
+      '"C:\\Program Files\\nodejs\\node.exe" "C:\\Program Files\\nodejs\\node_modules\\pnpm\\bin\\pnpm.cjs" check:quick',
+      "check:quick",
+    ],
+    ["/bin/sh /c/nodejs/pnpm check:quick", "check:quick"],
   ])("finds %s as %s", (command, run) => {
     expect(classify(command)).toBe(run);
   });
@@ -174,6 +213,9 @@ describe("classify", () => {
     "docker ps -q",
     "playwright install chromium",
     "node D:/w/node_modules/some-cli/cli.js test",
+    // A script or a message that names a run isn't one; what a script starts is found on its own.
+    "bash -c 'pnpm check:quick 2>&1 | tail -5'",
+    'git commit -m "docs: run pnpm e2e first"',
     "",
   ])("doesn't take %j for a heavy run", (command) => {
     expect(classify(command)).toBeUndefined();
