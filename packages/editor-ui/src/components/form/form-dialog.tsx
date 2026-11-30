@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { sameJson } from "@webforge/model";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
@@ -50,6 +51,12 @@ export type FormDialogProps<V extends FormValues, Out> = {
    */
   readonly onSave: (output: Out, changed: { readonly groups: readonly string[] }) => void;
   readonly onCancel: () => void;
+  /**
+   * Why the last Save was refused by what it went to (#1737), such as the publish destinations a
+   * read-only site can't change: said beside the buttons, as "Fix what's marked" is, until a value
+   * changes. A new object each refusal, so the same words said twice show again.
+   */
+  readonly refused?: { readonly message: string } | undefined;
 };
 
 /**
@@ -204,6 +211,7 @@ function FormDialogBody<V extends FormValues, Out>({
   groupHelp,
   keepHeight = false,
   onSave,
+  refused,
   exit,
 }: Omit<FormDialogProps<V, Out>, "open" | "size" | "help" | "onCancel"> & {
   readonly exit: FormExit;
@@ -230,6 +238,18 @@ function FormDialogBody<V extends FormValues, Out>({
   const [keptRef, keptStyle] = useKeptHeight(keepHeight);
   // Whether Save was tried: a check the form's own content ran (Test Connection) isn't a save.
   const [saveTried, setSaveTried] = useState(false);
+  // A refusal is said until a value changes: the values it was refused for.
+  const [refusedFor, setRefusedFor] = useState<{
+    readonly refusal: NonNullable<typeof refused>;
+    readonly values: V;
+  }>();
+  if (refused !== undefined && refusedFor?.refusal !== refused) {
+    setRefusedFor({ refusal: refused, values: form.values });
+  }
+  const refusal =
+    refusedFor !== undefined && sameJson(refusedFor.values, form.values)
+      ? refusedFor.refusal.message
+      : undefined;
   return (
     <form
       ref={formRef}
@@ -276,7 +296,12 @@ function FormDialogBody<V extends FormValues, Out>({
           <p role="alert" className="m-0 min-w-0 flex-1 self-center text-xs text-destructive-text">
             {t("ui.form.fixErrors")}
           </p>
-        ) : null}
+        ) : refusal === undefined ? null : (
+          // Refused by what it was saved to: said where the person is looking (#1737).
+          <p role="alert" className="m-0 min-w-0 flex-1 self-center text-xs text-destructive-text">
+            {refusal}
+          </p>
+        )}
         {exit.kind === "back" ? (
           // Back, not a way out: the dialog stays open (#1444's order puts it before the primary).
           <Button type="button" variant="secondary" onClick={() => ask(exit.run)}>

@@ -56,7 +56,7 @@ export const aiApps = {
   "aiApps.add.failed.name-taken": "Another AI app has that name. Give this one another.",
   "aiApps.add.failed.off": "Turn on Let AI apps connect first.",
   "aiApps.add.failed.failed":
-    "{appName} couldn't keep the app's key safe on this computer, so the app wasn't added.",
+    "{appName} couldn't keep the app's key safe on this computer, so the app wasn't added. Restart {appName}, then add the app again.",
   "aiApps.key.title": "{name} is added",
   "aiApps.key.once":
     "Copy its key into {name} now. You won't see it again, and it stops working if {name} doesn't use it within 5 minutes.",

@@ -278,7 +278,7 @@ describe("settings form", () => {
       ok: false,
       errors: {
         // Empty or too long: the editor's general words.
-        "general.name": "Fill this in.",
+        "general.name": "Fill in this field.",
         "general.language": "Use a language code such as en or en-GB.",
         "address.url":
           "Use the site's address starting with https://, such as https://www.example.com, without a page or folder.",

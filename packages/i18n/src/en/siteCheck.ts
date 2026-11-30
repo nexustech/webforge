@@ -324,20 +324,25 @@ export const siteCheck = {
   "siteCheck.bundle.confirm": "Download and Bundle",
   "siteCheck.bundle.cancel": "Cancel",
   "siteCheck.bundle.failed.not-https":
-    "Only a file from an https:// address can be kept with your site.",
+    "Only a file from an https:// address can be kept with your site. Use the file's https:// address, if it has one.",
   "siteCheck.bundle.failed.local":
-    "That address is on this computer or its network, not another website, so it can't be kept with your site.",
+    "That address is on this computer or its network, not another website, so it can't be kept with your site. Add the file to Media instead.",
   "siteCheck.bundle.failed.offline":
     "The file couldn't be downloaded. Check your internet connection and try again.",
-  "siteCheck.bundle.failed.not-found": "There's no file at that address any more.",
-  "siteCheck.bundle.failed.too-large": "The file is over 10 MB, too large to keep with your site.",
+  "siteCheck.bundle.failed.not-found":
+    "There's no file at that address any more. Check the address, or remove what uses it.",
+  "siteCheck.bundle.failed.too-large":
+    "The file is over 10 MB, too large to keep with your site. Use a smaller copy of it.",
   "siteCheck.bundle.failed.not-a-file":
-    "That address isn't a script, stylesheet, font, image, sound or video, so it can't be kept with your site.",
-  "siteCheck.bundle.failed.no-site": "The file couldn't be kept: no site is open.",
+    "That address isn't a script, stylesheet, font, image, sound or video, so it can't be kept with your site. Check the address.",
+  "siteCheck.bundle.failed.no-site":
+    "The file couldn't be kept: no site is open. Open the site, then try again.",
   "siteCheck.bundle.failed.stale-session":
-    "The file couldn't be kept: another site was opened meanwhile.",
-  "siteCheck.bundle.failed.read-only": "The file couldn't be kept: the site file can't be changed.",
-  "siteCheck.bundle.failed.unknown": "The file couldn't be kept with your site.",
+    "The file couldn't be kept: another site was opened meanwhile. Open this site again, then try again.",
+  "siteCheck.bundle.failed.read-only":
+    "The file couldn't be kept: the site file can't be changed. Save a copy of the site, open that, then try again.",
+  "siteCheck.bundle.failed.unknown":
+    "The file couldn't be kept with your site. Check your internet connection, then try again.",
   "siteCheck.history.titled": "Gave {item} a title",
   // *This is correct* on a text marked as an example (#1228): "Kept Testimonial's example as correct".
   "siteCheck.history.confirmedExample": "Kept {item}'s example as correct",

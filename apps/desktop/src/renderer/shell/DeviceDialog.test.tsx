@@ -18,7 +18,7 @@ describe("DeviceDialog (F-ED-25, 2.21)", () => {
     const { onAdd, add, user } = setUp();
     expect(add()).toHaveProperty("disabled", true);
     // Nothing is wrong yet with fields not typed in.
-    expect(screen.queryByText("Fill this in.")).toBeNull();
+    expect(screen.queryByText("Fill in this field.")).toBeNull();
 
     await user.type(screen.getByRole("textbox", { name: "Name" }), " Kiosk ");
     await user.type(screen.getByRole("spinbutton", { name: "Width in pixels" }), "1080");

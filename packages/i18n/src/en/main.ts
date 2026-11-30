@@ -141,12 +141,15 @@ export const main = {
   "site.media.pastedImage": "Pasted image",
   "site.newDialogTitle": "New Site",
   "site.openDialogTitle": "Open Site",
-  "site.openFailed.damaged": "This site file is damaged and can't be opened.",
-  "site.openFailed.missing": "The site file is no longer there. It may have been moved or deleted.",
+  "site.openFailed.damaged":
+    "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
+  "site.openFailed.missing":
+    "The site file is no longer there. It may have been moved or deleted: find it, then open it with Open a Site….",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
   "site.openFailed.notASite": "This file isn't a {appName} site. Choose a file ending in .wforge.",
-  "site.openFailed.unknown": "{appName} couldn't open the site.",
+  "site.openFailed.unknown":
+    "{appName} couldn't open the site. Try again, or restart {appName} first.",
   "site.settings.businessKind.AccountingService": "Accountant",
   "site.settings.businessKind.AutoRepair": "Vehicle repair",
   "site.settings.businessKind.Bakery": "Bakery",

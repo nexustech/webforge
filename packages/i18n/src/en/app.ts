@@ -7,7 +7,8 @@ export const app = {
   // The start-up screen (index.html, filled in at build time), and what replaces it if starting
   // fails.
   "app.starting": "Starting {appName}…",
-  "app.startFailed.message": "Something went wrong starting {appName}. Your work is saved.",
+  "app.startFailed.message":
+    "Something went wrong starting {appName}. Your work is saved: restart {appName}, and if it happens again, report it from Help › Report a Problem.",
   "app.startFailed.reload": "Try Again",
   // The native menu bar (macOS), and development's own menu.
   "app.menu.view": "View",

@@ -81,13 +81,15 @@ export const site = {
   "site.media.history.focal": "Changed focal point of {name}",
   "site.media.history.alt": "Edited alt text of {name}",
   "site.media.rejected.notText":
-    "{name} isn't plain text, so it wasn't added. It may be another kind of file renamed.",
+    "{name} isn't plain text, so it wasn't added. It may be another kind of file renamed: open it in the program that made it and save it as plain text.",
   "site.media.rejected.unsupported":
-    "{name} isn't an image or document Media takes, so it wasn't added.",
+    "{name} isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":
-    "{name} is too large. Media takes files up to 50 MB and images up to 50 megapixels.",
-  "site.media.failed.readOnly": "This site is read-only, so nothing can be added to it.",
-  "site.media.failed.unknown": "{appName} couldn't add the files.",
+    "{name} is too large. Media takes files up to 50 MB and images up to 50 megapixels: make it smaller, then add it again.",
+  "site.media.failed.readOnly":
+    "This site is read-only, so nothing can be added to it. Save a copy of it with File › Save a Copy as ZIP…, then open that.",
+  "site.media.failed.unknown":
+    "{appName} couldn't add the files. Try again, or add them one at a time.",
   // The icon field and its picker (F-ED-22).
   "site.icon.choose": "Choose an Icon…",
   "site.icon.change": "Change Icon ({name})…",
@@ -123,8 +125,8 @@ export const site = {
     "That {item} can't go here. Select a place that takes it, then paste.",
   "site.clipboard.sharedRegion":
     "The {item} is on every page, so it can't be copied or cut. Its elements can.",
-  "site.clipboard.copyFailed": "{appName} couldn't copy that.",
-  "site.clipboard.pasteFailed": "{appName} couldn't paste that.",
+  "site.clipboard.copyFailed": "{appName} couldn't copy that. Try again.",
+  "site.clipboard.pasteFailed": "{appName} couldn't paste that. Copy it again, then paste.",
   "site.clipboard.imagesMissing.one":
     "1 image couldn't be pasted with it. Copy it again from its site.",
   "site.clipboard.imagesMissing.other":
@@ -492,11 +494,14 @@ export const site = {
   "site.start.help.shortcuts": "Every keyboard shortcut, by what it does.",
   "site.start.help.example": "Open a finished example site to look around and change.",
   "site.openFailed.notASite": "This file isn't a {appName} site. Choose a file ending in .wforge.",
-  "site.openFailed.damaged": "This site file is damaged and can't be opened.",
+  "site.openFailed.damaged":
+    "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
-  "site.openFailed.missing": "The site file is no longer there. It may have been moved or deleted.",
-  "site.openFailed.unknown": "{appName} couldn't open the site.",
+  "site.openFailed.missing":
+    "The site file is no longer there. It may have been moved or deleted: find it, then open it with Open a Site….",
+  "site.openFailed.unknown":
+    "{appName} couldn't open the site. Try again, or restart {appName} first.",
   // A copy of the whole site as a ZIP, for a backup or another computer (4.7, F-SITE-5): not the
   // website, which Export makes.
   "site.zip.fileType": "ZIP file",
@@ -523,7 +528,8 @@ export const site = {
     "It has everything in your site, its versions too. Open it with File › Open Site from ZIP.",
   // File › Close Site failed: the site stays open (#1016).
   "site.closeFailed": "The site couldn't be closed. Try again.",
-  "site.zip.saveFailed": "{appName} couldn't save a copy of your site.",
+  "site.zip.saveFailed":
+    "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
   "site.zip.ownFile": "A copy can't replace your site's own file. Choose another name for it.",
   // More than a ZIP file holds, saving the site as one or opening one.
   "site.zip.tooLarge": "This site is too large for a ZIP file.",
