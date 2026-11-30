@@ -60,7 +60,15 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove, opening }:
       ) : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 p-0">
           {shown.map((site) => (
-            <li key={site.id} className="relative" aria-busy={site.id === opening || undefined}>
+            <li
+              key={site.id}
+              // While one opens, the others wait, dimmed (#1745).
+              className={cn(
+                "relative",
+                opening !== undefined && site.id !== opening && "opacity-60",
+              )}
+              aria-busy={site.id === opening || undefined}
+            >
               <button
                 type="button"
                 className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
@@ -93,7 +101,7 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove, opening }:
                 </span>
               </button>
               {slow && site.id === opening ? (
-                <Loading className="absolute inset-0 justify-center rounded-md bg-panel/85">
+                <Loading className="absolute inset-x-0 top-0 aspect-video justify-center rounded-t-md bg-panel/85">
                   {t("site.start.opening")}
                 </Loading>
               ) : null}
