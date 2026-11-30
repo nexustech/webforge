@@ -487,7 +487,7 @@ describe("createItemPreviews (3.13a)", () => {
   });
 });
 
-describe("Style This… with the site's contact details (#1772)", () => {
+describe("Style This… with the site's contact details (#1772, #1785)", () => {
   const { settings } = starterSite();
   /** Site Settings with `phone` and `email` as the site's contact details. */
   const withContact = (phone: string, email: string) => ({
@@ -500,7 +500,9 @@ describe("Style This… with the site's contact details (#1772)", () => {
   };
   /** Settings that stay the same object, as the document's do until they change. */
   const fixed = (shown: ReturnType<typeof withContact>) => () => shown;
-  const SAMPLE_LINE = "Sample details: add yours in Site Settings › Contact & hours";
+  /** The line under the previews naming `details` as samples. */
+  const sampleLine = (details: string) =>
+    `Sample ${details}: add yours in Site Settings › Contact & hours`;
 
   /** Style This's previews, drawn from `current()`'s settings, with a way to say they changed. */
   function styleThis(current: () => ReturnType<typeof withContact>) {
@@ -528,8 +530,12 @@ describe("Style This… with the site's contact details (#1772)", () => {
   }
 
   /** What the preview of `node` shows: its page, and the words under it. */
-  async function shownPreview(previews: ReturnType<typeof createItemPreviews>, node: NodeDoc) {
-    const { container } = render(previews(node, "desktop"));
+  async function shownPreview(
+    previews: ReturnType<typeof createItemPreviews>,
+    node: NodeDoc,
+    note = true,
+  ) {
+    const { container } = render(previews(node, "desktop", undefined, note));
     await wait(0);
     return {
       page: () => container.querySelector("iframe")?.getAttribute("srcdoc") ?? "",
@@ -552,7 +558,15 @@ describe("Style This… with the site's contact details (#1772)", () => {
     // The Add panel's samples, the one set: never an empty box.
     expect(page()).toContain("mailto:hello@example.com");
     expect(page()).toContain("tel:");
-    expect(words()).toBe(SAMPLE_LINE);
+    // Each named: the buttons show the phone and the email, not the business name or address.
+    expect(words()).toBe(sampleLine("phone number and email address"));
+  });
+
+  it("says it once, under the first preview shown, not under each (#1785)", async () => {
+    const { previews } = styleThis(fixed(withContact("", "")));
+    const { page, words } = await shownPreview(previews, buttons, false);
+    expect(page()).toContain("mailto:hello@example.com");
+    expect(words()).toBe("");
   });
 
   it("fills in only what's missing: the site's phone, the sample email", async () => {
@@ -560,14 +574,15 @@ describe("Style This… with the site's contact details (#1772)", () => {
     const { page, words } = await shownPreview(previews, buttons);
     expect(page()).toContain("mailto:hello@example.com");
     expect(page()).toContain("tel:+442079460000");
-    expect(words()).toBe(SAMPLE_LINE);
+    // Which one is the sample (#1785).
+    expect(words()).toBe(sampleLine("email address"));
   });
 
   it("draws the preview shown again once Site Settings change, and not for any other change", async () => {
     let current = withContact("", "");
     const { previews, compileCss, changed } = styleThis(() => current);
     const { page, words } = await shownPreview(previews, buttons);
-    expect(words()).toBe(SAMPLE_LINE);
+    expect(words()).toBe(sampleLine("phone number and email address"));
     expect(compileCss).toHaveBeenCalledTimes(1);
 
     // Another change to the site: the same settings, the same context, nothing drawn again.
@@ -591,12 +606,57 @@ describe("Style This… with the site's contact details (#1772)", () => {
     expect(page()).toContain("Book now");
     expect(words()).toBe("");
   });
-  it("shows none of the canvas's hints, which aren't the site (§8.2)", async () => {
-    const { previews } = styleThis(fixed(withContact("", "")));
-    // No profiles in Site Settings: the canvas says where to add them; a preview draws nothing.
-    const links: NodeDoc = { type: "SocialLinks", props: { id: "l" } };
-    const { page, words } = await shownPreview(previews, links);
-    expect(page()).not.toContain("Site Settings");
-    expect(words()).toBe("");
+
+  describe("an item that shows nothing: not drawn, its place kept, and why in the canvas's words (#1785)", () => {
+    /** What Style This shows for `node`: whether it drew a frame, and the words in its place. */
+    async function nothingShown(node: NodeDoc, settingsNow = withContact("", ""), note = true) {
+      const { previews, compileCss } = styleThis(fixed(settingsNow));
+      const { container } = render(previews(node, "desktop", undefined, note));
+      await wait(0);
+      const place = [...container.querySelectorAll<HTMLElement>("p")].at(0);
+      return {
+        frame: container.querySelector("iframe"),
+        words: place?.textContent ?? "",
+        height: place?.style.minHeight,
+        compileCss,
+      };
+    }
+
+    it("Social links without profiles: the canvas's hint, never in a picture (§8.2)", async () => {
+      const shown = await nothingShown({ type: "SocialLinks", props: { id: "l" } });
+      expect(shown.frame).toBeNull();
+      expect(shown.words).toBe("Add your social profiles in Site Settings, under Social & sharing");
+      // The place a preview takes kept, so switching to one that draws doesn't move the rest.
+      expect(shown.height).toBe("80px");
+      // Nothing to compile for what isn't drawn.
+      expect(shown.compileCss).not.toHaveBeenCalled();
+    });
+
+    it("Contact buttons with none turned on: the new hint, whatever the details", async () => {
+      const off: NodeDoc = {
+        ...buttons,
+        props: { ...buttons.props, call: false, whatsapp: false, email: false },
+      };
+      const shown = await nothingShown(off);
+      expect(shown.frame).toBeNull();
+      expect(shown.words).toBe("Turn on the Call, WhatsApp or Email button in the Edit panel");
+    });
+
+    it("Contact buttons whose details are set but can't be linked to: no samples, the hint", async () => {
+      const shown = await nothingShown(buttons, withContact("call us", "rosa"));
+      expect(shown.frame).toBeNull();
+      expect(shown.words).toMatch(/^Add a phone number or email address in Site Settings/);
+    });
+
+    it("keeps its place, without words, on the devices after the first", async () => {
+      const shown = await nothingShown(
+        { type: "SocialLinks", props: { id: "l" } },
+        undefined,
+        false,
+      );
+      expect(shown.frame).toBeNull();
+      expect(shown.words).toBe("");
+      expect(shown.height).toBe("80px");
+    });
   });
 });
