@@ -265,6 +265,41 @@ export const ImageOpensLarger: Story = {
   },
 };
 
+/**
+ * Images with a link (CP-9, #1541): one that goes to a web address, and one cut to Wide with
+ * rounded corners and the Grow effect, which a link takes over from Open larger. The keyboard check
+ * every story ends with tabs to each, and fails unless it shows its focus ring.
+ */
+export const ImageLinked: Story = {
+  args: {
+    nodes: inSection([
+      {
+        type: "Image",
+        props: {
+          id: "linked",
+          image: { mediaId: "photo", alt: "Our shop window" },
+          width: "small",
+          link: { kind: "url", href: "https://example.com" },
+          caption: "Visit the shop",
+        },
+      },
+      {
+        type: "Image",
+        props: {
+          id: "linked-grow",
+          image: { mediaId: "portrait", alt: "A birthday cake" },
+          width: "medium",
+          shape: "wide",
+          rounded: true,
+          hover: "grow",
+          link: { kind: "url", href: "https://example.com/cakes" },
+          enlarge: true,
+        },
+      },
+    ]),
+  },
+};
+
 const items = ["Sourdough", "Cinnamon buns", "Birthday cakes"].map(
   (text, index): NodeDoc => ({ type: "ListItem", props: { id: `item-${index}`, text } }),
 );
