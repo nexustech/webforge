@@ -947,7 +947,10 @@ export function itemFit(library: ComponentLibrary, type: string): ItemFit {
  * Drawn in `context`: Theme Studio's kinds and sample page with {@link previewContext}'s sample
  * details (#1450); the person's own item with what the canvas draws it with ({@link
  * ownItemContext}, #1772), a getter that gives a new context once Site Settings change, drawing the
- * preview shown again; or, without one, the editor's context.
+ * preview shown again; or, without one, the editor's context. With 
+ote (unless false), a preview
+ * says under it what the previews show of the samples, or why an item shows nothing (#1785): the
+ * first device shown does, once for all.
  */
 export function createItemPreviews(
   source: Omit<PreviewSource, "sharedSection">,
