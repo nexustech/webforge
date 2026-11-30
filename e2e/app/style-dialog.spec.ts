@@ -122,14 +122,14 @@ test("shows Contact buttons with the site's details, or sample ones it says are 
 test("says why Contact buttons with none turned on have no preview, in its place (#1785)", async () => {
   await left().getByRole("tab", { name: "Add" }).click();
   await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
-  await panel().getByRole("tab", { name: "Edit" }).click();
+  // Its buttons are turned on and off in the Style tab's Options, beside Style This.
+  await panel().getByRole("tab", { name: "Style" }).click();
   for (const name of ["Call button", "Email button"]) {
     await panel().getByRole("switch", { name }).click();
   }
   // The canvas says it too, in the same words: one string for one message.
   const why = "Turn on the Call, WhatsApp or Email button in the Edit panel";
   await expect(canvas().getByText(why)).toBeVisible();
-  await panel().getByRole("tab", { name: "Style" }).click();
   await panel()
     .getByRole("button", { name: /^Style This .*…$/ })
     .click();

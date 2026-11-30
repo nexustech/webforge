@@ -334,11 +334,12 @@ const CASES: readonly FitCase[] = [
       const left = await sideTab(page, "Left", "Add");
       await left.getByRole("button", { name: "Contact buttons", exact: true }).click();
       const panel = await sideTab(page, "Right", "Edit");
+      // Its buttons are turned on and off in the Style tab's Options, beside Style This.
+      await panel.getByRole("tab", { name: "Style" }).click();
       for (const name of ["Call button", "Email button"]) {
         await panel.getByRole("switch", { name }).click();
         await expect(panel.getByRole("switch", { name })).not.toBeChecked();
       }
-      await panel.getByRole("tab", { name: "Style" }).click();
       await panel.getByRole("button", { name: "Style This Contact buttons…" }).click();
       const dialog = await shown(page.getByRole("dialog", { name: "Style this Contact buttons" }));
       await expect(
