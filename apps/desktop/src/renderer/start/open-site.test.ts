@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { endSiteOpening, isSiteOpening, openSiteWith, takeFocusBack } from "./open-site.js";
+import {
+  endSiteOpening,
+  isSiteOpening,
+  openSiteWith,
+  siteChosen,
+  takeFocusBack,
+  useSiteOpeningShown,
+} from "./open-site.js";
 
 const project = {
   sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
@@ -90,5 +98,24 @@ describe("openSiteWith", () => {
     // Once.
     expect(takeFocusBack()).toBeNull();
     button.remove();
+  });
+
+  it("waits behind main's dialog until a file is chosen, still holding the lock (#1745)", async () => {
+    const { result } = renderHook(() => useSiteOpeningShown());
+    let answer: (result: { status: "canceled" }) => void = () => undefined;
+    const opening = openSiteWith(() => new Promise((resolve) => (answer = resolve)), vi.fn(), {
+      choosing: true,
+    });
+
+    expect(isSiteOpening()).toBe(true);
+    expect(result.current).toBe(false);
+    act(() => siteChosen());
+    expect(result.current).toBe(true);
+    answer({ status: "canceled" });
+    await act(async () => void (await opening));
+    expect(result.current).toBe(false);
+    // Said with nothing opening, it changes nothing.
+    act(() => siteChosen());
+    expect(isSiteOpening()).toBe(false);
   });
 });

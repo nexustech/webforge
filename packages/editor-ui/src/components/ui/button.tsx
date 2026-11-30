@@ -2,6 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
+import { DisabledReason } from "./disabled-reason.js";
 import { WithTooltip } from "./tooltip.js";
 
 /**
@@ -111,7 +112,14 @@ export function Button({
   if (tooltip === undefined && unavailable === undefined) return button;
   return (
     <WithTooltip
-      tooltip={tooltip}
+      // While it's unavailable its tooltip is why (UR-11): in the shared piece, as every reason is.
+      tooltip={
+        unavailable === true && typeof tooltip === "string" ? (
+          <DisabledReason>{tooltip}</DisabledReason>
+        ) : (
+          tooltip
+        )
+      }
       disableable={props.disabled !== undefined || unavailable !== undefined}
     >
       {button}

@@ -12,6 +12,7 @@ import {
   EmptyState,
   FileName,
   fieldControlClass,
+  LOADING_DELAY_MS,
   ScrollArea,
   ToggleGroup,
   ToggleGroupItem,
@@ -23,12 +24,19 @@ import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
+import { runWithProgress } from "../editor/build-flow.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { useGesture } from "../editor/use-gesture.js";
 import { siteSession } from "../storage/index.js";
 import { documentFacts, documentIcon } from "./document-types.js";
-import { importDrop, importItems } from "./import-media.js";
+import {
+  type ImportProgress,
+  importDrop,
+  importItems,
+  importOutcome,
+  quarterly,
+} from "./import-media.js";
 import {
   addMedia,
   CROP_PRESETS,
@@ -113,12 +121,55 @@ export function MediaPanel({
     if (first !== undefined) setSelectedId(first.id);
   };
 
+  /**
+   * Imports a drop (#1745): after the editor's one delay a notice counts the files that came in,
+   * with Cancel, which stops before the next request. What came in stays, as one step, and the
+   * notice says how many with Undo, as it does when a later request fails. Only Cancel stops it: Esc
+   * and closing the notice don't, and closing the window lets main finish the request it's on, then
+   * closes the site as at any other time.
+   */
+  const dropFiles = async (files: readonly File[]) => {
+    const stop = new AbortController();
+    const { result, progress } = await runWithProgress<
+      ImportProgress,
+      { readonly items: readonly MediaMeta[]; readonly complete: boolean }
+    >({
+      working: t("site.media.adding"),
+      describe: (reached) => t("site.media.adding.count", { ...reached }),
+      cancelLabel: t("site.media.adding.cancel"),
+      cancelling: t("site.media.adding.stopping"),
+      cancel: async () => stop.abort(),
+      run: (onProgress) =>
+        importOutcome(
+          () =>
+            importDrop(files, api(), { onProgress: quarterly(onProgress), signal: stop.signal }),
+          notify,
+        ),
+      failed: { items: [], complete: false },
+      failureKey: "media.import",
+      after: LOADING_DELAY_MS,
+    });
+    const added = result.items;
+    // The progress notice goes. Stopped, or a later request failed, the step's Undo notice says
+    // how many came in: a notice of its own, drawn as every Undo notice is, not the progress
+    // notice's quiet Cancel restyled.
+    toast.dismiss(progress);
+    const stopped = (stop.signal.aborted || !result.complete) && added.length > 0;
+    addMedia(
+      session,
+      added,
+      stopped ? t("site.media.addedSome", { done: added.length, total: files.length }) : undefined,
+    );
+    const [first] = added;
+    if (first !== undefined) setSelectedId(first.id);
+  };
+
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
     const files = [...event.dataTransfer.files];
     if (files.length > 0) {
-      void importWith(() => importDrop(files, api()));
+      void dropFiles(files);
     }
   };
 

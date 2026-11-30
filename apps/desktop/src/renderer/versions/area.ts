@@ -17,6 +17,7 @@ import {
 import { createVersionActions } from "./version-actions.js";
 import { createVersionList } from "./version-list.js";
 import { registerVersionSettings } from "./versions-settings.js";
+import { workingNotice } from "./working-notice.js";
 
 /**
  * Version History (F-SITE-4, 4.6): its panel beside Undo History, File → Save Version…
@@ -42,10 +43,7 @@ export const versionHistoryArea: Area<WindowContext> = {
         notify: {
           success: (message) => toast.success(message),
           error: (message) => toast.error(message),
-          working: (message) => {
-            const id = toast.loading(message);
-            return () => toast.dismiss(id);
-          },
+          working: workingNotice,
         },
         restart: () => window.location.reload(),
         republish: (version) => publishing.republish(version),

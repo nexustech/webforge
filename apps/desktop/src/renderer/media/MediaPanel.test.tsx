@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import {
   type MediaId,
   type MediaMeta,
@@ -115,6 +117,69 @@ describe("MediaPanel", () => {
     expect(notify).toHaveBeenCalledWith(
       "logo.gif isn't an image or document Media takes, so it wasn't added.",
     );
+  });
+
+  it("counts a slow drop in after a second, and Cancel keeps what came in, with Undo (#1745)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      let second: (result: MediaImportResult) => void = () => undefined;
+      const { media: api } = await render();
+      api.import
+        .mockResolvedValueOnce(imported([photo]))
+        .mockImplementationOnce(() => new Promise((resolve) => (second = resolve)));
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      const files = ["a.jpg", "b.pdf", "c.jpg"].map(
+        (name) => new File([new Uint8Array([1])], name),
+      );
+      const drop = new Event("drop", { bubbles: true, cancelable: true });
+      Object.assign(drop, { dataTransfer: { files, types: ["Files"] } });
+
+      await act(async () => {
+        container.querySelector("section")?.dispatchEvent(drop);
+      });
+      // Nothing flashes for a quick one: the notice waits the one delay.
+      expect(loading).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      const [title, shown] = loading.mock.calls[0] ?? [];
+      expect(title).toBe("Adding to Media…");
+      expect(shown).toMatchObject({ description: "1 of 3 added", action: { label: "Cancel" } });
+
+      // Cancel while the second goes in: it stays, the third isn't sent.
+      const cancel = (shown as { action: { onClick(event: { preventDefault(): void }): void } })
+        .action;
+      cancel.onClick({ preventDefault: () => undefined });
+      await act(async () => second(imported([prices])));
+
+      expect(api.import).toHaveBeenCalledTimes(2);
+      expect(Object.keys(media())).toEqual([photo.id, prices.id]);
+      // One step, said with Undo, as every step's Undo notice is.
+      expect(announced).toEqual(["Added 2 of 3 to Media"]);
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps what came in when a later request fails, with Undo and why (#1745)", async () => {
+    const { media: api, notify } = await render();
+    api.import
+      .mockResolvedValueOnce(imported([photo]))
+      .mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+    const announced: unknown[] = [];
+    session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+    const files = ["a.jpg", "b.pdf", "c.jpg"].map((name) => new File([new Uint8Array([1])], name));
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.assign(drop, { dataTransfer: { files, types: ["Files"] } });
+
+    await act(async () => {
+      container.querySelector("section")?.dispatchEvent(drop);
+    });
+
+    expect(Object.keys(media())).toEqual([photo.id]);
+    expect(notify).toHaveBeenCalledWith("Webforge couldn't add the files.");
+    expect(announced).toEqual(["Added 1 of 3 to Media"]);
   });
 
   it("edits alt text as one undo step when the field is left", async () => {
