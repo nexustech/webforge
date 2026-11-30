@@ -47,8 +47,9 @@ export function PasswordInput({
       <Button
         variant="ghost"
         size="icon"
-        // 24 px, inside the 28 px field (target size, #1181).
-        className="absolute top-0.5 right-0.5 size-6"
+        // At the field's right end, its whole height: the icon buttons' own size, 24 px or more at
+        // every interface text size (target size, #1181).
+        className="absolute inset-y-0 right-0"
         aria-label={label}
         aria-controls={inputId}
         tooltip={label}
