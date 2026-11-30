@@ -19,7 +19,9 @@ import { drawField, useFieldRenderers } from "./field-context.js";
 
 /**
  * A dot in a label's line of text (#1719): after its last word, on the line's middle, glued to it
- * by a no-break space ({@link GLUE}) so it never sits on a line alone.
+ * so it never sits on a line alone. The label's cell is `whitespace-nowrap` and the label itself
+ * wraps as usual: a break between the label's end, the {@link GLUE} and the dot is the cell's to
+ * allow, and it allows none (a no-break space alone still let the dot go to the next line).
  */
 const DOT_IN_LINE = "inline-flex p-1 align-middle";
 
@@ -207,8 +209,11 @@ export function FieldRow({
         <ContextMenuTrigger asChild>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1">
             {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
-            <span data-field-label className="min-w-0 grow basis-[min-content] break-words text-xs">
-              <label id={labelId} htmlFor={id} className="text-muted-foreground">
+            <span
+              data-field-label
+              className="min-w-0 grow basis-[min-content] break-words whitespace-nowrap text-xs"
+            >
+              <label id={labelId} htmlFor={id} className="whitespace-normal text-muted-foreground">
                 {withMatch(field.label, query)}
               </label>
               {marked(field) ? (
@@ -369,11 +374,14 @@ function DeviceRow({
       data-device={device.id}
     >
       {/* As a field's label: wrapped between its words, its dot after its last (#1719). */}
-      <span data-field-label className="min-w-0 break-words text-xs">
+      <span data-field-label className="min-w-0 break-words whitespace-nowrap text-xs">
         <label
           id={labelId}
           htmlFor={id}
-          className={device.own ? "font-semibold text-ring" : "text-muted-foreground"}
+          className={cn(
+            "whitespace-normal",
+            device.own ? "font-semibold text-ring" : "text-muted-foreground",
+          )}
         >
           {device.label}
           {device.own ? <span className="sr-only">{`, ${t("editPanel.devices.own")}`}</span> : null}

@@ -145,9 +145,9 @@ test.describe("Edit panel", () => {
       await sheet.evaluate((element) => element.parentNode?.removeChild(element));
       return found;
     };
-    // Cut with an ellipsis, as `truncate` cut them before #1719.
+    // Cut with an ellipsis, as `truncate` cut them before #1719: no wrapping, the label's own too.
     const truncated = await breaking(
-      "[data-field-label] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40px; }",
+      "[data-field-label] { overflow: hidden; text-overflow: ellipsis; max-width: 40px; } [data-field-label], [data-field-label] * { white-space: nowrap !important; }",
     );
     expect(truncated.checked).toBeGreaterThan(0);
     expect(truncated.cut).toContain("Space between elements (wider than its box)");
