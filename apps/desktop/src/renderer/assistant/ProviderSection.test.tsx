@@ -124,6 +124,15 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     expect(screen.queryByText(/no key will be sent to it/)).toBeNull();
   });
 
+  it("shows another server's key typed on request (#1735)", async () => {
+    const { user } = shown({ kind: "server", baseUrl: "https://ai.example.org/v1", hasKey: false });
+    const key = screen.getByLabelText<HTMLInputElement>("Key for this server, if it needs one");
+    expect(key.type).toBe("password");
+
+    await user.click(screen.getByRole("button", { name: "Show key" }));
+    expect(key.type).toBe("text");
+  });
+
   it("saves another server's key, saying why it wasn't taken", async () => {
     const { api, user } = shown({
       kind: "server",
