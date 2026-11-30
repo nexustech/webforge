@@ -30,6 +30,10 @@ export const elements = {
   "field.imageEnlarge": "Open larger when clicked",
   "field.imageEnlarge.help":
     "Visitors can click the picture to see all of it, larger. On the canvas a click still selects it.",
+  // A link on a picture (CP-9, #1541): the Image's, and a Gallery's picture's (#1531).
+  "field.pictureLink": "Picture link",
+  "field.pictureLink.help":
+    "Where a click on the picture goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
   // The link around an Image that opens larger (3.20): its alt text, else its caption.
   "siteText.openLargerPictureOf": "Open a larger picture: {name}",
   "siteText.openLargerPicture": "Open a larger picture",
