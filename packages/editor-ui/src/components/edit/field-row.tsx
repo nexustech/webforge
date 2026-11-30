@@ -192,9 +192,11 @@ export function FieldRow({
   return (
     <div
       className={cn(
+        // The group's columns (`FieldList`): a row is a subgrid of them. A wide one spans both,
+        // and is kept from widening the label column with its own content (`contain`).
         wide
-          ? "flex flex-col gap-1"
-          : "grid min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2 gap-y-1",
+          ? "col-span-2 flex min-w-0 flex-col gap-1 [contain:inline-size]"
+          : "col-span-2 grid min-h-7 grid-cols-subgrid items-center gap-y-1",
       )}
       data-field={field.name}
     >
@@ -306,7 +308,8 @@ export function FieldRow({
           id={devicesId}
           aria-label={t("editPanel.devices.show", { field: field.label })}
           className={cn(
-            "m-0 flex min-w-0 flex-col gap-1 border-0 border-l-2 border-border p-0 pl-2",
+            // Its rows share a label column as wide as their longest name (#1719).
+            "m-0 grid min-w-0 grid-cols-[minmax(min-content,2fr)_minmax(0,3fr)] gap-x-2 gap-y-1 border-0 border-l-2 border-border p-0 pl-2",
             !wide && "col-span-2",
           )}
         >
@@ -369,10 +372,7 @@ function DeviceRow({
   const renderers = useFieldRenderers();
   const labelId = `${id}-label`;
   return (
-    <div
-      className="grid min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2"
-      data-device={device.id}
-    >
+    <div className="col-span-2 grid min-h-7 grid-cols-subgrid items-center" data-device={device.id}>
       {/* As a field's label: wrapped between its words, its dot after its last (#1719). */}
       <span data-field-label className="min-w-0 break-words whitespace-nowrap text-xs">
         <label

@@ -3,7 +3,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { cutText } from "./cut-text.js";
-import { sizeWindow } from "./fits.js";
+import { scrollingSideways, sizeWindow } from "./fits.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 
@@ -72,6 +72,8 @@ test.describe("Edit panel", () => {
       expect(await width(), "the right column at its 200 px minimum").toBeLessThanOrEqual(201);
 
       const left = page.getByRole("region", { name: "Left panels" });
+      /** Each row's columns as laid out, for the report at the end. */
+      const columns: string[] = [];
       /**
        * Every label of the selected element's Content and Style tabs, whole. A tab can have none
        * (a Text's words are edited on the canvas), but the element has some measured between them.
@@ -87,6 +89,23 @@ test.describe("Edit panel", () => {
             })
             .toEqual([]);
           checked += (await cutText(panel(), LABELS)).checked;
+          // The label column at least its longest word leaves the controls room: nothing scrolls
+          // sideways, even in Linux's wider font at 150% (#1719).
+          expect(await scrollingSideways(panel()), `${element}'s ${tab} tab`).toEqual([]);
+          columns.push(
+            ...(await panel()
+              .locator("[data-field]")
+              .evaluateAll((rows) =>
+                rows
+                  // The group's grid, whose columns each row shares (a subgrid reports none).
+                  .map((row) =>
+                    row.parentElement === null
+                      ? "none"
+                      : getComputedStyle(row.parentElement).gridTemplateColumns,
+                  )
+                  .filter((c) => /^[\d.]+px [\d.]+px$/.test(c)),
+              )),
+          );
         }
         expect(checked, `${element}'s tabs have labels measured`).toBeGreaterThan(0);
       };
@@ -127,6 +146,13 @@ test.describe("Edit panel", () => {
         await expect(panel().getByRole("heading", { name: element, exact: true })).toBeVisible();
         await expectWhole(element);
       }
+      // The narrowest room the controls got, beside the widest label column, for the PR.
+      const widths = columns.map((each) => each.split(" ").map((part) => Number.parseFloat(part)));
+      const label = Math.max(...widths.map(([first = 0]) => first));
+      const controls = Math.min(...widths.map(([, second = 0]) => second));
+      console.log(
+        `[labels] ${size.name}: label column up to ${label} px, controls at least ${controls} px`,
+      );
     });
   }
 
