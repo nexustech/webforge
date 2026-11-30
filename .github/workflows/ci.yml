@@ -456,13 +456,16 @@ jobs:
 
       - name: Restore displayplacer
         # The binary an earlier macOS run downloaded (#1795): most runs needn't fetch it, and a bad
-        # response from GitHub's release servers failed whole merge-queue runs.
+        # response from GitHub's release servers failed whole merge-queue runs. Keyed on the runner's
+        # OS and architecture too, so an Intel and an Apple Silicon runner never share a binary. A
+        # miss, or GitHub's cache being unavailable, only warns (`fail-on-cache-miss` is false, the
+        # default): the next step downloads it.
         if: runner.os == 'macOS'
         id: displayplacer
         uses: actions/cache/restore@v6
         with:
           path: .ci-cache/displayplacer
-          key: displayplacer-${{ env.DISPLAYPLACER_SHA256 }}
+          key: displayplacer-${{ runner.os }}-${{ runner.arch }}-${{ env.DISPLAYPLACER_SHA256 }}
 
       - name: Screen size (macOS)
         # macOS runners start at 1024 × 768 too: the 1280 × 800 window filled the screen, the canvas
@@ -497,7 +500,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .ci-cache/displayplacer
-          key: displayplacer-${{ env.DISPLAYPLACER_SHA256 }}
+          key: displayplacer-${{ runner.os }}-${{ runner.arch }}-${{ env.DISPLAYPLACER_SHA256 }}
 
       - name: Allow the Chromium sandbox (Linux)
         # Ubuntu 24.04 restricts unprivileged user namespaces, which Electron's sandbox needs.
