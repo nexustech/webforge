@@ -329,3 +329,22 @@ export async function expectOneScrollAreaUnder(
     ).toBeLessThanOrEqual(1);
   }
 }
+
+/**
+ * Each element in `root` (itself included) that scrolls sideways: a scroll area, or anything set to
+ * `overflow-x: auto` or `scroll`, whose content is wider than it (#1007, #1719). Empty when none.
+ */
+export function scrollingSideways(root: Locator): Promise<string[]> {
+  return root.evaluate((top) =>
+    [top, ...top.querySelectorAll<HTMLElement>("*")]
+      .filter((element) => {
+        const { overflowX } = getComputedStyle(element);
+        const scrolls =
+          (element as HTMLElement).dataset.slot === "scroll-area-viewport" ||
+          overflowX === "auto" ||
+          overflowX === "scroll";
+        return scrolls && element.scrollWidth > element.clientWidth + 1;
+      })
+      .map((element) => `${element.className} (${element.scrollWidth} > ${element.clientWidth})`),
+  );
+}

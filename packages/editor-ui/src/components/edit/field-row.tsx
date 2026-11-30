@@ -18,6 +18,17 @@ import type {
 import { drawField, useFieldRenderers } from "./field-context.js";
 
 /**
+ * A dot in a label's line of text (#1719): after its last word, on the line's middle, glued to it
+ * so it never sits on a line alone. The label's cell is `whitespace-nowrap` and the label itself
+ * wraps as usual: a break between the label's end, the {@link GLUE} and the dot is the cell's to
+ * allow, and it allows none (a no-break space alone still let the dot go to the next line).
+ */
+const DOT_IN_LINE = "inline-flex p-1 align-middle";
+
+/** A no-break space: keeps a label's dot on its last word's line (#1719). */
+const GLUE = " ";
+
+/**
  * A field's per-device dot (UX-19): grey while the device shown uses Desktop's value, the accent
  * colour once it has its own. A dot in the accent colour clears it (`onClear`): the device uses
  * Desktop's value again.
@@ -48,7 +59,7 @@ function DeviceDot({
         <span
           role="img"
           aria-label={title}
-          className="p-1"
+          className={DOT_IN_LINE}
           data-device-dot={overridden ? "set" : "inherits"}
         >
           {dot}
@@ -62,7 +73,10 @@ function DeviceDot({
       <button
         type="button"
         aria-label={title}
-        className="rounded-full p-1 hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
+        className={cn(
+          DOT_IN_LINE,
+          "rounded-full hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring",
+        )}
         data-device-dot="set"
         onClick={onClear}
       >
@@ -178,34 +192,56 @@ export function FieldRow({
   return (
     <div
       className={cn(
+        // The group's columns (`FieldList`): a row is a subgrid of them. A wide one spans both,
+        // and is kept from widening the label column with its own content (`contain`).
         wide
-          ? "flex flex-col gap-1"
-          : "grid min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2 gap-y-1",
+          ? "col-span-2 flex min-w-0 flex-col gap-1 [contain:inline-size]"
+          : "col-span-2 grid min-h-7 grid-cols-subgrid items-center gap-y-1",
       )}
       data-field={field.name}
     >
-      {/* The menu is the label's: a right-click in a text field keeps its own (spelling, F-ED-19). */}
+      {/* The menu is the label's: a right-click in a text field keeps its own (spelling, F-ED-19).
+          The label wraps between its words, never cut (#1719): "Text alignment" beside its device
+          dot at 960 × 600. Its dots follow its last word, glued to it. The per-device arrows keep
+          their column at the label column's right edge (the product owner, 30 Nov): the label
+          wraps in the room to their left, and where even its longest word doesn't fit beside the
+          arrow (the 200 px column), the arrow goes under it at the same edge, rather than a word
+          breaking. A word breaks only if it's wider than the whole column. */}
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div className="flex min-w-0 items-center gap-1">
-            <WithTooltip tooltip={field.label} whenCut>
-              <label id={labelId} htmlFor={id} className="truncate text-xs text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+            {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
+            <span
+              data-field-label
+              className="min-w-0 grow basis-[min-content] break-words whitespace-nowrap text-xs"
+            >
+              <label id={labelId} htmlFor={id} className="whitespace-normal text-muted-foreground">
                 {withMatch(field.label, query)}
               </label>
-            </WithTooltip>
-            {marked(field) ? <ChangedDot /> : null}
-            {field.responsive === true || field.overridden === true ? (
-              <DeviceDot
-                label={field.label}
-                device={device ?? ""}
-                overridden={field.overridden === true}
-                onClear={
-                  onReset === undefined || field.disabled === true
-                    ? undefined
-                    : () => onReset(field.name)
-                }
-              />
-            ) : null}
+              {marked(field) ? (
+                <>
+                  {GLUE}
+                  <span className="inline-flex align-middle">
+                    <ChangedDot />
+                  </span>
+                </>
+              ) : null}
+              {field.responsive === true || field.overridden === true ? (
+                <>
+                  {GLUE}
+                  <DeviceDot
+                    label={field.label}
+                    device={device ?? ""}
+                    overridden={field.overridden === true}
+                    onClear={
+                      onReset === undefined || field.disabled === true
+                        ? undefined
+                        : () => onReset(field.name)
+                    }
+                  />
+                </>
+              ) : null}
+            </span>
             {devices === undefined ? null : (
               <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
                 <button
@@ -272,7 +308,8 @@ export function FieldRow({
           id={devicesId}
           aria-label={t("editPanel.devices.show", { field: field.label })}
           className={cn(
-            "m-0 flex min-w-0 flex-col gap-1 border-0 border-l-2 border-border p-0 pl-2",
+            // Its rows share a label column as wide as their longest name (#1719).
+            "m-0 grid min-w-0 grid-cols-[minmax(min-content,2fr)_minmax(0,3fr)] gap-x-2 gap-y-1 border-0 border-l-2 border-border p-0 pl-2",
             !wide && "col-span-2",
           )}
         >
@@ -335,34 +372,31 @@ function DeviceRow({
   const renderers = useFieldRenderers();
   const labelId = `${id}-label`;
   return (
-    <div
-      className="grid min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-2"
-      data-device={device.id}
-    >
-      <div className="flex min-w-0 items-center gap-1">
-        <WithTooltip tooltip={device.label} whenCut>
-          <label
-            id={labelId}
-            htmlFor={id}
-            className={cn(
-              "truncate text-xs",
-              device.own ? "font-semibold text-ring" : "text-muted-foreground",
-            )}
-          >
-            {device.label}
-            {device.own ? (
-              <span className="sr-only">{`, ${t("editPanel.devices.own")}`}</span>
-            ) : null}
-          </label>
-        </WithTooltip>
+    <div className="col-span-2 grid min-h-7 grid-cols-subgrid items-center" data-device={device.id}>
+      {/* As a field's label: wrapped between its words, its dot after its last (#1719). */}
+      <span data-field-label className="min-w-0 break-words whitespace-nowrap text-xs">
+        <label
+          id={labelId}
+          htmlFor={id}
+          className={cn(
+            "whitespace-normal",
+            device.own ? "font-semibold text-ring" : "text-muted-foreground",
+          )}
+        >
+          {device.label}
+          {device.own ? <span className="sr-only">{`, ${t("editPanel.devices.own")}`}</span> : null}
+        </label>
         {device.inEffect ? (
-          <WithTooltip tooltip={t("editPanel.devices.inEffect")}>
-            <span role="img" aria-label={t("editPanel.devices.inEffect")} className="p-1">
-              <span aria-hidden className="block size-2 rounded-full bg-ring" />
-            </span>
-          </WithTooltip>
+          <>
+            {GLUE}
+            <WithTooltip tooltip={t("editPanel.devices.inEffect")}>
+              <span role="img" aria-label={t("editPanel.devices.inEffect")} className={DOT_IN_LINE}>
+                <span aria-hidden className="block size-2 rounded-full bg-ring" />
+              </span>
+            </WithTooltip>
+          </>
         ) : null}
-      </div>
+      </span>
       <div className="min-w-0">
         {drawField(renderers, field.kind, {
           id,

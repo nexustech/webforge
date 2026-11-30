@@ -343,7 +343,13 @@ export function FieldList({
               )}
             </div>
             {open ? (
-              <div id={bodyId} className="flex flex-col gap-1.5 px-3 pt-1 pb-2.5">
+              // One label column for every row of the group (#1719): at least its longest word
+              // and that word's dot, so no word breaks in any system's font, and the rows' controls
+              // and per-device arrows line up. Each row is a subgrid of it.
+              <div
+                id={bodyId}
+                className="grid grid-cols-[minmax(min-content,2fr)_minmax(0,3fr)] gap-x-2 gap-y-1.5 px-3 pt-1 pb-2.5"
+              >
                 {inGroup.map((field) => (
                   <FieldRow
                     key={field.name}
