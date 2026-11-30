@@ -156,7 +156,7 @@ export {
   LoadingSpinner,
   useShownAfterDelay,
 } from "./components/ui/loading.js";
-export { MenuClearance } from "./components/ui/menu-clearance.js";
+export { MenuClearance, useMenuClearance } from "./components/ui/menu-clearance.js";
 export {
   Menubar,
   MenubarCheckboxItem,

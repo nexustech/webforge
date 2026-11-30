@@ -19,6 +19,11 @@ export function MenuClearance({
   return <Clearance value={top}>{children}</Clearance>;
 }
 
+/** The height every menu keeps below the window's top ({@link MenuClearance}), 0 outside one. */
+export function useMenuClearance(): number {
+  return useContext(Clearance);
+}
+
 /** Padding on each side, as Radix's `collisionPadding` takes it. */
 type Sides = Partial<Record<"top" | "right" | "bottom" | "left", number>>;
 
