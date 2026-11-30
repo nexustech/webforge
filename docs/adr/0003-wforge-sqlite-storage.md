@@ -49,6 +49,10 @@ The spike adds a minimal `ProjectStore` in `packages/storage` and wires it throu
   - With WAL, recent commits live in `-wal` until a checkpoint. A test copies the main file after 10 commits: the DELETE copy has 10 rows, the WAL copy has 0.
 - **No side files between commits.** WAL keeps `-wal` and `-shm` next to the file for the whole session. Sync clients upload, lock or delete those independently: forum reports include OneDrive deleting a WAL file, and SQLite documents mismatched or missing side files as a classic corruption cause ([How to corrupt](https://www.sqlite.org/howtocorrupt.html) §1.2, §1.4). WAL also requires all connections on one host, which sync breaks.
 - **Durability.** `synchronous=FULL` makes a returned commit durable. `ProjectStore.open` switches a file that some tool left in WAL mode back to DELETE.
+- **One exception: a new file while it's built (#1625, 29 Nov 2026).**
+  - `createProjectFile` builds a new site's file under a temporary name with `journal_mode=OFF` and `synchronous=OFF`, on that connection only, in one transaction. It closes it, flushes it once (`fsync`), and renames it into place; on macOS and Linux it also flushes the folder, so the rename is kept.
+  - Nothing opens the temporary file until it's renamed, and a failure deletes it, so it needs no journal to roll back and no flush on every write. Neither setting is stored in the file, so the next connection writes with `DELETE` and `FULL`.
+  - Why: on Windows runners, the new file's two flushes, each with a journal made and deleted, now and then took 0.2–3.5 s (18 of 475 openings).
 
 **Measured on Windows 11** (dev machine, Node 24, rowid `blobs` table):
 

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import type { ComponentProps } from "react";
@@ -182,7 +183,10 @@ describe("LayersPanel (F-ED-12)", () => {
       expect(row?.className).toContain("text-muted-foreground");
       expect(readText(row)).toContain(", not published, as it's inside an item that isn't");
     }
-    expect(inside?.querySelector("button[aria-haspopup]")?.className).toContain("opacity-0");
+    // A shown layer's eye: quiet at rest, never hidden (#1697).
+    const shownEye = inside?.querySelector("button[aria-haspopup]");
+    expect(shownEye?.className).not.toContain("opacity-0");
+    expect(shownEye?.className).toContain(QUIET_CONTROL_CLASSES);
     // Elsewhere, as before.
     for (const row of [shownSection, shownInside]) {
       expect(row?.className).not.toContain("text-muted-foreground");

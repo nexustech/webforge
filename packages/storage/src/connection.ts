@@ -23,7 +23,9 @@ export function hardenConnection(db: Database.Database): void {
  * Settings for every write. The rollback journal (`DELETE`) leaves no side files once a commit
  * has finished, so copying the `.wforge` alone (cloud sync, e-mail, USB stick) always gets every
  * committed change; WAL would leave recent commits in a `-wal` file (ADR 0003). `FULL` syncs the
- * journal and the database before a commit returns, so a returned commit survives a crash.
+ * journal and the database before a commit returns, so a returned commit survives a crash. The one
+ * exception is a new file while `createProjectFile` builds it, which nothing else has opened
+ * (#1625, ADR 0003).
  */
 export function configureWrites(db: Database.Database): void {
   db.pragma("journal_mode = DELETE");

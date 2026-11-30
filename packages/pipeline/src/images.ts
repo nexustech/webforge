@@ -3,7 +3,9 @@ import encodeJpeg, { init as initJpegEncode } from "@jsquash/jpeg/encode.js";
 import decodePng, { init as initPng } from "@jsquash/png/decode.js";
 import encodePng from "@jsquash/png/encode.js";
 import resize, { initResize } from "@jsquash/resize";
+import type { WorkerResizeOptions } from "@jsquash/resize/meta.js";
 import encodeWebp, { init as initWebpEncode } from "@jsquash/webp/encode.js";
+import type { EncodeOptions as WebpEncodeOptions } from "@jsquash/webp/meta.js";
 import { decodableImage, type MediaItem } from "@webforge/model";
 import type { ImageSource, ResolvedImage } from "@webforge/site-components";
 import { z } from "zod";
@@ -19,6 +21,29 @@ export const JPEG_QUALITY = 80;
 
 /** Width of the previews the editor shows of Media images (1.16). */
 const THUMBNAIL_WIDTH = 320;
+
+/**
+ * How each kind of image is resized and encoded, written once here (#1682).
+ * - `export`: the exported site's images, jSquash's best (Lanczos 3 in linear RGB, WebP's default
+ *   method).
+ * - `thumbnail`: the editor's previews, shown at 64–160 px, in under half the time. A Mitchell
+ *   filter on the stored colours, and WebP's fastest method. The export's resize took two thirds of
+ *   a thumbnail's time, most of it working in linear RGB. A triangle filter was quicker still, but
+ *   drew moiré in fine detail (#1682).
+ */
+const IMAGE_PRESETS = {
+  export: { resize: {}, webp: { quality: WEBP_QUALITY } },
+  thumbnail: {
+    resize: { method: "mitchell", linearRGB: false },
+    webp: { quality: WEBP_QUALITY, method: 0 },
+  },
+} as const satisfies Record<
+  string,
+  {
+    readonly resize: Partial<Omit<WorkerResizeOptions, "premultiply">>;
+    readonly webp: Partial<WebpEncodeOptions>;
+  }
+>;
 
 /** The browser's `ImageData`, which jSquash creates and expects. Node has none. */
 class NodeImageData {
@@ -103,8 +128,18 @@ export async function makeThumbnail(
   const original = await decodeOriginal(data, mimeType);
   const width = Math.min(THUMBNAIL_WIDTH, original.width);
   const height = Math.max(1, Math.round((original.height * width) / original.width));
-  const scaled = width === original.width ? original : await resize(original, { width, height });
-  return new Uint8Array(await encodeWebp(scaled, { quality: WEBP_QUALITY }));
+  const { thumbnail } = IMAGE_PRESETS;
+  const scaled =
+    width === original.width
+      ? original
+      : await resize(original, {
+          ...thumbnail.resize,
+          // Only a PNG may be transparent, whose edges would fringe unless premultiplied.
+          premultiply: mimeType === "image/png",
+          width,
+          height,
+        });
+  return new Uint8Array(await encodeWebp(scaled, thumbnail.webp));
 }
 
 /** The part of `image` inside `crop` (fractions of it), as a new image; at least 1 × 1 pixel. */
@@ -252,11 +287,14 @@ async function encode(data: Uint8Array, item: MediaItem): Promise<Encodings> {
   const encoded: Encoded[] = [];
   for (const width of widthsFor(plan)) {
     const height = Math.round((original.height * width) / original.width);
-    const scaled = width === original.width ? original : await resize(original, { width, height });
+    const scaled =
+      width === original.width
+        ? original
+        : await resize(original, { ...IMAGE_PRESETS.export.resize, width, height });
     encoded.push({
       width,
       height,
-      webp: new Uint8Array(await encodeWebp(scaled, { quality: WEBP_QUALITY })),
+      webp: new Uint8Array(await encodeWebp(scaled, IMAGE_PRESETS.export.webp)),
       fallback: new Uint8Array(
         plan.transparent
           ? await encodePng(scaled)

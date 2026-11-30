@@ -9,6 +9,7 @@ Read the specs before making changes:
 - **Reasoning behind decisions:** `research/`, with decision IDs such as C5 or X1
 - **Reviews of `main` and of the plan:** `docs/reviews/` (each review lists its findings, such as the architecture review's R1–R17, and the issues they filed)
 - **Mistakes reviews keep finding that no check catches:** `docs/anti-patterns.md`. Read it before writing code and when reviewing a PR; a review that finds one for the second time adds it there
+- **What the editor's interface must do, and what checks each rule:** `docs/ui-rules.md`. Read it before building or changing a dialog, panel, menu, toolbar or title bar control
 - **Adding to the editor:** `docs/extending.md` (areas, panels, commands, toolbars, kinds of field, IPC domains, strings, the test kit); a site component: `docs/components.md`
 - **Releases, a site's ZIP and the E2E suites:** `docs/releasing.md`, `docs/site-zip.md`, `e2e/README.md`
 

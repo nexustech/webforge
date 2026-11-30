@@ -1287,6 +1287,43 @@ for (const round of ROUNDS) {
   });
 }
 
+test("the Link dialog keeps its height through its link types after the window is resized (#1715)", async () => {
+  const round = ROUNDS[0];
+  if (round === undefined) throw new Error("no rounds");
+  // Opened in a larger window, which is then made the round's size with it open.
+  const context = await start({ ...round, width: 1366, height: 768 });
+  const { app, page } = context;
+  try {
+    const link = CASES.find((each) => each.name === "Link");
+    if (link === undefined) throw new Error("no Link case");
+    const dialog = await link.open(context);
+    const height = async () => Math.round((await dialog.boundingBox())?.height ?? 0);
+    const choose = async (kind: string) => {
+      await dialog.getByRole("radio", { name: kind, exact: true }).click();
+      await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked();
+    };
+    // Opened on Page, the tallest: what it keeps.
+    await expect.poll(height).toBeGreaterThan(0);
+    const kept = await height();
+    const kinds = ["Email", "Phone", "Web address", "File", "Page"];
+    // Resized on a shorter type (Email), then back on the tallest (Page): neither resize loses it,
+    // so no type shows it shorter or taller after.
+    for (const [before, size] of [
+      ["Email", round],
+      ["Page", { ...round, width: 1366, height: 768 }],
+    ] as const) {
+      await choose(before);
+      await sizeWindow(app, page, size);
+      for (const kind of kinds) {
+        await choose(kind);
+        expect(await height(), `resized on ${before}, then ${kind}`).toBe(kept);
+      }
+    }
+  } finally {
+    await context.app.close();
+  }
+});
+
 test("a known fault holds only after its change, and says when it's fixed (#1433)", () => {
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
