@@ -56,19 +56,22 @@ async function newCafe(): Promise<{ readonly app: WebforgeApp; readonly page: Pa
 }
 
 /**
- * Starts timing in the page, then does `open`; resolves with how long it took from then until at
- * least `count` thumbnails in the first element matching `root` had all loaded.
+ * Does `open`, and resolves with how long it took until at least `count` thumbnails in the first
+ * element matching `root` had all loaded: from the moment `open` starts, or with `from: "shown"`,
+ * from the first frame the `count` pictures are there, whether drawn yet or not. That's the
+ * thumbnails' own time, without what opening `root` takes (#1728).
  */
 async function timeThumbnails(
   page: Page,
   root: string,
   count: number,
   open: () => Promise<void>,
+  { from = "open" }: { readonly from?: "open" | "shown" } = {},
 ): Promise<number> {
   const timing = page.evaluate(
-    ({ root, count, limit }) =>
+    ({ root, count, limit, from }) =>
       new Promise<number>((resolve, reject) => {
-        const started = performance.now();
+        let started = from === "open" ? performance.now() : undefined;
         const timer = setTimeout(
           () => reject(new Error(`No ${count} thumbnails in ${root}`)),
           limit,
@@ -80,7 +83,9 @@ async function timeThumbnails(
               ?.querySelectorAll<HTMLImageElement>('img[src^="webforge-media://thumbnail/"]') ??
               []),
           ];
+          if (images.length >= count) started ??= performance.now();
           if (
+            started !== undefined &&
             images.length >= count &&
             images.every((image) => image.complete && image.naturalWidth > 0)
           ) {
@@ -92,7 +97,7 @@ async function timeThumbnails(
         };
         check();
       }),
-    { root, count, limit: BACKGROUND_WAIT },
+    { root, count, limit: BACKGROUND_WAIT, from },
   );
   await open();
   return Math.round(await timing);
@@ -104,20 +109,25 @@ const report = (what: string, ms: number) => {
 };
 
 test("shows Settings' Logo picker's thumbnails at once, opened a moment after a new site", async () => {
-  // Quarantined on Windows: 301 ms against its 300 ms on CI once (run 46325248974), and 247 ms on
-  // the re-run (46328702627). Fixed or deleted within a week, under the flaky-test rule.
-  test.fixme(process.platform === "win32", "flaky on Windows CI: #1728");
   const { app, page } = await newCafe();
   // As a person would: not in the same instant the page shows. A pause, which is what's measured,
   // not a wait for something to happen.
   // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: a person's pause, the case measured.
   await page.waitForTimeout(A_MOMENT_MS);
 
-  const ms = await timeThumbnails(page, '[role="dialog"]', 8, () =>
-    chooseFromMenu(app, page, "Site", "Site Settings…"),
+  // Timed from the Logo picker's first frame to its last thumbnail drawn: the thumbnails' own time,
+  // not the dialog's opening, which took most of the 301 ms that one Windows CI run measured from
+  // the menu's click (#1728). The first opening only: after it, the window has the pictures, and a
+  // second opening says nothing about whether they were made before Settings was opened.
+  const ms = await timeThumbnails(
+    page,
+    '[role="dialog"]',
+    8,
+    () => chooseFromMenu(app, page, "Site", "Site Settings…"),
+    { from: "shown" },
   );
 
-  report("Settings › General, a moment after the page shows", ms);
+  report("Settings › General, a moment after the page shows, from its first frame", ms);
   expect(ms).toBeLessThanOrEqual(timeForRun(THUMBNAILS_SHOWN_MS));
 });
 

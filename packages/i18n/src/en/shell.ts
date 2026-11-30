@@ -227,6 +227,8 @@ export const shell = {
   "command.openRecent.inFolder": "{name} ({folder})",
   // A recent site in the command box, named by the menu it's in.
   "command.openRecent.palette": "Open Recent: {name}",
+  // Why the open site's row in Open Recent is off (#1714).
+  "command.openRecent.isOpen": "This site is open now.",
   "command.noRecent": "No Recent Sites",
   "command.clearRecent": "Clear Recent…",
   // A copy of the whole site as a ZIP, and a site opened from one (4.7): not Export's website.

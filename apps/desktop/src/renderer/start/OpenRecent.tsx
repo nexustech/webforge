@@ -140,6 +140,7 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
                 submenu,
                 // The site open now: shown, but opening it again would only start the window over.
                 enabled: !site.open,
+                disabledReason: site.open ? t("command.openRecent.isOpen") : undefined,
                 run: () =>
                   openSiteWith(() => projectApi(project).openRecent(site.id), restart).then(
                     (message) => {
