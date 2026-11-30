@@ -176,12 +176,12 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
 
   // One step, named; Open larger hidden, and the picture links there.
   const after = await steps.count();
-  await expect(steps.last()).toContainText(/link/i);
+  await expect(page.locator('.undo-history__step[aria-current="step"]')).toContainText(/link/i);
   await expect(enlarge).toHaveCount(0);
-  await expect(canvas().getByRole("link", { name: "Our shop front" })).toHaveAttribute(
-    "href",
-    "https://shop.example",
-  );
+  // The canvas draws every link's address as "#", so nothing is followed while editing: the
+  // picture is a link named by its alt text, and no longer the Open larger one.
+  await expect(canvas().getByRole("link", { name: "Our shop front", exact: true })).toHaveCount(1);
+  await expect(canvas().getByRole("link", { name: NAME })).toHaveCount(0);
 
   await field.getByRole("button", { name: "Remove Link" }).click();
   await expect(steps).toHaveCount(after + 1);
