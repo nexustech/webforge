@@ -50,7 +50,7 @@ describe("openSiteWith", () => {
       openSiteWith(async () => {
         throw new Error("IPC gone");
       }, restart),
-    ).resolves.toBe("Webforge couldn't open the site.");
+    ).resolves.toBe("Webforge couldn't open the site. Try again, or restart Webforge first.");
     expect(restart).not.toHaveBeenCalled();
   });
 

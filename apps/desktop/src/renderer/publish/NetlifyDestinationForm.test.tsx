@@ -175,7 +175,9 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
 
     expect(cancelSignIn).toHaveBeenCalled();
     await screen.findByRole("button", { name: "Sign In with Netlify" });
-    expect(screen.queryByText("Signing in was cancelled.")).toBeNull();
+    expect(
+      screen.queryByText("Signing in was cancelled. Sign in again, or paste a token instead."),
+    ).toBeNull();
     expect(screen.queryByText(/Approve Webforge/)).toBeNull();
   });
 

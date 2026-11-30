@@ -110,9 +110,15 @@ describe("importItems", () => {
 
     expect(added).toEqual([prices]);
     expect(notify.mock.calls).toEqual([
-      ["logo.gif isn't an image or document Media takes, so it wasn't added."],
-      ["poster.png is too large. Media takes files up to 50 MB and images up to 50 megapixels."],
-      ["notes.txt isn't plain text, so it wasn't added. It may be another kind of file renamed."],
+      [
+        "logo.gif isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+      ],
+      [
+        "poster.png is too large. Media takes files up to 50 MB and images up to 50 megapixels: make it smaller, then add it again.",
+      ],
+      [
+        "notes.txt isn't plain text, so it wasn't added. It may be another kind of file renamed: open it in the program that made it and save it as plain text.",
+      ],
     ]);
   });
 
@@ -128,8 +134,10 @@ describe("importItems", () => {
     await importItems(async () => ({ status: "canceled" }), notify);
 
     expect(notify.mock.calls).toEqual([
-      ["This site is read-only, so nothing can be added to it."],
-      ["Webforge couldn't add the files."],
+      [
+        "This site is read-only, so nothing can be added to it. Save a copy of it with File › Save a Copy as ZIP…, then open that.",
+      ],
+      ["Webforge couldn't add the files. Try again, or add them one at a time."],
     ]);
   });
 
@@ -286,7 +294,9 @@ describe("importDrop (R13b)", () => {
       items: [{ ...prices, id: "a.jpg" }],
       complete: false,
     });
-    expect(notify).toHaveBeenCalledWith("Webforge couldn't add the files.");
+    expect(notify).toHaveBeenCalledWith(
+      "Webforge couldn't add the files. Try again, or add them one at a time.",
+    );
   });
 
   it("stops before the next request once asked, keeping what came in (#1745)", async () => {
