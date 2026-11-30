@@ -411,6 +411,7 @@ export type ElementHint =
   | "buttonLink"
   | "blog"
   | "contactButtons"
+  | "contactButtonsOff"
   | "whatsappNumber"
   | "webAddress";
 

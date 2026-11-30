@@ -10,9 +10,14 @@ export type MenuPoint = { readonly x: number; readonly y: number };
 /**
  * Where a right-click menu opens: at the pointer, or, from the keyboard (Shift+F10, the Menu key),
  * where there is no pointer, below the start of the row it was asked for on.
+ *
+ * The keyboard's `contextmenu` has `button` −1 in Electron (its point is the mouse's last, and its
+ * `pointerType` still "mouse"), or no point at all on some systems. A pointer's has a button of its
+ * own: 2 for a right-click, and 0 for macOS's Ctrl+click, which once opened at the row's start, so
+ * possibly under the pointer, where letting go runs the item there (#1792, #1771).
  */
 export function menuPointOf(event: MouseEvent<Element>): MenuPoint {
-  const keyboard = event.button !== 2 || (event.clientX === 0 && event.clientY === 0);
+  const keyboard = event.button < 0 || (event.clientX === 0 && event.clientY === 0);
   if (!keyboard) return { x: event.clientX, y: event.clientY };
   const box = event.currentTarget.getBoundingClientRect();
   return { x: box.left + 16, y: box.bottom };

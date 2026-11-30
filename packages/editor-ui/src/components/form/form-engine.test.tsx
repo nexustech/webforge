@@ -476,6 +476,39 @@ describe("Form (2.21)", () => {
     expect(email.getAttribute("type")).toBe("email");
     expect(email.getAttribute("maxlength")).toBe("20");
   });
+
+  it("gives a password field a button that shows what was typed, checked or not (#1735)", async () => {
+    function Host() {
+      const state = useForm(
+        {
+          fields: [
+            { kind: "text", name: "password", label: "Password", inputType: "password" },
+            {
+              kind: "text",
+              name: "token",
+              label: "Token",
+              inputType: "password",
+              secret: "token",
+              validate: (text) => (text === "" ? "Paste a token" : undefined),
+            },
+          ],
+          schema: z.unknown(),
+          toModel: (values) => values,
+        },
+        { password: "", token: "" },
+      );
+      return <Form form={state} />;
+    }
+    render(<Host />);
+    const user = userEvent.setup({ delay: null });
+    const password = screen.getByLabelText<HTMLInputElement>("Password");
+    const token = screen.getByLabelText<HTMLInputElement>("Token");
+    expect([password.type, token.type]).toEqual(["password", "password"]);
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    await user.click(screen.getByRole("button", { name: "Show token" }));
+    expect([password.type, token.type]).toEqual(["text", "text"]);
+  });
 });
 
 describe("FormDialog (2.21, B4)", () => {

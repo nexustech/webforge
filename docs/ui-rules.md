@@ -22,7 +22,7 @@ Checked at 960 × 600 and 1366 × 768, in Dark and Light, and at 125% interface 
 | **The controls get the room.** In a dialog with a preview, the preview gives way first in a small window.                                                                                                     | H3                   | `e2e/app/styling-dialogs-fit.spec.ts`                                                                                        |
 | **A toolbar fits its one line** and the canvas doesn't move as it comes and goes. No band is kept empty for something that isn't showing.                                                                     | L8, #1577            | `e2e/app/breadcrumb-line.spec.ts`                                                                                            |
 | **A menu opened at a point** (a right-click) fits too, wherever the point is.                                                                                                                                 | #1713                | `dialog-fit.spec.ts`, rule 2, for the element's menu opened on the canvas; `layers-tools.spec.ts` for the room it opens with |
-| **No label, name or file name is cut** where the window can't be made larger. It wraps to a second line, or its column takes the width its longest text needs. A file name never breaks inside its extension. | M7, L2, #1007, #1719 | **Review only**, but for the Edit panel's sideways scroll. Found three times                                                 |
+| **No label, name or file name is cut** where the window can't be made larger. It wraps to a second line, or its column takes the width its longest text needs. A file name never breaks inside its extension. | M7, L2, #1007, #1719 | The Edit panel's field labels: `edit-panel.spec.ts` with `cutText` (#1719). **Review only** elsewhere. Found three times     |
 
 ## 2. Nothing typed is lost
 
@@ -71,7 +71,7 @@ Checked at 960 × 600 and 1366 × 768, in Dark and Light, and at 125% interface 
 In the order a check would pay back, by how often each fault came back:
 
 1. **A disabled control with no reason** (four times). A walk of every menu and every story's disabled controls, failing one with no reason. #1714 asks for a test of each control it names (three menu items and the Edit panel's disabled group buttons); the walk itself has no issue yet.
-2. **Cut text** (three times). A story and E2E helper that fails a label whose text is wider than its box. #1719 asks for it in the Edit panel.
+2. **Cut text** (three times). `cutText` (`e2e/app/cut-text.ts`, #1719) fails text wider than its box and a word split across two lines. `edit-panel.spec.ts` runs it over the Edit panel's field labels at 960 × 600, 125% and 150% text, with the right column at its 200 px minimum. Every other panel and dialog is still held by review: running it from `dialog-fit.spec.ts`'s `CASES` has no issue yet.
 3. **A control hidden until hovered** (twice). `target-size.spec.ts` already finds hover-only controls; it could fail one that has no resting state. #1697 dealt with the two the first fix left; the check has no issue yet.
 4. **A menu opened at a point**: now checked, by `dialog-fit.spec.ts`'s case for the element's menu opened on the canvas, and by `layers-tools.spec.ts` where it has room on neither side of the pointer (#1713).
 5. **An internal value on screen** (three times). Diagnostics' identifier-pattern test, run over every story's text.

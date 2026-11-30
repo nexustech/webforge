@@ -49,6 +49,8 @@ export const versions = {
   "versionHistory.restore.description":
     "Every page goes back to how it was on {date}. {appName} saves a version of the site as it is now first, and you can undo the restore.",
   "versionHistory.restore.confirm": "Restore Version",
+  // Once restoring takes over a second (#1745).
+  "versionHistory.restoring": "Restoring “{name}”…",
   "versionHistory.restored": "Restored “{name}”. Undo puts the site back as it was.",
   "versionHistory.history.restored": "Restored version “{name}”",
   "versionHistory.unreadable.gone": "That version is no longer in this site.",

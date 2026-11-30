@@ -46,6 +46,12 @@ export const ELEMENT_MENU_COMMANDS = {
 /** The gap between the point and the menu, on the side it opens to. */
 const SIDE_OFFSET = 4;
 
+/**
+ * Where the menu opens from, when not from the point itself: lifted to the title bar's foot and
+ * opening beside the pointer (#1713, #1771), or the point moved into the window (#1771).
+ */
+type Placement = { readonly at: MenuPoint; readonly side: "bottom" | "right" };
+
 /** Props of {@link ElementMenu}. */
 export type ElementMenuProps = {
   /** Where the menu is open; closed while null. */
@@ -126,24 +132,36 @@ export function ElementMenu({
     );
 
   // Where the menu opens: at the pointer, or, when its items need more room than there is above
-  // or below the pointer, at the title bar's foot, so it opens downwards and has all the room
-  // below the bar (#1713). Measured once it's laid out, before it's painted.
+  // or below the pointer, at the title bar's foot, so it has all the room below the bar (#1713).
+  // Measured once it's laid out, before it's painted.
   const clearance = useMenuClearance();
   // The menu's box once Radix has mounted it, which can be a render after it opens.
   const [content, setContent] = useState<HTMLDivElement | null>(null);
-  const [lifted, setLifted] = useState<MenuPoint | null>(null);
+  const [placement, setPlacement] = useState<Placement | null>(null);
   useLayoutEffect(() => {
     const element = content;
     if (at === null || element === null) {
-      setLifted(null);
+      setPlacement(null);
       return;
     }
-    // Its items' height, with its border, against the room Radix gives it on each side.
-    const needed = element.scrollHeight + element.offsetHeight - element.clientHeight;
-    const below = window.innerHeight - at.y - SIDE_OFFSET;
-    const above = at.y - SIDE_OFFSET - clearance;
-    const fitsNeither = needed > below && needed > above;
-    setLifted(fitsNeither ? { x: at.x, y: clearance } : null);
+    // The point in the window: the keyboard's (Shift+F10) is the element's foot and 16 px in from
+    // its left edge, outside the window for a tall, wide or scrolled element (#1771).
+    const x = Math.min(Math.max(at.x, 0), window.innerWidth);
+    const y = Math.min(Math.max(at.y, clearance), window.innerHeight);
+    // Its items' height, with its border, against the room Radix gives it on each side. Whole
+    // pixels, so a side fits only with one to spare: at 125% one short by a fraction scrolled.
+    const needed = element.scrollHeight + element.offsetHeight - element.clientHeight + 1;
+    const below = window.innerHeight - y - SIDE_OFFSET;
+    const above = y - SIDE_OFFSET - clearance;
+    if (needed > below && needed > above) {
+      // Beside the pointer, never under it (#1771): where `contextmenu` comes with the press
+      // (macOS, Linux), a menu under the pointer runs the item it's let go over. Radix puts it on
+      // the left where the right has no room, the same gap off the pointer.
+      // Its top the gap below the bar, as an unlifted menu keeps from its point.
+      setPlacement({ at: { x, y: clearance + SIDE_OFFSET }, side: "right" });
+    } else {
+      setPlacement(x === at.x && y === at.y ? null : { at: { x, y }, side: "bottom" });
+    }
   }, [at, clearance, content]);
 
   return (
@@ -153,10 +171,11 @@ export function ElementMenu({
         if (!open) onClose();
       }}
     >
-      <MenuPointTrigger at={lifted ?? at} />
+      <MenuPointTrigger at={placement?.at ?? at} />
       {/* Named by its own label: the point it opens from has no name to lend it. */}
       <DropdownMenuContent
         ref={setContent}
+        side={placement?.side ?? "bottom"}
         align="start"
         sideOffset={SIDE_OFFSET}
         aria-label={t("elementMenu.label")}

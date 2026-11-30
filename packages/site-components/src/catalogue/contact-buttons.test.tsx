@@ -102,6 +102,12 @@ describe("the Contact buttons (#1136)", () => {
       "[contactButtons]",
     );
     expect(renderOnCanvas({ whatsapp: true }, canvas)).toContain("[whatsappNumber]");
+    // None turned on says so, whatever the details are (#1785).
+    const off = { call: false, whatsapp: false, email: false };
+    expect(renderOnCanvas(off, canvas)).toContain("[contactButtonsOff]");
+    expect(renderOnCanvas(off, { ...canvas, setting: () => undefined })).toContain(
+      "[contactButtonsOff]",
+    );
     expect(renderOnCanvas({}, canvas)).not.toContain("buttons-room");
   });
 

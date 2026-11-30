@@ -89,7 +89,8 @@ export const themePanelArea: Area<WindowContext> = {
           theme: { siteWide, names: ownThemes, notify: (message) => toast(message) },
           notify: (message) => toast(message),
         },
-        itemPreviews,
+        // The first device shown says what the previews show, once (#1785).
+        itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
         itemCss: itemCssThrough(api),
       },
     );

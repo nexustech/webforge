@@ -374,9 +374,16 @@ export const theme = {
   "style.description":
     "Changes show on the page as you make them. Choose where they apply, then select Apply.",
   "style.preview": "Preview",
-  // Under the preview when it fills in a contact detail the site hasn't set (#1772); {section} is
-  // Site Settings' section for them (site.settings.section.contact).
-  "style.preview.sampleDetails": "Sample details: add yours in Site Settings › {section}",
+  // Under Style This…'s previews when they fill in contact details the site hasn't set (#1772),
+  // naming them (#1785): "Sample phone number and email address: add yours in Site Settings ›
+  // Contact & hours". {section} is Site Settings' tab for them (site.settings.section.contact).
+  "style.preview.sample": "Sample {details}: add yours in Site Settings › {section}",
+  "style.preview.sample.contact.businessName": "business name",
+  "style.preview.sample.contact.phone": "phone number",
+  "style.preview.sample.contact.email": "email address",
+  "style.preview.sample.contact.address": "address",
+  // In place of a preview of an item that shows nothing, when the canvas has no words for why.
+  "style.preview.nothing": "Nothing to show yet",
   "style.scope": "Where it applies",
   "style.scope.this": "This {item} only",
   "style.scope.page": "Every {item} on this page",

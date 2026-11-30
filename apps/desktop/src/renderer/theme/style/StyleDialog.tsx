@@ -40,7 +40,9 @@ export type StyleDialogProps = {
   /** What applying asks with: D7 beyond the page, a theme's name. */
   readonly asks?: StyleAsks | undefined;
   /** The item drawn on a device, in the site's theme; none without a CSS compiler. */
-  readonly itemPreviews?: ((node: NodeDoc, device: "desktop" | "mobile") => ReactNode) | undefined;
+  readonly itemPreviews?:
+    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
+    | undefined;
   /** The *CSS* tab beside the groups in Advanced mode (3.14); none without it. */
   readonly itemCss?: ItemCssServices | undefined;
 };
@@ -119,7 +121,7 @@ function OpenStyleDialog({
         preview={
           <PreviewStrip
             label={t("style.preview")}
-            draw={(device) => itemPreviews?.(node, device)}
+            draw={(device, first) => itemPreviews?.(node, device, first)}
           />
         }
         actions={
