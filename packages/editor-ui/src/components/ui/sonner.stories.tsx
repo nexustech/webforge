@@ -35,7 +35,8 @@ function WorkingToast() {
   useEffect(() => {
     // A progress notice, as an export or a Media import shows it: the editor's one spinner (#1745),
     // with a quiet Cancel.
-    toast.loading("Adding 3 of 20 pictures…", {
+    toast.loading("Adding to Media…", {
+      description: "3 of 20 added",
       action: { label: "Cancel", onClick: () => undefined },
       className: QUIET_ACTION_TOAST,
       duration: Number.POSITIVE_INFINITY,
