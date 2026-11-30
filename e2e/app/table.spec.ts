@@ -284,17 +284,28 @@ test("outlines a row, names its size, opens its menu where it is, edits a cell a
   );
 
   // Right-clicked, its menu opens where the pointer is: below it, or above it where there's no
-  // room below (a smaller window, a menu with reasons under its items, #1677).
+  // room below (a smaller window, a menu with reasons under its items, #1677). Where its items fit
+  // neither side, it opens just under the 40 px title bar, with all the room below it (#1713).
   await page.mouse.click(second.x, second.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Element actions" });
   await expect(menu).toBeVisible();
   const menuBox = await boxOf(menu);
   expect(Math.abs(menuBox.x - second.x)).toBeLessThan(24);
-  const fromPointer = Math.min(
-    Math.abs(menuBox.y - second.y),
-    Math.abs(menuBox.y + menuBox.height - second.y),
-  );
-  expect(fromPointer).toBeLessThan(24);
+  // Its items with its border, against the room on each side less its 4 px gap from the point.
+  const { needed, windowHeight } = await menu.evaluate((root) => ({
+    needed: root.scrollHeight + root.getBoundingClientRect().height - root.clientHeight,
+    windowHeight: window.innerHeight,
+  }));
+  if (needed > windowHeight - second.y - 4 && needed > second.y - 4 - 40) {
+    expect(menuBox.y).toBeGreaterThanOrEqual(39);
+    expect(menuBox.y).toBeLessThanOrEqual(60);
+  } else {
+    const fromPointer = Math.min(
+      Math.abs(menuBox.y - second.y),
+      Math.abs(menuBox.y + menuBox.height - second.y),
+    );
+    expect(fromPointer).toBeLessThan(24);
+  }
   await page.keyboard.press("Escape");
   // Gone before the canvas is clicked again: it closes with an animation.
   await expect(menu).toBeHidden();

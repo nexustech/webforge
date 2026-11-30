@@ -398,11 +398,12 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
       .catch(() => undefined);
   expect(await current()).toBe("Newer");
 
-  // Most recently opened first, pinned or not; the open site can't be opened again.
+  // Most recently opened first, pinned or not; the open site can't be opened again, and says why
+  // under its name (#1714), where the menu is the app's own: not in macOS's native one.
   await expect
     .poll(() => submenuItems(running(), page, "File", "Open Recent"))
     .toEqual([
-      { label: "Newer", enabled: false },
+      { label: expect.stringMatching(/^Newer(This site is open now\.)?$/), enabled: false },
       { label: "Older", enabled: true },
       { label: "Clear Recent…", enabled: true },
     ]);

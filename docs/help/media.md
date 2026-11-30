@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add pictures and documents to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-11-28
+updated: 2026-11-30
 ---
 
 # Media
@@ -22,7 +22,7 @@ updated: 2026-11-28
 - **pictures:** JPEG and PNG;
 - **documents:** PDF, Word, Excel, PowerPoint, OpenDocument, plain text and CSV.
 
-Each file can be up to 50 MB, and each picture up to 50 megapixels. A file gets a web-friendly name from its file name, such as `shop-front`.
+Each file can be up to 50 MB, and each picture up to 50 megapixels. {appName} counts a megabyte as 1,000,000 bytes, as a Mac does, so Windows' File Explorer shows the same file a little smaller: 50 MB here is about 47.6 MB there. A file gets a web-friendly name from its file name, such as `shop-front`.
 
 Media, and every place you choose a picture (an Image's **Choose an Image…**, Site Settings' **Logo** and **Site icon**, a page's **Share image**), shows each file by its file name. A long name is shortened in the middle, keeping its end and its extension, such as `rive…ast.jpg`; point at it to see it whole.
 

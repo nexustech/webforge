@@ -343,10 +343,10 @@ describe("MediaPanel", () => {
     await render();
 
     const tile = container.querySelector("li");
-    expect(tile === null ? "" : spokenText(tile)).toBe("1.4 MBStock.xlsx");
+    expect(tile === null ? "" : spokenText(tile)).toBe("1.5 MBStock.xlsx");
     await act(async () => button("Stock.xlsx")?.click());
     expect(container.querySelector('[aria-label="Stock.xlsx details"]')?.textContent).toContain(
-      "Excel spreadsheet, 1.4 MB",
+      "Excel spreadsheet, 1.5 MB",
     );
     expect(container.querySelector("img")).toBeNull();
   });

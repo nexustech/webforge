@@ -54,8 +54,6 @@ export const site = {
   "site.media.pastedImage": "Pasted image",
   "site.media.fileSize": "{width} × {height} px",
   "site.media.documentFacts": "{type}, {size}",
-  "site.media.size.kb": "{size} KB",
-  "site.media.size.mb": "{size} MB",
   "site.media.type.pdf": "PDF document",
   "site.media.type.word": "Word document",
   "site.media.type.excel": "Excel spreadsheet",
@@ -442,6 +440,12 @@ export const site = {
   // After a file that couldn't be opened, beside why (#1167).
   "site.start.openAnother": "Choose Another File…",
   "site.start.recent": "Recent sites",
+  // On the recent site being opened, after a second (#1745).
+  "site.start.opening": "Opening…",
+  // Said by the start screen while a site opens (#1745): of the pressed card's site, to a screen
+  // reader, or shown over the screen when it was opened another way.
+  "site.start.openingNamed": "Opening {name}…",
+  "site.start.openingSite": "Opening your site…",
   "site.start.noRecent": "Sites you open or create appear here.",
   "site.start.edited": "Edited {when}",
   "site.start.opened": "Opened {when}",

@@ -9,11 +9,16 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { OpenRecent } from "./OpenRecent.js";
+import { endSiteOpening } from "./open-site.js";
 import { SiteCommands } from "./SiteCommands.js";
 
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  // A site opened keeps the window waiting until it starts over, which `restart` here doesn't do.
+  endSiteOpening();
+});
 
 const project = {
   sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
@@ -140,11 +145,19 @@ describe("File › Open Recent (3.18, PF-1)", () => {
       ["Florist", true],
       ["Clear Recent…", true],
     ]);
+    // It says why, under it in the menu (#1714); the others don't.
+    expect(submenu(registry).map((command) => command.disabledReason)).toEqual([
+      "This site is open now.",
+      undefined,
+      undefined,
+    ]);
     expect(registry.run(`site.openRecent.${"2".repeat(32)}`)).toBe(false);
     expect(fake.openRecent).not.toHaveBeenCalled();
-    // Nor in the command box.
+    // In the command box, off and saying why, as other commands with a reason are (#1010, #1714).
     await userEvent.click(screen.getByRole("button", { name: /^Search commands/ }));
-    expect(screen.queryByRole("option", { name: "Open Recent: Bakery" })).toBeNull();
+    const option = screen.getByRole("option", { name: /^Open Recent: Bakery/ });
+    expect(option.getAttribute("aria-disabled")).toBe("true");
+    expect(option.getAttribute("aria-description")).toBe("This site is open now.");
   });
 
   it("names a site's folder when another shown shares its name", async () => {

@@ -291,6 +291,8 @@ type Drawn = {
   readonly outside: readonly string[];
   /** How the frame is drawn, for a failure to say. */
   readonly transform: string;
+  /** The smallest of the Contact buttons as drawn; none without them (#1725). */
+  readonly buttons: number | null;
 };
 
 /**
@@ -309,6 +311,7 @@ function drawnPreview(page: Page, device: string): Promise<Drawn | null> {
     const scale = view.width / frame.offsetWidth;
     let text: number | null = null;
     let rule: number | null = null;
+    let buttons: number | null = null;
     const outside: string[] = [];
     for (const element of inside.body.querySelectorAll("*")) {
       const rect = element.getBoundingClientRect();
@@ -321,6 +324,9 @@ function drawnPreview(page: Page, device: string): Promise<Drawn | null> {
       if (words)
         text = Math.min(text ?? Number.POSITIVE_INFINITY, parseFloat(style.fontSize) * scale);
       if (element.tagName === "HR") rule = rect.height * scale;
+      if (element.classList.contains("site-contact-button")) {
+        buttons = Math.min(buttons ?? Number.POSITIVE_INFINITY, rect.height * scale);
+      }
       const placed =
         ["fixed", "sticky"].includes(style.position) ||
         (element.tagName === "NAV" && element.closest("[class*=contact]") !== null);
@@ -340,7 +346,7 @@ function drawnPreview(page: Page, device: string): Promise<Drawn | null> {
         outside.push(`${element.tagName.toLowerCase()}.${element.className}`);
       }
     }
-    return { height: box.height, text, rule, outside, transform: frame.style.transform };
+    return { height: box.height, text, rule, outside, transform: frame.style.transform, buttons };
   }, `Preview on ${device}`);
 }
 
@@ -396,6 +402,10 @@ for (const size of [
               if (!section && drawn.text !== null && drawn.text < 10.99)
                 return `text ${drawn.text} px (${drawn.transform})`;
               if (type === "Divider" && (drawn.rule ?? 0) <= 0) return "no rule";
+              // They float at their own size on a site, so they're drawn so here (#1725).
+              if (type === "ContactButtons" && (drawn.buttons ?? 0) < 32) {
+                return `buttons ${drawn.buttons} px`;
+              }
               if (drawn.outside.length > 0) return `outside: ${drawn.outside.join(", ")}`;
               return "fits";
             },

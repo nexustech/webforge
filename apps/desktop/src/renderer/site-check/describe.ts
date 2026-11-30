@@ -1,3 +1,4 @@
+import { formatFileSize } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import type { ColorRole, MenuItem, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
@@ -78,14 +79,6 @@ export function describePlace(
   }
 }
 
-/** `bytes` in MB, as the Media panel writes sizes. */
-const megabytes = (bytes: number) =>
-  new Intl.NumberFormat(undefined, {
-    style: "unit",
-    unit: "megabyte",
-    maximumFractionDigits: 1,
-  }).format(bytes / 1_000_000);
-
 /** What else the panel says of `finding`: a ratio, a size; `undefined` when nothing. */
 export function describeDetail(finding: Finding): string | undefined {
   const { values } = finding;
@@ -109,7 +102,7 @@ export function describeDetail(finding: Finding): string | undefined {
   if (values.width !== undefined && values.height !== undefined) {
     return t("siteCheck.detail.size", { width: values.width, height: values.height });
   }
-  if (typeof values.bytes === "number") return megabytes(values.bytes);
+  if (typeof values.bytes === "number") return formatFileSize(values.bytes);
   // The address of a file from another website (3.9), as the code has it. An http:// one can't be
   // allowed, as Settings take https:// addresses only, so it says what to do instead.
   if (typeof values.url === "string") {

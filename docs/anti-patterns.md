@@ -165,11 +165,11 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 
 ### 19. Measuring once what the app or the platform settles a moment later
 
-- **Looks like:** the title bar's fit was measured once after a resize, while on Linux the window controls' overlay reports the room for the size before it for a moment (`small-window.spec.ts`, fixed in #1341). The canvas's tooltips were hovered before the canvas was ready (#1125). Theme Studio's accent radio was read while the studio was still laying out (#1277). A point on a new Table's row was picked before the canvas had compiled the Table's styles, so the rows grew under the pointer and left it on the Table's headings (#1350).
+- **Looks like:** the title bar's fit was measured once after a resize, while on Linux the window controls' overlay reports the room for the size before it for a moment (`small-window.spec.ts`, fixed in #1341). The canvas's tooltips were hovered before the canvas was ready (#1125). Theme Studio's accent radio was read while the studio was still laying out (#1277). A point on a new Table's row was picked before the canvas had compiled the Table's styles, so the rows grew under the pointer and left it on the Table's headings (#1350). The element menu's arrow keys were pressed one after another without waiting: Radix moves the focus in a timer after each key, so on a slow macOS runner the presses made before it had moved all aimed at the same next item, and thirty presses never reached the last (#1707).
 - **Why it hurts:** the test passes on a fast machine and fails at random on a busy CI runner, often on one OS only. Each failure costs a fix and a full re-run, and the merge queue holds every PR behind it: races like these were among the most common causes of the 32% of PR runs that failed in the week of 16 Nov 2026.
 - **Instead:** wait for the condition itself, with `expect.poll` or `toPass` around the measurement, never a fixed sleep or a longer timeout. A failure on one OS only is a real bug until shown otherwise.
 - **Motion is off by default (#1493):** every E2E test runs with reduced motion and a sheet that ends each transition and animation at once (`e2e/no-motion.ts`), so a new test doesn't need its own wait for a fade or a slide. What motion doesn't cover still needs a wait: layout settling, timers, a slow renderer, and something that unmounts once its animation ends (a closing dialog, #1478). A test about motion itself turns it back on (`e2e/README.md`).
-- **Found by:** #1347's survey of the CI failures of 9–23 Nov 2026.
+- **Found by:** #1347's survey of the CI failures of 9–23 Nov 2026; again in #1707 (a key press read before Radix's timer had moved the focus).
 
 ### 20. A poll whose failure doesn't say what it saw
 
