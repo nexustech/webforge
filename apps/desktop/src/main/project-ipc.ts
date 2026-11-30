@@ -136,6 +136,11 @@ export function registerProjectHandlers(
       readonly backups: Pick<Backups, "keptBeforeUpdate">;
       readonly version: string;
     };
+    /**
+     * Tells the window the person has chosen a file in a dialog here, so it says the site is
+     * opening only from then, never while the dialog is up (#1745).
+     */
+    readonly chosen?: () => void;
   } = {},
 ): void {
   const {
@@ -170,6 +175,7 @@ export function registerProjectHandlers(
     if (path === undefined) {
       return { status: "canceled" };
     }
+    options.chosen?.();
     await beforeSwitch?.();
     about = undefined;
     const result = await session.create(path, {
@@ -191,7 +197,9 @@ export function registerProjectHandlers(
   });
   registerIpcHandler(ipc, "openProject", isTrustedSender, async () => {
     const path = await dialogs.chooseProjectToOpen();
-    return path === undefined ? { status: "canceled" } : open(path);
+    if (path === undefined) return { status: "canceled" };
+    options.chosen?.();
+    return open(path);
   });
   // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses.
   // A copy of the site the renderer was loaded for: never of one a hand-off opened meanwhile (#663).
@@ -272,6 +280,7 @@ export function registerProjectHandlers(
     if ("reason" in site) return { status: "failed", reason: site.reason };
     const path = await dialogs.chooseNewProjectPath(site.name);
     if (path === undefined) return { status: "canceled" };
+    options.chosen?.();
     await beforeSwitch?.();
     about = undefined;
     return session.create(path, {

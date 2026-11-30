@@ -1,6 +1,6 @@
 import { cn, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { useSiteOpening } from "./open-site.js";
+import { useSiteOpeningShown } from "./open-site.js";
 
 /** The notice's look, once it shows: a small pill that stands out from what it's over. */
 const PILL =
@@ -21,7 +21,7 @@ export function SiteOpeningNotice({
   /** The recent site whose card was pressed, if one was. */
   readonly name?: string | undefined;
 }) {
-  const busy = useSiteOpening();
+  const busy = useSiteOpeningShown();
   return (
     <Loading busy={busy} className={name === undefined ? cn(PILL, className) : "sr-only"}>
       {name === undefined ? t("site.start.openingSite") : t("site.start.openingNamed", { name })}

@@ -12,7 +12,7 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
-import { endSiteOpening } from "./open-site.js";
+import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
 const info = { name: "Webforge", version: "1.0.0" };
@@ -425,7 +425,7 @@ describe("StartScreen", () => {
     expect(sites.openRecent).toHaveBeenCalledOnce();
   });
 
-  it("says a site is opening over the dimmed screen when it wasn't a card (#1745)", async () => {
+  it("says a site is opening over the dimmed screen once a file is chosen, never behind the dialog (#1745)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const sites = api([bakery]);
@@ -437,7 +437,12 @@ describe("StartScreen", () => {
       });
       expect(sites.open).toHaveBeenCalledOnce();
       expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
-      // The ways in wait, dimmed, so they don't look as if they'd work.
+      // While the person chooses in main's dialog, nothing dims or says anything, however long.
+      await act(async () => vi.advanceTimersByTime(5 * LOADING_DELAY_MS));
+      expect(container.querySelector("aside")?.className).not.toContain("opacity-60");
+      expect(openingStatus()?.textContent).toBe("");
+      // Main says a file was chosen: now the ways in wait, dimmed, so they don't look as if they'd work.
+      await act(async () => siteChosen());
       expect(container.querySelector("aside")?.className).toContain("opacity-60");
       expect(container.querySelector("main section")?.className).toContain("opacity-60");
       expect(openingStatus()?.textContent).toBe("");

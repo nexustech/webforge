@@ -30,7 +30,13 @@ import { useDocument } from "../editor/use-document.js";
 import { useGesture } from "../editor/use-gesture.js";
 import { siteSession } from "../storage/index.js";
 import { documentFacts, documentIcon } from "./document-types.js";
-import { type ImportProgress, importDrop, importItems } from "./import-media.js";
+import {
+  type ImportProgress,
+  importDrop,
+  importItems,
+  importOutcome,
+  quarterly,
+} from "./import-media.js";
 import {
   addMedia,
   CROP_PRESETS,
@@ -116,39 +122,43 @@ export function MediaPanel({
   };
 
   /**
-   * Imports a drop (#1745): after the editor's one delay a notice counts the files in, with Cancel,
-   * which stops before the next request. What came in stays, as one step, and the notice says how
-   * many with Undo. Only Cancel stops it: Esc and closing the notice don't, and closing the window
-   * lets main finish the request it's on, then closes the site as at any other time.
+   * Imports a drop (#1745): after the editor's one delay a notice counts the files that came in,
+   * with Cancel, which stops before the next request. What came in stays, as one step, and the
+   * notice says how many with Undo, as it does when a later request fails. Only Cancel stops it: Esc
+   * and closing the notice don't, and closing the window lets main finish the request it's on, then
+   * closes the site as at any other time.
    */
   const dropFiles = async (files: readonly File[]) => {
     const stop = new AbortController();
-    const { result: added, progress } = await runWithProgress<ImportProgress, readonly MediaMeta[]>(
-      {
-        working: t("site.media.adding"),
-        describe: (reached) => t("site.media.adding.count", { ...reached }),
-        cancelLabel: t("site.media.adding.cancel"),
-        cancelling: t("site.media.adding.stopping"),
-        cancel: async () => stop.abort(),
-        run: (onProgress) =>
-          importItems(() => importDrop(files, api(), { onProgress, signal: stop.signal }), notify),
-        failed: [],
-        failureKey: "media.import",
-        after: LOADING_DELAY_MS,
-      },
-    );
-    const stopped = stop.signal.aborted && added.length > 0;
-    // Stopped, the step's Undo notice takes the progress notice's place; otherwise it goes.
-    if (!stopped) toast.dismiss(progress);
+    const { result, progress } = await runWithProgress<
+      ImportProgress,
+      { readonly items: readonly MediaMeta[]; readonly complete: boolean }
+    >({
+      working: t("site.media.adding"),
+      describe: (reached) => t("site.media.adding.count", { ...reached }),
+      cancelLabel: t("site.media.adding.cancel"),
+      cancelling: t("site.media.adding.stopping"),
+      cancel: async () => stop.abort(),
+      run: (onProgress) =>
+        importOutcome(
+          () =>
+            importDrop(files, api(), { onProgress: quarterly(onProgress), signal: stop.signal }),
+          notify,
+        ),
+      failed: { items: [], complete: false },
+      failureKey: "media.import",
+      after: LOADING_DELAY_MS,
+    });
+    const added = result.items;
+    // The progress notice goes. Stopped, or a later request failed, the step's Undo notice says
+    // how many came in: a notice of its own, drawn as every Undo notice is, not the progress
+    // notice's quiet Cancel restyled.
+    toast.dismiss(progress);
+    const stopped = (stop.signal.aborted || !result.complete) && added.length > 0;
     addMedia(
       session,
       added,
-      stopped
-        ? {
-            message: t("site.media.addedSome", { done: added.length, total: files.length }),
-            id: String(progress),
-          }
-        : undefined,
+      stopped ? t("site.media.addedSome", { done: added.length, total: files.length }) : undefined,
     );
     const [first] = added;
     if (first !== undefined) setSelectedId(first.id);

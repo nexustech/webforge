@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
-import { endSiteOpening, openSiteWith } from "./open-site.js";
+import { endSiteOpening, openSiteWith, siteChosen } from "./open-site.js";
 import { SiteOpeningNotice } from "./SiteOpeningNotice.js";
 
 afterEach(() => {
@@ -41,5 +41,38 @@ describe("SiteOpeningNotice (#1745)", () => {
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("Opening “Rosa's Bakery”…");
     expect(status.className).toContain("sr-only");
+  });
+
+  it("says nothing while the person chooses in main's dialog, and nothing if they cancel", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    render(<SiteOpeningNotice className="fixed" />);
+    const status = screen.getByRole("status");
+    let answer: (result: ProjectResult) => void = () => undefined;
+
+    const opening = openSiteWith(
+      () => new Promise<ProjectResult>((resolve) => (answer = resolve)),
+      vi.fn(),
+      { choosing: true },
+    );
+    await act(async () => vi.advanceTimersByTime(5 * LOADING_DELAY_MS));
+    expect(status.textContent).toBe("");
+
+    // Cancelled: nothing was ever said.
+    await act(async () => {
+      answer({ status: "canceled" });
+      await opening;
+    });
+    await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(status.textContent).toBe("");
+
+    // Chosen: said after the one delay from then.
+    void openSiteWith(() => new Promise<ProjectResult>(() => undefined), vi.fn(), {
+      choosing: true,
+    });
+    await act(async () => siteChosen());
+    await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS - 1));
+    expect(status.textContent).toBe("");
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(status.textContent).toBe("Opening your site…");
   });
 });

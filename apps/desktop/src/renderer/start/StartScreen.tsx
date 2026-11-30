@@ -48,7 +48,13 @@ import { ShortcutSheet } from "../shell/ShortcutSheet.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { applyTheme, computerDark, onComputerThemeChange } from "../startup.js";
 import { watchUpdates } from "../updates/index.js";
-import { isSiteOpening, openSiteWith, takeFocusBack, useSiteOpening } from "./open-site.js";
+import {
+  isSiteOpening,
+  openSiteWith,
+  takeFocusBack,
+  useSiteOpening,
+  useSiteOpeningShown,
+} from "./open-site.js";
 import { RecentSites } from "./RecentSites.js";
 import { SiteCommands } from "./SiteCommands.js";
 import { SiteOpeningNotice } from "./SiteOpeningNotice.js";
@@ -201,6 +207,8 @@ export function StartScreen({
    * (architecture §10), not the 10 s after which UI rules §9.2 asks for a way to stop.
    */
   const busy = useSiteOpening();
+  // Dimmed only once the person has chosen a file, never behind the system's dialog (#1745).
+  const shown = useSiteOpeningShown();
   /** The recent site whose card was pressed, while it opens: its card says so. */
   const [opening, setOpening] = useState<string | undefined>(undefined);
 
@@ -234,10 +242,15 @@ export function StartScreen({
     let opened = false;
     // `openSiteWith` never throws: a failure comes back as its message, the wait already over, so
     // the message is said outside an inert screen.
-    const text = await openSiteWith(request, () => {
-      opened = true;
-      (restart ?? (() => window.location.reload()))();
-    });
+    const text = await openSiteWith(
+      request,
+      () => {
+        opened = true;
+        (restart ?? (() => window.location.reload()))();
+      },
+      // Open… shows main's dialog first; a recent site opens at once.
+      { choosing: site === undefined },
+    );
     // Opened, the window starts over: it stays waiting until then.
     if (opened) return;
     setOpening(undefined);
@@ -286,7 +299,7 @@ export function StartScreen({
               inert={busy}
             >
               <StartActions
-                waiting={busy}
+                waiting={shown}
                 info={info}
                 // The welcome's cards are the actions until there are recent sites: never both (#1167).
                 actions={recent !== undefined && recent.length > 0}
@@ -296,7 +309,7 @@ export function StartScreen({
                 className={cn(
                   "flex min-w-0 flex-1 flex-col overflow-y-auto px-10 py-10",
                   // Opened from elsewhere than a card, the whole screen waits, dimmed (#1745).
-                  busy && opening === undefined && "opacity-60",
+                  shown && opening === undefined && "opacity-60",
                 )}
               >
                 {/* An earlier message goes while a site opens: the notice could cover its button. */}
@@ -323,7 +336,7 @@ export function StartScreen({
                         sites={recent}
                         locale={locale}
                         onOpen={(site) => void run(() => api.openRecent(site.id), site.id)}
-                        busy={busy && opening !== undefined}
+                        busy={shown && opening !== undefined}
                         opening={opening}
                         onPin={(site, pinned) =>
                           void changeList(() => api.pinRecent(site.id, pinned))
