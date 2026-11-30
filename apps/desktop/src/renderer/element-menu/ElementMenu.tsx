@@ -41,6 +41,9 @@ export const ELEMENT_MENU_COMMANDS = {
   remove: "edit.delete",
 } as const;
 
+/** The gap between the point and the menu, on the side it opens to. */
+const SIDE_OFFSET = 4;
+
 /** Props of {@link ElementMenu}. */
 export type ElementMenuProps = {
   /** Where the menu is open; closed while null. */
@@ -133,9 +136,10 @@ export function ElementMenu({
       setLifted(null);
       return;
     }
-    const needed = element.scrollHeight;
-    const below = window.innerHeight - at.y;
-    const above = at.y - clearance;
+    // Its items' height, with its border, against the room Radix gives it on each side.
+    const needed = element.scrollHeight + element.offsetHeight - element.clientHeight;
+    const below = window.innerHeight - at.y - SIDE_OFFSET;
+    const above = at.y - SIDE_OFFSET - clearance;
     const fitsNeither = needed > below && needed > above;
     setLifted(fitsNeither ? { x: at.x, y: clearance } : null);
   }, [at, clearance, content]);
@@ -152,6 +156,7 @@ export function ElementMenu({
       <DropdownMenuContent
         ref={setContent}
         align="start"
+        sideOffset={SIDE_OFFSET}
         aria-label={t("elementMenu.label")}
         aria-labelledby={undefined}
         onCloseAutoFocus={(event) => {

@@ -317,3 +317,21 @@ test("opens under the title bar with all the room below it, where it fits neithe
   // As tall as its items, or all the room below the bar (less the window edge's padding).
   expect(height).toBeGreaterThanOrEqual(Math.min(needed, 600 - top - 16));
 });
+
+test("shows every item from Layers' last row, where the room above it is a few pixels short (#1713)", async () => {
+  // The Footer's row, at the foot of Layers in a 600 px window: the room above the row, less the
+  // menu's 4 px gap and its border, is just short of its items, which once made it scroll by 2 px.
+  // Counted with both, it fits neither side and opens under the title bar instead.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await tree()
+    .getByRole("treeitem", { name: /Footer/ })
+    .last()
+    .click({ button: "right" });
+  await expect(menu()).toBeVisible();
+  const { top, scrolls } = await menu().evaluate((root) => ({
+    top: root.getBoundingClientRect().top,
+    scrolls: root.scrollHeight > root.clientHeight,
+  }));
+  expect(top).toBeGreaterThanOrEqual(39);
+  expect(scrolls, "the menu scrolls, with room for all of it under the title bar").toBe(false);
+});
