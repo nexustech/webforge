@@ -189,7 +189,12 @@ export function FieldRow({
         <ContextMenuTrigger asChild>
           <div className="flex min-w-0 items-center gap-1">
             <WithTooltip tooltip={field.label} whenCut>
-              <label id={labelId} htmlFor={id} className="truncate text-xs text-muted-foreground">
+              {/* Wrapped, never cut: "Text alignment" beside its device dot at 960 × 600 (#1719). */}
+              <label
+                id={labelId}
+                htmlFor={id}
+                className="min-w-0 break-words text-xs text-muted-foreground"
+              >
                 {withMatch(field.label, query)}
               </label>
             </WithTooltip>
@@ -345,7 +350,7 @@ function DeviceRow({
             id={labelId}
             htmlFor={id}
             className={cn(
-              "truncate text-xs",
+              "min-w-0 break-words text-xs",
               device.own ? "font-semibold text-ring" : "text-muted-foreground",
             )}
           >
