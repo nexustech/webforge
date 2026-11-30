@@ -78,6 +78,7 @@ This builds the app in perf mode (`electron-vite build --mode perf`, which adds 
   - A fault filed and not yet fixed goes in `KNOWN_FAULTS`, with its issue, and the change of state it shows after where the case drives several. The check then asserts that exact rule still fails there, and fails once it passes, so the fix removes the entry. Nothing is skipped silently.
   - A failure names the case, the round and what was measured (anti-pattern 20). Its last test breaks one dialog per rule on purpose, to show each check catches it.
 
+- **Text cut short:** `cutText(root, selector)` from `app/cut-text.ts` (#1719) lists the text of each element matching `selector` in `root` that's wider than its own box, as `truncate` cuts it. `edit-panel.spec.ts` checks the Edit panel's field labels with it at 960 × 600 and at 125% text; docs/ui-rules.md §6.2 proposes it for every panel.
 ### Motion is off (#1493)
 
 Tests run with motion off, so none reads the screen while something on it still moves.

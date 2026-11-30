@@ -2,6 +2,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
+import { cutText } from "./cut-text.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
@@ -52,42 +53,41 @@ async function selectHeading(): Promise<void> {
 }
 
 test.describe("Edit panel", () => {
-  test("cuts no field label short in the smallest window, wrapping a long one (#1719)", async () => {
-    await sizeWindow(app, page, { width: 960, height: 600 });
-    const left = page.getByRole("region", { name: "Left panels" });
-    const cut = () =>
-      panel()
-        .locator("[data-field] label")
-        .evaluateAll((labels) =>
-          labels
-            .filter((label) => label.clientWidth > 0 && label.scrollWidth > label.clientWidth + 1)
-            .map((label) => label.textContent),
-        );
-    /** Every label of the selected element's Content and Style tabs, whole. */
-    const expectWhole = async (element: string) => {
-      for (const tab of ["Content", "Style"]) {
-        await panel().getByRole("tab", { name: tab, exact: true }).click();
-        expect(await cut(), `${element}'s ${tab} tab`).toEqual([]);
+  for (const size of [
+    { name: "960 × 600", width: 960, height: 600, zoom: 1 },
+    { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
+  ]) {
+    test(`cuts no field label short at ${size.name}, wrapping a long one (#1719)`, async () => {
+      await sizeWindow(app, page, size);
+      const left = page.getByRole("region", { name: "Left panels" });
+      /** Every label of the selected element's Content and Style tabs, whole. */
+      const expectWhole = async (element: string) => {
+        for (const tab of ["Content", "Style"]) {
+          await panel().getByRole("tab", { name: tab, exact: true }).click();
+          expect(await cutText(panel(), "[data-field] label"), `${element}'s ${tab} tab`).toEqual(
+            [],
+          );
+        }
+      };
+      for (const element of ["Section", "Heading", "Text"]) {
+        await left
+          .getByRole("tree", { name: "Layers" })
+          .getByRole("treeitem", { name: new RegExp(`^${element}`) })
+          .first()
+          .click();
+        await expect(panel().getByRole("heading", { name: element, exact: true })).toBeVisible();
+        await expectWhole(element);
       }
-    };
-    for (const element of ["Section", "Heading", "Text"]) {
-      await left
-        .getByRole("tree", { name: "Layers" })
-        .getByRole("treeitem", { name: new RegExp(`^${element}`) })
-        .first()
-        .click();
-      await expect(panel().getByRole("heading", { name: element, exact: true })).toBeVisible();
-      await expectWhole(element);
-    }
-    // A Button and an Image, added: the starter page has neither.
-    for (const element of ["Button", "Image"]) {
-      await left.getByRole("tab", { name: "Add", exact: true }).click();
-      await left.getByRole("tab", { name: "Elements", exact: true }).click();
-      await left.getByRole("button", { name: element, exact: true }).click();
-      await expect(panel().getByRole("heading", { name: element, exact: true })).toBeVisible();
-      await expectWhole(element);
-    }
-  });
+      // A Button and an Image, added: the starter page has neither.
+      for (const element of ["Button", "Image"]) {
+        await left.getByRole("tab", { name: "Add", exact: true }).click();
+        await left.getByRole("tab", { name: "Elements", exact: true }).click();
+        await left.getByRole("button", { name: element, exact: true }).click();
+        await expect(panel().getByRole("heading", { name: element, exact: true })).toBeVisible();
+        await expectWhole(element);
+      }
+    });
+  }
 
   test("asks for a selection, then shows the selected element's fields", async () => {
     await expect(panel().getByText("Select an element to edit it")).toBeVisible();
