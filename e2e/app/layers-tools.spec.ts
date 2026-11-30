@@ -363,9 +363,16 @@ test("shows every item from Layers' last row, where the room above it is a few p
   const footerRow = tree()
     .getByRole("treeitem", { name: /Footer/ })
     .last();
-  const at = await footerRow.boundingBox();
-  if (at === null) throw new Error("The Footer's row isn't shown");
+  // Where the right-click lands, as the window has it: a whole pixel, where the row's middle isn't.
+  await page.evaluate(() =>
+    window.addEventListener(
+      "contextmenu",
+      (event) => document.documentElement.setAttribute("data-test-pointer", String(event.clientX)),
+      { capture: true, once: true },
+    ),
+  );
   await footerRow.click({ button: "right" });
+  const pointer = Number(await page.locator("html").getAttribute("data-test-pointer"));
   await expect(menu()).toBeVisible();
   const { top, scrolls } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
@@ -373,11 +380,10 @@ test("shows every item from Layers' last row, where the room above it is a few p
   }));
   expect(top).toBeGreaterThanOrEqual(39);
   expect(scrolls, "the menu scrolls, with room for all of it under the title bar").toBe(false);
-  // Beside the pointer (the row's middle, where the click was), never under it (#1771).
-  expect(
-    await clearOfPointer(at.x + at.width / 2),
-    "the pointer clear of the menu",
-  ).toBeGreaterThanOrEqual(3.5);
+  // Beside the pointer, never under it (#1771).
+  expect(await clearOfPointer(pointer), "the pointer clear of the menu").toBeGreaterThanOrEqual(
+    3.5,
+  );
 });
 
 test("opens a lifted menu on the pointer's left near the window's right edge, clear of it (#1771)", async () => {
