@@ -484,10 +484,18 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   const section = canvas()
     .locator("[data-puck-component]", { has: canvas().getByText(STARTER_HEADING) })
     .first();
-  const box = await stillBox(section);
-  expect(box.y + box.height, "the Section's foot is in the window: zoom further").toBeGreaterThan(
-    600,
-  );
+  // Waits for the zoom to be drawn, not only for a still box: a box that hasn't started to move
+  // yet is still too (#1800, macOS CI: measured at 100%, its foot at 204 px).
+  await expect
+    .poll(
+      async () => {
+        const drawn = await section.boundingBox();
+        return drawn === null ? 0 : drawn.y + drawn.height;
+      },
+      { message: "the Section's foot is in the window: zoom further", timeout: 10_000 },
+    )
+    .toBeGreaterThan(600);
+  await stillBox(section);
   await page.locator(".editor__canvas iframe").focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu()).toBeVisible();
