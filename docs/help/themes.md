@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Themes, colours and fonts
@@ -91,7 +91,7 @@ Built-in themes never change. The first time you change one, {appName} saves **y
 
 Beside Colours, Text and Styles, on the right, a sample page shows your theme on Desktop and Mobile as you change it, while the settings use the window's full height on the left. In a smaller window, one shows at a time: choose **Desktop** or **Mobile** above it. To give it more room, drag the line between it and the settings, or select the line and use the arrow keys.
 
-In **Components**, the kind you chose is shown in the same place, and each group's name stays at the top while you scroll through its settings. Where a kind has nothing in it yet, it's shown with sample content to see its look against: a heading and text in a Section, slides in a Carousel, made-up profiles in Social links, an empty space for a video or map. A section is shown as on a page, made smaller to fit; an element, such as a Button or a Divider, at its own size, so a change to it shows. The sample page and these previews show made-up contact details too, never your own, and none of it goes on your pages. As on every tab, each change applies at once: {appName} doesn't ask first. A note at the bottom of the window then says what changed and how far, such as "Changed every Button on your site (12)", with **Undo**, which puts it back in one step. Ctrl+Z (Cmd+Z on a Mac) undoes it too. On **Styles**, a change such as the corners says how many pages it changed.
+In **Components**, the kind you chose is shown in the same place, and each group's name stays at the top while you scroll through its settings. Where a kind has nothing in it yet, it's shown with sample content to see its look against: a heading and text in a Section, slides in a Carousel, made-up profiles in Social links, an empty space for a video or map. A section is shown as on a page, made smaller to fit; an element, such as a Button or a Divider, at its own size, so a change to it shows. So are the Contact buttons, which stay in a corner of the window at their own size on your website. The sample page and these previews show made-up contact details too, never your own, and none of it goes on your pages. As on every tab, each change applies at once: {appName} doesn't ask first. A note at the bottom of the window then says what changed and how far, such as "Changed every Button on your site (12)", with **Undo**, which puts it back in one step. Ctrl+Z (Cmd+Z on a Mac) undoes it too. On **Styles**, a change such as the corners says how many pages it changed.
 
 ### Your colours
 

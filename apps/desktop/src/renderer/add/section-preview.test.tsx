@@ -216,6 +216,37 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     expect(css).toContain(".wf-preview { width: 960px; min-height: 360px;");
     expect(css).toContain("transform: scale(0.3333333333333333)");
   });
+
+  it("draws the Contact buttons, which float on a site, at their own size; a shared copy as a page (#1725)", async () => {
+    const { compileCss } = setUp();
+    const shared = "shared-buttons" as SharedSectionId;
+    const previews = createSectionPreviews({
+      library: siteLibrary,
+      theme: () => theme,
+      sharedSection: (id) =>
+        id === shared ? (sampleNode(siteLibrary, "ContactButtons") ?? undefined) : undefined,
+      compileCss,
+    });
+    const cssOf = async (item: Parameters<typeof previews>[0]) =>
+      (await shown(previews(item)))?.querySelector("style")?.textContent ?? "";
+
+    const own = await cssOf({
+      type: "ContactButtons",
+      label: "Contact buttons",
+      category: "Contact",
+    });
+    expect(own).toContain(".wf-preview { width: 320px; min-height: 120px;");
+    expect(own).toContain("transform: scale(1)");
+    cleanup();
+    // A shared section is drawn as the site holds it, as a page, whatever its kind.
+    const page = await cssOf({
+      type: shared,
+      label: "Buttons",
+      category: "Shared",
+      sharedSectionId: shared,
+    });
+    expect(page).toContain(".wf-preview { width: 960px;");
+  });
 });
 
 /** Lets `ms` pass, and what it set going. */
@@ -424,7 +455,9 @@ describe("createItemPreviews (3.13a)", () => {
     expect(itemFit(siteLibrary, "Button")).toBe("own");
     expect(itemFit(siteLibrary, "Divider")).toBe("own");
     expect(itemFit(siteLibrary, "Hero")).toBe("page");
-    expect(itemFit(siteLibrary, "ContactButtons")).toBe("page");
+    // A section that floats at its own size on a site (#1725).
+    expect(itemFit(siteLibrary, "ContactButtons")).toBe("own");
+    expect(itemFit(siteLibrary, "Footer")).toBe("page");
     // A type the library doesn't have is drawn as an element would be.
     expect(itemFit(siteLibrary, "Unknown")).toBe("own");
   });

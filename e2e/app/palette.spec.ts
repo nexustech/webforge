@@ -128,6 +128,31 @@ test.describe("section previews", () => {
   });
 });
 
+test.describe("the Contact buttons' preview", () => {
+  test.beforeEach(() => launch());
+  test.afterEach(() => app.close());
+
+  test("draws them at their own size, as they float on a site, not a third of it (#1725)", async () => {
+    const preview = page.locator('[data-slot="hover-card-content"] > div');
+    await hoverUntilShown(
+      left().getByRole("button", { name: "Contact buttons", exact: true }),
+      preview,
+      page.getByRole("region", { name: "Right panels" }),
+    );
+    // Each button as drawn: at a third of its size it was about 16 px.
+    await expect
+      .poll(() =>
+        preview.evaluate((host) => {
+          const buttons = [...(host.shadowRoot?.querySelectorAll(".site-contact-button") ?? [])];
+          if (buttons.length === 0) return "not drawn yet";
+          const smallest = Math.min(...buttons.map((each) => each.getBoundingClientRect().height));
+          return smallest >= 32 ? "own size" : `${smallest} px tall`;
+        }),
+      )
+      .toBe("own size");
+  });
+});
+
 test.describe("every section's preview", () => {
   test.beforeEach(() => launch());
   test.afterEach(() => app.close());

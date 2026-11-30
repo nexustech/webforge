@@ -110,8 +110,9 @@ const NO_CHANGES = () => () => undefined;
  * Shows `drawn` scaled into the preview's size, in a shadow root: the site's CSS applies to the
  * section only, and the editor's styles not at all. The markup is the site library's own static
  * HTML for the section (defaults, or a shared section the site holds), as the export writes it.
+ * One that floats on a site is drawn at its own size, as wide as the preview, unscaled (#1725).
  */
-function PreviewFrame({ drawn }: { readonly drawn: Drawn }) {
+function PreviewFrame({ drawn, fit }: { readonly drawn: Drawn; readonly fit: ItemFit }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = host.current;
@@ -119,8 +120,11 @@ function PreviewFrame({ drawn }: { readonly drawn: Drawn }) {
     registerFontFaces(element.ownerDocument, drawn.fontFaces);
     const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
     const style = document.createElement("style");
+    // A page drawn wide and scaled down; one that floats on a site at its own size (#1725).
+    const scale = fit === "own" ? 1 : SCALE;
+    const width = fit === "own" ? PREVIEW.width : DRAWN_WIDTH;
     // At least its smallest height, a short section (an Announcement bar) in its middle.
-    style.textContent = `${drawn.css}\n.wf-preview { width: ${DRAWN_WIDTH}px; min-height: ${PREVIEW.minHeight / SCALE}px; display: flex; flex-direction: column; justify-content: center; transform: scale(${SCALE}); transform-origin: top left; }`;
+    style.textContent = `${drawn.css}\n.wf-preview { width: ${width}px; min-height: ${PREVIEW.minHeight / scale}px; display: flex; flex-direction: column; justify-content: center; transform: scale(${scale}); transform-origin: top left; }`;
     const page = document.createElement("div");
     page.className = `wf-preview ${drawn.pageClass}`;
     // daisyUI's theme colours are set for `:root` or `[data-theme]`; a shadow root has no `:root`.
@@ -129,15 +133,15 @@ function PreviewFrame({ drawn }: { readonly drawn: Drawn }) {
     root.replaceChildren(style, page);
     // Scaling leaves the section's full height in the layout: the frame takes its scaled height,
     // and follows it (a font loading, an image's size arriving).
-    const fit = () => {
-      element.style.height = `${Math.min(page.offsetHeight * SCALE, PREVIEW.height)}px`;
+    const size = () => {
+      element.style.height = `${Math.min(page.offsetHeight * scale, PREVIEW.height)}px`;
     };
-    fit();
+    size();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(size);
     observer.observe(page);
     return () => observer.disconnect();
-  }, [drawn]);
+  }, [drawn, fit]);
   return (
     <div
       ref={host}
@@ -299,11 +303,14 @@ function SectionPreview({
   subscribe,
   theme,
   node,
+  fit,
 }: {
   readonly draw: (node: NodeDoc | undefined, theme: Theme) => Promise<Drawn | undefined>;
   readonly subscribe: (listener: () => void) => () => void;
   readonly theme: () => Theme;
   readonly node: () => NodeDoc | undefined;
+  /** How it's fitted to the preview: a library section that floats at its own size (#1725). */
+  readonly fit: ItemFit;
 }) {
   const [drawn, setDrawn] = useState<Drawn | undefined>(undefined);
   // The same objects until they change: the site is immutable.
@@ -321,7 +328,7 @@ function SectionPreview({
   return drawn === undefined ? (
     <div aria-hidden style={{ width: PREVIEW.width, height: PREVIEW.height / 2 }} />
   ) : (
-    <PreviewFrame drawn={drawn} />
+    <PreviewFrame drawn={drawn} fit={fit} />
   );
 }
 
@@ -441,6 +448,8 @@ function createPreviews(
     const node = nodeOf(item);
     return node === undefined || !showsSomething(item, node) ? null : (
       <SectionPreview
+        // A shared section is always a page; a library one floats or not by its definition.
+        fit={item.sharedSectionId === undefined ? itemFit(source.library, item.type) : "page"}
         draw={drawerFor(item)}
         subscribe={subscribe}
         theme={themeFor(theme)}
@@ -491,7 +500,8 @@ function smallestText(body: HTMLElement): number | undefined {
     const words = [...element.childNodes].some(
       (node) => node.nodeType === node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
     );
-    if (!words) continue;
+    // Not drawn (`display: none`, in a closed `details`): its size mustn't keep the scale up.
+    if (!words || element.getClientRects().length === 0) continue;
     const size = Number.parseFloat(view.getComputedStyle(element).fontSize);
     if (size > 0 && (smallest === undefined || size < smallest)) smallest = size;
   }
@@ -740,11 +750,16 @@ function ItemPreview({
 }
 
 /**
- * How `type`'s preview fits it to its place (#1712): an element at its own size, anything placed
- * as a section or a layout (or a part of one) as a page.
+ * How `type`'s preview fits it to its place (#1712): an element at its own size, and a section that
+ * floats at its own size on a site (the Contact buttons, #1725); anything else placed as a section
+ * or a layout (or a part of one) as a page.
  */
-export const itemFit = (library: ComponentLibrary, type: string): ItemFit =>
-  (library.components[type]?.place ?? "element") === "element" ? "own" : "page";
+export function itemFit(library: ComponentLibrary, type: string): ItemFit {
+  const definition = library.components[type];
+  return (definition?.place ?? "element") === "element" || definition?.floats === true
+    ? "own"
+    : "page";
+}
 
 /**
  * *Style this ‹kind›…*'s previews (3.13a, CT-2): the item itself, as the person is styling it, on

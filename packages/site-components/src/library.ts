@@ -188,6 +188,12 @@ export type ComponentDef = {
    */
   readonly studioSample?: number;
   /**
+   * On a site it stays in its corner at its own size (`pinned`, set by the export), whatever its
+   * place (#1725): a preview draws it at its own size, as an element, never as a page scaled down
+   * to the preview's width. The Contact buttons.
+   */
+  readonly floats?: true;
+  /**
    * The theme's controls Theme Studio shows with it (#982): `buttons`, the buttons' tokens beside
    * its look; `cardStyle`, it's the section drawn for the theme's card style.
    */
