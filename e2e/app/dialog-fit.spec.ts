@@ -723,7 +723,7 @@ const CASES: readonly FitCase[] = [
       const pointer = box.y + box.height / 2;
       const { top, needed, windowHeight } = await menu.evaluate((root) => ({
         top: root.getBoundingClientRect().top,
-        needed: root.scrollHeight + root.offsetHeight - root.clientHeight,
+        needed: root.scrollHeight + root.getBoundingClientRect().height - root.clientHeight,
         windowHeight: window.innerHeight,
       }));
       // The app's own rule (ElementMenu.tsx): a side fits with a pixel to spare, past the 4 px gap
