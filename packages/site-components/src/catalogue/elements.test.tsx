@@ -353,6 +353,94 @@ describe("an Image that opens larger (3.20)", () => {
   });
 });
 
+describe("an Image with a link (CP-9, #1541)", () => {
+  /** The export's context, whose pages' links go to their files. */
+  const linking: RenderContext = {
+    ...context,
+    href: (link) => (link.kind === "page" ? "about.html" : "#"),
+  };
+  const about = { kind: "page", pageId: "about" };
+
+  it("is the link, named by its alt text alone, its caption outside it", () => {
+    const html = render(
+      "Image",
+      { image: { mediaId: "shop", alt: "The window" }, link: about, caption: "On Mill Street" },
+      linking,
+    );
+
+    expect(html).toContain(
+      '<a href="about.html" class="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"><picture>',
+    );
+    expect(html).toContain('alt="The window"');
+    expect(html).not.toContain("aria-label");
+    expect(html).toMatch(
+      /<\/picture><\/a><figcaption class="mt-2 text-center text-sm">On Mill Street<\/figcaption><\/figure>$/,
+    );
+  });
+
+  it("opens in a new tab when asked, and its focus ring follows rounded corners", () => {
+    const html = render(
+      "Image",
+      { image: { mediaId: "shop" }, link: { ...about, newTab: true }, rounded: true },
+      linking,
+    );
+    expect(html).toContain('target="_blank" rel="noopener"');
+    expect(html).toContain("focus-visible:outline-current rounded-box");
+  });
+
+  it("goes where it links rather than opening larger, the toggle's value kept", () => {
+    const html = render(
+      "Image",
+      { image: { mediaId: "shop" }, link: about, enlarge: true },
+      linking,
+    );
+    expect(html).toContain('<a href="about.html"');
+    expect(html).not.toContain("data-wf-enlarge");
+    expect(html).not.toContain("data-wf-lightbox-item");
+    const image = siteLibrary.components.Image;
+    if (image === undefined) throw new Error("no Image");
+    const behaviours = (values: Record<string, unknown>) =>
+      typeof image.behaviours === "function" ? image.behaviours(values) : image.behaviours;
+    expect(behaviours({ enlarge: true, link: about })).not.toContain("lightbox");
+    // Open larger hides while there's a link, its value kept for when the link goes.
+    const enlarge = image.fields.enlarge?.shownWhen;
+    expect(enlarge?.({ enlarge: true, link: about }, { menuLinksToSections: false })).toBe(false);
+    expect(enlarge?.({ enlarge: true }, { menuLinksToSections: false })).toBe(true);
+  });
+
+  it("draws as it did before with no link, or an empty one", () => {
+    const before = render("Image", {
+      image: { mediaId: "shop", alt: "The window" },
+      enlarge: true,
+    });
+    expect(
+      render("Image", { image: { mediaId: "shop", alt: "The window" }, enlarge: true, link: "" }),
+    ).toBe(before);
+    expect(render("Image", { image: { mediaId: "shop" } })).toBe(
+      render("Image", { image: { mediaId: "shop" }, link: undefined }),
+    );
+  });
+
+  it("offers its link on a page, in Columns and in a Footer column, and not in a Blog's design", () => {
+    const image = siteLibrary.components.Image;
+    if (image === undefined) throw new Error("no Image");
+    const offered = (site: Parameters<typeof fieldsHiddenBy>[2]) =>
+      !fieldsHiddenBy(image, { ...image.defaults }, site).has("link") &&
+      image.fields.link?.shownWhen?.(
+        { ...image.defaults },
+        site ?? { menuLinksToSections: false },
+      ) !== false;
+    expect(offered({ menuLinksToSections: false })).toBe(true);
+    expect(offered({ menuLinksToSections: false, parent: { type: "Columns", values: {} } })).toBe(
+      true,
+    );
+    expect(
+      offered({ menuLinksToSections: false, parent: { type: "FooterColumn", values: {} } }),
+    ).toBe(true);
+    expect(offered({ menuLinksToSections: false, inDesign: true })).toBe(false);
+  });
+});
+
 describe("the Button element (2.9)", () => {
   it("draws its link with the button classes of its style and size", () => {
     expect(render("Button", { label: "Order", link: "about" })).toBe(

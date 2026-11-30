@@ -88,6 +88,9 @@ export const canvas = {
   "canvas.rename.many": "Select one element to rename it.",
   "canvas.rename.inLayers": "Rename this element in Layers.",
   "canvas.rename.inCopy": "Elements inside a linked copy can't be renamed.",
+  // Why Leave Off the Website is off (#1714): one Layers leaves off; one inside a linked copy.
+  "canvas.hide.inLayers": "Leave this element off the website in Layers.",
+  "canvas.hide.inCopy": "Elements inside a linked copy go with their copy.",
   // Selects every element of the page like the selected one (1.35, the element menu).
   "canvas.selectSimilar": "Select Similar",
   "canvas.sharedRegion.header": "Header",
@@ -170,6 +173,13 @@ export const canvas = {
   "editPanel.group.copy": "Copy {group}",
   "editPanel.group.paste": "Paste {group}",
   "editPanel.group.reset": "Reset {group}",
+  // Why a group's Paste or Reset is off (#1714): nothing copied; what's copied fits none of its
+  // settings; nothing in it changed.
+  "editPanel.group.paste.nothing": "Copy a group first.",
+  "editPanel.group.paste.notHere": "What's copied doesn't fit this group.",
+  "editPanel.group.reset.nothing": "Nothing in this group is changed.",
+  // Its settings are locked now: Content mode, or inside a linked copy (#1714).
+  "editPanel.group.locked": "Its options can't change now.",
   /** A group heading's description when a setting in it is set here, beside its dot (#1517). */
   "editPanel.group.changed": "Changed",
   // The Edit panel's groups (UX-13): Ctrl/Cmd + Enter on a group's title opens or closes them all.
