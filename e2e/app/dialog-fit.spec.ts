@@ -686,6 +686,22 @@ const CASES: readonly FitCase[] = [
     kind: "menu",
     open: async ({ page }) => shown(await versionMenu(page)),
   },
+  // The element's menu from a right-click on the canvas (#1713): too tall for the room on either
+  // side of the pointer, it opens under the title bar (#1536's clearance) with the room below it.
+  {
+    name: "the element's menu, opened on the canvas",
+    kind: "menu",
+    open: async ({ page }) => {
+      const hero = page
+        .frameLocator(".editor__canvas iframe")
+        .locator('[data-puck-component="hero"]')
+        .first();
+      const box = await hero.boundingBox();
+      if (box === null) throw new Error("The Hero isn't shown");
+      await hero.click({ button: "right", position: { x: 40, y: box.height / 2 } });
+      return shown(page.getByRole("menu", { name: "Element actions" }));
+    },
+  },
 
   // Panels: each side column's tabs, Layers, and the bottom drawer's two.
   ...["Add", "Undo History", "Version History", "Assistant"].map(

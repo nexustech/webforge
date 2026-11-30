@@ -6,9 +6,11 @@ import {
   DropdownMenuShortcut,
   type MenuPoint,
   MenuPointTrigger,
+  useMenuClearance,
   useMenuDialog,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CommandLabel, LabelWithReason, reasonRow, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -118,6 +120,25 @@ export function ElementMenu({
       </DropdownMenuItem>
     );
 
+  // Where the menu opens: at the pointer, or, when its items need more room than there is above
+  // or below the pointer, at the title bar's foot, so it opens downwards and has all the room
+  // below the bar (#1713). Measured once it's laid out, before it's painted.
+  const clearance = useMenuClearance();
+  const content = useRef<HTMLDivElement>(null);
+  const [lifted, setLifted] = useState<MenuPoint | null>(null);
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (at === null || element === null) {
+      setLifted(null);
+      return;
+    }
+    const needed = element.scrollHeight;
+    const below = window.innerHeight - at.y;
+    const above = at.y - clearance;
+    const fitsNeither = needed > below && needed > above;
+    setLifted(fitsNeither ? { x: at.x, y: clearance } : null);
+  }, [at, clearance]);
+
   return (
     <DropdownMenu
       open={at !== null}
@@ -125,9 +146,10 @@ export function ElementMenu({
         if (!open) onClose();
       }}
     >
-      <MenuPointTrigger at={at} />
+      <MenuPointTrigger at={lifted ?? at} />
       {/* Named by its own label: the point it opens from has no name to lend it. */}
       <DropdownMenuContent
+        ref={content}
         align="start"
         aria-label={t("elementMenu.label")}
         aria-labelledby={undefined}

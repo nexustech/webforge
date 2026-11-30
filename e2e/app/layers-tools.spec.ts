@@ -291,3 +291,21 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   expect(box.y).toBeGreaterThanOrEqual(room.y - 1);
   expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
 });
+
+test("opens under the title bar with all the room below it, where it fits neither side of the pointer (#1713)", async () => {
+  // The Heading, near the top of a 600 px window: its menu's items are taller than the room
+  // above the pointer and the room below it.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await canvas().locator("h1").click({ button: "right" });
+  await expect(menu()).toBeVisible();
+  const { top, height, needed } = await menu().evaluate((root) => ({
+    top: root.getBoundingClientRect().top,
+    height: root.getBoundingClientRect().height,
+    needed: root.scrollHeight,
+  }));
+  // Just under the 40 px title bar (TITLE_BAR_HEIGHT), not at the pointer.
+  expect(top).toBeGreaterThanOrEqual(39);
+  expect(top).toBeLessThanOrEqual(60);
+  // As tall as its items, or all the room below the bar (less the window edge's padding).
+  expect(height).toBeGreaterThanOrEqual(Math.min(needed, 600 - top - 16));
+});
