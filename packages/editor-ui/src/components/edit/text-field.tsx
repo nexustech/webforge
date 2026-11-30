@@ -1,17 +1,10 @@
 import { useState } from "react";
 import { cn } from "../../lib/cn.js";
+import { describedBy, fieldControlClass } from "./field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
+import { PasswordInput } from "./password-input.js";
 
-/** Styles shared by the Edit panel's single-line controls: compact (28 px), on the input colour. */
-export const fieldControlClass = cn(
-  "h-7 w-full min-w-0 rounded-sm border border-control-edge bg-input px-2 text-sm text-foreground",
-  "outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-disabled",
-  "aria-invalid:border-destructive",
-);
-
-/** A control's `aria-describedby`: the ids given (its error, then its help), or none. */
-export const describedBy = (...ids: readonly (string | undefined)[]): string | undefined =>
-  ids.filter((id) => id !== undefined).join(" ") || undefined;
+export { describedBy, fieldControlClass };
 
 /**
  * A one-line text field. Every keystroke is a change; leaving the field ends the run.
@@ -45,6 +38,16 @@ export function TextField({
       "aria-describedby": describedBy(errorId, helpId),
       onBlur: onCommit,
     };
+    if (field.multiline !== true && field.inputType === "password") {
+      // A password, a token or a key: shown on request (#1735).
+      return (
+        <PasswordInput
+          {...shared}
+          what={field.secret ?? "password"}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      );
+    }
     return field.multiline === true ? (
       <textarea
         {...shared}
@@ -83,12 +86,14 @@ export function TextField({
   };
   // Its own check's message, before the one the panel shows (`errorId`).
   const checkId = `${id}-check`;
+  const Input = field.inputType === "password" ? PasswordInput : "input";
   return (
     <>
-      <input
+      <Input
         id={id}
-        type={field.inputType ?? "text"}
-        className={fieldControlClass}
+        {...(field.inputType === "password"
+          ? { what: field.secret ?? "password" }
+          : { type: field.inputType ?? "text", className: fieldControlClass })}
         value={draft ?? stored}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
