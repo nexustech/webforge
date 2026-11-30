@@ -29,7 +29,7 @@ type Sides = Partial<Record<"top" | "right" | "bottom" | "left", number>>;
 
 /** `given` collision padding with its top raised to the {@link MenuClearance}. */
 export function useMenuCollision(given: number | Sides | undefined): Sides {
-  const top = useContext(Clearance);
+  const top = useMenuClearance();
   if (typeof given === "number") {
     return { top: Math.max(top, given), right: given, bottom: given, left: given };
   }
