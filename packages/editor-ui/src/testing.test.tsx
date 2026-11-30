@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toaster, toast } from "./index.js";
-import { settleToasts, TOAST_REMOVAL_MS, toastsBefore } from "./testing.js";
+import { settleToasts, TOAST_REMOVAL_MS, toastsBefore, watchDrawnToasts } from "./testing.js";
 
 afterEach(() => {
   cleanup();
@@ -70,5 +70,22 @@ describe("settleToasts (#1487)", () => {
     render(<Toaster theme="light" />);
     await act(async () => undefined);
     expect(screen.queryByText("Left over from another test")).toBeNull();
+  });
+
+  it("waits only after a test in which a Toaster drew a toast: one in the store alone has no timer", async () => {
+    // Shown with no Toaster, as most tests' notices are: not drawn.
+    const before = toastsBefore();
+    const notDrawn = watchDrawnToasts();
+    toast("Saved");
+    expect(notDrawn()).toBe(false);
+    await settleToasts(before, { wait: false });
+
+    const drawn = watchDrawnToasts();
+    render(<Toaster theme="light" />);
+    act(() => {
+      toast("Opened in your browser");
+    });
+    expect(await screen.findByText("Opened in your browser")).toBeTruthy();
+    expect(drawn()).toBe(true);
   });
 });

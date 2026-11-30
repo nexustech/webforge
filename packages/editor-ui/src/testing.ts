@@ -26,8 +26,9 @@ export function toastsBefore(): ToastsBefore {
  * After a test, once its own cleanup has unmounted what it drew (#1477, #1487): when it showed a
  * toast, waits out Sonner's removal of a closed one, on a timer unmounting doesn't cancel and that
  * would otherwise fire after the test's window is gone; then dismisses what's left, so no toast
- * waits in the store for the next test's Toaster. A test that showed none, or whose timers are fake
- * (`wait: false`, as a fake timer never fires on its own), doesn't wait.
+ * waits in the store for the next test's Toaster. A test that showed none doesn't wait, nor one
+ * given `wait: false`: no Toaster drew its toasts, so no timer was started, or its timers are fake,
+ * which never fire on their own.
  */
 export async function settleToasts(
   before: ToastsBefore,
@@ -38,18 +39,52 @@ export async function settleToasts(
   toast.dismiss();
 }
 
+/** A Sonner toast, as a Toaster draws one. */
+const DRAWN_TOAST = "[data-sonner-toast]";
+
+/**
+ * Whether a Toaster draws a toast from now on, while the test runs (#1487): only a drawn one can be
+ * closed onto Sonner's removal timer. Most tests show toasts no Toaster draws (an area's notice
+ * with none on screen), and those needn't wait. None in a test without a document (main's).
+ */
+export function watchDrawnToasts(): () => boolean {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined")
+    return () => false;
+  let drawn = document.querySelector(DRAWN_TOAST) !== null;
+  const added = (records: readonly MutationRecord[]) =>
+    records.some((record) =>
+      [...record.addedNodes].some(
+        (node) =>
+          node instanceof Element && (node.matches(DRAWN_TOAST) || node.querySelector(DRAWN_TOAST)),
+      ),
+    );
+  const observer = new MutationObserver((records) => {
+    drawn ||= added(records);
+  });
+  observer.observe(document, { childList: true, subtree: true });
+  return () => {
+    drawn ||= added(observer.takeRecords());
+    observer.disconnect();
+    return drawn;
+  };
+}
+
 /**
  * {@link settleToasts} after every test of the project whose setup file calls it (#1487): editor-ui's
  * and the desktop renderer's, the projects whose tests show toasts. Registered by a setup file, so it
  * runs after each test file's own `afterEach(cleanup)` (Vitest runs the last registered first),
- * while the test's window is still there.
+ * while the test's window is still there. It waits only after a test in which a Toaster drew a
+ * toast, with real timers.
  */
 export function settleToastsAfterEachTest(): void {
   let before: ToastsBefore | undefined;
+  let drawn: () => boolean = () => false;
   beforeEach(() => {
     before = toastsBefore();
+    drawn = watchDrawnToasts();
   });
   afterEach(async () => {
-    if (before !== undefined) await settleToasts(before, { wait: !vi.isFakeTimers() });
+    const wait = drawn() && !vi.isFakeTimers();
+    if (before !== undefined) await settleToasts(before, { wait });
   });
 }
