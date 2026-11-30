@@ -108,7 +108,19 @@ describe("menuPointOf", () => {
     });
   });
 
+  it("opens at the pointer for macOS's Ctrl+click, whose button is the left one (#1792)", () => {
+    expect(menuPointOf(event({ button: 0, clientX: 140, clientY: 210 }))).toEqual({
+      x: 140,
+      y: 210,
+    });
+  });
+
   it("opens below the row's start from the keyboard, where there is no pointer", () => {
+    // Electron's Shift+F10 and Menu key: button −1, at the mouse's last point (#1792).
+    expect(menuPointOf(event({ button: -1, clientX: 140, clientY: 210 }))).toEqual({
+      x: 116,
+      y: 228,
+    });
     expect(menuPointOf(event({ button: 0, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
     // Some systems give the keyboard's contextmenu button 2 at (0, 0).
     expect(menuPointOf(event({ button: 2, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
