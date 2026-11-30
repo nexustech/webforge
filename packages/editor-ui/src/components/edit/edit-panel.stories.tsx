@@ -236,7 +236,7 @@ export const StyleFields: Story = {
 
 /**
  * The Style tab in a 240 px column (#278): every row keeps its label and control side by side, a
- * long label cut short with its full name in its tooltip, and every control reachable by Tab.
+ * long label wrapped between its words rather than cut (#1719), and every control reachable by Tab.
  */
 export const Narrow: Story = {
   decorators: [
@@ -314,6 +314,22 @@ export const PerDevice: Story = {
       within(canvasElement).getByRole("button", { name: "Space between elements on each device" }),
     );
   },
+};
+
+/**
+ * The same in the right column at its narrowest, 200 px (#1719): "Space between elements" wraps
+ * between its words, its device dot after its last, and the arrow goes under it when it has no
+ * room beside it.
+ */
+export const PerDeviceNarrow: Story = {
+  ...PerDevice,
+  decorators: [
+    (Story) => (
+      <div className="w-50">
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 /**

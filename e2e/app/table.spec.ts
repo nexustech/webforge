@@ -296,7 +296,8 @@ test("outlines a row, names its size, opens its menu where it is, edits a cell a
     needed: root.scrollHeight + root.getBoundingClientRect().height - root.clientHeight,
     windowHeight: window.innerHeight,
   }));
-  if (needed > windowHeight - second.y - 4 && needed > second.y - 4 - 40) {
+  // A side fits with a pixel to spare (#1771); lifted, the menu opens beside the pointer.
+  if (needed + 1 > windowHeight - second.y - 4 && needed + 1 > second.y - 4 - 40) {
     expect(menuBox.y).toBeGreaterThanOrEqual(39);
     expect(menuBox.y).toBeLessThanOrEqual(60);
   } else {

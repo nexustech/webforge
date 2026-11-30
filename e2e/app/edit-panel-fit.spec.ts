@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { scrollingSideways } from "./fits.js";
 import {
   APP_START_TIMEOUT_MS,
   launchDesktopApp,
@@ -30,20 +31,6 @@ test.afterEach(async () => {
 });
 
 /** The scrolling parts of the right column wider than they are: what scrolls sideways. */
-const overflowing = (page: Page) =>
-  page.getByRole("region", { name: "Right panels" }).evaluate((column) =>
-    [column, ...column.querySelectorAll<HTMLElement>("*")]
-      .filter((element) => {
-        const { overflowX } = getComputedStyle(element);
-        const scrolls =
-          element.dataset.slot === "scroll-area-viewport" ||
-          overflowX === "auto" ||
-          overflowX === "scroll";
-        return scrolls && element.scrollWidth > element.clientWidth + 1;
-      })
-      .map((element) => `${element.className} (${element.scrollWidth} > ${element.clientWidth})`),
-  );
-
 test("fits the Edit panel to the default width, for everything on the Café's home page", async () => {
   // Every item, at three widths, in two tabs: several hundred selections.
   test.setTimeout(600_000);
@@ -82,7 +69,10 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
         const tabButton = right.getByRole("tab", { name: tab, exact: true });
         if ((await tabButton.count()) === 0) continue;
         await tabButton.click();
-        expect(await overflowing(page), `${name}, ${tab}, at ${width} px`).toEqual([]);
+        expect(
+          await scrollingSideways(page.getByRole("region", { name: "Right panels" })),
+          `${name}, ${tab}, at ${width} px`,
+        ).toEqual([]);
         checked += 1;
       }
     }
