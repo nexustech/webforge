@@ -54,8 +54,6 @@ export const site = {
   "site.media.pastedImage": "Pasted image",
   "site.media.fileSize": "{width} × {height} px",
   "site.media.documentFacts": "{type}, {size}",
-  "site.media.size.kb": "{size} KB",
-  "site.media.size.mb": "{size} MB",
   "site.media.type.pdf": "PDF document",
   "site.media.type.word": "Word document",
   "site.media.type.excel": "Excel spreadsheet",

@@ -16,14 +16,13 @@ import {
   useRowMenus,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatFileSize, t } from "@webforge/i18n";
 import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
-import { fileSizeLabel } from "../media/index.js";
 import { versionDate, versionName, versionPublished } from "./version-words.js";
 
 /** Props of {@link VersionHistoryPanel}. */
@@ -186,7 +185,7 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
         <div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">
           <span className="truncate text-xs text-muted-foreground">
             {state.versions.length > 0
-              ? t("versionHistory.space", { size: fileSizeLabel(state.bytes) })
+              ? t("versionHistory.space", { size: formatFileSize(state.bytes) })
               : null}
           </span>
           <Button

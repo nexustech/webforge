@@ -1,10 +1,10 @@
-import { t } from "@webforge/i18n";
-import type { FileMimeType } from "@webforge/model";
+import { formatFileSize, t } from "@webforge/i18n";
+import type { FileMeta, FileMimeType } from "@webforge/model";
 import { FileSpreadsheetIcon, FileTextIcon, type LucideIcon, PresentationIcon } from "lucide-react";
 
 /**
  * How the Media panel shows a document (1.28, F-ED-24): an icon for its kind, the name of its type
- * and its size. Documents are never opened or previewed in the editor.
+ * and its size (`formatFileSize`). Documents are never opened or previewed in the editor.
  */
 
 /** Each document type's icon and its name ("Word document"). */
@@ -52,13 +52,10 @@ export const documentIcon = (mimeType: FileMimeType): LucideIcon => DOCUMENT_TYP
 /** The name of a document's type, as the Media panel shows it ("Excel spreadsheet"). */
 export const documentTypeName = (mimeType: FileMimeType): string => DOCUMENT_TYPES[mimeType].name();
 
-/** A file size for people: "820 KB", "1.4 MB". */
-export function fileSizeLabel(bytes: number): string {
-  // In the editor's language, which is English for now, not the computer's: "1.4 MB" in an
-  // English sentence, never "1,4 MB".
-  const format = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
-  if (bytes < 1024 * 1024) {
-    return t("site.media.size.kb", { size: format.format(Math.max(1, Math.round(bytes / 1024))) });
-  }
-  return t("site.media.size.mb", { size: format.format(bytes / (1024 * 1024)) });
+/** What a document is, for its details: "Word document, 820 KB". */
+export function documentFacts(file: FileMeta): string {
+  const type = documentTypeName(file.mimeType);
+  return file.size === undefined
+    ? type
+    : t("site.media.documentFacts", { type, size: formatFileSize(file.size) });
 }

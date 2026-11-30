@@ -296,6 +296,7 @@ No UI text is hard-coded (`pnpm ui-strings` checks): every string goes through `
 - **`t(key, params)` is typed by the message:** its `{placeholders}` are the params it needs, checked when it compiles.
 - **Counts** use `plural(base, count)`, with `base.one` and `base.other` keys.
 - **Code that fills placeholders itself** (a script, Puck) uses `template(key)`.
+- **A file's size** is `formatFileSize(bytes)` from `@webforge/i18n` ("820 KB", "1.4 MB", 1,000-based), never written by hand: `apps/desktop/src/file-sizes.test.ts` fails another (#1732). A limit people are told in MB is a multiple of 1,000,000 bytes, so what's shown and what's refused agree (`MAX_MEDIA_BYTES`).
 
 No control has the browser's `title` (`pnpm ui-strings` checks the renderer, `editor-ui` and the engine for one in JSX or set with `setAttribute`, and the engine for `element.title =` too, #1011): it is slow, unstyled and never shown on focus. Give a `Button` its `tooltip`, wrap another control in `WithTooltip` (`disableable` for one that can be disabled, `whenCut` for a label cut short), and give a control on the canvas `data-wf-tip`. An `iframe` keeps its `title`, which names it.
 
