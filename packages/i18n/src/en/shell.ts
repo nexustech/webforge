@@ -19,6 +19,13 @@ export const shell = {
   "shell.undoSteps.one": "Undoes this step",
   "shell.undoSteps.many": "Undoes {count} steps",
   "ui.close": "Close",
+  // A secret field's button (#1735): what it will do, by what the field holds.
+  "ui.password.show": "Show password",
+  "ui.password.hide": "Hide password",
+  "ui.token.show": "Show token",
+  "ui.token.hide": "Hide token",
+  "ui.key.show": "Show key",
+  "ui.key.hide": "Hide key",
   // A file's size (#1732): a kilobyte is 1,000 bytes, written "KB" as Media always has.
   "ui.fileSize.kb": "{size} KB",
   "ui.fileSize.mb": "{size} MB",

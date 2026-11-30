@@ -30,6 +30,11 @@ type FieldSpecs = {
     readonly placeholder?: string;
     /** What the text is, for the keyboard phones show and the browser's checks (forms, 2.21). */
     readonly inputType?: "text" | "email" | "tel" | "url" | "password" | "date";
+    /**
+     * For a `password` field, what it holds, for its show button's words (#1735): "Show password"
+     * by default, "Show token" or "Show key".
+     */
+    readonly secret?: "password" | "token" | "key";
     /** The longest text it takes: the model's limit for it (forms, 2.21). */
     readonly maxLength?: number;
     /**

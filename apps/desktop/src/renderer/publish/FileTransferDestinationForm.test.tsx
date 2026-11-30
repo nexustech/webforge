@@ -87,13 +87,15 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
       [...(document.querySelector("form")?.querySelectorAll("input, select, button") ?? [])].map(
         (control) =>
           control.tagName === "BUTTON"
-            ? control.textContent
+            ? (control.getAttribute("aria-label") ?? control.textContent)
             : (control as HTMLInputElement).labels?.[0]?.textContent,
       );
     expect(asked()).toEqual([
       "Host",
       "User name",
       "Password",
+      // Shows what was typed (#1735).
+      "Show password",
       "Test Connection",
       "More Options",
       "Back",
@@ -101,7 +103,7 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     ]);
 
     await user.click(screen.getByRole("button", { name: "More Options" }));
-    expect(asked().slice(5, -2)).toEqual([
+    expect(asked().slice(6, -2)).toEqual([
       "Control panel",
       "Connection",
       "Port",

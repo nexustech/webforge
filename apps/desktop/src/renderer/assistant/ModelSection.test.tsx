@@ -95,6 +95,16 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     expect(await screen.findByText("Signed in.")).toBeDefined();
   });
 
+  it("shows the key typed on request (#1735)", async () => {
+    const { user } = shown();
+    await user.click(screen.getByText("Advanced"));
+    const key = screen.getByLabelText<HTMLInputElement>("An OpenRouter key, instead of signing in");
+    expect(key.type).toBe("password");
+
+    await user.click(screen.getByRole("button", { name: "Show key" }));
+    expect(key.type).toBe("text");
+  });
+
   it("reads the list again for a new server address, never offering the old one's", async () => {
     const at = (baseUrl: string): AssistantStatus => ({
       ...FAKE_STATUS,
