@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { expectGone } from "./gone.js";
 
 /**
  * Chooses `hex` with Webforge's colour picker (5.26) whose swatch is `swatch`, as a person types a
@@ -21,5 +22,7 @@ export async function chooseColour(page: Page, swatch: Locator, hex: string): Pr
   // Taken: the swatch shows the colour, and says its code to a screen reader.
   await expect(swatch).toHaveAccessibleDescription(new RegExp(`^${hex}\\b`, "i"));
   await picker.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(picker).toHaveCount(0);
+  // On Windows CI the closed picker stayed in the page past 5 s twice (#1671): this says why next
+  // time it does.
+  await expectGone(picker, "The Colour picker");
 }

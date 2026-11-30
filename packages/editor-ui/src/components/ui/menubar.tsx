@@ -2,6 +2,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { Menubar as MenubarPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { useMenuCollision } from "./menu-clearance.js";
 import { focusMovedAway, useMenuClosing } from "./menu-closing.js";
 import { menuStyles } from "./menu-styles.js";
 
@@ -49,9 +50,11 @@ export function MenubarContent({
   onPointerDownOutside,
   onFocusOutside,
   onCloseAutoFocus,
+  collisionPadding,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.Content>) {
   const closing = useMenuClosing({ onAnimationStart, onPointerDownOutside, onFocusOutside });
+  const collision = useMenuCollision(collisionPadding);
   return (
     <MenubarPrimitive.Portal>
       <MenubarPrimitive.Content
@@ -59,6 +62,7 @@ export function MenubarContent({
         align={align}
         alignOffset={alignOffset}
         sideOffset={sideOffset}
+        collisionPadding={collision}
         className={cn(menuStyles.content, menuStyles.height.menubar, "min-w-48", className)}
         {...props}
         onAnimationStart={closing.onAnimationStart}
@@ -162,12 +166,15 @@ export function MenubarSubTrigger({
 /** The open submenu. */
 export function MenubarSubContent({
   className,
+  collisionPadding,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.SubContent>) {
+  const collision = useMenuCollision(collisionPadding);
   return (
     <MenubarPrimitive.Portal>
       <MenubarPrimitive.SubContent
         data-slot="menubar-sub-content"
+        collisionPadding={collision}
         className={cn(menuStyles.content, menuStyles.height.menubar, className)}
         {...props}
       />

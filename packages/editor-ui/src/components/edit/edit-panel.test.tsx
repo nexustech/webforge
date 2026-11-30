@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { FieldRenderersProvider } from "./field-context.js";
@@ -97,6 +98,36 @@ describe("EditPanel", () => {
     expect(heading?.querySelector("[data-changed-dot]")).not.toBeNull();
     const description = document.getElementById(heading?.getAttribute("aria-describedby") ?? "");
     expect(description?.textContent).toBe(t("editPanel.group.changed"));
+  });
+
+  it("shows a group header's buttons at rest, quiet, not only on hover (#1697)", () => {
+    render(
+      <EditPanel
+        heading="Heading"
+        single
+        fields={[
+          {
+            name: "corners",
+            kind: "select",
+            label: "Corners",
+            group: "content",
+            value: "a",
+            options: [{ label: "A", value: "a" }],
+          } as EditPanelField,
+        ]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    const heading = document.querySelector<HTMLElement>("[data-field-group-heading]");
+    const buttons = [...(heading?.querySelectorAll<HTMLElement>("button[aria-label]") ?? [])];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.className).not.toContain("opacity-0");
+      expect(button.className).toContain(QUIET_CONTROL_CLASSES);
+    }
+    // Its header is the row they follow.
+    expect(heading?.classList.contains("group")).toBe(true);
   });
 
   it("shows the element's content fields first, its style fields on the Style tab", async () => {

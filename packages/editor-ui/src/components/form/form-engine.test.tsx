@@ -615,7 +615,7 @@ describe("FormDialog (2.21, B4)", () => {
     expect(room("name")).toBeNull();
   });
 
-  it("keeps the most room its fields have taken with keepHeight, until the window is resized (#1441)", () => {
+  it("keeps the most room its fields have taken with keepHeight, through a resize, cut to what fits (#1441, #1715)", () => {
     let report: (height: number) => void = () => undefined;
     class Observer {
       constructor(
@@ -650,9 +650,32 @@ describe("FormDialog (2.21, B4)", () => {
       expect(fields()?.style.minHeight).toBe("200px");
       act(() => report(260));
       expect(fields()?.style.minHeight).toBe("260px");
-      // A resized window changes what fits: it starts again.
+      // A resized window keeps it, so no choice shows it shorter or taller after it (#1715): here,
+      // the page isn't laid out, so nothing says it no longer fits.
       act(() => window.dispatchEvent(new Event("resize")));
-      expect(fields()?.style.minHeight).toBe("");
+      expect(fields()?.style.minHeight).toBe("260px");
+      act(() => report(150));
+      expect(fields()?.style.minHeight).toBe("260px");
+
+      // A window too short for it cuts it to what fits: the dialog's greatest height, 250 px, less
+      // the rest of it (its content's 330 px and its two 1 px edges, less the fields' 260 px).
+      const style = window.getComputedStyle;
+      const laidOut = [
+        vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
+          element.getAttribute("role") === "dialog"
+            ? ({
+                maxHeight: "250px",
+                borderTopWidth: "1px",
+                borderBottomWidth: "1px",
+              } as CSSStyleDeclaration)
+            : style(element, pseudo),
+        ),
+        vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(330),
+        vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(260),
+      ];
+      act(() => window.dispatchEvent(new Event("resize")));
+      for (const spy of laidOut) spy.mockRestore();
+      expect(fields()?.style.minHeight).toBe("178px");
     } finally {
       vi.unstubAllGlobals();
     }

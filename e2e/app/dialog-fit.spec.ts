@@ -160,15 +160,7 @@ type KnownFault = {
   readonly change?: string;
 };
 
-const KNOWN_FAULTS: readonly KnownFault[] = [
-  // Taller than the room below the title bar, so it opens over it.
-  {
-    case: "the View menu",
-    rule: 2,
-    issue: 1536,
-    rounds: ["960 × 600, Dark", "960 × 600, Light", "1366 × 768 at 125%, Dark"],
-  },
-];
+const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 const keychain = process.platform === "win32" || process.platform === "darwin";
@@ -318,6 +310,8 @@ const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "Site", "Theme Studio…");
       const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
       await studio.getByRole("tab", { name: "Colours", exact: true }).click();
+      // Its panel shown before its swatch is clicked, not clicked into while it draws (#1687).
+      await shown(studio.getByRole("tabpanel", { name: "Colours" }));
       await studio.getByRole("button", { name: "Brand Page", exact: true }).click();
       return shown(page.getByRole("dialog", { name: "Colour picker" }));
     },
@@ -1312,6 +1306,43 @@ for (const round of ROUNDS) {
   });
 }
 
+test("the Link dialog keeps its height through its link types after the window is resized (#1715)", async () => {
+  const round = ROUNDS[0];
+  if (round === undefined) throw new Error("no rounds");
+  // Opened in a larger window, which is then made the round's size with it open.
+  const context = await start({ ...round, width: 1366, height: 768 });
+  const { app, page } = context;
+  try {
+    const link = CASES.find((each) => each.name === "Link");
+    if (link === undefined) throw new Error("no Link case");
+    const dialog = await link.open(context);
+    const height = async () => Math.round((await dialog.boundingBox())?.height ?? 0);
+    const choose = async (kind: string) => {
+      await dialog.getByRole("radio", { name: kind, exact: true }).click();
+      await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked();
+    };
+    // Opened on Page, the tallest: what it keeps.
+    await expect.poll(height).toBeGreaterThan(0);
+    const kept = await height();
+    const kinds = ["Email", "Phone", "Web address", "File", "Page"];
+    // Resized on a shorter type (Email), then back on the tallest (Page): neither resize loses it,
+    // so no type shows it shorter or taller after.
+    for (const [before, size] of [
+      ["Email", round],
+      ["Page", { ...round, width: 1366, height: 768 }],
+    ] as const) {
+      await choose(before);
+      await sizeWindow(app, page, size);
+      for (const kind of kinds) {
+        await choose(kind);
+        expect(await height(), `resized on ${before}, then ${kind}`).toBe(kept);
+      }
+    }
+  } finally {
+    await context.app.close();
+  }
+});
+
 test("a known fault holds only after its change, and says when it's fixed (#1433)", () => {
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
@@ -1346,13 +1377,14 @@ test("a known fault holds only after its change, and says when it's fixed (#1433
   expect(fixed.message).toBe(
     "Theme Studio, 960 × 600, Dark: rule 4: the Colours tab: it scrolls as well as its contents (known); rule 3 after the Colours tab passes: fixed, so remove its KNOWN_FAULTS entry (#1535)",
   );
-  // An entry for any change holds whichever change shows it: the View menu's (#1536).
+  // An entry for any change holds whichever change shows it, as the View menu's did (#1536).
   const over: FitFault = {
     rule: 2,
     says: "a submenu: it opens over the title bar",
     change: "a submenu",
   };
-  expect(faultReport("the View menu", round, [over]).unexpected).toEqual([]);
+  const anyChange: KnownFault = { case: "the View menu", rule: 2, issue: 1536 };
+  expect(faultReport("the View menu", round, [over], [anyChange]).unexpected).toEqual([]);
 });
 
 test("rule 2 fails when no title bar is measured (#1433)", () => {
