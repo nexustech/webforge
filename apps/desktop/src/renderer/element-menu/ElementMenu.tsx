@@ -142,8 +142,9 @@ export function ElementMenu({
       setPlacement(null);
       return;
     }
-    // The point in the window: the keyboard's (Shift+F10) is the element's foot, below the window
-    // for a tall or scrolled element (#1771).
+    // The point in the window: the keyboard's (Shift+F10) is the element's foot and 16 px in from
+    // its left edge, outside the window for a tall, wide or scrolled element (#1771).
+    const x = Math.min(Math.max(at.x, 0), window.innerWidth);
     const y = Math.min(Math.max(at.y, clearance), window.innerHeight);
     // Its items' height, with its border, against the room Radix gives it on each side. Whole
     // pixels, so a side fits only with one to spare: at 125% one short by a fraction scrolled.
@@ -154,9 +155,10 @@ export function ElementMenu({
       // Beside the pointer, never under it (#1771): where `contextmenu` comes with the press
       // (macOS, Linux), a menu under the pointer runs the item it's let go over. Radix puts it on
       // the left where the right has no room, the same gap off the pointer.
-      setPlacement({ at: { x: at.x, y: clearance }, side: "right" });
+      // Its top the gap below the bar, as an unlifted menu keeps from its point.
+      setPlacement({ at: { x, y: clearance + SIDE_OFFSET }, side: "right" });
     } else {
-      setPlacement(y === at.y ? null : { at: { x: at.x, y }, side: "bottom" });
+      setPlacement(x === at.x && y === at.y ? null : { at: { x, y }, side: "bottom" });
     }
   }, [at, clearance, content]);
 
