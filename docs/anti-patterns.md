@@ -144,7 +144,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 
 - **Looks like:** New Site cut a template's name (M7). Settings' logo picker broke a file name inside its extension (L2). Two colours to a row cut their names to "Sur…" in the Edit panel (#1007), and after the fixes for those, the Edit panel still showed "Text alignme…" at 960 × 600 (#1719).
 - **Why it hurts:** 960 × 600 is the smallest window, so the person can't make room, and a cut label is one they can't read. Each fix was made for the one label reported, at the size it was reported.
-- **Instead:** let the text wrap to a second line, or give its column the width its longest text needs. Check every label of the panel or dialog at 960 × 600 and at 125% text, not the one in the issue. No test fails a cut label yet ([UI rules](ui-rules.md#6-rules-still-held-by-review-alone)).
+- **Instead:** let the text wrap to a second line, or give its column the width its longest text needs. Check every label of the panel or dialog at 960 × 600 and at 125% text, not the one in the issue. `cutText` (`e2e/app/cut-text.ts`) fails a cut label or a word split across lines; only the Edit panel's labels are checked with it so far ([UI rules](ui-rules.md#6-rules-still-held-by-review-alone)).
 - **Found by:** UX/UI review of 25 Nov M7, L2; its verification (#1719); #1007 before them.
 
 ### 25. A control hidden until the pointer is on it

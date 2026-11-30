@@ -130,6 +130,15 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     });
   });
 
+  it("shows the token typed on request (#1735)", async () => {
+    const { user } = setUp();
+    const token = screen.getByLabelText<HTMLInputElement>("Personal access token");
+    expect(token.type).toBe("password");
+
+    await user.click(screen.getByRole("button", { name: "Show token" }));
+    expect(token.type).toBe("text");
+  });
+
   it("offers Sign In with Netlify only once the app can, and signs in in the browser", async () => {
     setUp();
     expect(screen.queryByRole("button", { name: "Sign In with Netlify" })).toBeNull();

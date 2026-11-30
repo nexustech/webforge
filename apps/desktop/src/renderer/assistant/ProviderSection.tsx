@@ -1,4 +1,4 @@
-import { Button, fieldControlClass, useUnsavedChanges } from "@webforge/editor-ui";
+import { Button, fieldControlClass, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
@@ -214,16 +214,21 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             setKey("");
           }}
         >
-          <label className="flex flex-1 flex-col gap-1 text-xs">
-            {t(status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key")}
-            <input
-              type="password"
+          <div className="flex flex-1 flex-col gap-1 text-xs">
+            {/* Its label beside it, not around it: the show button isn't part of its name. */}
+            <label htmlFor={`${id}-key`}>
+              {t(
+                status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
+              )}
+            </label>
+            {/* Shown on request, as every secret field is (#1735). */}
+            <PasswordInput
+              id={`${id}-key`}
+              what="key"
               value={key}
-              autoComplete="off"
-              className={fieldControlClass}
               onChange={(event) => setKey(event.currentTarget.value)}
             />
-          </label>
+          </div>
           <Button
             size="sm"
             type="submit"

@@ -27,6 +27,11 @@ export type {
   PlainFieldKind,
 } from "./components/edit/field-spec.js";
 export { ListField } from "./components/edit/list-field.js";
+export {
+  PasswordInput,
+  type PasswordInputProps,
+  type SecretKind,
+} from "./components/edit/password-input.js";
 export { SelectField } from "./components/edit/select-field.js";
 export { SliderField } from "./components/edit/slider-field.js";
 export {

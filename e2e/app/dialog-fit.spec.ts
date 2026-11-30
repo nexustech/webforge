@@ -727,8 +727,9 @@ const CASES: readonly FitCase[] = [
     kind: "menu",
     open: async ({ page }) => shown(await versionMenu(page)),
   },
-  // The element's menu from a right-click on the canvas (#1713): too tall for the room on either
-  // side of the pointer, it opens under the title bar (#1536's clearance) with the room below it.
+  // The element's menu from a right-click on the canvas (#1713): where it's too tall for the room
+  // on either side of the pointer, it opens under the title bar (#1536's clearance), beside the
+  // pointer (#1771), with the room below it. Where it fits a side, it opens there.
   {
     name: "the element's menu, opened on the canvas",
     kind: "menu",
@@ -740,7 +741,20 @@ const CASES: readonly FitCase[] = [
       const box = await hero.boundingBox();
       if (box === null) throw new Error("The Hero isn't shown");
       await hero.click({ button: "right", position: { x: 40, y: box.height / 2 } });
-      return shown(page.getByRole("menu", { name: "Element actions" }));
+      const menu = await shown(page.getByRole("menu", { name: "Element actions" }));
+      const pointer = box.y + box.height / 2;
+      const { top, needed, windowHeight } = await menu.evaluate((root) => ({
+        top: root.getBoundingClientRect().top,
+        needed: root.scrollHeight + root.getBoundingClientRect().height - root.clientHeight,
+        windowHeight: window.innerHeight,
+      }));
+      // The app's own rule (ElementMenu.tsx): a side fits with a pixel to spare, past the 4 px gap
+      // and, above, the 40 px title bar.
+      if (needed + 1 > windowHeight - pointer - 4 && needed + 1 > pointer - 4 - 40) {
+        expect.soft(top, "lifted to the title bar's foot").toBeGreaterThanOrEqual(39);
+        expect.soft(top, "lifted to the title bar's foot").toBeLessThanOrEqual(60);
+      }
+      return menu;
     },
   },
 

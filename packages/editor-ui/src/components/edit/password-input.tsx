@@ -1,0 +1,63 @@
+import { t } from "@webforge/i18n";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { type ComponentProps, useId, useState } from "react";
+import { cn } from "../../lib/cn.js";
+import { Button } from "../ui/button.js";
+import { fieldControlClass } from "./field-control.js";
+
+/** What a secret field holds, for its show and hide button's words. */
+export type SecretKind = "password" | "token" | "key";
+
+/** Props of {@link PasswordInput}: an `<input>`'s, but its type, which it sets. */
+export type PasswordInputProps = Omit<ComponentProps<"input">, "type"> & {
+  /** What it holds: "Show password", "Show token" or "Show key". */
+  readonly what?: SecretKind;
+};
+
+/**
+ * A field for a password, a token or a key (#1735; UI rules §9.1, WCAG 3.3.8): it takes a paste,
+ * and a button inside it shows what was typed, or hides it again, its name saying which it will do.
+ * Hidden each time it's drawn, so a dialog opened again starts hidden; whether it's shown is kept
+ * nowhere. Its value goes nowhere new: never into the button's name or tooltip, never spell-checked.
+ */
+export function PasswordInput({
+  what = "password",
+  className,
+  id,
+  disabled = false,
+  ...props
+}: PasswordInputProps) {
+  const [shown, setShown] = useState(false);
+  const ownId = useId();
+  const inputId = id ?? ownId;
+  const label = t(`ui.${what}.${shown ? "hide" : "show"}`);
+  return (
+    <div className="relative w-full min-w-0">
+      <input
+        {...props}
+        id={inputId}
+        type={shown ? "text" : "password"}
+        disabled={disabled}
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        className={cn(fieldControlClass, "pr-8", className)}
+      />
+      <Button
+        variant="ghost"
+        size="icon"
+        // At the field's right end, its whole height: the icon buttons' own size, 24 px or more at
+        // every interface text size (target size, #1181).
+        className="absolute inset-y-0 right-0"
+        aria-label={label}
+        aria-controls={inputId}
+        tooltip={label}
+        disabled={disabled}
+        onClick={() => setShown((was) => !was)}
+      >
+        {shown ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
+      </Button>
+    </div>
+  );
+}
