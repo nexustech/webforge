@@ -8,7 +8,7 @@ import {
   mediaIdSchema,
   type PageId,
 } from "./ids.js";
-import { findNode } from "./node-tree.js";
+import { findNode, mapNodes } from "./node-tree.js";
 import { isDeviceName } from "./site-path.js";
 
 /**
@@ -90,6 +90,22 @@ export type CollectionDesign = {
   readonly before: NodeDoc[];
   readonly after: NodeDoc[];
 };
+
+/** The elements whose picture can have a link of its own (CP-9, #1541): the Image. */
+const PICTURE_LINK_TYPES: ReadonlySet<string> = new Set(["Image"]);
+
+/**
+ * A design's `nodes` with no picture's link (#1541): in a design, one link would be every post's
+ * (product owner, 27 Nov 2026). The Edit panel doesn't offer it there; this leaves out one that got
+ * there anyway (an AI app, a paste, an older file), as every post's page is drawn.
+ */
+export function withoutPictureLinks(nodes: readonly NodeDoc[]): NodeDoc[] {
+  return mapNodes(nodes, (node) => {
+    if (!PICTURE_LINK_TYPES.has(node.type) || !Object.hasOwn(node.props, "link")) return node;
+    const { link: _link, ...props } = node.props as NodeDoc["props"] & { link?: unknown };
+    return { ...node, props };
+  });
+}
 
 /** One of the site's collections: see the module's comment. */
 export const collectionSchema = z.strictObject({

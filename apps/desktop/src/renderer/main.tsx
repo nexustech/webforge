@@ -1,3 +1,4 @@
+import { MenuClearance } from "@webforge/editor-ui";
 import { installMenuKeys } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { StrictMode } from "react";
@@ -7,6 +8,7 @@ import { StartScreen } from "./start/StartScreen.js";
 // Schemas word their problems in the editor's words (2.21).
 import "./shell/form-messages.js";
 import { shownTheme } from "../shared/editor-theme.js";
+import { TITLE_BAR_HEIGHT } from "../shared/title-bar.js";
 import {
   applyTheme,
   computerDark,
@@ -73,7 +75,10 @@ try {
   // (1.8), which reloads the window once it has created or opened one.
   root.render(
     <StrictMode>
-      {showEditor?.(info, preferences) ?? <StartScreen info={info} preferences={preferences} />}
+      {/* Every menu keeps below the title bar (#1536, #1713). */}
+      <MenuClearance top={TITLE_BAR_HEIGHT}>
+        {showEditor?.(info, preferences) ?? <StartScreen info={info} preferences={preferences} />}
+      </MenuClearance>
     </StrictMode>,
   );
   // The start screen's site opens in this window, reloaded: its editor's code loads meanwhile (#945).

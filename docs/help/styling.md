@@ -66,7 +66,7 @@ Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when h
 It offers more than the Style tab: gradients, a border on each side, each corner's rounding, inner shadows, a background when hovered, and the look of a section's title.
 
 - **On the left**, the settings use the window's full height, in one column. Each group's name stays at the top while you scroll through its settings.
-- **On the right**, previews show the item on Desktop and Mobile as you go, one above the other. In a smaller window, one preview shows at a time: choose **Desktop** or **Mobile** above it.
+- **On the right**, previews show the item on Desktop and Mobile as you go, one above the other. A section is shown as it looks on a page, made smaller to fit. An element, such as a button or a divider, is shown at its own size, as it would be in a column as wide as the preview; a tall one, such as a picture, is made smaller to fit. In a smaller window, one preview shows at a time: choose **Desktop** or **Mobile** above it.
 - **To give the previews more room**, drag the line between them and the settings, or select it and use the arrow keys.
 - **At the bottom**, where it applies, **Cancel** and **Apply** are always in view.
 

@@ -58,6 +58,8 @@ export type FieldSite = {
   /** Whether Site Settings hold a logo (HF-1, 5.37), for the Header's logo fields. */
   readonly hasLogo?: boolean | undefined;
   readonly parent?: FieldParent | undefined;
+  /** Whether the element is in a Blog's design, drawn on every post's page (#1541). */
+  readonly inDesign?: boolean | undefined;
 };
 
 /** The element holding another, as {@link FieldSite} knows it: its type and values. */
