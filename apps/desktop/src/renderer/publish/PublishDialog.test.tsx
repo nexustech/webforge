@@ -638,7 +638,8 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     const { user } = setUpNetlify([{ destination: old, signIn: "saved", trust: {} }]);
     // It opens a menu, not a dialog: no "…" (#1445).
     await user.click(await screen.findByRole("button", { name: "Add Destination" }));
-    expect(screen.getByRole("menuitem", { name: "Netlify…" })).toBeTruthy();
+    // Found once the menu has drawn: on a busy machine that's after the click returns.
+    expect(await screen.findByRole("menuitem", { name: "Netlify…" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "Web Host with a Control Panel…" }));
     expect(await screen.findByRole("dialog", { name: "Publish to Your Web Host" })).toBeTruthy();
   });
