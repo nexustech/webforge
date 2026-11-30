@@ -324,7 +324,7 @@ export function App({
               />
               {/* While another site opens, from File › Open or the like, a second does nothing:
                   this says why, after the one delay (#1745). */}
-              <SiteOpeningNotice className="fixed top-12 left-1/2 -translate-x-1/2" />
+              <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
               <SettingsHost registry={settings} />
               <WindowDialogs registry={windowDialogs} />
               <SiteWideConfirmDialog confirm={siteWide} />

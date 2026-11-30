@@ -22,7 +22,7 @@ const meta = {
   // The whole window, as the app shows it.
   tags: ["full-window"],
   parameters: { layout: "fullscreen" },
-  args: { className: "fixed top-12 left-1/2 -translate-x-1/2" },
+  args: { className: "fixed top-14 left-1/2 -translate-x-1/2" },
   // The wait it shows mustn't outlast the story.
   beforeEach: () => endSiteOpening,
 } satisfies Meta<typeof SiteOpeningNotice>;
