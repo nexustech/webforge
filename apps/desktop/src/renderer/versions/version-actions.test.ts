@@ -426,7 +426,7 @@ describe("Version History's actions (4.6)", () => {
     expect(versions.cleanUp).toHaveBeenCalledWith(SESSION_ID);
     expect(notify.working).toHaveBeenCalledWith(t("versionHistory.cleaningUp"));
     expect(working).toHaveBeenCalledOnce();
-    expect(notify.success).toHaveBeenCalledWith(t("versionHistory.cleanedUp", { size: "3 MB" }));
+    expect(notify.success).toHaveBeenCalledWith(t("versionHistory.cleanedUp", { size: "3.1 MB" }));
     expect(list.refresh).toHaveBeenCalledOnce();
   });
 

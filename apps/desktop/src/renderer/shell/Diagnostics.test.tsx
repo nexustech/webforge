@@ -106,6 +106,10 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(dialog.getByText("Sites exported: 1")).toBeDefined();
     expect(dialog.getByText(SHOWN.installId)).toBeDefined();
     expect(dialog.getByText(/0\.3\.0 \(beta\) on Windows 10\.0\.26300, x64, 16 GB/)).toBeDefined();
+    // The language by its name, as Site Settings names a site's, never its code (#1718).
+    const computer = dialog.getByText(/0\.3\.0 \(beta\) on Windows/).textContent ?? "";
+    expect(computer).toMatch(/, in English$/);
+    expect(computer.split(" ").at(-1)).not.toMatch(/^[a-z]{2,3}(-[A-Za-z]+)?$/);
     expect(dialog.getByText("Starting Webforge: 1.1 s in the middle of 3 times")).toBeDefined();
     // Sections with nothing counted say so.
     expect(dialog.getAllByText("Nothing counted yet").length).toBeGreaterThan(0);

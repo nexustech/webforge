@@ -255,9 +255,6 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
 });
 
 test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {
-  // Quarantined on macOS: after a right-click on the canvas the arrow keys may not reach the menu
-  // there, even with it focused first. Linux and Windows still run it; #1707's fix lifts this.
-  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1707");
   // The shared Header's menu, with three reasons under its items, in the smallest window and
   // opened near the top of the page: taller than the room below, so it scrolls (LF-14).
   await sizeWindow(app, page, { width: 960, height: 600 });
@@ -274,17 +271,41 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
     }));
   expect(await scrolls()).toEqual({ scrolls: true, scrollbar: true });
 
-  // Down the arrow keys to Delete, the last item: in view once it has the focus. From the menu
-  // itself, as it takes the focus on opening: a right-click in the canvas's frame can leave the
-  // focus in the frame on macOS, where the keys would go to the canvas. A workaround for #1707:
-  // its fix removes this line, so the test takes a person's path (right-click, then arrows).
-  await menu().focus();
+  // Down the arrow keys to Delete, the last item: in view once it has the focus. The menu takes the
+  // focus as it opens, so the keys go to it, as a person's would after a right-click.
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
-  for (let step = 0; step < 30; step++) {
+  // What each press found, for a failure to say what it saw (#1707): where the focus is, whether
+  // the window has it, the highlighted item, and whether the menu is still open.
+  const seen: string[] = [];
+  const focusNow = () =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      const name = (element: Element | null | undefined) =>
+        element == null
+          ? "none"
+          : `${element.tagName.toLowerCase()}[${element.getAttribute("role") ?? ""}] "${(element.textContent ?? "").slice(0, 30)}"`;
+      return [
+        `focus ${name(active)}`,
+        `window ${document.hasFocus() ? "has" : "lacks"} the focus`,
+        `highlighted ${name(document.querySelector('[role="menu"] [data-highlighted]'))}`,
+        `menu ${document.querySelector('[role="menu"]') === null ? "closed" : "open"}`,
+      ].join(", ");
+    });
+  seen.push(`opened: ${await focusNow()}`);
+  for (let step = 1; step <= 30; step++) {
     if (await remove.evaluate((item) => item === document.activeElement)) break;
+    const was = await page.evaluateHandle(() => document.activeElement);
     await page.keyboard.press("ArrowDown");
+    // The menu moves the focus in a timer after the key (Radix's roving focus). A press before it
+    // has moved aims at the same next item as the one before, so presses quicker than a slow
+    // runner's timers came to one move (#1707). A person sees the highlight move before pressing
+    // again: so does the test.
+    await page
+      .waitForFunction((from) => document.activeElement !== from, was, { timeout: OPEN_WAIT })
+      .catch(() => undefined);
+    seen.push(`press ${step}: ${await focusNow()}`);
   }
-  await expect(remove).toBeFocused();
+  await expect(remove, ["Delete never took the focus:", ...seen].join("\n")).toBeFocused();
   const box = await remove.boundingBox();
   const room = await menu().boundingBox();
   if (box === null || room === null) throw new Error("not shown");
