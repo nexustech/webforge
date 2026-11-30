@@ -1,11 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import type { SiteDoc } from "@webforge/model";
-import {
-  createItemPreviews,
-  type ItemContext,
-  ownItemContext,
-  previewContext,
-} from "../add/index.js";
+import { createItemPreviews, ownItemContexts, previewContext } from "../add/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { itemCssThrough } from "../editor/ItemCssView.js";
@@ -53,17 +47,10 @@ export const themePanelArea: Area<WindowContext> = {
     };
     // Style This draws the person's own item with the canvas's Site Settings (#1772): a new context
     // once they change, which draws the preview shown again.
-    let drawnFrom:
-      | { readonly settings: SiteDoc["settings"]; readonly context: ItemContext }
-      | undefined;
-    const ownContext = () => {
-      const { settings } = session.history.document.getState();
-      if (drawnFrom?.settings !== settings) {
-        drawnFrom = { settings, context: ownItemContext(canvasSettingsContext(settings)) };
-      }
-      return drawnFrom.context;
-    };
-    const itemPreviews = createItemPreviews(previewSource, ownContext);
+    const itemPreviews = createItemPreviews(
+      previewSource,
+      ownItemContexts(() => session.history.document.getState().settings, canvasSettingsContext),
+    );
     // Theme Studio draws each kind and its sample page with sample details (#1450): a Social links'
     // profiles, a post's tags. The site's own were never drawn there.
     const studioPreviews = createItemPreviews(previewSource, previewContext());

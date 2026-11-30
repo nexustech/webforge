@@ -8,6 +8,7 @@ export {
   createSectionPreviews,
   type ItemContext,
   ownItemContext,
+  ownItemContexts,
   previewContext,
   sampleNode,
   showsAnything,

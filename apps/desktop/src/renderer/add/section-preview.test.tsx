@@ -11,9 +11,8 @@ import { stubFrames } from "../testing/frames.test-helper.js";
 import {
   createItemPreviews,
   createSectionPreviews,
-  type ItemContext,
   itemFit,
-  ownItemContext,
+  ownItemContexts,
   previewContext,
   sampleNode,
   showsAnything,
@@ -507,14 +506,8 @@ describe("Style This… with the site's contact details (#1772)", () => {
   function styleThis(current: () => ReturnType<typeof withContact>) {
     const { compileCss } = setUp();
     const listeners = new Set<() => void>();
-    let drawnFrom: { settings: unknown; context: ItemContext } | undefined;
-    const context = () => {
-      const now = current();
-      if (drawnFrom?.settings !== now) {
-        drawnFrom = { settings: now, context: ownItemContext(canvasSettingsContext(now)) };
-      }
-      return drawnFrom.context;
-    };
+    // As the theme area gives it.
+    const context = ownItemContexts(current, canvasSettingsContext);
     const previews = createItemPreviews(
       {
         library: siteLibrary,
@@ -596,6 +589,14 @@ describe("Style This… with the site's contact details (#1772)", () => {
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
     const { page, words } = await shownPreview(previews, button);
     expect(page()).toContain("Book now");
+    expect(words()).toBe("");
+  });
+  it("shows none of the canvas's hints, which aren't the site (§8.2)", async () => {
+    const { previews } = styleThis(fixed(withContact("", "")));
+    // No profiles in Site Settings: the canvas says where to add them; a preview draws nothing.
+    const links: NodeDoc = { type: "SocialLinks", props: { id: "l" } };
+    const { page, words } = await shownPreview(previews, links);
+    expect(page()).not.toContain("Site Settings");
     expect(words()).toBe("");
   });
 });

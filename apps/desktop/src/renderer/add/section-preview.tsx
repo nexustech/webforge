@@ -221,15 +221,20 @@ export type ItemContext = {
  * (`bindings`), so it shows the site's own contact details as the page does. A contact detail the
  * site hasn't set is {@link previewContext}'s sample, so Contact buttons without any still show
  * their look; the preview then says so. Without the logo, which a preview can't draw (no Media),
- * and with a button without its link greyed out without the hint's words, as the Add panel's.
+ * and without the canvas's hints, which are the editor's words, not the site (§8.2): a button
+ * without its link is greyed out without them, as the Add panel's.
  */
 export function ownItemContext(bindings: SiteBindings): ItemContext {
-  const { logo: _logo, logoOnDark: _logoOnDark, ...shown } = bindings;
-  const context: RenderContext = {
-    ...EDITOR_RENDER_CONTEXT,
-    ...shown,
-    elementHint: (missing) => (missing === "buttonLink" ? "" : bindings.elementHint?.(missing)),
-  };
+  const {
+    logo: _logo,
+    logoOnDark: _logoOnDark,
+    emptySetting: _emptySetting,
+    socialHint: _socialHint,
+    formHint: _formHint,
+    elementHint: _elementHint,
+    ...shown
+  } = bindings;
+  const context: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
   const samples = sampleSettings();
   const missing = SAMPLE_CONTACT_DETAILS.filter((key) => bindings.setting(key) === undefined);
   if (missing.length === 0) return { context };
@@ -239,6 +244,24 @@ export function ownItemContext(bindings: SiteBindings): ItemContext {
       setting: (key) => bindings.setting(key) ?? (missing.includes(key) ? samples[key] : undefined),
     },
     withoutSamples: context,
+  };
+}
+
+/**
+ * {@link ownItemContext} for the site's settings now (#1772): the same object until they change,
+ * as `settingsNow` gives the same until then, so a preview shown draws again only for a change.
+ */
+export function ownItemContexts<Settings>(
+  settingsNow: () => Settings,
+  bindingsOf: (settings: Settings) => SiteBindings,
+): () => ItemContext {
+  let drawnFrom: { readonly settings: Settings; readonly context: ItemContext } | undefined;
+  return () => {
+    const settings = settingsNow();
+    if (drawnFrom === undefined || drawnFrom.settings !== settings) {
+      drawnFrom = { settings, context: ownItemContext(bindingsOf(settings)) };
+    }
+    return drawnFrom.context;
   };
 }
 
