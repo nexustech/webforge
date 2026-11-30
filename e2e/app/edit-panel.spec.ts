@@ -38,7 +38,7 @@ const steps = () => page.locator(".undo-history__step");
 /** The Heading's own colour field, apart from the Appearance group's colours (2.22). */
 const headingColour = () => panel().locator('[data-field="color"]');
 /** A device view in the canvas toolbar (1.15). */
-const deviceView = (name: "Desktop" | "Mobile") =>
+const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
 
 /**
@@ -56,28 +56,60 @@ test.describe("Edit panel", () => {
   for (const size of [
     { name: "960 × 600", width: 960, height: 600, zoom: 1 },
     { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
+    { name: "1440 × 900 at 150% text", width: 1440, height: 900, zoom: 1.5 },
   ]) {
-    test(`cuts no field label short at ${size.name}, wrapping a long one (#1719)`, async () => {
+    test(`cuts no field label short at ${size.name}, wrapping a long one between its words (#1719)`, async () => {
       await sizeWindow(app, page, size);
+      // The right column at its narrowest (ShellLayout's 200 px): the labels' least room.
+      const column = page.getByRole("separator", { name: "Resize the right panels", exact: true });
+      const width = async () => (await panel().boundingBox())?.width ?? 0;
+      await column.focus();
+      for (let step = 0; step < 40 && (await width()) > 201; step++) {
+        await page.keyboard.press("ArrowRight");
+      }
+      expect(await width(), "the right column at its 200 px minimum").toBeLessThanOrEqual(201);
+
       const left = page.getByRole("region", { name: "Left panels" });
+      const labels = () => panel().locator("[data-field] label");
       /** Every label of the selected element's Content and Style tabs, whole. */
       const expectWhole = async (element: string) => {
         for (const tab of ["Content", "Style"]) {
           await panel().getByRole("tab", { name: tab, exact: true }).click();
-          expect(await cutText(panel(), "[data-field] label"), `${element}'s ${tab} tab`).toEqual(
-            [],
-          );
+          await expect(labels().first(), `${element}'s ${tab} tab has labels`).toBeVisible();
+          await expect
+            .poll(() => cutText(panel(), "[data-field] label"), {
+              message: `${element}'s ${tab} tab at ${size.name}`,
+            })
+            .toEqual([]);
         }
       };
-      for (const element of ["Section", "Heading", "Text"]) {
+      const select = async (element: string) => {
         await left
           .getByRole("tree", { name: "Layers" })
           .getByRole("treeitem", { name: new RegExp(`^${element}`) })
           .first()
           .click();
         await expect(panel().getByRole("heading", { name: element, exact: true })).toBeVisible();
+      };
+      for (const element of ["Section", "Heading", "Text"]) {
+        await select(element);
         await expectWhole(element);
       }
+
+      // On Tablet, a Section's "Space between elements" has its device dot and its arrow, and
+      // its rows per device open under it (SP-5).
+      await deviceView("Tablet").click();
+      await select("Section");
+      await panel().getByRole("tab", { name: "Style", exact: true }).click();
+      await panel().getByRole("button", { name: "Space between elements on each device" }).click();
+      await expect(panel().locator("[data-device]").first()).toBeVisible();
+      await expect
+        .poll(() => cutText(panel(), "[data-field] label"), {
+          message: `the Section on Tablet, its rows per device open, at ${size.name}`,
+        })
+        .toEqual([]);
+      await deviceView("Desktop").click();
+
       // A Button and an Image, added: the starter page has neither.
       for (const element of ["Button", "Image"]) {
         await left.getByRole("tab", { name: "Add", exact: true }).click();
