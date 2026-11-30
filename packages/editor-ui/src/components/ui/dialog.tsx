@@ -23,6 +23,7 @@ import {
 import { Button } from "./button.js";
 import { dialogStyles } from "./dialog-styles.js";
 import { useReturnFocus } from "./return-focus.js";
+import { inToasts } from "./sonner.js";
 
 export { dialogStyles };
 
@@ -238,6 +239,7 @@ export function DialogContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { readonly showClose?: boolean }) {
   const returnFocus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
@@ -250,7 +252,20 @@ export function DialogContent({
         className={cn(dialogStyles.content, className)}
         {...props}
         {...returnFocus}
+        // Escape on a notice is the notice's (Sonner folds them away), not the dialog's (#1528).
+        onEscapeKeyDown={(event) => {
+          if (inToasts(event.target)) {
+            event.preventDefault();
+            return;
+          }
+          onEscapeKeyDown?.(event);
+        }}
         onInteractOutside={(event) => {
+          // A notice's Undo, clicked or focused, isn't outside the dialog (#1528).
+          if (inToasts(event.target)) {
+            event.preventDefault();
+            return;
+          }
           onInteractOutside?.(event);
           // With changes, the largest target on screen doesn't throw them away (#1439).
           if (unsaved?.changed() === true) event.preventDefault();

@@ -10,6 +10,14 @@ import { LoadingSpinner } from "./loading.js";
 export const QUIET_ACTION_TOAST = "toast-quiet-action";
 
 /**
+ * Whether `target` is in the toasts (#1528): a modal dialog lets the focus in (the focus scope's
+ * patch), and a key or a click there is the toast's, never the dialog's behind it.
+ */
+export function inToasts(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
+}
+
+/**
  * Where toasts appear (Undo toasts, "Site exported"). Pass the editor theme; Sonner styles the
  * toasts from the theme tokens. Show a toast with `toast()` from this package.
  */
@@ -25,7 +33,9 @@ export function Toaster({ theme = "dark", ...props }: ComponentProps<typeof Sonn
         // A toast that waits to be closed has a close button (#1512): named in the app's words.
         closeButtonAriaLabel: t("ui.close"),
         classNames: {
-          toast: "rounded-md! border-border-strong! bg-popover! text-popover-foreground! text-sm!",
+          // Clickable with a modal dialog open too, which turns the page's pointer events off (#1528).
+          toast:
+            "pointer-events-auto! rounded-md! border-border-strong! bg-popover! text-popover-foreground! text-sm!",
           description: "text-muted-foreground!",
           // In a toast marked QUIET_ACTION_TOAST, the secondary colours: by a more specific rule,
           // not by which comes later in the stylesheet.
