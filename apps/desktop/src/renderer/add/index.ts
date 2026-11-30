@@ -6,8 +6,6 @@ export { type AddTarget, addTarget, footerTargetFor, insertAt } from "./add-item
 export {
   createItemPreviews,
   createSectionPreviews,
-  type ItemContext,
-  ownItemContext,
   ownItemContexts,
   previewContext,
   sampleNode,

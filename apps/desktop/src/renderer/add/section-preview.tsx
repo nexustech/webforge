@@ -224,7 +224,7 @@ export type ItemContext = {
  * and without the canvas's hints, which are the editor's words, not the site (§8.2): a button
  * without its link is greyed out without them, as the Add panel's.
  */
-export function ownItemContext(bindings: SiteBindings): ItemContext {
+function ownItemContext(bindings: SiteBindings): ItemContext {
   const {
     logo: _logo,
     logoOnDark: _logoOnDark,
