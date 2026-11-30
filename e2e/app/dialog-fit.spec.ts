@@ -160,15 +160,7 @@ type KnownFault = {
   readonly change?: string;
 };
 
-const KNOWN_FAULTS: readonly KnownFault[] = [
-  // Taller than the room below the title bar, so it opens over it.
-  {
-    case: "the View menu",
-    rule: 2,
-    issue: 1536,
-    rounds: ["960 × 600, Dark", "960 × 600, Light", "1366 × 768 at 125%, Dark"],
-  },
-];
+const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 const keychain = process.platform === "win32" || process.platform === "darwin";
@@ -1366,13 +1358,14 @@ test("a known fault holds only after its change, and says when it's fixed (#1433
   expect(fixed.message).toBe(
     "Theme Studio, 960 × 600, Dark: rule 4: the Colours tab: it scrolls as well as its contents (known); rule 3 after the Colours tab passes: fixed, so remove its KNOWN_FAULTS entry (#1535)",
   );
-  // An entry for any change holds whichever change shows it: the View menu's (#1536).
+  // An entry for any change holds whichever change shows it, as the View menu's did (#1536).
   const over: FitFault = {
     rule: 2,
     says: "a submenu: it opens over the title bar",
     change: "a submenu",
   };
-  expect(faultReport("the View menu", round, [over]).unexpected).toEqual([]);
+  const anyChange: KnownFault = { case: "the View menu", rule: 2, issue: 1536 };
+  expect(faultReport("the View menu", round, [over], [anyChange]).unexpected).toEqual([]);
 });
 
 test("rule 2 fails when no title bar is measured (#1433)", () => {
