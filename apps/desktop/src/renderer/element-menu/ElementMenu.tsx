@@ -10,7 +10,7 @@ import {
   useMenuDialog,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { CommandLabel, LabelWithReason, reasonRow, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -124,10 +124,11 @@ export function ElementMenu({
   // or below the pointer, at the title bar's foot, so it opens downwards and has all the room
   // below the bar (#1713). Measured once it's laid out, before it's painted.
   const clearance = useMenuClearance();
-  const content = useRef<HTMLDivElement>(null);
+  // The menu's box once Radix has mounted it, which can be a render after it opens.
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
   const [lifted, setLifted] = useState<MenuPoint | null>(null);
   useLayoutEffect(() => {
-    const element = content.current;
+    const element = content;
     if (at === null || element === null) {
       setLifted(null);
       return;
@@ -137,7 +138,7 @@ export function ElementMenu({
     const above = at.y - clearance;
     const fitsNeither = needed > below && needed > above;
     setLifted(fitsNeither ? { x: at.x, y: clearance } : null);
-  }, [at, clearance]);
+  }, [at, clearance, content]);
 
   return (
     <DropdownMenu
@@ -149,7 +150,7 @@ export function ElementMenu({
       <MenuPointTrigger at={lifted ?? at} />
       {/* Named by its own label: the point it opens from has no name to lend it. */}
       <DropdownMenuContent
-        ref={content}
+        ref={setContent}
         align="start"
         aria-label={t("elementMenu.label")}
         aria-labelledby={undefined}

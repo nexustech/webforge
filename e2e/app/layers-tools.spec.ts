@@ -258,9 +258,10 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   // Quarantined on macOS: after a right-click on the canvas the arrow keys may not reach the menu
   // there, even with it focused first. Linux and Windows still run it; #1707's fix lifts this.
   test.fixme(process.platform === "darwin", "flaky on macOS CI: #1707");
-  // The shared Header's menu, with three reasons under its items, in the smallest window and
-  // opened near the top of the page: taller than the room below, so it scrolls (LF-14).
-  await sizeWindow(app, page, { width: 960, height: 600 });
+  // The shared Header's menu, with three reasons under its items, in a window shorter than it,
+  // even under the title bar where it opens (#1713), so it scrolls (LF-14). At 960 × 600 it fits
+  // there now.
+  await sizeWindow(app, page, { width: 960, height: 440 });
   await canvas()
     .locator('[data-puck-component="header"]')
     .first()
@@ -293,16 +294,23 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
 });
 
 test("opens under the title bar with all the room below it, where it fits neither side of the pointer (#1713)", async () => {
-  // The Heading, near the top of a 600 px window: its menu's items are taller than the room
-  // above the pointer and the room below it.
+  // The Footer, in the middle of a 600 px window: its menu's items are taller than the room above
+  // the pointer and the room below it. Puck's drag handle over it takes the click.
   await sizeWindow(app, page, { width: 960, height: 600 });
-  await canvas().locator("h1").click({ button: "right" });
+  const footer = canvas().locator('[data-puck-component="footer"]').first();
+  const box = await footer.boundingBox();
+  if (box === null) throw new Error("The Footer isn't shown");
+  const pointer = box.y + box.height / 2;
+  await footer.click({ button: "right", position: { x: 40, y: box.height / 2 } });
   await expect(menu()).toBeVisible();
   const { top, height, needed } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
     height: root.getBoundingClientRect().height,
     needed: root.scrollHeight,
   }));
+  // The case this is about: room for it neither below the pointer nor above it, under the bar.
+  expect(needed, "the menu fits beside the pointer: move the click").toBeGreaterThan(600 - pointer);
+  expect(needed, "the menu fits above the pointer: move the click").toBeGreaterThan(pointer - 40);
   // Just under the 40 px title bar (TITLE_BAR_HEIGHT), not at the pointer.
   expect(top).toBeGreaterThanOrEqual(39);
   expect(top).toBeLessThanOrEqual(60);
