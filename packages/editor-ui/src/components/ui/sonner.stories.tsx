@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
-import { Toaster, toast } from "./sonner.js";
+import { QUIET_ACTION_TOAST, Toaster, toast } from "./sonner.js";
 
 const meta = {
   title: "Base/Toaster",
@@ -27,6 +27,28 @@ export const Undo: Story = {
     <div className="h-40">
       <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
       <UndoToast />
+    </div>
+  ),
+};
+
+function WorkingToast() {
+  useEffect(() => {
+    // A progress notice, as an export or a Media import shows it: the editor's one spinner (#1745),
+    // with a quiet Cancel.
+    toast.loading("Adding 3 of 20 pictures…", {
+      action: { label: "Cancel", onClick: () => undefined },
+      className: QUIET_ACTION_TOAST,
+      duration: Number.POSITIVE_INFINITY,
+    });
+  }, []);
+  return null;
+}
+
+export const Working: Story = {
+  render: (_args, { globals }) => (
+    <div className="h-40">
+      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+      <WorkingToast />
     </div>
   ),
 };

@@ -41,6 +41,7 @@
     "react-compiler": "node tools/src/check-react-compiler.ts apps/desktop/src/renderer packages/editor-ui/src packages/engine/src",
     "check": "pnpm check:static && pnpm test && pnpm test:compiled",
     "check:quick": "node tools/src/check-quick.ts",
+    "machine-busy": "node tools/src/machine-busy.ts",
     "check:static": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm licence-check && pnpm ui-strings && pnpm help-check && pnpm react-compiler"
   },
   "commitlint": {

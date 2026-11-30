@@ -2,6 +2,7 @@ import type { CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { type BindableSetting, type SiteDoc, settingValues, siteLabelsOf } from "@webforge/model";
+import type { SiteBindings } from "@webforge/site-components";
 
 type Unsubscribe = () => void;
 
@@ -23,6 +24,30 @@ export function hint(text: string) {
 }
 
 /**
+ * What the canvas draws its elements with from Site Settings (1.17, 2.8, 2.9b, 6.12): their values,
+ * and hints where one is empty. *Style this ‹kind›…* draws the person's item with them too (#1772).
+ */
+export function canvasSettingsContext(settings: SiteDoc["settings"]): SiteBindings {
+  const values = settingValues(settings);
+  return {
+    setting: (key) => values[key],
+    emptySetting: emptySettingHint,
+    openingHours: settings.contact.openingHours,
+    socialProfiles: settings.social.profiles,
+    // The Header's logo (HF-1): resolved as any Media image the canvas shows.
+    logo: settings.general.logo,
+    // In its place on a dark colour (HH-2).
+    logoOnDark: settings.general.logoOnDark,
+    socialHint: () => hint(t("site.binding.socialHint")),
+    language: settings.general.language,
+    siteText: siteTextFor(settings.general.language, siteLabelsOf(settings)),
+    ...(settings.forms.service === undefined ? {} : { formService: settings.forms.service }),
+    formHint: (reason) => hint(t(`site.binding.formHint.${reason}`)),
+    elementHint: (missing) => hint(t(`site.binding.elementHint.${missing}`)),
+  };
+}
+
+/**
  * Shows Site Settings values on the canvas in elements bound to them, and draws the page again
  * whenever Site Settings change, so a value typed once shows on every page at once.
  */
@@ -38,25 +63,7 @@ export function connectCanvasSettings(
   },
 ): Unsubscribe {
   let shown = session.history.document.getState().settings;
-  const show = () => {
-    const values = settingValues(shown);
-    engine.setSettings({
-      setting: (key) => values[key],
-      emptySetting: emptySettingHint,
-      openingHours: shown.contact.openingHours,
-      socialProfiles: shown.social.profiles,
-      // The Header's logo (HF-1): resolved as any Media image the canvas shows.
-      logo: shown.general.logo,
-      // In its place on a dark colour (HH-2).
-      logoOnDark: shown.general.logoOnDark,
-      socialHint: () => hint(t("site.binding.socialHint")),
-      language: shown.general.language,
-      siteText: siteTextFor(shown.general.language, siteLabelsOf(shown)),
-      ...(shown.forms.service === undefined ? {} : { formService: shown.forms.service }),
-      formHint: (reason) => hint(t(`site.binding.formHint.${reason}`)),
-      elementHint: (missing) => hint(t(`site.binding.elementHint.${missing}`)),
-    });
-  };
+  const show = () => engine.setSettings(canvasSettingsContext(shown));
   show();
   return session.history.document.subscribe((site) => {
     if (site.settings !== shown) {

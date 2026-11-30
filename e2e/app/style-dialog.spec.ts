@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { chooseFromMenu } from "./menus.js";
 
 // Style this ‹kind›… (3.13a, CT-2): from the Style tab, a change shows on the canvas at once and
 // becomes one labelled undo step on Apply; Cancel takes it back.
@@ -73,4 +74,42 @@ test("takes the dialog's changes back on Cancel (3.13a)", async () => {
 
   await expect(dialog()).toBeHidden();
   await expect(title).not.toHaveClass(/underline!/);
+});
+
+test("shows Contact buttons with the site's details, or sample ones it says are samples (#1772)", async () => {
+  await left().getByRole("tab", { name: "Add" }).click();
+  await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
+  await panel().getByRole("tab", { name: "Style" }).click();
+  const open = panel().getByRole("button", { name: /^Style This .*…$/ });
+  const styleThis = page.getByRole("dialog", { name: /^Style this Contact buttons$/i });
+  // The Desktop preview's: a large window shows Mobile's beside it, each with its line.
+  const desktop = styleThis.getByRole("region", { name: "Preview on Desktop" });
+  const buttons = () =>
+    desktop.frameLocator('iframe[title="Desktop"]').locator(".site-contact-button");
+  const sampleLine = desktop.getByText(
+    "Sample details: add yours in Site Settings › Contact & hours",
+  );
+
+  // A new site has no contact details: the Add panel's samples, said to be samples, never an
+  // empty box.
+  await open.click();
+  await expect(buttons()).toHaveCount(2);
+  await expect(buttons().first()).toHaveAttribute("href", /^tel:/);
+  await expect(sampleLine).toBeVisible();
+  await styleThis.getByRole("button", { name: "Cancel" }).click();
+  await expect(styleThis).toBeHidden();
+
+  await chooseFromMenu(app, page, "Site", "Site Settings…");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.getByRole("tab", { name: "Contact & hours" }).click();
+  await settings.getByLabel("Phone number").fill("+44 1234 567890");
+  await settings.getByLabel("Email address").fill("rosa@bakery.test");
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings).toHaveCount(0);
+
+  // The site's own, as the page shows them, and no word of samples.
+  await open.click();
+  await expect(buttons().first()).toHaveAttribute("href", "tel:+441234567890");
+  await expect(buttons().last()).toHaveAttribute("href", "mailto:rosa@bakery.test");
+  await expect(sampleLine).toBeHidden();
 });
