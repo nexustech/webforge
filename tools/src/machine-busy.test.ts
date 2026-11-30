@@ -94,6 +94,10 @@ describe("heavyRuns, on the recorded trees", () => {
     expect(found(tree("playwright-direct"))).toEqual([{ run: "e2e", worktree: undefined }]);
   });
 
+  it("names its worktree once Playwright's own process is running", () => {
+    expect(found(tree("playwright-direct-late"))).toEqual([{ run: "e2e", worktree: STREAM_C }]);
+  });
+
   it("names each worktree's run when two run at once", () => {
     const both = [...tree("check-quick"), ...moved(tree("e2e"), "stream-a", 100_000)];
     expect(found(both)).toEqual([
