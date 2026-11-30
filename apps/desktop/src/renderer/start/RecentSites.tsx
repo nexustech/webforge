@@ -1,4 +1,4 @@
-import { Button, cn, fieldControlClass } from "@webforge/editor-ui";
+import { Button, cn, fieldControlClass, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -13,6 +13,10 @@ export type RecentSitesProps = {
   readonly onOpen: (site: RecentSite) => void;
   readonly onPin: (site: RecentSite, pinned: boolean) => void;
   readonly onRemove: (site: RecentSite) => void;
+  /** Whether a site is being opened (#1745): the cards wait, dimmed, but for the one opening. */
+  readonly busy?: boolean;
+  /** The site whose card was pressed, while it opens: its card says so after a second. */
+  readonly opening?: string | undefined;
 };
 
 /** Whether `site`'s name, file or folder contains every word of `query`, ignoring case. */
@@ -27,7 +31,15 @@ function matchesSearch(site: RecentSite, query: string): boolean {
  * picture of its home page (#1175), name, folder and file, and when it was last edited, and buttons
  * beside them to pin it to the top or take it off the list. A card opens its site; one whose file is gone can't.
  */
-export function RecentSites({ sites, locale, onOpen, onPin, onRemove }: RecentSitesProps) {
+export function RecentSites({
+  sites,
+  locale,
+  onOpen,
+  onPin,
+  onRemove,
+  busy = false,
+  opening,
+}: RecentSitesProps) {
   const [query, setQuery] = useState("");
   const searchId = useId();
   const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
@@ -56,7 +68,12 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove }: RecentSi
       ) : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 p-0">
           {shown.map((site) => (
-            <li key={site.id} className="relative">
+            <li
+              key={site.id}
+              // While one opens, the others wait, dimmed (#1745).
+              className={cn("relative", busy && site.id !== opening && "opacity-60")}
+              aria-busy={site.id === opening || undefined}
+            >
               <button
                 type="button"
                 className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
@@ -88,6 +105,14 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove }: RecentSi
                   </span>
                 </span>
               </button>
+              {/* Said on the card once opening takes a while (#1745): a quick open shows nothing
+                  flash past. The screen waits, inert, so the start screen says it to a screen
+                  reader too, from outside it. */}
+              {site.id === opening ? (
+                <Loading className="absolute inset-x-0 top-0 aspect-video justify-center rounded-t-md bg-panel/85">
+                  {t("site.start.opening")}
+                </Loading>
+              ) : null}
               <span className="absolute right-1 bottom-1 flex gap-0.5">
                 <Button
                   type="button"

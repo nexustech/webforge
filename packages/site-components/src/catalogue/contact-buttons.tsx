@@ -93,6 +93,8 @@ const contactButtons = defineSection({
   // Buttons only: no title, no background image.
   titled: false,
   background: false,
+  // In their corner at their own size on the site: drawn so in previews too (#1725).
+  floats: true,
   // Its padding is the canvas's column's, which only the canvas draws: on the site the band holds
   // the pinned buttons and the room they need after the Footer, whatever its padding.
   paddedColumn: () => true,

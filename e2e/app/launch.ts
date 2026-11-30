@@ -11,6 +11,7 @@ import {
   expect,
   type Frame,
   type Page,
+  type TestInfo,
   test,
 } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
@@ -141,6 +142,51 @@ export async function exitCodeWithin(
 }
 
 /**
+ * The most the app's start may add to a test's timeout, in all (#1582): a start that hangs still
+ * fails within a bounded time, at its own wait and with its own message (Electron's launch gives up
+ * after 30 s, the canvas's waits after {@link CANVAS_START_TIMEOUT_MS}).
+ */
+const START_ALLOWANCE_MS = 60_000;
+
+/** How much of {@link START_ALLOWANCE_MS} each test has used. */
+const startTimeAdded = new WeakMap<TestInfo, number>();
+
+/** The test running, or its hook; undefined outside a test. */
+function runningTest(): TestInfo | undefined {
+  try {
+    return test.info();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Runs `work`, a step of the app's start, without its time counting against the running test's
+ * timeout (#1582): a launch on a slow runner took 19 s of a test's 60, and the test ran out of
+ * time while the site was still exporting. The timeout grows by what the step took, up to
+ * {@link START_ALLOWANCE_MS} in all for the test, so its own steps keep their full time. Outside
+ * a test, or in one without a timeout, it only runs `work`.
+ */
+async function notCountedAgainstTest<T>(work: () => Promise<T>): Promise<T> {
+  const info = runningTest();
+  if (info === undefined || info.timeout === 0) return work();
+  const used = startTimeAdded.get(info) ?? 0;
+  const room = START_ALLOWANCE_MS - used;
+  if (room <= 0) return work();
+  const timeout = info.timeout;
+  // All the room first, so the step fails at its own wait rather than at the test's timeout.
+  info.setTimeout(timeout + room);
+  const started = performance.now();
+  try {
+    return await work();
+  } finally {
+    const took = Math.min(room, Math.ceil(performance.now() - started));
+    startTimeAdded.set(info, used + took);
+    info.setTimeout(timeout + took);
+  }
+}
+
+/**
  * Launches the built desktop app (`apps/desktop/out`) with the Electron version the app depends on.
  * The app runs as it does in production: it loads the renderer from webforge-app://, not a dev
  * server.
@@ -151,31 +197,39 @@ export async function exitCodeWithin(
  * Without a `.wforge` in `args`, the app opens a new, empty site file (in its own temporary
  * folder), as if the user had just created one, so it starts in the editor with the starter site.
  * `site: false` starts it without one, on the start screen (1.8).
+ *
+ * The time it takes doesn't count against the running test's timeout (#1582).
  */
-export async function launchDesktopApp(
-  options: {
-    /** Extra command-line arguments, e.g. a `.wforge` path as a double-click passes it. */
-    readonly args?: readonly string[];
-    /** Where the app keeps its user data; a new temporary folder by default. */
-    readonly userDataDir?: string;
-    /** Whether to open a new, empty site when `args` name none; true by default. */
-    readonly site?: boolean;
-    /**
-     * Whether the first-time tips show (5.4a). Off by default, as for someone who has seen them,
-     * so a tip never covers what a test clicks next; onboarding.spec.ts turns them on.
-     */
-    readonly tips?: boolean;
-    /** More of the app's environment: `WEBFORGE_E2E_NETLIFY_API`, the mock Netlify's (#70). */
-    readonly env?: Readonly<Record<string, string>>;
-    /**
-     * Whether its windows move as people see them. Off by default (#1493): reduced motion, and every
-     * transition and animation over at once (`e2e/no-motion.ts`), so a test never reads the screen
-     * mid-change. A test about motion itself, or a timing, turns it on, here or with
-     * {@link MOTION_TAG} when a shared hook launches the app.
-     */
-    readonly motion?: boolean;
-  } = {},
-): Promise<WebforgeApp> {
+export function launchDesktopApp(options: LaunchOptions = {}): Promise<WebforgeApp> {
+  return notCountedAgainstTest(() => launch(options));
+}
+
+/** What {@link launchDesktopApp} takes. */
+type LaunchOptions = {
+  /** Extra command-line arguments, e.g. a `.wforge` path as a double-click passes it. */
+  readonly args?: readonly string[];
+  /** Where the app keeps its user data; a new temporary folder by default. */
+  readonly userDataDir?: string;
+  /** Whether to open a new, empty site when `args` name none; true by default. */
+  readonly site?: boolean;
+  /**
+   * Whether the first-time tips show (5.4a). Off by default, as for someone who has seen them,
+   * so a tip never covers what a test clicks next; onboarding.spec.ts turns them on.
+   */
+  readonly tips?: boolean;
+  /** More of the app's environment: `WEBFORGE_E2E_NETLIFY_API`, the mock Netlify's (#70). */
+  readonly env?: Readonly<Record<string, string>>;
+  /**
+   * Whether its windows move as people see them. Off by default (#1493): reduced motion, and every
+   * transition and animation over at once (`e2e/no-motion.ts`), so a test never reads the screen
+   * mid-change. A test about motion itself, or a timing, turns it on, here or with
+   * {@link MOTION_TAG} when a shared hook launches the app.
+   */
+  readonly motion?: boolean;
+};
+
+/** Launches the app, as {@link launchDesktopApp} says. */
+async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   const { executablePath, env } = electronCommand();
   const userData = options.userDataDir ?? newUserDataDir();
   writeTestPreferences(userData, options.tips === true);
@@ -214,11 +268,7 @@ export const MOTION_TAG = "@motion";
 
 /** Whether the test running has {@link MOTION_TAG}; false outside a test. */
 function taggedForMotion(): boolean {
-  try {
-    return test.info().tags.includes(MOTION_TAG);
-  } catch {
-    return false;
-  }
+  return runningTest()?.tags.includes(MOTION_TAG) ?? false;
 }
 
 /**
@@ -435,8 +485,15 @@ export const CANVAS_START_TIMEOUT_MS = 30_000;
  *   narrower), so clicks, hovers, drags and measurements wait for them.
  * - The cover takes the clicks until then: a click on the canvas lands on it and selects nothing
  *   (#1101). A forced click or `page.mouse` doesn't wait for it, as an ordinary click does.
+ *
+ * Like the launch, the wait doesn't count against the running test's timeout (#1582).
  */
-export async function waitForCanvas(page: Page): Promise<void> {
+export function waitForCanvas(page: Page): Promise<void> {
+  return notCountedAgainstTest(() => canvasShown(page));
+}
+
+/** Waits for the canvas, as {@link waitForCanvas} says. */
+async function canvasShown(page: Page): Promise<void> {
   const canvas = page.frameLocator(".editor__canvas iframe");
   await expect(canvas.locator("style[data-webforge-site-css]")).toHaveCount(1, {
     timeout: CANVAS_START_TIMEOUT_MS,
