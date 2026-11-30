@@ -492,7 +492,7 @@ const OWN_MAX_HEIGHT = 200;
 const OWN_LEAST_TEXT = 11;
 
 /** The size of the smallest text in `body`, in CSS pixels; none when it holds no words. */
-function smallestText(body: HTMLElement): number | undefined {
+export function smallestText(body: HTMLElement): number | undefined {
   const view = body.ownerDocument.defaultView;
   if (view === null) return undefined;
   let smallest: number | undefined;
@@ -500,8 +500,9 @@ function smallestText(body: HTMLElement): number | undefined {
     const words = [...element.childNodes].some(
       (node) => node.nodeType === node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
     );
-    // Not drawn (`display: none`, in a closed `details`): its size mustn't keep the scale up.
-    if (!words || element.getClientRects().length === 0) continue;
+    // Not drawn (`display: none`, or in a closed `details`, which Chromium still gives a rect):
+    // its size mustn't keep the scale up.
+    if (!words || !element.checkVisibility()) continue;
     const size = Number.parseFloat(view.getComputedStyle(element).fontSize);
     if (size > 0 && (smallest === undefined || size < smallest)) smallest = size;
   }

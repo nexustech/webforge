@@ -14,6 +14,7 @@ import {
   previewContext,
   sampleNode,
   showsAnything,
+  smallestText,
 } from "./section-preview.js";
 
 afterEach(() => {
@@ -449,6 +450,27 @@ describe("createItemPreviews (3.13a)", () => {
     await wait(SITE_CSS_DEBOUNCE_MS + 20);
     expect(page()).toContain("Book now");
     expect(page()).toContain("--wf-box-width");
+  });
+
+  it("reads the smallest text drawn, not text hidden or in a closed details (#1725 review)", () => {
+    document.body.innerHTML = `
+      <div id="box">
+        <h2 style="font-size: 24px">Questions</h2>
+        <p style="font-size: 16px">Shown</p>
+        <p style="font-size: 6px; display: none">Hidden</p>
+        <details><summary style="font-size: 14px">Opening hours</summary>
+          <p id="closed" style="font-size: 8px">Nine to five</p></details>
+      </div>`;
+    const box = document.getElementById("box") as HTMLElement;
+    // Chromium gives a closed details' content a rect, but doesn't draw it: checkVisibility()
+    // says so. The test DOM has no layout, so a stub plays Chromium's part.
+    const closed = document.getElementById("closed") as HTMLElement;
+    closed.checkVisibility = () => false;
+    expect(smallestText(box)).toBe(14);
+    closed.checkVisibility = () => true;
+    expect(smallestText(box)).toBe(8);
+    document.body.innerHTML = "<div id='empty'><span> </span></div>";
+    expect(smallestText(document.getElementById("empty") as HTMLElement)).toBeUndefined();
   });
 
   it("fits elements at their own size and the rest as a page (#1712)", () => {
