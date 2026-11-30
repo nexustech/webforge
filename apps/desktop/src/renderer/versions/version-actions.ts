@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { formatFileSize, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc } from "@webforge/model";
 import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
@@ -14,7 +14,6 @@ import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
-import { fileSizeLabel } from "../media/index.js";
 import { previewPageOf } from "../preview/index.js";
 import type { SiteWideAction } from "../shell/confirm-site-wide.js";
 import { fit, newSiteName, versionName } from "./version-words.js";
@@ -222,7 +221,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         }
         notify.success(
           result.freedBytes > 0
-            ? t("versionHistory.cleanedUp", { size: fileSizeLabel(result.freedBytes) })
+            ? t("versionHistory.cleanedUp", { size: formatFileSize(result.freedBytes) })
             : t("versionHistory.nothingToCleanUp"),
         );
         return true;
