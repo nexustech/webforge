@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ClipboardPasteIcon } from "lucide-react";
 import { Button } from "./button.js";
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from "./command.js";
-import { DisabledReason, LabelWithReason, tipWithReason } from "./disabled-reason.js";
+import { DisabledReason, LabelWithReason, reasonRow, tipWithReason } from "./disabled-reason.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,12 +25,6 @@ type Story = StoryObj<typeof meta>;
 const HIDE = "Part of the shared Header: leave it off in Layers.";
 const PASTE = "Nothing copied: copy a style first.";
 
-/** A disabled row with its reason, as the renderer's `reasonRow` gives it (#1010). */
-const reasonRowProps = (reason: string) => ({
-  className: "h-auto min-h-6 py-0.5",
-  "aria-description": reason,
-});
-
 /** The element menu's start, with two items off and why, at `zoom` (interface text). */
 function ElementMenu({ zoom }: { readonly zoom: number }) {
   return (
@@ -45,15 +39,15 @@ function ElementMenu({ zoom }: { readonly zoom: number }) {
           Duplicate
           <DropdownMenuShortcut>Ctrl+D</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled {...reasonRowProps(HIDE)}>
-          <LabelWithReason name="Don't Publish" reason={HIDE} />
+        <DropdownMenuItem disabled {...reasonRow(HIDE)}>
+          <LabelWithReason name="Leave Off the Website" reason={HIDE} />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem>
           Copy Style
           <DropdownMenuShortcut>Ctrl+Alt+C</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled {...reasonRowProps(PASTE)}>
+        <DropdownMenuItem disabled {...reasonRow(PASTE)}>
           <LabelWithReason name="Paste Style" reason={PASTE} />
           <DropdownMenuShortcut>Ctrl+Alt+V</DropdownMenuShortcut>
         </DropdownMenuItem>
@@ -122,7 +116,7 @@ export const InTheCommandBox: Story = {
               Copy Style
               <CommandShortcut>Ctrl+Alt+C</CommandShortcut>
             </CommandItem>
-            <CommandItem disabled {...reasonRowProps(PASTE)}>
+            <CommandItem disabled {...reasonRow(PASTE)}>
               <LabelWithReason name="Paste Style" reason={PASTE} />
               <CommandShortcut>Ctrl+Alt+V</CommandShortcut>
             </CommandItem>

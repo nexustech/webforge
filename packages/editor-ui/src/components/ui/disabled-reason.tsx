@@ -14,22 +14,37 @@ export function DisabledReason({ className, children, ...props }: ComponentProps
     <span
       data-slot="disabled-reason"
       className={cn(
-        "flex items-start gap-1 text-xs font-normal not-italic text-muted-foreground",
+        "flex items-start gap-1 text-2xs font-normal not-italic text-muted-foreground",
         className,
       )}
       {...props}
     >
-      {/* On the line's middle: its first line, where the text wraps. */}
-      <InfoIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
+      {/* 12 px wherever it is (a menu's rows and a tooltip size their icons otherwise), on its
+          first line's middle (a 16 px line). */}
+      <InfoIcon aria-hidden className="mt-0.5 size-3! shrink-0" />
       <span>{children}</span>
     </span>
   );
 }
 
 /**
+ * A menu or command box row's props for why it's off, while it says (#1010): two lines tall, not
+ * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
+ * a row that shows a {@link LabelWithReason} these too.
+ */
+export function reasonRow(reason: string | undefined): {
+  readonly className?: string;
+  readonly "aria-description"?: string;
+} {
+  return reason === undefined
+    ? {}
+    : { className: "h-auto min-h-6 py-0.5", "aria-description": reason };
+}
+
+/**
  * A menu or command box row's name, with why it's off under it while it says (#1010, #1677). The
- * row is described by the reason (`aria-description`), so the line is hidden from screen readers,
- * not read as part of the row's name.
+ * row is described by the reason ({@link reasonRow}, `aria-description`), so the line is hidden
+ * from screen readers, not read as part of the row's name.
  */
 export function LabelWithReason({
   name,

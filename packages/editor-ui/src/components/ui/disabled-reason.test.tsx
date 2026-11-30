@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { DisabledReason, LabelWithReason, tipWithReason } from "./disabled-reason.js";
+import { DisabledReason, LabelWithReason, reasonRow, tipWithReason } from "./disabled-reason.js";
 
 describe("DisabledReason (UR-11, #1773)", () => {
   it("draws the reason after the info mark, which screen readers don't hear", () => {
@@ -13,7 +13,9 @@ describe("DisabledReason (UR-11, #1773)", () => {
     expect(line?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // Its own colour and size: brighter than the dimmed name, at 12 px.
     expect(line?.className).toContain("text-muted-foreground");
-    expect(line?.className).toContain("text-xs");
+    expect(line?.className).toContain("text-2xs");
+    // Its mark 12 px wherever it is: a menu row's `[&_svg]:size-4` mustn't win.
+    expect(line?.querySelector("svg")?.getAttribute("class")).toContain("size-3!");
   });
 });
 
@@ -57,5 +59,18 @@ describe("tipWithReason", () => {
     expect(
       container.querySelector("[data-slot=disabled-reason]")?.getAttribute("aria-hidden"),
     ).toBeNull();
+  });
+});
+
+describe("reasonRow", () => {
+  it("gives a row nothing while there's no reason", () => {
+    expect(reasonRow(undefined)).toEqual({});
+  });
+
+  it("makes a row two lines tall and describes it by its reason", () => {
+    expect(reasonRow("Nothing copied: copy a style first.")).toEqual({
+      className: "h-auto min-h-6 py-0.5",
+      "aria-description": "Nothing copied: copy a style first.",
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
   LabelWithReason,
   QUIET_CONTROL_CLASSES,
+  reasonRow,
   tipWithReason,
   WithTooltip,
 } from "@webforge/editor-ui";
@@ -14,7 +15,6 @@ import { t } from "@webforge/i18n";
 import { EyeClosedIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { type Layer, type LayerShown, layerItem, layerShown } from "../editor/layers.js";
-import { reasonRow } from "../shell/CommandLabel.js";
 
 /** Each way a layer can show (UX-23), in the menu's order: its choice, how it is then, its icon. */
 const SHOWN_CHOICES = [
