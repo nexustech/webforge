@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Tabs,
   TabsContent,
   TabsList,
@@ -15,7 +16,7 @@ import {
   SparklesIcon,
   WandSparklesIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shownTheme } from "../../shared/editor-theme.js";
 import type { AiApi } from "../../shared/ipc/ai.js";
 import type { AppApi } from "../../shared/ipc/app.js";
@@ -47,9 +48,16 @@ import { ShortcutSheet } from "../shell/ShortcutSheet.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { applyTheme, computerDark, onComputerThemeChange } from "../startup.js";
 import { watchUpdates } from "../updates/index.js";
-import { openSiteWith } from "./open-site.js";
+import {
+  isSiteOpening,
+  openSiteWith,
+  takeFocusBack,
+  useSiteOpening,
+  useSiteOpeningShown,
+} from "./open-site.js";
 import { RecentSites } from "./RecentSites.js";
 import { SiteCommands } from "./SiteCommands.js";
+import { SiteOpeningNotice } from "./SiteOpeningNotice.js";
 import { StartHelp } from "./StartHelp.js";
 
 /** Props of {@link StartScreen}. */
@@ -188,12 +196,73 @@ export function StartScreen({
     api.listRecent().then(setRecent, () => undefined);
   };
 
-  const run = async (request: () => ReturnType<ProjectApi["open"]>) => {
-    const text = await openSiteWith(request, restart);
+  /**
+   * Whether a site is opening (#1745), however it was asked for: a card, Open…, the title bar, the
+   * File menu, Ctrl+O, Search Commands. While one opens, the screen waits: nothing else opens
+   * (`openSiteWith` makes sure of that), the screen is inert, so Esc and a click change nothing,
+   * and after a second it says what's opening. Once it has opened the window starts over with it;
+   * if it couldn't, the screen is as it was, the focus where it was, with the reason. Closing the
+   * window meanwhile closes Webforge as at any other time: the open, in the main process, goes no
+   * further. An open can't be stopped: it is a file read that takes a few seconds at most
+   * (architecture §10), not the 10 s after which UI rules §9.2 asks for a way to stop.
+   */
+  const busy = useSiteOpening();
+  // Dimmed only once the person has chosen a file, never behind the system's dialog (#1745).
+  const shown = useSiteOpeningShown();
+  /** The recent site whose card was pressed, while it opens: its card says so. */
+  const [opening, setOpening] = useState<string | undefined>(undefined);
+
+  // An open that ended without a site gives the focus back to what had it: the screen was inert, so
+  // it couldn't keep it.
+  useEffect(() => {
+    if (busy) return;
+    const from = takeFocusBack();
+    if (from instanceof HTMLElement && from.isConnected) from.focus();
+  }, [busy]);
+
+  const screen = useRef<HTMLElement>(null);
+  /** Whether the focus was on a site that has left the list, and needs a new place (#1745). */
+  const lostFocus = useRef(false);
+  // A missing site's card leaves the list once it's read again, and the focus with it: it goes to
+  // the message's Choose Another File…, or else the search.
+  useEffect(() => {
+    if (!lostFocus.current || recent === undefined) return;
+    lostFocus.current = false;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active.isConnected) return;
+    screen.current
+      ?.querySelector<HTMLElement>('[role="alert"] button, input[type="search"]')
+      ?.focus();
+  }, [recent]);
+
+  const run = async (request: () => ReturnType<ProjectApi["open"]>, site?: string) => {
+    // A second press while one opens does nothing, its card included.
+    if (isSiteOpening()) return;
+    setOpening(site);
+    let opened = false;
+    // `openSiteWith` never throws: a failure comes back as its message, the wait already over, so
+    // the message is said outside an inert screen.
+    const text = await openSiteWith(
+      request,
+      () => {
+        opened = true;
+        (restart ?? (() => window.location.reload()))();
+      },
+      // Open… shows main's dialog first; a recent site opens at once.
+      { choosing: site === undefined },
+    );
+    // Opened, the window starts over: it stays waiting until then.
+    if (opened) return;
+    setOpening(undefined);
     setMessage(text === undefined ? undefined : { text, open: true });
     // A site that turned out to be missing has left the list.
-    setRecent(await api.listRecent().catch(() => recent ?? []));
+    const sites = await api.listRecent().catch(() => recent ?? []);
+    lostFocus.current = site !== undefined && !sites.some((each) => each.id === site);
+    setRecent(sites);
   };
+
+  /** What the screen says while a site opens: the pressed card's name, or that one is. */
+  const openingName = recent?.find((site) => site.id === opening)?.name;
 
   /** Changes the Recent list with `change`, saying so if it can't, as Open's failures are. */
   const changeList = async (change: () => Promise<unknown>) => {
@@ -218,50 +287,71 @@ export function StartScreen({
             menuBar={isMac() ? window.webforge.app : undefined}
           />
           {/* Not an editing surface: a reading size, larger than the editor's panels (SC-1). */}
-          <main className="flex min-h-0 flex-1 text-base">
-            <StartActions
-              info={info}
-              // The welcome's cards are the actions until there are recent sites: never both (#1167).
-              actions={recent !== undefined && recent.length > 0}
-              onOpen={() => void run(() => api.open())}
-            />
-            <section className="flex min-w-0 flex-1 flex-col overflow-y-auto px-10 py-10">
-              {message === undefined ? null : (
-                <StartMessage
-                  message={message.text}
-                  {...(message.open ? { onOpen: () => void run(() => api.open()) } : {})}
-                />
-              )}
-              <Tabs defaultValue="recent" className="flex w-full max-w-5xl flex-col gap-6">
-                <TabsList aria-label={t("site.start.title")} className="h-10 self-start">
-                  <TabsTrigger value="recent" className="px-4 text-sm">
-                    {t("site.start.recent")}
-                  </TabsTrigger>
-                  <TabsTrigger value="help" className="px-4 text-sm">
-                    {t("site.start.help")}
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="recent" className="bg-transparent">
-                  {recent === undefined ? null : recent.length === 0 ? (
-                    <Welcome info={info} onOpen={() => void run(() => api.open())} />
-                  ) : (
-                    <RecentSites
-                      sites={recent}
-                      locale={locale}
-                      onOpen={(site) => void run(() => api.openRecent(site.id))}
-                      onPin={(site, pinned) =>
-                        void changeList(() => api.pinRecent(site.id, pinned))
-                      }
-                      onRemove={(site) => void changeList(() => api.removeRecent(site.id))}
-                    />
-                  )}
-                </TabsContent>
-                <TabsContent value="help" className="bg-transparent">
-                  <StartHelp />
-                </TabsContent>
-              </Tabs>
-            </section>
-          </main>
+          <div className="relative flex min-h-0 flex-1">
+            {/* Outside the inert screen, so a screen reader hears it (#1745). On the pressed card
+                it's drawn there, so here it's for the screen reader only; otherwise it shows, over
+                the dimmed screen at the end of the tabs' row, where it hides nothing. */}
+            <SiteOpeningNotice className="absolute top-9 right-10" name={openingName} />
+            <main
+              ref={screen}
+              className="flex min-h-0 flex-1 text-base"
+              // While a site opens, nothing else can be pressed (#1745).
+              inert={busy}
+            >
+              <StartActions
+                waiting={shown}
+                info={info}
+                // The welcome's cards are the actions until there are recent sites: never both (#1167).
+                actions={recent !== undefined && recent.length > 0}
+                onOpen={() => void run(() => api.open())}
+              />
+              <section
+                className={cn(
+                  "flex min-w-0 flex-1 flex-col overflow-y-auto px-10 py-10",
+                  // Opened from elsewhere than a card, the whole screen waits, dimmed (#1745).
+                  shown && opening === undefined && "opacity-60",
+                )}
+              >
+                {/* An earlier message goes while a site opens: the notice could cover its button. */}
+                {message === undefined || busy ? null : (
+                  <StartMessage
+                    message={message.text}
+                    {...(message.open ? { onOpen: () => void run(() => api.open()) } : {})}
+                  />
+                )}
+                <Tabs defaultValue="recent" className="flex w-full max-w-5xl flex-col gap-6">
+                  <TabsList aria-label={t("site.start.title")} className="h-10 self-start">
+                    <TabsTrigger value="recent" className="px-4 text-sm">
+                      {t("site.start.recent")}
+                    </TabsTrigger>
+                    <TabsTrigger value="help" className="px-4 text-sm">
+                      {t("site.start.help")}
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="recent" className="bg-transparent">
+                    {recent === undefined ? null : recent.length === 0 ? (
+                      <Welcome info={info} onOpen={() => void run(() => api.open())} />
+                    ) : (
+                      <RecentSites
+                        sites={recent}
+                        locale={locale}
+                        onOpen={(site) => void run(() => api.openRecent(site.id), site.id)}
+                        busy={shown && opening !== undefined}
+                        opening={opening}
+                        onPin={(site, pinned) =>
+                          void changeList(() => api.pinRecent(site.id, pinned))
+                        }
+                        onRemove={(site) => void changeList(() => api.removeRecent(site.id))}
+                      />
+                    )}
+                  </TabsContent>
+                  <TabsContent value="help" className="bg-transparent">
+                    <StartHelp />
+                  </TabsContent>
+                </Tabs>
+              </section>
+            </main>
+          </div>
         </div>
         {/* First, so it heads the Help menu: F1, and the help pages in Search Commands (5.4b). */}
         <HelpCommands help={help ?? window.webforge.help} />
@@ -301,10 +391,13 @@ const ACTION =
  * once there are recent sites: until then the welcome's cards are those actions (#1167).
  */
 function StartActions({
+  waiting,
   info,
   actions,
   onOpen,
 }: {
+  /** Whether a site is opening: the actions wait, dimmed, so they don't look as if they'd work. */
+  readonly waiting: boolean;
   readonly info: AppInfo;
   /** Whether the actions show here: not while the welcome's cards do. */
   readonly actions: boolean;
@@ -313,7 +406,12 @@ function StartActions({
   const registry = useCommandRegistry();
   const example = useCommand(COMMAND_IDS.tryExample);
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-3 border-r border-border bg-panel px-8 py-10">
+    <aside
+      className={cn(
+        "flex w-80 shrink-0 flex-col gap-3 border-r border-border bg-panel px-8 py-10",
+        waiting && "opacity-60",
+      )}
+    >
       <div className="flex items-center gap-3 pb-6">
         <AppMark />
         <div className="flex flex-col">

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
 const info = { name: "Webforge", version: "1.0.0" };
@@ -58,6 +59,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  // A site opened keeps the window waiting until it starts over, which `restart` here doesn't do.
+  endSiteOpening();
 });
 
 function api(recent: RecentSite[], result: ProjectResult = { status: "opened", project }) {
@@ -130,6 +133,12 @@ async function render(
 
 const button = (name: string) =>
   [...container.querySelectorAll("button")].find((element) => element.textContent?.includes(name));
+
+/** What the start screen says while a site opens, from outside the inert screen (#1745). */
+const openingStatus = () =>
+  [...container.querySelectorAll('[role="status"]')].find(
+    (status) => status.closest("main") === null,
+  );
 
 describe("StartScreen", () => {
   it("says an update is ready to install, as the editor does (0.5a)", async () => {
@@ -223,6 +232,8 @@ describe("StartScreen", () => {
       onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour: "offer" },
     });
     prefs.set.mockClear();
+    // The window would start over with the site; here it waits, so end that, as starting over does.
+    endSiteOpening();
 
     await act(async () => button("Choose a Template Yourself…")?.click());
     // New Site's dialog, in a portal on the body (2.14a).
@@ -234,6 +245,7 @@ describe("StartScreen", () => {
     expect(restart).toHaveBeenCalled();
     // New Site's: no tour offered.
     expect(prefs.set).not.toHaveBeenCalled();
+    endSiteOpening();
     await act(async () => button("Open a Site…")?.click());
     expect(project.open).toHaveBeenCalled();
   });
@@ -310,6 +322,136 @@ describe("StartScreen", () => {
     await act(async () => remove?.click());
     expect(project.removeRecent).toHaveBeenCalledWith(florist.id);
     expect(container.textContent).not.toContain("Florist.wforge");
+  });
+
+  it("opens one site at a time, the pressed card saying so after a second (#1745)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const sites = api([bakery, florist]);
+      let finish: (result: ProjectResult) => void = () => undefined;
+      sites.openRecent.mockImplementation(
+        () =>
+          new Promise<ProjectResult>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const restart = await render(sites);
+
+      await act(async () => button("Rosa's Bakery")?.click());
+      // A second press, on the same site or another, opens nothing more.
+      await act(async () => button("Rosa's Bakery")?.click());
+      await act(async () => button("Florist")?.click());
+      expect(sites.openRecent).toHaveBeenCalledOnce();
+      // The screen waits: nothing in it can be pressed meanwhile.
+      expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
+      const card = container.querySelector('li[aria-busy="true"]');
+      expect(card?.textContent).toContain("Rosa's Bakery");
+      // Quick opens show nothing; a slow one says so on its card, and to a screen reader from
+      // outside the inert screen, whose status was there, empty, from the start.
+      expect(card?.querySelector('[role="status"]')?.textContent).toBe("");
+      expect(openingStatus()?.textContent).toBe("");
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      expect(card?.querySelector('[role="status"]')?.textContent).toBe("Opening…");
+      expect(openingStatus()?.textContent).toBe("Opening “Rosa's Bakery”…");
+
+      await act(async () => finish({ status: "opened", project }));
+      expect(restart).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is as it was after an open that fails, with the reason and the focus back (#1745)", async () => {
+    const project = api([bakery], { status: "failed", reason: "newer-format" });
+    await render(project);
+
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
+
+    expect(container.querySelector("main")?.hasAttribute("inert")).toBe(false);
+    expect(container.querySelector('li[aria-busy="true"]')).toBeNull();
+    // The reason is said outside any inert screen, and the focus is back on the card.
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(card);
+    await act(async () => button("Rosa's Bakery")?.click());
+    expect(project.openRecent).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts the focus on Choose Another File… when a missing site leaves the list (#1745)", async () => {
+    const project = api([bakery, florist], { status: "failed", reason: "not-found" });
+    // Read again after the open, the list no longer has it.
+    project.listRecent.mockResolvedValueOnce([bakery, florist]).mockResolvedValue([florist]);
+    await render(project);
+
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
+
+    expect(button("Rosa's Bakery")).toBeUndefined();
+    expect(document.activeElement?.textContent).toBe("Choose Another File…");
+  });
+
+  it("hides an earlier message while a site opens, so the notice covers none of it (#1745)", async () => {
+    const project = api([bakery], { status: "failed", reason: "newer-format" });
+    await render(project);
+    await act(async () => button("Rosa's Bakery")?.click());
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+
+    project.open.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+    await act(async () => button("Choose Another File…")?.click());
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("opens nothing else while a site opens, from the title bar, Ctrl+O or Open… (#1745)", async () => {
+    const sites = api([bakery, florist]);
+    sites.openRecent.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+    await render(sites);
+
+    await act(async () => button("Rosa's Bakery")?.click());
+    const titleBarOpen = [...container.querySelectorAll("button")].find((each) =>
+      each.getAttribute("aria-label")?.startsWith("Open Site…"),
+    );
+    expect(titleBarOpen).toBeDefined();
+    await act(async () => titleBarOpen?.click());
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true }));
+    });
+    await act(async () => button("Open…")?.click());
+
+    expect(sites.open).not.toHaveBeenCalled();
+    expect(sites.openRecent).toHaveBeenCalledOnce();
+  });
+
+  it("says a site is opening over the dimmed screen once a file is chosen, never behind the dialog (#1745)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const sites = api([bakery]);
+      sites.open.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+      await render(sites);
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true }));
+      });
+      expect(sites.open).toHaveBeenCalledOnce();
+      expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
+      // While the person chooses in main's dialog, nothing dims or says anything, however long.
+      await act(async () => vi.advanceTimersByTime(5 * LOADING_DELAY_MS));
+      expect(container.querySelector("aside")?.className).not.toContain("opacity-60");
+      expect(openingStatus()?.textContent).toBe("");
+      // Main says a file was chosen: now the ways in wait, dimmed, so they don't look as if they'd work.
+      await act(async () => siteChosen());
+      expect(container.querySelector("aside")?.className).toContain("opacity-60");
+      expect(container.querySelector("main section")?.className).toContain("opacity-60");
+      expect(openingStatus()?.textContent).toBe("");
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      expect(openingStatus()?.textContent).toBe("Opening your site…");
+      expect(openingStatus()?.className).not.toContain("sr-only");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says when the list can't be changed, and changes nothing (#448 review)", async () => {

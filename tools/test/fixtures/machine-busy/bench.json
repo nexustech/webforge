@@ -1,0 +1,51 @@
+[
+  {
+    "ProcessId": 17320,
+    "ParentProcessId": 7136,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -Command pnpm bench",
+    "Started": "2026-11-30T09:20:50.0216450Z"
+  },
+  {
+    "ProcessId": 47908,
+    "ParentProcessId": 17320,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\node_modules\\pnpm\\pnpm.exe\" bench",
+    "Started": "2026-11-30T09:20:51.9342300Z"
+  },
+  {
+    "ProcessId": 47912,
+    "ParentProcessId": 47908,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c pnpm --filter @webforge/bench bench",
+    "Started": "2026-11-30T09:20:52.1398120Z"
+  },
+  {
+    "ProcessId": 18156,
+    "ParentProcessId": 47912,
+    "Name": "pnpm.exe",
+    "CommandLine": "\"C:\\nodejs\\\\node_modules\\pnpm\\pnpm.exe\"    --filter @webforge/bench bench",
+    "Started": "2026-11-30T09:20:52.4776100Z"
+  },
+  {
+    "ProcessId": 14908,
+    "ParentProcessId": 18156,
+    "Name": "cmd.exe",
+    "CommandLine": "\"C:\\WINDOWS\\system32\\cmd.exe\" /d /s /c vitest bench --run",
+    "Started": "2026-11-30T09:20:52.7739080Z"
+  },
+  {
+    "ProcessId": 56004,
+    "ParentProcessId": 14908,
+    "Name": "node.exe",
+    "CommandLine": "node   \"D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\bench\\node_modules\\.bin\\\\..\\vitest\\vitest.mjs\" bench --run",
+    "Started": "2026-11-30T09:20:53.0599640Z"
+  },
+  {
+    "ProcessId": 10304,
+    "ParentProcessId": 56004,
+    "Name": "node.exe",
+    "CommandLine": "C:\\nodejs\\node.exe --experimental-import-meta-resolve --require D:/dev/webforge/.claude/worktrees/stream-c/node_modules/.pnpm/vitest@5.1.0_@types+node@24_f3268cfc7b04cf19775c1e8af2f8c576/node_modules/vitest/suppress-warnings.cjs --conditions node --conditions development D:\\dev\\webforge\\.claude\\worktrees\\stream-c\\node_modules\\.pnpm\\vitest@5.1.0_@types+node@24_f3268cfc7b04cf19775c1e8af2f8c576\\node_modules\\vitest\\dist\\workers\\forks.js",
+    "Started": "2026-11-30T09:20:55.0897160Z"
+  }
+]

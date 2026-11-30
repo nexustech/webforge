@@ -1,3 +1,4 @@
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type NodeDoc, newId, type SiteDoc } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
@@ -48,7 +49,7 @@ function setUp(
   const notify = {
     success: vi.fn(),
     error: vi.fn(),
-    working: vi.fn((_message: string) => working),
+    working: vi.fn((_message: string, _options?: { after?: number }) => working),
   };
   const restart = vi.fn();
   const republish = vi.fn();
@@ -136,7 +137,7 @@ describe("Version History's actions (4.6)", () => {
   it("restores a version as one undo step, after a version of the site as it is now (F-SITE-4)", async () => {
     const { site, version, about: gone } = siteAndVersion();
     const order: string[] = [];
-    const { actions, session, notify, doc } = setUp(
+    const { actions, session, notify, doc, working } = setUp(
       fakeVersions({
         readSite: async () => {
           order.push("read");
@@ -156,6 +157,12 @@ describe("Version History's actions (4.6)", () => {
     expect(await actions.restore(summary())).toBe(true);
 
     expect(order).toEqual(["read", "before-restore: true"]);
+    // Said once it has taken a second, until the site is swapped (#1745).
+    expect(notify.working).toHaveBeenCalledWith(
+      t("versionHistory.restoring", { name: "Before the menu" }),
+      { after: LOADING_DELAY_MS },
+    );
+    expect(working).toHaveBeenCalledOnce();
     const home = doc().pages[doc().homePageId];
     expect(home?.title).toBe("As it was");
     // Its rich text as this Webforge stores it (S23).
@@ -218,11 +225,13 @@ describe("Version History's actions (4.6)", () => {
     [{ status: "unreadable", reason: "invalid" } as const, t("versionHistory.unreadable.invalid")],
     [{ status: "failed", reason: "unknown" } as const, t("versionHistory.unreadable.invalid")],
   ])("restores nothing from a version that doesn't read (%o)", async (read, message) => {
-    const { actions, versions, session, notify } = setUp(
+    const { actions, versions, session, notify, working } = setUp(
       fakeVersions({ readSite: async () => read }),
     );
 
     expect(await actions.restore(summary())).toBe(false);
+    // Its notice goes, whatever happened.
+    expect(working).toHaveBeenCalledOnce();
 
     expect(notify.error).toHaveBeenCalledWith(message);
     expect(versions.save).not.toHaveBeenCalled();

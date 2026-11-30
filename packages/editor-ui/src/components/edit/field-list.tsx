@@ -9,6 +9,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
+import { tipWithReason } from "../ui/disabled-reason.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
@@ -102,14 +103,7 @@ function GroupButton({
   readonly why?: string | undefined;
   readonly children: ReactNode;
 }) {
-  const tip =
-    onClick === undefined && why !== undefined ? (
-      <span className="flex flex-col">
-        <span>{label}</span> <span>{why}</span>
-      </span>
-    ) : (
-      label
-    );
+  const tip = tipWithReason(label, onClick === undefined ? why : undefined);
   return (
     <WithTooltip tooltip={tip} disableable>
       <button

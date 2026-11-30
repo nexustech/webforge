@@ -9,11 +9,16 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { OpenRecent } from "./OpenRecent.js";
+import { endSiteOpening } from "./open-site.js";
 import { SiteCommands } from "./SiteCommands.js";
 
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  // A site opened keeps the window waiting until it starts over, which `restart` here doesn't do.
+  endSiteOpening();
+});
 
 const project = {
   sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",

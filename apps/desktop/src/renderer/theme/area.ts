@@ -1,10 +1,11 @@
 import { toast } from "@webforge/editor-ui";
-import { createItemPreviews, previewContext } from "../add/index.js";
+import { createItemPreviews, ownItemContexts, previewContext } from "../add/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { itemCssThrough } from "../editor/ItemCssView.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
 import { TipPlaces } from "../editor/window-services.js";
+import { canvasSettingsContext } from "../site-settings/index.js";
 import { registerOwnThemes } from "./register-own-themes.js";
 import { registerThemePanel } from "./register-theme-panel.js";
 import { registerThemeStudio } from "./register-theme-studio.js";
@@ -44,8 +45,12 @@ export const themePanelArea: Area<WindowContext> = {
       // A colour being dragged shows on the sample page at once (5.30).
       themePreview: themePreviewOf(session),
     };
-    // Style This draws the person's own item, in the editor's context.
-    const itemPreviews = createItemPreviews(previewSource);
+    // Style This draws the person's own item with the canvas's Site Settings (#1772): a new context
+    // once they change, which draws the preview shown again.
+    const itemPreviews = createItemPreviews(
+      previewSource,
+      ownItemContexts(() => session.history.document.getState().settings, canvasSettingsContext),
+    );
     // Theme Studio draws each kind and its sample page with sample details (#1450): a Social links'
     // profiles, a post's tags. The site's own were never drawn there.
     const studioPreviews = createItemPreviews(previewSource, previewContext());
@@ -84,7 +89,8 @@ export const themePanelArea: Area<WindowContext> = {
           theme: { siteWide, names: ownThemes, notify: (message) => toast(message) },
           notify: (message) => toast(message),
         },
-        itemPreviews,
+        // The first device shown says what the previews show, once (#1785).
+        itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
         itemCss: itemCssThrough(api),
       },
     );

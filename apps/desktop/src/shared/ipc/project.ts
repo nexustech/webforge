@@ -272,6 +272,15 @@ const newSiteRequestSchema = z.strictObject({
 /** See {@link newSiteRequestSchema}. */
 export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
 
+/**
+ * What main tells the window of the `project` domain: that the person has chosen a file in the
+ * dialog New Site, Open or Open Site from ZIP showed, and the site is being made or opened (#1745).
+ * Until then the window says nothing is opening: the dialog is the person's.
+ */
+export const projectEvents = {
+  chosen: { channel: "project:chosen", args: z.tuple([]) },
+} as const;
+
 /** IPC channels of the `project` domain (`project:*`). */
 export const projectChannels = {
   /** Asks where to save a new site (save dialog in main), creates it and makes it current. */
@@ -430,6 +439,11 @@ export interface ProjectApi {
   saveKeptCopy(sessionId: string): Promise<SaveKeptCopyResult>;
   /** Opens a site's ZIP the person chooses as a new site, saved where they choose (4.7). */
   openZip(): Promise<ProjectResult>;
+  /**
+   * Calls `listener` each time the person has chosen a file in `create`'s, `open`'s or
+   * `openZip`'s dialog, before the site is made or opened (#1745); returns how to stop.
+   */
+  onChosen(listener: () => void): () => void;
   /**
    * The quick start's *Tell us about your business* for the site opened as `sessionId`, once
    * (QS-7): `null` for another opening, or once taken.

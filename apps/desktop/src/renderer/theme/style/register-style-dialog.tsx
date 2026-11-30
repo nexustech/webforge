@@ -15,7 +15,9 @@ import type { StyleDialogState } from "./style-state.js";
 /** What the dialog asks with and draws, where the window has them. */
 type StyleDialogOptions = {
   readonly asks?: StyleAsks | undefined;
-  readonly itemPreviews?: ((node: NodeDoc, device: "desktop" | "mobile") => ReactNode) | undefined;
+  readonly itemPreviews?:
+    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
+    | undefined;
   /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14); no tab without them. */
   readonly itemCss?: Omit<ItemCssServices, "onOpenStylesheet"> | undefined;
 };

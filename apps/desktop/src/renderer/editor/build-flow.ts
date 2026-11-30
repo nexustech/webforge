@@ -65,7 +65,16 @@ type ProgressOptions<Progress, Result> = {
   /** The outcome when `run` throws, which is reported under `failureKey`. */
   readonly failed: Result;
   readonly failureKey: string;
+  /**
+   * How long the work goes on before the toast shows (`LOADING_DELAY_MS`, #1745), for work that is
+   * often quick and shows its own result, as a Media import does: quicker work shows nothing flash
+   * past. Without it the toast shows at once, as export's and publishing's do.
+   */
+  readonly after?: number;
 };
+
+/** The ids of toasts that show after a while, which the caller can replace before they do. */
+let delayedToasts = 0;
 
 /**
  * Runs a build with its progress as a loading toast whose Cancel button stops it (3.1): pressed,
@@ -90,12 +99,28 @@ export async function runWithProgress<Progress, Result>(
     },
   };
   // Its Cancel is quiet: a long task's only button needn't stand out (#1014).
-  const progress = toast.loading(options.working, {
-    action: cancelButton,
-    className: QUIET_ACTION_TOAST,
-  });
+  let shown = options.after === undefined;
+  // The stage reached before a delayed toast shows, which it shows with.
+  let reachedYet: Progress | undefined;
+  delayedToasts += 1;
+  const progress: string | number = shown
+    ? toast.loading(options.working, { action: cancelButton, className: QUIET_ACTION_TOAST })
+    : `progress-${delayedToasts}`;
+  const timer = shown
+    ? undefined
+    : setTimeout(() => {
+        if (quiet) return;
+        shown = true;
+        toast.loading(options.working, {
+          id: progress,
+          action: cancelButton,
+          className: QUIET_ACTION_TOAST,
+          ...(reachedYet === undefined ? {} : { description: options.describe(reachedYet) }),
+        });
+      }, options.after);
   const show = (reached: Progress) => {
-    if (quiet) return;
+    reachedYet = reached;
+    if (quiet || !shown) return;
     toast.loading(options.working, {
       id: progress,
       description: options.describe(reached),
@@ -109,5 +134,6 @@ export async function runWithProgress<Progress, Result>(
     return { result: options.failed, progress };
   } finally {
     quiet = true;
+    clearTimeout(timer);
   }
 }

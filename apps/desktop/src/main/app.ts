@@ -294,6 +294,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       writeText: (text) => electron.clipboard.writeText(text),
       copySecret: (secret) => secretClipboard.copy(secret),
       choosePostFiles: dialogs.posts.choosePostFiles,
+      tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
     }),
     output.publishCalls,
     output.netlify,
@@ -362,8 +363,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     app.exit(1);
   });
 
-  // macOS delivers a site double-clicked in Finder (P1) as an event, possibly before "ready";
-  // once Webforge runs, it is handed over like a second launch's.
+  // A site double-clicked in Finder (P1): an event, maybe before "ready"; later, a hand-off.
   app.on("open-file", (event, path) => {
     event.preventDefault();
     if (app.isReady()) {

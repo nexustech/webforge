@@ -1,14 +1,18 @@
-import type { ProjectApi } from "../../shared/ipc/project.js";
-import type { Call } from "./call.js";
+import { type ProjectApi, projectEvents } from "../../shared/ipc/project.js";
+import type { Call, Subscribe } from "./call.js";
 
 /** `window.webforge.project`. */
-export const projectApi = (call: Call): ProjectApi => ({
+export const projectApi = (call: Call, subscribe: Subscribe): ProjectApi => ({
   create: (request) => call("createProject", request),
   open: () => call("openProject"),
   saveZip: (sessionId) => call("saveSiteZip", sessionId),
   keptCopy: (sessionId) => call("keptCopy", sessionId),
   saveKeptCopy: (sessionId) => call("saveKeptCopy", sessionId),
   openZip: () => call("openSiteZip"),
+  onChosen: (listener) =>
+    subscribe(projectEvents.chosen.channel, (...args) => {
+      if (projectEvents.chosen.args.safeParse(args).success) listener();
+    }),
   takeBusinessAbout: (sessionId) => call("takeBusinessAbout", sessionId),
   getCurrent: () => call("getCurrentProject"),
   readSite: () => call("readSite"),

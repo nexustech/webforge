@@ -27,6 +27,11 @@ export type {
   PlainFieldKind,
 } from "./components/edit/field-spec.js";
 export { ListField } from "./components/edit/list-field.js";
+export {
+  PasswordInput,
+  type PasswordInputProps,
+  type SecretKind,
+} from "./components/edit/password-input.js";
 export { SelectField } from "./components/edit/select-field.js";
 export { SliderField } from "./components/edit/slider-field.js";
 export {
@@ -125,6 +130,12 @@ export {
   useUnsavedChanges,
 } from "./components/ui/dialog.js";
 export {
+  DisabledReason,
+  LabelWithReason,
+  reasonRow,
+  tipWithReason,
+} from "./components/ui/disabled-reason.js";
+export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -149,6 +160,13 @@ export {
 } from "./components/ui/error-boundary.js";
 export { FileName, fileNameParts } from "./components/ui/file-name.js";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/ui/hover-card.js";
+export {
+  LOADING_DELAY_MS,
+  Loading,
+  type LoadingProps,
+  LoadingSpinner,
+  useShownAfterDelay,
+} from "./components/ui/loading.js";
 export { MenuClearance, useMenuClearance } from "./components/ui/menu-clearance.js";
 export {
   Menubar,

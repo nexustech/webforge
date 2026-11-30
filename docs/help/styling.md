@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Styling
@@ -67,6 +67,7 @@ It offers more than the Style tab: gradients, a border on each side, each corner
 
 - **On the left**, the settings use the window's full height, in one column. Each group's name stays at the top while you scroll through its settings.
 - **On the right**, previews show the item on Desktop and Mobile as you go, one above the other. A section is shown as it looks on a page, made smaller to fit. An element, such as a button or a divider, is shown at its own size, as it would be in a column as wide as the preview; a tall one, such as a picture, is made smaller to fit. In a smaller window, one preview shows at a time: choose **Desktop** or **Mobile** above it.
+- **Your contact details** show in the previews as on the page, such as Contact buttons with your phone number. One you haven't added yet shows as a sample, and a line under the previews names it. An item with nothing to show yet, such as Social links before you add your profiles, has no preview: the line in its place says what to add, as the canvas does. Your site shows nothing in its place until you add yours in [Site Settings](site-settings.md) › **Contact & hours**.
 - **To give the previews more room**, drag the line between them and the settings, or select it and use the arrow keys.
 - **At the bottom**, where it applies, **Cancel** and **Apply** are always in view.
 

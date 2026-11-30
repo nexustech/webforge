@@ -226,8 +226,11 @@ function previewPanel(preview: ReactNode, sizes: Sizes, beside: boolean) {
 type PreviewStripProps = {
   /** The preview's name for screen readers: "Preview". */
   readonly label: string;
-  /** What the preview shows on `device`: the item, a kind, a sample page. */
-  readonly draw: (device: PreviewDevice) => ReactNode;
+  /**
+   * What the preview shows on `device`: the item, a kind, a sample page. `first` for the first
+   * device shown, which says what they all show, once (#1785).
+   */
+  readonly draw: (device: PreviewDevice, first: boolean) => ReactNode;
   /** Above the devices: Theme Studio's *Theme now / With your changes* (4.10). */
   readonly toolbar?: ReactNode;
 };
@@ -246,7 +249,7 @@ export function PreviewStrip({ label, draw, toolbar }: PreviewStripProps) {
       <section aria-label={label} className="flex h-full min-h-0 flex-col gap-2">
         {toolbar}
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(10rem,18rem)] gap-4">
-          {PREVIEW_DEVICES.map((each) => (
+          {PREVIEW_DEVICES.map((each, index) => (
             <figure key={each} className="m-0 flex min-h-0 min-w-0 flex-col gap-1">
               <figcaption className="text-xs text-muted-foreground">
                 {t(`device.${each}`)}
@@ -259,7 +262,7 @@ export function PreviewStrip({ label, draw, toolbar }: PreviewStripProps) {
                 // going would change, and with it the preview's height, over and over.
                 className="min-h-0 flex-1 overflow-auto rounded-sm [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring"
               >
-                {draw(each)}
+                {draw(each, index === 0)}
               </section>
             </figure>
           ))}
@@ -300,7 +303,7 @@ export function PreviewStrip({ label, draw, toolbar }: PreviewStripProps) {
           {toolbar}
         </div>
       )}
-      {shown.map((each) => (
+      {shown.map((each, index) => (
         <figure key={each} className="m-0 flex min-w-0 flex-col gap-1">
           {short ? null : (
             <figcaption className="text-xs text-muted-foreground">{t(`device.${each}`)}</figcaption>
@@ -309,7 +312,7 @@ export function PreviewStrip({ label, draw, toolbar }: PreviewStripProps) {
             aria-label={t("styling.previewOn", { device: t(`device.${each}`) })}
             className={each === "mobile" ? "w-full max-w-[18rem]" : "w-full"}
           >
-            {draw(each)}
+            {draw(each, index === 0)}
           </section>
         </figure>
       ))}

@@ -93,6 +93,8 @@ const contactButtons = defineSection({
   // Buttons only: no title, no background image.
   titled: false,
   background: false,
+  // In their corner at their own size on the site: drawn so in previews too (#1725).
+  floats: true,
   // Its padding is the canvas's column's, which only the canvas draws: on the site the band holds
   // the pinned buttons and the room they need after the Footer, whatever its padding.
   paddedColumn: () => true,
@@ -177,10 +179,12 @@ const contactButtons = defineSection({
         </>
       );
     }
+    // None turned on is told apart from none with a detail to link to (#1785).
+    const noneOn = !values.call && !values.whatsapp && !values.email;
     const hint = links.whatsappMissing
       ? context.elementHint?.("whatsappNumber")
       : buttons.length === 0
-        ? context.elementHint?.("contactButtons")
+        ? context.elementHint?.(noneOn ? "contactButtonsOff" : "contactButtons")
         : undefined;
     if (buttons.length === 0 && (hint === undefined || hint === null)) return null;
     // At the content width and in the padding, which only the canvas has: on the site they keep

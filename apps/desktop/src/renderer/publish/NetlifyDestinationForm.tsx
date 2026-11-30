@@ -327,6 +327,8 @@ function fieldsFor(values: NetlifyValues, sites: Sites, savedSignIn: boolean): F
     {
       kind: "text",
       inputType: "password",
+      // Shown with "Show token" (#1735).
+      secret: "token",
       name: "token",
       label: t("publish.netlify.token"),
       help: t(savedSignIn ? "publish.netlify.token.saved" : "publish.netlify.token.help"),
