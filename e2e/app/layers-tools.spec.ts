@@ -39,14 +39,15 @@ const menuItems = async () =>
   );
 
 /**
- * How far the pointer at `x` is outside the menu's box, sideways: negative while it's over the menu
- * (#1771). Where `contextmenu` comes with the press, a menu under the pointer runs the item it's let
- * go over.
+ * How far the pointer at (`x`, `y`) is outside the menu's box, sideways or up and down: negative
+ * while it's over the menu (#1771). Where `contextmenu` comes with the press, a menu under the
+ * pointer runs the item it's let go over. A menu opened above or below the pointer is clear of it
+ * by its 4 px gap; one lifted to the bar, by the same gap beside it.
  */
-async function clearOfPointer(x: number): Promise<number> {
+async function clearOfPointer(x: number, y: number): Promise<number> {
   const box = await menu().boundingBox();
   if (box === null) throw new Error("The menu isn't shown");
-  return Math.max(box.x - x, x - (box.x + box.width));
+  return Math.max(box.x - x, x - (box.x + box.width), box.y - y, y - (box.y + box.height));
 }
 
 /**
@@ -362,9 +363,10 @@ test("opens under the title bar with all the room below it, where it fits neithe
   await footer.click({ button: "right", position: { x: 40, y: box.height / 2 } });
   await expect(menu()).toBeVisible();
   // Beside the pointer, to its right, never under it (#1771).
-  expect(await clearOfPointer(box.x + 40), "the pointer clear of the menu").toBeGreaterThanOrEqual(
-    3.5,
-  );
+  expect(
+    await clearOfPointer(box.x + 40, pointer),
+    "the pointer clear of the menu",
+  ).toBeGreaterThanOrEqual(3.5);
   expect((await menu().boundingBox())?.x ?? 0).toBeGreaterThan(box.x + 40);
   const { top, height, needed } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
@@ -393,12 +395,20 @@ test("shows every item from Layers' last row, where the room above it is a few p
   await page.evaluate(() =>
     window.addEventListener(
       "contextmenu",
-      (event) => document.documentElement.setAttribute("data-test-pointer", String(event.clientX)),
+      (event) =>
+        document.documentElement.setAttribute(
+          "data-test-pointer",
+          `${event.clientX},${event.clientY}`,
+        ),
       { capture: true, once: true },
     ),
   );
   await footerRow.click({ button: "right" });
-  const pointer = Number(await page.locator("html").getAttribute("data-test-pointer"));
+  const [pointerX = 0, pointerY = 0] = (
+    (await page.locator("html").getAttribute("data-test-pointer")) ?? ""
+  )
+    .split(",")
+    .map(Number);
   await expect(menu()).toBeVisible();
   const { top, scrolls } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
@@ -406,10 +416,12 @@ test("shows every item from Layers' last row, where the room above it is a few p
   }));
   expect(top).toBeGreaterThanOrEqual(39);
   expect(scrolls, "the menu scrolls, with room for all of it under the title bar").toBe(false);
-  // Beside the pointer, never under it (#1771).
-  expect(await clearOfPointer(pointer), "the pointer clear of the menu").toBeGreaterThanOrEqual(
-    3.5,
-  );
+  // Never under the pointer (#1771): beside it where lifted, above it where it fits there (on
+  // macOS, whose text sets the menu a few pixels shorter).
+  expect(
+    await clearOfPointer(pointerX, pointerY),
+    "the pointer clear of the menu",
+  ).toBeGreaterThanOrEqual(3.5);
 });
 
 test("opens a lifted menu on the pointer's left near the window's right edge, clear of it (#1771)", async () => {
@@ -424,6 +436,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   // Where it is once the canvas has fitted the page to the new room.
   const box = await settledBox(footer);
   const x = box.x + box.width - 20;
+  const y = box.y + box.height / 2;
   await footer.click({ button: "right", position: { x: box.width - 20, y: box.height / 2 } });
   await expect(menu()).toBeVisible();
   const shown = await menu().boundingBox();
@@ -432,7 +445,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   expect(shown.y, "the menu wasn't lifted: move the click").toBeLessThanOrEqual(60);
   expect(shown.y).toBeGreaterThanOrEqual(39);
   expect(shown.x + shown.width, "the menu is on the pointer's left").toBeLessThan(x);
-  expect(await clearOfPointer(x), "the pointer clear of the menu").toBeGreaterThanOrEqual(3.5);
+  expect(await clearOfPointer(x, y), "the pointer clear of the menu").toBeGreaterThanOrEqual(3.5);
 });
 
 test("opens the keyboard's menu inside the window for an element whose foot is below it (#1771)", async () => {
