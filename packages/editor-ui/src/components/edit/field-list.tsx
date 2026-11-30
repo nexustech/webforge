@@ -9,6 +9,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
+import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   EditPanelField,
@@ -84,9 +85,10 @@ export type CopiedGroup = {
 };
 
 /**
- * One of a group header's icon buttons (SP-7), shown while the header is hovered or focused, the
- * keyboard's focus on it included. A 24 px square around its 14 px icon, as LF-18 asks of an icon
- * button (#1454): #1181's measurement missed it, as it's transparent until shown.
+ * One of a group header's icon buttons (SP-7): always there, quiet at rest and full strength while
+ * the header is hovered or focused (#1697, {@link QUIET_CONTROL_CLASSES}), so it's found without
+ * pointing at the header. A 24 px square around its 14 px icon, as LF-18 asks of an icon button
+ * (#1454).
  */
 function GroupButton({
   label,
@@ -116,9 +118,9 @@ function GroupButton({
         disabled={onClick === undefined}
         onClick={onClick}
         className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground",
-          "opacity-0 group-hover/header:opacity-100 group-focus-within/header:opacity-100",
-          "hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+          "flex size-7 shrink-0 items-center justify-center rounded-sm",
+          QUIET_CONTROL_CLASSES,
+          "hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring",
           "disabled:pointer-events-none disabled:text-disabled [&_svg]:size-3.5",
         )}
       >
@@ -228,7 +230,8 @@ export function FieldList({
             <div
               data-field-group-heading=""
               className={cn(
-                "group/header flex items-center gap-0.5 pr-1.5 hover:bg-hover",
+                // `group` too: its buttons' quiet look follows the header (QUIET_CONTROL_CLASSES).
+                "group group/header flex items-center gap-0.5 pr-1.5 hover:bg-hover",
                 // In view at the top while its fields are, over them (H3); opaque, in the panel's
                 // colour, as they pass under it.
                 stickyHeadings &&

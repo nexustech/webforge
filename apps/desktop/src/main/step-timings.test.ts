@@ -38,7 +38,7 @@ describe("the opening's step times (#1560)", () => {
     timings.timeStep("make the file", () => undefined);
     await timings.timeStepLater("image 1 of 2", async () => undefined);
     expect(() =>
-      timings.timeStep("first commit", () => {
+      timings.timeStep("flush the new file", () => {
         throw new Error("disk full");
       }),
     ).toThrow("disk full");
@@ -51,7 +51,7 @@ describe("the opening's step times (#1560)", () => {
     expect(steps.map((each) => each.step)).toEqual([
       "make the file",
       "image 1 of 2",
-      "first commit",
+      "flush the new file",
       "open the session",
       "a frame finished loading",
     ]);
