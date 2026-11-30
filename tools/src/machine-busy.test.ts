@@ -206,6 +206,8 @@ describe("classify", () => {
   it.each([
     ["pnpm.exe check:quick", "check:quick"],
     ["/usr/local/bin/pnpm run check", "check"],
+    ["pnpm test", "test"],
+    ["pnpm run test:compiled", "test:compiled"],
     ["node /usr/lib/node_modules/corepack/dist/pnpm.js e2e:packaged", "e2e:packaged"],
     ["corepack pnpm e2e:perf", "e2e:perf"],
     ["pnpm --filter @webforge/e2e e2e app/palette.spec.ts", "e2e"],

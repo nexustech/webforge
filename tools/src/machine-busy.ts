@@ -2,7 +2,8 @@
 // asks for before starting one (_One heavy run at a time on a shared machine_).
 //
 // Usage (the root "machine-busy" script):
-//   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs, 0 when none
+//   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs, 0 when none,
+//                          and 2 when it can't list the processes
 //
 // The heavy runs are `pnpm check`, `check:quick`, `e2e`, `e2e:packaged`, `e2e:perf`, `bench`,
 // `visual`, `visual:docker` and `template-thumbnails`, however they were started: through pnpm, or
@@ -58,6 +59,8 @@ export type IsCheckout = (folder: string) => boolean;
 const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
   check: "check",
   "check:quick": "check:quick",
+  test: "test",
+  "test:compiled": "test:compiled",
   e2e: "e2e",
   "e2e:packaged": "e2e:packaged",
   "e2e:perf": "e2e:perf",
