@@ -51,6 +51,42 @@ async function clearOfPointer(x: number, y: number): Promise<number> {
 }
 
 /**
+ * Right-clicks `target` on the canvas at `position`, and returns where the click landed in the
+ * window, as the app has it (#1771): the canvas's `contextmenu` point, mapped through its frame's
+ * box and scale as the canvas maps it (`packages/engine/src/puck/context-menu.ts`). A point worked
+ * out from the element's box can be a few pixels from it, where the frame is scaled (macOS CI).
+ */
+async function rightClickOnCanvas(
+  target: Locator,
+  position: { x: number; y: number },
+): Promise<{ x: number; y: number }> {
+  await canvas()
+    .locator("html")
+    .evaluate((root) =>
+      root.ownerDocument.addEventListener(
+        "contextmenu",
+        (event) => {
+          const frame = root.ownerDocument.defaultView?.frameElement as HTMLElement | null;
+          const box = frame?.getBoundingClientRect();
+          const scale =
+            frame !== null && frame !== undefined && frame.offsetWidth > 0 && box !== undefined
+              ? box.width / frame.offsetWidth
+              : 1;
+          const x = (box?.left ?? 0) + event.clientX * scale;
+          const y = (box?.top ?? 0) + event.clientY * scale;
+          root.setAttribute("data-test-pointer", `${x},${y}`);
+        },
+        { capture: true, once: true },
+      ),
+    );
+  await target.click({ button: "right", position });
+  const [x = 0, y = 0] = ((await canvas().locator("html").getAttribute("data-test-pointer")) ?? "")
+    .split(",")
+    .map(Number);
+  return { x, y };
+}
+
+/**
  * `target`'s box once it has stopped moving: the canvas fits its page to the window again after a
  * resize, or after a panel hides, and a box measured before that is somewhere else by the click
  * (#1771, macOS CI; anti-pattern 19, measuring before the layout has settled). Two equal reads in a
@@ -359,15 +395,14 @@ test("opens under the title bar with all the room below it, where it fits neithe
   const footer = canvas().locator('[data-puck-component="footer"]').first();
   // Where it is once the canvas has fitted the page to the new room.
   const box = await settledBox(footer);
-  const pointer = box.y + box.height / 2;
-  await footer.click({ button: "right", position: { x: 40, y: box.height / 2 } });
+  const at = await rightClickOnCanvas(footer, { x: 40, y: box.height / 2 });
+  const pointer = at.y;
   await expect(menu()).toBeVisible();
   // Beside the pointer, to its right, never under it (#1771).
-  expect(
-    await clearOfPointer(box.x + 40, pointer),
-    "the pointer clear of the menu",
-  ).toBeGreaterThanOrEqual(3.5);
-  expect((await menu().boundingBox())?.x ?? 0).toBeGreaterThan(box.x + 40);
+  expect(await clearOfPointer(at.x, at.y), "the pointer clear of the menu").toBeGreaterThanOrEqual(
+    3.5,
+  );
+  expect((await menu().boundingBox())?.x ?? 0).toBeGreaterThan(at.x);
   const { top, height, needed } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
     height: root.getBoundingClientRect().height,
@@ -435,9 +470,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   const footer = canvas().locator('[data-puck-component="footer"]').first();
   // Where it is once the canvas has fitted the page to the new room.
   const box = await settledBox(footer);
-  const x = box.x + box.width - 20;
-  const y = box.y + box.height / 2;
-  await footer.click({ button: "right", position: { x: box.width - 20, y: box.height / 2 } });
+  const { x, y } = await rightClickOnCanvas(footer, { x: box.width - 20, y: box.height / 2 });
   await expect(menu()).toBeVisible();
   const shown = await menu().boundingBox();
   if (shown === null) throw new Error("The menu isn't shown");
