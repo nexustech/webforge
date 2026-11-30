@@ -277,7 +277,14 @@ export function containerRuns(inspect: string, isCheckout: IsCheckout): HeavyRun
     .flatMap((each) => {
       const bind = each.HostConfig?.Binds?.find((one) => /:\/src(:[a-z,]+)?$/.test(one));
       if (bind === undefined) return [];
-      const source = bind.replace(/:\/src(:[a-z,]+)?$/, "").replaceAll("\\", "/");
+      const source = bind
+        .replace(/:\/src(:[a-z,]+)?$/, "")
+        .replaceAll("\\", "/")
+        // Docker Desktop sometimes gives a Windows folder as its own VM sees it (recorded).
+        .replace(
+          /^\/run\/desktop\/mnt\/host\/([a-z])\//,
+          (_, drive: string) => `${drive.toUpperCase()}:/`,
+        );
       const started = each.State?.StartedAt;
       return [
         {
@@ -353,7 +360,12 @@ const cimProcess = z.object({
 
 /** The process list from `Get-CimInstance Win32_Process` as JSON ({@link WINDOWS_LIST}). */
 export function parseWindowsProcesses(json: string): Process[] {
-  const parsed = z.union([z.array(cimProcess), cimProcess]).parse(JSON.parse(json));
+  // Windows PowerShell's ConvertTo-Json leaves some control characters in a command line as they
+  // are, which JSON.parse refuses (seen on the shared machine). Outside a string there's only
+  // whitespace, so a space in place of each keeps the JSON's meaning.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: they're what it replaces.
+  const text = json.replaceAll(/[\u0000-\u001f]/g, " ");
+  const parsed = z.union([z.array(cimProcess), cimProcess]).parse(JSON.parse(text));
   return (Array.isArray(parsed) ? parsed : [parsed]).map((each) => ({
     pid: each.ProcessId,
     ppid: each.ParentProcessId,

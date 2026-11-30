@@ -23,7 +23,8 @@ import {
 
 // The process trees in test/fixtures/machine-busy were recorded on the shared Windows machine
 // (`Get-CimInstance Win32_Process`, as the script reads it) a little after each heavy run started,
-// with the paths made up: the worktree is D:\dev\webforge\.claude\worktrees\stream-c.
+// with the paths made up: the worktree is D:\dev\webforge\.claude\worktrees\stream-c. A
+// `<name>.docker.json` beside one is `docker inspect` of the containers running at the time.
 const MAIN = "D:/dev/webforge";
 const STREAM_C = `${MAIN}/.claude/worktrees/stream-c`;
 const STREAM_A = `${MAIN}/.claude/worktrees/stream-a`;
@@ -53,8 +54,39 @@ describe("heavyRuns, on the recorded trees", () => {
     ["check", "check"],
     ["bench", "bench"],
     ["e2e", "e2e"],
+    ["e2e-packaged", "e2e:packaged"],
+    ["e2e-perf", "e2e:perf"],
+    ["visual", "visual"],
+    ["visual-docker", "visual:docker"],
+    ["visual-docker-direct", "visual:docker"],
+    ["template-thumbnails", "template-thumbnails"],
   ])("finds %s once, in its worktree", (name, run) => {
     expect(found(tree(name))).toEqual([{ run, worktree: STREAM_C }]);
+  });
+
+  it.each([
+    ["visual-docker", "through pnpm"],
+    ["visual-docker-direct", "as its node script"],
+  ])("counts visual:docker's container with the run that started it, %s", (name) => {
+    const runs = mergeRuns(
+      heavyRuns(tree(name), { isCheckout }),
+      containerRuns(recorded(`${name}.docker.json`), isCheckout),
+    );
+    expect(runs.map(({ run, worktree }) => ({ run, worktree }))).toEqual([
+      { run: "visual:docker", worktree: STREAM_C },
+    ]);
+  });
+
+  it("finds another worktree's container beside a run of this one's", () => {
+    // Recorded: stream A's visual:docker started while stream C's template-thumbnails ran.
+    const runs = mergeRuns(
+      heavyRuns(tree("template-thumbnails"), { isCheckout }),
+      containerRuns(recorded("template-thumbnails.docker.json"), isCheckout),
+    );
+    expect(runs.map(({ run, worktree }) => ({ run, worktree }))).toEqual([
+      { run: "template-thumbnails", worktree: STREAM_C },
+      { run: "visual:docker", worktree: STREAM_A },
+    ]);
   });
 
   it("finds `npx playwright test` run directly, before it names its worktree", () => {
@@ -258,6 +290,11 @@ describe("containerRuns and mergeRuns", () => {
     ]);
   });
 
+  it("reads a Windows folder as Docker Desktop's VM names it (recorded)", () => {
+    const bind = "/run/desktop/mnt/host/d/dev/webforge/.claude/worktrees/stream-a:/src";
+    expect(containerRuns(inspect([bind]), isCheckout)).toMatchObject([{ worktree: STREAM_A }]);
+  });
+
   it("names a bind's source that isn't a checkout by itself", () => {
     expect(containerRuns(inspect(["/mnt/elsewhere:/src"]), isCheckout)).toMatchObject([
       { worktree: "/mnt/elsewhere" },
@@ -340,6 +377,14 @@ describe("parsing the process lists", () => {
       { pid: 4, ppid: 0, command: "", started: undefined },
     ]);
     expect(() => parseWindowsProcesses('[{"ProcessId":"4"}]')).toThrow();
+  });
+
+  it("reads a command line with a control character Windows PowerShell left in it", () => {
+    // Seen on the shared machine: JSON.parse refused the whole list for one such command line.
+    const json = `[{"ProcessId":5,"ParentProcessId":4,"CommandLine":"pnpm\u0001 e2e","Started":null}]\r\n`;
+    expect(parseWindowsProcesses(json)).toEqual([
+      { pid: 5, ppid: 4, command: "pnpm  e2e", started: undefined },
+    ]);
   });
 
   it("reads ps's lines, dating each from its elapsed time", () => {
