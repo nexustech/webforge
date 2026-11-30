@@ -13,7 +13,7 @@ updated: 2026-11-30
 
 ## Adding files
 
-- Click **Add Images or Files…**, or drag files from your computer onto the Media panel.
+- Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If a drop takes more than a second, a notice counts them in, such as _3 of 20 added_. **Cancel** stops it before the next one: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**.
 - Paste a picture onto the page and it's added to Media.
 - In an image option, **Add a New Image…** adds one and places it straight away.
 

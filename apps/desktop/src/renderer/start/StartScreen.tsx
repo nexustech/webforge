@@ -1,7 +1,6 @@
 import {
   Button,
   cn,
-  Loading,
   Tabs,
   TabsContent,
   TabsList,
@@ -17,7 +16,7 @@ import {
   SparklesIcon,
   WandSparklesIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shownTheme } from "../../shared/editor-theme.js";
 import type { AiApi } from "../../shared/ipc/ai.js";
 import type { AppApi } from "../../shared/ipc/app.js";
@@ -52,6 +51,7 @@ import { watchUpdates } from "../updates/index.js";
 import { isSiteOpening, openSiteWith, takeFocusBack, useSiteOpening } from "./open-site.js";
 import { RecentSites } from "./RecentSites.js";
 import { SiteCommands } from "./SiteCommands.js";
+import { SiteOpeningNotice } from "./SiteOpeningNotice.js";
 import { StartHelp } from "./StartHelp.js";
 
 /** Props of {@link StartScreen}. */
@@ -212,6 +212,21 @@ export function StartScreen({
     if (from instanceof HTMLElement && from.isConnected) from.focus();
   }, [busy]);
 
+  const screen = useRef<HTMLElement>(null);
+  /** Whether the focus was on a site that has left the list, and needs a new place (#1745). */
+  const lostFocus = useRef(false);
+  // A missing site's card leaves the list once it's read again, and the focus with it: it goes to
+  // the message's Choose Another File…, or else the search.
+  useEffect(() => {
+    if (!lostFocus.current || recent === undefined) return;
+    lostFocus.current = false;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active.isConnected) return;
+    screen.current
+      ?.querySelector<HTMLElement>('[role="alert"] button, input[type="search"]')
+      ?.focus();
+  }, [recent]);
+
   const run = async (request: () => ReturnType<ProjectApi["open"]>, site?: string) => {
     // A second press while one opens does nothing, its card included.
     if (isSiteOpening()) return;
@@ -228,7 +243,9 @@ export function StartScreen({
     setOpening(undefined);
     setMessage(text === undefined ? undefined : { text, open: true });
     // A site that turned out to be missing has left the list.
-    setRecent(await api.listRecent().catch(() => recent ?? []));
+    const sites = await api.listRecent().catch(() => recent ?? []);
+    lostFocus.current = site !== undefined && !sites.some((each) => each.id === site);
+    setRecent(sites);
   };
 
   /** What the screen says while a site opens: the pressed card's name, or that one is. */
@@ -261,19 +278,9 @@ export function StartScreen({
             {/* Outside the inert screen, so a screen reader hears it (#1745). On the pressed card
                 it's drawn there, so here it's for the screen reader only; otherwise it shows, over
                 the dimmed screen at the end of the tabs' row, where it hides nothing. */}
-            <Loading
-              busy={busy}
-              className={
-                openingName === undefined
-                  ? "pointer-events-none absolute top-9 right-10 z-10 flex-row rounded-full border border-border bg-panel px-4 py-2 text-foreground shadow-md"
-                  : "sr-only"
-              }
-            >
-              {openingName === undefined
-                ? t("site.start.openingSite")
-                : t("site.start.openingNamed", { name: openingName })}
-            </Loading>
+            <SiteOpeningNotice className="absolute top-9 right-10" name={openingName} />
             <main
+              ref={screen}
               className="flex min-h-0 flex-1 text-base"
               // While a site opens, nothing else can be pressed (#1745).
               inert={busy}
@@ -292,7 +299,8 @@ export function StartScreen({
                   busy && opening === undefined && "opacity-60",
                 )}
               >
-                {message === undefined ? null : (
+                {/* An earlier message goes while a site opens: the notice could cover its button. */}
+                {message === undefined || busy ? null : (
                   <StartMessage
                     message={message.text}
                     {...(message.open ? { onOpen: () => void run(() => api.open()) } : {})}

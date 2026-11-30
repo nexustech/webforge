@@ -39,7 +39,8 @@ describe("importDroppedFiles", () => {
       ),
     };
 
-    const result = await importDroppedFiles(files, media);
+    // Part of a large drop, whose requests take many files each.
+    const result = await importDroppedFiles(files, media, {}, { done: 0, total: 1000 });
 
     expect(media.import.mock.calls.map(([, sent]) => sent.map((one) => one.fileName))).toEqual([
       ["a.jpg", "b.jpg"],
@@ -150,10 +151,12 @@ describe("importDrop (R13b)", () => {
   it("imports files with paths in the main process, and sends only the rest as bytes", async () => {
     const files = dropped("a.jpg", "from-page.png", "b.pdf");
     const media = {
-      importFiles: vi.fn(async () => ({
-        result: imported([{ ...prices, id: "a" as MediaId }]),
-        withoutPath: [1],
-      })),
+      // A file from a web page has no path.
+      importFiles: vi.fn(async (_session: string, sent: readonly File[]) =>
+        sent[0]?.name === "from-page.png"
+          ? { result: imported(), withoutPath: [0] }
+          : { result: imported([{ ...prices, id: sent[0]?.name as MediaId }]), withoutPath: [] },
+      ),
       import: vi.fn(async (_session: string, _sent: readonly { fileName: string }[]) =>
         imported([{ ...prices, id: "page" as MediaId }]),
       ),
@@ -161,11 +164,19 @@ describe("importDrop (R13b)", () => {
 
     const result = await importDrop(files, media);
 
-    expect(media.importFiles).toHaveBeenCalledWith(expect.any(String), files);
+    // A small drop goes a file at a time, so its count moves with each (#1745).
+    expect(media.importFiles.mock.calls.map(([, sent]) => sent)).toEqual([
+      [files[0]],
+      [files[1]],
+      [files[2]],
+    ]);
     expect(media.import.mock.calls.map(([, sent]) => sent.map((one) => one.fileName))).toEqual([
       ["from-page.png"],
     ]);
-    expect(result).toMatchObject({ status: "imported", items: [{ id: "a" }, { id: "page" }] });
+    expect(result).toMatchObject({
+      status: "imported",
+      items: [{ id: "a.jpg" }, { id: "b.pdf" }, { id: "page" }],
+    });
   });
 
   it("sends nothing as bytes when every file has a path, and stops at a failed import", async () => {
@@ -186,7 +197,7 @@ describe("importDrop (R13b)", () => {
     });
   });
 
-  it("asks about at most 50 files at a time", async () => {
+  it("asks about a drop in some 20 requests, at most 50 files each (#1745)", async () => {
     const media = {
       importFiles: vi.fn(async (_session: string, _sent: readonly File[]) => ({
         result: imported(),
@@ -195,8 +206,54 @@ describe("importDrop (R13b)", () => {
       import: vi.fn(async () => imported()),
     };
 
-    await importDrop(dropped(...Array.from({ length: 51 }, (_, index) => `${index}.png`)), media);
+    const many = (count: number) =>
+      dropped(...Array.from({ length: count }, (_, index) => `${index}.png`));
+    const sizes = () => media.importFiles.mock.calls.map(([, sent]) => sent.length);
 
-    expect(media.importFiles.mock.calls.map(([, sent]) => sent.length)).toEqual([50, 1]);
+    await importDrop(many(200), media);
+    expect(sizes()).toEqual(Array.from({ length: 20 }, () => 10));
+    media.importFiles.mockClear();
+    await importDrop(many(1001), media);
+    expect(sizes()).toEqual([...Array.from({ length: 20 }, () => 50), 1]);
+  });
+
+  it("counts the files in as it goes, those sent as bytes too (#1745)", async () => {
+    const files = dropped("a.jpg", "from-page.png", "b.pdf");
+    const media = {
+      importFiles: vi.fn(async (_session: string, sent: readonly File[]) => ({
+        result: imported(),
+        withoutPath: sent[0]?.name === "from-page.png" ? [0] : [],
+      })),
+      import: vi.fn(async () => imported()),
+    };
+    const onProgress = vi.fn();
+
+    await importDrop(files, media, { onProgress });
+
+    // The one from a web page counts once it's sent, last.
+    expect(onProgress.mock.calls.map(([progress]) => progress)).toEqual([
+      { done: 1, total: 3 },
+      { done: 1, total: 3 },
+      { done: 2, total: 3 },
+      { done: 3, total: 3 },
+    ]);
+  });
+
+  it("stops before the next request once asked, keeping what came in (#1745)", async () => {
+    const stop = new AbortController();
+    const files = dropped("a.jpg", "b.jpg", "c.jpg");
+    const media = {
+      importFiles: vi.fn(async (_session: string, sent: readonly File[]) => {
+        // Cancel pressed while the first is going in.
+        stop.abort();
+        return { result: imported([{ ...prices, id: sent[0]?.name as MediaId }]), withoutPath: [] };
+      }),
+      import: vi.fn(async () => imported()),
+    };
+
+    const result = await importDrop(files, media, { signal: stop.signal });
+
+    expect(media.importFiles).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ status: "imported", items: [{ id: "a.jpg" }] });
   });
 });

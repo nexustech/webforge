@@ -48,6 +48,7 @@ import { TitleBar } from "./shell/TitleBar.js";
 import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
 import { SiteCommands } from "./start/SiteCommands.js";
+import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
 import { applyTheme, computerDark, onComputerThemeChange } from "./startup.js";
 import { AutosaveStatus } from "./storage/AutosaveStatus.js";
 import type { LoadedSite } from "./storage/load-site.js";
@@ -321,6 +322,9 @@ export function App({
                 // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
                 refuseBrief={() => preferences.getState().mode === "content"}
               />
+              {/* While another site opens, from File › Open or the like, a second does nothing:
+                  this says why, after the one delay (#1745). */}
+              <SiteOpeningNotice className="fixed top-12 left-1/2 -translate-x-1/2" />
               <SettingsHost registry={settings} />
               <WindowDialogs registry={windowDialogs} />
               <SiteWideConfirmDialog confirm={siteWide} />

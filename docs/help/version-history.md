@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Version History
@@ -41,7 +41,7 @@ Versions you save yourself are always kept, until you delete them.
 Click **…** beside a version, or right-click the version:
 
 - **Preview:** opens the version in your browser, as it was. You can look but not change it, and the site you're editing doesn't change.
-- **Restore…:** every page goes back to how it was then. {appName} asks first, and saves a version of the site as it is now before it restores. The restore is one step you can [undo](undo-and-history.md).
+- **Restore…:** every page goes back to how it was then. {appName} asks first, and saves a version of the site as it is now before it restores. If it takes more than a second, a notice says _Restoring “name”…_ until it's done. The restore is one step you can [undo](undo-and-history.md).
 - **Republish…:** puts the version on your web host again, in place of what's there, without changing the site you're editing. See [Publishing an earlier version](#publishing-an-earlier-version).
 - **Open as New Site…:** saves the version as a separate site, with its own file, and opens it. Its publish destinations aren't copied.
 - **Delete…:** deletes the version, after asking. This can't be undone, but your site itself doesn't change.

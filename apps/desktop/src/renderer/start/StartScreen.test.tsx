@@ -352,7 +352,7 @@ describe("StartScreen", () => {
       expect(openingStatus()?.textContent).toBe("");
       await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
       expect(card?.querySelector('[role="status"]')?.textContent).toBe("Opening…");
-      expect(openingStatus()?.textContent).toBe("Opening Rosa's Bakery…");
+      expect(openingStatus()?.textContent).toBe("Opening “Rosa's Bakery”…");
 
       await act(async () => finish({ status: "opened", project }));
       expect(restart).toHaveBeenCalledOnce();
@@ -377,6 +377,32 @@ describe("StartScreen", () => {
     expect(document.activeElement).toBe(card);
     await act(async () => button("Rosa's Bakery")?.click());
     expect(project.openRecent).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts the focus on Choose Another File… when a missing site leaves the list (#1745)", async () => {
+    const project = api([bakery, florist], { status: "failed", reason: "not-found" });
+    // Read again after the open, the list no longer has it.
+    project.listRecent.mockResolvedValueOnce([bakery, florist]).mockResolvedValue([florist]);
+    await render(project);
+
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
+
+    expect(button("Rosa's Bakery")).toBeUndefined();
+    expect(document.activeElement?.textContent).toBe("Choose Another File…");
+  });
+
+  it("hides an earlier message while a site opens, so the notice covers none of it (#1745)", async () => {
+    const project = api([bakery], { status: "failed", reason: "newer-format" });
+    await render(project);
+    await act(async () => button("Rosa's Bakery")?.click());
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+
+    project.open.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+    await act(async () => button("Choose Another File…")?.click());
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("opens nothing else while a site opens, from the title bar, Ctrl+O or Open… (#1745)", async () => {
