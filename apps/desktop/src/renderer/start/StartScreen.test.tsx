@@ -12,7 +12,7 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
-import { endSiteOpening } from "./open-site.js";
+import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
 const info = { name: "Webforge", version: "1.0.0" };
@@ -352,7 +352,7 @@ describe("StartScreen", () => {
       expect(openingStatus()?.textContent).toBe("");
       await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
       expect(card?.querySelector('[role="status"]')?.textContent).toBe("Opening…");
-      expect(openingStatus()?.textContent).toBe("Opening Rosa's Bakery…");
+      expect(openingStatus()?.textContent).toBe("Opening “Rosa's Bakery”…");
 
       await act(async () => finish({ status: "opened", project }));
       expect(restart).toHaveBeenCalledOnce();
@@ -379,6 +379,32 @@ describe("StartScreen", () => {
     expect(project.openRecent).toHaveBeenCalledTimes(2);
   });
 
+  it("puts the focus on Choose Another File… when a missing site leaves the list (#1745)", async () => {
+    const project = api([bakery, florist], { status: "failed", reason: "not-found" });
+    // Read again after the open, the list no longer has it.
+    project.listRecent.mockResolvedValueOnce([bakery, florist]).mockResolvedValue([florist]);
+    await render(project);
+
+    const card = button("Rosa's Bakery");
+    card?.focus();
+    await act(async () => card?.click());
+
+    expect(button("Rosa's Bakery")).toBeUndefined();
+    expect(document.activeElement?.textContent).toBe("Choose Another File…");
+  });
+
+  it("hides an earlier message while a site opens, so the notice covers none of it (#1745)", async () => {
+    const project = api([bakery], { status: "failed", reason: "newer-format" });
+    await render(project);
+    await act(async () => button("Rosa's Bakery")?.click());
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+
+    project.open.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
+    await act(async () => button("Choose Another File…")?.click());
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("opens nothing else while a site opens, from the title bar, Ctrl+O or Open… (#1745)", async () => {
     const sites = api([bakery, florist]);
     sites.openRecent.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
@@ -399,7 +425,7 @@ describe("StartScreen", () => {
     expect(sites.openRecent).toHaveBeenCalledOnce();
   });
 
-  it("says a site is opening over the dimmed screen when it wasn't a card (#1745)", async () => {
+  it("says a site is opening over the dimmed screen once a file is chosen, never behind the dialog (#1745)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const sites = api([bakery]);
@@ -411,7 +437,12 @@ describe("StartScreen", () => {
       });
       expect(sites.open).toHaveBeenCalledOnce();
       expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
-      // The ways in wait, dimmed, so they don't look as if they'd work.
+      // While the person chooses in main's dialog, nothing dims or says anything, however long.
+      await act(async () => vi.advanceTimersByTime(5 * LOADING_DELAY_MS));
+      expect(container.querySelector("aside")?.className).not.toContain("opacity-60");
+      expect(openingStatus()?.textContent).toBe("");
+      // Main says a file was chosen: now the ways in wait, dimmed, so they don't look as if they'd work.
+      await act(async () => siteChosen());
       expect(container.querySelector("aside")?.className).toContain("opacity-60");
       expect(container.querySelector("main section")?.className).toContain("opacity-60");
       expect(openingStatus()?.textContent).toBe("");

@@ -1,3 +1,4 @@
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc } from "@webforge/model";
 import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
@@ -22,9 +23,19 @@ import { fit, newSiteName, versionName } from "./version-words.js";
 type VersionNotices = {
   readonly success: (message: string) => void;
   readonly error: (message: string) => void;
-  /** Says something is under way until the returned function is called. */
-  readonly working: (message: string) => () => void;
+  /**
+   * Says something is under way until the returned function is called; with `after`, only once it
+   * has gone on that long (#1745), so quicker work shows nothing flash past.
+   */
+  readonly working: (message: string, options?: { readonly after?: number }) => () => void;
 };
+
+/** After the next frame is drawn, or at once where nothing is drawn, as in tests without a page. */
+const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === "undefined") resolve();
+    else requestAnimationFrame(() => resolve());
+  });
 
 /** What {@link createVersionActions} works with; injectable for tests. */
 export type VersionActionsDeps = {
@@ -142,20 +153,30 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     async restore(version) {
       const name = versionName(version);
       session.flush();
-      const read = await siteOf(version);
-      if (read === undefined) return false;
-      // The site as it is now, so the restore can be gone back on even past Undo History.
-      if ((await saveFor("", "before-restore")) !== undefined) {
-        notify.error(t("versionHistory.restore.notSaved"));
-        return false;
+      // Said once it takes over a second (#1745). It can't be stopped: it reads the version, saves
+      // the site as it is, then swaps it in one step, seconds at most on a large site.
+      const done = notify.working(t("versionHistory.restoring", { name }), {
+        after: LOADING_DELAY_MS,
+      });
+      try {
+        const read = await siteOf(version);
+        if (read === undefined) return false;
+        // The site as it is now, so the restore can be gone back on even past Undo History.
+        if ((await saveFor("", "before-restore")) !== undefined) {
+          notify.error(t("versionHistory.restore.notSaved"));
+          return false;
+        }
+        session.edit(
+          "root",
+          t("versionHistory.history.restored", { name }),
+          (draft) => restoreSite(draft, read),
+          { selectionAfter: selectionIn(read), apply: true },
+        );
+        // Once the site is swapped and its page drawn, the notice gives way to the result.
+        await nextFrame();
+      } finally {
+        done();
       }
-      const restored = read;
-      session.edit(
-        "root",
-        t("versionHistory.history.restored", { name }),
-        (draft) => restoreSite(draft, restored),
-        { selectionAfter: selectionIn(restored), apply: true },
-      );
       notify.success(t("versionHistory.restored", { name }));
       return true;
     },

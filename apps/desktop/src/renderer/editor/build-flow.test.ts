@@ -124,6 +124,47 @@ describe("runWithProgress (#668)", () => {
     });
   });
 
+  it("with a delay, shows the toast only once the work has gone on that long (#1745)", async () => {
+    vi.useFakeTimers();
+    try {
+      const running = work<string>();
+      const outcome = runWithProgress({ ...options(running, "failed"), after: 1000 });
+
+      running.stage("images");
+      expect(toast.loading).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      // With the stage reached so far, under an id the caller can replace.
+      expect(toast.loading).toHaveBeenCalledExactlyOnceWith("Working…", {
+        id: expect.stringMatching(/^progress-\d+$/),
+        action: expect.anything(),
+        className: "toast-quiet-action",
+        description: "At images",
+      });
+      running.answer("done");
+      const { progress } = await outcome;
+      expect(String(progress)).toMatch(/^progress-\d+$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("with a delay, shows nothing for work that ends sooner", async () => {
+    vi.useFakeTimers();
+    try {
+      const running = work<string>();
+      const outcome = runWithProgress({ ...options(running, "failed"), after: 1000 });
+
+      running.stage("images");
+      running.answer("done");
+      await outcome;
+      vi.advanceTimersByTime(1000);
+
+      expect(toast.loading).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives the failed outcome when the work throws, logged by its code only", async () => {
     const logged = vi.fn(async () => undefined);
     setFailureLog(logged);

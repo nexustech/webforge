@@ -43,7 +43,7 @@ export function createWebforgeApi(
     fonts: fontsApi(call),
     media: mediaApi(call, pathOf),
     prefs: prefsApi(call),
-    project: projectApi(call),
+    project: projectApi(call, subscribe),
     site: siteApi(call, subscribe),
     templates: templatesApi(call),
     themes: themesApi(call),

@@ -8,7 +8,7 @@ import {
   mediaNameFor,
   type SiteDoc,
 } from "@webforge/model";
-import type { EditorSession } from "../editor/editor-session.js";
+import type { Announcement, EditorSession } from "../editor/editor-session.js";
 
 /** What the Media commands need of the editor session. */
 export type MediaSession = Pick<EditorSession, "edit"> & {
@@ -35,9 +35,14 @@ export const quotedFileName = (item: Pick<MediaMeta, "fileName">) => quoted(item
 
 /**
  * Adds imported items to the site's Media as one undo step ("Added image 'shop.jpg'"). Each gets a
- * name no other item has, since exported files are named after it.
+ * name no other item has, since exported files are named after it. `announce` shows the step's
+ * Undo notice, as an import stopped partway does (#1745).
  */
-export function addMedia(session: MediaSession, items: readonly MediaMeta[]): void {
+export function addMedia(
+  session: MediaSession,
+  items: readonly MediaMeta[],
+  announce?: Announcement,
+): void {
   const [first] = items;
   if (first === undefined) {
     return;
@@ -51,7 +56,12 @@ export function addMedia(session: MediaSession, items: readonly MediaMeta[]): vo
             name: quoted(first.fileName),
           },
         );
-  session.edit("insert", label, (draft) => putInMedia(draft, items));
+  session.edit(
+    "insert",
+    label,
+    (draft) => putInMedia(draft, items),
+    announce === undefined ? undefined : { announce },
+  );
 }
 
 /**

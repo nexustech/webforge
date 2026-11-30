@@ -3,7 +3,7 @@ import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
-import { endSiteOpening } from "./open-site.js";
+import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen, type StartScreenProps } from "./StartScreen.js";
 
 // The window with no site open (F-SITE-1, F-SITE-2, LF-10): start one, open one, try an example,
@@ -162,6 +162,8 @@ export const OpeningElsewhere: Story = {
       ),
     );
     open.click();
+    // As main says once the person has chosen a file in its dialog, which a story has none of.
+    siteChosen();
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
     await waitFor(() => canvasElement.querySelector('[role="status"]:not(.sr-only) svg'));
   },

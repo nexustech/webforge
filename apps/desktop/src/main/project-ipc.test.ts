@@ -151,6 +151,34 @@ describe("registerProjectHandlers", () => {
     expect(session.open).not.toHaveBeenCalled();
   });
 
+  it("tells the window once a file is chosen in a dialog, and never for one cancelled (#1745)", async () => {
+    const chosen = vi.fn();
+    const { invoke, session } = setUp({}, { chosen });
+    session.open.mockImplementation(() => {
+      // Before the site opens, so the window says it's opening only from here.
+      expect(chosen).toHaveBeenCalledOnce();
+      return opened;
+    });
+
+    await invoke("project:open");
+    await invoke("project:create", APP_URL, bakery);
+    expect(chosen).toHaveBeenCalledTimes(2);
+
+    const cancelled = vi.fn();
+    const none = setUp(
+      {
+        chooseNewProjectPath: async () => undefined,
+        chooseProjectToOpen: async () => undefined,
+        chooseSiteZipToOpen: async () => undefined,
+      },
+      { chosen: cancelled },
+    );
+    await none.invoke("project:open");
+    await none.invoke("project:create", APP_URL, bakery);
+    await none.invoke("project:open-zip");
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
   it("returns the current site", async () => {
     const { invoke } = setUp();
 
@@ -416,13 +444,16 @@ describe("a site's ZIP (4.7)", () => {
     const zip = await siteZip("Rosa's Bakery");
     const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Rosa.wforge");
     const beforeSwitch = vi.fn(async () => undefined);
+    const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
-      { beforeSwitch },
+      { beforeSwitch, chosen },
     );
 
     await expect(invoke("project:open-zip")).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
+    // Once, after the last dialog: the window says it's opening only from then (#1745).
+    expect(chosen).toHaveBeenCalledOnce();
     expect(beforeSwitch).toHaveBeenCalled();
     expect(session.create).toHaveBeenCalledWith("/sites/Rosa.wforge", {
       name: "Rosa's Bakery",
