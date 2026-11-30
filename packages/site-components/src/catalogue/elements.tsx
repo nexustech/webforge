@@ -226,14 +226,15 @@ const image = defineComponent({
     rounded: { kind: "toggle", label: t("field.rounded"), group: "style" },
     caption: { kind: "text", label: t("field.caption") },
     // Where a click goes (CP-9, #1541). A link wins over Open larger, whose value is kept for when
-    // the link is removed.
+    // the link is removed. In a Blog's design there's no link: one there anyway (a paste, an AI app)
+    // is left out as each post is drawn, so Open larger shows and applies.
     link: PICTURE_LINK_FIELD,
     enlarge: {
       kind: "toggle",
       label: t("field.imageEnlarge"),
       help: t("field.imageEnlarge.help"),
       group: "content",
-      shownWhen: (values) => !hasLink(values.link),
+      shownWhen: (values, site) => site.inDesign === true || !hasLink(values.link),
     },
     ...PICTURE_HOVER_FIELDS,
     margin: MARGIN_FIELD,

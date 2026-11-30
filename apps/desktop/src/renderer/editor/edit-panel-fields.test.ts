@@ -58,4 +58,24 @@ describe("fieldsFor in a Blog's design (#1541)", () => {
     // The rest of it is the same: Open larger is offered in both.
     expect(shown(site, "in-design")).toContain("enlarge");
   });
+
+  it("offers Open larger on a design's picture that carries a link anyway, which no post draws", () => {
+    const site = siteWithPost();
+    const linked = site.collections[BLOG]?.design.before[0];
+    if (linked === undefined) throw new Error("no design picture");
+    // As a paste from a page, an AI app or an older file can leave it.
+    linked.props.link = { kind: "url", href: "https://example.com" };
+
+    // In the post's own body, a link hides Open larger, as anywhere else.
+    const own = site.pages[POST];
+    if (own?.kind !== "page") throw new Error("no post");
+    const body = own.doc.content[0];
+    if (body === undefined) throw new Error("no post picture");
+    body.props.link = { kind: "url", href: "https://example.com" };
+
+    expect(shown(site, "in-design")).toContain("enlarge");
+    expect(shown(site, "in-design")).not.toContain("link");
+    expect(shown(site, "in-post")).not.toContain("enlarge");
+    expect(shown(site, "in-post")).toContain("link");
+  });
 });
