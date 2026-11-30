@@ -149,6 +149,13 @@ export {
 } from "./components/ui/error-boundary.js";
 export { FileName, fileNameParts } from "./components/ui/file-name.js";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/ui/hover-card.js";
+export {
+  LOADING_DELAY_MS,
+  Loading,
+  type LoadingProps,
+  LoadingSpinner,
+  useShownAfterDelay,
+} from "./components/ui/loading.js";
 export { MenuClearance, useMenuClearance } from "./components/ui/menu-clearance.js";
 export {
   Menubar,
