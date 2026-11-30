@@ -39,6 +39,17 @@ const menuItems = async () =>
   );
 
 /** Layers is always shown, under Add and Undo History (ADR 0011). */
+/**
+ * How far the pointer at `x` is outside the menu's box, sideways: negative while it's over the menu
+ * (#1771). Where `contextmenu` comes with the press, a menu under the pointer runs the item it's let
+ * go over.
+ */
+async function clearOfPointer(x: number): Promise<number> {
+  const box = await menu().boundingBox();
+  if (box === null) throw new Error("The menu isn't shown");
+  return Math.max(box.x - x, x - (box.x + box.width));
+}
+
 async function showLayers(): Promise<void> {
   await expect(row("Section")).toBeVisible();
 }
@@ -255,10 +266,10 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
 });
 
 test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {
-  // The shared Header's menu, with three reasons under its items, in a window shorter than it,
-  // even under the title bar where it opens (#1713), so it scrolls (LF-14). At 960 × 600 it fits
-  // there now.
-  await sizeWindow(app, page, { width: 960, height: 440 });
+  // The shared Header's menu, with three reasons under its items, in the smallest window at 125%
+  // text: taller than the room even under the title bar, where it opens (#1713), so it scrolls
+  // (LF-14). At 100% it fits there now.
+  await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
   await canvas()
     .locator('[data-puck-component="header"]')
     .first()
@@ -324,6 +335,11 @@ test("opens under the title bar with all the room below it, where it fits neithe
   const pointer = box.y + box.height / 2;
   await footer.click({ button: "right", position: { x: 40, y: box.height / 2 } });
   await expect(menu()).toBeVisible();
+  // Beside the pointer, to its right, never under it (#1771).
+  expect(await clearOfPointer(box.x + 40), "the pointer clear of the menu").toBeGreaterThanOrEqual(
+    3.5,
+  );
+  expect((await menu().boundingBox())?.x ?? 0).toBeGreaterThan(box.x + 40);
   const { top, height, needed } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
     height: root.getBoundingClientRect().height,
@@ -344,10 +360,12 @@ test("shows every item from Layers' last row, where the room above it is a few p
   // menu's 4 px gap and its border, is just short of its items, which once made it scroll by 2 px.
   // Counted with both, it fits neither side and opens under the title bar instead.
   await sizeWindow(app, page, { width: 960, height: 600 });
-  await tree()
+  const footerRow = tree()
     .getByRole("treeitem", { name: /Footer/ })
-    .last()
-    .click({ button: "right" });
+    .last();
+  const at = await footerRow.boundingBox();
+  if (at === null) throw new Error("The Footer's row isn't shown");
+  await footerRow.click({ button: "right" });
   await expect(menu()).toBeVisible();
   const { top, scrolls } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
@@ -355,4 +373,59 @@ test("shows every item from Layers' last row, where the room above it is a few p
   }));
   expect(top).toBeGreaterThanOrEqual(39);
   expect(scrolls, "the menu scrolls, with room for all of it under the title bar").toBe(false);
+  // Beside the pointer (the row's middle, where the click was), never under it (#1771).
+  expect(
+    await clearOfPointer(at.x + at.width / 2),
+    "the pointer clear of the menu",
+  ).toBeGreaterThanOrEqual(3.5);
+});
+
+test("opens a lifted menu on the pointer's left near the window's right edge, clear of it (#1771)", async () => {
+  // The canvas out to the window's right edge, and the Footer right-clicked near its right end:
+  // no room for the menu on the pointer's right, so it opens on its left.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await page
+    .getByRole("region", { name: "Right panels" })
+    .getByRole("button", { name: "Hide Right Panels" })
+    .click();
+  const footer = canvas().locator('[data-puck-component="footer"]').first();
+  const box = await footer.boundingBox();
+  if (box === null) throw new Error("The Footer isn't shown");
+  const x = box.x + box.width - 20;
+  await footer.click({ button: "right", position: { x: box.width - 20, y: box.height / 2 } });
+  await expect(menu()).toBeVisible();
+  const shown = await menu().boundingBox();
+  if (shown === null) throw new Error("The menu isn't shown");
+  // The case this is about: lifted (just under the 40 px title bar), with no room on the right.
+  expect(shown.y, "the menu wasn't lifted: move the click").toBeLessThanOrEqual(60);
+  expect(shown.y).toBeGreaterThanOrEqual(39);
+  expect(shown.x + shown.width, "the menu is on the pointer's left").toBeLessThan(x);
+  expect(await clearOfPointer(x), "the pointer clear of the menu").toBeGreaterThanOrEqual(3.5);
+});
+
+test("opens the keyboard's menu inside the window for an element whose foot is below it (#1771)", async () => {
+  // At 200%, the starter page's Section runs below the window; Shift+F10 opens its menu from its
+  // foot, so the point is moved into the window first.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await page
+    .getByRole("toolbar", { name: "Canvas" })
+    .getByRole("combobox", { name: "Zoom" })
+    .selectOption("200%");
+  await row("Section").click();
+  // The outermost element holding the heading: the Section.
+  const section = canvas()
+    .locator("[data-puck-component]", { has: canvas().getByText(STARTER_HEADING) })
+    .first();
+  const box = await section.boundingBox();
+  if (box === null) throw new Error("The Section isn't shown");
+  expect(box.y + box.height, "the Section's foot is in the window: zoom further").toBeGreaterThan(
+    600,
+  );
+  await page.locator(".editor__canvas iframe").focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu()).toBeVisible();
+  const shown = await menu().boundingBox();
+  if (shown === null) throw new Error("The menu isn't shown");
+  expect(shown.y).toBeGreaterThanOrEqual(39);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(600);
 });
