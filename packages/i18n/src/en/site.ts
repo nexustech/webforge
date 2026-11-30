@@ -9,6 +9,13 @@ export const site = {
   "site.media.title": "Media",
   "site.media.add": "Add Images or Files…",
   "site.media.dropHint": "Drop images or documents here.",
+  // A drop's import, once it takes over a second (#1745): its count, one string a line, and Cancel.
+  "site.media.adding": "Adding to Media…",
+  "site.media.adding.count": "{done} of {total} added",
+  "site.media.adding.cancel": "Cancel",
+  "site.media.adding.stopping": "Stopping…",
+  // Stopped partway: what came in, with Undo.
+  "site.media.addedSome": "Added {done} of {total} to Media",
   "site.media.empty": "No images or files yet.",
   "site.media.list": "Images and files",
   "site.media.details": "{name} details",
@@ -170,6 +177,9 @@ export const site = {
     "Add a blog (Site panel › Add Page › Blog) to list its posts here",
   "site.binding.elementHint.contactButtons":
     "Add a phone number or email address in Site Settings › Contact, or in the Edit panel",
+  // Contact buttons with none of their buttons turned on (#1785).
+  "site.binding.elementHint.contactButtonsOff":
+    "Turn on the Call, WhatsApp or Email button in the Edit panel",
   "site.binding.elementHint.whatsappNumber":
     "Give the WhatsApp number with its country code (+44 …) in the Edit panel",
   "site.binding.elementHint.paymentLink":
@@ -444,7 +454,7 @@ export const site = {
   "site.start.opening": "Opening…",
   // Said by the start screen while a site opens (#1745): of the pressed card's site, to a screen
   // reader, or shown over the screen when it was opened another way.
-  "site.start.openingNamed": "Opening {name}…",
+  "site.start.openingNamed": "Opening “{name}”…",
   "site.start.openingSite": "Opening your site…",
   "site.start.noRecent": "Sites you open or create appear here.",
   "site.start.edited": "Edited {when}",

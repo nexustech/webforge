@@ -1,4 +1,5 @@
 import type { Net } from "electron";
+import { projectEvents } from "../shared/ipc/project.js";
 import type { AppFeature } from "./app-feature.js";
 import { bundleNetworkFor, resolveHost } from "./bundle-download.js";
 import { registerBundleHandlers } from "./bundle-ipc.js";
@@ -25,6 +26,8 @@ export type SiteCallsDeps = {
   readonly copySecret: (secret: string) => Promise<void>;
   /** *Import Posts…*'s dialog (6.10b). */
   readonly choosePostFiles: () => Promise<readonly string[] | undefined>;
+  /** Sends the editor's window an event with no arguments, if it's open. */
+  readonly tellWindow?: (channel: string) => void;
 };
 
 /**
@@ -34,7 +37,11 @@ export type SiteCallsDeps = {
 export function siteCallsFeature(deps: SiteCallsDeps): AppFeature {
   return {
     register(ipc, isTrustedSender) {
-      registerProjectHandlers(ipc, isTrustedSender, deps.session, deps.dialogs, deps.options);
+      registerProjectHandlers(ipc, isTrustedSender, deps.session, deps.dialogs, {
+        ...deps.options,
+        // The person has chosen a file: only now does the window say a site is opening (#1745).
+        chosen: () => deps.tellWindow?.(projectEvents.chosen.channel),
+      });
       registerBundleHandlers(
         ipc,
         isTrustedSender,

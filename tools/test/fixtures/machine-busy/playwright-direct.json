@@ -1,0 +1,16 @@
+[
+  {
+    "ProcessId": 34648,
+    "ParentProcessId": 25932,
+    "Name": "pwsh.exe",
+    "CommandLine": "\"C:\\Program Files (x86)\\PowerShell\\7\\pwsh.exe\" -NoProfile -Command npx playwright test app/palette.spec.ts",
+    "Started": "2026-11-30T09:23:30.3702220Z"
+  },
+  {
+    "ProcessId": 23236,
+    "ParentProcessId": 34648,
+    "Name": "node.exe",
+    "CommandLine": "\"C:\\nodejs\\node.exe\" C:\\nodejs/node_modules/npm/bin/npx-cli.js playwright test app/palette.spec.ts",
+    "Started": "2026-11-30T09:23:35.1163160Z"
+  }
+]

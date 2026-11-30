@@ -12,7 +12,7 @@ import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { NewSiteDialog } from "./NewSiteDialog.js";
 import { OpenRecent, type ShownRecentSites } from "./OpenRecent.js";
-import { openSiteWith } from "./open-site.js";
+import { openSiteWith, siteChosen } from "./open-site.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
 import { answersFromBrief, type QuickStartAnswers } from "./quick-start.js";
 import { templateName } from "./template-labels.js";
@@ -23,7 +23,8 @@ export type SiteCommandsProps = {
   readonly project?: Pick<
     ProjectApi,
     "create" | "open" | "openZip" | "listRecent" | "openRecent" | "clearRecent"
-  >;
+  > &
+    Partial<Pick<ProjectApi, "onChosen">>;
   /** Lists the templates New Site offers; injectable for tests. Defaults to the preload API. */
   readonly templates?: Pick<TemplatesApi, "list">;
   /** Starts the window over with the newly opened site; injectable for tests. */
@@ -99,6 +100,10 @@ export function SiteCommands({
     /** Whether the quick start asks about the business, for the assistant (QS-7). */
     readonly askAbout?: boolean;
   } | null>(null);
+  // Main says when the person has chosen a file in its dialog: only then does the window say a site
+  // is opening (#1745).
+  useEffect(() => (project ?? window.webforge.project).onChosen?.(siteChosen), [project]);
+
   // What's open, as a brief arriving reads it.
   const shown = useRef(open);
   useEffect(() => {
@@ -236,10 +241,14 @@ export function SiteCommands({
     // The AI app hears it was made before the window starts over with the new site.
     let created = false;
     const startOver = restart ?? (() => window.location.reload());
-    void openSiteWith(made, () => {
-      created = true;
-      void brief.answer("created").finally(startOver);
-    }).then((message) => {
+    void openSiteWith(
+      made,
+      () => {
+        created = true;
+        void brief.answer("created").finally(startOver);
+      },
+      { choosing: true },
+    ).then((message) => {
       if (message !== undefined) toast.error(message);
       if (!created) void brief.answer("declined");
     });
@@ -293,9 +302,12 @@ const exampleRequest = (template: TemplateSummary): NewSiteRequest => ({
   template: template.id,
 });
 
-/** Runs a create or open request, showing why it failed as a toast. */
+/**
+ * Runs a create or open request, showing why it failed as a toast. Each shows main's dialog first,
+ * so the window says nothing is opening until a file is chosen (#1745).
+ */
 function openWith(restart: (() => void) | undefined, request: () => Promise<ProjectResult>) {
-  void openSiteWith(request, restart).then((message) => {
+  void openSiteWith(request, restart, { choosing: true }).then((message) => {
     if (message !== undefined) toast.error(message);
   });
 }

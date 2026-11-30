@@ -1,0 +1,15 @@
+[
+  {
+    "Id": "94b1c10c4b0e55a8b7d2ccf260f1a2b480496a8fb1d0a042121c7b44330b5650",
+    "State": {
+      "StartedAt": "2026-11-30T11:57:49.7214489Z"
+    },
+    "HostConfig": {
+      "Binds": [
+        "D:\\dev\\webforge\\.claude\\worktrees\\stream-c:/src",
+        "C:\\Users\\sam\\AppData\\Local\\Temp\\webforge-visual-txIkAB\\files.list:/files.list:ro",
+        "webforge-visual-cache:/cache"
+      ]
+    }
+  }
+]

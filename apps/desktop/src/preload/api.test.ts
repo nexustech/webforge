@@ -291,6 +291,18 @@ describe("createWebforgeApi app events", () => {
     expect(listeners.has("app:flush")).toBe(false);
   });
 
+  it("says when the person has chosen a file in main's dialog, and nothing malformed (#1745)", () => {
+    const { api, listeners } = withEvents();
+    const chosen = vi.fn();
+    const stop = api.project.onChosen(chosen);
+
+    listeners.get("project:chosen")?.();
+    listeners.get("project:chosen")?.("a path");
+    expect(chosen).toHaveBeenCalledOnce();
+    stop();
+    expect(listeners.has("project:chosen")).toBe(false);
+  });
+
   it("answers even when saving fails, and ignores malformed requests", async () => {
     const { api, invoke, listeners } = withEvents();
     const save = vi.fn(async () => {
