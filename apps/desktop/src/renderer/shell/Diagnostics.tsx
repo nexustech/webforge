@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { languageName, t } from "@webforge/i18n";
 import { useEffect, useId, useState } from "react";
 import {
   type DiagnosticCount,
@@ -80,7 +80,8 @@ function computerWords(computer: NonNullable<Diagnostics["computer"]>): string {
     arch: computer.arch,
     memory: String(computer.memoryGb),
     scale: String(Math.round(computer.scale * 100)),
-    language: computer.language,
+    // In words, as Site Settings names a site's (#1718); the saved report keeps the code.
+    language: languageName(computer.language),
   });
 }
 

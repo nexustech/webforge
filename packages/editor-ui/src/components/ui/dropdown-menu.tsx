@@ -2,6 +2,7 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { useMenuCollision } from "./menu-clearance.js";
 import { useMenuClosing } from "./menu-closing.js";
 import { menuStyles } from "./menu-styles.js";
 
@@ -22,14 +23,17 @@ export function DropdownMenuContent({
   onAnimationStart,
   onPointerDownOutside,
   onFocusOutside,
+  collisionPadding,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const closing = useMenuClosing({ onAnimationStart, onPointerDownOutside, onFocusOutside });
+  const collision = useMenuCollision(collisionPadding);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
+        collisionPadding={collision}
         className={cn(menuStyles.content, menuStyles.height.dropdownMenu, className)}
         {...props}
         onAnimationStart={closing.onAnimationStart}
@@ -181,12 +185,15 @@ export function DropdownMenuSubTrigger({
 /** The open submenu. */
 export function DropdownMenuSubContent({
   className,
+  collisionPadding,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  const collision = useMenuCollision(collisionPadding);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
+        collisionPadding={collision}
         className={cn(menuStyles.content, menuStyles.height.dropdownMenu, className)}
         {...props}
       />
