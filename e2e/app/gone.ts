@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { errors, expect, type Locator } from "@playwright/test";
 import { timeForRun } from "./budget.js";
 
 /** What a dialog or popover still in the page looked like, read there in one moment (#1671). */
@@ -21,32 +21,46 @@ export type Kept = {
  */
 async function whatKeeps(target: Locator): Promise<Kept | undefined> {
   if ((await target.count()) === 0) return undefined;
-  return target.first().evaluate(async (element): Promise<Kept> => {
-    const style = getComputedStyle(element);
-    const animations = element.getAnimations({ subtree: true }).map((animation) => {
-      const name =
-        animation instanceof CSSAnimation ? animation.animationName : animation.id || "animation";
-      return `${name} ${animation.playState} at ${Math.round(Number(animation.currentTime ?? 0))} ms`;
+  // Briefly: if it goes between the count and this, the evaluate shouldn't wait the test's whole
+  // timeout for it to come back, and it has gone.
+  return target
+    .first()
+    .evaluate(
+      async (element): Promise<Kept> => {
+        const style = getComputedStyle(element);
+        const animations = element.getAnimations({ subtree: true }).map((animation) => {
+          const name =
+            animation instanceof CSSAnimation
+              ? animation.animationName
+              : animation.id || "animation";
+          return `${name} ${animation.playState} at ${Math.round(Number(animation.currentTime ?? 0))} ms`;
+        });
+        // Two frames apart: a window that isn't drawing (covered, throttled) never gives the second.
+        const frameGapMs = await new Promise<number>((resolve) => {
+          const timer = setTimeout(() => resolve(-1), 1000);
+          requestAnimationFrame((first) =>
+            requestAnimationFrame((second) => {
+              clearTimeout(timer);
+              resolve(Math.round(second - first));
+            }),
+          );
+        });
+        return {
+          state: element.getAttribute("data-state"),
+          animations,
+          visibility: document.visibilityState,
+          frameGapMs,
+          opacity: style.opacity,
+          pointerEvents: style.pointerEvents,
+        };
+      },
+      undefined,
+      { timeout: 2_000 },
+    )
+    .catch((error: unknown) => {
+      if (error instanceof errors.TimeoutError) return undefined;
+      throw error;
     });
-    // Two frames apart: a window that isn't drawing (covered, throttled) never gives the second.
-    const frameGapMs = await new Promise<number>((resolve) => {
-      const timer = setTimeout(() => resolve(-1), 1000);
-      requestAnimationFrame((first) =>
-        requestAnimationFrame((second) => {
-          clearTimeout(timer);
-          resolve(Math.round(second - first));
-        }),
-      );
-    });
-    return {
-      state: element.getAttribute("data-state"),
-      animations,
-      visibility: document.visibilityState,
-      frameGapMs,
-      opacity: style.opacity,
-      pointerEvents: style.pointerEvents,
-    };
-  });
 }
 
 /** `kept` in words, for a failed wait's message. */

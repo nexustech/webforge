@@ -6,9 +6,11 @@ import {
   DropdownMenuShortcut,
   type MenuPoint,
   MenuPointTrigger,
+  useMenuClearance,
   useMenuDialog,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { useLayoutEffect, useState } from "react";
 import { CommandLabel, LabelWithReason, reasonRow, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -38,6 +40,9 @@ export const ELEMENT_MENU_COMMANDS = {
   help: COMMAND_IDS.helpForElement,
   remove: "edit.delete",
 } as const;
+
+/** The gap between the point and the menu, on the side it opens to. */
+const SIDE_OFFSET = 4;
 
 /** Props of {@link ElementMenu}. */
 export type ElementMenuProps = {
@@ -118,6 +123,27 @@ export function ElementMenu({
       </DropdownMenuItem>
     );
 
+  // Where the menu opens: at the pointer, or, when its items need more room than there is above
+  // or below the pointer, at the title bar's foot, so it opens downwards and has all the room
+  // below the bar (#1713). Measured once it's laid out, before it's painted.
+  const clearance = useMenuClearance();
+  // The menu's box once Radix has mounted it, which can be a render after it opens.
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const [lifted, setLifted] = useState<MenuPoint | null>(null);
+  useLayoutEffect(() => {
+    const element = content;
+    if (at === null || element === null) {
+      setLifted(null);
+      return;
+    }
+    // Its items' height, with its border, against the room Radix gives it on each side.
+    const needed = element.scrollHeight + element.offsetHeight - element.clientHeight;
+    const below = window.innerHeight - at.y - SIDE_OFFSET;
+    const above = at.y - SIDE_OFFSET - clearance;
+    const fitsNeither = needed > below && needed > above;
+    setLifted(fitsNeither ? { x: at.x, y: clearance } : null);
+  }, [at, clearance, content]);
+
   return (
     <DropdownMenu
       open={at !== null}
@@ -125,10 +151,12 @@ export function ElementMenu({
         if (!open) onClose();
       }}
     >
-      <MenuPointTrigger at={at} />
+      <MenuPointTrigger at={lifted ?? at} />
       {/* Named by its own label: the point it opens from has no name to lend it. */}
       <DropdownMenuContent
+        ref={setContent}
         align="start"
+        sideOffset={SIDE_OFFSET}
         aria-label={t("elementMenu.label")}
         aria-labelledby={undefined}
         onCloseAutoFocus={(event) => {
