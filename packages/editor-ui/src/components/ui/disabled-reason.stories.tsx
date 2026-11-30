@@ -74,14 +74,20 @@ export const InAMenu: Story = {
   ),
 };
 
-/** The same at 125% and at 150% interface text (UR-5). */
-export const InAMenuAtLargerText: Story = {
+/** The same at 125% interface text. */
+export const InAMenuAt125: Story = {
   render: () => (
-    <div className="flex h-[30rem] gap-80 p-4">
+    <div className="h-80 p-4">
       <ElementMenu zoom={1.25} />
-      <div className="ml-24">
-        <ElementMenu zoom={1.5} />
-      </div>
+    </div>
+  ),
+};
+
+/** The same at 150% interface text (UR-5). */
+export const InAMenuAt150: Story = {
+  render: () => (
+    <div className="h-80 p-4">
+      <ElementMenu zoom={1.5} />
     </div>
   ),
 };
