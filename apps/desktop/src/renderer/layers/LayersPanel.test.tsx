@@ -226,7 +226,7 @@ describe("LayersPanel (F-ED-12)", () => {
     })) {
       expect(eye.hasAttribute("disabled")).toBe(true);
       // Its tooltip says why after how it shows, also as its description (#1677).
-      expect(describedText(eye)).toMatch(/Switch to Design mode to change the layout\.$/);
+      expect(describedText(eye)).toMatch(/switch to Design mode to change it\.$/);
     }
     fireEvent.keyDown(rows[1] as HTMLElement, { key: "ArrowDown" });
 
@@ -541,7 +541,7 @@ describe("LayersPanel (F-ED-12)", () => {
     // Hiding isn't a command: the panel says why itself.
     render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
     const hide = screen.getByRole("button", { name: /^Don't publish/ });
-    expect(await tooltipOf(hide.parentElement)).toMatch(/Switch to Design mode/);
+    expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
     cleanup();
     // Renaming isn't locked: on, so just its name.
     render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);

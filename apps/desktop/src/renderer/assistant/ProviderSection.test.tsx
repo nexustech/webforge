@@ -88,7 +88,9 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     const use = screen.getByRole("button", { name: "Use This Server" });
     // Off, saying why to the keyboard too (#1677).
     expect(use.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(use)).toBe("Enter the server's web address, starting with https://.");
+    expect(describedText(use)).toBe(
+      "No web address yet: enter the server's, starting with https://.",
+    );
     await user.type(
       screen.getByRole("textbox", { name: "Server address" }),
       "https://ai.example.org/v1",
