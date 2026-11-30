@@ -23,6 +23,20 @@ export type MediaResponderOptions = {
 
 const notFound = () => new Response(null, { status: 404 });
 
+/** Answers the `webforge-media:` scheme, and makes thumbnails before they're asked for. */
+export type MediaResponder = ((url: string) => Promise<Response>) & {
+  /**
+   * Makes the thumbnails of `hashes` that aren't made yet, one at a time and in their order, in
+   * the background (#1682): kept with the others, so the editor's own requests find them made. One
+   * the editor asks for meanwhile waits for one at most. Before each, it waits for `whenFree`;
+   * once `signal` aborts, it makes no more.
+   */
+  prepare(
+    hashes: readonly string[],
+    options: { readonly signal: AbortSignal; readonly whenFree: () => Promise<void> },
+  ): Promise<void>;
+};
+
 function image(data: Uint8Array, type: string): Response {
   // The bytes as they are, not a copy: copying a 50 MB original for every request held up the
   // main thread (R13b). They come from SQLite or the thumbnail worker, never from shared memory.
@@ -45,7 +59,7 @@ function image(data: Uint8Array, type: string): Response {
  * only way the editor shows Media images: never by file path, and only images of the open site
  * (never its documents). Thumbnails are made once per image and kept in memory, never on disk.
  */
-export function createMediaResponder(options: MediaResponderOptions) {
+export function createMediaResponder(options: MediaResponderOptions): MediaResponder {
   const cacheSize = options.cacheSize ?? THUMBNAIL_CACHE_SIZE;
   /** Most recently used last; the same bytes make the same thumbnail, so the hash is the key. */
   const thumbnails = new Map<string, Promise<Uint8Array | undefined>>();
@@ -80,26 +94,49 @@ export function createMediaResponder(options: MediaResponderOptions) {
     return made;
   };
 
-  return async (url: string): Promise<Response> => {
-    const match = /^webforge-media:\/\/(thumbnail|original)\/([0-9a-f]{64})$/.exec(url);
-    const [, kind, hash] = match ?? [];
-    if (kind === undefined || hash === undefined) {
-      return notFound();
-    }
+  /** An image of the open site's that may be decoded, by hash; `undefined` for anything else. */
+  const imageOf = async (hash: string) => {
     let blob: StoredBlob | undefined;
     try {
       blob = await options.readMedia(hash);
     } catch {
       // The site closed or its file failed underneath: the image just doesn't show.
-      return notFound();
+      return undefined;
     }
     if (blob === undefined || !isImageMime(blob.mime) || !decodable(hash, blob.data, blob.mime)) {
+      return undefined;
+    }
+    return { data: blob.data, mime: blob.mime };
+  };
+
+  const respond = async (url: string): Promise<Response> => {
+    const match = /^webforge-media:\/\/(thumbnail|original)\/([0-9a-f]{64})$/.exec(url);
+    const [, kind, hash] = match ?? [];
+    if (kind === undefined || hash === undefined) {
+      return notFound();
+    }
+    const found = await imageOf(hash);
+    if (found === undefined) {
       return notFound();
     }
     if (kind === "original") {
-      return image(blob.data, blob.mime);
+      return image(found.data, found.mime);
     }
-    const thumbnail = await thumbnailOf(hash, blob.data, blob.mime);
+    const thumbnail = await thumbnailOf(hash, found.data, found.mime);
     return thumbnail === undefined ? notFound() : image(thumbnail, "image/webp");
   };
+
+  const prepare: MediaResponder["prepare"] = async (hashes, { signal, whenFree }) => {
+    // No more than the cache keeps, or the last would push the first out.
+    for (const hash of hashes.slice(0, cacheSize)) {
+      if (signal.aborted) return;
+      if (thumbnails.has(hash) || refused.has(hash)) continue;
+      await whenFree();
+      if (signal.aborted) return;
+      const found = await imageOf(hash);
+      if (found !== undefined) await thumbnailOf(hash, found.data, found.mime);
+    }
+  };
+
+  return Object.assign(respond, { prepare });
 }

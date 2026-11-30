@@ -20,6 +20,8 @@ const SITE_CHANNELS = [
   "media:import",
   "media:import-paths",
   "media:choose",
+  // Thumbnails made in the background (#1682): only this opening's images.
+  "media:prepare-thumbnails",
   "clipboard:write",
   "clipboard:read",
   "site:export",

@@ -21,7 +21,7 @@ import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
 import { helpForElementArea } from "./help/index.js";
 import { layersPanelArea } from "./layers/area.js";
-import { canvasImagesArea, mediaPanelArea } from "./media/area.js";
+import { canvasImagesArea, mediaPanelArea, thumbnailsArea } from "./media/area.js";
 import { canvasNavigationArea } from "./menu/area.js";
 import { notesArea } from "./notes/area.js";
 import { onboardingArea } from "./onboarding/area.js";
@@ -74,6 +74,7 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
   addPanelArea,
   fieldDragsArea,
   mediaPanelArea,
+  thumbnailsArea,
   textToolbarsArea,
   headerToolbarArea,
   columnsToolbarArea,

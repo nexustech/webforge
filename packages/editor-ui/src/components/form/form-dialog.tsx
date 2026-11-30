@@ -115,9 +115,29 @@ export function FormDialog<V extends FormValues, Out>({
 }
 
 /**
+ * The room `fields` may keep inside its dialog in the window as it now is: the dialog's greatest
+ * height (`--dialog-fit-height` or `--dialog-height`) less the rest of the dialog. `undefined`
+ * where the page isn't laid out (a test's DOM).
+ */
+function roomFor(fields: HTMLElement): number | undefined {
+  const dialog = fields.closest<HTMLElement>('[role="dialog"]');
+  const view = fields.ownerDocument.defaultView;
+  if (dialog === null || view === null) return undefined;
+  const style = view.getComputedStyle(dialog);
+  const most = Number.parseFloat(style.maxHeight);
+  if (!Number.isFinite(most)) return undefined;
+  // The whole dialog's content, laid out, though it may scroll; its edges, which its height counts.
+  const edges =
+    Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+  const rest = dialog.scrollHeight + (Number.isFinite(edges) ? edges : 0) - fields.offsetHeight;
+  return Math.max(0, most - rest);
+}
+
+/**
  * The tallest the element given to its ref has been since it mounted, as its `min-height`, for
- * {@link FormDialogProps.keepHeight}: none when `keep` is false, and none again after the window is
- * resized, where what fits changes.
+ * {@link FormDialogProps.keepHeight}: none when `keep` is false. A window resized keeps it, so the
+ * dialog changes height between its choices neither before nor after; only where the window is now
+ * too short for it is it cut to what fits (#1715).
  */
 function useKeptHeight(keep: boolean) {
   // A callback ref, kept as state: the element to watch, once it's drawn.
@@ -133,11 +153,15 @@ function useKeptHeight(keep: boolean) {
       setHeight((kept) => (kept === undefined || now > kept ? now : kept));
     });
     observer.observe(element);
-    const forget = () => setHeight(undefined);
-    view.addEventListener("resize", forget);
+    const fit = () => {
+      const room = roomFor(element);
+      if (room !== undefined)
+        setHeight((kept) => (kept === undefined ? kept : Math.min(kept, room)));
+    };
+    view.addEventListener("resize", fit);
     return () => {
       observer.disconnect();
-      view.removeEventListener("resize", forget);
+      view.removeEventListener("resize", fit);
     };
   }, [keep, element]);
   return [ref, height === undefined ? undefined : { minHeight: height }] as const;

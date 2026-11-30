@@ -188,12 +188,10 @@ export type StoredFormats = {
 
 /** The steps of making a new project, as {@link CreateProjectOptions.timed} is told them (#1560). */
 export type CreateProjectStep =
+  // Built in one transaction, with no journal and no flush (#1625).
   | "make the file"
-  // Its three parts (#1625), inside it: one took 10 s once on a Windows runner.
-  | "make the file: open it"
-  | "make the file: its first write"
-  | "make the file: how it writes"
-  | "first commit"
+  // Its one flush: the stalls on Windows runners were in the flushes (#1625).
+  | "flush the new file"
   | "move into place"
   | "check the new file";
 
@@ -208,9 +206,9 @@ export type CreateProjectOptions = {
   /** Site name, e.g. "Rosa's Bakery". */
   readonly name: string;
   /**
-   * Wraps each step of making the file (#1560): the new file and its connection, its first commit
-   * (the schema, written with `synchronous = FULL`), the rename into place, and the checks it
-   * opens with. Without it, the steps run as they are.
+   * Wraps each step of making the file (#1560): the new file built in one transaction, its one
+   * flush (#1625), the rename into place, and the checks it opens with. Without it, the steps run
+   * as they are.
    */
   readonly timed?: CreateStepTimer;
 };
