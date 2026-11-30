@@ -162,6 +162,9 @@ export default {
           // timeouts, temporary folders), so Playwright's e2e, which imports the root entry, never
           // loads Vitest (#539).
           "^packages/test-utils/src/vitest\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
+          // test, #1487), for tests' setup files only, so the app's bundle doesn't carry it.
+          "^packages/editor-ui/src/testing\\.ts$",
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).
           "^packages/test-utils/src/netlify\\.ts$",
@@ -316,6 +319,15 @@ export default {
         pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$", "^apps/desktop/src/renderer/testing/"],
       },
       to: { path: "^apps/desktop/src/renderer/testing/" },
+    },
+    {
+      name: "editor-ui-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/editor-ui/testing (#1487) is for tests and their setup files only, so it, and " +
+        "the Vitest it imports, never reach the app or its bundle.",
+      from: { pathNot: ["\\.test\\.tsx?$", "(^|/)vitest\\.[^/]+\\.ts$"] },
+      to: { path: "^packages/editor-ui/src/testing\\.ts$" },
     },
     {
       name: "no-orphans",
