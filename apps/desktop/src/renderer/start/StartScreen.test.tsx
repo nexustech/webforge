@@ -315,21 +315,21 @@ describe("StartScreen", () => {
   it("opens one site at a time, the pressed card saying so after a second (#1745)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const project = api([bakery, florist]);
+      const sites = api([bakery, florist]);
       let finish: (result: ProjectResult) => void = () => undefined;
-      project.openRecent.mockImplementation(
+      sites.openRecent.mockImplementation(
         () =>
           new Promise<ProjectResult>((resolve) => {
             finish = resolve;
           }),
       );
-      const restart = await render(project);
+      const restart = await render(sites);
 
       await act(async () => button("Rosa's Bakery")?.click());
       // A second press, on the same site or another, opens nothing more.
       await act(async () => button("Rosa's Bakery")?.click());
       await act(async () => button("Florist")?.click());
-      expect(project.openRecent).toHaveBeenCalledOnce();
+      expect(sites.openRecent).toHaveBeenCalledOnce();
       // The screen waits: nothing in it can be pressed meanwhile.
       expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
       const card = container.querySelector('li[aria-busy="true"]');
