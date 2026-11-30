@@ -155,30 +155,30 @@ The check left eight questions where the rule and the app's design disagreed, or
 
 The product owner asked for all of them ("All 27"), split by size ("Split by size"): small faults and anything about trust in Phase 5's milestone, the larger reworks at v1.1. Each has `found-by/review`, a `Cause:` line and an estimate, was checked against the open issues first, and is for the coordinator to place in a stream. Three faults already had an issue.
 
-**Phase 5: twenty issues, 8.25 days**
+**Phase 5: twenty issues, 10.5 days.** Filed at 8.25; the coordinator raised the nine quarter-day ones to half a day as it placed them, under the look back's rule of 30 Nov 2026 that no estimate is under half a day. The table gives the raised figures.
 
 | Issue | What                                                                                                                              | Rules    | Days |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |
 | #1731 | Long names cut with no tooltip in the command box, the breadcrumb, the page list, Pages and Menu; a story state with long content | 8.5, 8.4 | 0.5  |
-| #1732 | One file-size format, from one helper                                                                                             | 8.1      | 0.25 |
+| #1732 | One file-size format, from one helper                                                                                             | 8.1      | 0.5  |
 | #1733 | System message boxes: a named button in place of "OK" on three, and the crash notice as a notice in the window                    | 8.5, 9.2 | 0.5  |
 | #1734 | One focus style, and a visible one on the five places without                                                                     | 8.4      | 0.5  |
-| #1735 | Password fields can show what was typed                                                                                           | 9.1      | 0.25 |
+| #1735 | Password fields can show what was typed                                                                                           | 9.1      | 0.5  |
 | #1736 | Words: Image for Picture and Photo, File for Document, "built", "log in", five Remove buttons with no name                        | 8.3      | 0.5  |
 | #1737 | About 45 error messages with no next step                                                                                         | 8.1      | 0.5  |
 | #1738 | Codes in Simple mode: contrast in words, file names out of Page Settings                                                          | 8.3      | 0.5  |
-| #1739 | The Edit menu's Undo and Redo name the step                                                                                       | 8.3      | 0.25 |
-| #1740 | Ends of tasks: a new site, a site from a ZIP, a saved version, imported posts                                                     | 9.2      | 0.25 |
+| #1739 | The Edit menu's Undo and Redo name the step                                                                                       | 8.3      | 0.5  |
+| #1740 | Ends of tasks: a new site, a site from a ZIP, a saved version, imported posts                                                     | 9.2      | 0.5  |
 | #1741 | Twelve hand-written empty states to `EmptyState`                                                                                  | 8.1      | 0.5  |
 | #1742 | A saved layout at a small window: the page stays readable                                                                         | 8.2      | 0.5  |
-| #1743 | Tooltips on every dialog's X, the split buttons' arrow and an own colour's delete                                                 | 8.4      | 0.25 |
+| #1743 | Tooltips on every dialog's X, the split buttons' arrow and an own colour's delete                                                 | 8.4      | 0.5  |
 | #1744 | Small faults: Help's menu grouped, a disabled field's look, Enter in AI Apps, a grab cursor, Publish's one primary                | 8.4, 9.3 | 0.5  |
 | #1745 | Loading: one shared component, progress for a Media import, the start screen held while a site opens                              | 8.1, 9.2 | 1    |
-| #1746 | Settings › Updates says the app checks by itself (UR-6)                                                                           | 9.2      | 0.25 |
-| #1747 | AI Apps says what an app reads may go to its maker (UR-7)                                                                         | 9.2      | 0.25 |
-| #1748 | "Components" becomes "Sections and elements" (UR-8)                                                                               | 8.3      | 0.25 |
+| #1746 | Settings › Updates says the app checks by itself (UR-6)                                                                           | 9.2      | 0.5  |
+| #1747 | AI Apps says what an app reads may go to its maker (UR-7)                                                                         | 9.2      | 0.5  |
+| #1748 | "Components" becomes "Sections and elements" (UR-8)                                                                               | 8.3      | 0.5  |
 | #1749 | An "Advanced" mark in the title bar (UR-9)                                                                                        | 9.2      | 0.5  |
-| #1750 | The usual choice selected in New Site, Publish and the quick start (UR-10)                                                        | 9.1, 9.3 | 0.25 |
+| #1750 | The usual choice selected in New Site, Publish and the quick start (UR-10)                                                        | 9.1, 9.3 | 0.5  |
 
 **v1.1: seven issues, 7.75 days, not yet plan items**
 
@@ -191,6 +191,8 @@ The product owner asked for all of them ("All 27"), split by size ("Split by siz
 | #1755 | Search: Help takes a misspelling; everyday words for commands                                           | 9.5   | 0.75 |
 | #1756 | The form engine checks a field as the person leaves it (UR-3)                                           | 9.1   | 1.5  |
 | #1757 | Every form stacked, optional fields marked (UR-4), after #1756                                          | 9.1   | 1.5  |
+
+**Placed (coordinator, 30 Nov 2026),** each after its stream's current fixes: Stream A, #1734 → #1743 → #1731 → #1742 → #1741 → #1749 (3 days); Stream B, #1745 → #1732 → #1735 → #1737 → #1740 → #1746 → #1747 (4 days); Stream C, #1739 → #1748 → #1736 → #1738 → #1744 → #1733 → #1750 (3.5 days). The seven at v1.1 are placed when v1.1 is planned, the shared pieces first: #1751, #1752, then #1756 → #1757.
 
 **Already filed:** a version's picture shows the editor's marks (#1561, open); a notice's Undo with a dialog open (#1528, open). Controls hidden until hovered (#1697) was closed on 30 Nov, after this check read the code, so §3's two "hidden until hover" places are as they were before that fix.
 
