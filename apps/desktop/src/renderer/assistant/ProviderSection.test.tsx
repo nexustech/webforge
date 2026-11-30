@@ -89,8 +89,14 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     // Off, saying why to the keyboard too (#1677).
     expect(use.getAttribute("aria-disabled")).toBe("true");
     expect(describedText(use)).toBe(
-      "No web address yet: enter the server's, starting with https://.",
+      "No web address yet: enter the server's, starting with https:// or http://.",
     );
+    // Typed, but not a web address: a reason of its own (#1773).
+    await user.type(screen.getByRole("textbox", { name: "Server address" }), "localhost:11434");
+    expect(describedText(use)).toBe(
+      "Not a web address: enter one starting with https:// or http://, such as http://localhost:11434.",
+    );
+    await user.clear(screen.getByRole("textbox", { name: "Server address" }));
     await user.type(
       screen.getByRole("textbox", { name: "Server address" }),
       "https://ai.example.org/v1",

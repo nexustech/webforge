@@ -178,7 +178,7 @@ describe("registerStyleCommands", () => {
     expect(command("edit.pasteStyle")).toMatchObject({
       enabled: false,
       label: "Paste Style (onto Another Heading)",
-      disabledReason: "A Heading's style is copied: select another Heading to paste it onto.",
+      disabledReason: "Heading style copied: select another Heading to paste it onto.",
     });
     select("plain");
     expect(command("edit.pasteStyle")).toMatchObject({ enabled: true, label: "Paste Style" });

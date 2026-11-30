@@ -358,8 +358,7 @@ export const shell = {
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
   "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",
-  "edit.pasteStyle.selectKind":
-    "A {item}'s style is copied: select another {item} to paste it onto.",
+  "edit.pasteStyle.selectKind": "{item} style copied: select another {item} to paste it onto.",
   // Gives every other one of the selected kind its look (2.27, ST-4); "any" while none is selected.
   "edit.applyLook.page": "Apply Look to Every {item} on This Page",
   "edit.applyLook.page.any": "Apply Look to All Like It on This Page",

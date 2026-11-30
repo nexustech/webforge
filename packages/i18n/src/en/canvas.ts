@@ -88,7 +88,7 @@ export const canvas = {
   "canvas.rename.many": "More than one selected: select just one element to rename it.",
   "canvas.rename.inLayers": "Part of the shared {region}: rename it in Layers.",
   "canvas.rename.inDesign": "Part of the blog's design: rename it in Layers.",
-  "canvas.rename.inCopy": "Inside a linked copy: detach it from its shared section to rename this.",
+  "canvas.rename.inCopy": "Inside a linked copy: detach the copy to rename this element.",
   // Why Leave Off the Website is off (#1714): one Layers leaves off; one inside a linked copy.
   "canvas.hide.inLayers": "Part of the shared {region}: leave it off in Layers.",
   "canvas.hide.inDesign": "Part of the blog's design: leave it off in Layers.",
@@ -119,7 +119,11 @@ export const canvas = {
   "canvas.detachSharedSection": "Detach from Shared Section",
   // Why the shared-section commands are disabled (#1010).
   "canvas.sharedSection.selectOne": "More than one selected: select just one section.",
-  "canvas.saveSharedSection.select": "Not a section of this page: select one to save it.",
+  "canvas.saveSharedSection.select": "Not a section: select the section it's in to save it.",
+  "canvas.saveSharedSection.none": "Nothing selected: select a section of this page to save it.",
+  "canvas.saveSharedSection.isCopy":
+    "Already shared, as a linked copy: select another section to save it.",
+  "canvas.saveSharedSection.inRegion": "Part of the shared {region}: it's on every page already.",
   "canvas.sharedSection.selectCopy": "No shared section selected: select one on this page first.",
   "canvas.saveSharedSection.title": "Save as Shared Section",
   "canvas.saveSharedSection.description":
@@ -180,9 +184,9 @@ export const canvas = {
   "editPanel.group.paste.nothing": "Nothing copied: copy a group first.",
   "editPanel.group.paste.notHere": "What's copied doesn't fit this group: copy one like it first.",
   "editPanel.group.reset.nothing": "Nothing in this group is changed.",
-  // Its settings are locked now: Content mode, or inside a linked copy (#1714).
-  "editPanel.group.locked":
-    "Its options are locked here: change them in Design mode, or in the shared section.",
+  // Some of the group's fields are off by their own `unavailable` (List style with an icon, hover
+  // speed with an instant effect, a badge on a plan that isn't featured), each saying why (#1714).
+  "editPanel.group.locked": "Some options here are off for now: each says why under it.",
   /** A group heading's description when a setting in it is set here, beside its dot (#1517). */
   "editPanel.group.changed": "Changed",
   // The Edit panel's groups (UX-13): Ctrl/Cmd + Enter on a group's title opens or closes them all.

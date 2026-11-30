@@ -100,7 +100,7 @@ describe("Find and Replace, as the area registers it", () => {
     expect(screen.getByRole("status").textContent).toBe("Nothing found.");
     // Replace All says so too, to the keyboard (#1677).
     expect(describedText(screen.getByRole("button", { name: "Replace All" }))).toBe(
-      "Nothing found.",
+      "Nothing found: try other words.",
     );
 
     type("Find", "Smit");

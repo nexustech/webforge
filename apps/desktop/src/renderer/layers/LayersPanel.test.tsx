@@ -393,7 +393,7 @@ describe("LayersPanel (F-ED-12)", () => {
     );
     expect(disabled()).toBe("true");
     // Saying why, under it and to a screen reader (#1677).
-    const why = "The Header is on every page: Don't Publish leaves it off this one.";
+    const why = "The Header is on every page: choose Don't Publish to leave it off this one.";
     expect(describedText(item())).toBe(why);
     expect(item().textContent).toContain(why);
     await userEvent.keyboard("{Escape}");

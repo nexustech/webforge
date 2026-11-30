@@ -160,7 +160,7 @@ export const panels = {
   "layers.shown.hidden": "Don't Publish",
   // Why the shared Header and Footer can't be hidden while editing (#1677).
   "layers.shown.editorHidden.region":
-    "The {region} is on every page: Don't Publish leaves it off this one.",
+    "The {region} is on every page: choose Don't Publish to leave it off this one.",
   "layers.rename": "Rename",
   "layers.nameField": "Name for this {item}",
   // A linked copy of a shared section, marked in Layers (1.29, F-ED-23).

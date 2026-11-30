@@ -68,8 +68,31 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     const selected = saveAndSelectCopy(session);
     expect(selected).toBeDefined();
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Not a section of this page: select one to save it.");
+    expect(reason(SAVE)).toBe(
+      "Already shared, as a linked copy: select another section to save it.",
+    );
     expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([true, true, true]);
+  });
+
+  it("says why Save is off for each kind of selection (UR-11, #1773)", () => {
+    const { session, reason } = setUp();
+    const site = session.history.document.getState();
+    const header = site.layout.header[0]?.props.id;
+    if (header === undefined) throw new Error("no Header");
+
+    session.select(null);
+    expect(reason(SAVE)).toBe("Nothing selected: select a section of this page to save it.");
+    session.select(header);
+    expect(reason(SAVE)).toBe("Part of the shared Header: it's on every page already.");
+    // An element inside a section of the page.
+    const inside = (
+      site.pages[site.homePageId]?.doc.content[0]?.props.content as
+        | { props: { id: string } }[]
+        | undefined
+    )?.[0]?.props.id;
+    if (inside === undefined) throw new Error("no element in the first section");
+    session.select(inside);
+    expect(reason(SAVE)).toBe("Not a section: select the section it's in to save it.");
   });
 
   it("turns them all off while the layout is locked, or several elements are selected", () => {

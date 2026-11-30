@@ -243,9 +243,12 @@ export const assistant = {
   "assistant.provider.address": "Server address",
   "assistant.provider.addressPlaceholder": "https://",
   "assistant.provider.addressHint": "Enter the server's web address, starting with https://.",
-  // Why Save is off with no address (UR-11): the hint above says the same as advice.
+  // Why Save is off (UR-11): with no address, and with one that isn't a web address. The hint
+  // under the field says the same as advice.
   "assistant.provider.save.noAddress":
-    "No web address yet: enter the server's, starting with https://.",
+    "No web address yet: enter the server's, starting with https:// or http://.",
+  "assistant.provider.save.badAddress":
+    "Not a web address: enter one starting with https:// or http://, such as http://localhost:11434.",
   "assistant.provider.unencrypted":
     "This address starts with http://, so it's unencrypted: no key will be sent to it. Use https:// if the server needs a key.",
   "assistant.provider.useServer": "Use This Server",

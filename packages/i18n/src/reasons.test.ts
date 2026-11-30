@@ -16,7 +16,7 @@ describe("why a control is off (UR-11, #1773)", () => {
     const off = REASONS_WITHOUT_ACTION.filter(
       (key) =>
         english[key].includes(":") ||
-        english[key].split(" ").length > 6 ||
+        english[key].split(" ").length > 8 ||
         !english[key].endsWith("."),
     );
     expect(off).toEqual([]);

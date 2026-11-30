@@ -14,6 +14,8 @@ export const find = {
   "findReplace.status.empty":
     "Type the text to find on every page, in the Header, Footer and menu, in shared sections and in Site Settings.",
   "findReplace.status.none": "Nothing found.",
+  // Why Replace All is off with nothing found (UR-11); the status line says "Nothing found." alone.
+  "findReplace.replaceAll.none": "Nothing found: try other words.",
   // Why Replace All is off before anything is typed (#1677); after, it's "Nothing found."
   "findReplace.replaceAll.empty": "Nothing to find yet: type the text to find first.",
   "findReplace.status.found": "{matches} in {places}",

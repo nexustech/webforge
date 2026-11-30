@@ -252,10 +252,7 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     // nothing selected (the Edit menu would scroll). The Header's reason is the element menu's test.
     const reason = () => registry.get("edit.rename")?.disabledReason;
     for (const [id, why] of [
-      [
-        copiedNodeId("c1", "t"),
-        "Inside a linked copy: detach it from its shared section to rename this.",
-      ],
+      [copiedNodeId("c1", "t"), "Inside a linked copy: detach the copy to rename this element."],
       ["header-logo", undefined],
       [null, undefined],
     ] as const) {

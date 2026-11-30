@@ -197,19 +197,19 @@ describe("EditPanel", () => {
       );
     const described = (element: HTMLElement | undefined) =>
       document.getElementById(element?.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
-    // Copied while it could change; then its one setting is locked, as in Content mode.
+    // Copied while it could change; then its one setting is off by its own `unavailable`.
     fireEvent.click(button("Copy") as HTMLButtonElement);
     rerender(<EditPanel {...props} fields={[field(true)]} />);
 
     // Reset: changed, but locked.
     expect(button("Reset")?.disabled).toBe(true);
     expect(described(button("Reset"))).toContain(
-      "Its options are locked here: change them in Design mode, or in the shared section.",
+      "Some options here are off for now: each says why under it.",
     );
     // Paste: what's copied fits, but only a locked setting.
     expect(button("Paste")?.disabled).toBe(true);
     expect(described(button("Paste"))).toContain(
-      "Its options are locked here: change them in Design mode, or in the shared section.",
+      "Some options here are off for now: each says why under it.",
     );
   });
 
