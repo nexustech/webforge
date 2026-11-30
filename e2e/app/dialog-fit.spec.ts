@@ -284,7 +284,24 @@ const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "Site", "Theme Studio…");
       return shown(page.getByRole("dialog", { name: "Theme Studio" }));
     },
-    changes: [tab("Colours"), tab("Text"), tab("Styles"), tab("Components"), tab("Themes")],
+    changes: [
+      tab("Colours"),
+      tab("Text"),
+      tab("Styles"),
+      tab("Components"),
+      // From a section, drawn as a page, to the tallest elements, drawn at their own size (#1712).
+      ...["Hero", "Text", "Image", "EmbedMap"].map(
+        (kind): Change => ({
+          name: `Components' ${kind}`,
+          run: async (target) => {
+            await target
+              .getByRole("combobox", { name: "Sections and elements" })
+              .selectOption({ value: kind });
+          },
+        }),
+      ),
+      tab("Themes"),
+    ],
   },
   {
     name: "Colour picker",

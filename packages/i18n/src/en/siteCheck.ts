@@ -295,6 +295,8 @@ export const siteCheck = {
   "siteCheck.detail.contrastGradientSuggested":
     "{ratio}:1 at one end of its gradient, needs {required}:1. {colour} reads on both ends",
   "siteCheck.detail.size": "{width} × {height} pixels",
+  "siteCheck.detail.linkedPicture":
+    "This picture is a link, and without alt text its link has no name",
   "siteCheck.detail.insecure": "{url}: change it to https://, or remove it",
   "siteCheck.detail.noHeading": "No main heading: add a large Heading or a Hero",
   "siteCheck.detail.headings": "{count} main headings: keep one large Heading or Hero",

@@ -166,8 +166,13 @@ export const altTextRule: CheckRule = {
         found.push({
           key: fieldKey(placed),
           place: elementPlace(placed),
-          // The image, for the assistant to write its alt text from its name (#873).
-          values: { image: meta.fileName, mediaId: image.data.mediaId },
+          // The image, for the assistant to write its alt text from its name (#873); and whether
+          // it's a link (CP-9, #1541), whose name its alt text is, for the panel to say so.
+          values: {
+            image: meta.fileName,
+            mediaId: image.data.mediaId,
+            ...(hasLink(placed.node.props.link) ? { linked: 1 } : {}),
+          },
         });
       }
     });

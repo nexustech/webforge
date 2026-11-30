@@ -109,6 +109,24 @@ describe("underlined text (2.25)", () => {
   });
 });
 
+describe("an underlined picture's caption (#1541)", () => {
+  it("is found on an Image with no link, and not on one that is a link", () => {
+    const site = siteWith([
+      element("Image", "plain", { caption: "Shop", lookUnderline: true }),
+      element("Image", "linked", {
+        caption: "Shop",
+        lookUnderline: true,
+        link: { kind: "page", pageId: "about" },
+      }),
+    ]);
+    const on = site.homePageId;
+
+    expect(findIn(underlinedTextRule, site)).toEqual([
+      { key: `${on}/plain`, place: { kind: "element", on, nodeId: "plain" } },
+    ]);
+  });
+});
+
 describe("contrast on what the text is drawn on (#670)", () => {
   it("measures a mark in a Reversed section against the inverse palette", () => {
     const { passing } = themeWithLightAccent();

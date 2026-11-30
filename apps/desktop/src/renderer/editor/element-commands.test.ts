@@ -220,6 +220,22 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     expect(labels()).toEqual(["Kept 2 elements off your website"]);
   });
 
+  it("says why Leave Off the Website is off, but not with nothing selected (#1714)", () => {
+    const { session, registry, commands } = setUp();
+    const reason = () => registry.get("edit.toggleHidden")?.disabledReason;
+    // Nothing selected: no reason, as the Edit menu is at its height limit then.
+    session.select(null);
+    expect(reason()).toBeUndefined();
+    // Inside a linked copy: it goes with its copy.
+    session.select(copiedNodeId("c1", "t"));
+    expect(reason()).toBe("Elements inside a linked copy go with their copy.");
+    // Content mode locks the layout.
+    session.select("a");
+    expect(reason()).toBeUndefined();
+    commands.setLayoutLocked(true);
+    expect(reason()).toBe("Switch to Design mode to change the layout.");
+  });
+
   it("asks for a layer's name with F2, in Content mode too; nothing else has one (1.30)", () => {
     const { session, registry, rename, commands } = setUp();
     const renameEnabled = () => registry.get("edit.rename")?.enabled;

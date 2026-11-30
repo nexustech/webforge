@@ -255,10 +255,6 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
 });
 
 test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {
-  // Quarantined on macOS: there the arrow keys sometimes stop moving the focus down the menu, with
-  // the menu and the window keeping the focus and the pointer still (#1707, cause unknown). Linux
-  // and Windows still run it; #1707's fix lifts this.
-  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1707");
   // The shared Header's menu, with three reasons under its items, in a window shorter than it,
   // even under the title bar where it opens (#1713), so it scrolls (LF-14). At 960 × 600 it fits
   // there now.
@@ -276,10 +272,8 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
     }));
   expect(await scrolls()).toEqual({ scrolls: true, scrollbar: true });
 
-  // Down the arrow keys to Delete, the last item: in view once it has the focus. From the menu
-  // itself, as it takes the focus on opening. #1707's runs found the focus there on every system,
-  // so this line only makes sure; #1707's fix removes it, for a person's path (right-click, arrows).
-  await menu().focus();
+  // Down the arrow keys to Delete, the last item: in view once it has the focus. The menu takes the
+  // focus as it opens, so the keys go to it, as a person's would after a right-click.
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
   // What each press found, for a failure to say what it saw (#1707): where the focus is, whether
   // the window has it, the highlighted item, and whether the menu is still open.
@@ -298,18 +292,17 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
         `menu ${document.querySelector('[role="menu"]') === null ? "closed" : "open"}`,
       ].join(", ");
     });
-  // Each press waits for the focus to move: Radix moves it a moment after the key, and presses made
-  // before then all aim at the same next item, so on a busy machine many come to one move (#1707).
-  // A press that never moves it is left to the check after the loop, which says what each saw.
-  const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
   seen.push(`opened: ${await focusNow()}`);
   for (let step = 1; step <= 30; step++) {
     if (await remove.evaluate((item) => item === document.activeElement)) break;
-    const before = await focused();
+    const was = await page.evaluateHandle(() => document.activeElement);
     await page.keyboard.press("ArrowDown");
-    await expect
-      .poll(focused, { timeout: 2_000 })
-      .not.toBe(before)
+    // The menu moves the focus in a timer after the key (Radix's roving focus). A press before it
+    // has moved aims at the same next item as the one before, so presses quicker than a slow
+    // runner's timers came to one move (#1707). A person sees the highlight move before pressing
+    // again: so does the test.
+    await page
+      .waitForFunction((from) => document.activeElement !== from, was, { timeout: OPEN_WAIT })
       .catch(() => undefined);
     seen.push(`press ${step}: ${await focusNow()}`);
   }

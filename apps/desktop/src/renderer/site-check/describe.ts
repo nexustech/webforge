@@ -90,6 +90,8 @@ const megabytes = (bytes: number) =>
 export function describeDetail(finding: Finding): string | undefined {
   const { values } = finding;
   if (values === undefined) return undefined;
+  // A linked picture with no alt text (#1541): its link has no name either.
+  if (values.linked === 1) return t("siteCheck.detail.linkedPicture");
   if (values.ratio !== undefined && values.required !== undefined) {
     const measured = { ratio: values.ratio, required: values.required };
     if (values.drawn === "graphic") return t("siteCheck.detail.contrastGraphic", measured);

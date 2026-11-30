@@ -5,8 +5,9 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { themePreset } from "@webforge/themes";
-import { OPEN_WAIT } from "./budget.js";
+import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { chooseColour } from "./colour-picker.js";
+import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import type { RendererWindow } from "./sites.js";
@@ -277,3 +278,131 @@ test("a change to a built-in theme saves the person's own, which another site ca
     .poll(async () => (await themeOf(page)) as unknown, SAVED)
     .toMatchObject({ own: { name: "Light (yours)" } });
 });
+
+/** What a Components preview shows, as drawn on screen (#1712). */
+type Drawn = {
+  /** Its box's height. */
+  readonly height: number;
+  /** Its smallest text's size: its font size times the frame's scale; none without text. */
+  readonly text: number | null;
+  /** A rule's height (a Divider's); none without one. */
+  readonly rule: number | null;
+  /** What's fixed or sticky, or the Contact buttons, outside the box shown. */
+  readonly outside: readonly string[];
+  /** How the frame is drawn, for a failure to say. */
+  readonly transform: string;
+};
+
+/**
+ * The preview on `device` as drawn, once the kind chosen last is drawn in it (its frame no longer
+ * holds the document marked before choosing it); none until then.
+ */
+function drawnPreview(page: Page, device: string): Promise<Drawn | null> {
+  return page.evaluate((label) => {
+    const frame = document.querySelector(`section[aria-label="${label}"] iframe`);
+    if (!(frame instanceof HTMLIFrameElement)) return null;
+    const inside = frame.contentDocument;
+    const box = frame.parentElement?.getBoundingClientRect();
+    if (inside === null || box === undefined || inside.readyState !== "complete") return null;
+    if ((inside as unknown as { wfShown?: true }).wfShown === true) return null;
+    const view = frame.getBoundingClientRect();
+    const scale = view.width / frame.offsetWidth;
+    let text: number | null = null;
+    let rule: number | null = null;
+    const outside: string[] = [];
+    for (const element of inside.body.querySelectorAll("*")) {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      if (rect.width === 0 && rect.height === 0) continue;
+      if (style.visibility === "hidden") continue;
+      const words = [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
+      );
+      if (words)
+        text = Math.min(text ?? Number.POSITIVE_INFINITY, parseFloat(style.fontSize) * scale);
+      if (element.tagName === "HR") rule = rect.height * scale;
+      const placed =
+        ["fixed", "sticky"].includes(style.position) ||
+        (element.tagName === "NAV" && element.closest("[class*=contact]") !== null);
+      const shown = {
+        left: view.left + rect.left * scale,
+        top: view.top + rect.top * scale,
+        right: view.left + rect.right * scale,
+        bottom: view.top + rect.bottom * scale,
+      };
+      if (
+        placed &&
+        (shown.left < box.left - 1 ||
+          shown.top < box.top - 1 ||
+          shown.right > box.right + 1 ||
+          shown.bottom > box.bottom + 1)
+      ) {
+        outside.push(`${element.tagName.toLowerCase()}.${element.className}`);
+      }
+    }
+    return { height: box.height, text, rule, outside, transform: frame.style.transform };
+  }, `Preview on ${device}`);
+}
+
+/** Marks the document shown on `device`, so {@link drawnPreview} waits for the next one. */
+function markShown(page: Page, device: string): Promise<void> {
+  return page.evaluate((label) => {
+    const frame = document.querySelector(`section[aria-label="${label}"] iframe`);
+    const inside = frame instanceof HTMLIFrameElement ? frame.contentDocument : null;
+    if (inside !== null) (inside as unknown as { wfShown?: true }).wfShown = true;
+  }, `Preview on ${device}`);
+}
+
+for (const size of [
+  { width: 960, height: 600 },
+  { width: 1366, height: 768 },
+]) {
+  test(`every kind's preview in Components is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async () => {
+    // About forty kinds, on two devices, each drawn in turn.
+    test.setTimeout(timeForRun(3 * 60_000));
+    const page = await openTheme();
+    await sizeWindow(running(), page, size);
+    await chooseFromMenu(running(), page, "Site", "Theme Studio…");
+    const studio = page.getByRole("dialog", { name: "Theme Studio" });
+    await studio.getByRole("tab", { name: "Components", exact: true }).click();
+    const kinds = studio.getByRole("combobox", { name: "Sections and elements" });
+    // Each kind, with whether it's a section (drawn as a page, scaled) or an element.
+    const all = await kinds.evaluate((select) =>
+      [...(select as HTMLSelectElement).options].map((option) => ({
+        type: option.value,
+        section: option.closest("optgroup")?.label === "Sections",
+      })),
+    );
+    expect(all.map(({ type }) => type)).toEqual(
+      expect.arrayContaining(["Button", "Heading", "Icon", "Divider", "ContactButtons"]),
+    );
+    for (const device of ["Desktop", "Mobile"]) {
+      // One device at a time in a short window, with a switch between them.
+      const toggle = studio.getByRole("radio", { name: device, exact: true });
+      if ((await toggle.count()) > 0) await toggle.click();
+      for (const { type, section } of all) {
+        // The kind shown when Components opens is drawn already.
+        if ((await kinds.inputValue()) !== type) await markShown(page, device);
+        await kinds.selectOption({ value: type });
+        const where = `${type} on ${device} at ${size.width} × ${size.height}`;
+        await expect
+          .poll(
+            async () => {
+              const drawn = await drawnPreview(page, device);
+              if (drawn === null) return "not drawn yet";
+              if (drawn.height < 48) return `${drawn.height} px tall`;
+              // A section shows a page's layout, scaled; an element is drawn at its own size, its
+              // text at least 11 px once scaled down (rounding aside).
+              if (!section && drawn.text !== null && drawn.text < 10.99)
+                return `text ${drawn.text} px (${drawn.transform})`;
+              if (type === "Divider" && (drawn.rule ?? 0) <= 0) return "no rule";
+              if (drawn.outside.length > 0) return `outside: ${drawn.outside.join(", ")}`;
+              return "fits";
+            },
+            { message: where, timeout: OPEN_WAIT },
+          )
+          .toBe("fits");
+      }
+    }
+  });
+}

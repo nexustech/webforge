@@ -1,6 +1,7 @@
 import {
   type ColorRole,
   findUnderlinedText,
+  hasLink,
   type NodeDoc,
   type Responsive,
   resolveResponsive,
@@ -210,8 +211,13 @@ export const underlinedTextRule: CheckRule = {
     }
     eachFieldValue(input, ["toggle"], (placed) => {
       if (placed.field !== "lookUnderline" || !onForAnyDevice(placed.value)) return;
-      const fields = Object.values(catalogue[placed.node.type]?.fields ?? {});
-      if (fields.some((field) => field.kind === "link")) return;
+      // A link is underlined as one: an element that is a button (left out of the export without
+      // its link), or whose link is set. An Image with no link and its caption underlined is still
+      // found (#1541).
+      const fields = Object.entries(catalogue[placed.node.type]?.fields ?? {});
+      const isLink = ([name, field]: (typeof fields)[number]) =>
+        field.kind === "link" && (field.button !== undefined || hasLink(placed.node.props[name]));
+      if (fields.some(isLink)) return;
       const key = `${placed.on}/${placed.node.props.id}`;
       if (!found.has(key)) found.set(key, { key, place: elementPlace(placed) });
     });
