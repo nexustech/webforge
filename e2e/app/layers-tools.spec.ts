@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { OPEN_WAIT } from "./budget.js";
+import { stillBox } from "./canvas-click.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp } from "./launch.js";
 import { chooseFromSubmenu } from "./menus.js";
@@ -84,32 +85,6 @@ async function rightClickOnCanvas(
     .split(",")
     .map(Number);
   return { x, y };
-}
-
-/**
- * `target`'s box once it has stopped moving: the canvas fits its page to the window again after a
- * resize, or after a panel hides, and a box measured before that is somewhere else by the click
- * (#1771, macOS CI; anti-pattern 19, measuring before the layout has settled). Two equal reads in a
- * row, 150 ms apart.
- */
-async function settledBox(
-  target: Locator,
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  let last = "";
-  await expect
-    .poll(
-      async () => {
-        const now = JSON.stringify(await target.boundingBox());
-        const still = now === last && now !== "null";
-        last = now;
-        return still;
-      },
-      { intervals: [150], timeout: 10_000 },
-    )
-    .toBe(true);
-  const box = await target.boundingBox();
-  if (box === null) throw new Error("Not shown");
-  return box;
 }
 
 /** Layers is always shown, under Add and Undo History (ADR 0011). */
@@ -393,8 +368,8 @@ test("opens under the title bar with all the room below it, where it fits neithe
   // the pointer and the room below it. Puck's drag handle over it takes the click.
   await sizeWindow(app, page, { width: 960, height: 600 });
   const footer = canvas().locator('[data-puck-component="footer"]').first();
-  // Where it is once the canvas has fitted the page to the new room.
-  const box = await settledBox(footer);
+  // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
+  const box = await stillBox(footer);
   const at = await rightClickOnCanvas(footer, { x: 40, y: box.height / 2 });
   const pointer = at.y;
   await expect(menu()).toBeVisible();
@@ -468,8 +443,8 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
     .getByRole("button", { name: "Hide Right Panels" })
     .click();
   const footer = canvas().locator('[data-puck-component="footer"]').first();
-  // Where it is once the canvas has fitted the page to the new room.
-  const box = await settledBox(footer);
+  // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
+  const box = await stillBox(footer);
   const { x, y } = await rightClickOnCanvas(footer, { x: box.width - 20, y: box.height / 2 });
   await expect(menu()).toBeVisible();
   const shown = await menu().boundingBox();
@@ -494,7 +469,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   const section = canvas()
     .locator("[data-puck-component]", { has: canvas().getByText(STARTER_HEADING) })
     .first();
-  const box = await settledBox(section);
+  const box = await stillBox(section);
   expect(box.y + box.height, "the Section's foot is in the window: zoom further").toBeGreaterThan(
     600,
   );
