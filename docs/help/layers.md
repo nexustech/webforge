@@ -29,7 +29,7 @@ It's the easiest way to reach something small or hidden, or to see how a page is
 
 - **Select:** click a row. Ctrl+click (Cmd+click on a Mac) adds a row to the selection; Shift+click selects a run of rows.
 - **Reorder:** drag a row up or down. Places it can't go are dimmed, with a line saying why. Hold Ctrl (Cmd on a Mac) while dragging to drop a copy, or Ctrl+Shift to place a linked copy of a shared section.
-- **Show or hide:** point at the eye on a row to see how it shows now, then click it and choose. While Content mode locks the layout, the eye is greyed out and says so when you point at it:
+- **Show or hide:** each row has an eye, faint until you point at the row; point at it to see how the item shows now, then click it and choose. While Content mode locks the layout, the eye is greyed out and says so when you point at it:
   - **Show:** on the page and on your website.
   - **Hide While Editing:** out of your way in the editor, still on your website. Use it for something that covers what you're working on, such as a full-width banner.
   - **Don't Publish:** stays in your site's file, dimmed on the page, but isn't on your website. Not publishing the Header or Footer leaves it off this page only, which is why the Header and Footer can't use **Hide While Editing**: the menu says so under it.

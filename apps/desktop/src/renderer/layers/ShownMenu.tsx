@@ -5,6 +5,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  QUIET_CONTROL_CLASSES,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -67,7 +68,9 @@ export function ShownMenu({
     "aria-haspopup": "menu" as const,
     className: cn(
       "flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-hover [&_svg]:size-3.5",
-      shown === "shown" && "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+      // A shown layer's eye quiet at rest, full strength on its row's hover or focus (#1697): there
+      // to be found without pointing at the row. A hidden or unpublished one's says so outright.
+      shown === "shown" && QUIET_CONTROL_CLASSES,
     ),
     // The row selects on a click: the eye only opens its menu.
     onDoubleClick: (event: MouseEvent) => event.stopPropagation(),
