@@ -71,17 +71,23 @@ test.describe("Edit panel", () => {
 
       const left = page.getByRole("region", { name: "Left panels" });
       const labels = () => panel().locator("[data-field] label");
-      /** Every label of the selected element's Content and Style tabs, whole. */
+      /**
+       * Every label of the selected element's Content and Style tabs, whole. A tab can have none
+       * (a Text's words are edited on the canvas), but the element has some between them.
+       */
       const expectWhole = async (element: string) => {
+        let seen = 0;
         for (const tab of ["Content", "Style"]) {
           await panel().getByRole("tab", { name: tab, exact: true }).click();
-          await expect(labels().first(), `${element}'s ${tab} tab has labels`).toBeVisible();
+          await expect(panel().getByRole("tabpanel", { name: tab, exact: true })).toBeVisible();
+          seen += await labels().count();
           await expect
             .poll(() => cutText(panel(), "[data-field] label"), {
               message: `${element}'s ${tab} tab at ${size.name}`,
             })
             .toEqual([]);
         }
+        expect(seen, `${element}'s tabs have labels to check`).toBeGreaterThan(0);
       };
       const select = async (element: string) => {
         await left
