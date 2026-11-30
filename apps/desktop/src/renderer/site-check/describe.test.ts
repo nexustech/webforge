@@ -139,6 +139,13 @@ describe("describePlace", () => {
 });
 
 describe("describeDetail", () => {
+  it("says a linked picture without alt text is a link with no name (#1541)", () => {
+    const place = { kind: "element", on: "home", nodeId: "logo" } as const;
+    expect(describeDetail(at(place, { image: "logo.png", mediaId: "logo", linked: 1 }))).toBe(
+      "This picture is a link, and without alt text its link has no name",
+    );
+  });
+
   it("gives a ratio, a size in pixels or in MB, or nothing", () => {
     const place = { kind: "theme" } as const;
     expect(describeDetail(at(place, { ratio: 2.1, required: 4.5 }))).toBe("2.1:1, needs 4.5:1");

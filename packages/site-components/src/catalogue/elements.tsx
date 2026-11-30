@@ -29,6 +29,7 @@ import {
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
 import { Picture, pictureRatio } from "../picture.js";
+import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { FieldDef, ResolvedImage } from "../schema.js";
 import { SocialLogo, socialName } from "../social-icons.js";
@@ -224,11 +225,15 @@ const image = defineComponent({
     alignment: ALIGNMENT_FIELD,
     rounded: { kind: "toggle", label: t("field.rounded"), group: "style" },
     caption: { kind: "text", label: t("field.caption") },
+    // Where a click goes (CP-9, #1541). A link wins over Open larger, whose value is kept for when
+    // the link is removed.
+    link: PICTURE_LINK_FIELD,
     enlarge: {
       kind: "toggle",
       label: t("field.imageEnlarge"),
       help: t("field.imageEnlarge.help"),
       group: "content",
+      shownWhen: (values) => !hasLink(values.link),
     },
     ...PICTURE_HOVER_FIELDS,
     margin: MARGIN_FIELD,
@@ -246,9 +251,10 @@ const image = defineComponent({
     enlarge: false,
     hover: "none",
   },
-  // Opened larger in the page's single-picture lightbox (3.20, #646).
+  // Opened larger in the page's single-picture lightbox (3.20, #646); a linked one doesn't (#1541),
+  // so a page of linked pictures loads no dialog.
   behaviours: (values) =>
-    values.enlarge ? [...entranceBehaviours(values), "lightbox"] : entranceBehaviours(values),
+    opensLarger(values) ? [...entranceBehaviours(values), "lightbox"] : entranceBehaviours(values),
   render: ({ values, context }) => {
     const placed = boundImage(values, "image", context);
     const resolved = placed === undefined ? null : context.image(placed.mediaId);
@@ -292,17 +298,23 @@ const image = defineComponent({
         rounded={values.rounded}
       />
     );
+    // A link (CP-9, #1541): the picture is the link, named by its alt text alone, so one without
+    // alt text is a link with no name, which Site Check finds. The caption stays outside it.
+    const linked = pictureLinkAttributes(values.link, context, values.rounded);
     // Opened larger (3.20): a link to its largest JPEG or PNG, which any browser shows. With the
     // script, the page's one single-picture lightbox shows it whole whatever its shape, with the
     // figure's caption: the export adds it once to a page with such an Image (#646).
+    const enlarge = opensLarger(values);
     const name = alt.trim() !== "" ? alt : caption;
     return (
       <figure
         className={`${frame}${hoverClasses(values)}`}
         {...entrance}
-        {...(values.enlarge ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
+        {...(enlarge ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
       >
-        {values.enlarge ? (
+        {linked !== undefined ? (
+          <a {...linked}>{picture}</a>
+        ) : enlarge ? (
           <a
             href={resolved.src}
             className="block"

@@ -345,6 +345,46 @@ describe("siteToSnapshot with a Blog (6.10a)", () => {
   });
 });
 
+describe("a picture's link in a Blog's design (#1541)", () => {
+  const linkTo = { kind: "page", pageId: "about" };
+  const picture = (id: string): NodeDoc => ({
+    type: "Image",
+    props: { id, image: { mediaId: "hero000000000000" }, link: linkTo, enlarge: true },
+  });
+
+  it("is left out of every post's page, in the design and in its slots, and kept in the post's own body", () => {
+    const site = siteWith(post("p1", "spring"));
+    const own = picture("own");
+    site.collections[BLOG] = blog({
+      design: {
+        before: [
+          picture("design-top"),
+          { type: "Columns", props: { id: "cols", content: [picture("in-cols")] } },
+        ],
+        after: [more],
+      },
+    });
+    const entry = site.pages["p1" as PageId];
+    if (entry?.kind !== "page") throw new Error("no post");
+    entry.doc.content.push(own);
+
+    const page = siteToSnapshot(site, new Map()).pages.find((each) => each.id === "p1");
+    const content = page?.doc.content ?? [];
+    const byId = (id: string, nodes: readonly NodeDoc[] = content): NodeDoc | undefined =>
+      nodes
+        .flatMap((node) => [node, ...((node.props.content as NodeDoc[] | undefined) ?? [])])
+        .find((node) => node.props.id === id);
+
+    expect(byId("design-top")?.props).not.toHaveProperty("link");
+    expect(byId("in-cols")?.props).not.toHaveProperty("link");
+    // The rest of it stays: its picture, and Open larger, which the missing link lets through.
+    expect(byId("design-top")?.props).toMatchObject({ enlarge: true });
+    expect(byId("own")?.props.link).toEqual(linkTo);
+    // The site itself keeps it: only what the page draws leaves it out.
+    expect(site.collections[BLOG]?.design.before[0]?.props).toHaveProperty("link");
+  });
+});
+
 describe("syncMenuWithPages with a Blog (6.10a)", () => {
   it("leaves posts out of a menu that follows the pages, and out of an edited one's additions", () => {
     const site = siteWith(post("p1", "spring"));

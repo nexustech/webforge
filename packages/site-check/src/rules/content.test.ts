@@ -26,6 +26,18 @@ import {
 const media = (...items: MediaMeta[]) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 describe("broken links", () => {
+  it("lists a picture's link to a page that's gone, as a Button's (#1541)", () => {
+    const site = siteWith([
+      element("Image", "pic", {
+        image: { mediaId: "x" },
+        link: { kind: "page", pageId: "page-gone" },
+      }),
+    ]);
+    expect(findIn(brokenLinksRule, site)).toEqual([
+      expect.objectContaining({ place: { kind: "element", on: site.homePageId, nodeId: "pic" } }),
+    ]);
+  });
+
   it("lists links to pages that are gone, by element or menu item, but not in hidden elements", () => {
     const gone = { kind: "page", pageId: "page-gone" };
     const site = siteWith([
@@ -207,6 +219,23 @@ describe("missing images and alt text", () => {
       }),
       expect.objectContaining({ key: `${site.homePageId}/blanked/image` }),
     ]);
+  });
+
+  it("says a linked picture without alt text is a link with no name (#1541)", () => {
+    const site = siteWith(
+      [
+        element("Image", "linked", {
+          image: { mediaId: "bare" },
+          link: { kind: "page", pageId: "about" },
+        }),
+        element("Image", "plain", { image: { mediaId: "bare" }, link: "" }),
+      ],
+      { media: media(image("bare", { alt: "" })) },
+    );
+
+    const [linked, plain] = findIn(altTextRule, site);
+    expect(linked?.values).toEqual({ image: "bare.jpg", mediaId: "bare", linked: 1 });
+    expect(plain?.values).toEqual({ image: "bare.jpg", mediaId: "bare" });
   });
 
   it("asks no alt text of a picture its layout doesn't show: a Text only Hero's (#670)", () => {

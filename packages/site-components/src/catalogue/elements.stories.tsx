@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n/components";
 import type { NodeDoc } from "@webforge/model";
+import { userEvent } from "storybook/test";
 import { SiteNodes } from "../stories/site-nodes.js";
 
 const meta = {
@@ -262,6 +263,50 @@ export const ImageOpensLarger: Story = {
         },
       },
     ]),
+  },
+};
+
+/**
+ * Images with a link (CP-9, #1541): one that goes to a web address, and one cut to Wide with
+ * rounded corners and the Grow effect, its focus ring shown as the keyboard leaves it, outside the
+ * picture and round at its corners.
+ */
+export const ImageLinked: Story = {
+  args: {
+    nodes: inSection([
+      {
+        type: "Image",
+        props: {
+          id: "linked",
+          image: { mediaId: "photo", alt: "Our shop window" },
+          width: "small",
+          link: { kind: "url", href: "https://example.com" },
+          caption: "Visit the shop",
+        },
+      },
+      {
+        type: "Image",
+        props: {
+          id: "linked-grow",
+          image: { mediaId: "portrait", alt: "A birthday cake" },
+          width: "medium",
+          shape: "wide",
+          rounded: true,
+          hover: "grow",
+          link: { kind: "url", href: "https://example.com/cakes" },
+          enlarge: true,
+        },
+      },
+    ]),
+  },
+  play: async ({ canvasElement }) => {
+    // The second picture's link, focused from the keyboard: its ring shows.
+    await userEvent.tab();
+    await userEvent.tab();
+    const focused = canvasElement.ownerDocument.activeElement;
+    if (focused?.getAttribute("href") !== "https://example.com/cakes") {
+      throw new Error("The linked picture didn't take the focus");
+    }
   },
 };
 
