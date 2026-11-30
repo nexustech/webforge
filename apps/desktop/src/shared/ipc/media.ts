@@ -5,8 +5,12 @@ import { sessionIdSchema } from "./project.js";
 /** The most thumbnails one `media:prepare-thumbnails` asks for: as many as main keeps (#1682). */
 export const MAX_PREPARED_THUMBNAILS = 300;
 
-/** The largest file Media takes (F-ED-5). */
-export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+/**
+ * The largest file Media takes (F-ED-5): 50 MB of 1,000,000 bytes, as the editor writes sizes
+ * (`formatFileSize`, #1732), so a file Media shows as "50 MB" is taken and one it shows as
+ * "50.1 MB" is refused, as its message says.
+ */
+export const MAX_MEDIA_BYTES = 50_000_000;
 
 /** How many files one import takes, so one drop can't hold the main process for long. */
 export const MAX_MEDIA_FILES = 50;

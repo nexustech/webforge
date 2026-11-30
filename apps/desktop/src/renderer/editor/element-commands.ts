@@ -5,6 +5,7 @@ import type { CommandRegistry } from "../shell/commands.js";
 import { similarTo, toggleSelectedHidden } from "./bulk-layers.js";
 import type { EditorSession } from "./editor-session.js";
 import {
+  hideRefusal,
   type Layer,
   type LayersSession,
   renameRefusal,
@@ -128,9 +129,11 @@ export function registerElementCommands(
     }
   });
   const update = () => {
+    const hidable = canHide(session.ui.getState().nodeId);
     registry.update("edit.toggleHidden", {
-      enabled: canHide(session.ui.getState().nodeId),
+      enabled: hidable,
       label: toggleLabel(),
+      disabledReason: hidable ? undefined : hideRefusal(session, locked),
     });
     // The layer is found once; why there's none only when there isn't (#1677).
     const layer = selectedLayer();

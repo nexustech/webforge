@@ -255,13 +255,10 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
 });
 
 test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {
-  // Quarantined on macOS: there the arrow keys sometimes stop moving the focus down the menu, with
-  // the menu and the window keeping the focus and the pointer still (#1707, cause unknown). Linux
-  // and Windows still run it; #1707's fix lifts this.
-  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1707");
-  // The shared Header's menu, with three reasons under its items, in the smallest window and
-  // opened near the top of the page: taller than the room below, so it scrolls (LF-14).
-  await sizeWindow(app, page, { width: 960, height: 600 });
+  // The shared Header's menu, with three reasons under its items, in a window shorter than it,
+  // even under the title bar where it opens (#1713), so it scrolls (LF-14). At 960 × 600 it fits
+  // there now.
+  await sizeWindow(app, page, { width: 960, height: 440 });
   await canvas()
     .locator('[data-puck-component="header"]')
     .first()
@@ -275,10 +272,8 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
     }));
   expect(await scrolls()).toEqual({ scrolls: true, scrollbar: true });
 
-  // Down the arrow keys to Delete, the last item: in view once it has the focus. From the menu
-  // itself, as it takes the focus on opening. #1707's runs found the focus there on every system,
-  // so this line only makes sure; #1707's fix removes it, for a person's path (right-click, arrows).
-  await menu().focus();
+  // Down the arrow keys to Delete, the last item: in view once it has the focus. The menu takes the
+  // focus as it opens, so the keys go to it, as a person's would after a right-click.
   const remove = menu().getByRole("menuitem", { name: /^Delete/ });
   // What each press found, for a failure to say what it saw (#1707): where the focus is, whether
   // the window has it, the highlighted item, and whether the menu is still open.
@@ -300,7 +295,15 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   seen.push(`opened: ${await focusNow()}`);
   for (let step = 1; step <= 30; step++) {
     if (await remove.evaluate((item) => item === document.activeElement)) break;
+    const was = await page.evaluateHandle(() => document.activeElement);
     await page.keyboard.press("ArrowDown");
+    // The menu moves the focus in a timer after the key (Radix's roving focus). A press before it
+    // has moved aims at the same next item as the one before, so presses quicker than a slow
+    // runner's timers came to one move (#1707). A person sees the highlight move before pressing
+    // again: so does the test.
+    await page
+      .waitForFunction((from) => document.activeElement !== from, was, { timeout: OPEN_WAIT })
+      .catch(() => undefined);
     seen.push(`press ${step}: ${await focusNow()}`);
   }
   await expect(remove, ["Delete never took the focus:", ...seen].join("\n")).toBeFocused();
@@ -309,4 +312,47 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   if (box === null || room === null) throw new Error("not shown");
   expect(box.y).toBeGreaterThanOrEqual(room.y - 1);
   expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
+});
+
+test("opens under the title bar with all the room below it, where it fits neither side of the pointer (#1713)", async () => {
+  // The Footer, in the middle of a 600 px window: its menu's items are taller than the room above
+  // the pointer and the room below it. Puck's drag handle over it takes the click.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  const footer = canvas().locator('[data-puck-component="footer"]').first();
+  const box = await footer.boundingBox();
+  if (box === null) throw new Error("The Footer isn't shown");
+  const pointer = box.y + box.height / 2;
+  await footer.click({ button: "right", position: { x: 40, y: box.height / 2 } });
+  await expect(menu()).toBeVisible();
+  const { top, height, needed } = await menu().evaluate((root) => ({
+    top: root.getBoundingClientRect().top,
+    height: root.getBoundingClientRect().height,
+    needed: root.scrollHeight,
+  }));
+  // The case this is about: room for it neither below the pointer nor above it, under the bar.
+  expect(needed, "the menu fits beside the pointer: move the click").toBeGreaterThan(600 - pointer);
+  expect(needed, "the menu fits above the pointer: move the click").toBeGreaterThan(pointer - 40);
+  // Just under the 40 px title bar (TITLE_BAR_HEIGHT), not at the pointer.
+  expect(top).toBeGreaterThanOrEqual(39);
+  expect(top).toBeLessThanOrEqual(60);
+  // As tall as its items, or all the room below the bar (less the window edge's padding).
+  expect(height).toBeGreaterThanOrEqual(Math.min(needed, 600 - top - 16));
+});
+
+test("shows every item from Layers' last row, where the room above it is a few pixels short (#1713)", async () => {
+  // The Footer's row, at the foot of Layers in a 600 px window: the room above the row, less the
+  // menu's 4 px gap and its border, is just short of its items, which once made it scroll by 2 px.
+  // Counted with both, it fits neither side and opens under the title bar instead.
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  await tree()
+    .getByRole("treeitem", { name: /Footer/ })
+    .last()
+    .click({ button: "right" });
+  await expect(menu()).toBeVisible();
+  const { top, scrolls } = await menu().evaluate((root) => ({
+    top: root.getBoundingClientRect().top,
+    scrolls: root.scrollHeight > root.clientHeight,
+  }));
+  expect(top).toBeGreaterThanOrEqual(39);
+  expect(scrolls, "the menu scrolls, with room for all of it under the title bar").toBe(false);
 });

@@ -93,14 +93,25 @@ export type CopiedGroup = {
 function GroupButton({
   label,
   onClick,
+  why,
   children,
 }: {
   readonly label: string;
   readonly onClick: (() => void) | undefined;
+  /** Why it's off, while it is: its tooltip says so under its name, as does a screen reader (#1714). */
+  readonly why?: string | undefined;
   readonly children: ReactNode;
 }) {
+  const tip =
+    onClick === undefined && why !== undefined ? (
+      <span className="flex flex-col">
+        <span>{label}</span> <span>{why}</span>
+      </span>
+    ) : (
+      label
+    );
   return (
-    <WithTooltip tooltip={label} disableable>
+    <WithTooltip tooltip={tip} disableable>
       <button
         type="button"
         aria-label={label}
@@ -204,6 +215,24 @@ export function FieldList({
                 (field) =>
                   field.disabled !== true && copied.values.get(field.name)?.kind === field.kind,
               );
+        // Why Paste or Reset is off, while it is (#1714): a group whose fields can't change now
+        // (Content mode's locked layout, inside a linked copy) says so, not that nothing fits or
+        // changed.
+        const fitsLocked =
+          copied !== null &&
+          inGroup.some(
+            (field) =>
+              field.disabled === true && copied.values.get(field.name)?.kind === field.kind,
+          );
+        const pasteWhy =
+          copied === null
+            ? "editPanel.group.paste.nothing"
+            : fitsLocked
+              ? "editPanel.group.locked"
+              : "editPanel.group.paste.notHere";
+        const resetWhy = inGroup.some((field) => field.changed === true && field.disabled === true)
+          ? "editPanel.group.locked"
+          : "editPanel.group.reset.nothing";
         const paste =
           onPaste === undefined || copied === null || pasted.length === 0
             ? undefined
@@ -301,7 +330,11 @@ export function FieldList({
                 <CopyIcon />
               </GroupButton>
               {onPaste === undefined ? null : (
-                <GroupButton label={t("editPanel.group.paste", { group: name })} onClick={paste}>
+                <GroupButton
+                  label={t("editPanel.group.paste", { group: name })}
+                  onClick={paste}
+                  why={t(pasteWhy)}
+                >
                   <ClipboardPasteIcon />
                 </GroupButton>
               )}
@@ -309,6 +342,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.reset", { group: name })}
                   onClick={resetGroup}
+                  why={t(resetWhy)}
                 >
                   <RotateCcwIcon />
                 </GroupButton>
