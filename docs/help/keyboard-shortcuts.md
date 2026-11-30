@@ -4,7 +4,7 @@ id: keyboard-shortcuts
 title: Keyboard shortcuts
 summary: Every keyboard shortcut in {appName}, by what it does.
 related: [the-editor, editing-on-the-page, layers, edit-panel]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Keyboard shortcuts
@@ -30,23 +30,24 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 
 ## Editing
 
-| Keys                      | What they do                                                             |
-| ------------------------- | ------------------------------------------------------------------------ |
-| Ctrl+Z                    | Undo                                                                     |
-| Ctrl+Shift+Z or Ctrl+Y    | Redo                                                                     |
-| Ctrl+X · Ctrl+C · Ctrl+V  | Cut · Copy · Paste                                                       |
-| Ctrl+Shift+V              | Paste as Linked Copy (of a shared section)                               |
-| Ctrl+Alt+C · Ctrl+Alt+V   | Copy Style · Paste Style                                                 |
-| Ctrl+D                    | Duplicate                                                                |
-| Delete, or Ctrl+Backspace | Delete (on a Mac, Cmd+Delete: the delete key on its own clears the text) |
-| Ctrl+Alt+↑ · Ctrl+Alt+↓   | Move Up · Move Down (on Windows, Alt+↑ and Alt+↓ too)                    |
-| Ctrl+/                    | Leave Off the Website, or Put Back on the Website                        |
-| F2                        | Rename…                                                                  |
-| Ctrl+F                    | Find and Replace…                                                        |
-| Enter                     | Edit Text                                                                |
-| A letter, digit or sign   | Edit the text, starting with what you typed                              |
-| Backspace                 | Clear the text and edit it (deletes an item with no text of its own)     |
-| Esc                       | **Cancel a Drag**                                                        |
+| Keys                      | What they do                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Ctrl+Z                    | Undo                                                                                                 |
+| Ctrl+Shift+Z or Ctrl+Y    | Redo                                                                                                 |
+| Alt+T                     | Go to the notices at the bottom, then Tab to their buttons, such as **Undo**: with a dialog open too |
+| Ctrl+X · Ctrl+C · Ctrl+V  | Cut · Copy · Paste                                                                                   |
+| Ctrl+Shift+V              | Paste as Linked Copy (of a shared section)                                                           |
+| Ctrl+Alt+C · Ctrl+Alt+V   | Copy Style · Paste Style                                                                             |
+| Ctrl+D                    | Duplicate                                                                                            |
+| Delete, or Ctrl+Backspace | Delete (on a Mac, Cmd+Delete: the delete key on its own clears the text)                             |
+| Ctrl+Alt+↑ · Ctrl+Alt+↓   | Move Up · Move Down (on Windows, Alt+↑ and Alt+↓ too)                                                |
+| Ctrl+/                    | Leave Off the Website, or Put Back on the Website                                                    |
+| F2                        | Rename…                                                                                              |
+| Ctrl+F                    | Find and Replace…                                                                                    |
+| Enter                     | Edit Text                                                                                            |
+| A letter, digit or sign   | Edit the text, starting with what you typed                                                          |
+| Backspace                 | Clear the text and edit it (deletes an item with no text of its own)                                 |
+| Esc                       | **Cancel a Drag**                                                                                    |
 
 ## Selecting
 
