@@ -215,6 +215,24 @@ export function FieldList({
                 (field) =>
                   field.disabled !== true && copied.values.get(field.name)?.kind === field.kind,
               );
+        // Why Paste or Reset is off, while it is (#1714): a group whose fields can't change now
+        // (Content mode's locked layout, inside a linked copy) says so, not that nothing fits or
+        // changed.
+        const fitsLocked =
+          copied !== null &&
+          inGroup.some(
+            (field) =>
+              field.disabled === true && copied.values.get(field.name)?.kind === field.kind,
+          );
+        const pasteWhy =
+          copied === null
+            ? "editPanel.group.paste.nothing"
+            : fitsLocked
+              ? "editPanel.group.locked"
+              : "editPanel.group.paste.notHere";
+        const resetWhy = inGroup.some((field) => field.changed === true && field.disabled === true)
+          ? "editPanel.group.locked"
+          : "editPanel.group.reset.nothing";
         const paste =
           onPaste === undefined || copied === null || pasted.length === 0
             ? undefined
@@ -315,11 +333,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.paste", { group: name })}
                   onClick={paste}
-                  why={t(
-                    copied === null
-                      ? "editPanel.group.paste.nothing"
-                      : "editPanel.group.paste.notHere",
-                  )}
+                  why={t(pasteWhy)}
                 >
                   <ClipboardPasteIcon />
                 </GroupButton>
@@ -328,7 +342,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.reset", { group: name })}
                   onClick={resetGroup}
-                  why={t("editPanel.group.reset.nothing")}
+                  why={t(resetWhy)}
                 >
                   <RotateCcwIcon />
                 </GroupButton>

@@ -178,6 +178,8 @@ export const canvas = {
   "editPanel.group.paste.nothing": "Copy a group first.",
   "editPanel.group.paste.notHere": "What's copied doesn't fit this group.",
   "editPanel.group.reset.nothing": "Nothing in this group is changed.",
+  // Its settings are locked now: Content mode, or inside a linked copy (#1714).
+  "editPanel.group.locked": "Its settings can't change now.",
   /** A group heading's description when a setting in it is set here, beside its dot (#1517). */
   "editPanel.group.changed": "Changed",
   // The Edit panel's groups (UX-13): Ctrl/Cmd + Enter on a group's title opens or closes them all.

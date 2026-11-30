@@ -169,6 +169,46 @@ describe("EditPanel", () => {
     expect(described(button("Paste"))).not.toContain("Copy a group first.");
   });
 
+  it("says a locked group's settings can't change, not that nothing changed or fits (#1714)", () => {
+    const field = (disabled: boolean) =>
+      ({
+        name: "corners",
+        kind: "select",
+        label: "Corners",
+        group: "content",
+        value: "a",
+        options: [{ label: "A", value: "a" }],
+        changed: true,
+        disabled,
+      }) as EditPanelField;
+    const props = {
+      heading: "Heading",
+      single: true,
+      onChange: vi.fn(),
+      onCommit: vi.fn(),
+      onPaste: vi.fn(),
+      onResetToDefault: vi.fn(),
+    };
+    const { rerender } = render(<EditPanel {...props} fields={[field(false)]} />);
+    const heading = () => document.querySelector<HTMLElement>("[data-field-group-heading]");
+    const button = (start: string) =>
+      [...(heading()?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [])].find(
+        (each) => each.getAttribute("aria-label")?.startsWith(start),
+      );
+    const described = (element: HTMLElement | undefined) =>
+      document.getElementById(element?.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+    // Copied while it could change; then its one setting is locked, as in Content mode.
+    fireEvent.click(button("Copy") as HTMLButtonElement);
+    rerender(<EditPanel {...props} fields={[field(true)]} />);
+
+    // Reset: changed, but locked.
+    expect(button("Reset")?.disabled).toBe(true);
+    expect(described(button("Reset"))).toContain("Its settings can't change now.");
+    // Paste: what's copied fits, but only a locked setting.
+    expect(button("Paste")?.disabled).toBe(true);
+    expect(described(button("Paste"))).toContain("Its settings can't change now.");
+  });
+
   it("shows the element's content fields first, its style fields on the Style tab", async () => {
     const { user } = setup();
 
