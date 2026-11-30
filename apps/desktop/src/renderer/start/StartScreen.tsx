@@ -15,7 +15,7 @@ import {
   SparklesIcon,
   WandSparklesIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shownTheme } from "../../shared/editor-theme.js";
 import type { AiApi } from "../../shared/ipc/ai.js";
 import type { AppApi } from "../../shared/ipc/app.js";
@@ -51,6 +51,9 @@ import { openSiteWith } from "./open-site.js";
 import { RecentSites } from "./RecentSites.js";
 import { SiteCommands } from "./SiteCommands.js";
 import { StartHelp } from "./StartHelp.js";
+
+/** What {@link StartScreen} is opening when it's Open…, not a recent site. */
+const OPEN = "open";
 
 /** Props of {@link StartScreen}. */
 export type StartScreenProps = {
@@ -188,11 +191,37 @@ export function StartScreen({
     api.listRecent().then(setRecent, () => undefined);
   };
 
-  const run = async (request: () => ReturnType<ProjectApi["open"]>) => {
-    const text = await openSiteWith(request, restart);
-    setMessage(text === undefined ? undefined : { text, open: true });
-    // A site that turned out to be missing has left the list.
-    setRecent(await api.listRecent().catch(() => recent ?? []));
+  /**
+   * What's being opened (#1745): a recent site's id, or `OPEN` for Open…. While one opens, the
+   * screen waits: nothing else opens, Esc and a click elsewhere change nothing, and the recent
+   * site's card says it's opening after a second. Once it has opened the window starts over with
+   * it; if it couldn't, the screen is as it was, with the reason. Closing the window meanwhile
+   * closes Webforge as at any other time: the open, in the main process, goes no further.
+   */
+  const [opening, setOpening] = useState<string | undefined>(undefined);
+  const busy = useRef(false);
+
+  const run = async (request: () => ReturnType<ProjectApi["open"]>, what = OPEN) => {
+    // A second press while one opens does nothing, before React has drawn the first's state.
+    if (busy.current) return;
+    busy.current = true;
+    setOpening(what);
+    let opened = false;
+    try {
+      const text = await openSiteWith(request, () => {
+        opened = true;
+        (restart ?? (() => window.location.reload()))();
+      });
+      setMessage(text === undefined ? undefined : { text, open: true });
+      // A site that turned out to be missing has left the list.
+      setRecent(await api.listRecent().catch(() => recent ?? []));
+    } finally {
+      // Opened, the window starts over: it stays waiting until then.
+      if (!opened) {
+        busy.current = false;
+        setOpening(undefined);
+      }
+    }
   };
 
   /** Changes the Recent list with `change`, saying so if it can't, as Open's failures are. */
@@ -218,7 +247,11 @@ export function StartScreen({
             menuBar={isMac() ? window.webforge.app : undefined}
           />
           {/* Not an editing surface: a reading size, larger than the editor's panels (SC-1). */}
-          <main className="flex min-h-0 flex-1 text-base">
+          <main
+            className="flex min-h-0 flex-1 text-base"
+            // While a site opens, nothing else can be pressed (#1745).
+            inert={opening !== undefined}
+          >
             <StartActions
               info={info}
               // The welcome's cards are the actions until there are recent sites: never both (#1167).
@@ -248,7 +281,8 @@ export function StartScreen({
                     <RecentSites
                       sites={recent}
                       locale={locale}
-                      onOpen={(site) => void run(() => api.openRecent(site.id))}
+                      onOpen={(site) => void run(() => api.openRecent(site.id), site.id)}
+                      opening={opening}
                       onPin={(site, pinned) =>
                         void changeList(() => api.pinRecent(site.id, pinned))
                       }

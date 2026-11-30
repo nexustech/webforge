@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
@@ -119,6 +120,27 @@ export const Searching: Story = {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     setValue?.call(search, "café");
     search.dispatchEvent(new Event("input", { bubbles: true }));
+  },
+};
+
+/**
+ * A recent site opening that takes over a second (#1745): its card says so, and the rest of the
+ * screen waits until the window starts over with it.
+ */
+export const Opening: Story = {
+  args: {
+    project: { ...project(many), openRecent: () => new Promise(() => undefined) },
+  },
+  play: async ({ canvasElement }) => {
+    const card = await waitFor(() =>
+      [...canvasElement.querySelectorAll<HTMLButtonElement>("main li > button")].find((each) =>
+        each.textContent?.includes("Rosa's Bakery"),
+      ),
+    );
+    card.click();
+    // The card says it's opening once the one delay has passed.
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
+    await waitFor(() => canvasElement.querySelector('li[aria-busy="true"] [role="status"]'));
   },
 };
 

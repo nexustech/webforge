@@ -1,4 +1,4 @@
-import { Button, cn, fieldControlClass } from "@webforge/editor-ui";
+import { Button, cn, fieldControlClass, Loading, useShownAfterDelay } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -13,6 +13,8 @@ export type RecentSitesProps = {
   readonly onOpen: (site: RecentSite) => void;
   readonly onPin: (site: RecentSite, pinned: boolean) => void;
   readonly onRemove: (site: RecentSite) => void;
+  /** The site being opened (#1745): its card says so after a second, and the list waits. */
+  readonly opening?: string | undefined;
 };
 
 /** Whether `site`'s name, file or folder contains every word of `query`, ignoring case. */
@@ -27,8 +29,10 @@ function matchesSearch(site: RecentSite, query: string): boolean {
  * picture of its home page (#1175), name, folder and file, and when it was last edited, and buttons
  * beside them to pin it to the top or take it off the list. A card opens its site; one whose file is gone can't.
  */
-export function RecentSites({ sites, locale, onOpen, onPin, onRemove }: RecentSitesProps) {
+export function RecentSites({ sites, locale, onOpen, onPin, onRemove, opening }: RecentSitesProps) {
   const [query, setQuery] = useState("");
+  // Said on the card once opening takes a while (#1745): a quick open shows nothing flash past.
+  const slow = useShownAfterDelay(opening !== undefined);
   const searchId = useId();
   const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const shown = sites.filter((site) => matchesSearch(site, query));
@@ -56,7 +60,7 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove }: RecentSi
       ) : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 p-0">
           {shown.map((site) => (
-            <li key={site.id} className="relative">
+            <li key={site.id} className="relative" aria-busy={site.id === opening || undefined}>
               <button
                 type="button"
                 className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
@@ -88,6 +92,11 @@ export function RecentSites({ sites, locale, onOpen, onPin, onRemove }: RecentSi
                   </span>
                 </span>
               </button>
+              {slow && site.id === opening ? (
+                <Loading className="absolute inset-0 justify-center rounded-md bg-panel/85">
+                  {t("site.start.opening")}
+                </Loading>
+              ) : null}
               <span className="absolute right-1 bottom-1 flex gap-0.5">
                 <Button
                   type="button"

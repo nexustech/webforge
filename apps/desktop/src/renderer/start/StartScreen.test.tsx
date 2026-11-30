@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -310,6 +310,52 @@ describe("StartScreen", () => {
     await act(async () => remove?.click());
     expect(project.removeRecent).toHaveBeenCalledWith(florist.id);
     expect(container.textContent).not.toContain("Florist.wforge");
+  });
+
+  it("opens one site at a time, the pressed card saying so after a second (#1745)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const project = api([bakery, florist]);
+      let finish: (result: ProjectResult) => void = () => undefined;
+      project.openRecent.mockImplementation(
+        () =>
+          new Promise<ProjectResult>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const restart = await render(project);
+
+      await act(async () => button("Rosa's Bakery")?.click());
+      // A second press, on the same site or another, opens nothing more.
+      await act(async () => button("Rosa's Bakery")?.click());
+      await act(async () => button("Florist")?.click());
+      expect(project.openRecent).toHaveBeenCalledOnce();
+      // The screen waits: nothing in it can be pressed meanwhile.
+      expect(container.querySelector("main")?.hasAttribute("inert")).toBe(true);
+      const card = container.querySelector('li[aria-busy="true"]');
+      expect(card?.textContent).toContain("Rosa's Bakery");
+      // Quick opens show nothing; a slow one says so on its card.
+      expect(card?.querySelector('[role="status"]')).toBeNull();
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      expect(card?.querySelector('[role="status"]')?.textContent).toBe("Opening…");
+
+      await act(async () => finish({ status: "opened", project }));
+      expect(restart).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is as it was after an open that fails, with the reason (#1745)", async () => {
+    const project = api([bakery], { status: "failed", reason: "newer-format" });
+    await render(project);
+
+    await act(async () => button("Rosa's Bakery")?.click());
+
+    expect(container.querySelector("main")?.hasAttribute("inert")).toBe(false);
+    expect(container.querySelector('li[aria-busy="true"]')).toBeNull();
+    await act(async () => button("Rosa's Bakery")?.click());
+    expect(project.openRecent).toHaveBeenCalledTimes(2);
   });
 
   it("says when the list can't be changed, and changes nothing (#448 review)", async () => {
