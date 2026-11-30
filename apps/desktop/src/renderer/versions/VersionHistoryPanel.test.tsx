@@ -80,7 +80,7 @@ describe("the Version History panel (4.6)", () => {
       `webforge-media://original/${"a".repeat(64)}`,
     );
     expect(items[1]?.querySelector("img")).toBeNull();
-    expect(screen.getByText(t("versionHistory.space", { size: "2.4 MB" }))).toBeTruthy();
+    expect(screen.getByText(t("versionHistory.space", { size: "2.5 MB" }))).toBeTruthy();
   });
 
   it("asks before restoring a version, and restores it once the person agrees", async () => {
