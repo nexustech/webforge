@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { expectGone } from "./gone.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
@@ -87,6 +88,9 @@ test("a version saved before a page is deleted brings it back, as one undo step"
 });
 
 test("Clean Up gives free space back, and Undo still brings back what it changed (P3)", async () => {
+  // Quarantined on Windows: the Delete Page confirmation was once still in the page 5 s after its
+  // button (#1777). Fixed or deleted within a week, under the flaky-test rule.
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #1777");
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
@@ -95,7 +99,8 @@ test("Clean Up gives free space back, and Undo still brings back what it changed
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
   await expect(aboutPage()).toHaveCount(0);
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  // Says what kept it, if it stays: never closed, still animating out, or no drawing (#1777).
+  await expectGone(page.getByRole("alertdialog"), "The Delete Page confirmation");
 
   await left().getByRole("tab", { name: "Version History" }).click();
   await left().getByRole("button", { name: "Clean Up" }).click();
