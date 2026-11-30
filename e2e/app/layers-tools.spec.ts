@@ -46,8 +46,10 @@ const menuItems = async () =>
  * by its 4 px gap; one lifted to the bar, by the same gap beside it.
  */
 async function clearOfPointer(x: number, y: number): Promise<number> {
-  const box = await menu().boundingBox();
-  if (box === null) throw new Error("The menu isn't shown");
+  // Once it keeps still: a lifted menu moves to its side a frame or so after it opens, and a slow
+  // runner was read between the two (macOS CI, #1792's record: lifted, but its edge still at the
+  // pointer).
+  const box = await stillBox(menu());
   return Math.max(box.x - x, x - (box.x + box.width), box.y - y, y - (box.y + box.height));
 }
 
@@ -427,7 +429,7 @@ test("shows every item from Layers' last row, where the room above it is a few p
   )
     .split(",")
     .map(Number);
-  await expect(menu()).toBeVisible();
+  await stillBox(menu());
   const { top, scrolls } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
     scrolls: root.scrollHeight > root.clientHeight,
@@ -461,8 +463,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   const box = await stillBox(footer);
   const { x, y } = await rightClickOnCanvas(footer, { x: box.width - 20, y: box.height / 2 });
   await expect(menu()).toBeVisible();
-  const shown = await menu().boundingBox();
-  if (shown === null) throw new Error("The menu isn't shown");
+  const shown = await stillBox(menu());
   // The case this is about: lifted (just under the 40 px title bar), with no room on the right.
   expect(shown.y, "the menu wasn't lifted: move the click").toBeLessThanOrEqual(60);
   expect(shown.y).toBeGreaterThanOrEqual(39);
@@ -490,8 +491,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   await page.locator(".editor__canvas iframe").focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu()).toBeVisible();
-  const shown = await menu().boundingBox();
-  if (shown === null) throw new Error("The menu isn't shown");
+  const shown = await stillBox(menu());
   expect(shown.y).toBeGreaterThanOrEqual(39);
   expect(shown.y + shown.height).toBeLessThanOrEqual(600);
 });
