@@ -21,6 +21,10 @@ describe("openFailureMessage", () => {
       "not-found",
       "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
     ],
+    [
+      "too-large",
+      "This ZIP file is too large for Webforge to open. Open the site's own .wforge file instead, or ask whoever sent the ZIP for it.",
+    ],
     ["unknown", "Webforge couldn't open the site. Try again, or restart Webforge first."],
   ])("explains %s", (reason, message) => {
     expect(openFailureMessage(reason)).toBe(message);

@@ -181,10 +181,10 @@ export const main = {
   "site.settings.businessKind.Store": "Shop",
   "site.untitledName": "My site",
   "site.zip.fileType": "ZIP file",
+  "site.zip.open.tooLarge":
+    "This ZIP file is too large for {appName} to open. Open the site's own .wforge file instead, or ask whoever sent the ZIP for it.",
   "site.zip.openDialogTitle": "Open a Site from a ZIP File",
   "site.zip.saveDialogTitle": "Save a Copy of Your Site as a ZIP File",
-  "site.zip.tooLarge":
-    "This site is too large for a ZIP file. Copy the site's own .wforge file instead.",
   "spellcheck.addToDictionary": "Add to Dictionary",
   "spellcheck.noSuggestions": "No Suggestions",
   "storage.crash.detail":

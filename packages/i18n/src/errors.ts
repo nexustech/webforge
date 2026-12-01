@@ -28,7 +28,7 @@ const TO_DO =
 
 /** A next step: a sentence, or a clause after a comma or colon, that starts with something to do. */
 const NEXT_STEP = new RegExp(
-  `(^|[.!?:]\\s+|,\\s+(then\\s+|or\\s+|and\\s+)?)${TO_DO}\\b|tries again|will try again|is tried again`,
+  `(^|[.!?:]\\s+|,\\s+(then\\s+|or\\s+|and\\s+|so\\s+)?)${TO_DO}\\b|tries again|will try again|is tried again`,
   "i",
 );
 

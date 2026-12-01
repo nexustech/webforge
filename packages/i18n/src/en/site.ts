@@ -531,7 +531,10 @@ export const site = {
   "site.zip.saveFailed":
     "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
   "site.zip.ownFile": "A copy can't replace your site's own file. Choose another name for it.",
-  // More than a ZIP file holds, saving the site as one or opening one.
+  // More than a ZIP file holds, saving the site as one.
   "site.zip.tooLarge":
     "This site is too large for a ZIP file. Copy the site's own .wforge file instead.",
+  // Opening a ZIP file larger than {appName} reads: the person has only the ZIP.
+  "site.zip.open.tooLarge":
+    "This ZIP file is too large for {appName} to open. Open the site's own .wforge file instead, or ask whoever sent the ZIP for it.",
 } as const;

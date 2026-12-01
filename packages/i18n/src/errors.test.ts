@@ -47,6 +47,7 @@ describe("what an error says (UI rules §8.1, #1737)", () => {
       false,
     );
     expect(saysNextStep("Not saved. {appName} will try again.")).toBe(true);
+    expect(saysNextStep("It wasn't there. It can take a while, so check again then.")).toBe(true);
     // Only what to do, under the field that's wrong.
     expect(saysNextStep("Use a whole number.")).toBe(true);
   });

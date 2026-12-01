@@ -251,7 +251,7 @@ export const publish = {
   "publish.live.check.different":
     "That address shows another page for now. Your host may take a few minutes, or the address may point somewhere else.",
   "publish.live.check.unreachable":
-    "That address couldn't be reached to check it. A new site can take a few minutes to appear. Check again in a few minutes.",
+    "That address couldn't be reached to check it. A new site can take a few minutes to appear, so check again then.",
   "publish.live.summary": "Sent: {uploaded} · Unchanged: {unchanged} · Removed: {removed}",
   // A republish Netlify answered by putting the version's earlier publish back (#70).
   "publish.live.restored":
