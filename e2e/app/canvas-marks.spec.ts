@@ -421,7 +421,35 @@ for (const scale of ["fit"] as const) {
         const hit = body.ownerDocument.elementFromPoint(at.x, at.y);
         return hit === null ? "nothing" : `${hit.tagName.toLowerCase()}.${hit.className}`;
       }, point);
+    // Whether the press lands on a grip: noted as it goes down, before anything handles it.
+    await canvas()
+      .locator("body")
+      .evaluate((body) => {
+        const view = body.ownerDocument.defaultView as (Window & { gripPressed?: boolean }) | null;
+        if (view === null) return;
+        view.gripPressed = false;
+        body.ownerDocument.addEventListener(
+          "pointerdown",
+          (event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest(".wf-grip, .wf-width-grip")
+            ) {
+              view.gripPressed = true;
+            }
+          },
+          { capture: true, once: true },
+        );
+      });
     await page.mouse.click(frame.x + point.x * seen.zoom, frame.y + point.y * seen.zoom);
+    const onGrip = await canvas()
+      .locator("body")
+      .evaluate(
+        (body) =>
+          (body.ownerDocument.defaultView as (Window & { gripPressed?: boolean }) | null)
+            ?.gripPressed === true,
+      );
+    expect(onGrip, `pressed at ${JSON.stringify(point)} on ${under}: a grip took it`).toBe(false);
     // The text takes the press: it is ready to type in (a click on text edits it in place), or its
     // element is selected; no grip took it.
     await expect
