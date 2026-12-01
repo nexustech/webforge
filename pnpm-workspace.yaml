@@ -66,6 +66,10 @@ allowBuilds:
 # It edits both builds (ESM and CommonJS), as Vitest may load either. A Radix upgrade that brings
 # another focus-scope version fails the install here, the patch then unused; focus-trap.test.tsx
 # fails if the trap comes back.
+# The same patch lets a trapped scope (a modal dialog) take the focus into the toasts, any element
+# inside [data-sonner-toaster] (#1528): a notice's Undo is reached by Tab or Alt+T with a dialog
+# open, and Sonner gives the focus back when it leaves them. Ours alone, so it stays when Radix
+# fixes #1672's part; toast-focus.test.tsx fails if it goes.
 patchedDependencies:
   "@puckeditor/core@0.24.0": patches/@puckeditor__core@0.24.0.patch
   "@radix-ui/react-focus-scope@1.3.1": patches/@radix-ui__react-focus-scope@1.3.1.patch

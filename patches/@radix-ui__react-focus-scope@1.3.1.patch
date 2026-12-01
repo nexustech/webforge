@@ -1,8 +1,33 @@
+Webforge's patch of @radix-ui/react-focus-scope 1.3.1, the version it applies to. A Radix upgrade
+re-checks both changes against the new version, and keeps them while the faults remain. Nothing
+here goes upstream.
+
+- #1672: a node removed mid-Tab (a tooltip closing on blur) no longer throws the focus back to
+  the dialog's top while the element that last had the focus can still take it (stillFocusable).
+- #1528: a trapped scope (a modal dialog) lets the focus into the toasts (isToast, any element
+  inside [data-sonner-toaster]) without counting them inside it, so the keyboard reaches a
+  notice's Undo with a dialog open, and focus leaving them for anywhere else goes back to the
+  dialog's last control, never to the toast. Sonner gives it back to what had it, too.
 diff --git a/dist/index.js b/dist/index.js
-index b0720f20151604c8c207f40cbe73128001bac032..632787a3d4b4d0c98f0e7706412e9cc7d2491700 100644
+index b0720f20151604c8c207f40cbe73128001bac032..5fba7076c665923d92c936090e9678746d3f8d05 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -105,6 +105,7 @@ var FocusScope = /* @__PURE__ */ React.forwardRef(
+@@ -92,19 +92,20 @@ var FocusScope = /* @__PURE__ */ React.forwardRef(
+           const target = event.target;
+           if (isTargetInScope(target)) {
+             lastFocusedElementRef.current = target;
+-          } else {
++          } else if (!isToast(target)) {
+             focus(lastFocusedElementRef.current, { select: true });
+           }
+         }, handleFocusOut2 = function(event) {
+           if (focusScope.paused || !container) return;
+           const relatedTarget = event.relatedTarget;
+           if (relatedTarget === null) return;
+-          if (!isTargetInScope(relatedTarget)) {
++          if (!isTargetInScope(relatedTarget) && !isToast(relatedTarget)) {
+             focus(lastFocusedElementRef.current, { select: true });
+           }
          }, handleMutations2 = function(mutations) {
            const focusedElement = document.activeElement;
            if (focusedElement !== document.body) return;
@@ -10,7 +35,7 @@ index b0720f20151604c8c207f40cbe73128001bac032..632787a3d4b4d0c98f0e7706412e9cc7
            for (const mutation of mutations) {
              if (mutation.removedNodes.length > 0) focus(container);
            }
-@@ -267,6 +268,13 @@ function isHidden(node, { upTo }) {
+@@ -267,6 +268,17 @@ function isHidden(node, { upTo }) {
    return false;
  }
  __name(isHidden, "isHidden");
@@ -21,14 +46,33 @@ index b0720f20151604c8c207f40cbe73128001bac032..632787a3d4b4d0c98f0e7706412e9cc7
 +  return !isHidden(element, { upTo: void 0 });
 +}
 +__name(stillFocusable, "stillFocusable");
++function isToast(target) {
++  return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
++}
++__name(isToast, "isToast");
  function isSelectableInput(element) {
    return element.tagName === "INPUT" && typeof element.select === "function";
  }
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 692ec7d0d36895f87ec69c0811efc562b2e5ca82..7fb7d06ee4ae07909bb365ac87a7bc014437da0d 100644
+index 692ec7d0d36895f87ec69c0811efc562b2e5ca82..089da92c3972b00c9f5254451894600d7ba9e02b 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -67,6 +67,7 @@ var FocusScope = /* @__PURE__ */ React.forwardRef(
+@@ -54,19 +54,20 @@ var FocusScope = /* @__PURE__ */ React.forwardRef(
+           const target = event.target;
+           if (isTargetInScope(target)) {
+             lastFocusedElementRef.current = target;
+-          } else {
++          } else if (!isToast(target)) {
+             focus(lastFocusedElementRef.current, { select: true });
+           }
+         }, handleFocusOut2 = function(event) {
+           if (focusScope.paused || !container) return;
+           const relatedTarget = event.relatedTarget;
+           if (relatedTarget === null) return;
+-          if (!isTargetInScope(relatedTarget)) {
++          if (!isTargetInScope(relatedTarget) && !isToast(relatedTarget)) {
+             focus(lastFocusedElementRef.current, { select: true });
+           }
          }, handleMutations2 = function(mutations) {
            const focusedElement = document.activeElement;
            if (focusedElement !== document.body) return;
@@ -36,7 +80,7 @@ index 692ec7d0d36895f87ec69c0811efc562b2e5ca82..7fb7d06ee4ae07909bb365ac87a7bc01
            for (const mutation of mutations) {
              if (mutation.removedNodes.length > 0) focus(container);
            }
-@@ -229,6 +230,13 @@ function isHidden(node, { upTo }) {
+@@ -229,6 +230,17 @@ function isHidden(node, { upTo }) {
    return false;
  }
  __name(isHidden, "isHidden");
@@ -47,6 +91,10 @@ index 692ec7d0d36895f87ec69c0811efc562b2e5ca82..7fb7d06ee4ae07909bb365ac87a7bc01
 +  return !isHidden(element, { upTo: void 0 });
 +}
 +__name(stillFocusable, "stillFocusable");
++function isToast(target) {
++  return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
++}
++__name(isToast, "isToast");
  function isSelectableInput(element) {
    return element.tagName === "INPUT" && typeof element.select === "function";
  }

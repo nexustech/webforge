@@ -71,6 +71,8 @@ It offers more than the Style tab: gradients, a border on each side, each corner
 - **To give the previews more room**, drag the line between them and the settings, or select it and use the arrow keys.
 - **At the bottom**, where it applies, **Cancel** and **Apply** are always in view.
 
+If you undo a step from before it opened, such as with the **Undo** of a notice like _Deleted Heading_, the window closes: what you changed in it is undone with that step, as [Undo History](undo-and-history.md) undoes every step after the one you choose.
+
 A colour picker here has its own **Done** and **Cancel**, which close only the picker. The window's **Cancel** and **Apply** are for everything you changed in it.
 
 Once you've changed something, a click outside the window doesn't close it, and **Esc** or its **×** asks _Discard your changes?_ before taking them back: **Keep Editing** returns to the window, **Discard** puts the item back as it was. **Cancel** takes them back without asking.

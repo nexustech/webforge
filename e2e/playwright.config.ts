@@ -19,8 +19,9 @@ export default defineConfig({
   // all (#1161). The E2E jobs allow 35 (ci.yml), and the 9 minutes between cover what the job does
   // besides Playwright: its setup (about 1.5), `pnpm e2e`'s build before the tests, uncached on a
   // slow runner, and the report's upload after. CI runs the tests in parts (#1286): the app's in
-  // shards and the exported site's in a job of their own. In a full run on 21 Nov 2026 the longest
-  // part, macOS's app 2/3, took 13 minutes, half the limit; the two shards before took 18–26.
+  // shards and the exported site's in a job of their own. Over 40 runs to 1 Dec 2026 (#1808), the
+  // slowest shard's tests took at most 16.5 minutes on Windows (3 shards) and Linux (2), but 22.8 to
+  // 26.5 on macOS's three, so macOS now has four, about 14 minutes each at the median.
   globalTimeout: process.env.CI ? 26 * 60_000 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {

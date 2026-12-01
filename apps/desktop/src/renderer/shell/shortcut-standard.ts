@@ -193,6 +193,8 @@ export const WINDOWS_RESERVED_KEYS: readonly string[] = [
 export const OTHER_SHORTCUTS: readonly OtherShortcut[] = [
   { label: "shortcuts.saveNow", group: "site", keys: ["Mod+S"] },
   { label: "shortcuts.cancelDrag", group: "edit", keys: ["Escape"] },
+  // Sonner's own key to the notices, past a dialog's focus trap too (#1528).
+  { label: "shortcuts.notices", group: "edit", keys: ["Alt+T"] },
   { label: "shortcuts.bold", group: "text", keys: ["Mod+B"] },
   { label: "shortcuts.italic", group: "text", keys: ["Mod+I"] },
   { label: "shortcuts.underline", group: "text", keys: ["Mod+U"] },

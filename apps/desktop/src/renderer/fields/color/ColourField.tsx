@@ -383,7 +383,9 @@ export function ColourField({
             >
               <span
                 aria-hidden
-                className="size-3.5 shrink-0 rounded-sm border border-border-strong bg-(--swatch)"
+                data-swatch
+                // The raised edge, at 3:1 against what it sits on, as every swatch's (#1786).
+                className="size-3.5 shrink-0 rounded-sm border border-control-edge-raised bg-(--swatch)"
                 style={swatchStyle(readableHex)}
               />
               {t(darker ? "colour.darker" : "colour.lighter")}
