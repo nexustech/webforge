@@ -95,7 +95,8 @@ export const canvas = {
   "canvas.hide.inCopy": "Inside a linked copy: leave the whole copy off instead.",
   // Selects every element of the page like the selected one (1.35, the element menu).
   "canvas.selectSimilar": "Select Similar",
-  // Why Select Similar is off (#1801): one Layers has and the page doesn't; one inside a linked copy.
+  // Why Select Similar is off (#1801): an element of the shared Header or Footer, or of a blog's
+  // design; one inside a linked copy.
   "canvas.selectSimilar.inShared":
     "Part of the shared {region}: select an element outside it to find similar ones.",
   "canvas.selectSimilar.inDesign":
