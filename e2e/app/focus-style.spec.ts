@@ -133,8 +133,9 @@ for (const theme of ["dark", "light"] as const) {
 /**
  * The controls in a scrolling list or panel whose focus outline, drawn outside them, the list would
  * cut by more than half (#1734): each one's accessible name or text, with the edge and how far
- * from it the control is (under 1 px of the outline's 2). Such a control takes `focus-ring-inset` instead. Dividers are left out: they run the length
- * of their panel, so their ends meet its edges.
+ * from it the control is (under 1 px of the outline's 2). Such a control takes `focus-ring-inset`
+ * instead. Only the list's own ends count, not an edge it scrolls past. Dividers are left out: they
+ * run the length of their panel, so their ends meet its edges.
  */
 function clippedOutlines() {
   return page.evaluate(() => {
@@ -151,21 +152,32 @@ function clippedOutlines() {
         const clip = around.getBoundingClientRect();
         const left = clip.left + around.clientLeft;
         const top = clip.top + around.clientTop;
-        const gaps = {
-          left: box.left - left,
-          right: left + around.clientWidth - box.right,
-          top: box.top - top,
-          bottom: top + around.clientHeight - box.bottom,
-        };
-        // Only where the control can be seen: a row scrolled out of view is cut anyway.
-        const seen = gaps.top > -box.height && gaps.bottom > -box.height;
-        const edges = Object.entries(gaps)
-          .filter(([, gap]) => seen && gap < 1 && gap > -box.height)
+        const edges = [
+          // [edge, the gap to it, the control's size across it, whether the list can scroll past it]
+          ["left", box.left - left, box.width, around.scrollLeft > 0],
+          [
+            "right",
+            left + around.clientWidth - box.right,
+            box.width,
+            around.scrollLeft + around.clientWidth < around.scrollWidth - 1,
+          ],
+          ["top", box.top - top, box.height, around.scrollTop > 0],
+          [
+            "bottom",
+            top + around.clientHeight - box.bottom,
+            box.height,
+            around.scrollTop + around.clientHeight < around.scrollHeight - 1,
+          ],
+        ] as const;
+        // Only the list's own ends: a row the list scrolls past is cut by the scrolling, and comes
+        // into view when it takes the focus (#1734).
+        const cutAt = edges
+          .filter(([, gap, size, scrolls]) => !scrolls && gap < 1 && gap > -size)
           .map(([edge, gap]) => `${edge} ${gap.toFixed(1)}`);
-        if (edges.length > 0) {
+        if (cutAt.length > 0) {
           const name = element.getAttribute("aria-label") ?? element.textContent ?? "";
           cut.push(
-            `${element.tagName.toLowerCase()} "${name.trim().slice(0, 30)}": ${edges.join(", ")}`,
+            `${element.tagName.toLowerCase()} "${name.trim().slice(0, 30)}": ${cutAt.join(", ")}`,
           );
         }
         break;
