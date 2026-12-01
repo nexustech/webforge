@@ -96,14 +96,10 @@ export const Fonts: Story = {
 export const NoMatch: Story = {
   play: async () => {
     // The dialog is in a portal, outside the story's own element. It opens with its search
-    // focused, and a person types (#1835):
-    // - no click, which can find `pointer-events: none` on it while the dialog still opens;
-    // - focus given again first, as user-event only follows a field's value from when it gains
-    //   focus: React would never hear the typing.
+    // focused, so typed as a person types, with no click: one while the dialog still opens can
+    // find `pointer-events: none` there (#1835).
     const search = within(document.body).getByRole("searchbox");
     await waitFor(() => expect(search).toHaveFocus());
-    search.blur();
-    search.focus();
     await userEvent.keyboard("pricing");
     await within(document.body).findAllByText(t("ui.picker.noMatch", { query: "pricing" }));
   },
