@@ -18,6 +18,8 @@ import type { FieldDrag, InsertPoint } from "../canvas-engine.js";
 export const OUTLINED_ATTRIBUTE = "data-wf-outlined";
 
 import { followPlacement } from "./bar-placement.js";
+import { CANVAS_HINT_CSS } from "./canvas-hint.js";
+import { canvasZoom } from "./canvas-zoom.js";
 import { hasExamples } from "./examples.js";
 import { FRAME_TOOLTIP_CSS } from "./frame-tooltips.js";
 import {
@@ -280,7 +282,7 @@ ${HOVERED_COMPONENT}:not(${SELECTED_COMPONENT}) ${ACTIONS_OVERLAY} {
 ${HOVERED_COMPONENT}:not(${SELECTED_COMPONENT}) ${ACTIONS_OVERLAY} * {
   pointer-events: none !important;
 }
-${SPACING_HANDLES_CSS}${WIDTH_HANDLES_CSS}${FRAME_TOOLTIP_CSS}`;
+${SPACING_HANDLES_CSS}${WIDTH_HANDLES_CSS}${FRAME_TOOLTIP_CSS}${CANVAS_HINT_CSS}`;
 
 /** The editor's colours the chrome is drawn in (UI1, LF-1), from its theme's tokens. */
 export type ChromeTokens = {
@@ -351,16 +353,6 @@ export function applyChromeStyles(document: Document, editor: Document): () => v
   const observer = new Observer(apply);
   observer.observe(editor.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return () => observer.disconnect();
-}
-
-/** How much smaller than its real size Puck shows the canvas iframe (1 when not zoomed). */
-export function canvasZoom(element: HTMLElement): number {
-  // The iframe element belongs to the editor window, so `instanceof` against this realm fails.
-  const frame = element.ownerDocument.defaultView?.frameElement as HTMLElement | null | undefined;
-  const width = frame?.offsetWidth ?? 0;
-  return frame !== null && frame !== undefined && width > 0
-    ? frame.getBoundingClientRect().width / width
-    : 1;
 }
 
 /** Props Puck passes to the `componentOverlay` override. */

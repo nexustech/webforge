@@ -1,5 +1,5 @@
 import type { ViewOptions } from "../canvas-engine.js";
-import { canvasZoom } from "./chrome.js";
+import { canvasZoom } from "./canvas-zoom.js";
 import {
   COMPONENT,
   COMPONENT_ATTRIBUTE,
