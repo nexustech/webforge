@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # The Edit panel
@@ -15,7 +15,7 @@ The **Edit** panel, the first tab of the right column, shows the options of what
 - **Style:** layout, colours, sizes, spacing and animation. See [Styling](styling.md).
 - **Advanced:** only in Advanced mode. See [Advanced options](#advanced-options).
 
-In Content mode, only the Content tab is shown.
+In Content mode, only the Content tab is shown. An item with no style of its own, such as a List's item, an FAQ's question or a column, has no Style tab either: it's styled through what holds it, so select the List, the FAQ or the Columns to style it.
 
 ## Finding an option
 

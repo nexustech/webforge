@@ -138,6 +138,17 @@ export const StyleOnly: Story = {
 };
 
 /**
+ * A List's item selected: it has no style of its own, as it's styled through its List, so there's
+ * no Style tab, only Content (#1824).
+ */
+export const NoStyleOfItsOwn: Story = {
+  args: {
+    heading: "List item",
+    fields: [{ name: "text", kind: "text", label: "Text", group: "content", value: "Fresh bread" }],
+  },
+};
+
+/**
  * The Header's options on a site whose menu links to a section: *Highlight the section in view*,
  * with its help read as the switch's description (5.10b, GA10-1).
  */
