@@ -1,4 +1,10 @@
+import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { createSite } from "@webforge/model";
+import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
@@ -9,11 +15,12 @@ import { launchDesktopApp, waitForCanvas } from "./launch.js";
 // outside the edge, or, at the page's edge, onto the edge, where at Fit in a small window it may
 // cover 1 px of the text (coordinator, 1 Dec 2026), never more.
 
-let app: ElectronApplication;
+let app: ElectronApplication | undefined;
 let page: Page;
 
 test.afterEach(async () => {
   await app?.close();
+  app = undefined;
 });
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");
@@ -90,11 +97,13 @@ async function marks(section: Locator): Promise<Marks> {
       probe.remove();
       const slot = onPage(hint.getBoundingClientRect());
       const middle = (slot.top + slot.bottom) / 2;
+      // Drawn further left where it would run past the page's edge (`keepHintsOnPage`).
+      const left = slot.left - px(hint.style.getPropertyValue("--wf-hint-shift"));
       drawnHint = {
         size: px(drawn.fontSize),
         box: {
-          left: slot.left,
-          right: slot.left + size.width,
+          left,
+          right: left + size.width,
           top: middle - size.height / 2,
           bottom: middle + size.height / 2,
         },
@@ -237,3 +246,94 @@ for (const size of [
     expect(new Set(Object.values(heights)).size, JSON.stringify(heights)).toBe(1);
   });
 }
+
+/**
+ * A site whose Footer has three columns, the last a Heading showing Site Settings' phone number,
+ * which is empty: its hint, in the narrowest place near the page's right edge. Returns the site
+ * file's path, in `folder`.
+ */
+function siteWithPhoneInFooter(folder: string): string {
+  const path = join(folder, "Bakery.wforge");
+  const site = createSite({
+    name: "Bakery",
+    language: "en",
+    homeTitle: "Home",
+    notFoundTitle: "Not found",
+  });
+  const column = (id: string, content: readonly unknown[]) => ({
+    type: "FooterColumn",
+    props: { id, content: [...content] },
+  });
+  const heading = (id: string, text: string, bindings?: Record<string, string>) => ({
+    type: "Heading",
+    props: { id, text, size: "small", ...(bindings === undefined ? {} : { bindings }) },
+  });
+  site.layout.footer = [
+    {
+      type: "Footer",
+      props: {
+        id: "footer",
+        text: "Thanks for visiting.",
+        variant: "columns",
+        columns: [
+          column("footer-one", [heading("footer-visit", "Visit us")]),
+          column("footer-two", [heading("footer-open", "Open daily")]),
+          column("footer-call", [heading("footer-phone", "Phone", { text: "contact.phone" })]),
+        ],
+      },
+    },
+  ] as typeof site.layout.footer;
+  const store = ProjectStore.create(path, { name: "Bakery" });
+  try {
+    store.saveSite(site);
+  } finally {
+    store.close();
+  }
+  return path;
+}
+
+test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 600 (#1789)", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "webforge-hint-"));
+  try {
+    app = await launchDesktopApp({ args: [siteWithPhoneInFooter(folder)] });
+    page = await app.firstWindow();
+    await waitForCanvas(page);
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await settledFit(page);
+
+    const footer = canvas().locator(".site-footer");
+    const hint = footer.locator("[data-wf-hint]");
+    await expect(hint).toHaveText("Add your phone number in Site Settings");
+    // Once it has been placed for the zoom it is drawn at.
+    await expect
+      .poll(async () => {
+        const seen = await marks(footer);
+        const drawn = seen.hint;
+        if (drawn === undefined) return ["no hint"];
+        const found: string[] = [];
+        const onScreen = drawn.size * seen.zoom;
+        if (onScreen < 10.95) found.push(`hint: ${onScreen.toFixed(1)} px on screen`);
+        if (drawn.box.left < 0)
+          found.push(`hint: ${(-drawn.box.left).toFixed(0)} px past the left`);
+        if (drawn.box.right > seen.width + 0.5) {
+          found.push(`hint: ${(drawn.box.right - seen.width).toFixed(0)} px past the right`);
+        }
+        return found;
+      })
+      .toEqual([]);
+    // Nothing scrolls sideways: not the page, nor the canvas around it.
+    const sideways = await canvas()
+      .locator("html")
+      .evaluate((root) => root.scrollWidth - root.clientWidth);
+    expect(sideways).toBeLessThanOrEqual(0);
+    const around = await page
+      .locator(".editor__canvas")
+      .evaluate((area) => area.scrollWidth - area.clientWidth);
+    expect(around).toBeLessThanOrEqual(0);
+  } finally {
+    // Closed before its folder goes, which it holds open.
+    await app?.close();
+    app = undefined;
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
