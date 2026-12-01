@@ -1,5 +1,6 @@
 import {
   type CollectionId,
+  copiedNodeId,
   findNode,
   LOOK_FIELDS,
   type NodeDoc,
@@ -477,6 +478,79 @@ describe("registerLookCommands (2.27)", () => {
       "The layout is locked in Content mode: switch to Design mode to change it.",
       "The layout is locked in Content mode: switch to Design mode to change it.",
     ]);
+  });
+
+  it("says a child item is styled through what holds it, on a page and in a linked copy (#1815)", () => {
+    const list = (id: string, item: string): NodeDoc => ({
+      type: "List",
+      props: { id, items: [{ type: "ListItem", props: { id: item, text: "One" } }] },
+    });
+    const { session, home } = setUp((site) => {
+      const page = site.pages[site.homePageId];
+      page?.doc.content.push(
+        section("more", [
+          list("list", "item"),
+          {
+            type: "Columns",
+            props: {
+              id: "columns",
+              columns: [{ type: "Column", props: { id: "column", content: [button("inColumn")] } }],
+            },
+          },
+        ]),
+        section("booking", [list("sharedList", "sharedItem")]),
+      );
+    });
+    // The second section, saved as a shared section: the page holds a linked copy of it.
+    session.select("booking");
+    saveAsSharedSection(session, "Booking");
+    const copy = session.history.document.getState().pages[home]?.doc.content[2]?.props.id;
+    if (copy === undefined) throw new Error("not saved");
+    const { registry } = registered(session);
+    const reason = () => registry.get(LOOK_COMMANDS.page)?.disabledReason;
+
+    for (const [id, why] of [
+      ["item", "Inside the List: style the List instead."],
+      ["column", "Inside the Columns: style the Columns instead."],
+      // An element in a Column has a look of its own: on.
+      ["inColumn", undefined],
+      [copiedNodeId(copy, "sharedItem"), "Inside the List: style the List instead."],
+    ] as const) {
+      session.select(id);
+      expect(reason(), id).toBe(why);
+    }
+  });
+
+  it("finds something holding every child kind without a look that has one (#1815)", () => {
+    // Which kinds each kind's slots allow: a child kind's holders.
+    const holders = new Map<string, string[]>();
+    for (const [type, component] of Object.entries(siteLibrary.components)) {
+      for (const field of Object.values(component.fields)) {
+        if (field.kind !== "slot") continue;
+        for (const allowed of field.allow ?? []) {
+          holders.set(allowed, [...(holders.get(allowed) ?? []), type]);
+        }
+      }
+    }
+    const styled = (type: string) => {
+      const component = siteLibrary.components[type];
+      return component !== undefined && lookFieldsOf(component).length > 0;
+    };
+    // A kind with no look of its own is styled through a holder that has one, or one of the shared
+    // Header and Footer (PR 1814's reasons), or through what holds its holder.
+    const reached = (type: string, seen: readonly string[] = []): boolean =>
+      styled(type) ||
+      siteLibrary.components[type]?.place === "layout" ||
+      (holders.get(type) ?? []).every(
+        (holder) => !seen.includes(holder) && reached(holder, [...seen, type]),
+      );
+    const children = Object.keys(siteLibrary.components).filter(
+      (type) => !styled(type) && siteLibrary.components[type]?.place === "child",
+    );
+    expect(children.length).toBeGreaterThan(10);
+    expect(children.filter((type) => !reached(type))).toEqual([]);
+    // Every child kind has a holder: one with none would never get a reason.
+    expect(children.filter((type) => (holders.get(type) ?? []).length === 0)).toEqual([]);
   });
 
   it("runs from the Edit menu", async () => {

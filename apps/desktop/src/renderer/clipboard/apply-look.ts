@@ -3,6 +3,7 @@ import {
   type CollectionId,
   elementsAt,
   findNode,
+  findParent,
   isNodeDoc,
   isSharedCopy,
   LOOK_FIELDS,
@@ -50,7 +51,8 @@ export function lookFieldsOf(component: ComponentDef): string[] {
  * Why *Style This…* and *Apply Look to All Like It* can't act on the selected element, while they
  * can't (#1801): Content mode locks the layout (M3); the shared Header or Footer has no look for
  * its kind, but a Style tab of its own; a part of one (its menu, a Footer column) is styled with
- * it. No reason with nothing selected, as for Rename, nor for an element of a page.
+ * it; a child item on a page (a List item) is styled through what holds it (#1815). No reason with
+ * nothing selected, as for Rename.
  */
 export function ownLookRefusal(
   site: SiteDoc,
@@ -61,11 +63,35 @@ export function ownLookRefusal(
   if (nodeId === null) return undefined;
   if (locked) return t("shell.disabled.layoutLocked");
   const target = fieldTarget(site, library, pageId, nodeId);
-  if (target?.region === undefined || lookFieldsOf(target.component).length > 0) return undefined;
-  const region = t(`canvas.sharedRegion.${target.region}`);
-  return t(target.parent === undefined ? "style.command.inShared" : "style.command.inSharedPart", {
-    region,
-  });
+  if (target === undefined || lookFieldsOf(target.component).length > 0) return undefined;
+  if (target.region !== undefined) {
+    const region = t(`canvas.sharedRegion.${target.region}`);
+    return t(
+      target.parent === undefined ? "style.command.inShared" : "style.command.inSharedPart",
+      {
+        region,
+      },
+    );
+  }
+  const holder = styledHolder(library, target);
+  return holder === undefined ? undefined : t("style.command.inParent", { parent: holder });
+}
+
+/**
+ * The kind of the nearest item holding `target` that has a look of its own, by its name ("List"):
+ * a child item (a List item, an FAQ's Question) has none, and is styled through what holds it
+ * (#1815). Undefined if nothing holding it has one.
+ */
+function styledHolder(library: ComponentLibrary, target: FieldTarget): string | undefined {
+  // The nodes it's kept among: a linked copy's shared section, or the page.
+  const tree = target.inCopy === undefined ? target.page.content : [target.inCopy.shared.section];
+  let holder = target.parent;
+  while (holder !== undefined) {
+    const component = library.components[holder.type];
+    if (component !== undefined && lookFieldsOf(component).length > 0) return component.label;
+    holder = findParent(tree, holder.props.id);
+  }
+  return undefined;
 }
 
 /**

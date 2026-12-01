@@ -373,6 +373,8 @@ export const theme = {
   // Style tab; a part of one (its menu, a Footer column), which takes the Header's or Footer's.
   "style.command.inShared": "Part of the shared {region}: style it in the Edit panel's Style tab.",
   "style.command.inSharedPart": "Part of the shared {region}: select the {region} to style it.",
+  // A child item on a page (a List item, an FAQ's Question), styled through what holds it (#1815).
+  "style.command.inParent": "Inside the {parent}: style the {parent} instead.",
   "style.title": "Style This {item}",
   "style.tabs": "What to show",
   "style.description":
