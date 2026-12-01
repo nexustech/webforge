@@ -44,3 +44,20 @@ export const LowContrast: Story = {
     warning: "Hard to read on the page: contrast 1.9:1, less than the 4.5:1 text needs.",
   },
 };
+
+/**
+ * The surface colours, close to the list's own, the one chosen among them (#1786): each swatch's
+ * edge tells it from the list, and the chosen row keeps its own look. The visual check measures
+ * each swatch's edge at 3:1.
+ */
+export const SurfaceColours: Story = {
+  args: {
+    options: [
+      { value: "base-100", label: "Surface", colour: "oklch(100% 0 0)" },
+      { value: "base-200", label: "Surface, darker", colour: "oklch(98% 0 0)" },
+      { value: "base-300", label: "Surface, darkest", colour: "oklch(95% 0 0)" },
+      { value: "base-content", label: "Neutral", colour: "oklch(21% 0.006 285.885)" },
+    ],
+    value: "base-100",
+  },
+};
