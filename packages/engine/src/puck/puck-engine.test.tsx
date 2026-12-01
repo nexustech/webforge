@@ -1188,9 +1188,12 @@ describe("createPuckEngine canvas size and zoom (1.15)", () => {
     // Fit: 1024 px at 0.625 is the canvas's 640 px. Puck's own CSS centres it.
     expect(anchoring()).toEqual(["", ""]);
 
-    // 1024 px at 2 is wider than the canvas: from its left edge, growing to the right.
+    // 1024 px at 2 is wider than the canvas: from its left edge, growing to the right. With no
+    // transition, whether motion is on or not: Puck animates only its own zoom controls, which the
+    // editor doesn't show, so the page is drawn in its place at once.
     await run(() => framed.setZoom(2));
     expect(anchoring()).toEqual(["0px", "left top"]);
+    expect(root()?.transition).toBe("");
     // Mobile at 1 (375 px) fits again: centred.
     await run(() => framed.setViewport("mobile"));
     expect(anchoring()).toEqual(["", ""]);
