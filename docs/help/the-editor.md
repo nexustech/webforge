@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # The editor
@@ -83,7 +83,7 @@ Your site adapts to the visitor's screen. Use **Desktop**, **Tablet** and **Mobi
 
 On the left of the canvas toolbar:
 
-- **Zoom:** zoom in or out, or choose a zoom level. _Fit_ fits the page to the window.
+- **Zoom:** zoom in or out, or choose a zoom level. _Fit_ fits the page to the window, and keeps fitting it as the window or the panels change size. A zoom you choose stays as they change, until you choose _Fit_ or another device.
 - **Rotate:** swaps a device's width and height.
 - **View:** turn on outlines, spacing, element names, or extra space at the bottom of the page. These only change the editor. Ctrl+Shift+O (Cmd+Shift+O on a Mac) shows or hides the outlines, and Ctrl+Shift+N the element names, as **View › Show Outlines** and **Show Element Names** do.
 - **The size box:** type any width, or choose a device. **Add Device…** adds a screen size of your own, such as your own phone's, up to 20. Manage those in [Settings › Devices](settings.md#devices).

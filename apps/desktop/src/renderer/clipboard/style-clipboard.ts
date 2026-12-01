@@ -3,7 +3,7 @@ import { sameJson } from "@webforge/model";
 import type { ComponentDef } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import { fieldGroupOf } from "../editor/field-group.js";
-import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
+import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { pastedStyleLabel } from "../editor/labels.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 
@@ -103,6 +103,30 @@ export function pasteStyle(session: StyleSession, copied: CopiedStyle): boolean 
 }
 
 /**
+ * Why Copy Style can't copy the selected element's style, while it can't (#1815): Content mode
+ * has no Style tab (M3); a child item (a List item, an FAQ's Question) has no style of its own,
+ * but the item holding it does. No reason with nothing selected, as for Rename.
+ */
+function copyStyleRefusal(
+  session: StyleSession,
+  target: FieldTarget | undefined,
+  locked: boolean,
+): string | undefined {
+  if (session.ui.getState().nodeId === null) return undefined;
+  // Copying changes nothing: it's off because Content mode has no Style tab.
+  if (locked) return t("edit.copyStyle.contentMode");
+  // Only a child item: an element without a style would have nothing to copy anywhere.
+  if (target === undefined || target.component.place !== "child") return undefined;
+  if (styleFieldsOf(target.component).length > 0) return undefined;
+  const holder = nearestHolder(
+    session.library,
+    target,
+    (component) => styleFieldsOf(component).length > 0,
+  );
+  return holder === undefined ? undefined : t("edit.copyStyle.inParent", { parent: holder.label });
+}
+
+/**
  * Registers Copy Style and Paste Style (1.37, UX-14) in the Edit menu and the command box, with
  * Ctrl/Cmd+Alt+C and Ctrl/Cmd+Alt+V. The copied style is the editor's own, not the system
  * clipboard's or the document's. Paste Style is offered only for an element of the type copied
@@ -119,8 +143,10 @@ export function registerStyleCommands(
   const update = () => {
     const target = selectedTarget(session);
     // Content mode has no Style tab, and nothing to paste a style into.
+    const copyOn = !locked && target !== undefined && styleFieldsOf(target.component).length > 0;
     registry.update("edit.copyStyle", {
-      enabled: !locked && target !== undefined && styleFieldsOf(target.component).length > 0,
+      enabled: copyOn,
+      disabledReason: copyOn ? undefined : copyStyleRefusal(session, target, locked),
     });
     registry.update("edit.pasteStyle", {
       ...availability(

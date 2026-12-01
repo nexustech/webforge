@@ -12,7 +12,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //   1. No whole-page permissions walk when nothing resolves permissions: below.
 //   2. No new fields object for an unchanged selected element: below.
 //   3. `__private.getZoomConfig` and `setZoomConfig`: below; zooming in puck-engine.test.tsx.
-//   4. The zoom re-fits only on a real resize: puck-engine.test.tsx (#134).
+//   4. The zoom re-fits only on a real resize, and keeps a chosen one: puck-engine.test.tsx (#134,
+//      #1817).
 //   5. Rich text sent as its editor loses focus: rich-text-flush.test.tsx.
 //   6. `__private.flushRichText`: below; sending in rich-text-flush.test.tsx (#146).
 //   7. The inline rich-text editor loaded with the canvas: rich-text-eager.test.tsx, a file of its

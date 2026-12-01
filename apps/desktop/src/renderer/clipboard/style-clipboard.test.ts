@@ -198,6 +198,34 @@ describe("registerStyleCommands", () => {
     commands.remove();
     expect(command("edit.pasteStyle")).toBeUndefined();
   });
+
+  it("says why Copy Style is off: Content mode, or a child item styled through its List (#1815)", () => {
+    const { session, select } = sessionOn([
+      {
+        type: "List",
+        props: { id: "list", items: [{ type: "ListItem", props: { id: "item", text: "One" } }] },
+      },
+    ]);
+    const registry = createCommandRegistry();
+    const commands = registerStyleCommands(registry, session, () => undefined);
+    const copy = () => registry.get("edit.copyStyle");
+
+    // Nothing selected: no reason, as for Rename.
+    expect(copy()?.enabled).toBe(false);
+    expect(copy()?.disabledReason).toBeUndefined();
+    select("item");
+    expect(copy()).toMatchObject({
+      enabled: false,
+      disabledReason: "Inside the List: copy the List's style instead.",
+    });
+    select("list");
+    expect(copy()?.enabled).toBe(true);
+    expect(copy()?.disabledReason).toBeUndefined();
+    commands.setLayoutLocked(true);
+    expect(copy()?.disabledReason).toBe(
+      "Styles are for Design mode: switch to Design mode to copy one.",
+    );
+  });
 });
 
 describe("Paste Style and fields a target can't use (2.9b)", () => {

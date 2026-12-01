@@ -53,9 +53,10 @@ const ZOOM_SETTLE_MS = 1_000;
 
 /**
  * Keeps a canvas engine and the canvas view in step: the chosen zoom goes to the engine, and the
- * size and scale it shows come back for the readout. The engine's reports are the truth: the
- * canvas fits the page again whenever its frame or the device view changes, so a chosen zoom that
- * the canvas no longer shows becomes Fit (see {@link ZOOM_SETTLE_MS} for one not shown yet).
+ * size and scale it shows come back for the readout. The engine's reports are the truth: a chosen
+ * zoom stays as the canvas changes size (#1817), but a device view fits the page again, so a
+ * chosen zoom that the canvas no longer shows becomes Fit (see {@link ZOOM_SETTLE_MS} for one not
+ * shown yet). At Fit, the page follows the canvas's size.
  * Returns a function that disconnects them.
  */
 export function connectCanvasView(

@@ -192,6 +192,32 @@ describe("zoom and size readout", () => {
     expect(engine.setZoom.mock.calls).toEqual([["fit"], [2], [2], ["fit"]]);
     expect(stopSize).toHaveBeenCalledOnce();
   });
+
+  it("keeps a chosen zoom as the canvas resizes, and shows Fit when a device view fits it (#1817)", () => {
+    let time = 0;
+    const view = createCanvasView();
+    let report: ((size: CanvasSize) => void) | undefined;
+    const engine = {
+      setZoom: vi.fn<(zoom: CanvasZoom) => void>(),
+      onCanvasSize: (cb: (size: CanvasSize) => void) => {
+        report = cb;
+        return () => undefined;
+      },
+    };
+    connectCanvasView(engine, view, () => time);
+    view.setState({ zoom: 2 });
+    report?.({ width: 1024, height: 222, zoom: 2 });
+    time += 5_000;
+
+    // A window or column resize: the engine keeps the zoom, with the page's new height in view.
+    report?.({ width: 1024, height: 300, zoom: 2 });
+    expect(view.getState()).toEqual({ zoom: 2, size: { width: 1024, height: 300, zoom: 2 } });
+    // A device view: the engine fits the page again, and the menu says Fit.
+    report?.({ width: 375, height: 600, zoom: 1 });
+    expect(view.getState().zoom).toBe("fit");
+    // Asked for once, never again by a resize.
+    expect(engine.setZoom.mock.calls).toEqual([["fit"], [2], ["fit"]]);
+  });
 });
 
 describe("a zoom not shown yet", () => {

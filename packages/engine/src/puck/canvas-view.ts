@@ -65,13 +65,24 @@ export function createCanvasView(
   const sizes = emitter<CanvasSize>();
   const viewports = emitter<Viewport>();
 
-  const show = () => {
+  /**
+   * Shows the width in Puck. `device` for a device view or a width the person chose, which fits the
+   * page again: Puck keeps a chosen zoom as the width changes with the canvas's room (Desktop),
+   * so the zoom is no longer marked as chosen (#1817).
+   */
+  const showWidth = (device: boolean) => {
     const api = puck();
     if (api === null) return;
     // Desktop before the canvas is measured: Puck fills it already (`startWidth`).
     if (chosen === "desktop" && room === null) return;
     // A width still on its way to Puck counts as shown: a later one must replace it.
     if ((pending ?? api.appState.ui.viewports.current.width) === width) return;
+    if (device) {
+      const access = puckPrivateApi(api);
+      const config = access?.getZoomConfig();
+      if (config?.webforgeChosen === true)
+        access?.setZoomConfig({ ...config, webforgeChosen: false });
+    }
     pending = width;
     const next = width;
     dispatch({
@@ -79,6 +90,7 @@ export function createCanvasView(
       ui: (ui) => ({ viewports: { ...ui.viewports, current: { width: next, height: "auto" } } }),
     });
   };
+  const show = () => showWidth(false);
 
   /** Reports the canvas's size and zoom if they changed, once Puck has measured the canvas. */
   const report = () => {
@@ -105,7 +117,7 @@ export function createCanvasView(
     setViewport(viewport) {
       chosen = viewport;
       width = widthFor(viewport);
-      show();
+      showWidth(true);
     },
     show,
     fit(next) {
@@ -134,8 +146,15 @@ export function createCanvasView(
       if (access === undefined) return;
       const config = access.getZoomConfig();
       const next = zoom === "fit" ? config.autoZoom : zoom;
-      if (Number.isFinite(next) && next > 0 && next !== config.zoom) {
-        access.setZoomConfig({ ...config, zoom: next });
+      // Marked when chosen, so a resize keeps it (#1817): a chosen zoom equal to Fit's is still
+      // the person's.
+      const chosen = zoom !== "fit";
+      if (
+        Number.isFinite(next) &&
+        next > 0 &&
+        (next !== config.zoom || chosen !== (config.webforgeChosen === true))
+      ) {
+        access.setZoomConfig({ ...config, zoom: next, webforgeChosen: chosen });
       }
     },
     // At the next frame: Puck sets a new zoom and the height that goes with it in two renders,
