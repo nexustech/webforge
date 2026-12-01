@@ -28,6 +28,9 @@ describe("what an error says (UI rules §8.1, #1737)", () => {
       "assistant.signIn.keychain-unavailable",
       "help.missing",
       "publish.test.cancelled",
+      "ui.form.fixErrors",
+      "fonts.download.damaged",
+      "aiApps.shown.expired",
     ]) {
       expect(isErrorKey(key), key).toBe(true);
     }

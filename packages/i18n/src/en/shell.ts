@@ -38,7 +38,7 @@ export const shell = {
   "ui.form.cancel": "Cancel",
   // A form drawn as a step inside another dialog goes back to the step before it (#1456).
   "ui.form.back": "Back",
-  "ui.form.fixErrors": "Some values need fixing before they can be saved.",
+  "ui.form.fixErrors": "Some values can't be saved yet. Fix the ones marked, then save again.",
   // A form's fields most people can leave as they are, folded under a button (#1172).
   "ui.form.moreOptions": "More Options",
   // What a form says is wrong with a value, unless its schema says it its own way (2.21).

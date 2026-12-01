@@ -3,21 +3,22 @@ import type { ComponentMessageKey } from "./components.js";
 /**
  * Whether the catalogue names `key` as an error (#1737): a part of it, between dots or hyphens, is
  * `failed`, `error`, `unreadable`, `refused`, `rejected`, `notSaved`, `offline`, `unreachable`,
- * `diskFull`, `tooLarge`, `cancelled`, `invalid`, `missing`, `unavailable` or `unknown`, or ends in
- * `Failed`, `Error`, `NotSaved`, `Unreadable`, `Offline`, `Unavailable` or `Unreachable`
- * (`loadFailed`, `capture-failed`, `versionNotSaved`). Every one says what went wrong and what to
- * do next ({@link saysNextStep}), as UI rules §8.1 asks, unless it's a name or one of
- * {@link ERROR_EXCEPTIONS}. Disabled reasons read "why: what to do." instead (UR-11, `reasons.ts`):
- * a short line under an item needs the colon; an error has room for two sentences.
+ * `diskFull`, `tooLarge`, `cancelled`, `invalid`, `missing`, `unavailable`, `unknown`, `damaged` or
+ * `expired`, or ends in `Failed`, `Error`, `Errors`, `NotSaved`, `Unreadable`, `Offline`,
+ * `Unavailable` or `Unreachable` (`loadFailed`, `capture-failed`, `versionNotSaved`, `fixErrors`).
+ * Every one says what went wrong and what to do next ({@link saysNextStep}), as UI rules §8.1 asks,
+ * unless it's a name or one of {@link ERROR_EXCEPTIONS}. Disabled reasons read "why: what to do."
+ * instead (UR-11, `reasons.ts`): a short line under an item needs the colon; an error has room for
+ * two sentences.
  */
 export function isErrorKey(key: string): boolean {
   return key
     .split(/[.-]/)
     .some(
       (part) =>
-        /^(failed|error|errors|unreadable|refused|rejected|notsaved|offline|unreachable|diskfull|toolarge|cancelled|canceled|invalid|missing|unavailable|unknown)$/i.test(
+        /^(failed|error|errors|unreadable|refused|rejected|notsaved|offline|unreachable|diskfull|toolarge|cancelled|canceled|invalid|missing|unavailable|unknown|damaged|expired)$/i.test(
           part,
-        ) || /(Failed|Error|NotSaved|Unreadable|Offline|Unavailable|Unreachable)$/.test(part),
+        ) || /(Failed|Errors?|NotSaved|Unreadable|Offline|Unavailable|Unreachable)$/.test(part),
     );
 }
 
