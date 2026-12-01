@@ -90,7 +90,7 @@ describe("Site Check's Write One… (#873)", () => {
     const use = within(dialog).getByRole("button", { name: "Use This" });
     expect(use.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(use.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Write the text first.",
+      "No text yet: write it first.",
     );
     await user.click(use);
     expect(session.history.entries()).toEqual([]);

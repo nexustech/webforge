@@ -82,7 +82,9 @@ describe("the List toolbar (SP-4)", () => {
     // Off, saying why to the keyboard too (#1677).
     for (const name of ["Add item before", "Add item after"]) {
       expect(button(name).getAttribute("aria-disabled")).toBe("true");
-      expect(describedText(button(name))).toBe("Select an item in the list first.");
+      expect(describedText(button(name))).toBe(
+        "Nothing selected: select an item in the list first.",
+      );
       await userEvent.click(button(name));
     }
     expect(items()).toEqual(["Bread", "Cakes"]);

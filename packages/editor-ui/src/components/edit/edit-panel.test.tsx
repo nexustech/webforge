@@ -160,13 +160,13 @@ describe("EditPanel", () => {
       document.getElementById(element?.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
     // Nothing copied, nothing changed: each off, saying why.
     expect(button("Paste")?.disabled).toBe(true);
-    expect(described(button("Paste"))).toContain("Copy a group first.");
+    expect(described(button("Paste"))).toContain("Nothing copied: copy a group first.");
     expect(button("Reset")?.disabled).toBe(true);
     expect(described(button("Reset"))).toContain("Nothing in this group is changed.");
     // Copied: Paste is on, and its tooltip is its name alone.
     fireEvent.click(button("Copy") as HTMLButtonElement);
     expect(button("Paste")?.disabled).toBe(false);
-    expect(described(button("Paste"))).not.toContain("Copy a group first.");
+    expect(described(button("Paste"))).not.toContain("Nothing copied: copy a group first.");
   });
 
   it("says a locked group's options can't change, not that nothing changed or fits (#1714)", () => {
@@ -197,16 +197,20 @@ describe("EditPanel", () => {
       );
     const described = (element: HTMLElement | undefined) =>
       document.getElementById(element?.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
-    // Copied while it could change; then its one setting is locked, as in Content mode.
+    // Copied while it could change; then its one setting is off by its own `unavailable`.
     fireEvent.click(button("Copy") as HTMLButtonElement);
     rerender(<EditPanel {...props} fields={[field(true)]} />);
 
     // Reset: changed, but locked.
     expect(button("Reset")?.disabled).toBe(true);
-    expect(described(button("Reset"))).toContain("Its options can't change now.");
+    expect(described(button("Reset"))).toContain(
+      "Some options here are off for now: each says why under it.",
+    );
     // Paste: what's copied fits, but only a locked setting.
     expect(button("Paste")?.disabled).toBe(true);
-    expect(described(button("Paste"))).toContain("Its options can't change now.");
+    expect(described(button("Paste"))).toContain(
+      "Some options here are off for now: each says why under it.",
+    );
   });
 
   it("shows the element's content fields first, its style fields on the Style tab", async () => {

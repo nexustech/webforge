@@ -151,15 +151,15 @@ describe("ElementMenu (1.35)", () => {
           at={{ x: 0, y: 0 }}
           onClose={vi.fn()}
           onRename={undefined}
-          renameReason="Rename this element in Layers."
+          renameReason="Part of the shared Header: rename it in Layers."
         />
       </CommandRegistryProvider>,
     );
     const rename = menu().getByRole("menuitem", { name: "Rename" });
     const remove = menu().getByRole("menuitem", { name: /^Delete/ });
 
-    expect(describedText(rename)).toBe("Rename this element in Layers.");
-    expect(rename.textContent).toBe("RenameRename this element in Layers.");
+    expect(describedText(rename)).toBe("Part of the shared Header: rename it in Layers.");
+    expect(rename.textContent).toBe("RenamePart of the shared Header: rename it in Layers.");
     expect(describedText(remove)).toBe("Nothing to delete.");
     expect(remove.textContent).toContain("Nothing to delete.");
     // One that's on says nothing more.
@@ -401,9 +401,9 @@ describe("CanvasElementMenu (1.35)", () => {
 
     act(() => engine.rightClick({ nodeId: "header", x: 0, y: 0 }));
 
-    expect(items()[0]).toEqual(["RenameRename this element in Layers.", true]);
+    expect(items()[0]).toEqual(["RenamePart of the shared Header: rename it in Layers.", true]);
     expect(describedText(menu().getByRole("menuitem", { name: "Rename" }))).toBe(
-      "Rename this element in Layers.",
+      "Part of the shared Header: rename it in Layers.",
     );
   });
 });

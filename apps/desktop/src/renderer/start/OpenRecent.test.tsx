@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Toaster, TooltipProvider, toast } from "@webforge/editor-ui";
+import { Toaster, TooltipProvider } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
@@ -245,8 +245,6 @@ describe("File › Open Recent (3.18, PF-1)", () => {
     });
     await waitFor(() => expect(latest).toHaveBeenCalledOnce());
     expect(first).not.toHaveBeenCalled();
-    // Its message would otherwise wait in the toasts' store for the next test's Toaster.
-    toast.dismiss();
   });
 
   it("says when a site's file has gone, and lists the sites again without it", async () => {

@@ -127,7 +127,15 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             size="sm"
             type="submit"
             unavailable={url === undefined}
-            tooltip={url === undefined ? t("assistant.provider.addressHint") : undefined}
+            tooltip={
+              url === undefined
+                ? t(
+                    address.trim() === ""
+                      ? "assistant.provider.save.noAddress"
+                      : "assistant.provider.save.badAddress",
+                  )
+                : undefined
+            }
           >
             {t("assistant.provider.useServer")}
           </Button>

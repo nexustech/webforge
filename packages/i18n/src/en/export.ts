@@ -4,7 +4,7 @@ export const exportSite = {
   "export.zipDialogTitle": "Save Your Site as a ZIP File",
   "export.zipFileType": "ZIP file",
   // Why Export Site… is disabled while one runs (#1010).
-  "export.running": "An export is already running.",
+  "export.running": "An export is already running: wait for it to finish.",
   // The export dialog (3.3).
   "export.dialog.title": "Export Site",
   "export.dialog.description":

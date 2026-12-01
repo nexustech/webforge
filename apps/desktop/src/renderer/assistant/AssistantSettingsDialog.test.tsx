@@ -53,7 +53,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
 
     // Off, saying why to the keyboard too, and Enter doesn't set it (#1677).
     expect(set.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(set)).toBe("Type a limit between $1 and $1,000 first.");
+    expect(describedText(set)).toBe("Not a limit that can be set: type one between $1 and $1,000.");
     await user.type(field, "0{Enter}");
     await user.click(set);
     expect(update).not.toHaveBeenCalled();

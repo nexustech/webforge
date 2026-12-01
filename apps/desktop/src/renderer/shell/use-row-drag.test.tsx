@@ -44,10 +44,13 @@ const setUp = () => {
   return { onDrop, onClick, row, view };
 };
 
-/** The style that forces the cursor while a row is dragged, if one is. */
+/**
+ * The style that forces the cursor while a row is dragged, if one is: by its own rule, as the
+ * document holds others with a cursor in them (Sonner's, which every test's setup loads, #1487).
+ */
 const dragStyle = () =>
   [...document.head.querySelectorAll("style")].find((style) =>
-    style.textContent?.includes("cursor"),
+    style.textContent?.startsWith("* { cursor:"),
   );
 
 describe("useRowDrag (#271)", () => {

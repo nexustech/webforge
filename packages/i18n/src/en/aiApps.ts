@@ -31,7 +31,7 @@ export const aiApps = {
   "aiApps.removeConfirm": "Remove",
   "aiApps.add": "Add AI App…",
   // Why Add AI App is off, while it is (#1451).
-  "aiApps.add.off": "Turn on “Let AI apps connect” first.",
+  "aiApps.add.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
   "aiApps.add.which": "Which app?",
   "aiApps.client.claude.label": "Claude Desktop",
   "aiApps.client.claude.hint":

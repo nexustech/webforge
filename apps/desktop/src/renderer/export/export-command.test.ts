@@ -379,7 +379,7 @@ describe("registerExportCommand", () => {
     registry.run(EXPORT_COMMAND_ID);
     expect(registry.get(EXPORT_COMMAND_ID)).toMatchObject({
       enabled: false,
-      disabledReason: "An export is already running.",
+      disabledReason: "An export is already running: wait for it to finish.",
     });
     (await shown("web-address")).answer("skip");
     const options = await shown("options");

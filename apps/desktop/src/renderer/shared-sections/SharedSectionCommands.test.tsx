@@ -62,14 +62,37 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([false, false, false]);
     // Each says why it's off (#1010).
     expect([reason(RENAME), reason(DETACH), reason(DELETE)]).toEqual(
-      Array(3).fill("Select a shared section on this page first."),
+      Array(3).fill("No shared section selected: select one on this page first."),
     );
 
     const selected = saveAndSelectCopy(session);
     expect(selected).toBeDefined();
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Select a section of this page to save it.");
+    expect(reason(SAVE)).toBe(
+      "Already shared, as a linked copy: select another section to save it.",
+    );
     expect([enabled(RENAME), enabled(DETACH), enabled(DELETE)]).toEqual([true, true, true]);
+  });
+
+  it("says why Save is off for each kind of selection (UR-11, #1773)", () => {
+    const { session, reason } = setUp();
+    const site = session.history.document.getState();
+    const header = site.layout.header[0]?.props.id;
+    if (header === undefined) throw new Error("no Header");
+
+    session.select(null);
+    expect(reason(SAVE)).toBe("Nothing selected: select a section of this page to save it.");
+    session.select(header);
+    expect(reason(SAVE)).toBe("Part of the shared Header: it's on every page already.");
+    // An element inside a section of the page.
+    const inside = (
+      site.pages[site.homePageId]?.doc.content[0]?.props.content as
+        | { props: { id: string } }[]
+        | undefined
+    )?.[0]?.props.id;
+    if (inside === undefined) throw new Error("no element in the first section");
+    session.select(inside);
+    expect(reason(SAVE)).toBe("Not a section: select the section it's in to save it.");
   });
 
   it("turns them all off while the layout is locked, or several elements are selected", () => {
@@ -77,13 +100,15 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
 
     registered.setLayoutLocked(true);
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Switch to Design mode to change the layout.");
+    expect(reason(SAVE)).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
     registered.setLayoutLocked(false);
     expect(enabled(SAVE)).toBe(true);
     // Another element selected too (1.31).
     session.toggleSelected("heading-1");
     expect(enabled(SAVE)).toBe(false);
-    expect(reason(SAVE)).toBe("Select just one section.");
+    expect(reason(SAVE)).toBe("More than one selected: select just one section.");
   });
 
   it("asks for a name to save under, the section's own, and for one to rename to", () => {

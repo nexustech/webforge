@@ -65,7 +65,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     // With no code, Sign In is off and says why; Enter sends nothing (#1677).
     const finish = screen.getByRole("button", { name: "Sign In" });
     expect(finish.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(finish)).toBe("Paste the code first.");
+    expect(describedText(finish)).toBe("No code yet: paste it first.");
     await user.type(field, "  {Enter}");
     expect(api.finishSignIn).not.toHaveBeenCalled();
     await user.clear(field);
@@ -90,7 +90,15 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     const use = screen.getByRole("button", { name: "Use This Server" });
     // Off, saying why to the keyboard too (#1677).
     expect(use.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(use)).toBe("Enter the server's web address, starting with https://.");
+    expect(describedText(use)).toBe(
+      "No web address yet: enter the server's, starting with https:// or http://.",
+    );
+    // Typed, but not a web address: a reason of its own (#1773).
+    await user.type(screen.getByRole("textbox", { name: "Server address" }), "localhost:11434");
+    expect(describedText(use)).toBe(
+      "Not a web address: enter one starting with https:// or http://, such as http://localhost:11434.",
+    );
+    await user.clear(screen.getByRole("textbox", { name: "Server address" }));
     await user.type(
       screen.getByRole("textbox", { name: "Server address" }),
       "https://ai.example.org/v1",
@@ -144,7 +152,7 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     api.setKey.mockResolvedValue({ status: "insecure-server" });
     // With no key, Save Key is off and says why; Enter sends nothing (#1677).
     const save = screen.getByRole("button", { name: "Save Key" });
-    expect(describedText(save)).toBe("Paste the key first.");
+    expect(describedText(save)).toBe("No key yet: paste it first.");
     await user.type(screen.getByLabelText("Key for this server, if it needs one"), "{Enter}");
     expect(api.setKey).not.toHaveBeenCalled();
 

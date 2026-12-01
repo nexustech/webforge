@@ -75,7 +75,7 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     for (const name of names) {
       const button = dialog.getByRole("button", { name });
       expect(button.getAttribute("aria-disabled"), name).toBe("true");
-      expect(reason(name), name).toBe("Write what happened first.");
+      expect(reason(name), name).toBe("Nothing written yet: say what happened first.");
       // Reachable, so the keyboard hears why; a click does nothing.
       await user.click(button);
     }
