@@ -1,0 +1,339 @@
+import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { createSite } from "@webforge/model";
+import { ProjectStore } from "@webforge/storage";
+import { settledFit, sizeReadout } from "./canvas-click.js";
+import { sizeWindow } from "./fits.js";
+import { launchDesktopApp, waitForCanvas } from "./launch.js";
+
+// The editor's marks on the canvas, at any zoom (#1789, UI rules §8.2 and §8.4): a hint is drawn at
+// 11 px on screen or more without moving the page, and the selection's spacing grips cover none of
+// the hint or of the section's text, all inside the page. A side too thin for its grip moves it
+// outside the edge, or, at the page's edge, onto the edge, where at Fit in a small window it may
+// cover 1 px of the text (coordinator, 1 Dec 2026), never more.
+
+let app: ElectronApplication | undefined;
+let page: Page;
+
+test.afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+const canvas = () => page.frameLocator(".editor__canvas iframe");
+const left = () => page.getByRole("region", { name: "Left panels" });
+
+/** A box in the canvas page's own pixels, from the top of the page. */
+type Box = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+};
+
+/** What the canvas draws for the selected section, and the hint in it if any, in page pixels. */
+type Marks = {
+  /** The page's zoom: its size on screen over its own. */
+  readonly zoom: number;
+  /** The hint's text size, as drawn over its slot, and where; none without a hint. */
+  readonly hint?: { readonly size: number; readonly box: Box };
+  /** The boxes of the section's text, line by line (its hint's slot among them). */
+  readonly text: readonly Box[];
+  readonly grips: readonly { readonly name: string; readonly box: Box }[];
+  /** The page's width. */
+  readonly width: number;
+  /** The section's height: it grows if its hint lays the page out at its drawn size. */
+  readonly height: number;
+};
+
+/** Measures `section`'s grips (it is selected) and its hint, as {@link Marks}. */
+async function marks(section: Locator): Promise<Marks> {
+  const zoom = await page
+    .locator(".editor__canvas iframe")
+    .evaluate(
+      (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
+    );
+  return section.evaluate((element, zoom) => {
+    const document = element.ownerDocument;
+    const view = document.defaultView;
+    if (view === null) throw new Error("No canvas window");
+    const onPage = (rect: Box): Box => ({
+      left: rect.left + view.scrollX,
+      right: rect.right + view.scrollX,
+      top: rect.top + view.scrollY,
+      bottom: rect.bottom + view.scrollY,
+    });
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const outer = onPage(element.getBoundingClientRect());
+    // Every text in it that shows something: what a grip must not cover.
+    function* texts(root: Node): Generator<Text> {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node instanceof Text && node.data.trim() !== "") yield node;
+      }
+    }
+    const hint = element.querySelector<HTMLElement>("[data-wf-hint]");
+    let drawnHint: Marks["hint"];
+    if (hint !== null) {
+      // The hint's text is drawn by its ::after, which has no box of its own to read: measured as
+      // a copy of it, at its size and wrapping as it does, from the slot it is drawn over.
+      const drawn = view.getComputedStyle(hint, "::after");
+      const probe = document.createElement("span");
+      probe.textContent = hint.dataset["wfHint"] ?? "";
+      Object.assign(probe.style, {
+        position: "absolute",
+        font: drawn.font,
+        lineHeight: drawn.lineHeight,
+        width: "max-content",
+        maxWidth: drawn.maxWidth,
+        padding: drawn.padding,
+        whiteSpace: drawn.whiteSpace,
+      });
+      document.body.append(probe);
+      const size = probe.getBoundingClientRect();
+      probe.remove();
+      const slot = onPage(hint.getBoundingClientRect());
+      const middle = (slot.top + slot.bottom) / 2;
+      // Drawn further left where it would run past the page's edge (`keepHintsOnPage`).
+      const left = slot.left - px(hint.style.getPropertyValue("--wf-hint-shift"));
+      drawnHint = {
+        size: px(drawn.fontSize),
+        box: {
+          left,
+          right: left + size.width,
+          top: middle - size.height / 2,
+          bottom: middle + size.height / 2,
+        },
+      };
+    }
+    return {
+      zoom,
+      ...(drawnHint === undefined ? {} : { hint: drawnHint }),
+      text: [...texts(element)].flatMap((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return [...range.getClientRects()].map(onPage);
+      }),
+      grips: [...document.querySelectorAll<HTMLElement>(".wf-grip")].map((grip) => ({
+        name: `${grip.dataset["property"]} ${grip.dataset["side"]}`,
+        box: onPage(grip.getBoundingClientRect()),
+      })),
+      width: document.documentElement.scrollWidth,
+      height: outer.bottom - outer.top,
+    };
+  }, zoom);
+}
+
+/** How far, on screen, `grip` reaches into `box` across the edge it is on; 0 when they don't meet. */
+function reach(name: string, grip: Box, box: Box, zoom: number): number {
+  const across =
+    Math.min(grip.right, box.right) - Math.max(grip.left, box.left) > 0 &&
+    Math.min(grip.bottom, box.bottom) - Math.max(grip.top, box.top) > 0;
+  if (!across) return 0;
+  const vertical = name.endsWith("top") || name.endsWith("bottom");
+  const depth = vertical
+    ? Math.min(grip.bottom, box.bottom) - Math.max(grip.top, box.top)
+    : Math.min(grip.right, box.right) - Math.max(grip.left, box.left);
+  return depth * zoom;
+}
+
+/**
+ * What's wrong with `seen`, as "what: why", so a failure names every fault at once. A grip may
+ * reach `allowance` px on screen into the section's text or its hint, and no more.
+ */
+function faults(seen: Marks, allowance: number): string[] {
+  const found: string[] = [];
+  if (seen.hint !== undefined && seen.hint.size * seen.zoom < 10.95) {
+    found.push(`hint: ${(seen.hint.size * seen.zoom).toFixed(1)} px on screen`);
+  }
+  for (const { name, box } of seen.grips) {
+    const intoHint = seen.hint === undefined ? 0 : reach(name, box, seen.hint.box, seen.zoom);
+    if (intoHint > allowance) found.push(`${name} grip: ${intoHint.toFixed(1)} px over the hint`);
+    const intoText = Math.max(0, ...seen.text.map((text) => reach(name, box, text, seen.zoom)));
+    if (intoText > allowance) {
+      found.push(`${name} grip: ${intoText.toFixed(1)} px over the section's text`);
+    }
+    if (box.left < 0 || box.right > seen.width || box.top < 0) {
+      found.push(`${name} grip: outside the page`);
+    }
+  }
+  return found;
+}
+
+const layers = () => left().getByRole("tree", { name: "Layers" });
+
+/** Selects the layer `name` (the first of that name) in Layers, which selects it on the canvas. */
+async function selectLayer(name: RegExp): Promise<void> {
+  await layers().getByRole("treeitem", { name }).first().click();
+}
+
+for (const size of [
+  { width: 960, height: 600 },
+  { width: 1366, height: 768 },
+]) {
+  test(`hints readable and clear of the grips at Fit, 50% and 100%, ${size.width} × ${size.height} (#1789)`, async () => {
+    app = await launchDesktopApp();
+    page = await app.firstWindow();
+    await waitForCanvas(page);
+    await sizeWindow(app, page, size);
+
+    // Contact buttons with none turned on: a section whose only content is its hint (#1785).
+    await left().getByRole("tab", { name: "Add", exact: true }).click();
+    await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
+    const panel = page.getByRole("region", { name: "Right panels" });
+    await panel.getByRole("tab", { name: "Style" }).click();
+    for (const name of ["Call button", "Email button"]) {
+      await panel.getByRole("switch", { name }).click();
+      await expect(panel.getByRole("switch", { name })).not.toBeChecked();
+    }
+    const hint = canvas().locator("[data-wf-hint]");
+    await expect(hint).toBeVisible();
+    const contact = canvas().locator("section", { has: hint });
+
+    // The Header, which has no grips, left off this page: its first Section is at the page's top,
+    // with no room above it for a grip (#1789). The Header's row is the first.
+    const header = layers().getByRole("treeitem").first();
+    await header.hover();
+    await layers().getByRole("button", { name: "Shown. Choose whether Header shows…" }).click();
+    await page.getByRole("menuitemradio", { name: "Don't Publish" }).click();
+    await expect(canvas().locator(".site-header")).toHaveCount(0);
+    const first = canvas().locator("section").first();
+    await expect(first).toHaveText(/Welcome to our business/);
+
+    const zoom = page
+      .getByRole("toolbar", { name: "Canvas" })
+      .getByRole("combobox", { name: "Zoom" });
+    const heights: Record<string, number> = {};
+    // Each section selected first, then each zoom: selecting the shared Footer's Contact buttons
+    // shows the banner over the canvas, which fits the page again (#134, #1806).
+    for (const [what, section, select] of [
+      ["Contact buttons", contact, /^(On every page )?Contact buttons /],
+      ["the page's first section", first, /^Section/],
+    ] as const) {
+      await selectLayer(select);
+      await expect(canvas().locator(".wf-grip").first()).toBeVisible();
+      for (const [label, scale] of [
+        ["Fit", undefined],
+        ["50%", "50%"],
+        ["100%", "100%"],
+      ] as const) {
+        if (scale === undefined) {
+          await zoom.selectOption("fit");
+          await settledFit(page);
+        } else {
+          await zoom.selectOption(scale);
+          await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
+        }
+        // A grip on the page's edge reaches 0.7 px into text 16 px in from it at 33% (5.3 px on
+        // screen, the grip 6): 1 px at Fit, none from 50%.
+        const allowance = scale === undefined ? 1 : 0;
+        // Once the grips have measured the zoom they are drawn at, and still at it after.
+        await expect
+          .poll(async () => faults(await marks(section), allowance), {
+            message: `${what} at ${label}`,
+          })
+          .toEqual([]);
+        await expect(zoom).toHaveValue(
+          scale === undefined ? "fit" : String(Number.parseInt(scale, 10) / 100),
+        );
+        heights[label] = (await marks(contact)).height;
+      }
+    }
+    // Zooming never lays the page out again (§8.2): the hint's slot stays its own size.
+    expect(new Set(Object.values(heights)).size, JSON.stringify(heights)).toBe(1);
+  });
+}
+
+/**
+ * A site whose Footer has three columns, the last a Heading showing Site Settings' phone number,
+ * which is empty: its hint, in the narrowest place near the page's right edge. Returns the site
+ * file's path, in `folder`.
+ */
+function siteWithPhoneInFooter(folder: string): string {
+  const path = join(folder, "Bakery.wforge");
+  const site = createSite({
+    name: "Bakery",
+    language: "en",
+    homeTitle: "Home",
+    notFoundTitle: "Not found",
+  });
+  const column = (id: string, content: readonly unknown[]) => ({
+    type: "FooterColumn",
+    props: { id, content: [...content] },
+  });
+  const heading = (id: string, text: string, bindings?: Record<string, string>) => ({
+    type: "Heading",
+    props: { id, text, size: "small", ...(bindings === undefined ? {} : { bindings }) },
+  });
+  site.layout.footer = [
+    {
+      type: "Footer",
+      props: {
+        id: "footer",
+        text: "Thanks for visiting.",
+        variant: "columns",
+        columns: [
+          column("footer-one", [heading("footer-visit", "Visit us")]),
+          column("footer-two", [heading("footer-open", "Open daily")]),
+          column("footer-call", [heading("footer-phone", "Phone", { text: "contact.phone" })]),
+        ],
+      },
+    },
+  ] as typeof site.layout.footer;
+  const store = ProjectStore.create(path, { name: "Bakery" });
+  try {
+    store.saveSite(site);
+  } finally {
+    store.close();
+  }
+  return path;
+}
+
+test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 600 (#1789)", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "webforge-hint-"));
+  try {
+    app = await launchDesktopApp({ args: [siteWithPhoneInFooter(folder)] });
+    page = await app.firstWindow();
+    await waitForCanvas(page);
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await settledFit(page);
+
+    const footer = canvas().locator(".site-footer");
+    const hint = footer.locator("[data-wf-hint]");
+    await expect(hint).toHaveText("Add your phone number in Site Settings");
+    // Once it has been placed for the zoom it is drawn at.
+    await expect
+      .poll(async () => {
+        const seen = await marks(footer);
+        const drawn = seen.hint;
+        if (drawn === undefined) return ["no hint"];
+        const found: string[] = [];
+        const onScreen = drawn.size * seen.zoom;
+        if (onScreen < 10.95) found.push(`hint: ${onScreen.toFixed(1)} px on screen`);
+        if (drawn.box.left < 0)
+          found.push(`hint: ${(-drawn.box.left).toFixed(0)} px past the left`);
+        if (drawn.box.right > seen.width + 0.5) {
+          found.push(`hint: ${(drawn.box.right - seen.width).toFixed(0)} px past the right`);
+        }
+        return found;
+      })
+      .toEqual([]);
+    // Nothing scrolls sideways: not the page, nor the canvas around it.
+    const sideways = await canvas()
+      .locator("html")
+      .evaluate((root) => root.scrollWidth - root.clientWidth);
+    expect(sideways).toBeLessThanOrEqual(0);
+    const around = await page
+      .locator(".editor__canvas")
+      .evaluate((area) => area.scrollWidth - area.clientWidth);
+    expect(around).toBeLessThanOrEqual(0);
+  } finally {
+    // Closed before its folder goes, which it holds open.
+    await app?.close();
+    app = undefined;
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});

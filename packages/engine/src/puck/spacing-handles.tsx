@@ -23,6 +23,7 @@ import {
   useState,
 } from "react";
 import type { FieldDrag } from "../canvas-engine.js";
+import { canvasZoom } from "./canvas-zoom.js";
 import { startGripDrag } from "./grip-drag.js";
 import { componentSelector, elementOf } from "./puck-dom.js";
 
@@ -61,6 +62,12 @@ export function boxHandleFields(
  * the same size on screen whatever the zoom. Top and bottom grips sit left of the middle, clear of
  * the floating + on a section's bottom edge. The padding grips sit in a box over the box that
  * holds the padding ({@link paddingBoxOf}), the outline unless that is a column inside it.
+ *
+ * A side whose padding is too thin on screen to hold its grip ({@link TIGHT_PADDING}) has its padding
+ * grip moved (#1789, {@link placeGrips}): just outside the edge (`data-tight`), where it covers none
+ * of the element's content, with that side's margin grip further out to make room; or, where the
+ * page has no room outside the edge for it, onto the edge itself (`data-edge`), at its full size, as
+ * a thinner grip would be harder to take.
  */
 /** The grips' solid tints (SP-3): the spacing overlay's, strong enough to grab. */
 const GRIP_TINT = { margin: "#e8913a", padding: "#5f9e45" } as const;
@@ -100,6 +107,24 @@ export const SPACING_HANDLES_CSS = `
 .wf-grip[data-property="padding"][data-side="right"] { right: calc(3px / var(--wf-zoom, 1)); }
 .wf-grip[data-property="margin"][data-side="top"] { top: calc(-9px / var(--wf-zoom, 1)); }
 .wf-grip[data-property="margin"][data-side="bottom"] { bottom: calc(-9px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-tight~="top"] > .wf-grip[data-side="top"] { top: calc(-9px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-tight~="bottom"] > .wf-grip[data-side="bottom"] { bottom: calc(-9px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-tight~="left"] > .wf-grip[data-side="left"] { left: calc(-9px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-tight~="right"] > .wf-grip[data-side="right"] { right: calc(-9px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-tight~="top"] ~ .wf-grip[data-property="margin"][data-side="top"] { top: calc(-18px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-tight~="bottom"] ~ .wf-grip[data-property="margin"][data-side="bottom"] { bottom: calc(-18px / var(--wf-zoom, 1)); }
+.wf-padding-grips[data-edge~="top"] > .wf-grip[data-side="top"] { top: 0; }
+.wf-padding-grips[data-edge~="bottom"] > .wf-grip[data-side="bottom"] { bottom: 0; }
+.wf-padding-grips[data-edge~="left"] > .wf-grip[data-side="left"] { left: 0; }
+.wf-padding-grips[data-edge~="right"] > .wf-grip[data-side="right"] { right: 0; }
+.wf-padding-grips[data-margin-edge~="top"] ~ .wf-grip[data-property="margin"][data-side="top"] {
+  top: 0;
+  left: calc(50% - 12px / var(--wf-zoom, 1));
+}
+.wf-padding-grips[data-margin-edge~="bottom"] ~ .wf-grip[data-property="margin"][data-side="bottom"] {
+  bottom: 0;
+  left: calc(50% - 12px / var(--wf-zoom, 1));
+}
 .wf-grip-readout {
   position: absolute;
   left: 50%;
@@ -115,6 +140,63 @@ export const SPACING_HANDLES_CSS = `
   transform: translate(-50%, -50%) scale(calc(1 / var(--wf-zoom, 1)));
 }
 `;
+
+/**
+ * The least padding, in pixels on screen, that holds a padding grip inside its edge: the grip's 3 px
+ * gap and 6 px thickness, and 3 px between it and the content (#1789).
+ */
+const TIGHT_PADDING = 12;
+
+/**
+ * The room, in pixels on screen, a padding grip moved outside its edge needs there: its own 9 px,
+ * and above and below the margin grip's, which moves out past it.
+ */
+const ROOM_OUTSIDE: Readonly<Record<BoxSide, number>> = { top: 18, right: 9, bottom: 18, left: 9 };
+
+/**
+ * Where the grips go, as the sides each attribute lists: padding grips moved outside their edge
+ * (`data-tight`) or onto it (`data-edge`), and margin grips onto their edge (`data-margin-edge`).
+ */
+export type GripPlaces = {
+  readonly tight: string;
+  readonly edge: string;
+  readonly marginEdge: string;
+};
+
+/** The room, in pixels on screen, a margin grip needs outside its edge: its 9 px. */
+const MARGIN_ROOM = 9;
+
+/**
+ * Where each padding grip goes (#1789), from the padding on each side and the room in the page
+ * outside each edge, both in the page's own pixels, at `zoom`: a side with less padding than
+ * {@link TIGHT_PADDING} on screen moves its grip outside the edge where the page has
+ * {@link ROOM_OUTSIDE} for it there, or onto the edge where it hasn't (a full-width section's
+ * sides, the page's first section's top), since the canvas shows nothing past the page. A margin
+ * grip with no room outside the element (`marginRoom`, from its own edges) goes onto the edge too,
+ * beside the padding grip.
+ */
+export function placeGrips(
+  padding: Readonly<Record<BoxSide, number>>,
+  room: Readonly<Record<BoxSide, number>>,
+  marginRoom: Readonly<Record<"top" | "bottom", number>>,
+  zoom: number,
+): GripPlaces {
+  const tight = BOX_SIDES.filter((side) => padding[side] * zoom < TIGHT_PADDING);
+  const outside = tight.filter((side) => room[side] * zoom >= ROOM_OUTSIDE[side]);
+  return {
+    tight: outside.join(" "),
+    edge: tight.filter((side) => !outside.includes(side)).join(" "),
+    marginEdge: (["top", "bottom"] as const)
+      .filter((side) => marginRoom[side] * zoom < MARGIN_ROOM)
+      .join(" "),
+  };
+}
+
+/** No grip moved: every side holds its padding grip inside. */
+const IN_PLACE: GripPlaces = { tight: "", edge: "", marginEdge: "" };
+
+const samePlaces = (a: GripPlaces, b: GripPlaces) =>
+  a.tight === b.tight && a.edge === b.edge && a.marginEdge === b.marginEdge;
 
 /** No inset: the padding grips on the outline's edges. */
 const NO_INSET: Readonly<Record<BoxSide, number>> = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -202,6 +284,8 @@ export function SpacingHandles({
   // The padding box's edges, in from the outline's: where the padding grips go.
   const paddingGrips = useRef<HTMLSpanElement>(null);
   const [inset, setInset] = useState(NO_INSET);
+  // The sides too thin to hold their padding grip inside, and where those grips go.
+  const [places, setPlaces] = useState(IN_PLACE);
   const remeasure = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const grips = paddingGrips.current;
@@ -212,11 +296,42 @@ export function SpacingHandles({
     const measure = () => {
       const element = elementOf(document, nodeId);
       const box = element ? paddingBoxOf(element) : undefined;
-      if (box === undefined || box === element) {
+      if (box === undefined) {
         setInset(NO_INSET);
+        setPlaces(IN_PLACE);
         return;
       }
       const shown = box.getBoundingClientRect();
+      const outer = (element ?? box).getBoundingClientRect();
+      const style = frame.getComputedStyle(box);
+      const page = document.documentElement;
+      const left = shown.left + frame.scrollX;
+      const top = shown.top + frame.scrollY;
+      // By the zoom now: a change of zoom renders the outline again, which measures again below.
+      const placed = placeGrips(
+        {
+          top: Number.parseFloat(style.paddingTop) || 0,
+          right: Number.parseFloat(style.paddingRight) || 0,
+          bottom: Number.parseFloat(style.paddingBottom) || 0,
+          left: Number.parseFloat(style.paddingLeft) || 0,
+        },
+        {
+          top,
+          right: page.scrollWidth - (left + shown.width),
+          bottom: page.scrollHeight - (top + shown.height),
+          left,
+        },
+        {
+          top: outer.top + frame.scrollY,
+          bottom: page.scrollHeight - (outer.bottom + frame.scrollY),
+        },
+        canvasZoom(outline),
+      );
+      setPlaces((now) => (samePlaces(now, placed) ? now : placed));
+      if (box === element) {
+        setInset(NO_INSET);
+        return;
+      }
       const around = outline.getBoundingClientRect();
       const next = {
         top: Math.round(shown.top - around.top),
@@ -353,7 +468,14 @@ export function SpacingHandles({
 
   return (
     <>
-      <span ref={paddingGrips} className="wf-padding-grips" style={inset}>
+      <span
+        ref={paddingGrips}
+        className="wf-padding-grips"
+        style={inset}
+        data-tight={places.tight === "" ? undefined : places.tight}
+        data-edge={places.edge === "" ? undefined : places.edge}
+        data-margin-edge={places.marginEdge === "" ? undefined : places.marginEdge}
+      >
         {grips("padding")}
       </span>
       {grips("margin")}

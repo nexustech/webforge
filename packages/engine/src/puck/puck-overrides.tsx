@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from "react";
 import type { ElementRequest, FieldDrag, InsertPoint } from "../canvas-engine.js";
 import { createActionBar } from "./action-bar.js";
 import type { CanvasFrame } from "./canvas-frame.js";
+import { keepHintsOnPage } from "./canvas-hint.js";
 import { type FrameListenerOptions, listenInFrame } from "./canvas-listeners.js";
 import type { CanvasPage } from "./canvas-page.js";
 import type { CanvasSelection } from "./canvas-selection.js";
@@ -156,6 +157,16 @@ export function createPuckOverrides(options: PuckOverridesOptions): Partial<Over
       const stopListening = listenInFrame(frameWindow, options.frameListeners);
       // The chrome's tooltips, in place of the browser's `title` (#1011).
       const stopTooltips = document === undefined ? undefined : showFrameTooltips(document);
+      // The canvas's zoom on its root, whatever is selected: the marks drawn without a selection,
+      // a hint among them, keep their size on screen by it (#1789).
+      const stopZoom =
+        document === undefined
+          ? undefined
+          : view.onSize((size) =>
+              document.documentElement.style.setProperty("--wf-zoom", String(size.zoom)),
+            );
+      // The canvas's hints, drawn inside the page however near its edge they are (#1789).
+      const stopHints = document === undefined ? undefined : keepHintsOnPage(document);
       // A Header joined to its first section's real height, as the site's script gives it (HH-1).
       const stopJoined = document === undefined ? undefined : followJoinedHeight(document);
       // The window's height a visitor would see, which a Whole screen Hero fills (HH-4).
@@ -170,6 +181,8 @@ export function createPuckOverrides(options: PuckOverridesOptions): Partial<Over
       return () => {
         stopListening();
         stopTooltips?.();
+        stopHints?.();
+        stopZoom?.();
         stopJoined?.();
         stopViewport?.();
         stopColours?.();
