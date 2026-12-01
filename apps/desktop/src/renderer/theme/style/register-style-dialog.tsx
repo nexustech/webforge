@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
+import { ownLookRefusal } from "../../clipboard/index.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
@@ -65,9 +66,17 @@ export function registerStyleDialog(
       item === undefined
         ? t("style.command.any")
         : t("style.command", { item: item.component.label });
-    if (`${enabled}:${label}` === last) return;
-    last = `${enabled}:${label}`;
-    registry.update(COMMAND_IDS.styleThis, { enabled, label });
+    const disabledReason = enabled
+      ? undefined
+      : ownLookRefusal(
+          session.history.document.getState(),
+          session.library,
+          session.ui.getState(),
+          locked,
+        );
+    if (`${enabled}:${label}:${disabledReason}` === last) return;
+    last = `${enabled}:${label}:${disabledReason}`;
+    registry.update(COMMAND_IDS.styleThis, { enabled, label, disabledReason });
   };
   // While it's open, nothing but the person changes the site (AI apps wait, F-AI-1): every step
   // since it opened is its own, to merge or take back.

@@ -11,4 +11,5 @@ export {
   lookChange,
   lookChangeIn,
   lookFieldsOf,
+  ownLookRefusal,
 } from "./apply-look.js";

@@ -24,6 +24,7 @@ import {
   lookChange,
   lookConfirmation,
   lookFieldsOf,
+  ownLookRefusal,
   registerLookCommands,
 } from "./apply-look.js";
 
@@ -428,6 +429,54 @@ describe("registerLookCommands (2.27)", () => {
 
     commands.remove();
     expect(registry.get(LOOK_COMMANDS.page)).toBeUndefined();
+  });
+
+  it("says why it's off: Content mode, the shared Header or Footer, or a part of one (#1801)", () => {
+    // A Footer column, with a Text in it, in the shared Footer.
+    const { session } = setUp((site) => {
+      const footer = site.layout.footer[0];
+      if (footer === undefined) throw new Error("no Footer");
+      footer.props.columns = [
+        {
+          type: "FooterColumn",
+          props: {
+            id: "column",
+            content: [{ type: "Text", props: { id: "note", text: "Open daily" } }],
+          },
+        },
+      ];
+    });
+    const { registry, commands } = registered(session);
+    const reasons = () =>
+      [LOOK_COMMANDS.page, LOOK_COMMANDS.site].map((id) => registry.get(id)?.disabledReason);
+
+    // An element of the page, with a look: on, so no reason; with nothing selected, none either.
+    expect(reasons()).toEqual([undefined, undefined]);
+    session.select(null);
+    expect(reasons()).toEqual([undefined, undefined]);
+    for (const [id, why] of [
+      ["header", "Part of the shared Header: style it in the Edit panel's Style tab."],
+      ["footer", "Part of the shared Footer: style it in the Edit panel's Style tab."],
+      ["column", "Part of the shared Footer: select the Footer to style it."],
+      // A Text in the Footer has a look of its own: on.
+      ["note", undefined],
+    ] as const) {
+      session.select(id);
+      expect(reasons(), id).toEqual([why, why]);
+      expect(
+        ownLookRefusal(
+          session.history.document.getState(),
+          session.library,
+          session.ui.getState(),
+          false,
+        ),
+      ).toBe(why);
+    }
+    commands.setLayoutLocked(true);
+    expect(reasons()).toEqual([
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    ]);
   });
 
   it("runs from the Edit menu", async () => {

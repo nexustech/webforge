@@ -25,6 +25,7 @@ import {
   pageLayers,
   renameLayer,
   renameRefusal,
+  selectSimilarRefusal,
   setLayerHidden,
   setLayerNote,
   setLayerShown,
@@ -445,6 +446,9 @@ describe("a post's Blog design in Layers (#936)", () => {
 
     expect(renameRefusal(session)).toBe("Part of the blog's design: rename it in Layers.");
     expect(hideRefusal(session, false)).toBe("Part of the blog's design: leave it off in Layers.");
+    expect(selectSimilarRefusal(session)).toBe(
+      "Part of the blog's design: select an element of the post to find similar ones.",
+    );
   });
 
   it("renames, hides and notes the design's elements in the Blog, each named by it", () => {
@@ -490,8 +494,8 @@ describe("a post's Blog design in Layers (#936)", () => {
   });
 });
 
-describe("why Rename and Leave Off are off for the shared Header or Footer (UR-11, #1773)", () => {
-  it("names the shared part the element is in, and says to do it in Layers", () => {
+describe("why Rename, Leave Off and Select Similar are off for the shared Header or Footer (UR-11, #1773, #1801)", () => {
+  it("names the shared part the element is in, and says what to do instead", () => {
     const { session } = setUp();
     const site = session.history.document.getState();
     const header = site.layout.header[0]?.props.id;
@@ -501,8 +505,18 @@ describe("why Rename and Leave Off are off for the shared Header or Footer (UR-1
     session.select(header);
     expect(renameRefusal(session)).toBe("Part of the shared Header: rename it in Layers.");
     expect(hideRefusal(session, false)).toBe("Part of the shared Header: leave it off in Layers.");
+    expect(selectSimilarRefusal(session)).toBe(
+      "Part of the shared Header: select an element outside it to find similar ones.",
+    );
     session.select(footer);
     expect(hideRefusal(session, false)).toBe("Part of the shared Footer: leave it off in Layers.");
+    expect(selectSimilarRefusal(session)).toBe(
+      "Part of the shared Footer: select an element outside it to find similar ones.",
+    );
+    // An element of the page: none.
+    session.select(site.pages[site.homePageId]?.doc.content[0]?.props.id ?? null);
+    expect(selectSimilarRefusal(session)).toBeUndefined();
+    session.select(footer);
     // Locked in Content mode first, whatever it's part of.
     expect(hideRefusal(session, true)).toBe(
       "The layout is locked in Content mode: switch to Design mode to change it.",

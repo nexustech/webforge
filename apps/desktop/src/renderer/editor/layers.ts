@@ -526,45 +526,46 @@ export function shownLayer(session: LayersSession, id: string): Layer | undefine
 }
 
 /**
- * Which shared part element `id` is in, where Layers has it and the page doesn't (#1773): the
- * shared Header or Footer, named, or a blog's design. Undefined for one Layers can't find.
+ * Where element `id` is kept, when it isn't a layer of the shown page ({@link shownLayer}): in the
+ * shared Header or Footer (named), in a blog's design (#1773), or inside a linked copy. Undefined
+ * for a layer of the page, and for an element it can't find. Why the canvas's Rename, Leave Off and
+ * Select Similar refuse an element is where it is.
  */
-function sharedPart(
+function keptElsewhere(
   session: LayersSession,
   id: string,
-): { readonly region: string | undefined } | undefined {
+):
+  | { readonly in: "region"; readonly region: string }
+  | { readonly in: "design" | "copy" }
+  | undefined {
+  if (shownLayer(session, id) !== undefined) return undefined;
   const found = target(session, id);
-  if (found === undefined) return undefined;
-  return {
-    region:
-      "region" in found && found.region !== undefined
-        ? t(`canvas.sharedRegion.${found.region}`)
-        : undefined,
-  };
+  if (found !== undefined) {
+    return "region" in found && found.region !== undefined
+      ? { in: "region", region: t(`canvas.sharedRegion.${found.region}`) }
+      : { in: "design" };
+  }
+  const site = session.history.document.getState();
+  const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
+  return copyHolding(content, id) === undefined ? undefined : { in: "copy" };
 }
 
 /**
  * Why the canvas can't rename the selection, while it can't (#1677): Edit › Rename… and the element
- * menu's Rename rename a layer of the shown page ({@link shownLayer}). Layers renames an element
- * of the shared Header or Footer, or of a blog's design; one inside a linked copy keeps the shared
- * section's name. No reason for an element it can't find, nor with nothing selected: the Edit menu
- * then says so under the items before it, and one more line would make it scroll in a 640 px window
+ * menu's Rename rename a layer of the shown page. Layers renames an element of the shared Header or
+ * Footer, or of a blog's design; one inside a linked copy keeps the shared section's name. No
+ * reason for an element it can't find, nor with nothing selected: the Edit menu then says so under
+ * the items before it, and one more line would make it scroll in a 640 px window
  * (`title-bar-menu.spec.ts`).
  */
 export function renameRefusal(session: LayersSession): string | undefined {
   const { nodeId, others = [] } = session.ui.getState();
   if (nodeId === null) return undefined;
   if (others.length > 0) return t("canvas.rename.many");
-  if (shownLayer(session, nodeId) !== undefined) return undefined;
-  const shared = sharedPart(session, nodeId);
-  if (shared !== undefined) {
-    return shared.region === undefined
-      ? t("canvas.rename.inDesign")
-      : t("canvas.rename.inLayers", { region: shared.region });
-  }
-  const site = session.history.document.getState();
-  const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
-  return copyHolding(content, nodeId) === undefined ? undefined : t("canvas.rename.inCopy");
+  const kept = keptElsewhere(session, nodeId);
+  if (kept === undefined) return undefined;
+  if (kept.in === "region") return t("canvas.rename.inLayers", { region: kept.region });
+  return t(kept.in === "design" ? "canvas.rename.inDesign" : "canvas.rename.inCopy");
 }
 
 /**
@@ -577,16 +578,24 @@ export function hideRefusal(session: LayersSession, locked: boolean): string | u
   const { nodeId } = session.ui.getState();
   if (nodeId === null) return undefined;
   if (locked) return t("shell.disabled.layoutLocked");
-  if (shownLayer(session, nodeId) !== undefined) return undefined;
-  const shared = sharedPart(session, nodeId);
-  if (shared !== undefined) {
-    return shared.region === undefined
-      ? t("canvas.hide.inDesign")
-      : t("canvas.hide.inLayers", { region: shared.region });
-  }
-  const site = session.history.document.getState();
-  const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
-  return copyHolding(content, nodeId) === undefined ? undefined : t("canvas.hide.inCopy");
+  const kept = keptElsewhere(session, nodeId);
+  if (kept === undefined) return undefined;
+  if (kept.in === "region") return t("canvas.hide.inLayers", { region: kept.region });
+  return t(kept.in === "design" ? "canvas.hide.inDesign" : "canvas.hide.inCopy");
+}
+
+/**
+ * Why Select Similar can't act on the selection, while it can't (#1801): it finds what's like a
+ * layer of the shown page, so not an element of the shared Header or Footer or of a blog's design,
+ * nor one inside a linked copy, whose copy finds the other copies. No reason with nothing
+ * selected, as for Rename.
+ */
+export function selectSimilarRefusal(session: LayersSession): string | undefined {
+  const { nodeId } = session.ui.getState();
+  const kept = nodeId === null ? undefined : keptElsewhere(session, nodeId);
+  if (kept === undefined) return undefined;
+  if (kept.in === "region") return t("canvas.selectSimilar.inShared", { region: kept.region });
+  return t(kept.in === "design" ? "canvas.selectSimilar.inDesign" : "canvas.selectSimilar.inCopy");
 }
 
 /**
