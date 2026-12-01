@@ -316,6 +316,96 @@ describe("EditPanel", () => {
     expect(screen.queryByLabelText("Classes")).toBeNull();
   });
 
+  it("has no Style tab for an item with no style of its own, in either mode (#1824)", () => {
+    const text = fields.filter((field) => field.group === "content");
+    const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+    const { rerender } = render(
+      <EditPanel heading="List item" fields={text} onChange={vi.fn()} onCommit={vi.fn()} />,
+    );
+    expect(tabs()).toEqual([t("editPanel.content")]);
+    expect(screen.getByLabelText("Text")).toBeDefined();
+    // Advanced mode keeps its own tab, where the item's CSS is, but still no empty Style tab.
+    rerender(
+      <EditPanel
+        heading="List item"
+        fields={text}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        advanced
+        advancedFooter={<p>Item CSS</p>}
+      />,
+    );
+    expect(tabs()).toEqual([t("editPanel.content"), t("editPanel.advanced")]);
+    // *Style this ‹kind›…* alone is something to show on the Style tab.
+    rerender(
+      <EditPanel
+        heading="List item"
+        fields={text}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        styleAction={{ label: "Style This List Item…", onSelect: vi.fn() }}
+      />,
+    );
+    expect(tabs()).toEqual([t("editPanel.content"), t("editPanel.style")]);
+  });
+
+  it("keeps the Style tab while a search leaves it empty (#1824)", async () => {
+    const user = userEvent.setup();
+    render(<EditPanel heading="Heading" fields={fields} onChange={vi.fn()} onCommit={vi.fn()} />);
+
+    await user.type(screen.getByRole("searchbox"), "Text");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      t("editPanel.content"),
+      t("editPanel.style"),
+    ]);
+  });
+
+  it("shows Content, not a blank panel, moving from a Button's Style tab to a List item (#1824)", async () => {
+    const user = userEvent.setup();
+    const props = { onChange: vi.fn(), onCommit: vi.fn() };
+    const { rerender } = render(<EditPanel heading="Button" fields={fields} {...props} />);
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+    expect(screen.getByLabelText("Size")).toBeDefined();
+
+    rerender(
+      <EditPanel
+        heading="List item"
+        fields={fields.filter((field) => field.group === "content")}
+        {...props}
+      />,
+    );
+    expect(
+      screen.getByRole("tab", { name: t("editPanel.content") }).getAttribute("data-state"),
+    ).toBe("active");
+    expect(screen.getByLabelText("Text")).toBeDefined();
+    // Back to a Button: the panel starts each kind on its first tab with fields, as before.
+    rerender(<EditPanel heading="Button" fields={fields} {...props} />);
+    expect(
+      screen.getByRole("tab", { name: t("editPanel.content") }).getAttribute("data-state"),
+    ).toBe("active");
+  });
+
+  it("shows Content when the Style tab goes for another item of the same kind (#1824)", async () => {
+    const user = userEvent.setup();
+    const props = {
+      heading: "Embed",
+      fields: fields.filter((field) => field.group === "content"),
+      onChange: vi.fn(),
+      onCommit: vi.fn(),
+    };
+    const { rerender } = render(
+      <EditPanel {...props} styleAction={{ label: "Style This Embed…", onSelect: vi.fn() }} />,
+    );
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+
+    // Another Embed, where *Style this…* is off: its Style tab would hold nothing.
+    rerender(<EditPanel {...props} />);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      t("editPanel.content"),
+    ]);
+    expect(screen.getByLabelText("Text")).toBeDefined();
+  });
+
   it("reports every keystroke and the end of a text field visit", async () => {
     const { onChange, onCommit, user } = setup();
     const field = screen.getByLabelText("Text");
@@ -475,16 +565,18 @@ describe("EditPanel", () => {
 
   it("says when a tab has nothing to change", async () => {
     const user = userEvent.setup();
+    // An empty Style tab isn't shown (#1824); Advanced mode's tab is, with or without fields.
     render(
       <EditPanel
         heading="Heading"
         fields={fields.filter((field) => field.group === "content")}
         onChange={vi.fn()}
         onCommit={vi.fn()}
+        advanced
       />,
     );
 
-    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+    await user.click(screen.getByRole("tab", { name: t("editPanel.advanced") }));
 
     expect(screen.getByText(t("editPanel.noFields"))).toBeDefined();
   });
