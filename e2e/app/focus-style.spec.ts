@@ -1,0 +1,195 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
+
+// The keyboard's focus, one way (UI rules §8.4, #1734): every control reached by keyboard shows the
+// same 2 px outline in the ring colour, in Dark and Light. The first five lost it before #1734:
+// Find's results, the panel dividers, the canvas's width handles, a tab's panel and the command
+// box's field. The others are a sample of the controls moved onto the one style.
+
+let app: ElectronApplication;
+let page: Page;
+let userData: string;
+
+test.afterEach(async () => {
+  await app?.close();
+  void removeWhenFree(userData);
+});
+
+/** Launches the app on the starter page, in `theme`. */
+async function launch(theme: "dark" | "light"): Promise<void> {
+  userData = newUserDataDir();
+  writeFileSync(
+    join(userData, "preferences.json"),
+    JSON.stringify({ theme, onboarding: { tour: "new", tipsSeen: [], showTips: false } }),
+  );
+  app = await launchDesktopApp({ userDataDir: userData });
+  page = await app.firstWindow();
+  await waitForCanvas(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+}
+
+/**
+ * Gives `target` the focus as the keyboard does: a key pressed first makes the browser show the
+ * focus of what is focused next (`:focus-visible`), as Tab would.
+ */
+async function keyboardFocus(target: Locator): Promise<void> {
+  await page.keyboard.press("Shift");
+  await target.focus();
+}
+
+/** How `target` shows the focus now: its outline, and whether that is in the ring colour. */
+function focusShown(target: Locator) {
+  return target.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ring)";
+    document.body.append(probe);
+    const ring = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      focusVisible: element.matches(":focus-visible"),
+      outline: `${style.outlineStyle} ${style.outlineWidth}`,
+      ringColour: style.outlineColor === ring,
+    };
+  });
+}
+
+/** The one focus style (`focus-ring`). */
+const SHOWN = { focusVisible: true, outline: "solid 2px", ringColour: true };
+
+for (const theme of ["dark", "light"] as const) {
+  test(`shows the focus one way where it was lost, and on the controls moved to it, in ${theme} (#1734)`, async () => {
+    await launch(theme);
+    const right = page.getByRole("region", { name: "Right panels" });
+
+    // A panel divider.
+    const divider = page.getByRole("separator", { name: "Resize the left panels" });
+    await keyboardFocus(divider);
+    expect(await focusShown(divider)).toEqual(SHOWN);
+
+    // A tab's panel: the right column's open tab.
+    const panel = right.getByRole("tabpanel").first();
+    await keyboardFocus(panel);
+    expect(await focusShown(panel)).toEqual(SHOWN);
+
+    // A button, here the canvas toolbar's View.
+    const view = page
+      .getByRole("toolbar", { name: "Canvas" })
+      .getByRole("button", { name: "View", exact: true });
+    await keyboardFocus(view);
+    expect(await focusShown(view)).toEqual(SHOWN);
+
+    // A Layers row, drawn inside it, as the list would clip it.
+    const left = page.getByRole("region", { name: "Left panels" });
+    await left.getByRole("tab", { name: "Layers" }).click();
+    const row = left.getByRole("tree", { name: "Layers" }).getByRole("treeitem").first();
+    await keyboardFocus(row);
+    expect(await focusShown(row)).toEqual(SHOWN);
+    expect(await row.evaluate((element) => getComputedStyle(element).outlineOffset)).toBe("-2px");
+    // Its bar's buttons too, at the foot of the pane: the inside outline wins over the Button's.
+    const expand = left.getByRole("button", { name: "Expand all" });
+    await keyboardFocus(expand);
+    expect(await focusShown(expand)).toEqual(SHOWN);
+    expect(await expand.evaluate((element) => getComputedStyle(element).outlineOffset)).toBe(
+      "-2px",
+    );
+
+    // An Edit panel field, with the Heading selected.
+    await left
+      .getByRole("tree", { name: "Layers" })
+      .getByRole("treeitem", { name: /^Heading/ })
+      .click();
+    const field = right.getByRole("textbox").first();
+    await keyboardFocus(field);
+    expect(await focusShown(field)).toEqual(SHOWN);
+
+    // Find's results.
+    await page.keyboard.press("ControlOrMeta+f");
+    const drawer = page.getByRole("region", { name: "Bottom panel" });
+    await drawer.getByRole("searchbox", { name: "Find" }).fill("Welcome");
+    const result = drawer.getByRole("button", { name: /Welcome to our business/ }).first();
+    await keyboardFocus(result);
+    expect(await focusShown(result)).toEqual(SHOWN);
+
+    // The canvas's width handles, beside a device narrower than the canvas.
+    await page
+      .getByRole("toolbar", { name: "Canvas" })
+      .getByRole("radio", { name: "Mobile" })
+      .click();
+    const handle = page.getByRole("separator", { name: "Canvas width, left edge" });
+    await keyboardFocus(handle);
+    expect(await focusShown(handle)).toEqual(SHOWN);
+
+    // The command box's field, opened from the keyboard.
+    await page.keyboard.press("ControlOrMeta+k");
+    const box = page.getByRole("dialog").getByRole("combobox");
+    await expect(box).toBeFocused();
+    expect(await focusShown(box)).toEqual(SHOWN);
+  });
+}
+
+/**
+ * The controls in a scrolling list or panel whose focus outline, drawn outside them, the list would
+ * cut by more than half (#1734): each one's accessible name or text, with the edge and how far
+ * from it the control is (under 1 px of the outline's 2). Such a control takes `focus-ring-inset` instead. Dividers are left out: they run the length
+ * of their panel, so their ends meet its edges.
+ */
+function clippedOutlines() {
+  return page.evaluate(() => {
+    const cut: string[] = [];
+    const outside = document.querySelectorAll<HTMLElement>(
+      '[class*="focus-visible:focus-ring"]:not([class*="focus-ring-inset"]):not([role="separator"])',
+    );
+    for (const element of outside) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      for (let around = element.parentElement; around !== null; around = around.parentElement) {
+        const style = getComputedStyle(around);
+        if (!/auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) continue;
+        const clip = around.getBoundingClientRect();
+        const left = clip.left + around.clientLeft;
+        const top = clip.top + around.clientTop;
+        const gaps = {
+          left: box.left - left,
+          right: left + around.clientWidth - box.right,
+          top: box.top - top,
+          bottom: top + around.clientHeight - box.bottom,
+        };
+        // Only where the control can be seen: a row scrolled out of view is cut anyway.
+        const seen = gaps.top > -box.height && gaps.bottom > -box.height;
+        const edges = Object.entries(gaps)
+          .filter(([, gap]) => seen && gap < 1 && gap > -box.height)
+          .map(([edge, gap]) => `${edge} ${gap.toFixed(1)}`);
+        if (edges.length > 0) {
+          const name = element.getAttribute("aria-label") ?? element.textContent ?? "";
+          cut.push(
+            `${element.tagName.toLowerCase()} "${name.trim().slice(0, 30)}": ${edges.join(", ")}`,
+          );
+        }
+        break;
+      }
+    }
+    return cut;
+  });
+}
+
+test("draws no focus outline where a list or a panel around it would cut it (#1734)", async () => {
+  await launch("dark");
+  const left = page.getByRole("region", { name: "Left panels" });
+  // The Add panel's lists, the Edit panel with the Heading selected, Layers, Pages and Undo History.
+  expect(await clippedOutlines()).toEqual([]);
+  await left.getByRole("tab", { name: "Layers" }).click();
+  await left
+    .getByRole("tree", { name: "Layers" })
+    .getByRole("treeitem", { name: /^Heading/ })
+    .click();
+  expect(await clippedOutlines()).toEqual([]);
+  for (const tab of ["Pages", "Undo History", "Media"]) {
+    const each = left.getByRole("tab", { name: tab, exact: true });
+    if ((await each.count()) === 0) continue;
+    await each.click();
+    expect(await clippedOutlines(), tab).toEqual([]);
+  }
+});

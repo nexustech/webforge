@@ -76,7 +76,7 @@ export function RecentSites({
             >
               <button
                 type="button"
-                className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+                className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:focus-ring disabled:opacity-60"
                 disabled={site.missing}
                 onClick={() => onOpen(site)}
               >

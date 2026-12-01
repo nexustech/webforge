@@ -40,7 +40,7 @@ export function CommandInput({
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "flex h-7 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:text-disabled",
+          "flex h-7 w-full bg-transparent text-sm outline-none focus-visible:focus-ring placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:text-disabled",
           className,
         )}
         {...props}

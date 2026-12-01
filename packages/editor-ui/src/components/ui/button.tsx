@@ -11,7 +11,7 @@ import { WithTooltip } from "./tooltip.js";
  * with a fill has a muted fill as well, not its own colour behind grey text (#1010).
  */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-disabled [&:disabled_svg]:text-disabled aria-disabled:cursor-default aria-disabled:text-disabled [&[aria-disabled=true]_svg]:text-disabled aria-invalid:ring-2 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-medium outline-none transition-colors focus-visible:focus-ring disabled:pointer-events-none disabled:text-disabled [&:disabled_svg]:text-disabled aria-disabled:cursor-default aria-disabled:text-disabled [&[aria-disabled=true]_svg]:text-disabled aria-invalid:ring-2 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

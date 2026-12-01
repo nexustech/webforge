@@ -25,6 +25,7 @@ export function ToggleField({
       aria-invalid={errorId !== undefined}
       aria-describedby={describedBy(errorId, helpId)}
       // A 24 px target (LF-18) round the switch it draws.
+      // focus: shown by the switch's track (`group-focus-visible:focus-ring` below)
       className="group flex size-7 shrink-0 items-center justify-center outline-none disabled:pointer-events-none"
       onClick={() => {
         onChange(!on);
@@ -35,7 +36,7 @@ export function ToggleField({
         aria-hidden
         className={cn(
           "relative h-4 w-7 rounded-full border border-control-edge transition-colors",
-          "group-focus-visible:ring-2 group-focus-visible:ring-ring group-aria-invalid:border-destructive",
+          "group-focus-visible:focus-ring group-aria-invalid:border-destructive",
           // Disabled, a muted track and knob, on or off (#1010).
           on ? "bg-primary" : "bg-input",
           "group-disabled:bg-muted",

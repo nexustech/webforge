@@ -73,10 +73,7 @@ function DeviceDot({
       <button
         type="button"
         aria-label={title}
-        className={cn(
-          DOT_IN_LINE,
-          "rounded-full hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring",
-        )}
+        className={cn(DOT_IN_LINE, "rounded-full hover:bg-hover focus-visible:focus-ring")}
         data-device-dot="set"
         onClick={onClear}
       >
@@ -251,7 +248,7 @@ export function FieldRow({
                   aria-label={t("editPanel.devices.show", { field: field.label })}
                   // A 24 px target round its small chevron (LF-18): over the row's padding and into
                   // the gap before the field, so the label keeps its room.
-                  className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
+                  className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:focus-ring"
                   onClick={() => setPerDevice(!perDevice)}
                 >
                   <ChevronRightIcon

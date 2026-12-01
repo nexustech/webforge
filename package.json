@@ -34,7 +34,7 @@
     "app-icons": "node tools/src/build-app-icons.ts",
     "main-strings": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts apps/desktop/src/main/main-strings-cli.ts && biome format --write packages/i18n/src/en/main.ts",
     "font-catalogue": "node tools/src/build-font-catalogue.ts && biome format --write packages/themes/src/fonts/catalogue.json",
-    "ui-strings": "node tools/src/check-ui-strings.ts --catalogue packages/i18n/src/en --no-title apps/desktop/src/renderer --no-title packages/editor-ui/src --no-title-property packages/engine/src apps/desktop/src/renderer packages/editor-ui/src packages/engine/src packages/site-components/src",
+    "ui-strings": "node tools/src/check-ui-strings.ts --catalogue packages/i18n/src/en --no-title apps/desktop/src/renderer --no-title packages/editor-ui/src --no-title-property packages/engine/src --class-rules apps/desktop/src/renderer --class-rules packages/editor-ui/src apps/desktop/src/renderer packages/editor-ui/src packages/engine/src packages/site-components/src",
     "help-check": "node tools/src/check-help.ts",
     "secrets-check": "node tools/src/gitleaks.ts --history",
     "report-totals": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts apps/desktop/src/main/report-totals-cli.ts",

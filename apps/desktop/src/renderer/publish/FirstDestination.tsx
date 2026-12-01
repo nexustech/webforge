@@ -24,10 +24,11 @@ function Card({
 }) {
   const described = useId();
   return (
-    <li className="relative flex flex-col gap-0.5 rounded-md border border-border bg-panel p-3 hover:border-border-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring">
+    <li className="relative flex flex-col gap-0.5 rounded-md border border-border bg-panel p-3 hover:border-border-strong has-[:focus-visible]:focus-ring">
       <button
         ref={ref}
         type="button"
+        // focus: shown by its card's outline, round the whole card the button covers
         className="text-left text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md"
         aria-describedby={described}
         data-first-destination={adds}

@@ -18,7 +18,7 @@ export function StartHelp() {
         <li key={item.command}>
           <button
             type="button"
-            className="flex w-full flex-col gap-0.5 rounded-md border border-border bg-panel p-3 text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex w-full flex-col gap-0.5 rounded-md border border-border bg-panel p-3 text-left hover:border-border-strong focus-visible:focus-ring"
             onClick={() => registry.run(item.command)}
           >
             <span className="text-sm font-medium">{item.label}</span>

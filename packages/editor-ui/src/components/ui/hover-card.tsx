@@ -42,6 +42,7 @@ export function HoverCardContent({
         sideOffset={sideOffset}
         className={cn(
           "z-50 rounded-md border border-border-strong bg-popover p-2 text-popover-foreground",
+          // focus: shown by its trigger: the card never takes the focus
           "shadow-md outline-none animate-in fade-in-0",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           className,

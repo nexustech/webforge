@@ -12,6 +12,7 @@
 export const dialogStyles = {
   overlay:
     "fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+  // focus: shown by the open dialog: it holds the focus only when nothing in it can
   content:
     "fixed top-[min(var(--dialog-top),calc(100dvh-1rem-var(--dialog-height,0px)))] left-1/2 z-50 grid max-h-[max(var(--dialog-fit-height),var(--dialog-height,0px))] auto-rows-max w-full max-w-[calc(100%-2rem)] -translate-x-1/2 gap-3 overflow-y-auto rounded-lg border border-border-strong bg-card p-4 text-card-foreground shadow-xl outline-none sm:max-w-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
   header: "flex flex-col gap-1",

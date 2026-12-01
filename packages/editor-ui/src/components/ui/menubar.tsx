@@ -32,7 +32,7 @@ export function MenubarTrigger({
       data-slot="menubar-trigger"
       className={cn(
         "flex h-7 select-none items-center rounded-sm px-1.5 text-sm outline-none hover:bg-hover",
-        "focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent",
+        "focus-visible:focus-ring data-[state=open]:bg-accent",
         className,
       )}
       {...props}

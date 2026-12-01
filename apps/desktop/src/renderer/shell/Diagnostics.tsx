@@ -124,7 +124,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
             tabIndex={0}
             // Padded, so its text keeps clear of its edge and its focus outline (#1447).
-            className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-sm p-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-sm p-3 text-sm focus-visible:focus-ring"
           >
             {diagnostics === undefined ? (
               <p className="m-0 text-muted-foreground">{t("diagnostics.loading")}</p>

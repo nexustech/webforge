@@ -193,10 +193,6 @@ ${EMPTY_TABLE_BODY}::after {
 [data-puck-entry] .${UNPUBLISHED_BADGE_CLASS}[data-puck-overlay-portal] {
   outline: none !important;
 }
-.${UNPUBLISHED_BADGE_CLASS} > button:focus-visible {
-  outline: 2px solid var(--wf-outline-color);
-  outline-offset: 1px;
-}
 /* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. */
 [${NOTE_ATTRIBUTE}] {
   outline: calc(2px / var(--wf-zoom, 1)) dashed #f59e0b;
@@ -233,13 +229,25 @@ ${COMPONENT}:has(> [${EXAMPLE_ATTRIBUTE}][hidden]) {
   font: 600 calc(14px / var(--wf-zoom, 1)) / 1.2 system-ui, sans-serif;
   cursor: pointer;
 }
-.wf-empty-page__add:focus-visible {
-  outline: 2px solid var(--wf-outline-color);
-  outline-offset: 2px;
-}
+/*
+ * The keyboard's focus on the canvas's own controls (UI rules §8.4, #1734): the editor's width,
+ * in a colour at 3:1 on any site. The selection's blue is about 2.1:1 on some themes' reversed
+ * sections, so it has a white edge inside it, which shows where the blue doesn't. Controls drawn at
+ * screen size, scaled against the zoom, take it as it is; \`.wf-focus\` is for the canvas's next
+ * keyboard controls.
+ */
+.wf-focus:focus-visible,
+.${UNPUBLISHED_BADGE_CLASS} > button:focus-visible,
 .wf-add:focus-visible {
-  outline: 2px solid #fff;
+  outline: var(--wf-focus-width) solid var(--wf-outline-color);
   outline-offset: 1px;
+  box-shadow: 0 0 0 1px #fff;
+}
+/* The empty page's Add is drawn in the page's pixels, so its focus is divided by the zoom. */
+.wf-empty-page__add:focus-visible {
+  outline: calc(var(--wf-focus-width) / var(--wf-zoom, 1)) solid var(--wf-outline-color);
+  outline-offset: calc(1px / var(--wf-zoom, 1));
+  box-shadow: 0 0 0 calc(1px / var(--wf-zoom, 1)) #fff;
 }
 /*
  * The element's bar (LF-3): the accent with white Lucide icons and text, square-ish, on the
@@ -298,6 +306,8 @@ export type ChromeTokens = {
   readonly popover: string;
   readonly popoverForeground: string;
   readonly borderStrong: string;
+  /** `--focus-width`: the keyboard's focus outline, as the editor draws it (#1734). */
+  readonly focusWidth: string;
 };
 
 /** The light theme's colours, where the editor document has no tokens (a test without its CSS). */
@@ -308,6 +318,7 @@ const DEFAULT_TOKENS: ChromeTokens = {
   popover: "#ffffff",
   popoverForeground: "#26292b",
   borderStrong: "#acb1b7",
+  focusWidth: "2px",
 };
 
 /** The chrome's colours in `editor`, the editor window's document, as its theme sets them now. */
@@ -321,6 +332,7 @@ export function chromeTokens(editor: Document): ChromeTokens {
     popover: read("--popover", DEFAULT_TOKENS.popover),
     popoverForeground: read("--popover-foreground", DEFAULT_TOKENS.popoverForeground),
     borderStrong: read("--border-strong", DEFAULT_TOKENS.borderStrong),
+    focusWidth: read("--focus-width", DEFAULT_TOKENS.focusWidth),
   };
 }
 
@@ -343,7 +355,7 @@ export function applyChromeStyles(document: Document, editor: Document): () => v
         `  --wf-primary: ${tokens.primary};\n` +
         `  --wf-primary-foreground: ${tokens.primaryForeground};\n` +
         `  --wf-tip-bg: ${tokens.popover};\n  --wf-tip-fg: ${tokens.popoverForeground};\n` +
-        `  --wf-tip-border: ${tokens.borderStrong};\n}`,
+        `  --wf-tip-border: ${tokens.borderStrong};\n  --wf-focus-width: ${tokens.focusWidth};\n}`,
     );
   };
   apply();

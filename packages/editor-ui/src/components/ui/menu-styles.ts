@@ -2,6 +2,7 @@
  * A menu row, 24.5 px at the editor's 14 px rem: WCAG 2.2's 24 px target (LF-18, #1181); shared
  * with Command items, which mark their state differently.
  */
+// focus: shown by the row's highlight, which follows the focus (`data-[highlighted]`, `data-[selected]`)
 const ROW =
   "relative flex h-7 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm outline-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
 

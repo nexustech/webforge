@@ -122,7 +122,7 @@ const Code = ({ children }: { readonly children: string }) => (
   <pre
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region keyboards must reach.
     tabIndex={0}
-    className="max-h-64 overflow-auto rounded-md border border-border bg-muted/40 p-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    className="max-h-64 overflow-auto rounded-md border border-border bg-muted/40 p-2 font-mono text-xs outline-none focus-visible:focus-ring"
   >
     {children}
   </pre>
