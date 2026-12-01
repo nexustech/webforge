@@ -34,7 +34,7 @@ On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt
 | ------------------------- | -------------------------------------------------------------------------------------- |
 | Ctrl+Z                    | Undo                                                                                   |
 | Ctrl+Shift+Z or Ctrl+Y    | Redo                                                                                   |
-| Alt+T                     | **Go to Notices: then Tab to their buttons**, such as **Undo**: with a dialog open too |
+| Alt+T                     | **Go to Notices: then Tab to their buttons**, such as **Undo**, with a dialog open too |
 | Ctrl+X · Ctrl+C · Ctrl+V  | Cut · Copy · Paste                                                                     |
 | Ctrl+Shift+V              | Paste as Linked Copy (of a shared section)                                             |
 | Ctrl+Alt+C · Ctrl+Alt+V   | Copy Style · Paste Style                                                               |

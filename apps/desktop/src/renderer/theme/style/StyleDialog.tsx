@@ -17,7 +17,6 @@ import { lookChangeIn } from "../../clipboard/index.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { ItemCss } from "../../editor/ItemCss.js";
 import type { ItemCssServices } from "../../editor/ItemCssView.js";
-import { isApplied } from "../../editor/undo-entry.js";
 import { useDocument, useUi } from "../../editor/use-document.js";
 import { type PreferencesStore, usePreferences } from "../../shell/preferences-store.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
@@ -80,10 +79,14 @@ function OpenStyleDialog({
   // Closed once the step it opened on is undone (#1528): a notice's Undo for an earlier step, which
   // the keyboard reaches in a dialog, takes back every step after it, this dialog's changes among
   // them, and its Cancel would then point past them. Nothing of it is left to apply or cancel.
-  const openedOnUndone = useStore(
-    session.history.state,
-    () => since !== null && !isApplied(session.history, since),
-  );
+  // Only when that step is still in the history, at or after the cursor: one dropped from the front
+  // for the history's limit (a long session in it, or a full history as it opened) is still
+  // applied, and Apply and Cancel handle it (`mergeSince`).
+  const openedOnUndone = useStore(session.history.state, ({ entries, cursor }) => {
+    if (since === null) return false;
+    const at = entries.findIndex((entry) => entry.id === since);
+    return at !== -1 && at >= cursor;
+  });
   useEffect(() => {
     if (openedOnUndone) state.setState({ open: false, since: null, scope: "this" });
   }, [openedOnUndone, state]);

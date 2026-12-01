@@ -80,6 +80,32 @@ function setUp(
 }
 
 describe("StyleDialog (3.13a, CT-2)", () => {
+  it("stays open, and applies, when the step it opened on drops off the front of the history (#1528 review)", async () => {
+    const { dialog, session, state, props, labels, user } = setUp();
+    session.edit("page", "Renamed page", (draft) => {
+      const home = draft.pages[draft.homePageId];
+      if (home !== undefined) home.title = "Start";
+    });
+    const opened = session.history.entries().at(-1)?.id ?? null;
+    act(() => state.setState({ open: true, since: opened, scope: "this" }));
+
+    // A long session in it: past the history's 200 steps, its first step is dropped.
+    const shadows = ["small", "medium", "large"] as const;
+    for (let step = 0; step < 205; step++) {
+      session.edit("props", "Changed Button shadow", (draft) => {
+        const nodes = Object.values(draft.pages)[0]?.doc.content[0]?.props.content as NodeDoc[];
+        const node = nodes.find((each) => each.props.id === "styled");
+        if (node !== undefined) node.props.lookShadow = shadows[step % shadows.length];
+      });
+    }
+    expect(session.history.entries().some((entry) => entry.id === opened)).toBe(false);
+    // Nothing was undone: it's still open, and its Apply still makes its changes one step.
+    expect(state.getState().open).toBe(true);
+    await user.click(dialog().getByRole("button", { name: "Apply" }));
+    expect(state.getState().open).toBe(false);
+    expect(props("styled")?.lookShadow).toBe(shadows[204 % shadows.length]);
+    expect(labels().at(-1)).toMatch(/^Styled/);
+  });
   it("closes once the step it opened on is undone, as a notice's Undo can from inside it (#1528)", () => {
     const { session, state } = setUp();
     session.edit("page", "Renamed page", (draft) => {
