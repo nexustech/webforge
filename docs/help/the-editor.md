@@ -83,7 +83,7 @@ Your site adapts to the visitor's screen. Use **Desktop**, **Tablet** and **Mobi
 
 On the left of the canvas toolbar:
 
-- **Zoom:** zoom in or out, or choose a zoom level. _Fit_ fits the page to the window, and keeps fitting it as the window or the panels change size. A zoom you choose stays as they change, until you choose _Fit_ or another device.
+- **Zoom:** zoom in or out, or choose a zoom level. _Fit_ fits the page to the window, and keeps fitting it as the window or the panels change size. A zoom you choose stays as they change, until you choose _Fit_ or another device. Zooming in keeps the middle of what you see; if the selected element would end up out of sight, the canvas scrolls just far enough to show it. Selecting an element in Layers, Site Check or Find scrolls the canvas to it, sideways too when the page is wider than the canvas.
 - **Rotate:** swaps a device's width and height.
 - **View:** turn on outlines, spacing, element names, or extra space at the bottom of the page. These only change the editor. Ctrl+Shift+O (Cmd+Shift+O on a Mac) shows or hides the outlines, and Ctrl+Shift+N the element names, as **View › Show Outlines** and **Show Element Names** do.
 - **The size box:** type any width, or choose a device. **Add Device…** adds a screen size of your own, such as your own phone's, up to 20. Manage those in [Settings › Devices](settings.md#devices).

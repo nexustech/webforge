@@ -1,10 +1,12 @@
-import { canvasZoom } from "./canvas-zoom.js";
+import { canvasZoom, frameZoom } from "./canvas-zoom.js";
 import { elementOf } from "./puck-dom.js";
 
 /** The room kept above an element shown from outside the canvas, for its selection bar, on screen. */
 export const ROOM_ABOVE = 48;
 /** The room kept below it, on screen. */
 export const ROOM_BELOW = 16;
+/** The room kept on either side of it, on screen, when the canvas scrolls sideways (#1834). */
+export const ROOM_BESIDE = 16;
 /**
  * How often, and how many times, to look again for an element the canvas hasn't drawn yet (a
  * section just added, or one on a page just shown): about a second in all. On timers, not
@@ -31,17 +33,76 @@ export function revealOffset(
 }
 
 /**
+ * {@link revealOffset}, or 0 when `hidden` asks to move only a box wholly out of the view and some
+ * of it shows (#1834): a zoom leaves the view where it keeps it while the selection still shows.
+ */
+function offsetIf(
+  hidden: boolean,
+  start: number,
+  end: number,
+  size: number,
+  before: number,
+  after: number,
+): number {
+  return hidden && end > 0 && start < size ? 0 : revealOffset(start, end, size, before, after);
+}
+
+/**
+ * The element around `frame` that scrolls sideways: Puck's canvas, while a zoom shows the page
+ * wider than the canvas (#1829). None at Fit, or when the page fits.
+ */
+function sidewaysScroller(frame: Element): HTMLElement | null {
+  const view = frame.ownerDocument.defaultView;
+  for (let each = frame.parentElement; each !== null; each = each.parentElement) {
+    const overflow = view?.getComputedStyle(each).overflowX;
+    if ((overflow === "auto" || overflow === "scroll") && each.scrollWidth > each.clientWidth) {
+      return each;
+    }
+  }
+  return null;
+}
+
+/**
+ * Scrolls the canvas sideways, if it scrolls, just far enough to show the part of the page from
+ * `left` to `right` (in the page's own pixels, from the frame's left) with {@link ROOM_BESIDE} on
+ * either side (#1834). A part wider than the canvas shows its left edge. With `hidden`, only a part
+ * wholly out of view moves.
+ */
+export function revealSideways(
+  frame: HTMLElement,
+  left: number,
+  right: number,
+  hidden = false,
+): void {
+  const scroller = sidewaysScroller(frame);
+  if (scroller === null) return;
+  const zoom = frameZoom(frame);
+  const start = frame.getBoundingClientRect().left;
+  const view = scroller.getBoundingClientRect().left + scroller.clientLeft;
+  const offset = offsetIf(
+    hidden,
+    start + left * zoom - view,
+    start + right * zoom - view,
+    scroller.clientWidth,
+    ROOM_BESIDE,
+    ROOM_BESIDE,
+  );
+  if (offset !== 0) scroller.scrollBy(offset, 0);
+}
+
+/**
  * The canvas's scrolling (#1176): a page shown opens at its top, and an element selected from
- * outside the canvas (Site Check, Layers, Find, the breadcrumbs, an undo) scrolls into view.
+ * outside the canvas (Site Check, Layers, Find, the breadcrumbs, an undo) or kept selected through
+ * a zoom scrolls into view, down and sideways (#1834).
  */
 export type CanvasScroll = {
   /** Shows the top of the page, which the canvas has just started showing. */
   toTop(): void;
   /**
    * Scrolls element `id` into view, clear of its selection bar, once the canvas has drawn the change
-   * that selected it.
+   * that selected it. With `hidden` (after a zoom), only if none of it shows, and then just enough.
    */
-  reveal(id: string): void;
+  reveal(id: string, hidden?: boolean): void;
   /** Forgets what was still to do: the canvas goes. */
   cancel(): void;
 };
@@ -49,6 +110,8 @@ export type CanvasScroll = {
 /** A new {@link CanvasScroll} for the canvas's document, `document` (none before Puck is ready). */
 export function createCanvasScroll(document: () => Document | undefined): CanvasScroll {
   let shown: string | null = null;
+  /** Whether {@link shown} moves only if none of it shows (after a zoom, #1834). */
+  let onlyHidden = false;
   /** The window and timer of the next look for {@link shown}, while the canvas hasn't drawn it. */
   let waiting: { readonly view: Window; readonly timer: number } | null = null;
   /** Counts the reveals asked for, so a first look still to come knows when it's been replaced. */
@@ -80,7 +143,8 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
     const box = element.getBoundingClientRect();
     // The rooms are on screen; the canvas's own pixels are smaller when it is zoomed in.
     const zoom = canvasZoom(doc.documentElement);
-    const offset = revealOffset(
+    const offset = offsetIf(
+      onlyHidden,
       box.top,
       box.bottom,
       view.innerHeight,
@@ -88,6 +152,12 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
       ROOM_BELOW / zoom,
     );
     if (offset !== 0) view.scrollBy(0, offset);
+    // And sideways, while a zoom shows the page wider than the canvas (#1834). The frame belongs
+    // to the editor window, so `instanceof` against this realm fails.
+    const frame = view.frameElement as HTMLElement | null | undefined;
+    if (frame !== null && frame !== undefined) {
+      revealSideways(frame, box.left, box.right, onlyHidden);
+    }
   };
 
   return {
@@ -97,9 +167,10 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
       shown = null;
       document()?.defaultView?.scrollTo(0, 0);
     },
-    reveal(id) {
+    reveal(id, hidden = false) {
       stopWaiting();
       shown = id;
+      onlyHidden = hidden;
       // The first look comes once the change that selected it is drawn: the app selects straight
       // after it changes the page (an undo that moves a section back and selects it), and React
       // draws that in a microtask queued before this one. Not at the next frame, which a window
