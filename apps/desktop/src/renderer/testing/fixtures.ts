@@ -46,6 +46,18 @@ export const PRICES: FileMeta = {
 };
 
 /**
+ * Names 60 characters long, for UI rules §8.5's "long" state (#1767, #1731): a story or test with
+ * the longest names someone is likely to give, to show none is cut where it mustn't be. A site, a
+ * page, a site's file and the folder it's in; one that needs another kind adds it here.
+ */
+export const LONG_NAMES = {
+  site: "Hightown Plumbing, Heating, and Bathroom Renovations Limited",
+  page: "Boiler Servicing, Repairs and Emergency Callouts Across Town",
+  fileName: "Hightown Plumbing Heating & Bathroom Renovations 2026.wforge",
+  folder: String.raw`D:\Customer websites\2026\Hightown Plumbing, Heating & Baths`,
+} as const;
+
+/**
  * An editor session on `site` (a new site's starter page by default), with the site library, on
  * `pageId` or the home page: what a panel, command or dialog works on.
  */

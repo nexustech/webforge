@@ -7,6 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  clipFileName,
   toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -52,7 +53,8 @@ function labelOf(site: RecentSite, shown: readonly RecentSite[]): string {
   if (!shared) return name;
   return t("command.openRecent.inFolder", {
     name,
-    folder: clip(site.folder === "" ? site.fileName : site.folder, 25),
+    // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
+    folder: site.folder === "" ? clipFileName(site.fileName, 25) : clip(site.folder, 25),
   });
 }
 
