@@ -88,9 +88,6 @@ test("a version saved before a page is deleted brings it back, as one undo step"
 });
 
 test("Clean Up gives free space back, and Undo still brings back what it changed (P3)", async () => {
-  // Quarantined on Windows: the Delete Page confirmation was once still in the page 5 s after its
-  // button (#1777). Fixed or deleted within a week, under the flaky-test rule.
-  test.fixme(process.platform === "win32", "flaky on Windows CI: #1777");
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
