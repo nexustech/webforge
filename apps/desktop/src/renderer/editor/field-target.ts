@@ -82,6 +82,27 @@ export type FieldTarget = {
 };
 
 /**
+ * The nearest item holding `target` whose kind is `has`: what a child item (a List item, an FAQ's
+ * Question) is styled through, as it has no style of its own (#1815). It looks among the nodes
+ * the element is kept among, a linked copy's shared section or the page; for the Header or Footer,
+ * or a blog's design, at its parent only. Undefined if nothing holding it is.
+ */
+export function nearestHolder(
+  library: ComponentLibrary,
+  target: FieldTarget,
+  has: (component: ComponentDef) => boolean,
+): ComponentDef | undefined {
+  const tree = target.inCopy === undefined ? target.page.content : [target.inCopy.shared.section];
+  let holder = target.parent;
+  while (holder !== undefined) {
+    const component = library.components[holder.type];
+    if (component !== undefined && has(component)) return component;
+    holder = findParent(tree, holder.props.id);
+  }
+  return undefined;
+}
+
+/**
  * The element `nodeId` on page `pageId`: the page's own, one of the shared Header or Footer the
  * page shows (F-ED-7), or one of a linked copy on it (F-ED-23). Undefined if there is none, or the
  * library has no component for it.
