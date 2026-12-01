@@ -64,7 +64,7 @@ index 104bfbbf3c454dec0a87dda064930fbc9f99114b..f38221850ff53af38bd81a9f9a8b0fff
        onChange(debouncedState.html, {
          field: __spreadProps(__spreadValues({}, ui.field), {
 diff --git a/dist/chunk-DQXMVPVM.mjs b/dist/chunk-DQXMVPVM.mjs
-index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..c44e54f615e0387f2477229fbe38b32dfa8a6021 100644
+index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..80197625fcb4ee8a69abbe17b1979ad45c55d1db 100644
 --- a/dist/chunk-DQXMVPVM.mjs
 +++ b/dist/chunk-DQXMVPVM.mjs
 @@ -1,3 +1,4 @@
@@ -326,7 +326,50 @@ index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..c44e54f615e0387f2477229fbe38b32d
      });
      resizeObserver.observe(frameRef.current);
      return () => {
-@@ -14030,7 +14087,8 @@ var ResizeHandle = ({
+@@ -13821,6 +13878,32 @@ var Canvas = () => {
+     appStoreApi,
+     (_a = uiProp == null ? void 0 : uiProp.viewports) == null ? void 0 : _a.current
+   ]);
++  // Webforge: a page wider than the canvas once scaled starts at the canvas's left edge and grows
++  // to the right, where the canvas scrolls to it. Scaled about its centre, its left side sat before
++  // the scroll origin, out of reach. A page that fits stays centred (#1829).
++  const webforgeRoom = frameRef.current ? getBox(frameRef.current).contentBox.width : 0;
++  const webforgeScaled = typeof viewports.current.width === "number" ? viewports.current.width * zoomConfig.zoom : 0;
++  const webforgeAnchored = iframe.enabled && webforgeRoom > 0 && webforgeScaled > webforgeRoom + 1;
++  // Webforge: a zoom keeps the middle of what was shown in view, as the centred page did: the
++  // part of the page at the canvas's centre, as a share of its width, before the zoom (#1829).
++  const webforgeView = useRef17({ zoom: zoomConfig.zoom, middle: 0.5 });
++  useLayoutEffect4(() => {
++    const scroller = frameRef.current ? frameRef.current.parentElement : null;
++    if (!scroller) return void 0;
++    const last = webforgeView.current;
++    if (webforgeAnchored && last.zoom !== zoomConfig.zoom) {
++      scroller.scrollLeft = Math.max(0, last.middle * webforgeScaled - scroller.clientWidth / 2);
++    }
++    const remember = () => {
++      webforgeView.current = {
++        zoom: zoomConfig.zoom,
++        middle: webforgeAnchored && webforgeScaled > 0 ? (scroller.scrollLeft + scroller.clientWidth / 2) / webforgeScaled : 0.5
++      };
++    };
++    remember();
++    scroller.addEventListener("scroll", remember, { passive: true });
++    return () => scroller.removeEventListener("scroll", remember);
++  }, [zoomConfig.zoom, webforgeAnchored, webforgeScaled]);
+   return /* @__PURE__ */ jsxs30(
+     "div",
+     {
+@@ -13879,6 +13962,9 @@ var Canvas = () => {
+                 width: iframe.enabled ? viewports.current.width : "100%",
+                 height: zoomConfig.rootHeight,
+                 transform: iframe.enabled ? `scale(${zoomConfig.zoom})` : void 0,
++                // Webforge: see webforgeAnchored above (#1829).
++                left: webforgeAnchored ? 0 : void 0,
++                transformOrigin: webforgeAnchored ? "left top" : void 0,
+                 transition: showTransition ? `width ${TRANSITION_DURATION}ms ease-out, height ${TRANSITION_DURATION}ms ease-out, transform ${TRANSITION_DURATION}ms ease-out` : "",
+                 overflow: iframe.enabled ? void 0 : "auto"
+               },
+@@ -14030,7 +14116,8 @@ var ResizeHandle = ({
      document.removeEventListener("mouseup", handleMouseUp);
      const finalWidth = ((_a = sidebarRef.current) == null ? void 0 : _a.getBoundingClientRect().width) || 0;
      onResizeEnd(finalWidth);

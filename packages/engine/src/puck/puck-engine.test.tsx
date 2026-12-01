@@ -14,6 +14,7 @@ import { act, Component, type ReactNode } from "react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasEngine, CanvasSize, EngineEdit, Unsubscribe } from "../canvas-engine.js";
 import { pageActions } from "./page-actions.js";
+import { CANVAS_ROOT } from "./puck-dom.js";
 import { createPuckEngine } from "./puck-engine.js";
 import { RENDER_CONTEXT_SOURCES } from "./render-context-sources.js";
 
@@ -1178,6 +1179,24 @@ describe("createPuckEngine canvas size and zoom (1.15)", () => {
     // Mobile fits at 1 in 640 px; a resize then refits it, as it's Fit again.
     await canvasResized(300);
     expect(zooms).toEqual([0.625, 2, 1, 0.8]);
+  });
+
+  it("starts a page wider than the canvas at its left edge, and centres one that fits (#1829)", async () => {
+    await run(resize);
+    const root = () => host.querySelector<HTMLElement>(CANVAS_ROOT)?.style;
+    const anchoring = () => [root()?.left ?? "", root()?.transformOrigin ?? ""];
+    // Fit: 1024 px at 0.625 is the canvas's 640 px. Puck's own CSS centres it.
+    expect(anchoring()).toEqual(["", ""]);
+
+    // 1024 px at 2 is wider than the canvas: from its left edge, growing to the right.
+    await run(() => framed.setZoom(2));
+    expect(anchoring()).toEqual(["0px", "left top"]);
+    // Mobile at 1 (375 px) fits again: centred.
+    await run(() => framed.setViewport("mobile"));
+    expect(anchoring()).toEqual(["", ""]);
+    // Mobile at 2 (750 px) doesn't.
+    await run(() => framed.setZoom(2));
+    expect(anchoring()).toEqual(["0px", "left top"]);
   });
 
   it("starts fitted and reports the size and zoom at once", () => {
