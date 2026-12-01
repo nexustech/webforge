@@ -155,7 +155,7 @@ describe("targetSelected (CT-8)", () => {
     };
 
     expect(await targetSelected(session, failing)).toEqual({
-      refused: "Select an element on the canvas first.",
+      refused: "Nothing selected: select an element on the canvas first.",
     });
     session.select("hours");
     expect(await targetSelected(session, failing)).toEqual({

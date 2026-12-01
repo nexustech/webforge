@@ -61,7 +61,7 @@ test("says why a greyed-out Layers button is off", async () => {
     page.getByRole("region", { name: "Right panels" }),
   );
   await expect(tooltip()).toContainText("Move up");
-  await expect(tooltip()).toContainText("Select an element first.");
+  await expect(tooltip()).toContainText("Nothing selected: select an element first.");
 });
 
 test("shows the canvas's own controls' tooltips, and Puck's, in place of the browser's", async () => {

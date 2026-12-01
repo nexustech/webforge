@@ -224,7 +224,8 @@ export const assistant = {
   "assistant.settings.limitHint":
     "Between $1 and $1,000. You're told at 80%, and the assistant stops at the limit until next month.",
   // Why Set Limit is off, while the limit typed isn't one it takes (#1677).
-  "assistant.settings.setLimit.invalid": "Type a limit between $1 and $1,000 first.",
+  "assistant.settings.setLimit.invalid":
+    "Not a limit that can be set: type one between $1 and $1,000.",
   "assistant.settings.close": "Close",
   // Where requests go, and signing in (ADR 0026 §2–§3).
   "assistant.provider.title": "Where requests go",
@@ -242,6 +243,12 @@ export const assistant = {
   "assistant.provider.address": "Server address",
   "assistant.provider.addressPlaceholder": "https://",
   "assistant.provider.addressHint": "Enter the server's web address, starting with https://.",
+  // Why Save is off (UR-11): with no address, and with one that isn't a web address. The hint
+  // under the field says the same as advice.
+  "assistant.provider.save.noAddress":
+    "No web address yet: enter the server's, starting with https:// or http://.",
+  "assistant.provider.save.badAddress":
+    "Not a web address: enter one starting with https:// or http://, such as http://localhost:11434.",
   "assistant.provider.unencrypted":
     "This address starts with http://, so it's unencrypted: no key will be sent to it. Use https:// if the server needs a key.",
   "assistant.provider.useServer": "Use This Server",
@@ -249,7 +256,7 @@ export const assistant = {
   "assistant.provider.keyReplace": "A new key for this server",
   "assistant.provider.saveKey": "Save Key",
   // Why Save Key is off, with no key pasted (#1677).
-  "assistant.provider.saveKey.empty": "Paste the key first.",
+  "assistant.provider.saveKey.empty": "No key yet: paste it first.",
   "assistant.signIn.browser": "Sign In with OpenRouter…",
   "assistant.signIn.code": "Sign In with a Code…",
   "assistant.signIn.waiting": "Finish signing in in your browser.",
@@ -257,7 +264,7 @@ export const assistant = {
   "assistant.signIn.codeField": "The code OpenRouter shows",
   "assistant.signIn.finish": "Sign In",
   // Why Sign In is off, with no code pasted (#1677).
-  "assistant.signIn.finish.empty": "Paste the code first.",
+  "assistant.signIn.finish.empty": "No code yet: paste it first.",
   "assistant.signIn.done": "Signed in to OpenRouter.",
   "assistant.signIn.signed-in": "Signed in.",
   "assistant.signIn.cancelled": "Sign-in cancelled.",
@@ -305,7 +312,7 @@ export const assistant = {
     "Select less text: the assistant rewrites up to {count} characters at a time.",
   "assistant.rewrite.use": "Use This",
   // Why Use This is off, while the text is empty (#1451).
-  "assistant.rewrite.use.empty": "Write the text first.",
+  "assistant.rewrite.use.empty": "No text yet: write it first.",
   "assistant.rewrite.again": "Try Again",
   "assistant.rewrite.cancel": "Cancel",
   // Site Check's Write One… (G25b, #873): a page's description, or an image's alt text.

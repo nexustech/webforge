@@ -15,6 +15,7 @@ import { insertBlog } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import {
   copyLayer,
+  hideRefusal,
   keepUnchanged,
   type Layer,
   layerItem,
@@ -23,6 +24,7 @@ import {
   moveLayer,
   pageLayers,
   renameLayer,
+  renameRefusal,
   setLayerHidden,
   setLayerNote,
   setLayerShown,
@@ -437,6 +439,14 @@ describe("a post's Blog design in Layers (#936)", () => {
     ).toBe(false);
   });
 
+  it("says an element of the design is the blog's, where Rename and Leave Off are off (UR-11)", () => {
+    const { session } = onPost();
+    session.select("title");
+
+    expect(renameRefusal(session)).toBe("Part of the blog's design: rename it in Layers.");
+    expect(hideRefusal(session, false)).toBe("Part of the blog's design: leave it off in Layers.");
+  });
+
   it("renames, hides and notes the design's elements in the Blog, each named by it", () => {
     const { session, design, labels } = onPost();
 
@@ -476,6 +486,26 @@ describe("a post's Blog design in Layers (#936)", () => {
     expect(labels()).toEqual(["Moved Heading in the design of “Blog”"]);
     expect(copyLayer(session, "title", 0, false)).toBe(
       "Elements of the blog's design can't be copied: it's the same on every post.",
+    );
+  });
+});
+
+describe("why Rename and Leave Off are off for the shared Header or Footer (UR-11, #1773)", () => {
+  it("names the shared part the element is in, and says to do it in Layers", () => {
+    const { session } = setUp();
+    const site = session.history.document.getState();
+    const header = site.layout.header[0]?.props.id;
+    const footer = site.layout.footer[0]?.props.id;
+    if (header === undefined || footer === undefined) throw new Error("no Header or Footer");
+
+    session.select(header);
+    expect(renameRefusal(session)).toBe("Part of the shared Header: rename it in Layers.");
+    expect(hideRefusal(session, false)).toBe("Part of the shared Header: leave it off in Layers.");
+    session.select(footer);
+    expect(hideRefusal(session, false)).toBe("Part of the shared Footer: leave it off in Layers.");
+    // Locked in Content mode first, whatever it's part of.
+    expect(hideRefusal(session, true)).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
     );
   });
 });

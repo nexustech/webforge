@@ -207,7 +207,7 @@ export const help = {
   "help.report.screenshot.save": "Save Screenshot…",
   "help.report.screenshot.remove": "Remove",
   // Why the message's buttons are off, while it's empty (#1451).
-  "help.report.writeFirst": "Write what happened first.",
+  "help.report.writeFirst": "Nothing written yet: say what happened first.",
   "help.report.clear": "Clear Message",
   "help.report.copy": "Copy My Message",
   "help.report.issue": "Open a GitHub Issue",
