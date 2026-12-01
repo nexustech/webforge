@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { ImagePlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Button } from "./button.js";
 import { Picker, type PickerItem } from "./picker.js";
 
@@ -94,8 +95,13 @@ export const Fonts: Story = {
 /** A search that finds nothing. */
 export const NoMatch: Story = {
   play: async () => {
-    // The dialog is in a portal, outside the story's own element.
-    await userEvent.type(within(document.body).getByRole("searchbox"), "pricing");
+    // The dialog is in a portal, outside the story's own element. It opens with its search
+    // focused, so typed as a person types, with no click: one while the dialog still opens can
+    // find `pointer-events: none` there (#1835).
+    const search = within(document.body).getByRole("searchbox");
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.keyboard("pricing");
+    await within(document.body).findAllByText(t("ui.picker.noMatch", { query: "pricing" }));
   },
 };
 

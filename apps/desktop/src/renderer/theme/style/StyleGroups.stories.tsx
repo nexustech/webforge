@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
+import { within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
 import { dialogStory } from "../../testing/stories.js";
@@ -56,10 +57,9 @@ const groupStory = (
     { site: site(item, values) },
   ),
   play: async ({ canvasElement }) => {
-    const heading = [
-      ...canvasElement.ownerDocument.querySelectorAll<HTMLElement>("[role=dialog] button"),
-    ].find((each) => each.textContent === group);
-    if (heading === undefined) throw new Error(`No group ${group}`);
+    // By its name, which leaves out the dot that marks a changed group (#1835).
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog");
+    const heading = await within(dialog).findByRole("button", { name: group, expanded: true });
     heading.scrollIntoView({ block: "start" });
   },
 });
