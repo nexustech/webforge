@@ -20,7 +20,8 @@ type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
 export type SettleOptions = {
   /**
    * The point a press will land on, from the target's top-left corner in the window's pixels, as
-   * Playwright's `position` is; its centre by default. The press must hit the target there:
+   * Playwright's `position` is. By default, the middle of the part of it that shows on its page,
+   * where Playwright presses: a target running off its page is logged. The press must hit it there:
    * the target, something inside it, or the Puck wrapper around it, which takes the pointer for an
    * element on the canvas. `false` when something is laid over the target on purpose.
    */
@@ -28,10 +29,10 @@ export type SettleOptions = {
 };
 
 /**
- * Waits until `target` is the same element in the same place across two looks {@link LOOK_MS}
- * apart, and a press at `at` would hit it, then returns its box on the window. Logs what kept it
- * meanwhile: its place (by how much, how long after the first look), the element itself drawn anew,
- * or what covers the point, so CI's logs say why it waited.
+ * Waits until `target` is the same element, in the same place and the same size, across two looks
+ * {@link LOOK_MS} apart, and a press at `at` would hit it, then returns its box on the window. Logs
+ * what kept it meanwhile: its box (from what to what, how long after the first look), the element
+ * itself drawn anew, or what covers the point, so CI's logs say why it waited.
  *
  * The point is mapped into the target's own document at the canvas's zoom: the canvas's frame is
  * scaled, so a point on the window is `1 / zoom` as far in the frame's pixels (#1831).
@@ -54,25 +55,50 @@ export async function settled(
         const seen = marked.wfSettle === true;
         marked.wfSettle = true;
         const rect = element.getBoundingClientRect();
+        const view = element.ownerDocument.defaultView;
+        const page = {
+          width: view?.innerWidth ?? rect.right,
+          height: view?.innerHeight ?? rect.bottom,
+        };
+        // What shows of it on its page: Playwright presses the middle of that, not of the whole box.
+        const shown = {
+          left: Math.max(rect.left, 0),
+          top: Math.max(rect.top, 0),
+          right: Math.min(rect.right, page.width),
+          bottom: Math.min(rect.bottom, page.height),
+        };
+        const size = (width: number, height: number) =>
+          `${Math.round(width)} × ${Math.round(height)}`;
+        const cut =
+          shown.right - shown.left < rect.width - 0.5 ||
+          shown.bottom - shown.top < rect.height - 0.5
+            ? `only ${size(shown.right - shown.left, shown.bottom - shown.top)} of its ${size(rect.width, rect.height)} at ${Math.round(rect.left)}, ${Math.round(rect.top)} shows on its ${size(page.width, page.height)} page`
+            : null;
         let covered: string | null = null;
         if (at !== false) {
-          const frame = element.ownerDocument.defaultView?.frameElement as
-            | HTMLElement
-            | null
-            | undefined;
+          const frame = view?.frameElement as HTMLElement | null | undefined;
           const zoom =
             frame !== null && frame !== undefined && frame.offsetWidth > 0
               ? frame.getBoundingClientRect().width / frame.offsetWidth
               : 1;
-          const x = at === undefined ? rect.left + rect.width / 2 : rect.left + at.x / zoom;
-          const y = at === undefined ? rect.top + rect.height / 2 : rect.top + at.y / zoom;
+          const x = at === undefined ? (shown.left + shown.right) / 2 : rect.left + at.x / zoom;
+          const y = at === undefined ? (shown.top + shown.bottom) / 2 : rect.top + at.y / zoom;
           const hit = element.ownerDocument.elementFromPoint(x, y);
-          if (hit === null) covered = "nothing";
+          if (hit === null) covered = `nothing: ${cut ?? "the point is off its page"}`;
           else if (hit !== element && !element.contains(hit) && hit !== element.closest(wrapper)) {
             covered = `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
           }
         }
-        return { seen, x: Math.round(rect.x), y: Math.round(rect.y), covered };
+        const tenth = (value: number) => Math.round(value * 10) / 10;
+        return {
+          seen,
+          x: tenth(rect.x),
+          y: tenth(rect.y),
+          width: tenth(rect.width),
+          height: tenth(rect.height),
+          covered,
+          cut,
+        };
       },
       { at, wrapper: COMPONENT },
     );
@@ -82,8 +108,16 @@ export async function settled(
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
     const next = await look();
-    const moved = next.x !== last.x || next.y !== last.y;
+    // Its size too: a box still growing in place hasn't settled either.
+    const moved =
+      next.x !== last.x ||
+      next.y !== last.y ||
+      next.width !== last.width ||
+      next.height !== last.height;
     if (next.seen && !moved && next.covered === null) {
+      // Pressed where it shows, but a person sees only part of it: say so, for CI's logs.
+      if (next.cut !== null && at !== false)
+        console.log(`[settle] ${name} runs off its page: ${next.cut}`);
       const box = await target.boundingBox();
       if (box !== null) return box;
     }
@@ -92,7 +126,7 @@ export async function settled(
       !next.seen
         ? `[settle] ${name} was drawn anew, ${after} ms after it showed`
         : moved
-          ? `[settle] ${name} moved ${next.x - last.x}, ${next.y - last.y} px, ${after} ms after it showed`
+          ? `[settle] ${name} moved from ${last.x}, ${last.y} ${last.width} × ${last.height} to ${next.x}, ${next.y} ${next.width} × ${next.height}, ${after} ms after it showed`
           : `[settle] ${name} is covered at the press's point by ${next.covered}, ${after} ms after it showed`,
     );
     if (after > limit) {
