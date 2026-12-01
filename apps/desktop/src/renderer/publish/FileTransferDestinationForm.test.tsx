@@ -272,7 +272,11 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     await waitFor(() => expect(document.activeElement).toBe(field("Host")));
     // Not a Save: the note about saving isn't shown.
     expect(screen.queryByText(/before they can be saved/)).toBeNull();
-    expect(screen.queryByText("The connection didn't work.")).toBeNull();
+    expect(
+      screen.queryByText(
+        "The connection didn't work. Check the host, user name and password, then try again.",
+      ),
+    ).toBeNull();
   });
 
   it("names an emptied folder in its own words (#1014)", async () => {

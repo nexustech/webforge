@@ -70,7 +70,7 @@ describe("Page Settings checked by the model (2.21, decision 5)", () => {
       }),
     );
     expect("issues" in result ? result.issues : []).toEqual([
-      expect.objectContaining({ path: ["title"], message: "Fill this in." }),
+      expect.objectContaining({ path: ["title"], message: "Fill in this field." }),
     ]);
   });
 });

@@ -339,7 +339,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     ).toBeTruthy();
   });
 
-  it("says why a change didn't happen, keeping the form open", async () => {
+  it("says why a Save was refused in the form, by its buttons, until a value changes (#1737)", async () => {
     const publish = fakePublish([]);
     publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
     const { user, notify } = setUp([], publish);
@@ -352,12 +352,17 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     await user.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
     await user.click(form.getByRole("button", { name: "Save" }));
 
-    await waitFor(() =>
-      expect(notify).toHaveBeenCalledWith(
-        "This computer can't keep passwords safely, so Webforge can't save one.",
-      ),
+    // In the form, beside Back and Save, where the person is looking: no notice elsewhere.
+    const refused = await form.findByRole("alert");
+    expect(refused.textContent).toBe(
+      "This computer can't keep passwords safely, so Webforge can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
     );
+    expect(refused.parentElement?.contains(form.getByRole("button", { name: "Save" }))).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Publish to Your Web Host" })).toBeTruthy();
+    // A change to a value takes it away: it was about those values.
+    await user.type(form.getByLabelText("User name", { exact: true }), "s");
+    expect(form.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -633,7 +638,8 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     const { user } = setUpNetlify([{ destination: old, signIn: "saved", trust: {} }]);
     // It opens a menu, not a dialog: no "…" (#1445).
     await user.click(await screen.findByRole("button", { name: "Add Destination" }));
-    expect(screen.getByRole("menuitem", { name: "Netlify…" })).toBeTruthy();
+    // Found once the menu has drawn: on a busy machine that's after the click returns.
+    expect(await screen.findByRole("menuitem", { name: "Netlify…" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "Web Host with a Control Panel…" }));
     expect(await screen.findByRole("dialog", { name: "Publish to Your Web Host" })).toBeTruthy();
   });

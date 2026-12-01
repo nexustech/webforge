@@ -93,7 +93,7 @@ describe("ConversationView (6.9c)", () => {
     expect(screen.getByText(/at most 25 changes or lookups/)).toBeDefined();
     const alerts = screen.getAllByRole("alert").map((each) => each.textContent);
     expect(alerts).toEqual([
-      "Your OpenRouter account has run out of credit.",
+      "Your OpenRouter account has run out of credit. Add credit on OpenRouter, then try again.",
       "Something went wrong. Try again.",
     ]);
   });

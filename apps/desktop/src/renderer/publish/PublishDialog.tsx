@@ -254,8 +254,12 @@ export function PublishDialog({
     setEditing(next);
   };
   /** Back to the list after Back. */
+  // Why the destination being edited couldn't be saved (#1737): said in its form, by its buttons.
+  const [refused, setRefused] = useState<{ readonly message: string }>();
+  const refuse = (message: string) => setRefused({ message });
   const leave = () => {
     madeSite.current = undefined;
+    setRefused(undefined);
     setEditing(undefined);
   };
   /** Back to the list after `saved` is saved: the focus to its row, once the list is read again. */
@@ -350,7 +354,7 @@ export function PublishDialog({
       onSaved(result.destination);
       return;
     }
-    notify(
+    refuse(
       result.status === "sign-in-needed"
         ? t("publish.destinations.signInNeeded")
         : failureMessage(result.reason),
@@ -362,7 +366,7 @@ export function PublishDialog({
     if (netlify === undefined || netlifySaving.current) return;
     netlifySaving.current = true;
     saveNetlifyNow(netlify, saved)
-      .catch(() => notify(failureMessage("unknown")))
+      .catch(() => refuse(failureMessage("unknown")))
       .finally(() => {
         netlifySaving.current = false;
       });
@@ -380,7 +384,7 @@ export function PublishDialog({
       if (made === undefined) {
         const created = await calls.createSite(account, saved.site.create);
         if (created.status === "failed") {
-          notify(netlifyFailureMessage(created.reason));
+          refuse(netlifyFailureMessage(created.reason));
           return;
         }
         made = created.site;
@@ -404,7 +408,7 @@ export function PublishDialog({
       onSaved(result.destination);
       return;
     }
-    notify(
+    refuse(
       result.status === "sign-in-needed"
         ? t("publish.destinations.signInNeeded")
         : failureMessage(result.reason),
@@ -466,6 +470,7 @@ export function PublishDialog({
                     },
                   })}
               netlify={netlify}
+              refused={refused}
               onSave={saveNetlify}
               onBack={leave}
             />
@@ -482,8 +487,9 @@ export function PublishDialog({
                   ? undefined
                   : (settings, trust) => testSaved(edited.destination.id, settings, trust)
               }
+              refused={refused}
               onSave={(saved) => {
-                save(saved).catch(() => notify(failureMessage("unknown")));
+                save(saved).catch(() => refuse(failureMessage("unknown")));
               }}
               onBack={leave}
             />

@@ -102,8 +102,11 @@ describe("exportFailure", () => {
 
   it.each([
     ["folder-not-empty", "That folder already contains other files."],
-    ["write-failed", "Your site could not be saved there."],
-    ["build-failed", "Your site could not be built."],
+    [
+      "write-failed",
+      "Your site couldn't be saved there. Choose another folder, or free some space on the disk, then try again.",
+    ],
+    ["build-failed", "Something went wrong preparing your site"],
     ["too-large", "Your site is too large for a ZIP file. Export it to a folder instead."],
   ] as const)("explains a %s failure", (reason, text) => {
     expect(exportFailure({ status: "failed", reason }, bakery())).toContain(text);
@@ -581,7 +584,7 @@ describe("registerExportCommand", () => {
 
     expect(failures).toHaveBeenCalledExactlyOnceWith("export", "Error");
     expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining("Your site could not be built."),
+      expect.stringContaining("Something went wrong preparing your site"),
       { id: "progress", description: null, action: null },
     );
   });

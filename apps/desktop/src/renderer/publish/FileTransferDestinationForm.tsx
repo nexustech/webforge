@@ -436,6 +436,8 @@ export type FileTransferDestinationFormProps = {
       ) => Promise<ConnectionResult>)
     | undefined;
   readonly onSave: (saved: FileTransferSaved) => void;
+  /** Why the last Save was refused, said by the form's buttons (#1737). */
+  readonly refused?: { readonly message: string } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */
   readonly onBack: () => void;
 };
@@ -495,6 +497,7 @@ export function FileTransferDestinationForm({
   publish,
   testSaved,
   onSave,
+  refused,
   onBack,
 }: FileTransferDestinationFormProps) {
   const [keyFile, setKeyFile] = useState<KeyFile | undefined>();
@@ -673,6 +676,7 @@ export function FileTransferDestinationForm({
       spec={spec}
       initial={valuesOf(destination, name, webAddress)}
       onSave={(saved) => onSave(saved)}
+      refused={refused}
       onBack={onBack}
     />
   );

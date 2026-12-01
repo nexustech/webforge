@@ -87,7 +87,7 @@ describe("SiteSettingsDialog", () => {
 
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe(
-      "Some values need fixing before they can be saved.",
+      "Some values can't be saved yet. Fix the ones marked, then save again.",
     );
     // The first section with something to fix comes forward, the field pointing at its message.
     const email = screen.getByLabelText("Email address");

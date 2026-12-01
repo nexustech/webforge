@@ -261,7 +261,7 @@ describe("File › Open Recent (3.18, PF-1)", () => {
 
     expect(
       await screen.findByText(
-        "The site file is no longer there. It may have been moved or deleted.",
+        "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
       ),
     ).toBeTruthy();
     expect(restart).not.toHaveBeenCalled();

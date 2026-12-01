@@ -240,7 +240,7 @@ test("shows the start-up screen while starting, then Try again if starting fails
   await answerEditorState(app, "error");
   await page.reload();
   await expect(page.getByRole("alert")).toContainText(
-    "Something went wrong starting Webforge. Your work is saved.",
+    "Something went wrong starting Webforge. Your work is saved. Restart Webforge, and if it happens again, report it from Help › Report a Problem.",
     { timeout: APP_START_TIMEOUT_MS },
   );
   await expect(startupScreen(page)).toHaveCount(0);
@@ -297,7 +297,7 @@ test("Try again, never the start-up screen, when the editor's code doesn't load 
   await failEditorCode(app, true);
   await reloadAfresh(page);
   await expect(page.getByRole("alert")).toContainText(
-    "Something went wrong starting Webforge. Your work is saved.",
+    "Something went wrong starting Webforge. Your work is saved. Restart Webforge, and if it happens again, report it from Help › Report a Problem.",
     { timeout: APP_START_TIMEOUT_MS },
   );
   await expect(startupScreen(page)).toHaveCount(0);

@@ -14,7 +14,7 @@ export function openFailureMessage(reason: ProjectFailureReason): string {
     case "not-found":
       return t("site.openFailed.missing");
     case "too-large":
-      return t("site.zip.tooLarge");
+      return t("site.zip.open.tooLarge");
     case "unknown":
       return t("site.openFailed.unknown");
   }
