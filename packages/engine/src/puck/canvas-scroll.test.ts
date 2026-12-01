@@ -172,6 +172,17 @@ describe("the canvas's scrolling (#1176)", () => {
     expect(scrollBy).toHaveBeenCalledWith(0, 2100 - (window.innerHeight - ROOM_BELOW));
   });
 
+  it("keeps a selection's full reveal through a zoom before it's drawn (#1834)", async () => {
+    document.body.append(element("section-1", -200, 300));
+    const scroll = createCanvasScroll(() => document);
+
+    // Selected from Layers, then zoomed at once: the section's top still shows, under its bar.
+    scroll.reveal("section-1");
+    scroll.reveal("section-1", true);
+    await drawn();
+    expect(scrollBy).toHaveBeenCalledWith(0, -200 - ROOM_ABOVE);
+  });
+
   it("does nothing without a canvas, or once cancelled", async () => {
     createCanvasScroll(() => undefined).reveal("text-1");
     createCanvasScroll(() => undefined).toTop();
@@ -256,10 +267,20 @@ describe("the canvas's sideways scrolling (#1834)", () => {
     expect(scrollBy).toHaveBeenCalledWith(2300 - (400 - ROOM_BESIDE), 0);
   });
 
-  it("does nothing when the page fits the canvas, as at Fit", () => {
+  it("does nothing when the page fits the canvas, as at Fit, whatever scrolls further out", () => {
     const { frame, scrollBy } = canvas(false);
+    const outer = document.createElement("div");
+    outer.style.overflowX = "auto";
+    Object.defineProperty(outer, "clientWidth", { value: 400 });
+    Object.defineProperty(outer, "scrollWidth", { value: 2000 });
+    const outerScrollBy = vi.fn();
+    outer.scrollBy = outerScrollBy;
+    outer.append(...document.body.children);
+    document.body.append(outer);
+
     revealSideways(frame, 1100, 1250);
     expect(scrollBy).not.toHaveBeenCalled();
+    expect(outerScrollBy).not.toHaveBeenCalled();
   });
 
   it("scrolls sideways too when revealing an element in the canvas's frame", async () => {

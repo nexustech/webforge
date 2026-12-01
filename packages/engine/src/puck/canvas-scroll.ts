@@ -48,15 +48,16 @@ function offsetIf(
 }
 
 /**
- * The element around `frame` that scrolls sideways: Puck's canvas, while a zoom shows the page
- * wider than the canvas (#1829). None at Fit, or when the page fits.
+ * The element around `frame` that scrolls sideways: Puck's canvas, the nearest that may, while a
+ * zoom shows the page wider than it (#1829). None at Fit, or when the page fits: never one further
+ * out, which isn't the canvas.
  */
 function sidewaysScroller(frame: Element): HTMLElement | null {
   const view = frame.ownerDocument.defaultView;
   for (let each = frame.parentElement; each !== null; each = each.parentElement) {
     const overflow = view?.getComputedStyle(each).overflowX;
-    if ((overflow === "auto" || overflow === "scroll") && each.scrollWidth > each.clientWidth) {
-      return each;
+    if (overflow === "auto" || overflow === "scroll") {
+      return each.scrollWidth > each.clientWidth ? each : null;
     }
   }
   return null;
@@ -168,9 +169,11 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
       document()?.defaultView?.scrollTo(0, 0);
     },
     reveal(id, hidden = false) {
+      // A zoom before a selection from outside the canvas is drawn keeps that one's full reveal.
+      const fullToCome = shown === id && !onlyHidden;
       stopWaiting();
       shown = id;
-      onlyHidden = hidden;
+      onlyHidden = hidden && !fullToCome;
       // The first look comes once the change that selected it is drawn: the app selects straight
       // after it changes the page (an undo that moves a section back and selects it), and React
       // draws that in a microtask queued before this one. Not at the next frame, which a window
