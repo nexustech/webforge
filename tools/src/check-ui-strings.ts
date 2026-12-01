@@ -523,9 +523,18 @@ function* walkAll(node: unknown): Generator<AstNode> {
   }
 }
 
-/** The string literals in `node`, at any depth. */
+/** The text of a string literal, or of a template literal's fixed part; none for other nodes. */
+function classText(node: AstNode): string | undefined {
+  if (node.type === "StringLiteral") return typeof node.value === "string" ? node.value : undefined;
+  if (node.type === "TemplateElement") {
+    return typeof node.cooked === "string" ? node.cooked : undefined;
+  }
+  return undefined;
+}
+
+/** The string literals and template literals' fixed parts in `node`, at any depth. */
 function stringsIn(node: unknown): AstNode[] {
-  return [...walkAll(node)].filter((each) => each.type === "StringLiteral");
+  return [...walkAll(node)].filter((each) => classText(each) !== undefined);
 }
 
 /**
@@ -554,6 +563,13 @@ export function findClassRuleViolations(
       lists.push(strings);
     }
   }
+  // A template literal outside those calls is one element's classes, as a string is.
+  for (const node of walkAll(ast)) {
+    if (node.type !== "TemplateLiteral") continue;
+    const parts = stringsIn(node.quasis).filter((each) => !listed.has(each));
+    for (const each of parts) listed.add(each);
+    if (parts.length > 0) lists.push(parts);
+  }
   for (const node of walkAll(ast)) {
     if (node.type === "StringLiteral" && !listed.has(node)) lists.push([node]);
   }
@@ -561,12 +577,10 @@ export function findClassRuleViolations(
   const violations: ClassRuleViolation[] = [];
   for (const list of lists) {
     const classes = list.flatMap((node) =>
-      typeof node.value === "string"
-        ? node.value
-            .split(/\s+/)
-            .filter((name) => name !== "")
-            .map((name) => ({ name, node }))
-        : [],
+      (classText(node) ?? "")
+        .split(/\s+/)
+        .filter((name) => name !== "")
+        .map((name) => ({ name, node })),
     );
     for (const rule of rules) {
       const { needs, variants: about, escape: escapeWord } = rule;

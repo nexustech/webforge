@@ -299,6 +299,23 @@ describe("class names: one focus style, never hidden (#1734)", () => {
     expect(found(two)).toEqual([[1, "outline-none", "focus hidden", undefined]]);
   });
 
+  it("reads a template literal's classes as one element's, inside a call or not", () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the source's own placeholder, for the parser.
+    const hole = "${size}";
+    expect(found(`const a = <b className={\`flex outline-none ${hole}\`} />;`)).toEqual([
+      [1, "outline-none", "focus hidden", undefined],
+    ]);
+    expect(
+      found(`const a = <b className={\`outline-none ${hole} focus-visible:focus-ring\`} />;`),
+    ).toEqual([]);
+    expect(found(`const a = cn(\`outline-none ${hole}\`, "focus-visible:focus-ring");`)).toEqual(
+      [],
+    );
+    expect(found(`const a = \`${hole} focus-visible:ring-2\`;`)).toEqual([
+      [1, "focus-visible:ring-2", "second focus style", undefined],
+    ]);
+  });
+
   it("lets one through with what shows its focus, and lists it; never without a reason", () => {
     const escaped = [
       "// focus: shown by the row's highlight",
