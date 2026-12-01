@@ -105,7 +105,9 @@ test("narrows an Image by dragging a grip on its edge, snapping to a width, as o
     const shown = await image.boundingBox();
     return shown === null ? 0 : Math.round(shown.x + shown.width);
   };
-  await expect.poll(async () => Math.abs((await centreOf()).x - (await edge()))).toBeLessThan(6);
+  // Its target starts 4 px inside the edge, its bar across it, the rest outside (#1821).
+  const innerSide = async () => (await grip.boundingBox())?.x ?? 0;
+  await expect.poll(async () => Math.abs((await innerSide()) - (await edge()))).toBeLessThan(6);
   await settled(grip);
   const start = await centreOf();
   await page.mouse.move(start.x, start.y);

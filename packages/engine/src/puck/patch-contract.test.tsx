@@ -24,6 +24,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //      row dragged on the canvas in e2e/app/table.spec.ts (#1144).
 //  11. Near a zone's edge, the zone itself when nothing around it takes what is dragged: below; a
 //      Heading dropped at the foot of a Footer column in e2e/app/shared-layout.spec.ts (#1393).
+//  12. A page wider than the canvas once scaled starts at the canvas's left edge, and a zoom keeps
+//      the middle of what was shown: puck-engine.test.tsx; e2e/app/canvas-toolbar.spec.ts (#1829).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;

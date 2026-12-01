@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCanvasScroll, ROOM_ABOVE, ROOM_BELOW, revealOffset } from "./canvas-scroll.js";
+import {
+  createCanvasScroll,
+  ROOM_ABOVE,
+  ROOM_BELOW,
+  ROOM_BESIDE,
+  revealOffset,
+  revealSideways,
+} from "./canvas-scroll.js";
 
 describe("revealOffset (#1176)", () => {
   // A view 600 px tall, with 48 px kept above an element and 16 below.
@@ -152,6 +159,30 @@ describe("the canvas's scrolling (#1176)", () => {
     expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 
+  it("after a zoom, moves down only to an element none of which shows (#1834)", async () => {
+    document.body.append(element("section-1", -200, 300), element("text-1", 2000, 2100));
+    const scroll = createCanvasScroll(() => document);
+
+    // A tall section that still shows stays where the zoom left it.
+    scroll.reveal("section-1", true);
+    await drawn();
+    expect(scrollBy).not.toHaveBeenCalled();
+    scroll.reveal("text-1", true);
+    await drawn();
+    expect(scrollBy).toHaveBeenCalledWith(0, 2100 - (window.innerHeight - ROOM_BELOW));
+  });
+
+  it("keeps a selection's full reveal through a zoom before it's drawn (#1834)", async () => {
+    document.body.append(element("section-1", -200, 300));
+    const scroll = createCanvasScroll(() => document);
+
+    // Selected from Layers, then zoomed at once: the section's top still shows, under its bar.
+    scroll.reveal("section-1");
+    scroll.reveal("section-1", true);
+    await drawn();
+    expect(scrollBy).toHaveBeenCalledWith(0, -200 - ROOM_ABOVE);
+  });
+
   it("does nothing without a canvas, or once cancelled", async () => {
     createCanvasScroll(() => undefined).reveal("text-1");
     createCanvasScroll(() => undefined).toTop();
@@ -165,5 +196,105 @@ describe("the canvas's scrolling (#1176)", () => {
     await drawn();
     vi.advanceTimersByTime(100);
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Puck's canvas, 400 px wide from x = 300 on screen, scrolled so the frame inside it starts at
+ * x = 100: a page 1280 px wide at 200%, 2560 px on screen, or one that fits when `scrolls` is false.
+ */
+function canvas(scrolls = true) {
+  const scroller = document.createElement("div");
+  scroller.style.overflowX = "auto";
+  Object.defineProperty(scroller, "clientWidth", { value: 400 });
+  Object.defineProperty(scroller, "scrollWidth", { value: scrolls ? 2560 : 400 });
+  scroller.getBoundingClientRect = () => new DOMRect(300, 0, 400, 600);
+  const scrollBy = vi.fn();
+  scroller.scrollBy = scrollBy;
+  const frame = document.createElement("div");
+  Object.defineProperty(frame, "offsetWidth", { value: 1280 });
+  frame.getBoundingClientRect = () => new DOMRect(100, 0, scrolls ? 2560 : 400, 600);
+  scroller.append(frame);
+  document.body.append(scroller);
+  return { frame, scrollBy };
+}
+
+describe("the canvas's sideways scrolling (#1834)", () => {
+  afterEach(() => {
+    // The frame one test puts the canvas's document in.
+    Reflect.deleteProperty(window, "frameElement");
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it("scrolls just far enough to an element off to the right, at the zoom", () => {
+    const { frame, scrollBy } = canvas();
+    // From 1100 to 1250 px on the page: 2300 to 2600 on screen, 2000 to 2300 into the canvas.
+    revealSideways(frame, 1100, 1250);
+    expect(scrollBy).toHaveBeenCalledWith(2300 - (400 - ROOM_BESIDE), 0);
+  });
+
+  it("scrolls back to an element off to the left, keeping the room beside it", () => {
+    const { frame, scrollBy } = canvas();
+    // From 10 to 60 px: 120 to 220 on screen, -180 to -80 into the canvas.
+    revealSideways(frame, 10, 60);
+    expect(scrollBy).toHaveBeenCalledWith(-180 - ROOM_BESIDE, 0);
+  });
+
+  it("leaves an element in view where it is", () => {
+    const { frame, scrollBy } = canvas();
+    // From 200 to 280 px: 500 to 660 on screen, 200 to 360 into the canvas.
+    revealSideways(frame, 200, 280);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("shows the left edge of an element wider than the canvas", () => {
+    const { frame, scrollBy } = canvas();
+    // From 600 to 1200 px: 1300 to 2500 on screen, 1000 to 2200 into the canvas.
+    revealSideways(frame, 600, 1200);
+    expect(scrollBy).toHaveBeenCalledWith(1000 - ROOM_BESIDE, 0);
+  });
+
+  it("after a zoom, leaves an element some of which shows, and brings one that's out just in", () => {
+    const { frame, scrollBy } = canvas();
+    // From 50 to 700 px: 200 to 1500 on screen, -100 to 1200 into the canvas, filling it.
+    revealSideways(frame, 50, 700, true);
+    // From 120 to 200 px: 340 to 500 on screen, 40 to 200 into the canvas.
+    revealSideways(frame, 120, 200, true);
+    expect(scrollBy).not.toHaveBeenCalled();
+    // Wholly off to the right: as without the zoom, just far enough.
+    revealSideways(frame, 1100, 1250, true);
+    expect(scrollBy).toHaveBeenCalledWith(2300 - (400 - ROOM_BESIDE), 0);
+  });
+
+  it("does nothing when the page fits the canvas, as at Fit, whatever scrolls further out", () => {
+    const { frame, scrollBy } = canvas(false);
+    const outer = document.createElement("div");
+    outer.style.overflowX = "auto";
+    Object.defineProperty(outer, "clientWidth", { value: 400 });
+    Object.defineProperty(outer, "scrollWidth", { value: 2000 });
+    const outerScrollBy = vi.fn();
+    outer.scrollBy = outerScrollBy;
+    outer.append(...document.body.children);
+    document.body.append(outer);
+
+    revealSideways(frame, 1100, 1250);
+    expect(scrollBy).not.toHaveBeenCalled();
+    expect(outerScrollBy).not.toHaveBeenCalled();
+  });
+
+  it("scrolls sideways too when revealing an element in the canvas's frame", async () => {
+    vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const { frame, scrollBy } = canvas();
+    Object.defineProperty(window, "frameElement", { value: frame, configurable: true });
+    const shown = element("button-1", 100, 200);
+    const drawn = shown.firstElementChild;
+    if (drawn !== null) drawn.getBoundingClientRect = () => new DOMRect(1100, 100, 150, 100);
+    document.body.append(shown);
+
+    createCanvasScroll(() => document).reveal("button-1");
+    await Promise.resolve();
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(scrollBy).toHaveBeenCalledWith(2300 - (400 - ROOM_BESIDE), 0);
   });
 });
