@@ -72,6 +72,8 @@ export const Suggestions: Story = {
     await waitFor(() => expect(browse).toBeEnabled());
     await userEvent.click(combobox);
     await userEvent.type(combobox, " bg-pri");
+    // Drawn only once React has the typing (#1835).
+    await within(canvasElement.ownerDocument.body).findAllByRole("option");
   },
 };
 
