@@ -1122,7 +1122,17 @@ describe("createPuckEngine canvas size and zoom (1.15)", () => {
     await settle();
   };
 
-  it("keeps a zoom above Fit when its scrollbar resizes the canvas, fitting again on a real resize (#134)", async () => {
+  /** The canvas's size changes, as a window or a column resize makes it (#134). */
+  const canvasResized = async (width: number) => {
+    canvasWidth = width;
+    frameWidth = width;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ width, height: 480 }),
+    );
+    await run(resize);
+  };
+
+  it("keeps a chosen zoom through a scrollbar and a real resize; only Fit fits again (#134, #1817)", async () => {
     const zooms: number[] = [];
     framed.onCanvasSize((size) => zooms.push(size.zoom));
     // A ResizeObserver reports once when it starts observing.
@@ -1133,14 +1143,41 @@ describe("createPuckEngine canvas size and zoom (1.15)", () => {
     // canvas itself keeps its size.
     frameWidth = 625;
     await run(resize);
-    expect(zooms.at(-1)).toBe(1);
+    // The window or a column changes the canvas's size: the chosen zoom stays (#1817). Wider than
+    // 1024 px, Desktop takes the room, a new width for Puck: the zoom stays then too.
+    await canvasResized(900);
+    await canvasResized(1400);
+    await canvasResized(900);
+    // Reported at Desktop's two new widths, the zoom unchanged.
+    expect(zooms).toEqual([0.625, 1, 1, 1]);
 
-    // The window or a column changes the canvas's size: it fits again.
-    await run(() => framed.setZoom(1));
-    canvasWidth = 900;
-    frameWidth = 900;
+    // Fit fits the canvas as it is now, and follows it as it changes size.
+    await run(() => framed.setZoom("fit"));
+    await canvasResized(640);
+    expect(zooms).toEqual([0.625, 1, 1, 1, 900 / 1024, 0.625]);
+  });
+
+  it("keeps a chosen zoom equal to Fit's as the person's, not Fit (#1817)", async () => {
+    const zooms: number[] = [];
+    framed.onCanvasSize((size) => zooms.push(size.zoom));
     await run(resize);
-    expect(zooms).toEqual([0.625, 1, 0.625]);
+
+    // The zoom Fit shows now, chosen: nothing to draw, but marked as chosen.
+    await run(() => framed.setZoom(0.625));
+    await canvasResized(900);
+    expect(zooms).toEqual([0.625]);
+  });
+
+  it("fits again on a device view change, a chosen zoom too (#1817)", async () => {
+    const zooms: number[] = [];
+    framed.onCanvasSize((size) => zooms.push(size.zoom));
+    await run(resize);
+
+    await run(() => framed.setZoom(2));
+    await run(() => framed.setViewport("mobile"));
+    // Mobile fits at 1 in 640 px; a resize then refits it, as it's Fit again.
+    await canvasResized(300);
+    expect(zooms).toEqual([0.625, 2, 1, 0.8]);
   });
 
   it("starts fitted and reports the size and zoom at once", () => {

@@ -152,6 +152,24 @@ test("zooms the canvas and shows the size and scale, back to Fit when the view c
   await expect(steps()).toHaveText(["Opened page"]);
 });
 
+/**
+ * Waits until the Zoom box has said `value` five times in a row, a quarter of a second apart: a
+ * zoom that stays, not one the canvas is about to fit again.
+ */
+async function zoomStays(value: string): Promise<void> {
+  const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
+  const seen: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        seen.push(await zoom.inputValue());
+        return seen.slice(-5);
+      },
+      { intervals: [250], timeout: 5_000 },
+    )
+    .toEqual(Array.from({ length: 5 }, () => value));
+}
+
 test("keeps a zoom above Fit, though the page then overflows the canvas (#134)", async () => {
   // A 1280 × 800 window, so Fit is well under 150% (on a large screen it might not be).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
@@ -159,8 +177,8 @@ test("keeps a zoom above Fit, though the page then overflows the canvas (#134)",
     BrowserWindow.getAllWindows()[0]?.setBounds({ x: 40, y: 40, width: 1280, height: 800 }),
   );
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
-  // Desktop is 1024 px at least, wider than this window's canvas: Fit zooms it out. Once the
-  // window has finished resizing, as a resize does make the canvas fit the page again (#1806).
+  // Desktop is 1024 px at least, wider than this window's canvas: Fit zooms it out. Once Fit has
+  // settled at this window's size (#1806).
   expect(await settledFit(page)).toMatch(/@ [1-9]?\d%$/);
 
   await zoom.selectOption("150%");
@@ -168,16 +186,53 @@ test("keeps a zoom above Fit, though the page then overflows the canvas (#134)",
   await expect.poll(size).toMatch(/^\d{4} × \d+ @ 150%$/);
   // The scrollbars the overflow adds don't make the canvas fit the page again: the zoom stays at
   // 150% for five samples over a second.
-  const zooms: string[] = [];
+  await zoomStays("1.5");
+});
+
+test("keeps a chosen zoom as the window, the panels and the interface zoom change; Fit follows them (#1817)", async () => {
+  const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
+  await windowWidth(1280);
+  await settledFit(page);
+  await zoom.selectOption("200%");
+  await expect.poll(size).toMatch(/@ 200%$/);
+
+  // The window: narrower, and wider than Desktop's 1024 px, where Desktop takes the room.
+  await windowWidth(1100);
+  await zoomStays("2");
+  await windowWidth(1600);
+  await zoomStays("2");
+  await expect.poll(size).toMatch(/@ 200%$/);
+  // The left panels hidden and shown again.
+  const leftPanels = page.getByRole("button", { name: "Show or Hide Left Panels" });
+  await leftPanels.click();
+  await zoomStays("2");
+  await leftPanels.click();
+  await zoomStays("2");
+  // The interface zoom, which changes the canvas's room too.
+  await page.keyboard.press("ControlOrMeta+Alt+Equal");
+  await zoomStays("2");
+  await page.keyboard.press("ControlOrMeta+Alt+0");
+  await zoomStays("2");
+  // The narrowest window, where 200% (2048 px of page) overflows the canvas: it scrolls sideways,
+  // as a zoom above Fit may (#134).
+  await windowWidth(960);
+  await zoomStays("2");
   await expect
-    .poll(
-      async () => {
-        zooms.push(await zoom.inputValue());
-        return zooms.slice(-5);
-      },
-      { intervals: [250], timeout: 5_000 },
+    .poll(() =>
+      page.evaluate((selector) => {
+        const inner = document.querySelector<HTMLElement>(selector);
+        return inner !== null && inner.scrollWidth > inner.clientWidth;
+      }, CANVAS_INNER),
     )
-    .toEqual(["1.5", "1.5", "1.5", "1.5", "1.5"]);
+    .toBe(true);
+  await expect.poll(size).toMatch(/@ 200%$/);
+
+  // Fit follows the canvas's size: a wider window fits the page at a larger scale.
+  await zoom.selectOption("fit");
+  const narrow = await settledFit(page);
+  await windowWidth(1100);
+  await expect.poll(size).not.toBe(narrow);
+  await expect(zoom).toHaveValue("fit");
 });
 
 test("fills the canvas in Desktop view as the window grows and shrinks, and keeps fixed widths (PH2-18)", async () => {
