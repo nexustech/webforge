@@ -89,11 +89,15 @@ patchedDependencies:
 # production audit fails on (#656). js-beautify loads both only in its command-line tool
 # (js/lib/cli.js); the pipeline calls its library, which never loads them. The overrides move them
 # to the patched majors, outside the declared ranges, for those two paths only. Drop them once a
-# js-beautify release takes the patched versions.
+# js-beautify release takes the patched versions. glob is at 14.0.6 since GHSA-qxr8-q827-836c
+# (1 Dec 2026, glob >=13.0.5 <=14.0.5, its ignore patterns without braceExpandMax; #1811).
 overrides:
   happy-dom: 21.0.4
-  js-beautify>glob: 14.0.3
+  js-beautify>glob: 14.0.6
   editorconfig>minimatch: 11.0.3
+  # cross-spawn 7.0.x lets a batch file's arguments inject commands on Windows (GHSA-ghv9-86vm-4v8m,
+  # critical, 1 Dec 2026), and every path asks for ^7: 7.1.0, the patched one, for those alone.
+  "cross-spawn@>=7.0.0 <7.1.0": ^7.1.0
 
 # picomatch ≤4.0.7 has a high ReDoS advisory (GHSA-fc5q-39xc-vjpf) with no patched version, which
 # CI's dependency audit fails on. It is reached only through @webforge/test-utils > vitest > vite

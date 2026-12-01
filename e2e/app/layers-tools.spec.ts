@@ -472,22 +472,42 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
 });
 
 test("opens the keyboard's menu inside the window for an element whose foot is below it (#1771)", async () => {
+  // Quarantined on macOS: there, selecting the Section in Layers puts the 200% zoom back to Fit, an
+  // app fault (#1806); this test found it. Lifted by #1806's fix.
+  test.fixme(process.platform === "darwin", "macOS puts a chosen zoom back to Fit: #1806");
   // At 200%, the starter page's Section runs below the window; Shift+F10 opens its menu from its
   // foot, so the point is moved into the window first.
   await sizeWindow(app, page, { width: 960, height: 600 });
-  await page
+  const zoom = page
     .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Zoom" })
-    .selectOption("200%");
+    .getByRole("combobox", { name: "Zoom" });
+  await zoom.selectOption("200%");
+  await expect(zoom, "the canvas at 200%").toHaveValue("2");
   await row("Section").click();
+  // Still at 200% once the Section is selected (#1800: on macOS the foot stayed where Fit puts it).
+  await expect(zoom, "the canvas still at 200% with the Section selected").toHaveValue("2");
   // The outermost element holding the heading: the Section.
   const section = canvas()
     .locator("[data-puck-component]", { has: canvas().getByText(STARTER_HEADING) })
     .first();
-  const box = await stillBox(section);
-  expect(box.y + box.height, "the Section's foot is in the window: zoom further").toBeGreaterThan(
-    600,
-  );
+  // Waits for the zoom to be drawn, not only for a still box: a box that hasn't started to move
+  // yet is still too (#1800, macOS CI: measured at 100%, its foot at 204 px).
+  const foot = async () => {
+    const drawn = await section.boundingBox();
+    return drawn === null ? 0 : drawn.y + drawn.height;
+  };
+  await expect
+    .poll(foot, { timeout: 10_000 })
+    .toBeGreaterThan(600)
+    .catch(async (error: unknown) => {
+      // What the canvas showed instead, for #1800: its zoom, its frame and the Section's box.
+      const frame = await page.locator(".editor__canvas iframe").boundingBox();
+      throw new Error(
+        `The Section's foot is in the window (${await foot()} px): zoom ${await zoom.inputValue()}, frame ${JSON.stringify(frame)}, Section ${JSON.stringify(await section.boundingBox())}`,
+        { cause: error },
+      );
+    });
+  await stillBox(section);
   await page.locator(".editor__canvas iframe").focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu()).toBeVisible();

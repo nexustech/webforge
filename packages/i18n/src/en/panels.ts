@@ -30,7 +30,8 @@ export const panels = {
   "panels.error.reload": "Reload Panel",
   // A window dialog that ran into an error (#1320): the editor behind it keeps working.
   "panels.dialogError.title": "This window couldn't be shown",
-  "panels.dialogError.message": "Something went wrong in this window. Your work is saved.",
+  "panels.dialogError.message":
+    "Something went wrong in this window. Your work is saved. Close the window, then open it again.",
   "panels.dialogError.close": "Close",
   "panels.resizeLeft": "Resize the left panels",
   "panels.resizeRight": "Resize the right panels",
@@ -99,7 +100,7 @@ export const panels = {
   // Why no element can be added (#1012): the page has no sections; the selected one holds none; or
   // none of the page's sections does.
   // Why one item can't be added where others can (#1677).
-  "add.notHere": "This can't be added to what's selected.",
+  "add.notHere": "Doesn't fit what's selected: select where it can go first.",
   "add.noSection":
     "This page has no sections yet. Add a Section from Sections, then elements inside it.",
   "add.noHolder.selected":
@@ -160,7 +161,7 @@ export const panels = {
   "layers.shown.hidden": "Don't Publish",
   // Why the shared Header and Footer can't be hidden while editing (#1677).
   "layers.shown.editorHidden.region":
-    "The {region} is on every page. Don't Publish leaves it off this one.",
+    "The {region} is on every page: choose Don't Publish to leave it off this one.",
   "layers.rename": "Rename",
   "layers.nameField": "Name for this {item}",
   // A linked copy of a shared section, marked in Layers (1.29, F-ED-23).

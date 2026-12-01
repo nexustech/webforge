@@ -4,7 +4,7 @@ export const exportSite = {
   "export.zipDialogTitle": "Save Your Site as a ZIP File",
   "export.zipFileType": "ZIP file",
   // Why Export Site… is disabled while one runs (#1010).
-  "export.running": "An export is already running.",
+  "export.running": "An export is already running: wait for it to finish.",
   // The export dialog (3.3).
   "export.dialog.title": "Export Site",
   "export.dialog.description":
@@ -71,8 +71,10 @@ export const exportSite = {
     "The exported site isn't there any more: it was moved or deleted. Export it again to open it.",
   "export.failed.folderNotEmpty":
     "That folder already contains other files. Choose an empty folder or a previous export.",
-  "export.failed.buildFailed": "Your site could not be built. Nothing was changed on disk.",
-  "export.failed.writeFailed": "Your site could not be saved there.",
+  "export.failed.buildFailed":
+    "Something went wrong preparing your site, so nothing was changed on disk. Try again, and if it happens again, report it from Help › Report a Problem.",
+  "export.failed.writeFailed":
+    "Your site couldn't be saved there. Choose another folder, or free some space on the disk, then try again.",
   "export.failed.tooLarge": "Your site is too large for a ZIP file. Export it to a folder instead.",
   // A Media image the export doesn't decode (S12): over 50 megapixels, or not what it says it is.
   "export.failed.unreadableImage":

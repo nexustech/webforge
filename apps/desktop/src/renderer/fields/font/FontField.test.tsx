@@ -136,7 +136,10 @@ describe("the font field (2.3a)", () => {
 
   it("says why a font didn't download, and changes nothing", async () => {
     for (const [reason, message] of [
-      ["offline", "You're offline, so Lobster can't be downloaded. Nothing changed."],
+      [
+        "offline",
+        "You're offline, so Lobster can't be downloaded. Nothing changed. Connect to the internet, then try again.",
+      ],
       [
         "not-allowed",
         "Lobster can't be used: its licence doesn't allow it in your sites. Nothing changed.",
@@ -170,7 +173,9 @@ describe("the font field (2.3a)", () => {
     await user.click(picker.getByRole("button", { name: "Browse All Fonts" }));
 
     expect(
-      await picker.findByText("You're offline, so the fonts to download can't be listed now."),
+      await picker.findByText(
+        "You're offline, so the fonts to download can't be listed now. Connect to the internet, then try again.",
+      ),
     ).toBeTruthy();
     expect(picker.getByRole("button", { name: "Browse All Fonts" })).toBeTruthy();
   });

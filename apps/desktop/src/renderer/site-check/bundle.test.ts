@@ -85,7 +85,7 @@ describe("downloadAndBundle (3.9)", () => {
     await downloadAndBundle(session, bundle, WIDGET);
 
     expect(bundle.notify).toHaveBeenCalledWith(
-      "The file is over 10 MB, too large to keep with your site.",
+      "The file is over 10 MB, too large to keep with your site. Use a smaller copy of it.",
     );
     expect(session.history.state.getState().entries).toEqual([]);
   });

@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Editing on the page
@@ -77,7 +77,7 @@ When a section or element is selected, drag the handles on its edges to change i
 
 Right-click a section or element, on the page or in [Layers](layers.md), for:
 
-- **Rename** and **Duplicate**. On the page, an element of the Header or Footer is renamed in Layers, and one inside a linked copy of a shared section can't be renamed: the menu says which under **Rename**. Any item that's greyed out says why under it;
+- **Rename** and **Duplicate**. On the page, an element of the Header or Footer is renamed in Layers, and one inside a linked copy of a shared section is renamed once the copy is detached from it: the menu says which under **Rename**. Any item that's greyed out says why under it;
 - **Save as Shared Section…**, or **Detach from Shared Section** (see [Header, Footer and shared sections](header-and-footer.md));
 - **Select Similar** (every item like this one on the page) and **Select Parent**;
 - **Cut**, **Copy**, **Paste** and **Paste as Linked Copy**;

@@ -99,15 +99,15 @@ export const publish = {
     "Type the password again: the host, the user name or the host's key changed since it was saved.",
   "publish.destinations.addressStep": "Changed Site Settings: Web address",
   // Why the destinations couldn't be read or changed.
-  "publish.destinations.failed.no-site": "No site is open.",
+  "publish.destinations.failed.no-site": "No site is open. Open your site, then try again.",
   "publish.destinations.failed.stale-session":
     "Another site has opened in this window. Open this site again to change its destinations.",
   "publish.destinations.failed.read-only":
-    "This site's file can't be changed here, so neither can its destinations.",
+    "This site's file can't be changed here, so neither can its destinations. Update {appName}, then open the site again.",
   "publish.destinations.failed.no-keychain":
-    "This computer can't keep passwords safely, so {appName} can't save one.",
+    "This computer can't keep passwords safely, so {appName} can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
   "publish.destinations.failed.bad-key": "Choose the private key file again.",
-  "publish.destinations.failed.full": "A site can have up to {max} destinations.",
+  "publish.destinations.failed.full": "{max} destinations already: remove one to add another.",
   "publish.destinations.failed.unknown": "The destinations couldn't be changed. Try again.",
   // Problems the form words itself.
   "publish.fileTransfer.error.host": "Use the host's name, such as ftp.example.com.",
@@ -118,7 +118,8 @@ export const publish = {
     "Enter the folder your host serves your site from, such as /public_html.",
   "publish.fileTransfer.error.password": "Type the password.",
   "publish.fileTransfer.error.key": "Choose your private key file.",
-  "publish.fileTransfer.error.passphrase": "This key needs its passphrase.",
+  "publish.fileTransfer.error.passphrase":
+    "This key needs its passphrase. Fill in “Key passphrase”.",
   "publish.fileTransfer.error.plainFtp": "Read the warning about plain FTP first.",
   "publish.fileTransfer.error.hostKey": "Test the connection to check this host first.",
   // The private key file (SFTP).
@@ -127,8 +128,9 @@ export const publish = {
   "publish.keyFile.chosen": "Using {name}",
   "publish.keyFile.none": "No key file chosen.",
   "publish.keyFile.saved": "Using your saved key.",
-  "publish.keyFile.unreadable": "That file couldn't be read.",
-  "publish.keyFile.tooLarge": "That file is too large to be a private key.",
+  "publish.keyFile.unreadable": "That file couldn't be read. Choose another key file.",
+  "publish.keyFile.tooLarge":
+    "That file is too large to be a private key. Choose the key file itself, often in your .ssh folder.",
   "publish.keyFile.unsupported":
     "That key is saved in a format {appName} can't read. Save it again in the OpenSSH format, which most hosts' control panels offer.",
   "publish.keyFile.notAKey":
@@ -154,7 +156,7 @@ export const publish = {
     "This computer has the sign-in saved for this destination. Paste a new token only to change it.",
   "publish.netlify.connect": "Connect",
   // Why Connect is off, with no token pasted (#1677).
-  "publish.netlify.connect.noToken": "Paste your token first.",
+  "publish.netlify.connect.noToken": "No token yet: paste yours first.",
   "publish.netlify.signIn": "Sign In with Netlify",
   "publish.netlify.connecting": "Connecting to Netlify…",
   "publish.netlify.waitingBrowser":
@@ -180,7 +182,8 @@ export const publish = {
   "publish.netlify.failed.unauthorized":
     "Netlify didn't accept the sign-in. Check the token, or make a new one on Netlify.",
   "publish.netlify.failed.timeout": "Netlify didn't answer in time. Try again.",
-  "publish.netlify.failed.cancelled": "Signing in was cancelled.",
+  "publish.netlify.failed.cancelled":
+    "Signing in was cancelled. Sign in again, or paste a token instead.",
   "publish.netlify.failed.network":
     "Netlify couldn't be reached. Check your internet connection and try again.",
   "publish.netlify.failed.signed-out": "The sign-in has run out. Sign in to Netlify again.",
@@ -204,8 +207,9 @@ export const publish = {
     "This host doesn't offer FTPS. Choose SFTP if your host offers it, or plain FTP.",
   "publish.test.bad-key": "The private key couldn't be opened. Check its passphrase.",
   "publish.test.other-site": "This folder has another site published there with {appName}.",
-  "publish.test.cancelled": "The test was cancelled.",
-  "publish.test.failed": "The connection didn't work.",
+  "publish.test.cancelled": "The test was cancelled. Test the connection again when you're ready.",
+  "publish.test.failed":
+    "The connection didn't work. Check the host, user name and password, then try again.",
   // An SFTP host's key, trusted the first time (ADR 0006 §7).
   "publish.hostKey.title": "Is this your host?",
   "publish.hostKey.body":
@@ -214,7 +218,8 @@ export const publish = {
   "publish.hostKey.changedBody":
     "The host now shows {hostKey}. Trust it only if your host says it changed its key; otherwise someone may be in the way.",
   "publish.hostKey.trust": "Trust This Host",
-  "publish.hostKey.unreadable": "The host's key couldn't be read.",
+  "publish.hostKey.unreadable":
+    "The host's key couldn't be read. Check the host, then test the connection again.",
   // Publishing the site to a destination (4.5, F-PB-2): its progress, in a toast with Cancel.
   "publish.run.publish": "Publish",
   "publish.run.publish.label": "Publish to {name}",
@@ -246,16 +251,18 @@ export const publish = {
   "publish.live.check.different":
     "That address shows another page for now. Your host may take a few minutes, or the address may point somewhere else.",
   "publish.live.check.unreachable":
-    "That address couldn't be reached to check it. A new site can take a few minutes to appear.",
+    "That address couldn't be reached to check it. A new site can take a few minutes to appear, so check again then.",
   "publish.live.summary": "Sent: {uploaded} · Unchanged: {unchanged} · Removed: {removed}",
   // A republish Netlify answered by putting the version's earlier publish back (#70).
   "publish.live.restored":
     "Netlify put back this version as it was published before, so nothing needed sending.",
-  "publish.live.versionNotSaved": "This publish couldn't be kept in Version History.",
+  "publish.live.versionNotSaved":
+    "This publish couldn't be kept in Version History. Your site is published: save a version yourself if you want one.",
   "publish.live.open": "Open in Browser",
   "publish.live.copy": "Copy Link",
   "publish.live.copied": "Link copied",
-  "publish.live.openFailed": "Your site couldn't be opened in your browser.",
+  "publish.live.openFailed":
+    "Your site couldn't be opened in your browser. Open your browser and go to your site's address.",
   "publish.live.done": "Done",
   // A folder another site was published to with {appName} (A8): replace it only when asked.
   "publish.replace.title": "Replace the Site in This Folder?",
@@ -278,26 +285,28 @@ export const publish = {
   "publish.failed.timeout":
     "Your host didn't answer in time. Check your internet connection and publish again.",
   "publish.failed.untrusted-host":
-    "This computer doesn't trust your host's security certificate, so nothing was sent.",
+    "This computer doesn't trust your host's security certificate, so nothing was sent. Ask your host about its certificate, or edit the destination to choose SFTP.",
   "publish.failed.no-encryption":
     "Your host doesn't offer FTPS. Edit the destination to choose SFTP, or plain FTP.",
   "publish.failed.bad-key":
     "The private key couldn't be opened. Edit the destination to choose it again.",
-  "publish.failed.other-site": "This folder has another site that {appName} published.",
+  "publish.failed.other-site":
+    "This folder has another site that {appName} published. Edit the destination to choose another folder.",
   "publish.failed.failed": "Publishing didn't finish. Publish again to send the rest.",
-  "publish.failed.build-failed": "Your site could not be built. Nothing was sent.",
+  "publish.failed.build-failed":
+    "Something went wrong preparing your site, so nothing was sent. Try again, and if it happens again, report it from Help › Report a Problem.",
   "publish.failed.reserved-name":
     "The page “{page}” can't be published: Windows keeps its name, or its folder's, for itself. Rename it in the Pages panel and publish again.",
   "publish.failed.unreadable-image":
     "The image “{image}” can't be published: it's larger than 50 megapixels, or its file is damaged. Replace it in Media and publish again.",
-  "publish.failed.no-site": "No site is open.",
+  "publish.failed.no-site": "No site is open. Open your site, then publish again.",
   "publish.failed.stale-session":
     "Another site has opened in this window. Open this site again to publish it.",
   "publish.failed.no-destination": "That destination has been removed. Choose another.",
   "publish.failed.no-version":
-    "That version is no longer in this site, so it can't be republished.",
+    "That version is no longer in this site, so it can't be republished. Choose another version.",
   "publish.failed.unreadable-version":
-    "{appName} can't read that version, so it can't be republished.",
+    "{appName} can't read that version, so it can't be republished. Choose another version.",
   "publish.failed.unknown": "Publishing didn't work. Publish again.",
   // A publish that stopped for no reason of its own, by how far it came (#1014).
   "publish.failed.start":

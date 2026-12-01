@@ -494,7 +494,7 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
     await user.type(name, "  ");
 
     expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(button)).toBe("Type a name first.");
+    expect(describedText(button)).toBe("No name yet: type one first.");
     await user.click(button);
     await user.type(name, "{Enter}");
     expect(add).not.toHaveBeenCalled();

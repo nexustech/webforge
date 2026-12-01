@@ -172,7 +172,7 @@ export const help = {
   "diagnostics.clear.nothing": "Nothing to clear yet.",
   "diagnostics.status.saved": "Report saved. Attach it to your report or email.",
   "diagnostics.status.save-failed": "The report couldn't be saved. Try another folder.",
-  "diagnostics.status.folder-failed": "The folder didn't open.",
+  "diagnostics.status.folder-failed": "The folder didn't open. Try again.",
   "diagnostics.status.cleared": "Cleared, with a new install number.",
   "diagnostics.confirm.title": "Clear the Diagnostics?",
   "diagnostics.confirm.about":
@@ -207,7 +207,7 @@ export const help = {
   "help.report.screenshot.save": "Save Screenshot…",
   "help.report.screenshot.remove": "Remove",
   // Why the message's buttons are off, while it's empty (#1451).
-  "help.report.writeFirst": "Write what happened first.",
+  "help.report.writeFirst": "Nothing written yet: say what happened first.",
   "help.report.clear": "Clear Message",
   "help.report.copy": "Copy My Message",
   "help.report.issue": "Open a GitHub Issue",
@@ -222,7 +222,8 @@ export const help = {
   "help.report.status.open-failed":
     "It didn't open. Copy your message instead, and paste it where you report problems.",
   "help.report.status.captured": "Screenshot taken.",
-  "help.report.status.capture-failed": "The screenshot couldn't be taken.",
+  "help.report.status.capture-failed":
+    "The screenshot couldn't be taken. Try again, or send the report without it.",
   "help.report.status.saved": "Screenshot saved.",
   "help.report.status.save-failed": "The screenshot couldn't be saved. Try another folder.",
   "help.contents": "Contents",
@@ -234,7 +235,8 @@ export const help = {
   "help.back.label": "Back to the page before",
   "help.home": "All help pages",
   "help.partial": "Part of this is still to come: the page says what works today.",
-  "help.missing": "That help page isn't in this version of {appName}.",
+  "help.missing":
+    "That help page isn't in this version of {appName}. Look in Help's contents, or update {appName}.",
   "help.link.external": "{text} (opens in your web browser)",
   "help.link.failed": "Your web browser didn't open. Try again in a moment.",
 } as const;

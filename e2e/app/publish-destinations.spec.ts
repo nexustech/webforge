@@ -106,7 +106,11 @@ test("starts the host form at the site's web address, and tests only a filled-in
   await expect(form.getByText("Enter your host's address, such as ftp.example.com.")).toBeVisible();
   await expect(form.getByText("Enter the user name your host gave you.")).toBeVisible();
   await expect(form.getByText("Connecting…")).toHaveCount(0);
-  await expect(form.getByText("The connection didn't work.")).toHaveCount(0);
+  await expect(
+    form.getByText(
+      "The connection didn't work. Check the host, user name and password, then try again.",
+    ),
+  ).toHaveCount(0);
 });
 
 test("keeps the host form's Test Connection, Back and Save in view in the smallest window (#1172)", async () => {

@@ -443,7 +443,7 @@ describe("AI apps (4.9)", () => {
     // Off, but reachable, saying why to the keyboard and a screen reader too (#1451).
     expect(add.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(add.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Turn on “Let AI apps connect” first.",
+      "AI apps can't connect: turn on “Let AI apps connect” first.",
     );
     await off.user.click(add);
     expect(off.dialog().queryByRole("textbox", { name: "Name" })).toBeNull();

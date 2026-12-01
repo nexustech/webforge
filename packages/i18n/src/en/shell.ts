@@ -9,9 +9,10 @@ export const shell = {
   "editor.undo.step": "Undo {step}",
   "editor.redo.step": "Redo {step}",
   // Content mode's lock (M3) on a command that changes the layout.
-  "shell.disabled.layoutLocked": "Switch to Design mode to change the layout.",
+  "shell.disabled.layoutLocked":
+    "The layout is locked in Content mode: switch to Design mode to change it.",
   // A control that acts on the selected element, with nothing selected.
-  "shell.disabled.noSelection": "Select an element first.",
+  "shell.disabled.noSelection": "Nothing selected: select an element first.",
   // The arrow beside Undo (UX-16).
   "shell.undoSteps": "Undo several steps",
   "shell.undoSteps.title": "Undo back to…",
@@ -38,11 +39,13 @@ export const shell = {
   "ui.form.cancel": "Cancel",
   // A form drawn as a step inside another dialog goes back to the step before it (#1456).
   "ui.form.back": "Back",
-  "ui.form.fixErrors": "Some values need fixing before they can be saved.",
+  "ui.form.fixErrors": "Some values can't be saved yet. Fix the ones marked, then save again.",
   // A form's fields most people can leave as they are, folded under a button (#1172).
   "ui.form.moreOptions": "More Options",
   // What a form says is wrong with a value, unless its schema says it its own way (2.21).
-  "form.error.empty": "Fill this in.",
+  "form.error.empty": "Fill in this field.",
+  // The same, naming the field, where the form knows its label (#1737): as it's shown, in quotes.
+  "form.error.emptyNamed": "Fill in “{label}”.",
   "form.error.tooShort": "Use at least {min} characters.",
   "form.error.tooLong": "Use at most {max} characters.",
   "form.error.atLeast": "Use {min} or more.",
@@ -136,7 +139,8 @@ export const shell = {
   "preview.save.pdfFailed":
     "{appName} couldn't make the PDF. Try again, or save the page as an image.",
   "preview.save.notAllowed": "{appName} isn't allowed to save there. Choose another folder.",
-  "preview.save.diskFull": "There isn't enough space on the disk to save the page.",
+  "preview.save.diskFull":
+    "There isn't enough space on the disk to save the page. Free some space, or choose another disk.",
   "preview.save.writeFailed": "{appName} couldn't save the file there. Try another folder.",
   "preview.phone.title": "Preview on Your Phone",
   "preview.phone.description":
@@ -267,13 +271,15 @@ export const shell = {
   "licences.description":
     "{appName} is made with the open-source software below, each used under its own licence. Open one to read its licence.",
   "licences.loading": "Finding the licences…",
-  "licences.failed": "{appName} couldn't read its list of licences.",
+  "licences.failed":
+    "{appName} couldn't read its list of licences. Restart {appName}, then open them again.",
   "licences.search": "Find a package or licence",
   "licences.count": "Showing {shown} of {total}",
   "licences.list": "Open-source software",
   "licences.noText": "This package is under the {licence} licence, but includes no copy of it.",
   "licences.chromium": "Chromium's Licences",
-  "licences.chromiumFailed": "{appName} couldn't open Chromium's licences.",
+  "licences.chromiumFailed":
+    "{appName} couldn't open Chromium's licences. Restart {appName}, then open them again.",
   "licences.close": "Close",
   "command.toggleLeftPanels": "Show or Hide Left Panels",
   "command.toggleRightPanels": "Show or Hide Right Panels",
@@ -364,8 +370,8 @@ export const shell = {
   "edit.copyStyle": "Copy Style",
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
-  "edit.pasteStyle.nothingCopied": "Copy a style first.",
-  "edit.pasteStyle.selectKind": "Select another {item} to paste its style onto.",
+  "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",
+  "edit.pasteStyle.selectKind": "{item} style copied: select another {item} to paste it onto.",
   // Gives every other one of the selected kind its look (2.27, ST-4); "any" while none is selected.
   "edit.applyLook.page": "Apply Look to Every {item} on This Page",
   "edit.applyLook.page.any": "Apply Look to All Like It on This Page",
@@ -406,7 +412,7 @@ export const shell = {
   "listToolbar.afterName": "Add item after",
   "listToolbar.endName": "Add item at the end",
   // Why Before and After are off, with the List itself selected (#1677).
-  "listToolbar.noItem": "Select an item in the list first.",
+  "listToolbar.noItem": "Nothing selected: select an item in the list first.",
   // The selected Header's toolbar in the Mobile view (UX-26): shows its menu open on the canvas only.
   "headerToolbar.label": "Header preview",
   "headerToolbar.showMobileMenu": "Show mobile menu",
@@ -444,7 +450,7 @@ export const shell = {
   "canvasToolbar.desktopFills": "Desktop (Fills the Canvas)",
   "canvasToolbar.addDevice": "Add Device…",
   // Why Add Device… is off, at the limit (#1677).
-  "canvasToolbar.addDevice.full": "You can keep up to {max} devices.",
+  "canvasToolbar.addDevice.full": "{max} devices already: remove one to add another.",
   "canvasToolbar.addDevice.title": "Add a Device",
   "canvasToolbar.addDevice.description":
     "Its width and height show in the device list, for you only, on every site.",

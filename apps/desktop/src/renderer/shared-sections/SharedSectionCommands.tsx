@@ -1,7 +1,14 @@
 import { t } from "@webforge/i18n";
-import { SHARED_SECTION_NAME_MAX, type SharedSectionId } from "@webforge/model";
+import {
+  findNode,
+  type PageId,
+  SHARED_SECTION_NAME_MAX,
+  type SharedSectionId,
+  type SiteDoc,
+} from "@webforge/model";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementName } from "../editor/labels.js";
+import { SHARED_REGIONS } from "../editor/shared-layout.js";
 import {
   copySelection,
   deleteSharedSection,
@@ -24,6 +31,28 @@ const SHARED_SECTION_COMMANDS = {
   detach: "edit.detachSharedSection",
   delete: "edit.deleteSharedSection",
 } as const;
+
+/**
+ * Why Save as Shared Section is off for the selection, while it is (UR-11, #1773): nothing
+ * selected; a linked copy, shared already; part of the shared Header or Footer, on every page
+ * already; or an element, not a section of the page.
+ */
+function saveRefusal(
+  site: SiteDoc,
+  pageId: PageId,
+  nodeId: string | null,
+  inCopy: boolean,
+): string | undefined {
+  if (nodeId === null) return t("canvas.saveSharedSection.none");
+  if (savableSection(site, pageId, nodeId) !== undefined) return undefined;
+  if (inCopy) return t("canvas.saveSharedSection.isCopy");
+  const region = SHARED_REGIONS.find(
+    (each) => findNode(site.layout[each], (node) => node.props.id === nodeId) !== undefined,
+  );
+  return region === undefined
+    ? t("canvas.saveSharedSection.select")
+    : t("canvas.saveSharedSection.inRegion", { region: t(`canvas.sharedRegion.${region}`) });
+}
 
 /**
  * Deletes shared section `id` (F-ED-23), first asking, with how many pages have a copy (D7), when
@@ -138,12 +167,7 @@ export function registerSharedSectionCommands(
         : undefined;
     registry.update(
       SHARED_SECTION_COMMANDS.save,
-      availability(
-        notOne ??
-          (savableSection(site, pageId, nodeId) === undefined
-            ? t("canvas.saveSharedSection.select")
-            : undefined),
-      ),
+      availability(notOne ?? saveRefusal(site, pageId, nodeId, selectedCopy() !== undefined)),
     );
     const inCopy = availability(
       notOne ?? (selectedCopy() === undefined ? t("canvas.sharedSection.selectCopy") : undefined),

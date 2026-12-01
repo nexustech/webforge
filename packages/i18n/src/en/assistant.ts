@@ -12,17 +12,20 @@ export const assistant = {
   "assistant.link.open": "Open {address} in your browser",
   "assistant.image": "Image not shown: {alt}",
   // Main opens only a web address the reply holds (ADR 0026 §7).
-  "assistant.link.refused": "This link can't be opened from here.",
+  "assistant.link.refused":
+    "This link can't be opened from here. Copy it, then open it in your browser.",
   "assistant.link.failed": "The link couldn't be opened. Try again.",
   // What a reply did, besides its text.
   "assistant.tool.running": "Working on your site…",
   "assistant.tool.read.one": "Looked at 1 part of your site",
   "assistant.tool.read.other": "Looked at {count} parts of your site",
-  "assistant.tool.refused": "A change wasn't allowed here.",
+  "assistant.tool.refused":
+    "A change wasn't allowed here. Make it yourself, or ask for another one.",
   "assistant.tool.declined": "You said no to a change.",
   "assistant.tool.busy": "A change waited while you were editing.",
-  "assistant.tool.invalid": "A change didn't fit the site, so it wasn't made.",
-  "assistant.tool.failed": "A change couldn't be made.",
+  "assistant.tool.invalid":
+    "A change didn't fit the site, so it wasn't made. Ask again, or make it yourself.",
+  "assistant.tool.failed": "A change couldn't be made. Ask again, or make it yourself.",
   "assistant.steps": "Changes in this reply",
   // Why a reply stopped before it ended by itself (ADR 0026 §5).
   "assistant.stop.stopped": "You stopped this reply.",
@@ -31,7 +34,8 @@ export const assistant = {
   "assistant.stop.max-tokens": "Stopped: the reply was too long.",
   "assistant.stop.limit-reached": "Stopped: this month's limit is reached.",
   // Why a message wasn't sent, or a reply failed (ADR 0026 §7). Never the provider's own text.
-  "assistant.error.consent-needed": "The assistant needs your yes before it can work on this site.",
+  "assistant.error.consent-needed":
+    "The assistant needs your yes before it can work on this site. Turn it on in Settings › Assistant.",
   "assistant.error.not-signed-in": "Sign in to OpenRouter in Settings › Assistant first.",
   "assistant.error.no-model": "Choose a model in Settings › Assistant first.",
   "assistant.error.limit-reached":
@@ -41,7 +45,8 @@ export const assistant = {
   "assistant.error.offline": "The assistant couldn't be reached. Check your internet connection.",
   "assistant.error.unauthorized":
     "OpenRouter didn't accept the sign-in. Sign in again in Settings › Assistant.",
-  "assistant.error.no-credit": "Your OpenRouter account has run out of credit.",
+  "assistant.error.no-credit":
+    "Your OpenRouter account has run out of credit. Add credit on OpenRouter, then try again.",
   "assistant.error.rate-limited": "Too many messages at once. Try again in a minute.",
   "assistant.error.model-unavailable":
     "The model you chose isn't available now. Try again later, or choose another.",
@@ -50,7 +55,8 @@ export const assistant = {
   // The same two from a provider other than OpenRouter (5.20, OL-5): its own server, not OpenRouter.
   "assistant.error.unauthorized-server":
     "The server didn't accept your key. Check it in Settings › Assistant.",
-  "assistant.error.no-credit-server": "The server says your account has run out of credit.",
+  "assistant.error.no-credit-server":
+    "The server says your account has run out of credit. Add credit with the server's provider, then try again.",
   // What the person can do about an error, under its message (5.20, OL-5).
   "assistant.error.action.retry": "Try Again",
   "assistant.error.action.settings": "Assistant Settings…",
@@ -76,9 +82,10 @@ export const assistant = {
     "Other changes have been made since. To take back everything the assistant changed, restore the version saved before its changes.",
   "assistant.review.versions": "Open Version History",
   // Changes a reply couldn't make when they were applied, as the site had changed (6.9e).
-  "assistant.review.refused.one": "1 change couldn't be made, as the page has changed since:",
+  "assistant.review.refused.one":
+    "1 change couldn't be made, as the page has changed since. Ask again to make it:",
   "assistant.review.refused.other":
-    "{count} changes couldn't be made, as the page has changed since:",
+    "{count} changes couldn't be made, as the page has changed since. Ask again to make them:",
   // Review before applying (AIA-5, 6.9e): a reply's changes held until the person applies them.
   "assistant.held.title.one": "1 change is waiting for you",
   "assistant.held.title.other": "{count} changes are waiting for you",
@@ -87,7 +94,8 @@ export const assistant = {
   "assistant.held.applying": "Applying…",
   "assistant.held.discard": "Discard",
   "assistant.held.discarded": "These changes were discarded. Your site is as it was.",
-  "assistant.held.unavailable": "These changes aren't available any more. Your site is as it was.",
+  "assistant.held.unavailable":
+    "These changes aren't available any more. Your site is as it was. Ask again to make them.",
   "assistant.held.replaced":
     "These changes were dropped when you sent a new message. Your site is as it was.",
   // Consent (product/14 §5.3, AIA-6, ADR 0026 §4): the app's once, then each site's.
@@ -224,7 +232,8 @@ export const assistant = {
   "assistant.settings.limitHint":
     "Between $1 and $1,000. You're told at 80%, and the assistant stops at the limit until next month.",
   // Why Set Limit is off, while the limit typed isn't one it takes (#1677).
-  "assistant.settings.setLimit.invalid": "Type a limit between $1 and $1,000 first.",
+  "assistant.settings.setLimit.invalid":
+    "Not a limit that can be set: type one between $1 and $1,000.",
   "assistant.settings.close": "Close",
   // Where requests go, and signing in (ADR 0026 §2–§3).
   "assistant.provider.title": "Where requests go",
@@ -242,6 +251,12 @@ export const assistant = {
   "assistant.provider.address": "Server address",
   "assistant.provider.addressPlaceholder": "https://",
   "assistant.provider.addressHint": "Enter the server's web address, starting with https://.",
+  // Why Save is off (UR-11): with no address, and with one that isn't a web address. The hint
+  // under the field says the same as advice.
+  "assistant.provider.save.noAddress":
+    "No web address yet: enter the server's, starting with https:// or http://.",
+  "assistant.provider.save.badAddress":
+    "Not a web address: enter one starting with https:// or http://, such as http://localhost:11434.",
   "assistant.provider.unencrypted":
     "This address starts with http://, so it's unencrypted: no key will be sent to it. Use https:// if the server needs a key.",
   "assistant.provider.useServer": "Use This Server",
@@ -249,7 +264,7 @@ export const assistant = {
   "assistant.provider.keyReplace": "A new key for this server",
   "assistant.provider.saveKey": "Save Key",
   // Why Save Key is off, with no key pasted (#1677).
-  "assistant.provider.saveKey.empty": "Paste the key first.",
+  "assistant.provider.saveKey.empty": "No key yet: paste it first.",
   "assistant.signIn.browser": "Sign In with OpenRouter…",
   "assistant.signIn.code": "Sign In with a Code…",
   "assistant.signIn.waiting": "Finish signing in in your browser.",
@@ -257,14 +272,14 @@ export const assistant = {
   "assistant.signIn.codeField": "The code OpenRouter shows",
   "assistant.signIn.finish": "Sign In",
   // Why Sign In is off, with no code pasted (#1677).
-  "assistant.signIn.finish.empty": "Paste the code first.",
+  "assistant.signIn.finish.empty": "No code yet: paste it first.",
   "assistant.signIn.done": "Signed in to OpenRouter.",
   "assistant.signIn.signed-in": "Signed in.",
-  "assistant.signIn.cancelled": "Sign-in cancelled.",
+  "assistant.signIn.cancelled": "Sign-in cancelled. Sign in again when you're ready.",
   "assistant.signIn.timed-out": "Signing in took too long. Try again.",
   "assistant.signIn.refused": "That wasn't accepted. Check it and try again.",
   "assistant.signIn.keychain-unavailable":
-    "This computer can't keep the key safely, so the assistant can't sign in here.",
+    "This computer can't keep the key safely, so the assistant can't sign in here. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
   "assistant.signIn.offline": "The provider couldn't be reached. Check your internet connection.",
   "assistant.signIn.insecure-server":
     "The server's address starts with http://, so the key would travel unencrypted. Use an https:// address, or a server on this computer.",
@@ -305,7 +320,7 @@ export const assistant = {
     "Select less text: the assistant rewrites up to {count} characters at a time.",
   "assistant.rewrite.use": "Use This",
   // Why Use This is off, while the text is empty (#1451).
-  "assistant.rewrite.use.empty": "Write the text first.",
+  "assistant.rewrite.use.empty": "No text yet: write it first.",
   "assistant.rewrite.again": "Try Again",
   "assistant.rewrite.cancel": "Cancel",
   // Site Check's Write One… (G25b, #873): a page's description, or an image's alt text.

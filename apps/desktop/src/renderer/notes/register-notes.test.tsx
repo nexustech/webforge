@@ -56,7 +56,7 @@ describe("notes on elements (UX-17, #868)", () => {
     expect(commands.get(COMMAND_IDS.note)).toMatchObject({ enabled: true, label: "Add Note…" });
     expect(commands.get(COMMAND_IDS.resolveNote)).toMatchObject({
       enabled: false,
-      disabledReason: "Select something with a note to resolve it.",
+      disabledReason: "No note here: select something with a note to resolve it.",
     });
 
     await act(() => commands.run(COMMAND_IDS.note));

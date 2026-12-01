@@ -176,7 +176,9 @@ describe("ImageField", () => {
   it("says when the placed image is no longer in Media", async () => {
     await render({ mediaId: "gone" });
 
-    expect(container.textContent).toContain("This image is no longer in Media.");
+    expect(container.textContent).toContain(
+      "This image is no longer in Media. Choose another one.",
+    );
     expect(container.querySelector('input[type="text"]')?.getAttribute("placeholder")).toBe(
       "The image has no alt text in Media yet",
     );

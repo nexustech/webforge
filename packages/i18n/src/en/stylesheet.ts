@@ -10,7 +10,7 @@ export const stylesheet = {
   "stylesheet.history.edited": "Edited site CSS",
   "stylesheet.history.target": "Targeted {element} in the stylesheet",
   "stylesheet.history.move": "Moved {element}'s look to CSS",
-  "stylesheet.target.none": "Select an element on the canvas first.",
+  "stylesheet.target.none": "Nothing selected: select an element on the canvas first.",
   "stylesheet.target.failed": "A class for this element couldn't be made. Try again.",
   "stylesheet.move.nothing":
     "This element has no look of its own to move: its Style tab follows the theme.",
@@ -21,7 +21,7 @@ export const stylesheet = {
     "1 setting styles a part inside the element, so it stays in its Style tab.",
   "stylesheet.move.kept.other":
     "{count} settings style a part inside the element, so they stay in its Style tab.",
-  "stylesheet.lint.invalid": "This isn't valid CSS.",
+  "stylesheet.lint.invalid": "This isn't valid CSS. Check the line marked.",
   "stylesheet.lint.variable": "The theme has no variable {name}.",
   "stylesheet.lint.external":
     "A file from another website: your site won't work offline. Site Check can keep a copy with your site.",

@@ -427,6 +427,10 @@ jobs:
       # have changed, as Firefox and WebKit: several minutes of the `export` part otherwise. Always,
       # nightly.
       WEBFORGE_EXPORT_TEMPLATES: ${{ needs.changes.outputs.all-browsers == 'true' && '1' || '0' }}
+      # The macOS screen's switch (#287): a pinned release, checked against its SHA-256, which keys
+      # its cache too (#1795). The Apple Silicon build: macos-latest runners are arm64.
+      DISPLAYPLACER_URL: https://github.com/jakehilborn/displayplacer/releases/download/v1.4.0/displayplacer-apple-v140
+      DISPLAYPLACER_SHA256: 0572c3d2918e47c7e0b9d7723907864e2ea2b53b9d3b02379769fffcf44f7ea0
     steps: &e2e-steps
       - name: Check out
         uses: actions/checkout@v7
@@ -450,18 +454,33 @@ jobs:
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
+      - name: Restore displayplacer
+        # The binary an earlier macOS run downloaded (#1795): most runs needn't fetch it, and a bad
+        # response from GitHub's release servers failed whole merge-queue runs. Keyed on the runner's
+        # OS and architecture too, so an Intel and an Apple Silicon runner never share a binary. A
+        # miss, or GitHub's cache being unavailable, only warns (`fail-on-cache-miss` is false, the
+        # default): the next step downloads it.
+        if: runner.os == 'macOS'
+        id: displayplacer
+        uses: actions/cache/restore@v6
+        with:
+          path: .ci-cache/displayplacer
+          key: displayplacer-${{ runner.os }}-${{ runner.arch }}-${{ env.DISPLAYPLACER_SHA256 }}
+
       - name: Screen size (macOS)
         # macOS runners start at 1024 × 768 too: the 1280 × 800 window filled the screen, the canvas
-        # zoomed out and clicks near its edges missed (#287). displayplacer switches the screen: a
-        # pinned release, checked against its SHA-256, so a new one can't break every macOS run.
-        # The Apple Silicon build: macos-latest runners are arm64.
+        # zoomed out and clicks near its edges missed (#287). displayplacer switches the screen: the
+        # pinned release above, checked against its SHA-256 whether downloaded or from the cache, so
+        # a new one, or a bad file, can't break every macOS run.
         if: runner.os == 'macOS'
-        env:
-          DISPLAYPLACER_URL: https://github.com/jakehilborn/displayplacer/releases/download/v1.4.0/displayplacer-apple-v140
-          DISPLAYPLACER_SHA256: 0572c3d2918e47c7e0b9d7723907864e2ea2b53b9d3b02379769fffcf44f7ea0
         run: |
-          bin="$RUNNER_TEMP/displayplacer"
-          curl -fsSL --retry 3 "$DISPLAYPLACER_URL" -o "$bin"
+          bin="$GITHUB_WORKSPACE/.ci-cache/displayplacer/displayplacer"
+          if [ ! -f "$bin" ]; then
+            mkdir -p "$(dirname "$bin")"
+            # Every error retried, a bad response as a timeout is: curl retries only some by
+            # itself, and an HTTP 618 (exit 56) failed the run (#1795).
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 "$DISPLAYPLACER_URL" -o "$bin"
+          fi
           shasum -a 256 "$bin"
           echo "$DISPLAYPLACER_SHA256  $bin" | shasum -a 256 -c -
           chmod +x "$bin"
@@ -473,6 +492,15 @@ jobs:
           screens=$(displayplacer list || true)
           grep '^Resolution:' <<< "$screens"
           grep -q '^Resolution: 1920x1080' <<< "$screens"
+
+      - name: Save displayplacer
+        # Only once it passed its checksum (the step before), so the cache never holds a bad file.
+        # Several macOS jobs miss at once on a new key: the first to save keeps it.
+        if: runner.os == 'macOS' && steps.displayplacer.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-cache/displayplacer
+          key: displayplacer-${{ runner.os }}-${{ runner.arch }}-${{ env.DISPLAYPLACER_SHA256 }}
 
       - name: Allow the Chromium sandbox (Linux)
         # Ubuntu 24.04 restricts unprivileged user namespaces, which Electron's sandbox needs.

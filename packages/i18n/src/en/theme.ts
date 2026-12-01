@@ -242,7 +242,7 @@ export const theme = {
     "Every {item} takes the theme's colours, text and styles again. One styled with Style This… keeps its style.",
   /** A kind in the list whose look is changed (#1517). */
   "theme.components.kindChanged": "{item} (changed)",
-  "theme.components.none": "Nothing chosen yet: each {item} uses the theme's defaults.",
+  "theme.components.none": "Each {item} uses the theme's defaults already.",
   "theme.look.confirm": "Change How Every {item} Looks?",
   "theme.look.confirm.one": "This restyles the one on the site that has no look of its own.",
   "theme.look.confirm.other":
@@ -362,7 +362,7 @@ export const theme = {
   "theme.own.full":
     "My themes is full, so this theme wasn't saved there. The site keeps it. Delete a theme you don't need to make room.",
   "theme.own.keepFailed":
-    "The theme “{name}” couldn't be saved in My themes. The site keeps it, and it's saved there with your next change.",
+    "The theme “{name}” couldn't be saved in My themes. The site keeps it, and {appName} tries again with your next change.",
   "theme.own.removeFailed": "The theme couldn't be removed from My themes. Try again.",
   // Style this ‹kind›… (3.13a, CT-2): the selected item's Appearance, previewed, and where it applies.
   "style.command": "Style This {item}…",
