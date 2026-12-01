@@ -213,8 +213,9 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await zoomStays("2");
   await page.keyboard.press("ControlOrMeta+Alt+0");
   await zoomStays("2");
-  // So narrow that 200% overflows: the canvas scrolls sideways, as a zoom above Fit may (#134).
-  await windowWidth(900);
+  // The narrowest window, where 200% (2048 px of page) overflows the canvas: it scrolls sideways,
+  // as a zoom above Fit may (#134).
+  await windowWidth(960);
   await zoomStays("2");
   await expect
     .poll(() =>
