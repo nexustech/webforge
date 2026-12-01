@@ -115,7 +115,7 @@ describe("MediaPanel", () => {
     ]);
     expect(media()[prices.id]).toEqual(prices);
     expect(notify).toHaveBeenCalledWith(
-      "logo.gif isn't an image or document Media takes, so it wasn't added.",
+      "logo.gif isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
     );
   });
 
@@ -178,7 +178,9 @@ describe("MediaPanel", () => {
     });
 
     expect(Object.keys(media())).toEqual([photo.id]);
-    expect(notify).toHaveBeenCalledWith("Webforge couldn't add the files.");
+    expect(notify).toHaveBeenCalledWith(
+      "Webforge couldn't add the files. Try again, or add them one at a time.",
+    );
     expect(announced).toEqual(["Added 1 of 3 to Media"]);
   });
 

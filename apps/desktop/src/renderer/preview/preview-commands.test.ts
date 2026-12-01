@@ -357,7 +357,10 @@ describe("registerPreviewCommands (3.2)", () => {
       // A PDF that couldn't be made offers the picture instead (#1508).
       ["draw", "Webforge couldn't make the PDF. Try again, or save the page as an image."],
       ["not-allowed", "Webforge isn't allowed to save there. Choose another folder."],
-      ["disk-full", "There isn't enough space on the disk to save the page."],
+      [
+        "disk-full",
+        "There isn't enough space on the disk to save the page. Free some space, or choose another disk.",
+      ],
       ["write", "Webforge couldn't save the file there. Try another folder."],
     ] as const) {
       api.savePage.mockResolvedValueOnce({ status: "failed", reason });

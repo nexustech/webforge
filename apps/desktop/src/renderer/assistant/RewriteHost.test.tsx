@@ -119,7 +119,9 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     const { ask, user } = setUp({ draft: () => answers.shift() ?? draftOf("Again.") });
     void ask();
     const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
-    await within(dialog).findByText("Your OpenRouter account has run out of credit.");
+    await within(dialog).findByText(
+      "Your OpenRouter account has run out of credit. Add credit on OpenRouter, then try again.",
+    );
     expect(within(dialog).queryByRole("button", { name: "Use This" })).toBeNull();
 
     await user.click(within(dialog).getByRole("button", { name: "Try Again" }));

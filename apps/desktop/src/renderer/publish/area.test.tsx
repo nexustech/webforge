@@ -242,7 +242,11 @@ describe("publishArea (4.4a)", () => {
     await publishToRosas(registries);
 
     const live = within(await screen.findByRole("dialog", { name: "Your Site Is Live" }));
-    expect(live.getByText("This publish couldn't be kept in Version History.")).toBeTruthy();
+    expect(
+      live.getByText(
+        "This publish couldn't be kept in Version History. Your site is published: save a version yourself if you want one.",
+      ),
+    ).toBeTruthy();
     expect(live.queryByRole("alert")).toBeNull();
   });
 

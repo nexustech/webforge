@@ -289,7 +289,7 @@ describe("what the person can do about an error (5.20, OL-5)", () => {
     await sent(user, "Hi");
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "The server says your account has run out of credit.",
+      "The server says your account has run out of credit. Add credit with the server's provider, then try again.",
     );
     expect(screen.queryByRole("button", { name: "Add Credit on OpenRouter" })).toBeNull();
   });

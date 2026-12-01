@@ -93,7 +93,9 @@ describe("the CSS classes field (#276)", () => {
   it("warns about a class that makes no style, with the closest that does, and keeps it", async () => {
     setUp("shadow-lg pading-4");
 
-    expect(await screen.findByText("No style called pading-4. Did you mean p-4?")).toBeTruthy();
+    expect(
+      await screen.findByText("No style called pading-4. Check the name: did you mean p-4?"),
+    ).toBeTruthy();
     expect(screen.queryByText(/No style called shadow-lg/)).toBeNull();
   });
 

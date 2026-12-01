@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import { useState } from "react";
 import type { ListChange, ListItem } from "../edit/field-spec.js";
@@ -77,15 +78,21 @@ export function concerns(field: FormField, issue: FormIssue): boolean {
 
 /**
  * The message of `field`'s first problem in `issues`, if any. A list's are those about the list
- * itself: its items' show by their fields ({@link itemIssuesOf}).
+ * itself: its items' show by their fields ({@link itemIssuesOf}). An empty field's names it, as
+ * it's shown ("Fill in “Host”.", #1737), where the general message can't.
  */
 export function issueOf(field: FormField, issues: readonly FormIssue[]): string | undefined {
-  return issues.find(
+  const message = issues.find(
     (issue) =>
       concerns(field, issue) &&
       (field.kind !== "list" || patternOf(issue.path) === (field.path ?? field.name)),
   )?.message;
+  return message === undefined ? undefined : namingField(message, field.label);
 }
+
+/** `message`, or for an empty field the one that names it, as it's shown (#1737). */
+const namingField = (message: string, label: string) =>
+  message === t("form.error.empty") ? t("form.error.emptyNamed", { label }) : message;
 
 /**
  * A list field's problems by item, as its renderer shows them: by the item's id, then the field's
@@ -112,7 +119,13 @@ export function itemIssuesOf(
     const item = items[index];
     if (item === undefined) continue;
     const byField = found[item.id] ?? {};
-    byField[String(name)] ??= issue.message;
+    // An item's empty field names itself too, as a form's does.
+    const label =
+      field.kind === "list"
+        ? field.itemFields.find((each) => each.name === String(name))?.label
+        : undefined;
+    byField[String(name)] ??=
+      label === undefined ? issue.message : namingField(issue.message, label);
     found[item.id] = byField;
   }
   return found;

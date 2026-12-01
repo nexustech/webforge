@@ -30,7 +30,8 @@ export const panels = {
   "panels.error.reload": "Reload Panel",
   // A window dialog that ran into an error (#1320): the editor behind it keeps working.
   "panels.dialogError.title": "This window couldn't be shown",
-  "panels.dialogError.message": "Something went wrong in this window. Your work is saved.",
+  "panels.dialogError.message":
+    "Something went wrong in this window. Your work is saved. Close the window, then open it again.",
   "panels.dialogError.close": "Close",
   "panels.resizeLeft": "Resize the left panels",
   "panels.resizeRight": "Resize the right panels",
