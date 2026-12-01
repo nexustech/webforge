@@ -1143,14 +1143,18 @@ describe("createPuckEngine canvas size and zoom (1.15)", () => {
     // canvas itself keeps its size.
     frameWidth = 625;
     await run(resize);
-    // The window or a column changes the canvas's size: the chosen zoom stays (#1817).
+    // The window or a column changes the canvas's size: the chosen zoom stays (#1817). Wider than
+    // 1024 px, Desktop takes the room, a new width for Puck: the zoom stays then too.
     await canvasResized(900);
-    expect(zooms).toEqual([0.625, 1]);
+    await canvasResized(1400);
+    await canvasResized(900);
+    // Reported at Desktop's two new widths, the zoom unchanged.
+    expect(zooms).toEqual([0.625, 1, 1, 1]);
 
     // Fit fits the canvas as it is now, and follows it as it changes size.
     await run(() => framed.setZoom("fit"));
     await canvasResized(640);
-    expect(zooms).toEqual([0.625, 1, 900 / 1024, 0.625]);
+    expect(zooms).toEqual([0.625, 1, 1, 1, 900 / 1024, 0.625]);
   });
 
   it("keeps a chosen zoom equal to Fit's as the person's, not Fit (#1817)", async () => {
