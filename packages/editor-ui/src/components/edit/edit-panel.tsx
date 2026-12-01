@@ -102,6 +102,15 @@ export function EditPanel({
   );
   const content = shown.filter((field) => field.group === "content");
   const style = shown.filter((field) => field.group === "style");
+  /**
+   * Whether the item has a Style tab: a field on it, or *Style this ‹kind›…*. Decided on all its
+   * fields, so a search that leaves the tab empty doesn't take it away. An item with no style of
+   * its own (a List item, styled through its List) has none, as a Content-only item (#1824).
+   */
+  const styled =
+    !contentOnly &&
+    (styleAction !== undefined ||
+      fields.some((field) => field.group === "style" && renderers[field.kind] !== undefined));
   const advancedFields = shown.filter((field) => field.group === "advanced");
   /**
    * Cmd + Esc in a field resets it to the element's default (F-ED-27, UX-13), on a Mac only:
@@ -207,14 +216,14 @@ export function EditPanel({
           {single ? null : (
             <TabsList aria-label={t("editPanel.tabs")}>
               <TabsTrigger value="content">{t("editPanel.content")}</TabsTrigger>
-              {contentOnly ? null : <TabsTrigger value="style">{t("editPanel.style")}</TabsTrigger>}
+              {styled ? <TabsTrigger value="style">{t("editPanel.style")}</TabsTrigger> : null}
               {advanced && !contentOnly ? (
                 <TabsTrigger value="advanced">{t("editPanel.advanced")}</TabsTrigger>
               ) : null}
             </TabsList>
           )}
           {list("content", content)}
-          {contentOnly || single
+          {!styled || single
             ? null
             : list(
                 "style",
