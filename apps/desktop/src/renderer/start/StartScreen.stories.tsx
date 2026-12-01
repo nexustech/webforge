@@ -3,6 +3,7 @@ import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen, type StartScreenProps } from "./StartScreen.js";
 
@@ -100,6 +101,42 @@ export const FirstStart: Story = {};
 
 /** Many recent sites, one pinned to the top and one no longer where it was. */
 export const RecentSites: Story = { args: { project: project(many) } };
+
+/**
+ * Recent sites with the longest names, in the smallest window (UI rules §8.5, #1767): a long folder
+ * gives way first, and a long file's name is cut only in its middle, its .wforge always in view.
+ */
+export const RecentSitesLongNames: Story = {
+  tags: ["short-window"],
+  args: {
+    project: project([
+      recent("a", LONG_NAMES.site, { folder: LONG_NAMES.folder, fileName: LONG_NAMES.fileName }),
+      recent("b", "Hightown Plumbing", { folder: "Sites", fileName: LONG_NAMES.fileName }),
+      recent("c", "Corner Café", { folder: LONG_NAMES.folder }),
+      recent("d", "Rosa's Bakery", { folder: "", fileName: LONG_NAMES.fileName }),
+    ]),
+  },
+  play: async ({ canvasElement }) => {
+    const cards = await waitFor(() => {
+      const found = [...canvasElement.querySelectorAll<HTMLElement>("main li > button")];
+      return found.length === 4 ? found : null;
+    });
+    for (const card of cards) {
+      // The file's end, its .wforge and what's before it, is wholly inside the card's text.
+      const end = [...card.querySelectorAll<HTMLElement>("span.shrink-0")].find((each) =>
+        each.textContent?.endsWith(".wforge"),
+      );
+      const text = end?.closest<HTMLElement>(".p-3");
+      if (end === undefined || text === null || text === undefined) {
+        throw new Error(`No file name's end on "${card.textContent}"`);
+      }
+      const inside = end.getBoundingClientRect().right <= text.getBoundingClientRect().right + 0.5;
+      if (!inside || end.scrollWidth > end.clientWidth) {
+        throw new Error(`"${end.textContent}" is cut on "${card.textContent}"`);
+      }
+    }
+  },
+};
 
 /** Two pinned sites before the rest. */
 export const Pinned: Story = {

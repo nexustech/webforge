@@ -1,4 +1,4 @@
-import { Button, cn, fieldControlClass, Loading } from "@webforge/editor-ui";
+import { Button, cn, FileName, fieldControlClass, Loading, WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -24,6 +24,34 @@ function matchesSearch(site: RecentSite, query: string): boolean {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const text = `${site.name} ${site.fileName} ${site.folder}`.toLocaleLowerCase();
   return words.every((word) => text.includes(word));
+}
+
+/**
+ * Where a recent site's file is, on one line (#1767): its folder, then its file. The folder is cut
+ * first; only when the file's name doesn't fit alone is it cut too, in the middle, keeping its
+ * `.wforge` ({@link FileName}), as UI rules §1 asks. Whole on pointing at it while it's cut; the
+ * card's name holds it whole for a screen reader.
+ */
+function PlaceOf({ site }: { readonly site: RecentSite }) {
+  const whole = site.folder === "" ? site.fileName : `${site.folder} › ${site.fileName}`;
+  return (
+    <WithTooltip tooltip={whole} whenCut>
+      <span className="flex min-w-0 text-sm text-muted-foreground">
+        {site.folder === "" ? (
+          <FileName name={site.fileName} />
+        ) : (
+          <>
+            {/* Takes what the file leaves, down to its first letters and the ellipsis. */}
+            <span className="min-w-[3ch] truncate">{site.folder}</span>
+            <span className="shrink-0 whitespace-pre"> › </span>
+            {/* Never shrinks for the folder; cut in its middle only past the room the folder's
+                first letters and the › leave it. */}
+            <FileName name={site.fileName} className="max-w-[calc(100%-5ch)] shrink-0" />
+          </>
+        )}
+      </span>
+    </WithTooltip>
+  );
 }
 
 /**
@@ -93,9 +121,7 @@ export function RecentSites({
                     picture (#1175). */}
                 <span className="flex flex-col gap-1 p-3 pr-20">
                   <span className="truncate text-base font-medium">{site.name}</span>
-                  <span className="truncate text-sm text-muted-foreground">
-                    {site.folder === "" ? site.fileName : `${site.folder} › ${site.fileName}`}
-                  </span>
+                  <PlaceOf site={site} />
                   <span className="truncate text-sm text-muted-foreground">
                     {site.missing
                       ? t("site.start.missing")

@@ -4,8 +4,11 @@ import { cn } from "../../lib/cn.js";
 /** The characters a cut name keeps before its extension, so two "…e.jpg"s still differ (#1452). */
 const KEPT_BEFORE_EXTENSION = 3;
 
-/** The longest extension kept whole: `.jpeg`, `.webp`. A longer "extension" is part of the name. */
-const LONGEST_EXTENSION = 5;
+/**
+ * The longest extension kept whole: `.jpeg`, `.webp`, a site's `.wforge` (#1767). A longer
+ * "extension" is part of the name.
+ */
+const LONGEST_EXTENSION = 6;
 
 /**
  * A file's name in two parts that add up to it exactly (#1452): `start`, which is cut short when
@@ -25,6 +28,19 @@ export function fileNameParts(name: string): { readonly start: string; readonly 
     !extension.some((each) => /\s/.test(each));
   const from = Math.max(0, (hasExtension ? dot : characters.length) - KEPT_BEFORE_EXTENSION);
   return { start: characters.slice(0, from).join(""), end: characters.slice(from).join("") };
+}
+
+/**
+ * `name` in at most `max` characters, as plain text, for a label CSS can't cut, such as a menu
+ * item's (#1767): cut in the middle like {@link FileName}, its {@link fileNameParts} end kept whole
+ * after an ellipsis ("Hightown Plumb…026.wforge"), never inside its extension.
+ */
+export function clipFileName(name: string, max: number): string {
+  const characters = graphemes(name);
+  if (characters.length <= max) return name;
+  const { end } = fileNameParts(name);
+  const kept = Math.max(0, max - 1 - graphemes(end).length);
+  return `${characters.slice(0, kept).join("").trimEnd()}…${end}`;
 }
 
 /**

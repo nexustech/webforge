@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { FileName, fileNameParts } from "./file-name.js";
+import { clipFileName, FileName, fileNameParts } from "./file-name.js";
 
 afterEach(cleanup);
 
@@ -54,9 +54,37 @@ describe("fileNameParts (#1452)", () => {
     expect(fileNameParts("x👩‍🍳ab.png").end).toBe("👩‍🍳ab.png");
   });
 
+  it("keeps a site's .wforge whole (#1767)", () => {
+    expect(fileNameParts("Hightown Plumbing.wforge")).toEqual({
+      start: "Hightown Plumb",
+      end: "ing.wforge",
+    });
+  });
+
   it.each(NAMES)("adds up to %j exactly, start then end", (name) => {
     const { start, end } = fileNameParts(name);
     expect(start + end).toBe(name);
+  });
+});
+
+describe("clipFileName (#1767)", () => {
+  it("leaves a name that fits as it is", () => {
+    expect(clipFileName("Rosa's Bakery.wforge", 25)).toBe("Rosa's Bakery.wforge");
+    expect(clipFileName("logo.png", 8)).toBe("logo.png");
+  });
+
+  it("cuts in the middle, keeping the extension and what's before it", () => {
+    const name = "Hightown Plumbing Heating & Bathroom Renovations 2026.wforge";
+    const clipped = clipFileName(name, 25);
+    expect(clipped).toBe("Hightown Plumb…026.wforge");
+    expect([...new Intl.Segmenter().segment(clipped)].length).toBeLessThanOrEqual(25);
+    // No space left before the ellipsis.
+    expect(clipFileName("riverside terrace breakfast.jpg", 12)).toBe("rive…ast.jpg");
+  });
+
+  it("never cuts inside a character", () => {
+    expect(clipFileName("café 👩‍🍳 chef and friends.webp", 10)).toBe("c…nds.webp");
+    expect(clipFileName("👩‍🍳👩‍🍳👩‍🍳👩‍🍳👩‍🍳👩‍🍳.png", 9)).toBe("👩‍🍳…👩‍🍳👩‍🍳👩‍🍳.png");
   });
 });
 
