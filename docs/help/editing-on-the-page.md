@@ -73,6 +73,8 @@ Right-click while typing to see spelling suggestions.
 
 When a section or element is selected, drag the handles on its edges to change its **Space inside** (padding) and **Space outside** (margin). On an image, the side handles change its width. Each drag is one step you can undo.
 
+Where a side's space inside is too thin to hold its handle at the zoom you're using, the handle sits just outside the edge, or on the edge at the side of the page, so it never covers what you've written.
+
 ## The right-click menu
 
 Right-click a section or element, on the page or in [Layers](layers.md), for:

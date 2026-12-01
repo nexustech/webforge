@@ -1,4 +1,4 @@
-import { canvasZoom } from "./chrome.js";
+import { canvasZoom } from "./canvas-zoom.js";
 import { elementOf } from "./puck-dom.js";
 
 /** The room kept above an element shown from outside the canvas, for its selection bar, on screen. */

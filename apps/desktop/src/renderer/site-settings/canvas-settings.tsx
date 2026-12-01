@@ -1,4 +1,4 @@
-import type { CanvasEngine } from "@webforge/engine";
+import { CANVAS_HINT_ATTRIBUTE, type CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { type BindableSetting, type SiteDoc, settingValues, siteLabelsOf } from "@webforge/model";
@@ -17,10 +17,16 @@ function emptySettingHint(key: BindableSetting) {
 
 /**
  * A faint hint on the canvas, saying what to fill in where: faint enough to tell from the site's
- * text, and still readable at WCAG AA on a theme's surfaces (2.15b).
+ * text, and still readable at WCAG AA on a theme's surfaces (2.15b). The canvas draws its text at
+ * 11 px on screen or more, whatever the zoom, over its slot in the page (`CANVAS_HINT_ATTRIBUTE`,
+ * #1789); elsewhere it shows as it is.
  */
 export function hint(text: string) {
-  return <span style={{ opacity: 0.75, fontStyle: "italic" }}>{text}</span>;
+  return (
+    <span {...{ [CANVAS_HINT_ATTRIBUTE]: text }} style={{ opacity: 0.75, fontStyle: "italic" }}>
+      {text}
+    </span>
+  );
 }
 
 /**

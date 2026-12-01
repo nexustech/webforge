@@ -2,7 +2,7 @@ import { isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
-import { connectCanvasSettings } from "./canvas-settings.js";
+import { connectCanvasSettings, hint } from "./canvas-settings.js";
 import { saveSiteSettings } from "./settings-form.js";
 
 /** What the canvas was given in its `index`th call of `setSettings`. */
@@ -118,5 +118,11 @@ describe("connectCanvasSettings", () => {
     expect(own("siteText.menu")).toBe("Speisekarte");
     expect(own("siteText.consent.message")).toBe("Cookies?");
     expect(own("siteText.close")).toBe("Schließen");
+  });
+
+  it("marks a hint for the canvas to draw readable at any zoom: its text, and the same in the mark (#1789)", () => {
+    const markup = renderToStaticMarkup(hint("Add your phone number"));
+    expect(markup).toContain('data-wf-hint="Add your phone number"');
+    expect(markup.match(/Add your phone number/g)).toHaveLength(2);
   });
 });
