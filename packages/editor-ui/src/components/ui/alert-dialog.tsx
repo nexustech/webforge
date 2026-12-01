@@ -4,6 +4,7 @@ import { cn } from "../../lib/cn.js";
 import { buttonVariants } from "./button.js";
 import { dialogStyles } from "./dialog-styles.js";
 import { useReturnFocus } from "./return-focus.js";
+import { inToasts } from "./sonner.js";
 
 /** A confirmation that needs an answer (D5/D7: "Delete page “About”?"). */
 export function AlertDialog(props: ComponentProps<typeof AlertDialogPrimitive.Root>) {
@@ -23,6 +24,7 @@ export function AlertDialogContent({
   className,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
   const returnFocus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
@@ -37,6 +39,14 @@ export function AlertDialogContent({
         className={cn(dialogStyles.content, className)}
         {...props}
         {...returnFocus}
+        // Escape on a notice is the notice's, not this dialog's (#1528).
+        onEscapeKeyDown={(event) => {
+          if (inToasts(event.target)) {
+            event.preventDefault();
+            return;
+          }
+          onEscapeKeyDown?.(event);
+        }}
       />
     </AlertDialogPrimitive.Portal>
   );

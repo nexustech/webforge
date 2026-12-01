@@ -4,7 +4,7 @@ id: undo-and-history
 title: Undo and Undo History
 summary: Take back any change, or jump back several steps at once.
 related: [version-history, saving-and-backups, editing-on-the-page]
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 # Undo and Undo History
@@ -15,7 +15,7 @@ Every change you make to your site can be undone: text, pictures, pages, the the
 - **Redo:** the **Redo** button, or Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z or Cmd+Y on a Mac). It names its step too.
 - **Undo several steps:** the small arrow beside Undo lists the last ten steps. Choose one to undo it and every step after it.
 
-After you delete something, an **Undo** button also appears for a few seconds.
+After you delete something, an **Undo** button also appears for a few seconds, in a notice at the bottom of the window. From the keyboard, press **Alt+T** (**Option+T** on a Mac) to go to it, then **Tab** to **Undo** and press **Enter**: with a dialog such as Theme Studio or Settings open too. **Tab** on past the notice goes back to where you were.
 
 ## The Undo History panel
 
