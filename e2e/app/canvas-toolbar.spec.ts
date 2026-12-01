@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { CANVAS_INNER } from "@webforge/engine/puck-dom";
+import { settledFit } from "./canvas-click.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
 // The canvas toolbar (1.15, F-ED-8): device views, a custom width and the page shown, none of
@@ -141,8 +142,9 @@ test("switches device views and widths at once, without undo steps", async () =>
 
 test("zooms the canvas and shows the size and scale, back to Fit when the view changes", async () => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
-  // The readout appears once the canvas has measured the page: "1600 × 640 @ 100%".
-  await expect.poll(size).toMatch(/^\d{4} × \d+ @ \d+%$/);
+  // Once the canvas has measured the page and the editor's layout has settled: a zoom chosen
+  // before then goes back to Fit as the canvas column changes size (#1806).
+  expect(await settledFit(page)).toMatch(/^\d{4} × \d+ @ \d+%$/);
 
   // Smaller than Fit, so the page never overflows the canvas and makes it fit again.
   await zoom.selectOption("25%");
@@ -163,20 +165,9 @@ test("keeps a zoom above Fit, though the page then overflows the canvas (#134)",
     BrowserWindow.getAllWindows()[0]?.setBounds({ x: 40, y: 40, width: 1280, height: 800 }),
   );
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
-  // Desktop is 1024 px at least, wider than this window's canvas: Fit zooms it out.
-  // Let the window finish resizing (a resize does make the canvas fit the page again): the
-  // readout shows the same small Fit four times in a row.
-  const seen: string[] = [];
-  await expect
-    .poll(
-      async () => {
-        seen.push(await size());
-        const last = seen.slice(-4);
-        return last.length === 4 && last.every((text) => text === last[0]) ? last[0] : "";
-      },
-      { intervals: [250], timeout: 10_000 },
-    )
-    .toMatch(/@ [1-9]?\d%$/);
+  // Desktop is 1024 px at least, wider than this window's canvas: Fit zooms it out. Once the
+  // window has finished resizing, as a resize does make the canvas fit the page again (#1806).
+  expect(await settledFit(page)).toMatch(/@ [1-9]?\d%$/);
 
   await zoom.selectOption("150%");
 

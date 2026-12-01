@@ -1,5 +1,6 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { COMPONENT } from "@webforge/engine/puck-dom";
+import { timeForRun } from "./budget.js";
 
 /** Puck's wrapper around each element on the canvas. */
 const WRAPPER = COMPONENT;
@@ -35,6 +36,42 @@ export async function stillBox(
   const box = await target.boundingBox();
   if (box === null) throw new Error("The target has no box");
   return box;
+}
+
+/**
+ * Waits until the canvas has settled at Fit: its Zoom box says Fit, and the canvas frame's box and
+ * the size readout (the size and scale the canvas drew) are the same four times in a row, a quarter
+ * of a second apart. A test chooses a zoom only then, after a launch, a window resize or a device
+ * view: until the editor's layout settles, the canvas column still changes size, and Puck fits the
+ * page again when it does (#134), so a zoom chosen before goes back to Fit (#1806). Returns the
+ * readout's text, "1024 × 1367 @ 33%".
+ */
+export async function settledFit(page: Page): Promise<string> {
+  const toolbar = page.getByRole("toolbar", { name: "Canvas" });
+  const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
+  // In the button's name, shown or not: in a narrow toolbar the button is an icon (#1008). It
+  // appears once the canvas has measured the page.
+  const readout = toolbar.getByRole("button", { name: /^Page size / });
+  const frame = page.locator(".editor__canvas iframe");
+  const seen: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        const label = (await readout.count()) === 0 ? "" : await readout.getAttribute("aria-label");
+        const drawn = /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "no readout";
+        seen.push(
+          `${await zoom.inputValue()}, ${drawn}, ${JSON.stringify(await frame.boundingBox())}`,
+        );
+        const last = seen.slice(-4);
+        // What it saw, when it fails: the last four samples.
+        return last.length === 4 && last.every((sample) => sample === last[0])
+          ? last[0]
+          : `still changing: ${last.join(" | ")}`;
+      },
+      { intervals: [250], message: "the canvas settled at Fit", timeout: timeForRun(10_000) },
+    )
+    .toMatch(/^fit, \d+ × \d+ @ \d+%, \{/);
+  return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";
 }
 
 /** What a canvas click takes: Playwright's click options, but never `force`, which this decides. */
