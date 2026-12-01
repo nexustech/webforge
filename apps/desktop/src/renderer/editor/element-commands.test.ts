@@ -290,10 +290,25 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     // No undo step: the selection is the editor's (U6).
     expect(session.history.entries().map((entry) => entry.label)).toEqual(["Added Heading"]);
 
-    for (const id of [copiedNodeId("c1", "t"), "header-logo", null]) {
+    // Off, and why (#1801): inside a linked copy, whose copy finds the others. None for an element
+    // it can't find, nor with nothing selected. The Header's reason is `layers.test.ts`'s.
+    const reason = () => registry.get("edit.selectSimilar")?.disabledReason;
+    for (const [id, why] of [
+      [
+        copiedNodeId("c1", "t"),
+        "Inside a linked copy: select the copy itself to find its other copies.",
+      ],
+      ["header-logo", undefined],
+      [null, undefined],
+    ] as const) {
       session.select(id);
       expect(enabled()).toBe(false);
+      expect(reason()).toBe(why);
     }
+    // The copy itself: on, with no reason.
+    session.select(copiedNodeId("c1", "s"));
+    expect(enabled()).toBe(true);
+    expect(reason()).toBeUndefined();
   });
 
   it("splits text in two at the caret as one step, the second half selected (Alt+Enter, F-ED-27)", async () => {

@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { OPEN_WAIT } from "./budget.js";
-import { stillBox } from "./canvas-click.js";
+import { OPEN_WAIT, timeForRun } from "./budget.js";
+import { settledFit, stillBox } from "./canvas-click.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp } from "./launch.js";
 import { chooseFromSubmenu } from "./menus.js";
@@ -472,15 +472,15 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
 });
 
 test("opens the keyboard's menu inside the window for an element whose foot is below it (#1771)", async () => {
-  // Quarantined on macOS: there, selecting the Section in Layers puts the 200% zoom back to Fit, an
-  // app fault (#1806); this test found it. Lifted by #1806's fix.
-  test.fixme(process.platform === "darwin", "macOS puts a chosen zoom back to Fit: #1806");
   // At 200%, the starter page's Section runs below the window; Shift+F10 opens its menu from its
   // foot, so the point is moved into the window first.
   await sizeWindow(app, page, { width: 960, height: 600 });
   const zoom = page
     .getByRole("toolbar", { name: "Canvas" })
     .getByRole("combobox", { name: "Zoom" });
+  // Once the editor has laid out at the new size: a zoom chosen while the canvas column still
+  // changes size goes back to Fit (#1806).
+  await settledFit(page);
   await zoom.selectOption("200%");
   await expect(zoom, "the canvas at 200%").toHaveValue("2");
   await row("Section").click();
@@ -497,7 +497,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
     return drawn === null ? 0 : drawn.y + drawn.height;
   };
   await expect
-    .poll(foot, { timeout: 10_000 })
+    .poll(foot, { timeout: timeForRun(10_000) })
     .toBeGreaterThan(600)
     .catch(async (error: unknown) => {
       // What the canvas showed instead, for #1800: its zoom, its frame and the Section's box.

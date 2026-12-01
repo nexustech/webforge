@@ -646,8 +646,12 @@ jobs:
 
   e2e:
     # Windows and macOS, while FULL_CI_ENABLED is true (see the notes above), each in parts that run
-    # side by side, as Linux's: the app's tests in three shards, as they take longest there, and
-    # the exported-site tests.
+    # side by side, as Linux's: the app's tests in shards, as they take longest there, and the
+    # exported-site tests. macOS's app tests run in four shards, Windows' in three: on macOS three
+    # took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit, where
+    # Windows' longest was 16.5 (#1808, from 40 runs, 30 Nov–1 Dec 2026). `app-shards` is set per OS
+    # by `include`, not in the base matrix, so it adds to each OS's legs rather than making new ones;
+    # the steps (shared with `e2e-linux`) read it, and Linux keeps its own 2.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.e2e == 'true'
@@ -655,8 +659,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        part: [app-1, app-2, app-3, export]
-        app-shards: [3]
+        part: [app-1, app-2, app-3, app-4, export]
+        exclude:
+          - { os: windows-latest, part: app-4 }
+        include:
+          - { os: windows-latest, app-shards: 3 }
+          - { os: macos-latest, app-shards: 4 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: *e2e-env

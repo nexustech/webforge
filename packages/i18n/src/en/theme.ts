@@ -369,6 +369,10 @@ export const theme = {
   // The selected item, named so when it has no kind to name.
   "style.item": "item",
   "style.command.any": "Style This…",
+  // Why Style This… and Apply Look are off (#1801): the shared Header or Footer, which has its own
+  // Style tab; a part of one (its menu, a Footer column), which takes the Header's or Footer's.
+  "style.command.inShared": "Part of the shared {region}: style it in the Edit panel's Style tab.",
+  "style.command.inSharedPart": "Part of the shared {region}: select the {region} to style it.",
   "style.title": "Style This {item}",
   "style.tabs": "What to show",
   "style.description":
