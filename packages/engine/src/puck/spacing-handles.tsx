@@ -16,6 +16,7 @@ import {
   PADDED_COLUMN_CLASS,
 } from "@webforge/site-components";
 import {
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useLayoutEffect,
@@ -57,20 +58,37 @@ export function boxHandleFields(
 }
 
 /**
- * The handles' styles (UI1 §3, 1.32, SP-3): thin grips, inside the element's edges for padding and
+ * The handles' styles (UI1 §3, 1.32, SP-3): thin bars, inside the element's edges for padding and
  * outside them for margin, tinted as the spacing overlay tints them (padding green, margin warm),
  * the same size on screen whatever the zoom. Top and bottom grips sit left of the middle, clear of
- * the floating + on a section's bottom edge. The padding grips sit in a box over the box that
- * holds the padding ({@link paddingBoxOf}), the outline unless that is a column inside it.
+ * the floating + on a section's bottom edge, a margin grip to the left of its padding grip. The
+ * padding grips sit in a box over the box that holds the padding ({@link paddingBoxOf}), the
+ * outline unless that is a column inside it.
+ *
+ * Each grip is a button 24 × 28 px on screen, its target (UI rules §3, #1821), with its 6 px bar
+ * drawn in it by `::before`: `--wf-grip-at` places the button from its edge, `--wf-bar-at` the bar
+ * in the button. A padding grip's target is 12 px either side of the edge, inside only the padding
+ * that holds it; a margin grip's is outside the element.
  *
  * A side whose padding is too thin on screen to hold its grip ({@link TIGHT_PADDING}) has its padding
- * grip moved (#1789, {@link placeGrips}): just outside the edge (`data-tight`), where it covers none
- * of the element's content, with that side's margin grip further out to make room; or, where the
- * page has no room outside the edge for it, onto the edge itself (`data-edge`), at its full size, as
- * a thinner grip would be harder to take.
+ * grip moved (#1789, {@link placeGrips}): just outside the edge (`data-tight`), its target all
+ * outside, where it takes no click meant for the element's content; or, where the page has no room
+ * outside the edge for it, onto the edge itself (`data-edge`), as is a margin grip with no room
+ * past the page (`data-margin-edge`). There, and only there, the target is as deep as the padding
+ * it sits in (`--wf-room-<side>`), 6 px at least, not 24: a target over the content would take the
+ * clicks on its text, and the Edit panel's Space inside and Space outside set the same values
+ * (WCAG 2.5.8's Equivalent exception; UR-12, product owner, 1 Dec 2026).
  */
 /** The grips' solid tints (SP-3): the spacing overlay's, strong enough to grab. */
 const GRIP_TINT = { margin: "#e8913a", padding: "#5f9e45" } as const;
+
+/** The rules that put a grip onto its edge, its target only as deep as the room it has (#1821). */
+const onEdge = (selector: (side: BoxSide) => string) =>
+  BOX_SIDES.map(
+    (side) =>
+      `${selector(side)} { --wf-grip-at: 0px; --wf-bar-at: 0px; ` +
+      `--wf-across: clamp(6px, var(--wf-room-${side}, 24px), 24px); }`,
+  ).join("\n");
 
 export const SPACING_HANDLES_CSS = `
 .wf-padding-grips {
@@ -79,52 +97,67 @@ export const SPACING_HANDLES_CSS = `
   pointer-events: none;
 }
 .wf-grip {
+  --wf-grip-at: -12px;
+  --wf-bar-at: 15px;
+  --wf-across: 24px;
   position: absolute;
   box-sizing: border-box;
   padding: 0;
-  border: calc(1px / var(--wf-zoom, 1)) solid #fff;
-  border-radius: calc(3px / var(--wf-zoom, 1));
+  border: 0;
+  background: transparent;
   pointer-events: auto;
   touch-action: none;
 }
+.wf-grip::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(1px / var(--wf-zoom, 1)) solid #fff;
+  border-radius: calc(3px / var(--wf-zoom, 1));
+  background: var(--wf-grip-tint);
+}
+.wf-grip[data-property="padding"] { --wf-grip-tint: ${GRIP_TINT.padding}; }
+.wf-grip[data-property="margin"] { --wf-grip-tint: ${GRIP_TINT.margin}; --wf-grip-at: -24px; }
 .wf-grip[data-side="top"], .wf-grip[data-side="bottom"] {
   left: calc(50% - 46px / var(--wf-zoom, 1));
   width: calc(28px / var(--wf-zoom, 1));
-  height: calc(6px / var(--wf-zoom, 1));
+  height: calc(var(--wf-across) / var(--wf-zoom, 1));
   cursor: ns-resize;
+}
+.wf-grip[data-property="margin"][data-side="top"],
+.wf-grip[data-property="margin"][data-side="bottom"] {
+  left: calc(50% - 80px / var(--wf-zoom, 1));
+}
+.wf-grip[data-side="top"]::before, .wf-grip[data-side="bottom"]::before {
+  left: 0;
+  right: 0;
+  height: calc(6px / var(--wf-zoom, 1));
 }
 .wf-grip[data-side="left"], .wf-grip[data-side="right"] {
   top: calc(50% - 14px / var(--wf-zoom, 1));
-  width: calc(6px / var(--wf-zoom, 1));
+  width: calc(var(--wf-across) / var(--wf-zoom, 1));
   height: calc(28px / var(--wf-zoom, 1));
   cursor: ew-resize;
 }
-.wf-grip[data-property="padding"] { background: ${GRIP_TINT.padding}; }
-.wf-grip[data-property="margin"] { background: ${GRIP_TINT.margin}; }
-.wf-grip[data-property="padding"][data-side="top"] { top: calc(3px / var(--wf-zoom, 1)); }
-.wf-grip[data-property="padding"][data-side="bottom"] { bottom: calc(3px / var(--wf-zoom, 1)); }
-.wf-grip[data-property="padding"][data-side="left"] { left: calc(3px / var(--wf-zoom, 1)); }
-.wf-grip[data-property="padding"][data-side="right"] { right: calc(3px / var(--wf-zoom, 1)); }
-.wf-grip[data-property="margin"][data-side="top"] { top: calc(-9px / var(--wf-zoom, 1)); }
-.wf-grip[data-property="margin"][data-side="bottom"] { bottom: calc(-9px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-tight~="top"] > .wf-grip[data-side="top"] { top: calc(-9px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-tight~="bottom"] > .wf-grip[data-side="bottom"] { bottom: calc(-9px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-tight~="left"] > .wf-grip[data-side="left"] { left: calc(-9px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-tight~="right"] > .wf-grip[data-side="right"] { right: calc(-9px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-tight~="top"] ~ .wf-grip[data-property="margin"][data-side="top"] { top: calc(-18px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-tight~="bottom"] ~ .wf-grip[data-property="margin"][data-side="bottom"] { bottom: calc(-18px / var(--wf-zoom, 1)); }
-.wf-padding-grips[data-edge~="top"] > .wf-grip[data-side="top"] { top: 0; }
-.wf-padding-grips[data-edge~="bottom"] > .wf-grip[data-side="bottom"] { bottom: 0; }
-.wf-padding-grips[data-edge~="left"] > .wf-grip[data-side="left"] { left: 0; }
-.wf-padding-grips[data-edge~="right"] > .wf-grip[data-side="right"] { right: 0; }
-.wf-padding-grips[data-margin-edge~="top"] ~ .wf-grip[data-property="margin"][data-side="top"] {
+.wf-grip[data-side="left"]::before, .wf-grip[data-side="right"]::before {
   top: 0;
-  left: calc(50% - 12px / var(--wf-zoom, 1));
-}
-.wf-padding-grips[data-margin-edge~="bottom"] ~ .wf-grip[data-property="margin"][data-side="bottom"] {
   bottom: 0;
-  left: calc(50% - 12px / var(--wf-zoom, 1));
+  width: calc(6px / var(--wf-zoom, 1));
 }
+${BOX_SIDES.map(
+  (side) =>
+    `.wf-grip[data-side="${side}"] { ${side}: calc(var(--wf-grip-at) / var(--wf-zoom, 1)); }\n` +
+    `.wf-grip[data-side="${side}"]::before { ${side}: calc(var(--wf-bar-at) / var(--wf-zoom, 1)); }`,
+).join("\n")}
+${BOX_SIDES.map(
+  (side) =>
+    `.wf-padding-grips[data-tight~="${side}"] > .wf-grip[data-side="${side}"] { --wf-grip-at: -24px; }`,
+).join("\n")}
+${onEdge((side) => `.wf-padding-grips[data-edge~="${side}"] > .wf-grip[data-side="${side}"]`)}
+${onEdge(
+  (side) =>
+    `.wf-padding-grips[data-margin-edge~="${side}"] ~ .wf-grip[data-property="margin"][data-side="${side}"]`,
+)}
 .wf-grip-readout {
   position: absolute;
   left: 50%;
@@ -147,11 +180,8 @@ export const SPACING_HANDLES_CSS = `
  */
 const TIGHT_PADDING = 12;
 
-/**
- * The room, in pixels on screen, a padding grip moved outside its edge needs there: its own 9 px,
- * and above and below the margin grip's, which moves out past it.
- */
-const ROOM_OUTSIDE: Readonly<Record<BoxSide, number>> = { top: 18, right: 9, bottom: 18, left: 9 };
+/** The room, in pixels on screen, a grip outside its edge needs there: its 24 px target (#1821). */
+const ROOM_OUTSIDE = 24;
 
 /**
  * Where the grips go, as the sides each attribute lists: padding grips moved outside their edge
@@ -161,19 +191,19 @@ export type GripPlaces = {
   readonly tight: string;
   readonly edge: string;
   readonly marginEdge: string;
+  /** Each side's padding on screen, whole pixels: the room a grip on the page's edge has. */
+  readonly rooms: Readonly<Record<BoxSide, number>>;
 };
-
-/** The room, in pixels on screen, a margin grip needs outside its edge: its 9 px. */
-const MARGIN_ROOM = 9;
 
 /**
  * Where each padding grip goes (#1789), from the padding on each side and the room in the page
  * outside each edge, both in the page's own pixels, at `zoom`: a side with less padding than
  * {@link TIGHT_PADDING} on screen moves its grip outside the edge where the page has
- * {@link ROOM_OUTSIDE} for it there, or onto the edge where it hasn't (a full-width section's
- * sides, the page's first section's top), since the canvas shows nothing past the page. A margin
- * grip with no room outside the element (`marginRoom`, from its own edges) goes onto the edge too,
- * beside the padding grip.
+ * {@link ROOM_OUTSIDE} for its target there, or onto the edge where it hasn't (a full-width
+ * section's sides, the page's first section's top), since the canvas shows nothing past the page;
+ * as does a grip inside, whose target would reach past the page's edge.
+ * A margin grip without that room outside the element (`marginRoom`, from its own edges) goes onto
+ * the edge too, beside the padding grip.
  */
 export function placeGrips(
   padding: Readonly<Record<BoxSide, number>>,
@@ -182,21 +212,45 @@ export function placeGrips(
   zoom: number,
 ): GripPlaces {
   const tight = BOX_SIDES.filter((side) => padding[side] * zoom < TIGHT_PADDING);
-  const outside = tight.filter((side) => room[side] * zoom >= ROOM_OUTSIDE[side]);
+  const outside = tight.filter((side) => room[side] * zoom >= ROOM_OUTSIDE);
   return {
     tight: outside.join(" "),
-    edge: tight.filter((side) => !outside.includes(side)).join(" "),
+    // A grip with no room for its target outside: the tight ones not moved out, and those inside
+    // whose target, 12 px either side of the edge, would be cut off by the page's edge (#1821).
+    edge: BOX_SIDES.filter((side) =>
+      tight.includes(side) ? !outside.includes(side) : room[side] * zoom < ROOM_OUTSIDE / 2,
+    ).join(" "),
     marginEdge: (["top", "bottom"] as const)
-      .filter((side) => marginRoom[side] * zoom < MARGIN_ROOM)
+      .filter((side) => marginRoom[side] * zoom < ROOM_OUTSIDE)
       .join(" "),
+    rooms: {
+      top: Math.floor(padding.top * zoom),
+      right: Math.floor(padding.right * zoom),
+      bottom: Math.floor(padding.bottom * zoom),
+      left: Math.floor(padding.left * zoom),
+    },
   };
 }
 
 /** No grip moved: every side holds its padding grip inside. */
-const IN_PLACE: GripPlaces = { tight: "", edge: "", marginEdge: "" };
+const IN_PLACE: GripPlaces = {
+  tight: "",
+  edge: "",
+  marginEdge: "",
+  rooms: { top: 24, right: 24, bottom: 24, left: 24 },
+};
 
 const samePlaces = (a: GripPlaces, b: GripPlaces) =>
-  a.tight === b.tight && a.edge === b.edge && a.marginEdge === b.marginEdge;
+  a.tight === b.tight &&
+  a.edge === b.edge &&
+  a.marginEdge === b.marginEdge &&
+  BOX_SIDES.every((side) => a.rooms[side] === b.rooms[side]);
+
+/** The rooms of `places` as the CSS reads them, `--wf-room-<side>`, in pixels on screen. */
+const roomStyle = (places: GripPlaces) =>
+  Object.fromEntries(
+    BOX_SIDES.map((side) => [`--wf-room-${side}`, `${places.rooms[side]}px`]),
+  ) as CSSProperties;
 
 /** No inset: the padding grips on the outline's edges. */
 const NO_INSET: Readonly<Record<BoxSide, number>> = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -443,6 +497,9 @@ export function SpacingHandles({
     });
   };
 
+  // The room each side's grip has on the page's edge, on every grip: the margin grips aren't in
+  // the padding grips' box.
+  const rooms = roomStyle(places);
   const grips = (property: BoxHandleField["property"]) =>
     fields
       .filter((field) => field.property === property)
@@ -456,6 +513,7 @@ export function SpacingHandles({
             className="wf-grip"
             data-property={field.property}
             data-side={side}
+            style={rooms}
             data-wf-tip={t("canvas.spacing.handle", {
               field: field.label,
               side: t(`field.side.${side}`),
