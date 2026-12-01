@@ -145,7 +145,7 @@ export const SPACING_HANDLES_CSS = `
  * The least padding, in pixels on screen, that holds a padding grip inside its edge: the grip's 3 px
  * gap and 6 px thickness, and 3 px between it and the content (#1789).
  */
-export const TIGHT_PADDING = 12;
+const TIGHT_PADDING = 12;
 
 /**
  * The room, in pixels on screen, a padding grip moved outside its edge needs there: its own 9 px,
