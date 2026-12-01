@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
 import { dialogStory } from "../../testing/stories.js";
@@ -65,10 +66,14 @@ export const Suggestions: Story = {
   ...field("shadow-lg"),
   play: async ({ canvasElement }) => {
     const combobox = within(canvasElement).getByRole("combobox");
-    const browse = within(canvasElement).getByRole("button", { name: "Browse classes…" });
+    const browse = within(canvasElement).getByRole("button", {
+      name: t("editPanel.classes.browse"),
+    });
     await waitFor(() => expect(browse).toBeEnabled());
     await userEvent.click(combobox);
     await userEvent.type(combobox, " bg-pri");
+    // Drawn only once React has the typing (#1835).
+    await within(canvasElement.ownerDocument.body).findAllByRole("option");
   },
 };
 
@@ -79,7 +84,9 @@ export const NoStyle: Story = field("shadow-lg pading-4");
 export const Browse: Story = {
   ...field(""),
   play: async ({ canvasElement }) => {
-    const browse = within(canvasElement).getByRole("button", { name: "Browse classes…" });
+    const browse = within(canvasElement).getByRole("button", {
+      name: t("editPanel.classes.browse"),
+    });
     // Once the classes have come.
     await waitFor(() => expect(browse).toBeEnabled());
     await userEvent.click(browse);

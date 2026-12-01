@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import type { OwnColor } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { StudioOwnColours } from "./StudioOwnColours.js";
@@ -67,8 +68,12 @@ export const Searched: Story = {
 export const DeletingOneInUse: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "Delete Harbour blue" }),
+      within(canvasElement).getByRole("button", {
+        name: t("theme.studio.own.delete", { name: "Harbour blue" }),
+      }),
     );
-    await within(document.body).findByRole("alertdialog", { name: "Delete 'Harbour blue'?" });
+    await within(document.body).findByRole("alertdialog", {
+      name: t("theme.studio.own.deleteTitle", { name: "Harbour blue" }),
+    });
   },
 };

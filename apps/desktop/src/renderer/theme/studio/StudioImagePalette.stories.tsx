@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, type ImageMeta, type MediaId } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { StudioImagePalette } from "./StudioImagePalette.js";
@@ -54,9 +55,11 @@ export const Start: Story = {};
 export const Proposed: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "Colours from an image…" }),
+      within(canvasElement).getByRole("button", { name: t("theme.image.choose") }),
     );
-    const picker = within(document.body).getByRole("dialog", { name: "Choose an image" });
+    const picker = within(document.body).getByRole("dialog", {
+      name: t("theme.image.pickerTitle"),
+    });
     await userEvent.dblClick(within(picker).getByRole("option", { name: /Logo\.png/ }));
     await within(canvasElement).findByRole("list", { name: "Colours from Logo.png" });
   },
