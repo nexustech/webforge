@@ -28,6 +28,7 @@ import {
   ownLookRefusal,
   registerLookCommands,
 } from "./apply-look.js";
+import { styleFieldsOf } from "./style-clipboard.js";
 
 const button = (id: string, look: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
   type: "Button",
@@ -521,7 +522,7 @@ describe("registerLookCommands (2.27)", () => {
     }
   });
 
-  it("finds something holding every child kind without a look that has one (#1815)", () => {
+  it("finds something holding every child kind with no style that has one (#1815)", () => {
     // Which kinds each kind's slots allow: a child kind's holders.
     const holders = new Map<string, string[]>();
     for (const [type, component] of Object.entries(siteLibrary.components)) {
@@ -532,25 +533,37 @@ describe("registerLookCommands (2.27)", () => {
         }
       }
     }
-    const styled = (type: string) => {
-      const component = siteLibrary.components[type];
-      return component !== undefined && lookFieldsOf(component).length > 0;
-    };
-    // A kind with no look of its own is styled through a holder that has one, or one of the shared
-    // Header and Footer (PR 1814's reasons), or through what holds its holder.
-    const reached = (type: string, seen: readonly string[] = []): boolean =>
-      styled(type) ||
-      siteLibrary.components[type]?.place === "layout" ||
-      (holders.get(type) ?? []).every(
-        (holder) => !seen.includes(holder) && reached(holder, [...seen, type]),
+    // Style This… and Apply Look need a look; Copy Style needs fields in the Style tab.
+    for (const [rule, fieldsOf] of [
+      ["a look", lookFieldsOf],
+      ["a Style tab", styleFieldsOf],
+    ] as const) {
+      const styled = (type: string) => {
+        const component = siteLibrary.components[type];
+        return component !== undefined && fieldsOf(component).length > 0;
+      };
+      // A kind with no style of its own is styled through a holder that has one, or is one of the
+      // shared Header and Footer (PR 1814's reasons), or through what holds its holder.
+      const reached = (type: string, seen: readonly string[] = []): boolean =>
+        styled(type) ||
+        siteLibrary.components[type]?.place === "layout" ||
+        (holders.get(type) ?? []).every(
+          (holder) => !seen.includes(holder) && reached(holder, [...seen, type]),
+        );
+      const children = Object.keys(siteLibrary.components).filter(
+        (type) => !styled(type) && siteLibrary.components[type]?.place === "child",
       );
-    const children = Object.keys(siteLibrary.components).filter(
-      (type) => !styled(type) && siteLibrary.components[type]?.place === "child",
-    );
-    expect(children.length).toBeGreaterThan(10);
-    expect(children.filter((type) => !reached(type))).toEqual([]);
-    // Every child kind has a holder: one with none would never get a reason.
-    expect(children.filter((type) => (holders.get(type) ?? []).length === 0)).toEqual([]);
+      expect(children.length, rule).toBeGreaterThan(10);
+      expect(
+        children.filter((type) => !reached(type)),
+        rule,
+      ).toEqual([]);
+      // Every child kind has a holder: one with none would never get a reason.
+      expect(
+        children.filter((type) => (holders.get(type) ?? []).length === 0),
+        rule,
+      ).toEqual([]);
+    }
   });
 
   it("runs from the Edit menu", async () => {

@@ -367,6 +367,8 @@ export const shell = {
   "edit.paste": "Paste",
   "edit.pasteLinked": "Paste as Linked Copy",
   "edit.copyStyle": "Copy Style",
+  // Why Copy Style is off on a child item (a List item), which has no style of its own (#1815).
+  "edit.copyStyle.inParent": "Inside the {parent}: copy the {parent}'s style instead.",
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
   "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",

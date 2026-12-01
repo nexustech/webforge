@@ -3,7 +3,6 @@ import {
   type CollectionId,
   elementsAt,
   findNode,
-  findParent,
   isNodeDoc,
   isSharedCopy,
   LOOK_FIELDS,
@@ -22,7 +21,7 @@ import {
   withLook,
 } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
-import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
+import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
@@ -73,25 +72,9 @@ export function ownLookRefusal(
       },
     );
   }
-  const holder = styledHolder(library, target);
-  return holder === undefined ? undefined : t("style.command.inParent", { parent: holder });
-}
-
-/**
- * The kind of the nearest item holding `target` that has a look of its own, by its name ("List"):
- * a child item (a List item, an FAQ's Question) has none, and is styled through what holds it
- * (#1815). Undefined if nothing holding it has one.
- */
-function styledHolder(library: ComponentLibrary, target: FieldTarget): string | undefined {
-  // The nodes it's kept among: a linked copy's shared section, or the page.
-  const tree = target.inCopy === undefined ? target.page.content : [target.inCopy.shared.section];
-  let holder = target.parent;
-  while (holder !== undefined) {
-    const component = library.components[holder.type];
-    if (component !== undefined && lookFieldsOf(component).length > 0) return component.label;
-    holder = findParent(tree, holder.props.id);
-  }
-  return undefined;
+  // A child item (a List item, an FAQ's Question) is styled through what holds it.
+  const holder = nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0);
+  return holder === undefined ? undefined : t("style.command.inParent", { parent: holder.label });
 }
 
 /**
