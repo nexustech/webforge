@@ -326,7 +326,7 @@ export const siteCheck = {
   "siteCheck.bundle.failed.not-https":
     "Only a file from an https:// address can be kept with your site. Use the file's https:// address, if it has one.",
   "siteCheck.bundle.failed.local":
-    "That address is on this computer or its network, not another website, so it can't be kept with your site. Add the file to Media instead.",
+    "That address is on this computer or its network, not another website, so it can't be kept with your site. Use the file's address on the web instead, if it has one.",
   "siteCheck.bundle.failed.offline":
     "The file couldn't be downloaded. Check your internet connection and try again.",
   "siteCheck.bundle.failed.not-found":
@@ -340,7 +340,7 @@ export const siteCheck = {
   "siteCheck.bundle.failed.stale-session":
     "The file couldn't be kept: another site was opened meanwhile. Open this site again, then try again.",
   "siteCheck.bundle.failed.read-only":
-    "The file couldn't be kept: the site file can't be changed. Save a copy of the site, open that, then try again.",
+    "The file couldn't be kept: the site file can't be changed. Update {appName}, then open the site again.",
   "siteCheck.bundle.failed.unknown":
     "The file couldn't be kept with your site. Check your internet connection, then try again.",
   "siteCheck.history.titled": "Gave {item} a title",

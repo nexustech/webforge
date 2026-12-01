@@ -8,7 +8,7 @@ export const app = {
   // fails.
   "app.starting": "Starting {appName}…",
   "app.startFailed.message":
-    "Something went wrong starting {appName}. Your work is saved: restart {appName}, and if it happens again, report it from Help › Report a Problem.",
+    "Something went wrong starting {appName}. Your work is saved. Restart {appName}, and if it happens again, report it from Help › Report a Problem.",
   "app.startFailed.reload": "Try Again",
   // The native menu bar (macOS), and development's own menu.
   "app.menu.view": "View",

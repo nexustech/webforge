@@ -81,13 +81,13 @@ export const site = {
   "site.media.history.focal": "Changed focal point of {name}",
   "site.media.history.alt": "Edited alt text of {name}",
   "site.media.rejected.notText":
-    "{name} isn't plain text, so it wasn't added. It may be another kind of file renamed: open it in the program that made it and save it as plain text.",
+    "{name} isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
   "site.media.rejected.unsupported":
     "{name} isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":
-    "{name} is too large. Media takes files up to 50 MB and images up to 50 megapixels: make it smaller, then add it again.",
+    "{name} is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
   "site.media.failed.readOnly":
-    "This site is read-only, so nothing can be added to it. Save a copy of it with File › Save a Copy as ZIP…, then open that.",
+    "This site is read-only, so nothing can be added to it. Update {appName}, then open the site again.",
   "site.media.failed.unknown":
     "{appName} couldn't add the files. Try again, or add them one at a time.",
   // The icon field and its picker (F-ED-22).
@@ -104,7 +104,7 @@ export const site = {
   "site.media.picker.title": "Choose an Image",
   "site.media.picker.description": "Double-click an image, or press Enter, to place it here.",
   "site.media.field.noImages": "Media has no images yet.",
-  "site.media.field.missing": "This image is no longer in Media.",
+  "site.media.field.missing": "This image is no longer in Media. Choose another one.",
   "site.media.field.alt": "Alt text here",
   "site.media.field.altHint": "Leave empty to use the image's own alt text from Media.",
   // A new picture cleared the alt text that described the old one (#1371).
@@ -499,7 +499,7 @@ export const site = {
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
   "site.openFailed.missing":
-    "The site file is no longer there. It may have been moved or deleted: find it, then open it with Open a Site….",
+    "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
   // A copy of the whole site as a ZIP, for a backup or another computer (4.7, F-SITE-5): not the
@@ -532,5 +532,6 @@ export const site = {
     "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
   "site.zip.ownFile": "A copy can't replace your site's own file. Choose another name for it.",
   // More than a ZIP file holds, saving the site as one or opening one.
-  "site.zip.tooLarge": "This site is too large for a ZIP file.",
+  "site.zip.tooLarge":
+    "This site is too large for a ZIP file. Copy the site's own .wforge file instead.",
 } as const;

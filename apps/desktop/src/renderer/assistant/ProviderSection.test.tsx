@@ -48,7 +48,9 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     expect(api.cancelSignIn).toHaveBeenCalledOnce();
 
     start.settle({ status: "cancelled" });
-    expect(await screen.findByText("Sign-in cancelled.")).toBeDefined();
+    expect(
+      await screen.findByText("Sign-in cancelled. Sign in again when you're ready."),
+    ).toBeDefined();
   });
 
   it("signs in with a pasted code, asking again after a wrong one", async () => {

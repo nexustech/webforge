@@ -23,7 +23,8 @@ export const assistant = {
     "A change wasn't allowed here. Make it yourself, or ask for another one.",
   "assistant.tool.declined": "You said no to a change.",
   "assistant.tool.busy": "A change waited while you were editing.",
-  "assistant.tool.invalid": "A change didn't fit the site, so it wasn't made.",
+  "assistant.tool.invalid":
+    "A change didn't fit the site, so it wasn't made. Ask again, or make it yourself.",
   "assistant.tool.failed": "A change couldn't be made. Ask again, or make it yourself.",
   "assistant.steps": "Changes in this reply",
   // Why a reply stopped before it ended by itself (ADR 0026 §5).
@@ -93,7 +94,8 @@ export const assistant = {
   "assistant.held.applying": "Applying…",
   "assistant.held.discard": "Discard",
   "assistant.held.discarded": "These changes were discarded. Your site is as it was.",
-  "assistant.held.unavailable": "These changes aren't available any more. Your site is as it was.",
+  "assistant.held.unavailable":
+    "These changes aren't available any more. Your site is as it was: ask again to make them.",
   "assistant.held.replaced":
     "These changes were dropped when you sent a new message. Your site is as it was.",
   // Consent (product/14 §5.3, AIA-6, ADR 0026 §4): the app's once, then each site's.
@@ -266,11 +268,11 @@ export const assistant = {
   "assistant.signIn.finish.empty": "Paste the code first.",
   "assistant.signIn.done": "Signed in to OpenRouter.",
   "assistant.signIn.signed-in": "Signed in.",
-  "assistant.signIn.cancelled": "Sign-in cancelled.",
+  "assistant.signIn.cancelled": "Sign-in cancelled. Sign in again when you're ready.",
   "assistant.signIn.timed-out": "Signing in took too long. Try again.",
   "assistant.signIn.refused": "That wasn't accepted. Check it and try again.",
   "assistant.signIn.keychain-unavailable":
-    "This computer can't keep the key safely, so the assistant can't sign in here.",
+    "This computer can't keep the key safely, so the assistant can't sign in here. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
   "assistant.signIn.offline": "The provider couldn't be reached. Check your internet connection.",
   "assistant.signIn.insecure-server":
     "The server's address starts with http://, so the key would travel unencrypted. Use an https:// address, or a server on this computer.",

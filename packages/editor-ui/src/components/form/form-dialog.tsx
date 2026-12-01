@@ -242,9 +242,10 @@ function FormDialogBody<V extends FormValues, Out>({
   const [refusedFor, setRefusedFor] = useState<{
     readonly refusal: NonNullable<typeof refused>;
     readonly values: V;
+    readonly count: number;
   }>();
   if (refused !== undefined && refusedFor?.refusal !== refused) {
-    setRefusedFor({ refusal: refused, values: form.values });
+    setRefusedFor({ refusal: refused, values: form.values, count: (refusedFor?.count ?? 0) + 1 });
   }
   const refusal =
     refusedFor !== undefined && sameJson(refusedFor.values, form.values)
@@ -287,18 +288,30 @@ function FormDialogBody<V extends FormValues, Out>({
           {...(groupHelp === undefined ? {} : { groupHelp })}
         />
       </div>
-      <DialogFooter>
+      {/*
+        The buttons stay on the footer's bottom line: a message beside them that runs to more lines
+        grows the footer upward, never moving Back and Save under the pointer (#1441, #1737).
+      */}
+      <DialogFooter className="sm:items-end">
         {/*
           After a Save that couldn't: why nothing happened, read out at once. Beside the buttons,
           not above them, so it moves nothing under the pointer (#1441).
         */}
         {saveTried && form.issues.length > 0 ? (
-          <p role="alert" className="m-0 min-w-0 flex-1 self-center text-xs text-destructive-text">
+          <p
+            role="alert"
+            className="m-0 flex min-h-7 min-w-0 flex-1 items-center text-xs text-destructive-text"
+          >
             {t("ui.form.fixErrors")}
           </p>
         ) : refusal === undefined ? null : (
           // Refused by what it was saved to: said where the person is looking (#1737).
-          <p role="alert" className="m-0 min-w-0 flex-1 self-center text-xs text-destructive-text">
+          <p
+            // A new alert for each refusal, so the same words said again are read out again.
+            key={refusedFor?.count}
+            role="alert"
+            className="m-0 flex min-h-7 min-w-0 flex-1 items-center text-xs text-destructive-text"
+          >
             {refusal}
           </p>
         )}

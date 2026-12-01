@@ -144,7 +144,7 @@ export const main = {
   "site.openFailed.damaged":
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
   "site.openFailed.missing":
-    "The site file is no longer there. It may have been moved or deleted: find it, then open it with Open a Site….",
+    "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
   "site.openFailed.notASite": "This file isn't a {appName} site. Choose a file ending in .wforge.",
@@ -183,7 +183,8 @@ export const main = {
   "site.zip.fileType": "ZIP file",
   "site.zip.openDialogTitle": "Open a Site from a ZIP File",
   "site.zip.saveDialogTitle": "Save a Copy of Your Site as a ZIP File",
-  "site.zip.tooLarge": "This site is too large for a ZIP file.",
+  "site.zip.tooLarge":
+    "This site is too large for a ZIP file. Copy the site's own .wforge file instead.",
   "spellcheck.addToDictionary": "Add to Dictionary",
   "spellcheck.noSuggestions": "No Suggestions",
   "storage.crash.detail":

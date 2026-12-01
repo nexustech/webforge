@@ -138,7 +138,8 @@ export const shell = {
   "preview.save.pdfFailed":
     "{appName} couldn't make the PDF. Try again, or save the page as an image.",
   "preview.save.notAllowed": "{appName} isn't allowed to save there. Choose another folder.",
-  "preview.save.diskFull": "There isn't enough space on the disk to save the page.",
+  "preview.save.diskFull":
+    "There isn't enough space on the disk to save the page. Free some space, or choose another disk.",
   "preview.save.writeFailed": "{appName} couldn't save the file there. Try another folder.",
   "preview.phone.title": "Preview on Your Phone",
   "preview.phone.description":

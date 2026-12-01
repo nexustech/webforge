@@ -81,7 +81,7 @@ describe("a window dialog's error (#1320)", () => {
 
       const message = screen.getByRole("alert");
       expect(message.textContent).toContain(
-        "Something went wrong in this window. Your work is saved: close the window, then open it again.",
+        "Something went wrong in this window. Your work is saved. Close the window, then open it again.",
       );
       expect(screen.getByRole("dialog", { name: "This window couldn't be shown" })).toBeDefined();
       expect(screen.queryByText("The dialog")).toBeNull();

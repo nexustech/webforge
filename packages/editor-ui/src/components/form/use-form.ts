@@ -87,10 +87,12 @@ export function issueOf(field: FormField, issues: readonly FormIssue[]): string 
       concerns(field, issue) &&
       (field.kind !== "list" || patternOf(issue.path) === (field.path ?? field.name)),
   )?.message;
-  return message === t("form.error.empty")
-    ? t("form.error.emptyNamed", { label: field.label })
-    : message;
+  return message === undefined ? undefined : namingField(message, field.label);
 }
+
+/** `message`, or for an empty field the one that names it, as it's shown (#1737). */
+const namingField = (message: string, label: string) =>
+  message === t("form.error.empty") ? t("form.error.emptyNamed", { label }) : message;
 
 /**
  * A list field's problems by item, as its renderer shows them: by the item's id, then the field's
@@ -117,7 +119,13 @@ export function itemIssuesOf(
     const item = items[index];
     if (item === undefined) continue;
     const byField = found[item.id] ?? {};
-    byField[String(name)] ??= issue.message;
+    // An item's empty field names itself too, as a form's does.
+    const label =
+      field.kind === "list"
+        ? field.itemFields.find((each) => each.name === String(name))?.label
+        : undefined;
+    byField[String(name)] ??=
+      label === undefined ? issue.message : namingField(issue.message, label);
     found[item.id] = byField;
   }
   return found;

@@ -19,7 +19,7 @@ describe("openFailureMessage", () => {
     ],
     [
       "not-found",
-      "The site file is no longer there. It may have been moved or deleted: find it, then open it with Open a Site….",
+      "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
     ],
     ["unknown", "Webforge couldn't open the site. Try again, or restart Webforge first."],
   ])("explains %s", (reason, message) => {

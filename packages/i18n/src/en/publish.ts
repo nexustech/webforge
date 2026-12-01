@@ -103,9 +103,9 @@ export const publish = {
   "publish.destinations.failed.stale-session":
     "Another site has opened in this window. Open this site again to change its destinations.",
   "publish.destinations.failed.read-only":
-    "This site's file can't be changed here, so neither can its destinations. Save a copy of the site, then open that.",
+    "This site's file can't be changed here, so neither can its destinations. Update {appName}, then open the site again.",
   "publish.destinations.failed.no-keychain":
-    "This computer can't keep passwords safely, so {appName} can't save one. Sign in to your computer's account with a password, then try again.",
+    "This computer can't keep passwords safely, so {appName} can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
   "publish.destinations.failed.bad-key": "Choose the private key file again.",
   "publish.destinations.failed.full": "A site can have up to {max} destinations.",
   "publish.destinations.failed.unknown": "The destinations couldn't be changed. Try again.",
@@ -119,7 +119,7 @@ export const publish = {
   "publish.fileTransfer.error.password": "Type the password.",
   "publish.fileTransfer.error.key": "Choose your private key file.",
   "publish.fileTransfer.error.passphrase":
-    "This key needs its passphrase. Type it in Key passphrase.",
+    "This key needs its passphrase. Fill in “Key passphrase”.",
   "publish.fileTransfer.error.plainFtp": "Read the warning about plain FTP first.",
   "publish.fileTransfer.error.hostKey": "Test the connection to check this host first.",
   // The private key file (SFTP).
@@ -129,7 +129,8 @@ export const publish = {
   "publish.keyFile.none": "No key file chosen.",
   "publish.keyFile.saved": "Using your saved key.",
   "publish.keyFile.unreadable": "That file couldn't be read. Choose another key file.",
-  "publish.keyFile.tooLarge": "That file is too large to be a private key.",
+  "publish.keyFile.tooLarge":
+    "That file is too large to be a private key. Choose the key file itself, often in your .ssh folder.",
   "publish.keyFile.unsupported":
     "That key is saved in a format {appName} can't read. Save it again in the OpenSSH format, which most hosts' control panels offer.",
   "publish.keyFile.notAKey":
@@ -206,7 +207,7 @@ export const publish = {
     "This host doesn't offer FTPS. Choose SFTP if your host offers it, or plain FTP.",
   "publish.test.bad-key": "The private key couldn't be opened. Check its passphrase.",
   "publish.test.other-site": "This folder has another site published there with {appName}.",
-  "publish.test.cancelled": "The test was cancelled.",
+  "publish.test.cancelled": "The test was cancelled. Test the connection again when you're ready.",
   "publish.test.failed":
     "The connection didn't work. Check the host, user name and password, then try again.",
   // An SFTP host's key, trusted the first time (ADR 0006 §7).
@@ -250,12 +251,13 @@ export const publish = {
   "publish.live.check.different":
     "That address shows another page for now. Your host may take a few minutes, or the address may point somewhere else.",
   "publish.live.check.unreachable":
-    "That address couldn't be reached to check it. A new site can take a few minutes to appear.",
+    "That address couldn't be reached to check it. A new site can take a few minutes to appear. Check again in a few minutes.",
   "publish.live.summary": "Sent: {uploaded} · Unchanged: {unchanged} · Removed: {removed}",
   // A republish Netlify answered by putting the version's earlier publish back (#70).
   "publish.live.restored":
     "Netlify put back this version as it was published before, so nothing needed sending.",
-  "publish.live.versionNotSaved": "This publish couldn't be kept in Version History.",
+  "publish.live.versionNotSaved":
+    "This publish couldn't be kept in Version History. Your site is published: save a version yourself if you want one.",
   "publish.live.open": "Open in Browser",
   "publish.live.copy": "Copy Link",
   "publish.live.copied": "Link copied",

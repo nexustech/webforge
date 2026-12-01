@@ -21,7 +21,7 @@ export const stylesheet = {
     "1 setting styles a part inside the element, so it stays in its Style tab.",
   "stylesheet.move.kept.other":
     "{count} settings style a part inside the element, so they stay in its Style tab.",
-  "stylesheet.lint.invalid": "This isn't valid CSS.",
+  "stylesheet.lint.invalid": "This isn't valid CSS. Check the line marked.",
   "stylesheet.lint.variable": "The theme has no variable {name}.",
   "stylesheet.lint.external":
     "A file from another website: your site won't work offline. Site Check can keep a copy with your site.",

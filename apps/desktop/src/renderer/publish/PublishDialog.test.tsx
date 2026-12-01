@@ -355,7 +355,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     // In the form, beside Back and Save, where the person is looking: no notice elsewhere.
     const refused = await form.findByRole("alert");
     expect(refused.textContent).toBe(
-      "This computer can't keep passwords safely, so Webforge can't save one. Sign in to your computer's account with a password, then try again.",
+      "This computer can't keep passwords safely, so Webforge can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
     );
     expect(refused.parentElement?.contains(form.getByRole("button", { name: "Save" }))).toBe(true);
     expect(notify).not.toHaveBeenCalled();

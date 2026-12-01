@@ -49,7 +49,9 @@ describe("File › Save a Copy as ZIP… (4.7)", () => {
 
   it("says why no copy was saved, and nothing when the person cancels", async () => {
     await run(async () => ({ status: "failed", reason: "too-large" }));
-    expect(toast.error).toHaveBeenLastCalledWith("This site is too large for a ZIP file.");
+    expect(toast.error).toHaveBeenLastCalledWith(
+      "This site is too large for a ZIP file. Copy the site's own .wforge file instead.",
+    );
     await run(async () => ({ status: "failed", reason: "own-file" }));
     expect(toast.error).toHaveBeenLastCalledWith(
       "A copy can't replace your site's own file. Choose another name for it.",
