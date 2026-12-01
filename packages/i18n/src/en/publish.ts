@@ -107,7 +107,7 @@ export const publish = {
   "publish.destinations.failed.no-keychain":
     "This computer can't keep passwords safely, so {appName} can't save one.",
   "publish.destinations.failed.bad-key": "Choose the private key file again.",
-  "publish.destinations.failed.full": "A site can have up to {max} destinations.",
+  "publish.destinations.failed.full": "{max} destinations already: remove one to add another.",
   "publish.destinations.failed.unknown": "The destinations couldn't be changed. Try again.",
   // Problems the form words itself.
   "publish.fileTransfer.error.host": "Use the host's name, such as ftp.example.com.",
@@ -154,7 +154,7 @@ export const publish = {
     "This computer has the sign-in saved for this destination. Paste a new token only to change it.",
   "publish.netlify.connect": "Connect",
   // Why Connect is off, with no token pasted (#1677).
-  "publish.netlify.connect.noToken": "Paste your token first.",
+  "publish.netlify.connect.noToken": "No token yet: paste yours first.",
   "publish.netlify.signIn": "Sign In with Netlify",
   "publish.netlify.connecting": "Connecting to Netlify…",
   "publish.netlify.waitingBrowser":

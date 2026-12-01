@@ -242,7 +242,7 @@ export const theme = {
     "Every {item} takes the theme's colours, text and styles again. One styled with Style This… keeps its style.",
   /** A kind in the list whose look is changed (#1517). */
   "theme.components.kindChanged": "{item} (changed)",
-  "theme.components.none": "Nothing chosen yet: each {item} uses the theme's defaults.",
+  "theme.components.none": "Each {item} uses the theme's defaults already.",
   "theme.look.confirm": "Change How Every {item} Looks?",
   "theme.look.confirm.one": "This restyles the one on the site that has no look of its own.",
   "theme.look.confirm.other":

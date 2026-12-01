@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # The editor
@@ -35,7 +35,7 @@ A dialog you've changed something in doesn't throw your changes away by accident
 
 Before a site is open, on the start screen, the title bar has only the menus, **New** and **Open**. **File › Close Site** goes back there, the site saved.
 
-A button or menu item you can't use at the moment is greyed out, and most say why: hover over the button, or look under the item in a menu or in the command search. Undo says there's nothing to undo, for example, Paste Style asks you to copy a style first, and the Edit menu's Duplicate, Delete and moves ask you to select an element first. A button in a box you fill in, such as **Save Key**, says what to type first.
+A button or menu item you can't use at the moment is greyed out, and most say why: hover over the button, or look under the item in a menu or in the command search, after a small ⓘ mark. Each says what's stopping it, then what to do: "No style copied: copy one first." under Paste Style, for example, or "Nothing selected: select an element first." under the Edit menu's Duplicate, Delete and moves. Where there's nothing to do, it says why alone: Undo says "Nothing to undo." A button in a box you fill in, such as **Save Key**, says what to type first.
 
 ## Moving the panels
 

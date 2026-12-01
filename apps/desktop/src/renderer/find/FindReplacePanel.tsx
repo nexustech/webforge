@@ -134,7 +134,11 @@ export function FindReplacePanel({
             tooltip={
               total > 0
                 ? undefined
-                : t(state.query === "" ? "findReplace.replaceAll.empty" : "findReplace.status.none")
+                : t(
+                    state.query === ""
+                      ? "findReplace.replaceAll.empty"
+                      : "findReplace.replaceAll.none",
+                  )
             }
             onClick={onReplaceAll}
           >

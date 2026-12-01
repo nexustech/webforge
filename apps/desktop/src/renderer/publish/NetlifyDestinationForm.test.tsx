@@ -111,7 +111,7 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     // With no token, Connect is off and says why to the keyboard too (#1677).
     const connectButton = screen.getByRole("button", { name: "Connect" });
     expect(connectButton.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(connectButton)).toBe("Paste your token first.");
+    expect(describedText(connectButton)).toBe("No token yet: paste yours first.");
     await user.click(connectButton);
     expect(netlify.signInWithToken).not.toHaveBeenCalled();
 

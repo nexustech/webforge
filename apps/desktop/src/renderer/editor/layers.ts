@@ -526,6 +526,24 @@ export function shownLayer(session: LayersSession, id: string): Layer | undefine
 }
 
 /**
+ * Which shared part element `id` is in, where Layers has it and the page doesn't (#1773): the
+ * shared Header or Footer, named, or a blog's design. Undefined for one Layers can't find.
+ */
+function sharedPart(
+  session: LayersSession,
+  id: string,
+): { readonly region: string | undefined } | undefined {
+  const found = target(session, id);
+  if (found === undefined) return undefined;
+  return {
+    region:
+      "region" in found && found.region !== undefined
+        ? t(`canvas.sharedRegion.${found.region}`)
+        : undefined,
+  };
+}
+
+/**
  * Why the canvas can't rename the selection, while it can't (#1677): Edit › Rename… and the element
  * menu's Rename rename a layer of the shown page ({@link shownLayer}). Layers renames an element
  * of the shared Header or Footer, or of a blog's design; one inside a linked copy keeps the shared
@@ -538,7 +556,12 @@ export function renameRefusal(session: LayersSession): string | undefined {
   if (nodeId === null) return undefined;
   if (others.length > 0) return t("canvas.rename.many");
   if (shownLayer(session, nodeId) !== undefined) return undefined;
-  if (layerOf(session, nodeId) !== undefined) return t("canvas.rename.inLayers");
+  const shared = sharedPart(session, nodeId);
+  if (shared !== undefined) {
+    return shared.region === undefined
+      ? t("canvas.rename.inDesign")
+      : t("canvas.rename.inLayers", { region: shared.region });
+  }
   const site = session.history.document.getState();
   const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
   return copyHolding(content, nodeId) === undefined ? undefined : t("canvas.rename.inCopy");
@@ -555,7 +578,12 @@ export function hideRefusal(session: LayersSession, locked: boolean): string | u
   if (nodeId === null) return undefined;
   if (locked) return t("shell.disabled.layoutLocked");
   if (shownLayer(session, nodeId) !== undefined) return undefined;
-  if (layerOf(session, nodeId) !== undefined) return t("canvas.hide.inLayers");
+  const shared = sharedPart(session, nodeId);
+  if (shared !== undefined) {
+    return shared.region === undefined
+      ? t("canvas.hide.inDesign")
+      : t("canvas.hide.inLayers", { region: shared.region });
+  }
   const site = session.history.document.getState();
   const content = site.pages[session.ui.getState().pageId]?.doc.content ?? [];
   return copyHolding(content, nodeId) === undefined ? undefined : t("canvas.hide.inCopy");

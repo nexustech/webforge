@@ -176,7 +176,7 @@ describe("applicationMenu (F-ED-27)", () => {
               id: "edit.pasteStyle",
               label: "Paste Style",
               enabled: false,
-              reason: "Copy a style first.",
+              reason: "No style copied: copy one first.",
             },
           ],
         },
@@ -189,7 +189,7 @@ describe("applicationMenu (F-ED-27)", () => {
     const ofEditor = edit.filter((each) => each.id?.startsWith("edit.") === true);
     expect(ofEditor.map((each) => [each.label, each.enabled, each.sublabel])).toEqual([
       ["Copy Style", true, undefined],
-      ["Paste Style", false, "Copy a style first."],
+      ["Paste Style", false, "No style copied: copy one first."],
     ]);
   });
 

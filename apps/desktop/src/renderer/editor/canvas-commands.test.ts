@@ -165,12 +165,14 @@ describe("registerCanvasCommands", () => {
     const commands = registerCanvasCommands(registry, engine, () => undefined);
     const reason = (id: string) => registry.get(id)?.disabledReason;
 
-    expect(reason("edit.duplicate")).toBe("Select an element first.");
+    expect(reason("edit.duplicate")).toBe("Nothing selected: select an element first.");
     expect(reason("edit.selectNext")).toBeUndefined();
     commands.setHasSelection(true);
     expect(reason("edit.duplicate")).toBeUndefined();
     commands.setLayoutLocked(true);
-    expect(reason("edit.moveUp")).toBe("Switch to Design mode to change the layout.");
+    expect(reason("edit.moveUp")).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
     expect(reason("edit.editText")).toBeUndefined();
     // Several selected: text is off, with no one step that turns it on to name.
     commands.setLayoutLocked(false);
@@ -178,6 +180,6 @@ describe("registerCanvasCommands", () => {
     expect(registry.get("edit.editText")?.enabled).toBe(false);
     expect(reason("edit.editText")).toBeUndefined();
     commands.setHasSelection(false);
-    expect(reason("edit.editText")).toBe("Select an element first.");
+    expect(reason("edit.editText")).toBe("Nothing selected: select an element first.");
   });
 });

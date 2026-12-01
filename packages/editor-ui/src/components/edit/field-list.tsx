@@ -209,9 +209,10 @@ export function FieldList({
                 (field) =>
                   field.disabled !== true && copied.values.get(field.name)?.kind === field.kind,
               );
-        // Why Paste or Reset is off, while it is (#1714): a group whose fields can't change now
-        // (Content mode's locked layout, inside a linked copy) says so, not that nothing fits or
-        // changed.
+        // Why Paste or Reset is off, while it is (#1714): where what would change is a field that's
+        // off by its own `unavailable` (List style with an icon chosen, hover speed with an instant
+        // effect, a badge on a plan that isn't featured), it says some options are off for now,
+        // each saying why under it, not that nothing fits or changed.
         const fitsLocked =
           copied !== null &&
           inGroup.some(

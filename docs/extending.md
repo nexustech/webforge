@@ -313,6 +313,7 @@ A change to what a site file may hold (a new value in a select, a new component,
   - `fakePreloadApi(overrides)`: a `window.webforge` in which every call not overridden is a `vi.fn()`, for `App`'s `api`, `Editor`'s and an area's context;
   - `storyPreloadApi(overrides)` (`testing/story-preload.ts`): the same without Vitest, which Storybook doesn't load: a call not overridden does nothing;
   - `panelStory()` and `dialogStory()`: the story helpers.
+- **Toasts settle on their own** (#1477, #1487): the setup files of `editor-ui` and the app (`vitest.waits.ts`) call `settleToastsAfterEachTest()` from `@webforge/editor-ui/testing`. After a test in which a Toaster drew a toast, it waits out Sonner's removal of a closed one (about 250 ms); after any test that showed one, it dismisses what's left, so a test needs no wait or `toast.dismiss()` of its own. A new project whose tests show toasts calls it in its setup file too. Only tests and setup files may import that entry (`editor-ui-testing-only-in-tests`).
 - **Why there are two places:** packages can't import the app, so only the engine fake is in `@webforge/test-utils`, and the helpers typed by the app are in the app (B6). That's a change from the issue's wording.
 - **Wait for events, not times** ([ADR 0014](adr/0014-time-budgets-under-load.md), #1052). Tests run beside other work, so a clock in a test fails when the machine is busy:
   - **Wait for what you test:** a promise, `vi.waitFor` or `findBy…` on the state you mean, or fake timers. Never sleep a fixed time and hope.
