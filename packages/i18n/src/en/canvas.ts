@@ -276,7 +276,7 @@ export const canvas = {
   "editPanel.classes.none": "No class matches.",
   "editPanel.classes.previewLoading": "Getting its CSS…",
   "editPanel.classes.previewNone": "This class makes no style.",
-  "editPanel.classes.unknown": "No style called {name}. Did you mean {suggestion}?",
+  "editPanel.classes.unknown": "No style called {name}. Check the name: did you mean {suggestion}?",
   "editPanel.classes.unknownNoSuggestion":
     "No style called {name}: it does nothing unless your own code uses it.",
   "editPanel.classes.category.components": "daisyUI components",

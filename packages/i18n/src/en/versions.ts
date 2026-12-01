@@ -6,7 +6,8 @@ export const versions = {
     "Saved copies of your whole site. Save one before a big change, or go back to an earlier one.",
   "versionHistory.save": "Save Version…",
   "versionHistory.loading": "Finding this site's versions…",
-  "versionHistory.loadFailed": "{appName} couldn't list this site's versions.",
+  "versionHistory.loadFailed":
+    "{appName} couldn't list this site's versions. Close Version History, then open it again.",
   "versionHistory.empty":
     "No versions yet. Save one before a big change, and {appName} saves one each day you edit.",
   "versionHistory.space": "Versions use {size}",
@@ -18,7 +19,8 @@ export const versions = {
   "versionHistory.cleaningUp": "Cleaning up the site's file… Changes are saved once it's done.",
   "versionHistory.cleanedUp": "Cleaned up: {size} given back to your disk.",
   "versionHistory.nothingToCleanUp": "Cleaned up: there was nothing more to give back.",
-  "versionHistory.cleanUpFailed": "{appName} couldn't clean up the site's file.",
+  "versionHistory.cleanUpFailed":
+    "{appName} couldn't clean up the site's file. Try again, or free some space on the disk first.",
   "versionHistory.actions": "More for “{name}”",
   "versionHistory.picture": "The site as it was then",
   // What a version Webforge saved is called, by why it was saved.
@@ -40,7 +42,8 @@ export const versions = {
   "versionHistory.saveDialog.name": "Version name",
   "versionHistory.saveDialog.confirm": "Save Version",
   "versionHistory.saved": "Saved version “{name}”.",
-  "versionHistory.saveFailed": "{appName} couldn't save the version.",
+  "versionHistory.saveFailed":
+    "{appName} couldn't save the version. Try again, or free some space on the disk first.",
   "versionHistory.readOnly":
     "This site was made with a newer {appName}, so versions can't be saved in it here.",
   // Restore.
@@ -53,22 +56,22 @@ export const versions = {
   "versionHistory.restoring": "Restoring “{name}”…",
   "versionHistory.restored": "Restored “{name}”. Undo puts the site back as it was.",
   "versionHistory.history.restored": "Restored version “{name}”",
-  "versionHistory.unreadable.gone": "That version is no longer in this site.",
+  "versionHistory.unreadable.gone": "That version is no longer in this site. Choose another one.",
   "versionHistory.unreadable.newer":
-    "That version was saved by a newer {appName}, so this one can't open it.",
-  "versionHistory.unreadable.invalid": "That version can't be read.",
+    "That version was saved by a newer {appName}, so this one can't open it. Update {appName}, then try again.",
+  "versionHistory.unreadable.invalid": "That version can't be read. Choose another one.",
   "versionHistory.restore.notSaved":
-    "{appName} couldn't save a version of the site as it is now, so nothing was restored.",
+    "{appName} couldn't save a version of the site as it is now, so nothing was restored. Free some space on the disk, then try again.",
   // Republish: the site's destinations, to publish the version to one (4.6b).
   "versionHistory.republish": "Republish…",
   // Open as new site.
   "versionHistory.openAsNewSite": "Open as New Site…",
   // Preview: the version's site in the browser, as it was.
   "versionHistory.preview": "Preview",
-  "versionHistory.previewFailed": "{appName} couldn't preview the version.",
+  "versionHistory.previewFailed": "{appName} couldn't preview the version. Try again.",
   "versionHistory.newSiteName": "{site} ({version})",
   "versionHistory.openFailed.gone":
-    "That version is no longer in this site, so it can't be opened.",
+    "That version is no longer in this site, so it can't be opened. Choose another one.",
   // Delete.
   "versionHistory.delete": "Delete…",
   "versionHistory.delete.title": "Delete “{name}”?",
@@ -76,7 +79,7 @@ export const versions = {
     "The version saved on {date} is deleted. This can't be undone; the site itself doesn't change.",
   "versionHistory.delete.confirm": "Delete Version",
   "versionHistory.deleted": "Deleted version “{name}”.",
-  "versionHistory.deleteFailed": "{appName} couldn't delete the version.",
+  "versionHistory.deleteFailed": "{appName} couldn't delete the version. Try again.",
   "versionHistory.cancel": "Cancel",
   // App settings.
   "settings.versions": "Version History",

@@ -105,7 +105,7 @@ describe("StartFailed", () => {
     render(<StartFailed onRetry={onRetry} />);
 
     expect(screen.getByRole("alert").textContent).toContain(
-      "Something went wrong starting Webforge. Your work is saved.",
+      "Something went wrong starting Webforge. Your work is saved. Restart Webforge, and if it happens again, report it from Help › Report a Problem.",
     );
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
 

@@ -136,6 +136,8 @@ export type NetlifyDestinationFormProps = {
   };
   readonly netlify: NetlifyDestinationApi;
   readonly onSave: (saved: NetlifySaved) => void;
+  /** Why the last Save was refused, said by the form's buttons (#1737). */
+  readonly refused?: { readonly message: string } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */
   readonly onBack: () => void;
 };
@@ -151,6 +153,7 @@ export function NetlifyDestinationForm({
   editing,
   netlify,
   onSave,
+  refused,
   onBack,
 }: NetlifyDestinationFormProps) {
   const [account, setAccount] = useState<NetlifyAccount | undefined>(
@@ -273,6 +276,7 @@ export function NetlifyDestinationForm({
         newSite: "",
       }}
       onSave={(saved) => onSave(saved)}
+      refused={refused}
       onBack={onBack}
     />
   );

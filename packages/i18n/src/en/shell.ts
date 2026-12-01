@@ -39,11 +39,13 @@ export const shell = {
   "ui.form.cancel": "Cancel",
   // A form drawn as a step inside another dialog goes back to the step before it (#1456).
   "ui.form.back": "Back",
-  "ui.form.fixErrors": "Some values need fixing before they can be saved.",
+  "ui.form.fixErrors": "Some values can't be saved yet. Fix the ones marked, then save again.",
   // A form's fields most people can leave as they are, folded under a button (#1172).
   "ui.form.moreOptions": "More Options",
   // What a form says is wrong with a value, unless its schema says it its own way (2.21).
-  "form.error.empty": "Fill this in.",
+  "form.error.empty": "Fill in this field.",
+  // The same, naming the field, where the form knows its label (#1737): as it's shown, in quotes.
+  "form.error.emptyNamed": "Fill in “{label}”.",
   "form.error.tooShort": "Use at least {min} characters.",
   "form.error.tooLong": "Use at most {max} characters.",
   "form.error.atLeast": "Use {min} or more.",
@@ -137,7 +139,8 @@ export const shell = {
   "preview.save.pdfFailed":
     "{appName} couldn't make the PDF. Try again, or save the page as an image.",
   "preview.save.notAllowed": "{appName} isn't allowed to save there. Choose another folder.",
-  "preview.save.diskFull": "There isn't enough space on the disk to save the page.",
+  "preview.save.diskFull":
+    "There isn't enough space on the disk to save the page. Free some space, or choose another disk.",
   "preview.save.writeFailed": "{appName} couldn't save the file there. Try another folder.",
   "preview.phone.title": "Preview on Your Phone",
   "preview.phone.description":
@@ -268,13 +271,15 @@ export const shell = {
   "licences.description":
     "{appName} is made with the open-source software below, each used under its own licence. Open one to read its licence.",
   "licences.loading": "Finding the licences…",
-  "licences.failed": "{appName} couldn't read its list of licences.",
+  "licences.failed":
+    "{appName} couldn't read its list of licences. Restart {appName}, then open them again.",
   "licences.search": "Find a package or licence",
   "licences.count": "Showing {shown} of {total}",
   "licences.list": "Open-source software",
   "licences.noText": "This package is under the {licence} licence, but includes no copy of it.",
   "licences.chromium": "Chromium's Licences",
-  "licences.chromiumFailed": "{appName} couldn't open Chromium's licences.",
+  "licences.chromiumFailed":
+    "{appName} couldn't open Chromium's licences. Restart {appName}, then open them again.",
   "licences.close": "Close",
   "command.toggleLeftPanels": "Show or Hide Left Panels",
   "command.toggleRightPanels": "Show or Hide Right Panels",

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
+import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { FormField, FormSpec } from "./form-spec.js";
@@ -110,6 +111,27 @@ describe("a field's problems (2.21)", () => {
       ),
     ).toEqual({ b: { url: "Use a web address" } });
     expect(unplacedIssues([profiles], issues)).toEqual([]);
+  });
+
+  it("of an empty field name it, a list item's too (#1737)", () => {
+    const profiles: FormField = {
+      kind: "list",
+      name: "profiles",
+      label: "Profiles",
+      itemLabel: "Profile",
+      itemFields: [{ kind: "text", name: "url", label: "Address" }],
+    };
+    const empty = t("form.error.empty");
+    expect(
+      issueOf({ kind: "text", name: "host", label: "Host" }, [{ path: ["host"], message: empty }]),
+    ).toBe("Fill in “Host”.");
+    expect(
+      itemIssuesOf(
+        profiles,
+        [{ id: "a", url: "" }],
+        [{ path: ["profiles", 0, "url"], message: empty }],
+      ),
+    ).toEqual({ a: { url: "Fill in “Address”." } });
   });
 
   it("that no field shows are the form's own", () => {
