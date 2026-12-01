@@ -1,6 +1,7 @@
 /**
  * The editor's controls whose edge is under 3:1 against what they sit on (WCAG 1.4.11, #1683),
- * as "what: ratio": every visible text field, select, text area, toggle row and switch in the page.
+ * as "what: ratio": every visible text field, select, text area, toggle row and switch in the page,
+ * and every colour's swatch (`[data-swatch]`, #1786), by its edge or its fill.
  * Run in the page (`page.evaluate(controlEdgeFaults)`), so it's self-contained. Disabled and
  * hidden controls are left out, as 1.4.11 leaves out inactive ones, and so is one showing a
  * problem (its edge is the problem's colour); the browser's own checkboxes, radios and sliders
@@ -90,6 +91,24 @@ export function controlEdgeFaults(): string[] {
     // The switch draws its track inside its 28 px target.
     const track = toggle.querySelector<HTMLElement>("span");
     if (track !== null) check(toggle, track, "switch");
+  }
+  // A colour's swatch (#1786): told from what it sits on by its edge or its fill, either at 3:1, so
+  // a colour close to the list's own (Surface, white on a white list) is still seen. A transparent
+  // edge counts as none, which the checks above skip.
+  for (const swatch of document.querySelectorAll<HTMLElement>("[data-swatch]")) {
+    if (!shown(swatch) || inactive(swatch)) continue;
+    const style = getComputedStyle(swatch);
+    const under = backdrop(swatch);
+    const against = (colour: string) => {
+      const drawn = parse(colour);
+      return drawn === undefined || drawn[3] === 0 ? 1 : ratio(over(drawn, under), under);
+    };
+    const edge = Number.parseFloat(style.borderTopWidth) > 0 ? against(style.borderTopColor) : 1;
+    const best = Math.max(edge, against(style.backgroundColor));
+    if (best < 3) {
+      const name = swatch.closest("[role='radio'], button")?.textContent?.trim() ?? "";
+      faults.push(`swatch "${name}": ${best.toFixed(2)}:1`);
+    }
   }
   return faults;
 }

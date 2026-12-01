@@ -64,11 +64,11 @@ export function SwatchField({ id, labelId, options, value, onChoose, warning }: 
               <span
                 aria-hidden
                 data-swatch
+                // An edge on every swatch, at 3:1 against the list (UI rules §3, #1786): a colour
+                // close to the list's own (Surface on a light list) is still a swatch.
                 className={cn(
-                  "size-4 shrink-0 rounded-full border",
-                  option.colour === undefined
-                    ? "border-control-edge"
-                    : "border-transparent bg-(--swatch)",
+                  "size-4 shrink-0 rounded-full border border-control-edge",
+                  option.colour !== undefined && "bg-(--swatch)",
                 )}
                 style={
                   option.colour === undefined
