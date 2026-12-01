@@ -196,6 +196,7 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-control-edge: var(--control-edge);
+  --color-control-edge-raised: var(--control-edge-raised);
   --color-selected-edge: var(--selected-edge);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);

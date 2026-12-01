@@ -5,7 +5,7 @@ import { SwatchField } from "./swatch-field.js";
 afterEach(cleanup);
 
 describe("SwatchField's swatches (#1786)", () => {
-  it("gives every swatch the control's edge, a colour's as much as one with none", () => {
+  it("gives every swatch the raised control edge, a colour's as much as one with none", () => {
     const { container } = render(
       <SwatchField
         id="colour"
@@ -23,7 +23,7 @@ describe("SwatchField's swatches (#1786)", () => {
     expect(swatches).toHaveLength(3);
     for (const swatch of swatches) {
       // At 3:1 against the list: Surface, white on a white list, is still a swatch.
-      expect(swatch.classList).toContain("border-control-edge");
+      expect(swatch.classList).toContain("border-control-edge-raised");
       expect(swatch.classList).not.toContain("border-transparent");
     }
     // A colour fills its swatch; the one without a colour stays an outline.
