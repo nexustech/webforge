@@ -10,7 +10,8 @@ export const CANVAS_HINT_ATTRIBUTE = "data-wf-hint";
  * moving the page. The hint keeps its slot at the page's own text size, so the site is laid out
  * the same at every zoom, and its text is drawn over that slot at no less than 11 px on screen, on
  * the theme's surface, in its text colour at 75% as before (2.15b). At a low zoom the drawn text
- * is larger than its slot and may cover a little of what is next to it: it takes no clicks.
+ * is larger than its slot and may cover a little of what is next to it: it takes no clicks. It
+ * wraps only past the page's width, so a hint stays on one line in the smallest window at Fit.
  */
 export const CANVAS_HINT_CSS = `
 [${CANVAS_HINT_ATTRIBUTE}] {
@@ -25,7 +26,7 @@ export const CANVAS_HINT_CSS = `
   top: 50%;
   left: 0;
   width: max-content;
-  max-width: 90vw;
+  max-width: 100vw;
   padding: 0 calc(2px / var(--wf-zoom, 1));
   translate: 0 -50%;
   font-size: max(1em, calc(11px / var(--wf-zoom, 1)));

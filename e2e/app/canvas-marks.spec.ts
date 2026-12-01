@@ -72,26 +72,31 @@ async function marks(section: Locator): Promise<Marks> {
     let drawnHint: Marks["hint"];
     if (hint !== null) {
       // The hint's text is drawn by its ::after, which has no box of its own to read: measured as
-      // a copy of it, at its size, from the slot it is drawn over.
+      // a copy of it, at its size and wrapping as it does, from the slot it is drawn over.
       const drawn = view.getComputedStyle(hint, "::after");
       const probe = document.createElement("span");
       probe.textContent = hint.dataset["wfHint"] ?? "";
-      probe.style.font = drawn.font;
-      probe.style.whiteSpace = "nowrap";
-      probe.style.position = "absolute";
+      Object.assign(probe.style, {
+        position: "absolute",
+        font: drawn.font,
+        lineHeight: drawn.lineHeight,
+        width: "max-content",
+        maxWidth: drawn.maxWidth,
+        padding: drawn.padding,
+        whiteSpace: drawn.whiteSpace,
+      });
       document.body.append(probe);
-      const textWidth = probe.getBoundingClientRect().width;
+      const size = probe.getBoundingClientRect();
       probe.remove();
       const slot = onPage(hint.getBoundingClientRect());
-      const lineHeight = px(drawn.lineHeight);
       const middle = (slot.top + slot.bottom) / 2;
       drawnHint = {
         size: px(drawn.fontSize),
         box: {
           left: slot.left,
-          right: slot.left + textWidth + px(drawn.paddingLeft) + px(drawn.paddingRight),
-          top: middle - lineHeight / 2,
-          bottom: middle + lineHeight / 2,
+          right: slot.left + size.width,
+          top: middle - size.height / 2,
+          bottom: middle + size.height / 2,
         },
       };
     }
