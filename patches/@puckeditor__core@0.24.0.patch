@@ -64,7 +64,7 @@ index 104bfbbf3c454dec0a87dda064930fbc9f99114b..f38221850ff53af38bd81a9f9a8b0fff
        onChange(debouncedState.html, {
          field: __spreadProps(__spreadValues({}, ui.field), {
 diff --git a/dist/chunk-DQXMVPVM.mjs b/dist/chunk-DQXMVPVM.mjs
-index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..be1c8ac50e0367f5bc790e7695999712c4f82c94 100644
+index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..00765ecf412380cb8a7e955a7fc6d3b4ef0c8e26 100644
 --- a/dist/chunk-DQXMVPVM.mjs
 +++ b/dist/chunk-DQXMVPVM.mjs
 @@ -1,3 +1,4 @@
@@ -286,7 +286,7 @@ index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..be1c8ac50e0367f5bc790e7695999712
    };
    return storeData;
  };
-@@ -13753,10 +13799,18 @@ var Canvas = () => {
+@@ -13753,10 +13799,19 @@ var Canvas = () => {
    }, [viewports.current.width, viewports]);
    useEffect30(() => {
      if (!frameRef.current) return;
@@ -304,12 +304,13 @@ index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..be1c8ac50e0367f5bc790e7695999712
 +      const size = box ? `${box.offsetWidth}x${box.offsetHeight}` : null;
 +      if (size === frameSize || isResizingRef.current) return;
 +      frameSize = size;
-+      resetAutoZoom();
++      // Webforge: a zoom the person chose stays through a resize; Fit fits again (#1817).
++      resetAutoZoom({ webforgeKeepChosen: true });
      });
      resizeObserver.observe(frameRef.current);
      return () => {
 diff --git a/dist/chunk-FWBFOZBF.mjs b/dist/chunk-FWBFOZBF.mjs
-index 75c893e048443afa33a53143ab8eadfaa82df20d..273d1969390eaa29a22e089d30200cee8cc93344 100644
+index 75c893e048443afa33a53143ab8eadfaa82df20d..284a462e60fa75bc349718a5ab2157a9c8e71bcd 100644
 --- a/dist/chunk-FWBFOZBF.mjs
 +++ b/dist/chunk-FWBFOZBF.mjs
 @@ -1105,7 +1105,8 @@ var createPermissionsSlice = (set, get) => {
@@ -332,3 +333,26 @@ index 75c893e048443afa33a53143ab8eadfaa82df20d..273d1969390eaa29a22e089d30200cee
          appStore.setState((s) => ({
            fields: __spreadProps(__spreadValues({}, s.fields), { fields: defaultFields, id: nodeId })
          }));
+@@ -1696,9 +1698,19 @@ var useResetAutoZoom = (frameRef) => {
+     const { viewports } = state.ui;
+     const newViewports = (options == null ? void 0 : options.viewports) || viewports;
+     if (frameRef.current) {
+-      setZoomConfig(
+-        getZoomConfig(newViewports == null ? void 0 : newViewports.current, frameRef.current, zoomConfig.zoom)
+-      );
++      const next = getZoomConfig(newViewports == null ? void 0 : newViewports.current, frameRef.current, zoomConfig.zoom);
++      // Webforge: a zoom the person chose stays as the canvas changes size; only Fit follows it.
++      // Fit's own zoom and the page's height at the chosen zoom are found again (#1817).
++      if ((options == null ? void 0 : options.webforgeKeepChosen) && zoomConfig.webforgeChosen === true) {
++        const viewportHeight = newViewports == null ? void 0 : newViewports.current.height;
++        const frameHeight = getBox(frameRef.current).contentBox.height;
++        setZoomConfig(__spreadProps(__spreadValues({}, zoomConfig), {
++          autoZoom: next.autoZoom,
++          rootHeight: viewportHeight === "auto" ? frameHeight / zoomConfig.zoom : viewportHeight
++        }));
++        return;
++      }
++      setZoomConfig(next);
+     }
+   };
+   return resetAutoZoom;

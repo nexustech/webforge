@@ -183,6 +183,11 @@ export type ZoomConfig = {
   readonly zoom: number;
   readonly autoZoom: number;
   readonly rootHeight: number;
+  /**
+   * Whether `zoom` is one the person chose, not Fit: our patch keeps it as the canvas changes size,
+   * and fits only a zoom without it (#1817). Puck's own refits, as for a device view, drop it.
+   */
+  readonly webforgeChosen?: boolean;
 };
 
 /**

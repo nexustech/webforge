@@ -134,8 +134,15 @@ export function createCanvasView(
       if (access === undefined) return;
       const config = access.getZoomConfig();
       const next = zoom === "fit" ? config.autoZoom : zoom;
-      if (Number.isFinite(next) && next > 0 && next !== config.zoom) {
-        access.setZoomConfig({ ...config, zoom: next });
+      // Marked when chosen, so a resize keeps it (#1817): a chosen zoom equal to Fit's is still
+      // the person's.
+      const chosen = zoom !== "fit";
+      if (
+        Number.isFinite(next) &&
+        next > 0 &&
+        (next !== config.zoom || chosen !== (config.webforgeChosen === true))
+      ) {
+        access.setZoomConfig({ ...config, zoom: next, webforgeChosen: chosen });
       }
     },
     // At the next frame: Puck sets a new zoom and the height that goes with it in two renders,
