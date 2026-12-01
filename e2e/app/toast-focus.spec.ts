@@ -3,6 +3,7 @@ import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webfor
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { clickSettled } from "./settled.js";
+import { tabUntil } from "./tab-until.js";
 
 // A notice's Undo with a modal dialog open (#1528): the dialog's focus trap lets the focus into the
 // notices (the focus scope's patch), Alt+T or Tab reaches Undo, Enter undoes, Escape there is the
@@ -24,17 +25,20 @@ test.afterEach(async () => {
 const canvas = () => page.frameLocator(".editor__canvas iframe");
 const studio = () => page.getByRole("dialog", { name: "Theme Studio" });
 
-/** Whether the focus is on `target`, in the page. */
-const focused = (target: Locator) =>
-  target.evaluate((element) => element === document.activeElement);
+/** Where the focus must never be with a dialog open: on the page behind it, in words. */
+const behindTheDialog = () =>
+  page.evaluate(() => {
+    const focused = document.activeElement;
+    const placed =
+      focused?.closest('[role="dialog"]') !== null ||
+      focused?.closest("[data-sonner-toaster]") !== null;
+    return placed ? null : `on ${focused?.tagName.toLowerCase()} behind the dialog`;
+  });
 
-/** Presses Tab until `target` has the focus, at most `tries` times: false if it never does. */
-async function tabTo(target: Locator, tries = 6): Promise<boolean> {
-  for (let tab = 0; tab < tries; tab++) {
-    if (await focused(target)) return true;
-    await page.keyboard.press("Tab");
-  }
-  return focused(target);
+/** Alt+T, then Tab until the notice's `undo` has the focus, never behind the dialog. */
+async function reachUndo(undo: Locator): Promise<void> {
+  await page.keyboard.press("Alt+T");
+  await tabUntil(page, undo, { never: behindTheDialog, max: 6 });
 }
 
 test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there keeps Theme Studio open", async () => {
@@ -64,13 +68,20 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   await expect(undo).toBeVisible();
 
   // Sonner's Alt+T takes the focus to the notices, past the dialog's trap.
-  await page.keyboard.press("Alt+T");
-  expect(await tabTo(undo), "Tab reaches the notice's Undo").toBe(true);
+  // With the dialog open, a notice shown takes the pointer, and one Sonner hides past the stack
+  // (data-visible="false") doesn't, so a click above the stack never lands on a hidden Undo.
+  const pointer = () => notice.evaluate((toast) => getComputedStyle(toast).pointerEvents);
+  expect(await pointer()).toBe("auto");
+  await notice.evaluate((toast) => toast.setAttribute("data-visible", "false"));
+  expect(await pointer()).toBe("none");
+  await notice.evaluate((toast) => toast.setAttribute("data-visible", "true"));
 
-  // Escape there is the notice's: Theme Studio stays.
+  await reachUndo(undo);
+
+  // Escape there is the notice's: Theme Studio stays, and the focus with the notice.
   await page.keyboard.press("Escape");
   await expect(studio()).toBeVisible();
-  expect(await tabTo(undo), "the focus is still in the notices").toBe(true);
+  await expect(undo).toBeFocused();
 
   await page.keyboard.press("Enter");
   await expect(features).not.toHaveClass(/bg-secondary!/);
@@ -101,24 +112,11 @@ test("reaches a delete's Undo from Settings, opened while its notice shows, and 
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
 
-  await page.keyboard.press("Alt+T");
-  expect(await tabTo(undo), "Tab reaches the notice's Undo").toBe(true);
+  await reachUndo(undo);
   // Tab past the notice goes back into Settings, never onto the page behind it.
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document.activeElement?.closest('[role="dialog"]') !== null ||
-          document.activeElement?.closest("[data-sonner-toaster]") !== null,
-      ),
-    )
-    .toBe(true);
+  await tabUntil(page, settings, { never: behindTheDialog, max: 6 });
 
-  await page.keyboard.press("Alt+T");
-  expect(await tabTo(undo), "Alt+T reaches it again").toBe(true);
+  await reachUndo(undo);
   await page.keyboard.press("Enter");
   await expect(canvas().locator("h1")).toHaveCount(1);
   // Settings is as it was: open, with the focus back in it.

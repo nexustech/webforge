@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from "./alert-dialog.js";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.js";
@@ -98,6 +98,29 @@ describe("A notice's Undo with a modal dialog open (#1528)", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it("gives the focus back to the dialog when the notice holding it goes while another stays", async () => {
+    const { colour, undo } = await openWithNotice();
+    let second: string | number = "";
+    act(() => {
+      second = toast("Deleted Heading", {
+        duration: Number.POSITIVE_INFINITY,
+        action: { label: "Undo", onClick: () => undefined },
+      });
+    });
+    await screen.findByText("Deleted Heading");
+    act(() => undo.focus());
+    // The first notice goes (its step undone some other way), the second stays.
+    act(() => {
+      toast.dismiss(
+        toast.getToasts().find((each) => "title" in each && each.title === "Changed Brand")?.id,
+      );
+    });
+    await waitFor(() => expect(screen.queryByText("Changed Brand")).toBeNull());
+    expect(screen.getByText("Deleted Heading")).toBeTruthy();
+    // Not on <body> behind the dialog, where the next Escape would close it.
+    await waitFor(() => expect(document.activeElement).toBe(colour));
+    act(() => toast.dismiss(second));
+  });
   it("knows the toasts from the rest of the page", async () => {
     const { undo, colour } = await openWithNotice();
     expect(inToasts(undo)).toBe(true);

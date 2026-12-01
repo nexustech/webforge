@@ -336,6 +336,7 @@ export const shell = {
   // A note after a colon stays in sentence case.
   "shortcuts.saveNow": "Save Now",
   "shortcuts.cancelDrag": "Cancel a Drag",
+  "shortcuts.notices": "Go to Notices: then Tab to their buttons",
   "shortcuts.bold": "Bold",
   "shortcuts.italic": "Italic",
   "shortcuts.underline": "Underline",

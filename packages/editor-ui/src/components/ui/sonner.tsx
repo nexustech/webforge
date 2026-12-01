@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import type { ComponentProps } from "react";
+import { type ComponentProps, type RefObject, useEffect, useRef } from "react";
 import { Toaster as Sonner } from "sonner";
 import { LoadingSpinner } from "./loading.js";
 
@@ -22,31 +22,69 @@ export function inToasts(target: EventTarget | null): boolean {
  * toasts from the theme tokens. Show a toast with `toast()` from this package.
  */
 export function Toaster({ theme = "dark", ...props }: ComponentProps<typeof Sonner>) {
+  const host = useRef<HTMLDivElement>(null);
+  useFocusBackFromNotices(host);
   return (
-    <Sonner
-      theme={theme}
-      position="bottom-center"
-      className="toaster group"
-      // Every progress notice draws the editor's one spinner (#1745), not Sonner's own.
-      icons={{ loading: <LoadingSpinner /> }}
-      toastOptions={{
-        // A toast that waits to be closed has a close button (#1512): named in the app's words.
-        closeButtonAriaLabel: t("ui.close"),
-        classNames: {
-          // Clickable with a modal dialog open too, which turns the page's pointer events off (#1528).
-          toast:
-            "pointer-events-auto! rounded-md! border-border-strong! bg-popover! text-popover-foreground! text-sm!",
-          description: "text-muted-foreground!",
-          // In a toast marked QUIET_ACTION_TOAST, the secondary colours: by a more specific rule,
-          // not by which comes later in the stylesheet.
-          actionButton:
-            "bg-primary! text-primary-foreground! [.toast-quiet-action_&]:bg-secondary! [.toast-quiet-action_&]:text-secondary-foreground!",
-          cancelButton: "bg-secondary! text-secondary-foreground!",
-        },
-      }}
-      {...props}
-    />
+    <div ref={host} className="contents">
+      <Sonner
+        theme={theme}
+        position="bottom-center"
+        className="toaster group"
+        // Every progress notice draws the editor's one spinner (#1745), not Sonner's own.
+        icons={{ loading: <LoadingSpinner /> }}
+        toastOptions={{
+          // A toast that waits to be closed has a close button (#1512): named in the app's words.
+          closeButtonAriaLabel: t("ui.close"),
+          classNames: {
+            // Clickable with a modal dialog open too, which turns the page's pointer events off (#1528):
+            // the ones shown only, as Sonner keeps those past the stack hidden and unclickable.
+            toast:
+              "data-[visible=true]:pointer-events-auto! rounded-md! border-border-strong! bg-popover! text-popover-foreground! text-sm!",
+            description: "text-muted-foreground!",
+            // In a toast marked QUIET_ACTION_TOAST, the secondary colours: by a more specific rule,
+            // not by which comes later in the stylesheet.
+            actionButton:
+              "bg-primary! text-primary-foreground! [.toast-quiet-action_&]:bg-secondary! [.toast-quiet-action_&]:text-secondary-foreground!",
+            cancelButton: "bg-secondary! text-secondary-foreground!",
+          },
+        }}
+        {...props}
+      />
+    </div>
   );
+}
+
+/**
+ * Gives the focus back to what had it before it came into the notices (#1528), when the notice
+ * holding it goes while others stay: Chromium fires no focusout for a removed element, so the focus
+ * falls to <body>, behind a dialog if one is open, where the next Escape would close it. Sonner
+ * gives it back itself only when the last notice goes. Watches the notices in `host` alone.
+ */
+function useFocusBackFromNotices(host: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const element = host.current;
+    if (element === null) return;
+    let returnTo: HTMLElement | null = null;
+    let inside = false;
+    const onFocusIn = (event: FocusEvent) => {
+      const now = inToasts(event.target);
+      const from = event.relatedTarget;
+      if (now && !inside && from instanceof HTMLElement && !inToasts(from)) returnTo = from;
+      inside = now;
+    };
+    const observer = new MutationObserver(() => {
+      if (!inside || document.activeElement !== document.body) return;
+      inside = false;
+      if (returnTo?.isConnected === true) returnTo.focus();
+      returnTo = null;
+    });
+    document.addEventListener("focusin", onFocusIn);
+    observer.observe(element, { childList: true, subtree: true });
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      observer.disconnect();
+    };
+  }, [host]);
 }
 
 export { toast } from "sonner";

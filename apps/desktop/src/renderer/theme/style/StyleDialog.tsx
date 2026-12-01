@@ -6,7 +6,6 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  toast,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
@@ -18,6 +17,7 @@ import { lookChangeIn } from "../../clipboard/index.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { ItemCss } from "../../editor/ItemCss.js";
 import type { ItemCssServices } from "../../editor/ItemCssView.js";
+import { isApplied } from "../../editor/undo-entry.js";
 import { useDocument, useUi } from "../../editor/use-document.js";
 import { type PreferencesStore, usePreferences } from "../../shell/preferences-store.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
@@ -77,12 +77,16 @@ function OpenStyleDialog({
     (prefs) => prefs.preferences.editorLevel === "advanced",
   );
   const [busy, setBusy] = useState(false);
-  // The notices showing as it opens go (#1528): their Undo, which the keyboard reaches in a dialog,
-  // would take back their step and every step after it, this dialog's changes among them, leaving
-  // its Cancel pointing past them. Their steps stay in Undo History and on Ctrl/Cmd+Z.
+  // Closed once the step it opened on is undone (#1528): a notice's Undo for an earlier step, which
+  // the keyboard reaches in a dialog, takes back every step after it, this dialog's changes among
+  // them, and its Cancel would then point past them. Nothing of it is left to apply or cancel.
+  const openedOnUndone = useStore(
+    session.history.state,
+    () => since !== null && !isApplied(session.history, since),
+  );
   useEffect(() => {
-    toast.dismiss();
-  }, []);
+    if (openedOnUndone) state.setState({ open: false, since: null, scope: "this" });
+  }, [openedOnUndone, state]);
   // The item as the dialog changes it: the preview and the counts follow the site and selection.
   const site = useDocument(session, (doc) => doc);
   const selection = useUi(session, (ui) => ui);
