@@ -558,6 +558,15 @@ describe("registerLookCommands (2.27)", () => {
         children.filter((type) => !reached(type)),
         rule,
       ).toEqual([]);
+      // Every section and element has one of its own: the reasons name a holder for a child only.
+      expect(
+        Object.keys(siteLibrary.components).filter(
+          (type) =>
+            !styled(type) &&
+            !["child", "layout"].includes(siteLibrary.components[type]?.place ?? ""),
+        ),
+        rule,
+      ).toEqual([]);
       // Every child kind has a holder: one with none would never get a reason.
       expect(
         children.filter((type) => (holders.get(type) ?? []).length === 0),

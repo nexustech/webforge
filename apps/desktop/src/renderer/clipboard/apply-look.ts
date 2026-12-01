@@ -65,14 +65,13 @@ export function ownLookRefusal(
   if (target === undefined || lookFieldsOf(target.component).length > 0) return undefined;
   if (target.region !== undefined) {
     const region = t(`canvas.sharedRegion.${target.region}`);
-    return t(
-      target.parent === undefined ? "style.command.inShared" : "style.command.inSharedPart",
-      {
-        region,
-      },
-    );
+    const key =
+      target.parent === undefined ? "style.command.inShared" : "style.command.inSharedPart";
+    return t(key, { region });
   }
-  // A child item (a List item, an FAQ's Question) is styled through what holds it.
+  // A child item (a List item, an FAQ's Question) is styled through what holds it. Only a child:
+  // an element without a look would be styled nowhere, and its holder's style isn't its own.
+  if (target.component.place !== "child") return undefined;
   const holder = nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0);
   return holder === undefined ? undefined : t("style.command.inParent", { parent: holder.label });
 }

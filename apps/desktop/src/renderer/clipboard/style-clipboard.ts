@@ -114,7 +114,9 @@ function copyStyleRefusal(
 ): string | undefined {
   if (session.ui.getState().nodeId === null) return undefined;
   if (locked) return t("shell.disabled.layoutLocked");
-  if (target === undefined || styleFieldsOf(target.component).length > 0) return undefined;
+  // Only a child item: an element without a style would have nothing to copy anywhere.
+  if (target === undefined || target.component.place !== "child") return undefined;
+  if (styleFieldsOf(target.component).length > 0) return undefined;
   const holder = nearestHolder(
     session.library,
     target,
