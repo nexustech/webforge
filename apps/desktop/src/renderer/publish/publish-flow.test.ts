@@ -337,11 +337,11 @@ describe("republishTo (4.6b, F-PB-3)", () => {
   it.each([
     [
       { status: "not-found" },
-      "That version is no longer in this site, so it can't be republished.",
+      "That version is no longer in this site, so it can't be republished. Choose another version.",
     ],
     [
       { status: "unreadable", reason: "newer-format" },
-      "Webforge can't read that version, so it can't be republished.",
+      "Webforge can't read that version, so it can't be republished. Choose another version.",
     ],
     [{ status: "failed", reason: "stale-session" }, "Publishing didn't work. Publish again."],
   ] as const)("publishes nothing when the version can't be read (%o)", async (version, said) => {
@@ -362,7 +362,7 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     const { flow } = flowOf({ results: [{ status: "failed", reason: "no-version" }] });
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
-      "That version is no longer in this site, so it can't be republished.",
+      "That version is no longer in this site, so it can't be republished. Choose another version.",
       expect.objectContaining({ id: "progress" }),
     );
   });

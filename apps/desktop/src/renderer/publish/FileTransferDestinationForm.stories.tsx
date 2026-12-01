@@ -42,9 +42,44 @@ export const New: Story = {};
  */
 export const ShortWindow: Story = { tags: ["short-window"] };
 
+/**
+ * A Save the app refused, in the app's smallest window (#1737): why, and what to do, beside Back
+ * and Save, where the person is looking, until a value changes.
+ */
+export const SaveRefused: Story = {
+  tags: ["short-window"],
+  args: {
+    refused: {
+      message:
+        "This computer can't keep passwords safely, so Webforge can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
+    },
+  },
+};
+
 /** More Options open in that window: the fields scroll, and Back and Save stay in view. */
 export const ShortWindowMoreOptions: Story = {
   tags: ["short-window"],
+  play: ({ canvasElement }) => {
+    const more = [...canvasElement.ownerDocument.querySelectorAll("button")].find(
+      (button) => button.textContent === "More Options",
+    );
+    more?.click();
+  },
+};
+
+/**
+ * A refused Save with More Options open, the dialog at its height limit in the smallest window
+ * (#1737, #1441): the message runs to more lines, growing the footer upward, and Back and Save stay
+ * on its bottom line, where the click was.
+ */
+export const SaveRefusedMoreOptions: Story = {
+  tags: ["short-window"],
+  args: {
+    refused: {
+      message:
+        "This computer can't keep passwords safely, so Webforge can't save one. Unlock your system's keyring (on Linux, GNOME Keyring or KWallet), then try again.",
+    },
+  },
   play: ({ canvasElement }) => {
     const more = [...canvasElement.ownerDocument.querySelectorAll("button")].find(
       (button) => button.textContent === "More Options",

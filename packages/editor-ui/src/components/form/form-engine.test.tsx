@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -508,6 +510,40 @@ describe("Form (2.21)", () => {
     await user.click(screen.getByRole("button", { name: "Show password" }));
     await user.click(screen.getByRole("button", { name: "Show token" }));
     expect([password.type, token.type]).toEqual(["text", "text"]);
+  });
+});
+
+describe("an empty field's message (#1737)", () => {
+  it("names the field, as it's shown, in quotes", async () => {
+    function Host() {
+      const state = useForm(
+        {
+          fields: [
+            { kind: "text", name: "host", label: "Host" },
+            { kind: "text", name: "user", label: "User name" },
+          ],
+          schema: z.object({
+            host: z.string().min(1, t("form.error.empty")),
+            user: z.string().min(1, t("form.error.empty")),
+          }),
+          toModel: (values) => values,
+        },
+        { host: "", user: "" },
+      );
+      return (
+        <>
+          <Form form={state} />
+          <button type="button" onClick={() => state.submit()}>
+            Save
+          </button>
+        </>
+      );
+    }
+    render(<Host />);
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByText("Fill in “Host”.")).toBeTruthy();
+    expect(screen.getByText("Fill in “User name”.")).toBeTruthy();
   });
 });
 

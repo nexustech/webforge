@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
-import { clickOnCanvas } from "./canvas-click.js";
+import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -148,6 +148,9 @@ test("switches device views and zooms the canvas from the keyboard, not the wind
   await page.keyboard.press("ControlOrMeta+1");
   await expect(device("Desktop")).toHaveAttribute("aria-checked", "true");
 
+  // Once Desktop is drawn at Fit: a zoom chosen while the view still changes goes back to Fit
+  // (#1806).
+  await settledFit(page);
   await page.keyboard.press("ControlOrMeta+0");
   await expect(zoom).toHaveValue("1");
   await page.keyboard.press("ControlOrMeta+Minus");

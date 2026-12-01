@@ -363,7 +363,7 @@ describe("copy and paste (1.25)", () => {
       "There's nothing to paste. Copy a section or element first.",
       "This site is read-only, so nothing can be pasted into it.",
       "That was copied in a newer version of Webforge. Update Webforge to paste it here.",
-      "Webforge couldn't paste that.",
+      "Webforge couldn't paste that. Copy it again, then paste.",
     ]);
   });
 
@@ -390,7 +390,7 @@ describe("copy and paste (1.25)", () => {
 
     select(session, "heading-1");
     expect(await copySelected(session, clipboard, notify, true)).toBe(false);
-    expect(notify).toHaveBeenCalledWith("Webforge couldn't copy that.");
+    expect(notify).toHaveBeenCalledWith("Webforge couldn't copy that. Try again.");
     // A cut whose copy failed removes nothing.
     expect(sectionContent(session)).toHaveLength(2);
   });
@@ -591,7 +591,7 @@ describe("copy and paste (1.25)", () => {
       expect(content(session).at(-1)?.props).not.toHaveProperty("image");
       expect(site(session).media[prices.id]).toBeDefined();
       expect(notify.mock.calls.map(([message]) => message)).toEqual([
-        "notes.txt isn't an image or document Media takes, so it wasn't added.",
+        "notes.txt isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
         "Added “prices.pdf” to Media",
       ]);
       // Nothing Media takes: nothing pasted.
