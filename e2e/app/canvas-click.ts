@@ -39,6 +39,19 @@ export async function stillBox(
 }
 
 /**
+ * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
+ * page. It is read from the button's name: in a narrow toolbar the button is an icon (#1008).
+ */
+export async function sizeReadout(page: Page): Promise<string> {
+  const label = await page
+    .getByRole("toolbar", { name: "Canvas" })
+    .getByRole("button", { name: /^Page size / })
+    .getAttribute("aria-label", { timeout: 250 })
+    .catch(() => null);
+  return /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "";
+}
+
+/**
  * Waits until the canvas has settled at Fit: its Zoom box says Fit, and the canvas frame's box and
  * the size readout (the size and scale the canvas drew) are the same four times in a row, a quarter
  * of a second apart. A test chooses a zoom only then, after a launch, a window resize or a device
@@ -49,16 +62,12 @@ export async function stillBox(
 export async function settledFit(page: Page): Promise<string> {
   const toolbar = page.getByRole("toolbar", { name: "Canvas" });
   const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
-  // In the button's name, shown or not: in a narrow toolbar the button is an icon (#1008). It
-  // appears once the canvas has measured the page.
-  const readout = toolbar.getByRole("button", { name: /^Page size / });
   const frame = page.locator(".editor__canvas iframe");
   const seen: string[] = [];
   await expect
     .poll(
       async () => {
-        const label = (await readout.count()) === 0 ? "" : await readout.getAttribute("aria-label");
-        const drawn = /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "no readout";
+        const drawn = (await sizeReadout(page)) || "no readout";
         seen.push(
           `${await zoom.inputValue()}, ${drawn}, ${JSON.stringify(await frame.boundingBox())}`,
         );

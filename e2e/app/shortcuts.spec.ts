@@ -148,7 +148,8 @@ test("switches device views and zooms the canvas from the keyboard, not the wind
   await page.keyboard.press("ControlOrMeta+1");
   await expect(device("Desktop")).toHaveAttribute("aria-checked", "true");
 
-  // Once Desktop is drawn at Fit: a zoom chosen while the view still changes goes back to Fit (#1806).
+  // Once Desktop is drawn at Fit: a zoom chosen while the view still changes goes back to Fit
+  // (#1806).
   await settledFit(page);
   await page.keyboard.press("ControlOrMeta+0");
   await expect(zoom).toHaveValue("1");

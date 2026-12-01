@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { CANVAS_INNER } from "@webforge/engine/puck-dom";
-import { settledFit } from "./canvas-click.js";
+import { settledFit, sizeReadout } from "./canvas-click.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
 // The canvas toolbar (1.15, F-ED-8): device views, a custom width and the page shown, none of
@@ -38,14 +38,8 @@ const steps = () => page.locator(".undo-history__step");
 
 /** The size readout, a button that lists the devices. */
 const readout = () => toolbar().getByRole("button", { name: /^Page size/ });
-/**
- * The size readout's text, "1600 × 640 @ 100%", from the button's name: in a narrow toolbar the
- * button is an icon, its name still the size (#1008).
- */
-const size = async () =>
-  /^Page size (.*): choose a device$/.exec(
-    (await readout().getAttribute("aria-label")) ?? "",
-  )?.[1] ?? "";
+/** The size readout's text, "1600 × 640 @ 100%". */
+const size = () => sizeReadout(page);
 
 /**
  * Sets the window's content to `width` × 900 and waits until the editor's page has that size. The
