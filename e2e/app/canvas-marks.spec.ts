@@ -25,6 +25,7 @@ test.afterEach(async () => {
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");
 const left = () => page.getByRole("region", { name: "Left panels" });
+const panel = () => page.getByRole("region", { name: "Right panels" });
 
 /** A box in the canvas page's own pixels, from the top of the page. */
 type Box = {
@@ -42,7 +43,10 @@ type Marks = {
   readonly hint?: { readonly size: number; readonly box: Box };
   /** The boxes of the section's text, line by line (its hint's slot among them). */
   readonly text: readonly Box[];
+  /** The grips' targets (#1821). */
   readonly grips: readonly { readonly name: string; readonly box: Box }[];
+  /** The floating + on the section's bottom edge, where shown. */
+  readonly add?: Box;
   /** The page's width. */
   readonly width: number;
   /** The section's height: it grows if its hint lays the page out at its drawn size. */
@@ -121,11 +125,18 @@ async function marks(section: Locator): Promise<Marks> {
         name: `${grip.dataset["property"]} ${grip.dataset["side"]}`,
         box: onPage(grip.getBoundingClientRect()),
       })),
+      ...[...document.querySelectorAll<HTMLElement>(".wf-add")]
+        .filter((add) => add.checkVisibility())
+        .slice(0, 1)
+        .map((add) => ({ add: onPage(add.getBoundingClientRect()) }))[0],
       width: document.documentElement.scrollWidth,
       height: outer.bottom - outer.top,
     };
   }, zoom);
 }
+
+const meets = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /** How far, on screen, `grip` reaches into `box` across the edge it is on; 0 when they don't meet. */
 function reach(name: string, grip: Box, box: Box, zoom: number): number {
@@ -141,8 +152,9 @@ function reach(name: string, grip: Box, box: Box, zoom: number): number {
 }
 
 /**
- * What's wrong with `seen`, as "what: why", so a failure names every fault at once. A grip may
- * reach `allowance` px on screen into the section's text or its hint, and no more.
+ * What's wrong with `seen`, as "what: why", so a failure names every fault at once. A grip's
+ * target may reach `allowance` px on screen into the section's text or its hint, and no more; it
+ * meets no other grip's target, nor the floating + (#1821).
  */
 function faults(seen: Marks, allowance: number): string[] {
   const found: string[] = [];
@@ -159,7 +171,13 @@ function faults(seen: Marks, allowance: number): string[] {
     if (box.left < 0 || box.right > seen.width || box.top < 0) {
       found.push(`${name} grip: outside the page`);
     }
+    if (seen.add !== undefined && meets(box, seen.add)) found.push(`${name} grip: over the +`);
   }
+  seen.grips.forEach(({ name, box }, at) => {
+    for (const other of seen.grips.slice(at + 1)) {
+      if (meets(box, other.box)) found.push(`${name} grip: over the ${other.name} grip`);
+    }
+  });
   return found;
 }
 
@@ -337,3 +355,91 @@ test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 60
     await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
+
+// At Fit for now: above Fit in this window, the page's left side is out of reach until #1829's fix
+// (PR 1833) lands; then 100% joins.
+for (const scale of ["fit"] as const) {
+  test(`a press on a section's text beside a grip reaches the text, at ${scale}, 960 × 600 (#1821)`, async () => {
+    app = await launchDesktopApp();
+    page = await app.firstWindow();
+    await waitForCanvas(page);
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    const zoom = page
+      .getByRole("toolbar", { name: "Canvas" })
+      .getByRole("combobox", { name: "Zoom" });
+    if (scale === "fit") await settledFit(page);
+    else {
+      await settledFit(page);
+      await zoom.selectOption(scale);
+      await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
+    }
+    await selectLayer(/^Section/);
+    await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+    const section = canvas().locator("section").first();
+    await expect
+      .poll(async () => faults(await marks(section), scale === "fit" ? 1 : 0))
+      .toEqual([]);
+
+    const seen = await marks(section);
+    // The point of the section's text nearest any grip's target, outside every target by 1 px on
+    // screen: at Fit a grip on the page's edge may reach the text's first pixel (UR-12).
+    const step = 1 / seen.zoom;
+    const inAny = (x: number, y: number) =>
+      seen.grips.some(
+        ({ box }) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+      );
+    let nearest: { x: number; y: number; gap: number } | undefined;
+    for (const text of seen.text) {
+      for (const { box } of seen.grips) {
+        let x = Math.min(Math.max((box.left + box.right) / 2, text.left + step), text.right - step);
+        const y = Math.min(
+          Math.max((box.top + box.bottom) / 2, text.top + step),
+          text.bottom - step,
+        );
+        // Past the target, along the line, while still on the text.
+        if (inAny(x, y)) x = box.right + step;
+        if (x > text.right - step || inAny(x, y)) continue;
+        const gap = Math.hypot(
+          Math.max(box.left - x, 0, x - box.right),
+          Math.max(box.top - y, 0, y - box.bottom),
+        );
+        if (nearest === undefined || gap < nearest.gap) nearest = { x, y, gap };
+      }
+    }
+    if (nearest === undefined) throw new Error("No text beside a grip in the section");
+    // From the page's own pixels to the window's: the frame's place and the zoom.
+    const frame = await page.locator(".editor__canvas iframe").boundingBox();
+    const scroll = await canvas()
+      .locator("html")
+      .evaluate((root) => ({ x: root.scrollLeft, y: root.scrollTop }));
+    if (frame === null) throw new Error("No canvas");
+    // What the press lands on, named in a failure.
+    const point = { x: nearest.x - scroll.x, y: nearest.y - scroll.y };
+    const under = await canvas()
+      .locator("body")
+      .evaluate((body, at) => {
+        const hit = body.ownerDocument.elementFromPoint(at.x, at.y);
+        return hit === null ? "nothing" : `${hit.tagName.toLowerCase()}.${hit.className}`;
+      }, point);
+    await page.mouse.click(frame.x + point.x * seen.zoom, frame.y + point.y * seen.zoom);
+    // The text takes the press: it is ready to type in (a click on text edits it in place), or its
+    // element is selected; no grip took it.
+    await expect
+      .poll(
+        async () =>
+          (await canvas()
+            .locator("body")
+            .evaluate(
+              (body) =>
+                body.ownerDocument.activeElement?.closest(".site-section [contenteditable]") !==
+                null,
+            )) ||
+          (await panel()
+            .getByRole("heading", { name: /^(Heading|Text)$/ })
+            .isVisible()),
+        { message: `pressed at ${JSON.stringify(point)} on ${under}` },
+      )
+      .toBe(true);
+    await expect(canvas().locator(".wf-grip-readout")).toHaveCount(0);
+  });
+}

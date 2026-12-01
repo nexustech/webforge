@@ -284,43 +284,91 @@ describe("spacing handles (1.32)", () => {
     ]);
   });
 
-  it("marks the sides too thin to hold their padding grip inside, and where it goes (#1789)", () => {
+  /** Lays the section out 100 px in from each side of a 1000 × 1000 page, as happy-dom doesn't. */
+  function inMiddleOfPage(): () => void {
+    const rects = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(
+        () =>
+          ({ left: 100, top: 100, right: 900, bottom: 900, width: 800, height: 800 }) as DOMRect,
+      );
+    const width = vi.spyOn(document.documentElement, "scrollWidth", "get").mockReturnValue(1000);
+    const height = vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(1000);
+    return () => {
+      rects.mockRestore();
+      width.mockRestore();
+      height.mockRestore();
+    };
+  }
+
+  it("moves the grips of the sides too thin to hold them outside, where there's room (#1789)", () => {
+    const restore = inMiddleOfPage();
+    try {
+      show({}, "padding: 64px 4px 8px 16px; margin: 0");
+      const box = host.querySelector<HTMLElement>(".wf-padding-grips");
+      expect(box?.dataset["tight"]?.split(" ").sort()).toEqual(["bottom", "right"]);
+      expect(box?.hasAttribute("data-edge")).toBe(false);
+      // The room each side's grip has on the page's edge, on every grip, margin grips too.
+      expect(grip("margin", "top").style.getPropertyValue("--wf-room-right")).toBe("4px");
+    } finally {
+      restore();
+    }
+  });
+
+  it("puts every grip on its edge where the page has no room outside it (#1789, #1821)", () => {
+    // happy-dom lays nothing out: the section fills a page of no size.
     show({}, "padding: 64px 4px 8px 16px; margin: 0");
     const box = host.querySelector<HTMLElement>(".wf-padding-grips");
-    // happy-dom lays nothing out, so the page has no room outside the section: onto the edge.
-    expect(box?.dataset["edge"]?.split(" ").sort()).toEqual(["bottom", "right"]);
+    expect(box?.dataset["edge"]?.split(" ").sort()).toEqual(["bottom", "left", "right", "top"]);
     expect(box?.hasAttribute("data-tight")).toBe(false);
   });
 
-  it("marks no side when every side holds its grip (#1789)", () => {
-    show({});
-    const box = host.querySelector(".wf-padding-grips");
-    expect([box?.hasAttribute("data-tight"), box?.hasAttribute("data-edge")]).toEqual([
-      false,
-      false,
-    ]);
+  it("marks no side when every side holds its grip and its target (#1789, #1821)", () => {
+    const restore = inMiddleOfPage();
+    try {
+      show({});
+      const box = host.querySelector(".wf-padding-grips");
+      expect([box?.hasAttribute("data-tight"), box?.hasAttribute("data-edge")]).toEqual([
+        false,
+        false,
+      ]);
+    } finally {
+      restore();
+    }
   });
 
-  it("measures the padding and the room outside on screen, at the canvas's zoom (#1789)", () => {
+  it("measures the padding and the room outside on screen, at the canvas's zoom (#1789, #1821)", () => {
     const padding = { top: 40, right: 24, bottom: 0, left: 16 };
     const room = { top: 600, right: 0, bottom: 60, left: 0 };
     const at = (zoom: number) => placeGrips(padding, room, { top: 600, bottom: 60 }, zoom);
     // 12 px on screen holds a grip: 24 px at 50%, not at 33%. A grip moves outside where the page
-    // has room for it, onto the edge where it hasn't: here a full-width section's sides.
-    expect(at(1)).toEqual({ tight: "bottom", edge: "", marginEdge: "" });
-    expect(at(0.5)).toEqual({ tight: "bottom", edge: "left", marginEdge: "" });
-    expect(at(1 / 3)).toEqual({ tight: "bottom", edge: "right left", marginEdge: "" });
-    // 60 px below is 15 px on screen at 25%, less than the margin grip's 18 needs past it.
-    expect(at(0.25)).toEqual({ tight: "top", edge: "right bottom left", marginEdge: "" });
+    // has room for its 24 px target, onto the edge where it hasn't: here a full-width section's
+    // sides, and from 33% the bottom, 60 px above the page's end.
+    expect(at(1)).toEqual({
+      tight: "bottom",
+      // The sides, inside, at the page's edges: their targets go inwards (#1821).
+      edge: "right left",
+      marginEdge: "",
+      rooms: { top: 40, right: 24, bottom: 0, left: 16 },
+    });
+    expect(at(0.5)).toMatchObject({ tight: "bottom", edge: "right left", marginEdge: "" });
+    expect(at(1 / 3)).toMatchObject({ tight: "", edge: "right bottom left", marginEdge: "bottom" });
+    expect(at(0.25)).toEqual({
+      tight: "top",
+      edge: "right bottom left",
+      marginEdge: "bottom",
+      // The room a grip on the page's edge has: its side's padding on screen.
+      rooms: { top: 10, right: 6, bottom: 0, left: 4 },
+    });
   });
 
   it("puts a margin grip on its edge where the page has no room past it: the page's top (#1789)", () => {
     const none = { top: 0, right: 0, bottom: 0, left: 0 };
     const padding = { top: 64, right: 16, bottom: 64, left: 16 };
     expect(placeGrips(padding, none, { top: 0, bottom: 300 }, 1).marginEdge).toBe("top");
-    // 20 px above is 6.7 px on screen at 33%: under the margin grip's 9.
-    expect(placeGrips(padding, none, { top: 20, bottom: 300 }, 1 / 3).marginEdge).toBe("top");
-    expect(placeGrips(padding, none, { top: 27, bottom: 300 }, 1 / 3).marginEdge).toBe("");
+    // 60 px above is 20 px on screen at 33%: under the margin grip's 24 px target.
+    expect(placeGrips(padding, none, { top: 60, bottom: 300 }, 1 / 3).marginEdge).toBe("top");
+    expect(placeGrips(padding, none, { top: 75, bottom: 300 }, 1 / 3).marginEdge).toBe("");
   });
 
   it("reads the value of the device the canvas shows", () => {
