@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { CANVAS_INNER } from "@webforge/engine/puck-dom";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
@@ -356,9 +357,8 @@ test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 60
   }
 });
 
-// At Fit for now: above Fit in this window, the page's left side is out of reach until #1829's fix
-// (PR 1833) lands; then 100% joins.
-for (const scale of ["fit"] as const) {
+// At 100% the page's left side is within reach since #1829 (PR 1833).
+for (const scale of ["fit", "100%"] as const) {
   test(`a press on a section's text beside a grip reaches the text, at ${scale}, 960 × 600 (#1821)`, async () => {
     app = await launchDesktopApp();
     page = await app.firstWindow();
@@ -407,8 +407,26 @@ for (const scale of ["fit"] as const) {
       }
     }
     if (nearest === undefined) throw new Error("No text beside a grip in the section");
+    // In view: above Fit the canvas scrolls sideways, and its frame may start off the window, its
+    // left side reached by scrolling since #1829. The canvas's scroller brings the point into view.
+    // The canvas's scroller, as canvas-toolbar.spec.ts's `pageEdges` finds it: a test-side scroll,
+    // which the app's own bringing into view (#1834) doesn't depend on.
+    const canvasFrame = page.locator(".editor__canvas iframe");
+    await page.evaluate(
+      ({ selector, x, zoom }) => {
+        const scroller = document.querySelector<HTMLElement>(selector)?.parentElement;
+        const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+        if (scroller === null || scroller === undefined || frame === null) return;
+        const onWindow = frame.getBoundingClientRect().left + x * zoom;
+        const shown = scroller.getBoundingClientRect();
+        if (onWindow < shown.left + 40 || onWindow > shown.right - 40) {
+          scroller.scrollLeft += onWindow - (shown.left + shown.width / 2);
+        }
+      },
+      { selector: CANVAS_INNER, x: nearest.x, zoom: seen.zoom },
+    );
     // From the page's own pixels to the window's: the frame's place and the zoom.
-    const frame = await page.locator(".editor__canvas iframe").boundingBox();
+    const frame = await canvasFrame.boundingBox();
     const scroll = await canvas()
       .locator("html")
       .evaluate((root) => ({ x: root.scrollLeft, y: root.scrollTop }));
@@ -441,7 +459,18 @@ for (const scale of ["fit"] as const) {
           { capture: true, once: true },
         );
       });
-    await page.mouse.click(frame.x + point.x * seen.zoom, frame.y + point.y * seen.zoom);
+    const onWindow = { x: frame.x + point.x * seen.zoom, y: frame.y + point.y * seen.zoom };
+    // What's there in the window: the canvas, not a panel beside it.
+    const inWindow = await page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit === null
+        ? "nothing"
+        : hit.tagName === "IFRAME"
+          ? "iframe"
+          : `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 40)}`;
+    }, onWindow);
+    expect(inWindow, `the press at ${JSON.stringify(onWindow)} in the window`).toBe("iframe");
+    await page.mouse.click(onWindow.x, onWindow.y);
     const onGrip = await canvas()
       .locator("body")
       .evaluate(
