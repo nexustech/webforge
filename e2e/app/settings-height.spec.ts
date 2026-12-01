@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { stillBox } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { settled } from "./settled.js";
 
 // Settings keeps one height whichever section is shown (#1409): it no longer jumps as a short
 // section and a long one take turns. Its side nav and its buttons stay put, and only the section's
@@ -24,7 +24,7 @@ const section = () => settings().locator('[data-slot="form-section"]');
 
 /** `locator`'s box, once the dialog has finished opening. */
 async function box(locator: Locator): Promise<{ top: number; bottom: number; height: number }> {
-  await stillBox(locator);
+  await settled(locator, "the measured box", { at: false });
   return locator.evaluate((element) => {
     const { top, bottom, height } = element.getBoundingClientRect();
     return { top, bottom, height };
