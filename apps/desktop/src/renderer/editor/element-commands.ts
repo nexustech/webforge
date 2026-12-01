@@ -9,6 +9,7 @@ import {
   type Layer,
   type LayersSession,
   renameRefusal,
+  selectSimilarRefusal,
   shownLayer,
   toggleLayerHidden,
 } from "./layers.js";
@@ -141,7 +142,11 @@ export function registerElementCommands(
       enabled: layer !== undefined,
       disabledReason: layer === undefined ? renameRefusal(session) : undefined,
     });
-    registry.update("edit.selectSimilar", { enabled: similar() !== undefined });
+    const similarOn = similar() !== undefined;
+    registry.update("edit.selectSimilar", {
+      enabled: similarOn,
+      disabledReason: similarOn ? undefined : selectSimilarRefusal(session),
+    });
   };
   update();
   // The selection, or the page under it, changes what can be hidden.
