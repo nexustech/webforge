@@ -48,6 +48,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
     name: "Layers",
   });
   let checked = 0;
+  let items = 0;
   for (const width of [1440, 1024, 960]) {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
     await app.evaluate(
@@ -65,6 +66,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
       const item = rows.nth(index);
       const name = (await item.innerText()).split("\n")[0] ?? "";
       await item.click();
+      items += 1;
       for (const tab of ["Content", "Style"]) {
         const tabButton = right.getByRole("tab", { name: tab, exact: true });
         if ((await tabButton.count()) === 0) continue;
@@ -77,7 +79,10 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
       }
     }
   }
-  // Every item of the page, in both tabs: not a run that found nothing to check.
-  console.log(`[fit] ${checked} tabs checked`);
-  expect(checked).toBeGreaterThan(100);
+  // Every item of the page, in each tab it has: not a run that found nothing to check. An item with
+  // no style of its own has no Style tab (#1824), so there are more tabs than items, not twice as
+  // many.
+  console.log(`[fit] ${items} items, ${checked} tabs checked`);
+  expect(items).toBeGreaterThan(40);
+  expect(checked).toBeGreaterThan(items);
 });

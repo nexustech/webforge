@@ -539,7 +539,14 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       changeContext({ bindings: next });
     },
 
-    setZoom: view.zoom,
+    setZoom(zoom) {
+      view.zoom(zoom);
+      // A chosen zoom keeps the middle of what was shown (#1829), and the selection then scrolls
+      // just far enough to come back into view, only if that left none of it showing (#1834). Fit
+      // shows the whole width.
+      const id = selection.current();
+      if (zoom !== "fit" && id !== null) scroll.reveal(id, true);
+    },
     onCanvasSize: view.onSize,
 
     setSiteCss: (css, bodyClass) => frame.setSiteStyles({ css, bodyClass }),

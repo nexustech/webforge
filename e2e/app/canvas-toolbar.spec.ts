@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { CANVAS_INNER, CANVAS_ROOT } from "@webforge/engine/puck-dom";
+import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { settledFit, sizeReadout } from "./canvas-click.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
@@ -312,6 +312,123 @@ test("starts Mobile at 150% from the canvas's left edge only once it's too wide 
   await zoomStays("2");
   expect(await pageEdges("left")).toEqual({ left: "in view", right: "out of view" });
   expect(await pageEdges("right")).toEqual({ left: "out of view", right: "in view" });
+});
+
+test("centres Mobile at 150% again once the canvas grows to have the room (#1834)", async () => {
+  const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
+  await toolbar().getByRole("radio", { name: "Mobile" }).click();
+  await windowWidth(1000);
+  await settledFit(page);
+  await zoom.selectOption("150%");
+  await expect.poll(size).toMatch(/^375 × \d+ @ 150%$/);
+  await zoomStays("1.5");
+  // Too wide to centre in a 1000 px window: from the left (#1829).
+  await expect.poll(anchoredLeft).toBe(true);
+
+  // A wider window gives the canvas the room again: the page is centred, nothing else having drawn
+  // the canvas again.
+  await windowWidth(1300);
+  await zoomStays("1.5");
+  await expect.poll(anchoredLeft).toBe(false);
+  await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
+});
+
+/**
+ * Where the selected element is across the canvas's view (#1834): "in view" when its left edge
+ * shows, "partly" when only some of it does, "out of view" when none of it does. A pixel's rounding
+ * either way counts as in view.
+ */
+function selectedSideways() {
+  return page.evaluate(
+    ({ inner, selected }) => {
+      const scroller = document.querySelector<HTMLElement>(inner)?.parentElement;
+      const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+      const box = frame?.contentDocument?.querySelector(selected)?.getBoundingClientRect();
+      if (scroller === null || scroller === undefined || frame === null || box === undefined) {
+        return "nothing selected";
+      }
+      const shown = frame.getBoundingClientRect();
+      const zoom = shown.width / frame.offsetWidth;
+      const view = scroller.getBoundingClientRect();
+      const viewLeft = view.left + scroller.clientLeft;
+      const viewRight = viewLeft + scroller.clientWidth;
+      const left = shown.left + box.left * zoom;
+      const right = shown.left + box.right * zoom;
+      if (left >= viewLeft - 1 && left <= viewRight + 1) return "in view";
+      return right > viewLeft && left < viewRight ? "partly" : "out of view";
+    },
+    { inner: CANVAS_INNER, selected: SELECTED_COMPONENT },
+  );
+}
+
+/**
+ * Adds Columns of three to the page, in a 960 px window at Fit: each column about a third of the
+ * page wide, narrow enough to be out of the canvas's view at 200% (#1834).
+ */
+async function threeColumns(): Promise<void> {
+  await windowWidth(960);
+  const left = page.getByRole("region", { name: "Left panels" });
+  await left.getByRole("tab", { name: "Add", exact: true }).click();
+  await left.getByRole("tab", { name: "Elements" }).click();
+  await left.getByRole("button", { name: "Columns", exact: true }).click();
+  await page
+    .getByRole("toolbar", { name: "Selected element" })
+    .getByRole("button", { name: "Add column" })
+    .click();
+  await expect(canvas().locator(".site-column")).toHaveCount(3);
+  await left.getByRole("tab", { name: "Layers" }).click();
+  await settledFit(page);
+}
+
+/** Selects the `index`th Column (from 0) from Layers. */
+async function selectColumn(index: number): Promise<void> {
+  await page
+    .getByRole("region", { name: "Left panels" })
+    .getByRole("tree", { name: "Layers" })
+    .getByRole("treeitem", { name: /^Column(?!s)/ })
+    .nth(index)
+    .click();
+}
+
+test("scrolls sideways to an element selected from Layers at the page's right side, at 200% (#1834)", async () => {
+  await threeColumns();
+  // At Fit the page fits: nothing to scroll.
+  await selectColumn(2);
+  expect(await selectedSideways()).toBe("in view");
+
+  await toolbar().getByRole("combobox", { name: "Zoom" }).selectOption("200%");
+  await zoomStays("2");
+  // Scrolled to the page's left edge, as the owner might have left it: the last column is far off
+  // to the right.
+  await selectColumn(0);
+  await pageEdges("left");
+  await selectColumn(2);
+  await expect.poll(selectedSideways).toBe("in view");
+  // Back to the first, at the left: the canvas scrolls back to it.
+  await selectColumn(0);
+  await expect.poll(selectedSideways).toBe("in view");
+});
+
+test("a zoom keeps its middle, then brings back a selection it left out of view, just far enough (#1834)", async () => {
+  await threeColumns();
+  const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
+  // The middle column, in view at 200% around the page's middle: only the middle is kept (#1829).
+  await selectColumn(1);
+  await zoom.selectOption("200%");
+  await zoomStays("2");
+  await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
+  expect(await selectedSideways()).not.toBe("out of view");
+
+  // The first column, out of view at 200% around the page's middle: brought back in, its left edge
+  // showing, not centred.
+  await zoom.selectOption("fit");
+  await settledFit(page);
+  await selectColumn(0);
+  await zoom.selectOption("200%");
+  await zoomStays("2");
+  await expect.poll(selectedSideways).toBe("in view");
+  expect(await middleOffset()).toBeGreaterThan(100);
+  // With nothing selected the zoom keeps the middle only: the #1817 test above.
 });
 
 test("fills the canvas in Desktop view as the window grows and shrinks, and keeps fixed widths (PH2-18)", async () => {
