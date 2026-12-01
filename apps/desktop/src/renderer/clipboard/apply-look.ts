@@ -47,6 +47,28 @@ export function lookFieldsOf(component: ComponentDef): string[] {
 }
 
 /**
+ * Why *Style This…* and *Apply Look to All Like It* can't act on the selected element, while they
+ * can't (#1801): Content mode locks the layout (M3); the shared Header or Footer has no look for
+ * its kind, but a Style tab of its own; a part of one (its menu, a Footer column) is styled with
+ * it. No reason with nothing selected, as for Rename, nor for an element of a page.
+ */
+export function ownLookRefusal(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  { pageId, nodeId }: { readonly pageId: PageId; readonly nodeId: string | null },
+  locked: boolean,
+): string | undefined {
+  if (nodeId === null) return undefined;
+  if (locked) return t("shell.disabled.layoutLocked");
+  const target = fieldTarget(site, library, pageId, nodeId);
+  if (target?.region === undefined || lookFieldsOf(target.component).length > 0) return undefined;
+  const region = t(`canvas.sharedRegion.${target.region}`);
+  return t(target.parent === undefined ? "style.command.inShared" : "style.command.inSharedPart", {
+    region,
+  });
+}
+
+/**
  * Where an element is kept: a page's own content, the shared Header or Footer, a shared section, or
  * a Blog's design (#936).
  */
@@ -445,9 +467,14 @@ export function registerLookCommands(
       target !== undefined && lookFieldsOf(target.component).length > 0
         ? target.component.label
         : undefined;
+    const enabled = !locked && item !== undefined;
+    const disabledReason = enabled
+      ? undefined
+      : ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
     for (const scope of ["page", "site"] as const) {
       registry.update(LOOK_COMMANDS[scope], {
-        enabled: !locked && item !== undefined,
+        enabled,
+        disabledReason,
         label:
           item === undefined
             ? t(`edit.applyLook.${scope}.any`)
