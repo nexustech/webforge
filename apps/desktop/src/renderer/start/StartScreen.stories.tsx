@@ -123,8 +123,9 @@ export const RecentSitesLongNames: Story = {
     });
     for (const card of cards) {
       // The file's end, its .wforge and what's before it, is wholly inside the card's text.
-      const end = [...card.querySelectorAll<HTMLElement>("span.shrink-0")].find((each) =>
-        each.textContent?.endsWith(".wforge"),
+      // The part shown, not FileName's box around it, whose copy for a screen reader ends the same.
+      const end = [...card.querySelectorAll<HTMLElement>("[aria-hidden] > span.shrink-0")].find(
+        (each) => each.textContent?.endsWith(".wforge"),
       );
       const text = end?.closest<HTMLElement>(".p-3");
       if (end === undefined || text === null || text === undefined) {

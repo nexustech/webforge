@@ -120,7 +120,11 @@ export function RecentSites({
                 {/* Room on the right for Pin and Remove, which sit beside the text, never on the
                     picture (#1175). */}
                 <span className="flex flex-col gap-1 p-3 pr-20">
-                  <span className="truncate text-base font-medium">{site.name}</span>
+                  {/* One line, so the cards stay one height in the grid; whole on pointing at it
+                      while it's cut, and in the card's name (#1767). */}
+                  <WithTooltip tooltip={site.name} whenCut>
+                    <span className="truncate text-base font-medium">{site.name}</span>
+                  </WithTooltip>
                   <PlaceOf site={site} />
                   <span className="truncate text-sm text-muted-foreground">
                     {site.missing

@@ -566,6 +566,23 @@ describe("StartScreen", () => {
     expect(end.className).not.toContain("truncate");
   });
 
+  it("keeps a long site's name on one line, whole on pointing at it (#1767)", async () => {
+    await render(api([{ ...bakery, name: LONG_NAMES.site }]));
+    const user = userEvent.setup();
+
+    const name = within(screen.getByRole("button", { name: /^Hightown Plumbing/ })).getByText(
+      LONG_NAMES.site,
+    );
+    expect(name.className).toContain("truncate");
+    // A test's page lays nothing out: cut it short by hand.
+    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(name, "clientWidth", { configurable: true, value: 200 });
+    await user.hover(name);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(
+      LONG_NAMES.site,
+    );
+  });
+
   it("tries the app's example, named after it, without New Site's dialog (2.14b, PG-3)", async () => {
     const example: TemplateSummary = {
       id: "cafe",

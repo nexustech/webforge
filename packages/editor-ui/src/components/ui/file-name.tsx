@@ -33,7 +33,8 @@ export function fileNameParts(name: string): { readonly start: string; readonly 
 /**
  * `name` in at most `max` characters, as plain text, for a label CSS can't cut, such as a menu
  * item's (#1767): cut in the middle like {@link FileName}, its {@link fileNameParts} end kept whole
- * after an ellipsis ("Hightown Plumb…026.wforge"), never inside its extension.
+ * after an ellipsis ("Hightown Plumb…026.wforge"), never inside its extension. That end is kept
+ * even when `max` is shorter than it and its ellipsis, up to 11 characters, so keep `max` above that.
  */
 export function clipFileName(name: string, max: number): string {
   const characters = graphemes(name);

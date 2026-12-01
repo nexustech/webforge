@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { graphemes } from "@webforge/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { clipFileName, FileName, fileNameParts } from "./file-name.js";
 
@@ -77,7 +78,7 @@ describe("clipFileName (#1767)", () => {
     const name = "Hightown Plumbing Heating & Bathroom Renovations 2026.wforge";
     const clipped = clipFileName(name, 25);
     expect(clipped).toBe("Hightown Plumb…026.wforge");
-    expect([...new Intl.Segmenter().segment(clipped)].length).toBeLessThanOrEqual(25);
+    expect(graphemes(clipped).length).toBeLessThanOrEqual(25);
     // No space left before the ellipsis.
     expect(clipFileName("riverside terrace breakfast.jpg", 12)).toBe("rive…ast.jpg");
   });
@@ -85,6 +86,10 @@ describe("clipFileName (#1767)", () => {
   it("never cuts inside a character", () => {
     expect(clipFileName("café 👩‍🍳 chef and friends.webp", 10)).toBe("c…nds.webp");
     expect(clipFileName("👩‍🍳👩‍🍳👩‍🍳👩‍🍳👩‍🍳👩‍🍳.png", 9)).toBe("👩‍🍳…👩‍🍳👩‍🍳👩‍🍳.png");
+  });
+
+  it("keeps the whole end, past a max too short for it", () => {
+    expect(clipFileName("Hightown Plumbing.wforge", 8)).toBe("…ing.wforge");
   });
 });
 
