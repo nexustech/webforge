@@ -385,6 +385,27 @@ describe("EditPanel", () => {
     ).toBe("active");
   });
 
+  it("shows Content when the Style tab goes for another item of the same kind (#1824)", async () => {
+    const user = userEvent.setup();
+    const props = {
+      heading: "Embed",
+      fields: fields.filter((field) => field.group === "content"),
+      onChange: vi.fn(),
+      onCommit: vi.fn(),
+    };
+    const { rerender } = render(
+      <EditPanel {...props} styleAction={{ label: "Style This Embed…", onSelect: vi.fn() }} />,
+    );
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+
+    // Another Embed, where *Style this…* is off: its Style tab would hold nothing.
+    rerender(<EditPanel {...props} />);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      t("editPanel.content"),
+    ]);
+    expect(screen.getByLabelText("Text")).toBeDefined();
+  });
+
   it("reports every keystroke and the end of a text field visit", async () => {
     const { onChange, onCommit, user } = setup();
     const field = screen.getByLabelText("Text");

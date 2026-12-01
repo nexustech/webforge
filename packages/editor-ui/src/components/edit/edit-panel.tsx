@@ -200,8 +200,9 @@ export function EditPanel({
         </div>
         <Tabs
           // Keyed by the element's type: the tab stays while moving between elements of one type, and
-          // another type starts on its first tab with fields.
-          key={`${heading}${contentOnly ? ":content" : ""}`}
+          // another type starts on its first tab with fields. Also by whether there's a Style tab, so
+          // one that goes (*Style this…* off for this one of the type) doesn't leave a blank panel.
+          key={`${heading}${contentOnly ? ":content" : ""}${styled ? "" : ":unstyled"}`}
           defaultValue={
             contentOnly || single || content.length > 0
               ? "content"
