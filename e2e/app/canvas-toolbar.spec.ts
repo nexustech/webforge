@@ -239,8 +239,9 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await settledFit(page);
   await zoom.selectOption("200%");
   await expect.poll(size).toMatch(/@ 200%$/);
-  // From Fit, the page was centred: the zoom keeps its middle in view, as before (#1829).
-  await expect.poll(middleOffset).toBe(0);
+  // From Fit, the page was centred: the zoom keeps its middle in view, as before (#1829), to within
+  // the canvas's scrollbar and rounding.
+  await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
 
   // The window: narrower, and wider than Desktop's 1024 px, where Desktop takes the room.
   await windowWidth(1100);
