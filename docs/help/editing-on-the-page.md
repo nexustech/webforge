@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Editing on the page
@@ -81,7 +81,7 @@ Right-click a section or element, on the page or in [Layers](layers.md), for:
 - **Save as Shared Section…**, or **Detach from Shared Section** (see [Header, Footer and shared sections](header-and-footer.md));
 - **Select Similar** (every item like this one on the page) and **Select Parent**;
 - **Cut**, **Copy**, **Paste** and **Paste as Linked Copy**;
-- **Style This…**, **Copy Style**, **Paste Style**, and **Apply Look to Every…** on this page or the whole site (see [Styling](styling.md));
+- **Style This…**, **Copy Style**, **Paste Style**, and **Apply Look to Every…** on this page or the whole site (see [Styling](styling.md)). The Header and Footer are styled in the Edit panel's **Style** tab instead, so on them **Style This…** and **Apply Look** are greyed out, and so is **Select Similar**, which finds only the page's own items;
 - **Add Note…** or **Edit Note…**, and **Resolve Note** (see [Notes](#notes));
 - **Help for This Element**, which opens its help page at what it says about that kind of section or element (see [The editor](the-editor.md#help));
 - **Delete**.
