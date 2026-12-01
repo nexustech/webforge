@@ -1,6 +1,8 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { clickSettled } from "./settled.js";
 
 // A notice's Undo with a modal dialog open (#1528): the dialog's focus trap lets the focus into the
 // notices (the focus scope's patch), Alt+T or Tab reaches Undo, Enter undoes, Escape there is the
@@ -83,7 +85,14 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
 test("reaches a delete's Undo from Settings, opened while its notice shows, and Tabs back into Settings", async () => {
   // A delete's notice, then Settings opened over it within its few seconds.
   await canvas().locator("h1").first().click();
-  await page.keyboard.press("Delete");
+  await expect(canvas().locator(`${SELECTED_COMPONENT} ${ACTION_BAR_LABEL}`)).toHaveText("Heading");
+  // Once the bar has taken its place (#1462), as undo-history.spec.ts deletes it.
+  await clickSettled(
+    canvas()
+      .locator(ACTION_BAR_ACTION)
+      .and(canvas().getByRole("button", { name: "Delete", exact: true })),
+    "Delete",
+  );
   const notice = page.locator("[data-sonner-toast]", { hasText: "Deleted Heading" });
   const undo = notice.getByRole("button", { name: "Undo" });
   await expect(undo).toBeVisible();
