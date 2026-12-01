@@ -32,6 +32,7 @@ export const DISABLED_REASON_KEYS = [
   "style.command.inSharedPart",
   "style.command.inParent",
   "edit.copyStyle.inParent",
+  "edit.copyStyle.contentMode",
   "canvas.sharedSection.selectOne",
   "canvas.saveSharedSection.select",
   "canvas.saveSharedSection.none",

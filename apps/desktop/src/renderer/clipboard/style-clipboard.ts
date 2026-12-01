@@ -104,7 +104,7 @@ export function pasteStyle(session: StyleSession, copied: CopiedStyle): boolean 
 
 /**
  * Why Copy Style can't copy the selected element's style, while it can't (#1815): Content mode
- * locks the layout (M3); a child item (a List item, an FAQ's Question) has no style of its own,
+ * has no Style tab (M3); a child item (a List item, an FAQ's Question) has no style of its own,
  * but the item holding it does. No reason with nothing selected, as for Rename.
  */
 function copyStyleRefusal(
@@ -113,7 +113,8 @@ function copyStyleRefusal(
   locked: boolean,
 ): string | undefined {
   if (session.ui.getState().nodeId === null) return undefined;
-  if (locked) return t("shell.disabled.layoutLocked");
+  // Copying changes nothing: it's off because Content mode has no Style tab.
+  if (locked) return t("edit.copyStyle.contentMode");
   // Only a child item: an element without a style would have nothing to copy anywhere.
   if (target === undefined || target.component.place !== "child") return undefined;
   if (styleFieldsOf(target.component).length > 0) return undefined;

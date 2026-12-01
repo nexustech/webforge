@@ -223,7 +223,7 @@ describe("registerStyleCommands", () => {
     expect(copy()?.disabledReason).toBeUndefined();
     commands.setLayoutLocked(true);
     expect(copy()?.disabledReason).toBe(
-      "The layout is locked in Content mode: switch to Design mode to change it.",
+      "Styles are for Design mode: switch to Design mode to copy one.",
     );
   });
 });

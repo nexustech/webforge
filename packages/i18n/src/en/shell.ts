@@ -369,6 +369,8 @@ export const shell = {
   "edit.copyStyle": "Copy Style",
   // Why Copy Style is off on a child item (a List item), which has no style of its own (#1815).
   "edit.copyStyle.inParent": "Inside the {parent}: copy the {parent}'s style instead.",
+  // Why Copy Style is off in Content mode, which has no Style tab: copying changes nothing (#1815).
+  "edit.copyStyle.contentMode": "Styles are for Design mode: switch to Design mode to copy one.",
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
   "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",
