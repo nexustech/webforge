@@ -8,6 +8,7 @@ import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { OpenRecent } from "./OpenRecent.js";
 import { endSiteOpening } from "./open-site.js";
 import { SiteCommands } from "./SiteCommands.js";
@@ -175,6 +176,22 @@ describe("File › Open Recent (3.18, PF-1)", () => {
       "Bakery (Sites)",
       "Bakery (Old)",
       "Florist",
+      "Clear Recent…",
+    ]);
+  });
+
+  it("cuts a long file's name in the middle, never inside its .wforge (#1767)", async () => {
+    const { registry } = await setUp(
+      api([
+        site("Bakery", 2, { folder: "", fileName: LONG_NAMES.fileName }),
+        site("Bakery", 1, { folder: LONG_NAMES.folder }),
+      ]),
+    );
+
+    expect(submenu(registry).map((command) => command.label)).toEqual([
+      "Bakery (Hightown Plumb…026.wforge)",
+      // A folder is cut at its end, as before.
+      String.raw`Bakery (D:\Customer websites\202…)`,
       "Clear Recent…",
     ]);
   });

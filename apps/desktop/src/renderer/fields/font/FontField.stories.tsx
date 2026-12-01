@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { userEvent, within } from "storybook/test";
 import { FontField } from "./FontField.js";
 import { fakeFonts } from "./fake-fonts.js";
@@ -48,9 +49,11 @@ export const Picker: Story = {
 export const Browsed: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button"));
-    const picker = within(document.body).getByRole("dialog", { name: "Choose a font" });
-    await userEvent.click(within(picker).getByRole("button", { name: "Browse all fonts" }));
-    await within(picker).findByText(/more fonts to download/);
-    await userEvent.click(within(picker).getByRole("button", { name: "To download" }));
+    const picker = within(document.body).getByRole("dialog", { name: t("fonts.picker.title") });
+    await userEvent.click(within(picker).getByRole("button", { name: t("fonts.browse") }));
+    await within(picker).findByText(/more fonts? to download/);
+    await userEvent.click(
+      within(picker).getByRole("button", { name: t("fonts.category.toDownload") }),
+    );
   },
 };

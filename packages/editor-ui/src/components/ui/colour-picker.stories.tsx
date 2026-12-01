@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ColourPicker } from "./colour-picker.js";
 
 /** A field's row: its label and the picker, which shows the colour chosen. */
@@ -37,7 +37,8 @@ export const Open: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Brand" }));
     const page = within(canvasElement.ownerDocument.body);
-    await expect(page.getByRole("dialog", { name: "Colour picker" })).toBeVisible();
+    // Once it has faded in: it opens at no opacity (#1835).
+    await waitFor(() => expect(page.getByRole("dialog", { name: "Colour picker" })).toBeVisible());
   },
 };
 

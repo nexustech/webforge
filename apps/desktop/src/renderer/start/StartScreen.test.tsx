@@ -12,6 +12,7 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
@@ -532,6 +533,54 @@ describe("StartScreen", () => {
     await type("cupcakes");
     expect(shown()).toEqual([]);
     expect(container.textContent).toContain("No site matches “cupcakes”.");
+  });
+
+  it("cuts a long folder first, and a long file's name only in its middle (#1767)", async () => {
+    await render(
+      api([
+        {
+          ...bakery,
+          name: LONG_NAMES.site,
+          folder: LONG_NAMES.folder,
+          fileName: LONG_NAMES.fileName,
+        },
+      ]),
+    );
+
+    // The card's name holds the folder and the file whole, for a screen reader.
+    const card = screen.getByRole("button", {
+      name: (name) =>
+        name.startsWith(LONG_NAMES.site) &&
+        name.includes(`${LONG_NAMES.folder} › ${LONG_NAMES.fileName}`),
+    });
+    // The folder gives way, on its own: the file's name doesn't shrink for it.
+    const folder = within(card).getByText(LONG_NAMES.folder);
+    expect(folder.className).toContain("truncate");
+    expect(folder.textContent).not.toContain(".wforge");
+    const file = folder.parentElement?.lastElementChild;
+    expect(file?.className).toContain("shrink-0");
+    expect(file?.textContent).toContain(LONG_NAMES.fileName);
+    // The file's .wforge, with what's before it, is in a part that never shrinks.
+    const end = within(card).getByText("026.wforge");
+    expect(end.className).toContain("shrink-0");
+    expect(end.className).not.toContain("truncate");
+  });
+
+  it("keeps a long site's name on one line, whole on pointing at it (#1767)", async () => {
+    await render(api([{ ...bakery, name: LONG_NAMES.site }]));
+    const user = userEvent.setup();
+
+    const name = within(screen.getByRole("button", { name: /^Hightown Plumbing/ })).getByText(
+      LONG_NAMES.site,
+    );
+    expect(name.className).toContain("truncate");
+    // A test's page lays nothing out: cut it short by hand.
+    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(name, "clientWidth", { configurable: true, value: 200 });
+    await user.hover(name);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(
+      LONG_NAMES.site,
+    );
   });
 
   it("tries the app's example, named after it, without New Site's dialog (2.14b, PG-3)", async () => {
