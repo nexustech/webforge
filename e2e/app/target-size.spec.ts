@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { settledFit, sizeReadout } from "./canvas-click.js";
+import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -324,4 +326,92 @@ test("the phone preview's cue is 24 px or more, with its words and as an icon (#
     found.push(...(await smallTargets(page)).map((small) => `${width} px: ${small}`));
   }
   expect(found).toEqual([]);
+});
+
+/**
+ * The canvas's grips under 24 px either way on screen, as "kind property side (width × height)":
+ * the selected element's spacing grips and width grips (#1821). They are `aria-hidden`, as the Edit
+ * panel sets the same values for the keyboard and screen readers, so the editor's measurement
+ * above skips them; they are targets for the pointer all the same.
+ *
+ * The one allowance, UR-12 (product owner, 1 Dec 2026, #1821): a grip on the page's edge, where
+ * no room is outside it, has a target only as deep as the padding it sits in, 6 px at least, so it
+ * takes no click on the text beside it. WCAG 2.5.8's Equivalent exception: the Edit panel's Space
+ * inside and Space outside set the same values.
+ */
+async function canvasSmallTargets(page: Page): Promise<string[]> {
+  const zoom = await page
+    .locator(".editor__canvas iframe")
+    .evaluate(
+      (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
+    );
+  return page
+    .frameLocator(".editor__canvas iframe")
+    .locator("body")
+    .evaluate((body, zoom) => {
+      const small: string[] = [];
+      for (const grip of body.ownerDocument.querySelectorAll<HTMLElement>(
+        ".wf-grip, .wf-width-grip",
+      )) {
+        const box = grip.getBoundingClientRect();
+        const width = box.width * zoom;
+        const height = box.height * zoom;
+        if (width >= 23.5 && height >= 23.5) continue;
+        const property = grip.dataset["property"] ?? "width";
+        const side = grip.dataset["side"] ?? "";
+        const onPageEdge =
+          property === "padding"
+            ? grip.closest(`[data-edge~="${side}"]`) !== null
+            : property === "margin" &&
+              grip.parentElement?.querySelector(
+                `:scope > .wf-padding-grips[data-margin-edge~="${side}"]`,
+              ) !== null;
+        // UR-12: trimmed to the padding it sits in, 6 px at least.
+        if (onPageEdge && Math.min(width, height) >= 5.5) continue;
+        small.push(`${property} ${side} (${Math.round(width)} × ${Math.round(height)})`);
+      }
+      return small;
+    }, zoom);
+}
+
+test("the canvas's grips are 24 px or more, a section's and an image's, at Fit, 50% and 100% (#1821)", async () => {
+  app = await launchDesktopApp();
+  const page = await app.firstWindow();
+  await waitForCanvas(page);
+  await sizeWindow(app, page, { width: 960, height: 600 });
+  const left = page.getByRole("region", { name: "Left panels" });
+  const canvas = page.frameLocator(".editor__canvas iframe");
+  const zoom = page
+    .getByRole("toolbar", { name: "Canvas" })
+    .getByRole("combobox", { name: "Zoom" });
+  /** Measures the grips shown at Fit, 50% and 100%, as `what`. */
+  const atEachZoom = async (what: string, grips: string) => {
+    for (const scale of ["fit", "50%", "100%"] as const) {
+      if (scale === "fit") {
+        await zoom.selectOption("fit");
+        await settledFit(page);
+      } else {
+        await zoom.selectOption(scale);
+        await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
+      }
+      await expect(canvas.locator(grips).first()).toBeVisible();
+      // Once the grips have measured the zoom they are drawn at.
+      await expect
+        .poll(() => canvasSmallTargets(page), { message: `${what} at ${scale}` })
+        .toEqual([]);
+    }
+  };
+
+  // The starter Section, from Layers.
+  await left
+    .getByRole("tree", { name: "Layers" })
+    .getByRole("treeitem", { name: /^Section/ })
+    .first()
+    .click();
+  await atEachZoom("a section", ".wf-grip");
+
+  // An Image, selected as it is placed, with a width grip on each side.
+  await left.getByRole("tab", { name: "Elements" }).click();
+  await left.getByRole("button", { name: "Image", exact: true }).click();
+  await atEachZoom("an image", ".wf-width-grip");
 });

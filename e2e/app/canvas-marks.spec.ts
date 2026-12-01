@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { CANVAS_INNER } from "@webforge/engine/puck-dom";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
@@ -25,6 +26,7 @@ test.afterEach(async () => {
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");
 const left = () => page.getByRole("region", { name: "Left panels" });
+const panel = () => page.getByRole("region", { name: "Right panels" });
 
 /** A box in the canvas page's own pixels, from the top of the page. */
 type Box = {
@@ -42,7 +44,10 @@ type Marks = {
   readonly hint?: { readonly size: number; readonly box: Box };
   /** The boxes of the section's text, line by line (its hint's slot among them). */
   readonly text: readonly Box[];
+  /** The grips' targets (#1821). */
   readonly grips: readonly { readonly name: string; readonly box: Box }[];
+  /** The floating + on the section's bottom edge, where shown. */
+  readonly add?: Box;
   /** The page's width. */
   readonly width: number;
   /** The section's height: it grows if its hint lays the page out at its drawn size. */
@@ -121,11 +126,18 @@ async function marks(section: Locator): Promise<Marks> {
         name: `${grip.dataset["property"]} ${grip.dataset["side"]}`,
         box: onPage(grip.getBoundingClientRect()),
       })),
+      ...[...document.querySelectorAll<HTMLElement>(".wf-add")]
+        .filter((add) => add.checkVisibility())
+        .slice(0, 1)
+        .map((add) => ({ add: onPage(add.getBoundingClientRect()) }))[0],
       width: document.documentElement.scrollWidth,
       height: outer.bottom - outer.top,
     };
   }, zoom);
 }
+
+const meets = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /** How far, on screen, `grip` reaches into `box` across the edge it is on; 0 when they don't meet. */
 function reach(name: string, grip: Box, box: Box, zoom: number): number {
@@ -141,8 +153,9 @@ function reach(name: string, grip: Box, box: Box, zoom: number): number {
 }
 
 /**
- * What's wrong with `seen`, as "what: why", so a failure names every fault at once. A grip may
- * reach `allowance` px on screen into the section's text or its hint, and no more.
+ * What's wrong with `seen`, as "what: why", so a failure names every fault at once. A grip's
+ * target may reach `allowance` px on screen into the section's text or its hint, and no more; it
+ * meets no other grip's target, nor the floating + (#1821).
  */
 function faults(seen: Marks, allowance: number): string[] {
   const found: string[] = [];
@@ -159,7 +172,13 @@ function faults(seen: Marks, allowance: number): string[] {
     if (box.left < 0 || box.right > seen.width || box.top < 0) {
       found.push(`${name} grip: outside the page`);
     }
+    if (seen.add !== undefined && meets(box, seen.add)) found.push(`${name} grip: over the +`);
   }
+  seen.grips.forEach(({ name, box }, at) => {
+    for (const other of seen.grips.slice(at + 1)) {
+      if (meets(box, other.box)) found.push(`${name} grip: over the ${other.name} grip`);
+    }
+  });
   return found;
 }
 
@@ -337,3 +356,147 @@ test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 60
     await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
+
+// At 100% the page's left side is within reach since #1829 (PR 1833).
+for (const scale of ["fit", "100%"] as const) {
+  test(`a press on a section's text beside a grip reaches the text, at ${scale}, 960 × 600 (#1821)`, async () => {
+    app = await launchDesktopApp();
+    page = await app.firstWindow();
+    await waitForCanvas(page);
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    const zoom = page
+      .getByRole("toolbar", { name: "Canvas" })
+      .getByRole("combobox", { name: "Zoom" });
+    if (scale === "fit") await settledFit(page);
+    else {
+      await settledFit(page);
+      await zoom.selectOption(scale);
+      await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
+    }
+    await selectLayer(/^Section/);
+    await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+    const section = canvas().locator("section").first();
+    await expect
+      .poll(async () => faults(await marks(section), scale === "fit" ? 1 : 0))
+      .toEqual([]);
+
+    const seen = await marks(section);
+    // The point of the section's text nearest any grip's target, outside every target by 1 px on
+    // screen: at Fit a grip on the page's edge may reach the text's first pixel (UR-12).
+    const step = 1 / seen.zoom;
+    const inAny = (x: number, y: number) =>
+      seen.grips.some(
+        ({ box }) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+      );
+    let nearest: { x: number; y: number; gap: number } | undefined;
+    for (const text of seen.text) {
+      for (const { box } of seen.grips) {
+        let x = Math.min(Math.max((box.left + box.right) / 2, text.left + step), text.right - step);
+        const y = Math.min(
+          Math.max((box.top + box.bottom) / 2, text.top + step),
+          text.bottom - step,
+        );
+        // Past the target, along the line, while still on the text.
+        if (inAny(x, y)) x = box.right + step;
+        if (x > text.right - step || inAny(x, y)) continue;
+        const gap = Math.hypot(
+          Math.max(box.left - x, 0, x - box.right),
+          Math.max(box.top - y, 0, y - box.bottom),
+        );
+        if (nearest === undefined || gap < nearest.gap) nearest = { x, y, gap };
+      }
+    }
+    if (nearest === undefined) throw new Error("No text beside a grip in the section");
+    // In view: above Fit the canvas scrolls sideways, and its frame may start off the window, its
+    // left side reached by scrolling since #1829. The canvas's scroller brings the point into view.
+    // The canvas's scroller, as canvas-toolbar.spec.ts's `pageEdges` finds it: a test-side scroll,
+    // which the app's own bringing into view (#1834) doesn't depend on.
+    const canvasFrame = page.locator(".editor__canvas iframe");
+    await page.evaluate(
+      ({ selector, x, zoom }) => {
+        const scroller = document.querySelector<HTMLElement>(selector)?.parentElement;
+        const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+        if (scroller === null || scroller === undefined || frame === null) return;
+        const onWindow = frame.getBoundingClientRect().left + x * zoom;
+        const shown = scroller.getBoundingClientRect();
+        if (onWindow < shown.left + 40 || onWindow > shown.right - 40) {
+          scroller.scrollLeft += onWindow - (shown.left + shown.width / 2);
+        }
+      },
+      { selector: CANVAS_INNER, x: nearest.x, zoom: seen.zoom },
+    );
+    // From the page's own pixels to the window's: the frame's place and the zoom.
+    const frame = await canvasFrame.boundingBox();
+    const scroll = await canvas()
+      .locator("html")
+      .evaluate((root) => ({ x: root.scrollLeft, y: root.scrollTop }));
+    if (frame === null) throw new Error("No canvas");
+    // What the press lands on, named in a failure.
+    const point = { x: nearest.x - scroll.x, y: nearest.y - scroll.y };
+    const under = await canvas()
+      .locator("body")
+      .evaluate((body, at) => {
+        const hit = body.ownerDocument.elementFromPoint(at.x, at.y);
+        return hit === null ? "nothing" : `${hit.tagName.toLowerCase()}.${hit.className}`;
+      }, point);
+    // Whether the press lands on a grip: noted as it goes down, before anything handles it.
+    await canvas()
+      .locator("body")
+      .evaluate((body) => {
+        const view = body.ownerDocument.defaultView as (Window & { gripPressed?: boolean }) | null;
+        if (view === null) return;
+        view.gripPressed = false;
+        body.ownerDocument.addEventListener(
+          "pointerdown",
+          (event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest(".wf-grip, .wf-width-grip")
+            ) {
+              view.gripPressed = true;
+            }
+          },
+          { capture: true, once: true },
+        );
+      });
+    const onWindow = { x: frame.x + point.x * seen.zoom, y: frame.y + point.y * seen.zoom };
+    // What's there in the window: the canvas, not a panel beside it.
+    const inWindow = await page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit === null
+        ? "nothing"
+        : hit.tagName === "IFRAME"
+          ? "iframe"
+          : `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 40)}`;
+    }, onWindow);
+    expect(inWindow, `the press at ${JSON.stringify(onWindow)} in the window`).toBe("iframe");
+    await page.mouse.click(onWindow.x, onWindow.y);
+    const onGrip = await canvas()
+      .locator("body")
+      .evaluate(
+        (body) =>
+          (body.ownerDocument.defaultView as (Window & { gripPressed?: boolean }) | null)
+            ?.gripPressed === true,
+      );
+    expect(onGrip, `pressed at ${JSON.stringify(point)} on ${under}: a grip took it`).toBe(false);
+    // The text takes the press: it is ready to type in (a click on text edits it in place), or its
+    // element is selected; no grip took it.
+    await expect
+      .poll(
+        async () =>
+          (await canvas()
+            .locator("body")
+            .evaluate(
+              (body) =>
+                body.ownerDocument.activeElement?.closest(".site-section [contenteditable]") !==
+                null,
+            )) ||
+          (await panel()
+            .getByRole("heading", { name: /^(Heading|Text)$/ })
+            .isVisible()),
+        { message: `pressed at ${JSON.stringify(point)} on ${under}` },
+      )
+      .toBe(true);
+    await expect(canvas().locator(".wf-grip-readout")).toHaveCount(0);
+  });
+}

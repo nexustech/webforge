@@ -137,6 +137,8 @@ export function nearestStep(
  * edges, taller than the spacing grips, so the two can't be taken for each other; the same size on
  * screen whatever the zoom. The outline is as wide as Puck's wrapper, which can be wider than the
  * element (a Small Image in a wide column), so the grips sit in a box over the element itself.
+ * Each grip is a button 24 × 40 px on screen, its target (UI rules §3, #1821), with its 8 px bar
+ * drawn in it by `::before` across the edge as before, the rest of the target outside the element.
  */
 export const WIDTH_HANDLES_CSS = `
 .wf-width-grips {
@@ -148,18 +150,30 @@ export const WIDTH_HANDLES_CSS = `
   position: absolute;
   top: calc(50% - 20px / var(--wf-zoom, 1));
   box-sizing: border-box;
-  width: calc(8px / var(--wf-zoom, 1));
+  width: calc(24px / var(--wf-zoom, 1));
   height: calc(40px / var(--wf-zoom, 1));
   padding: 0;
-  border: calc(2px / var(--wf-zoom, 1)) solid var(--wf-outline-color);
-  border-radius: calc(4px / var(--wf-zoom, 1));
-  background: #fff;
+  border: 0;
+  background: transparent;
   cursor: ew-resize;
   pointer-events: auto;
   touch-action: none;
 }
-.wf-width-grip[data-side="left"] { left: calc(-4px / var(--wf-zoom, 1)); }
-.wf-width-grip[data-side="right"] { right: calc(-4px / var(--wf-zoom, 1)); }
+.wf-width-grip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: calc(8px / var(--wf-zoom, 1));
+  border: calc(2px / var(--wf-zoom, 1)) solid var(--wf-outline-color);
+  border-radius: calc(4px / var(--wf-zoom, 1));
+  background: #fff;
+}
+.wf-width-grip[data-side="left"] { left: calc(-20px / var(--wf-zoom, 1)); }
+.wf-width-grip[data-side="left"]::before { right: 0; }
+.wf-width-grip[data-side="right"] { right: calc(-20px / var(--wf-zoom, 1)); }
+.wf-width-grip[data-side="right"]::before { left: 0; }
 `;
 
 /** Props of {@link WidthHandles}. */
