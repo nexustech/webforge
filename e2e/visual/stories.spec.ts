@@ -236,6 +236,25 @@ async function showStory(page: Page, build: Build, id: string, theme: string): P
 }
 
 /**
+ * Whether the story shown throws its play's failures, so Storybook shows them (#1835): the
+ * `throwPlayFunctionExceptions` it used, merged from the preview, the story's file, the story and
+ * any addon or decorator. Each build's preview sets it; a story that sets it back (#1858) would
+ * pass a failing play unseen.
+ */
+function playsThrow(page: Page): Promise<unknown> {
+  return page.evaluate(
+    () =>
+      (
+        window as {
+          __STORYBOOK_PREVIEW__?: {
+            currentRender?: { story?: { parameters?: Record<string, unknown> } };
+          };
+        }
+      ).__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.throwPlayFunctionExceptions,
+  );
+}
+
+/**
  * Why the story shown failed its play, or the keyboard check every site component's story ends
  * with (2.16): Storybook's error display, shown in place of the story. Null when it didn't.
  */
@@ -264,25 +283,27 @@ for (const build of BUILDS) {
     const first = stories[0];
     if (first === undefined) throw new Error(`No ${build.package} stories`);
     await showStory(page, build, first.id, build.themes[0] ?? "light");
-    const throws = await page.evaluate(
-      () =>
-        (
-          window as {
-            __STORYBOOK_PREVIEW__?: {
-              currentRender?: { story?: { parameters?: Record<string, unknown> } };
-            };
-          }
-        ).__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.throwPlayFunctionExceptions,
-    );
-    expect(throws, `${build.package}'s preview sets throwPlayFunctionExceptions`).toBe(true);
+    expect(
+      await playsThrow(page),
+      `${build.package}'s preview sets throwPlayFunctionExceptions`,
+    ).toBe(true);
     if (build.package !== "editor-ui") return;
     const plays = failing.filter((story) => story.title === FAILING_PLAYS);
-    expect(plays.map((story) => story.name).toSorted()).toEqual(["Failed Check", "Throws"]);
+    expect(plays.map((story) => story.name).toSorted()).toEqual([
+      "Failed Check",
+      "Throwing Off",
+      "Throws",
+    ]);
     for (const story of plays) {
       await showStory(page, build, story.id, "dark");
-      expect(await playFailure(page), `${story.title} › ${story.name}`).toContain(
-        FAILS_ON_PURPOSE_MESSAGE,
-      );
+      const shown = `${story.title} › ${story.name}`;
+      if (story.name === "Throwing Off") {
+        // Its play fails, unseen (#1858): what the check on every story's parameter is for.
+        expect(await playFailure(page), shown).toBeNull();
+        expect(await playsThrow(page), shown).toBe(false);
+      } else {
+        expect(await playFailure(page), shown).toContain(FAILS_ON_PURPOSE_MESSAGE);
+      }
     }
   });
 
@@ -346,6 +367,11 @@ for (const build of BUILDS) {
             await page.setViewportSize({ width: device.width, height: device.height });
           }
           await showStory(page, build, story.id, theme);
+          expect(
+            await playsThrow(page),
+            `${story.title} › ${story.name} sets throwPlayFunctionExceptions back, so its play's ` +
+              "errors would go unseen: remove that setting from the story or its file (#1858)",
+          ).toBe(true);
           // A story that draws after it renders says so until it has (the app's panelStory():
           // its panels register in an effect), so a slow story is waited for, not failed (#365).
           await expect(
