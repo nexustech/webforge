@@ -306,7 +306,7 @@ export function ImageChoice({
         className={cn(
           // 96 px: a name such as `breakfast.jpg` shows whole, only a longer one is cut (#1452).
           "flex w-24 cursor-pointer flex-col items-center gap-1 rounded-sm border border-border p-1 text-center text-xs",
-          "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+          "has-[:focus-visible]:focus-ring",
           selected && "border-selected-edge bg-accent text-accent-foreground",
           // Disabled (#1010): muted text, and the chosen one a muted fill and edge.
           "has-[:disabled]:cursor-default has-[:disabled]:text-disabled",

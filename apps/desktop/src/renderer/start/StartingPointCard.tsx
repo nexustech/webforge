@@ -26,7 +26,7 @@ export function StartingPointCard({
       className={cn(
         "relative flex flex-col overflow-hidden rounded-md border border-border bg-card",
         "hover:border-border-strong has-[:checked]:border-selected-edge has-[:checked]:ring-1 has-[:checked]:ring-selected-edge",
-        "has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring",
+        "has-[input:focus-visible]:focus-ring",
       )}
     >
       <label className="flex cursor-pointer flex-col">

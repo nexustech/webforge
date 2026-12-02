@@ -175,6 +175,8 @@
   --dialog-top: calc(var(--title-bar-height) + var(--dialog-gap));
   --dialog-max-height: calc(100dvh - var(--title-bar-height) - 2rem);
   --dialog-fit-height: calc(100dvh - var(--dialog-top) - 1rem);
+  /* The keyboard's focus (UI rules §8.4, #1734): its outline's width, here and on the canvas. */
+  --focus-width: 2px;
 }
 
 @theme inline {
@@ -257,11 +259,36 @@
   background: var(--canvas-backdrop);
 }
 
+/*
+ * The keyboard's focus, one way (UI rules §8.4, #1734): a `--focus-width` outline in `--ring`,
+ * just outside the control, written `focus-visible:focus-ring` (or `group-focus-visible:…` on the
+ * part that shows a hidden input's focus). An outline, not a ring: Windows' contrast themes drop a
+ * box-shadow, and keep an outline. The base rule below gives it to a control with no class of its
+ * own; one that sets `outline-none` takes `focus-ring` beside it, or says what shows its focus
+ * instead (`pnpm ui-strings` fails one that does neither).
+ */
+@utility focus-ring {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: 0;
+}
+
+/* The same, drawn just inside: for a row or a tab that a scrolling list or a panel would clip. */
+@utility focus-ring-inset {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  /* The focus of a control with no class of its own, as `focus-ring` draws it. */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: 0;
   }
 
   html,

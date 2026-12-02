@@ -221,7 +221,7 @@ export function MediaPanel({
                     aria-pressed={item.id === selectedId}
                     className={cn(
                       "flex w-full flex-col overflow-hidden rounded-sm border border-border bg-input text-left",
-                      "outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring",
+                      "outline-none hover:border-border-strong focus-visible:focus-ring",
                       item.id === selectedId && "border-ring",
                     )}
                     onClick={() => setSelectedId(item.id)}
@@ -428,7 +428,7 @@ function ImageDetails({ image, session, imageUrl }: ImageDetailsProps) {
               type="button"
               aria-label={t("site.media.focalAt", { value: focalText })}
               aria-describedby={ids.focalHint}
-              className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent shadow outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent shadow outline-none focus-visible:focus-ring"
               style={{ left: `${focal.x * 100}%`, top: `${focal.y * 100}%` }}
               onKeyDown={moveWithKeys}
               // The click on the image below moves the point; the marker itself stays put.

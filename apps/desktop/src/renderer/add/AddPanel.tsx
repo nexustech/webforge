@@ -319,7 +319,7 @@ export function AddPanel({
                       return next;
                     });
                   }}
-                  className="flex cursor-default list-none items-center gap-1 rounded-sm py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+                  className="flex cursor-default list-none items-center gap-1 rounded-sm py-1 text-xs font-semibold outline-none focus-visible:focus-ring [&::-webkit-details-marker]:hidden"
                 >
                   <ChevronRightIcon
                     aria-hidden

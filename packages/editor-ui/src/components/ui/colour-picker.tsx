@@ -298,6 +298,7 @@ export function ColourPicker({
           collisionPadding={8}
           className={cn(
             "z-50 flex w-60 flex-col gap-3 rounded-md border border-border-strong bg-popover p-3",
+            // focus: shown by the colour area inside it, which takes the focus when it opens
             "text-popover-foreground shadow-lg outline-none animate-in fade-in-0",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           )}
@@ -322,7 +323,7 @@ export function ColourPicker({
               type="button"
               aria-label={t("ui.colourPicker.beforeName", { hex: opened })}
               data-slot="colour-picker-before"
-              className="flex cursor-pointer flex-col gap-0.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex cursor-pointer flex-col gap-0.5 rounded-sm text-left outline-none focus-visible:focus-ring"
               onClick={() => show(hsvFor(opened, undefined))}
             >
               <span aria-hidden>{t("ui.colourPicker.before")}</span>
@@ -356,7 +357,7 @@ export function ColourPicker({
             aria-valuenow={saturation}
             aria-valuetext={t("ui.colourPicker.areaValue", { saturation, brightness })}
             data-slot="colour-picker-area"
-            className="relative h-36 w-full cursor-crosshair touch-none rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative h-36 w-full cursor-crosshair touch-none rounded-sm outline-none focus-visible:focus-ring"
             style={{
               backgroundColor: hsvToHex({ h: colour.h, s: 1, v: 1 }),
               backgroundImage:
@@ -381,7 +382,7 @@ export function ColourPicker({
             aria-valuenow={hue}
             aria-valuetext={t("ui.colourPicker.hueValue", { degrees: hue })}
             data-slot="colour-picker-hue"
-            className="relative h-3.5 w-full cursor-pointer touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative h-3.5 w-full cursor-pointer touch-none rounded-full outline-none focus-visible:focus-ring"
             style={{
               backgroundImage:
                 "linear-gradient(to right, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00)",

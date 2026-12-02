@@ -349,6 +349,23 @@ describe("EditPanel", () => {
     expect(tabs()).toEqual([t("editPanel.content"), t("editPanel.style")]);
   });
 
+  it("opens on Content, not a hidden Style tab, for an item whose style fields can't be drawn (#1824)", () => {
+    // No content fields, and a style field of a kind the panel has no renderer for (images come
+    // from the app): no Style tab, so the panel opens on the tab it has.
+    const picture = {
+      name: "picture",
+      kind: "image",
+      label: "Picture",
+      group: "style",
+      value: "",
+    } as EditPanelField;
+    render(<EditPanel heading="Logo" fields={[picture]} onChange={vi.fn()} onCommit={vi.fn()} />);
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([t("editPanel.content")]);
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel")).toBeDefined();
+  });
+
   it("keeps the Style tab while a search leaves it empty (#1824)", async () => {
     const user = userEvent.setup();
     render(<EditPanel heading="Heading" fields={fields} onChange={vi.fn()} onCommit={vi.fn()} />);

@@ -123,7 +123,7 @@ export function TourCard({
       className={cn(
         "fixed z-40 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-lg border",
         "border-primary bg-popover p-4 text-popover-foreground shadow-xl outline-none",
-        "focus-visible:ring-2 focus-visible:ring-ring",
+        "focus-visible:focus-ring",
         className,
       )}
       // Placed once measured; until then it's drawn where it will be, unseen.

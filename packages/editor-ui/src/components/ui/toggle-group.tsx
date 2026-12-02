@@ -55,7 +55,7 @@ export function ToggleGroupItem({
     className: cn(
       "inline-flex h-[26px] min-w-7 items-center justify-center gap-1.5 rounded-sm px-2 text-xs",
       "font-medium text-muted-foreground outline-none hover:text-foreground",
-      "focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-disabled",
+      "focus-visible:focus-ring disabled:pointer-events-none disabled:text-disabled",
       "data-[state=on]:bg-accent data-[state=on]:text-accent-foreground",
       "[&_svg]:size-4 [&_svg]:shrink-0",
       className,
