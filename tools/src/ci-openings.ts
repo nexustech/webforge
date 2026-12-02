@@ -195,6 +195,9 @@ export function isE2eJob(name: string, os?: keyof typeof SYSTEMS): boolean {
   return os === undefined ? name.startsWith("E2E (") : name.startsWith(`E2E (${SYSTEMS[os]},`);
 }
 
+/** The most runs read: `gh run list`'s own limit. */
+const RUN_LIMIT = 1000;
+
 const runsSchema = z.array(z.object({ databaseId: z.number(), conclusion: z.string() }));
 const jobsSchema = z.object({
   jobs: z.array(z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable() })),
@@ -234,18 +237,16 @@ export async function main(argv: readonly string[]): Promise<void> {
       what: { type: "string" },
     },
   });
-  const os = z.enum(["windows", "ubuntu", "macos"]).optional().parse(values.os);
-  const since = z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}/)
-    .parse(values.since);
-  const until =
-    values.until === undefined
-      ? "*"
-      : z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}/)
-          .parse(values.until);
+  const os = z
+    .enum(["windows", "ubuntu", "macos"], { error: "--os is windows, ubuntu or macos" })
+    .optional()
+    .parse(values.os);
+  const date = (option: string) =>
+    z.string({ error: `${option} <date> is needed, as YYYY-MM-DD` }).regex(/^\d{4}-\d{2}-\d{2}/, {
+      error: `${option} is a date, as YYYY-MM-DD or a full ISO time`,
+    });
+  const since = date("--since").parse(values.since);
+  const until = values.until === undefined ? "*" : date("--until").parse(values.until);
   const runs = runsSchema
     .parse(
       JSON.parse(
@@ -257,7 +258,7 @@ export async function main(argv: readonly string[]): Promise<void> {
           "--status",
           "completed",
           "--limit",
-          "1000",
+          String(RUN_LIMIT),
           "--created",
           `${since}..${until}`,
           "--json",
@@ -286,16 +287,29 @@ export async function main(argv: readonly string[]): Promise<void> {
         .map((job) => ({ run, job: job.name, id: String(job.id) })),
     )
   ).flat();
-  const found = await pooled(jobs, 8, async ({ run, job, id }) =>
-    linesOf(await gh(["run", "view", run, "--log", "--job", id]).catch(() => ""), { run, job }),
-  );
+  // A log GitHub no longer has, or won't give now, is counted and said, never taken as no openings.
+  const logs = await pooled(jobs, 8, async ({ run, job, id }) => {
+    const log = await gh(["run", "view", run, "--log", "--job", id]).catch(() => undefined);
+    return log === undefined ? undefined : linesOf(log, { run, job });
+  });
+  const found = logs.filter((each) => each !== undefined);
   const named = <T extends { readonly what: string }>(items: T[]) =>
     values.what === undefined
       ? items
       : items.filter((item) => item.what.includes(values.what ?? ""));
   console.log(
-    `From ${runs.length} runs of ci.yml and ${jobs.length} E2E jobs${os === undefined ? "" : ` on ${os}`}.\n`,
+    `From ${runs.length} runs of ci.yml and ${jobs.length} E2E jobs${os === undefined ? "" : ` on ${os}`}.`,
   );
+  if (runs.length >= RUN_LIMIT) {
+    console.log(`Only the latest ${RUN_LIMIT} runs were read: give a later --since or an --until.`);
+  }
+  const unread = jobs.length - found.length;
+  if (unread > 0) {
+    console.log(
+      `${unread === 1 ? "1 job's log" : `${unread} jobs' logs`} couldn't be read, and ${unread === 1 ? "isn't" : "aren't"} counted.`,
+    );
+  }
+  console.log("");
   console.log(
     report(named(found.flatMap((each) => each.steps)), named(found.flatMap((each) => each.work))),
   );
@@ -303,7 +317,13 @@ export async function main(argv: readonly string[]): Promise<void> {
 
 if (import.meta.main) {
   main(process.argv.slice(2)).catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    console.error(
+      error instanceof z.ZodError
+        ? z.prettifyError(error)
+        : error instanceof Error
+          ? error.message
+          : error,
+    );
     process.exitCode = 1;
   });
 }
