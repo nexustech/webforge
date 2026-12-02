@@ -7,10 +7,15 @@ import { ProjectStore } from "@webforge/storage";
 import { readTemplates, TEMPLATES_DIR, type TemplateFolder } from "@webforge/templates/node";
 import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { fillNewSite, newSiteImporter, shippedTemplateReader } from "./new-site.js";
-import { createInlineStorageWriter } from "./storage-writer.js";
+import {
+  createInlineStorageWriter,
+  type ImportItem,
+  type PreparedImport,
+} from "./storage-writer.js";
 
 let dir: string;
 let sitePath: string;
@@ -40,10 +45,15 @@ afterEach(() => {
 });
 
 /** The new file as the session hands it to the fill: its images stored as the writer stores them. */
-const target = () => ({
-  store,
-  importFile: vi.fn(newSiteImporter(createInlineStorageWriter(createWriterJobs()), sitePath)),
-});
+const target = (into: ProjectStore = store, path: string = sitePath) => {
+  const imports = newSiteImporter(createInlineStorageWriter(createWriterJobs()), path);
+  return {
+    store: into,
+    prepare: vi.fn(imports.prepare),
+    storeAll: vi.fn(imports.storeAll),
+    discard: vi.fn(imports.discard),
+  };
+};
 
 describe("fillNewSite (2.14a)", () => {
   // Its eight photos through the storage writer: 0.3–1.8 s on CI's Windows runners, and twice 3–4.2 s,
@@ -69,13 +79,20 @@ describe("fillNewSite (2.14a)", () => {
       expect(Object.keys(site.media).toSorted()).toEqual(
         images.map((image) => image.mediaId).toSorted(),
       );
+      // Each read through the storage writer, by path, off the main thread (R13b); then all of
+      // them stored at once, in the manifest's order, in one transaction (#1852).
+      expect(into.prepare.mock.calls).toEqual(
+        images.map((image) => [image.file, join(imagesDir, image.file)]),
+      );
+      expect(into.storeAll).toHaveBeenCalledOnce();
+      expect(
+        into.storeAll.mock.calls[0]?.[0].map((item) => [
+          item.mediaId,
+          item.originalName,
+          item.prepared.hash,
+        ]),
+      ).toEqual(images.map((image) => [image.mediaId, image.file, image.hash]));
       for (const image of images) {
-        // Through the storage writer, by path, off the main thread (R13b).
-        expect(into.importFile).toHaveBeenCalledWith(
-          image.mediaId,
-          image.file,
-          join(imagesDir, image.file),
-        );
         expect(store.readAsset(image.mediaId), image.file).toMatchObject({
           hash: image.hash,
           mime: image.mimeType,
@@ -137,16 +154,89 @@ describe("fillNewSite (2.14a)", () => {
     // A re-encoded or stale copy of the file: stored under another hash than the Media item names.
     const changed = { ...folder, images: [{ ...first, hash: "0".repeat(64) }] };
 
+    const into = target();
     await expect(
-      fillNewSite(target(), { name: "Bakery", theme: "light", template: "cafe" }, only(changed)),
-    ).rejects.toThrow(`image ${first.file} isn't as its manifest says (stored)`);
+      fillNewSite(into, { name: "Bakery", theme: "light", template: "cafe" }, only(changed)),
+    ).rejects.toThrow(`image ${first.file} isn't as its manifest says (another hash)`);
+    // Checked before anything is written: no image either, and the one prepared is let go.
     expect(store.isEmpty()).toBe(true);
+    expect(store.listAssets()).toEqual([]);
+    expect(into.storeAll).not.toHaveBeenCalled();
+    expect(into.discard).toHaveBeenCalledOnce();
 
-    const failed = { ...target(), importFile: async () => ({ status: "failed" }) as const };
+    const unread = { ...target(), prepare: async () => ({ status: "failed" }) as const };
     await expect(
-      fillNewSite(failed, { name: "Bakery", theme: "light", template: "cafe" }, shipped),
+      fillNewSite(unread, { name: "Bakery", theme: "light", template: "cafe" }, shipped),
     ).rejects.toThrow("(failed)");
+
+    const unstored = { ...target(), storeAll: async () => ({ status: "failed" }) as const };
+    await expect(
+      fillNewSite(unstored, { name: "Bakery", theme: "light", template: "cafe" }, shipped),
+    ).rejects.toThrow("Template cafe's images couldn't be stored");
+    expect(store.isEmpty()).toBe(true);
+    expect(store.listAssets()).toEqual([]);
   });
+
+  // The café's eight photos twice, through the storage writer: as slow as the first test.
+  it(
+    "makes the same site as storing its images one by one did, in the same order (#1852)",
+    async () => {
+      // The old way: each prepared image stored in a transaction of its own.
+      const oldPath = join(dir, "Old.wforge");
+      const old = ProjectStore.create(oldPath, { name: "Site" });
+      const writer = createInlineStorageWriter(createWriterJobs());
+      const oneByOne = {
+        store: old,
+        prepare: (fileName: string, path: string) => writer.prepare(fileName, { path }),
+        discard: (prepared: PreparedImport) => writer.discard(prepared),
+        storeAll: async (items: readonly ImportItem[]) => {
+          for (const { prepared, mediaId, originalName } of items) {
+            const target = { sitePath: oldPath, mediaId, originalName };
+            const outcome = await writer.store(prepared, target);
+            if (outcome.status !== "stored") return outcome;
+          }
+          return { status: "stored" } as const;
+        },
+      };
+      const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;
+      await fillNewSite(oneByOne, request, shipped);
+      old.close();
+      await fillNewSite(target(), request, shipped);
+      store.close();
+
+      // Every row of every table, but a new file's random id and the time it was made.
+      const contentOf = (path: string) => {
+        const db = new Database(path, { readonly: true });
+        try {
+          const rows = (sql: string) => db.prepare(sql).raw().all();
+          return {
+            blobs: rows("SELECT hash, mime, size, data FROM blobs ORDER BY rowid"),
+            assets: rows(
+              "SELECT media_id, blob_hash, mime, width, height, original_name FROM assets ORDER BY media_id",
+            ),
+            documents: rows("SELECT id, kind, blob_hash FROM documents ORDER BY id"),
+            versions: rows("SELECT * FROM versions"),
+            meta: rows(
+              "SELECT key, value FROM meta WHERE key NOT IN ('project_id', 'created_at') ORDER BY key",
+            ),
+            stamp: db.pragma("user_version", { simple: true }),
+          };
+        } finally {
+          db.close();
+        }
+      };
+      const made = contentOf(sitePath);
+      expect(made).toEqual(contentOf(oldPath));
+      expect(made.assets).toHaveLength(templates[0]?.images.length ?? -1);
+      // The blobs stored in the manifest's order, the images before the site's documents.
+      const hashes = made.blobs.map((row) => (Array.isArray(row) ? row[0] : undefined));
+      expect(hashes.slice(0, made.assets.length)).toEqual(
+        templates[0]?.images.map((image) => image.hash),
+      );
+      store = ProjectStore.open(sitePath);
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it("writes the Blank template without a template chosen, named and in the chosen theme (2.15c)", async () => {
     const into = target();
@@ -163,7 +253,8 @@ describe("fillNewSite (2.14a)", () => {
         site.pages[id]?.kind === "page" ? [site.pages[id].title] : [],
       ),
     ).toEqual(["Home", "About", "Contact"]);
-    expect(into.importFile).not.toHaveBeenCalled();
+    expect(into.prepare).not.toHaveBeenCalled();
+    expect(into.storeAll).not.toHaveBeenCalled();
     expect(store.listAssets()).toEqual([]);
     expect(site.media).toEqual({});
   });

@@ -98,10 +98,23 @@ export class SiteFileWriter {
    * (the storage writer hashes while it prepares an import, before it may write).
    */
   put(asset: NewAsset, hash: string = sha256(asset.data)): string {
+    const [stored = hash] = this.putAll([{ asset, hash }]);
+    return stored;
+  }
+
+  /**
+   * Stores several imported files and their assets, as {@link put} does each, in one transaction:
+   * all or none, in the order given. A new site's template images go in at once (#1852): each
+   * commit flushes the file, and on Windows a flush now and then waits a second or more.
+   */
+  putAll(assets: readonly { readonly asset: NewAsset; readonly hash?: string }[]): string[] {
     return stamped(this.#db, () => {
-      this.#db.prepare(INSERT_BLOB).run(hash, asset.mime, asset.data.byteLength, asset.data);
-      this.#upsertAsset(asset, hash);
-      return hash;
+      const insert = this.#db.prepare(INSERT_BLOB);
+      return assets.map(({ asset, hash = sha256(asset.data) }) => {
+        insert.run(hash, asset.mime, asset.data.byteLength, asset.data);
+        this.#upsertAsset(asset, hash);
+        return hash;
+      });
     });
   }
 

@@ -4,6 +4,7 @@ import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandSpec, createCommandRegistry } from "./commands.js";
@@ -51,11 +52,14 @@ function WithCommands({
   commands,
   undoSteps,
   width,
+  siteName = "Bloom Bakery",
 }: {
   readonly commands: readonly CommandSpec[];
   readonly undoSteps?: ReactNode;
   /** The window's width, in pixels: the story's own otherwise. */
   readonly width?: number;
+  /** The site's name in the command box. */
+  readonly siteName?: string;
 }) {
   const [registry] = useState(() => {
     const created = createCommandRegistry();
@@ -66,7 +70,7 @@ function WithCommands({
     <CommandRegistryProvider registry={registry}>
       <div style={width === undefined ? undefined : { width }}>
         <TitleBar
-          siteName="Bloom Bakery"
+          siteName={siteName}
           undoSteps={undoSteps}
           saveStatus={
             <span className="flex items-center gap-1 px-1 text-xs text-save-status">
@@ -330,4 +334,13 @@ export const Palette: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: /^Search commands/ }));
   },
+};
+
+/**
+ * A long site's name at 960 px (#1731): cut in the command box, and whole in a tooltip, on
+ * pointing at it and on the keyboard's focus.
+ */
+export const LongSiteName: Story = {
+  tags: ["wide-window"],
+  render: () => <WithCommands commands={COMMANDS} width={960} siteName={LONG_NAMES.site} />,
 };

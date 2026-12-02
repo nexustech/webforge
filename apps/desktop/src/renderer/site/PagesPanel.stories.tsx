@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CollectionId, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 
 const page = (id: string, title: string, extra: Partial<PageEntry> = {}): PageEntry => ({
@@ -211,5 +212,23 @@ export const DeleteBlog: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await body.findByRole("menuitem", { name: "Delete…" }));
     await body.findByRole("alertdialog");
+  },
+};
+
+/**
+ * Long page and folder names (#1731): each wraps to a second line in the panel, its icon and its
+ * marks on the first, never cut.
+ */
+export const LongNames: Story = {
+  args: {
+    site: (() => {
+      const base = site();
+      const about = base.pages["about" as PageId];
+      const winter = base.pages["winter" as PageId];
+      if (about === undefined || winter === undefined) throw new Error("no pages");
+      about.title = LONG_NAMES.page;
+      winter.title = "Winter specials, with mince pies and stollen";
+      return base;
+    })(),
   },
 };

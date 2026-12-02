@@ -247,8 +247,9 @@ export function flagAwaitingReview(
   const passed = new Map<number, string>();
   const commented = new Map<number, ReadonlySet<string>>();
   for (const pr of open.filter(isCandidate)) {
-    // As the merge queue's `ci_of` reads it (keep the two in step): a "Run workflow" run on the
-    // same commit isn't the PR's.
+    // A pull-request run on the head, as the merge queue reads it (`ci-of.ts`): a "Run workflow"
+    // run on the same commit isn't the PR's. Only a held run is missing from this lookup (#1878),
+    // and a held run hasn't passed.
     const runs = ghJson(runSchema, gh, [
       ...["run", "list", "--workflow", "ci.yml", "--commit", pr.headRefOid],
       ...["--event", "pull_request", "--json", RUN_FIELDS],

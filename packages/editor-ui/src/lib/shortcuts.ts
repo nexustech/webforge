@@ -81,3 +81,11 @@ export function formatShortcut(shortcut: string, mac = isMac()): string {
     .filter(Boolean)
     .join("+");
 }
+
+/**
+ * `label` with `shortcut` as people read it, as a tooltip or a command's name shows it: "Close
+ * (Esc)", "Undo (⌘Z)". Just `label` without one. The one place this form is built (#1731).
+ */
+export function withKeys(label: string, shortcut: string | undefined, mac = isMac()): string {
+  return shortcut === undefined ? label : `${label} (${formatShortcut(shortcut, mac)})`;
+}

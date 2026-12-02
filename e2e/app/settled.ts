@@ -25,6 +25,11 @@ export type SettleOptions = {
    * element on the canvas. `false` when something is laid over the target on purpose.
    */
   readonly at?: { readonly x: number; readonly y: number } | false;
+  /**
+   * Whether to scroll the target into view first, as a press would: `false` to show it can be
+   * pressed where it is, with no scroll (#1850). Scrolled by default.
+   */
+  readonly scroll?: boolean;
 };
 
 /**
@@ -51,7 +56,7 @@ export async function settled(
   options: SettleOptions = {},
 ): Promise<Box> {
   const at = options.at;
-  if (at !== false) await target.scrollIntoViewIfNeeded();
+  if (at !== false && options.scroll !== false) await target.scrollIntoViewIfNeeded();
   const look = () =>
     target.evaluate(
       (element, { at, wrapper }) => {
@@ -87,10 +92,22 @@ export async function settled(
               : 1;
           const x = at === undefined ? rect.left + rect.width / 2 : rect.left + at.x / zoom;
           const y = at === undefined ? rect.top + rect.height / 2 : rect.top + at.y / zoom;
+          const named = (hit: Element) =>
+            `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
           const hit = element.ownerDocument.elementFromPoint(x, y);
           if (hit === null) covered = `nothing: ${cut ?? "the point is off its page"}`;
           else if (hit !== element && !element.contains(hit) && hit !== element.closest(wrapper)) {
-            covered = `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
+            covered = named(hit);
+          } else if (frame !== null && frame !== undefined) {
+            // And in the window, the frame there: the canvas around it may scroll it out of sight
+            // sideways, behind a panel, where the frame's own page still has it (#1850).
+            const box = frame.getBoundingClientRect();
+            const outer = frame.ownerDocument.elementFromPoint(
+              box.left + frame.clientLeft * zoom + x * zoom,
+              box.top + frame.clientTop * zoom + y * zoom,
+            );
+            if (outer === null) covered = "nothing: the point is off the window";
+            else if (outer !== frame) covered = `${named(outer)} in the window, not the canvas`;
           }
         }
         // A finite animation still running on it or around it, such as a dialog's opening zoom.

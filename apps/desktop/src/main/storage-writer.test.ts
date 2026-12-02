@@ -158,6 +158,40 @@ describe("createStorageWriter", () => {
     expect(await wrong).toEqual({ status: "failed" });
   });
 
+  it("stores several prepared imports in one step, by their tokens, in order (#1852)", async () => {
+    const fake = fakeThread();
+    const writer = createStorageWriter(() => fake.thread);
+    const first = writer.prepare("a.jpg", bytes(1));
+    const second = writer.prepare("b.jpg", bytes(2));
+    fake.emit("message", preparedAnswer(1));
+    fake.emit("message", preparedAnswer(2));
+    const a = await first;
+    const b = await second;
+    if (a.status !== "prepared" || b.status !== "prepared") throw new Error("Not prepared");
+
+    const items = [
+      { prepared: b, mediaId: "oven", originalName: "b.jpg" },
+      { prepared: a, mediaId: "shop", originalName: "a.jpg" },
+    ];
+    const stored = writer.storeAll("site.wforge", items);
+    fake.emit("message", { id: 3, outcome: { status: "stored" } });
+    expect(await stored).toEqual({ status: "stored" });
+    expect(fake.sent.at(-1)?.message).toEqual({
+      id: 3,
+      type: "store-all",
+      sitePath: "site.wforge",
+      items: [
+        { prepared: 2, mediaId: "oven", originalName: "b.jpg" },
+        { prepared: 1, mediaId: "shop", originalName: "a.jpg" },
+      ],
+    });
+
+    // Another step's answer is no answer: failed, not stored.
+    const again = writer.storeAll("site.wforge", items);
+    fake.emit("message", { id: 4, outcome: { status: "skipped" } });
+    expect(await again).toEqual({ status: "failed" });
+  });
+
   it("tells the thread to forget an import that goes no further", async () => {
     const fake = fakeThread();
     const writer = createStorageWriter(() => fake.thread);

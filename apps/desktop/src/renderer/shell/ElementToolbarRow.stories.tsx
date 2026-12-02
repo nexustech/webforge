@@ -1,21 +1,33 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { BREADCRUMB_LINE_CLASS } from "../editor/CanvasBreadcrumbs.js";
+import type { Crumb } from "../editor/breadcrumbs.js";
+import { BREADCRUMB_LINE_CLASS, BreadcrumbSteps } from "../editor/CanvasBreadcrumbs.js";
 import { ColumnsTools } from "../editor/ColumnsToolbar.js";
 import { FooterTools } from "../editor/FooterToolbar.js";
 import { MobileMenuToggle } from "../editor/HeaderToolbar.js";
 import { HeadingLevelToolbar } from "../editor/HeadingToolbar.js";
 import { ListItemsToolbar } from "../editor/ListToolbar.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { ElementToolbarRow } from "./ElementToolbarRow.js";
+
+/** The steps to the selected element: the page, its Section and the element. */
+const CRUMBS: readonly Crumb[] = [
+  { id: null, label: "Home" },
+  { id: "section-1", label: "Section" },
+  { id: "columns-1", label: "Columns" },
+];
 
 const meta = {
   title: "Shell/ElementToolbarRow",
   component: ElementToolbarRow,
-  // At the breadcrumb line's right end (UI5b), as wide as the canvas in a 1280 px window.
+  // At the breadcrumb line's right end (UI5b), as wide as the canvas in a 1280 px window, after
+  // the line's own steps.
   render: (args, { parameters }) => (
     <div className={BREADCRUMB_LINE_CLASS} style={{ width: parameters.lineWidth ?? 760 }}>
-      <span className="min-w-28 flex-1 truncate text-xs text-muted-foreground">
-        My site › Section › Element
-      </span>
+      <BreadcrumbSteps
+        crumbs={parameters.crumbs ?? CRUMBS}
+        onSelect={() => undefined}
+        onOutline={() => undefined}
+      />
       <ElementToolbarRow {...args} />
     </div>
   ),
@@ -134,4 +146,16 @@ export const FooterSelected: Story = {
 /** A Footer of its text alone: no column to remove. */
 export const FooterNoColumns: Story = {
   args: { children: <FooterTools count={0} {...footerActions} /> },
+};
+
+/**
+ * A page with a long name, at the narrow line (#1731): its step is cut, and whole in a tooltip on
+ * pointing at it and on the keyboard's focus.
+ */
+export const LongPageName: Story = {
+  parameters: {
+    lineWidth: 385,
+    crumbs: [{ id: null, label: LONG_NAMES.page }, ...CRUMBS.slice(1)],
+  },
+  args: { children: <HeadingLevelToolbar value="medium" onChange={() => undefined} /> },
 };

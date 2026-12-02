@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   formatShortcut,
   tipWithReason,
+  withKeys,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
@@ -63,8 +64,7 @@ export function CommandButton({
     status === undefined
       ? (command.tooltip ?? command.label)
       : t("shell.withStatus", { name: command.label, status });
-  const tip =
-    command.shortcut === undefined ? name : `${name} (${formatShortcut(command.shortcut)})`;
+  const tip = withKeys(name, command.shortcut);
   const shown = text ?? status;
   // On a narrow title bar, the part of the status that most needs doing (#1166): "12 to fix".
   const narrow = alwaysText && text === undefined ? command.shortStatus : undefined;

@@ -422,8 +422,14 @@ describe("a narrow toolbar (#1008)", () => {
       name: "Page size 375 × 900 @ 100%: choose a device",
     });
     expect(sizeButton.textContent).toBe("");
+    // The View menu's button an icon too, still named View, with its name in a tooltip (#1769).
+    const view = screen.getByRole("button", { name: "View" });
+    expect(view.textContent).toBe("");
+    await user().hover(view);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("View");
+    await user().unhover(view);
 
-    await user().click(screen.getByRole("button", { name: "View" }));
+    await user().click(view);
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Zoom In",
       "Zoom Out",
@@ -435,6 +441,12 @@ describe("a narrow toolbar (#1008)", () => {
     expect(onZoomChange).toHaveBeenCalledOnce();
     await user().click(screen.getByRole("menuitem", { name: "Rotate" }));
     expect(onViewportChange).toHaveBeenCalledExactlyOnceWith(812);
+  });
+
+  it("keeps the View menu's word while the toolbar has room for it (#1769)", () => {
+    toolbarOf(2000, 1000);
+    setUp();
+    expect(screen.getByRole("button", { name: "View" }).textContent).toBe("View");
   });
 
   it("takes a width from the View menu's Canvas Width…, as the width box did", async () => {
@@ -687,5 +699,55 @@ describe("Show mobile menu (UX-26)", () => {
     act(() => session.setViewport("mobile"));
 
     expect(toggle()).not.toBeNull();
+  });
+});
+
+describe("the page picker's width (#1769)", () => {
+  /** A canvas that measures each character 8 px wide: a test's page can't measure text. */
+  const measuring = () =>
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      font: "",
+      measureText: (text: string) => ({ width: text.length * 8 }),
+    } as never);
+  const picker = (title: string) => {
+    render(
+      <CanvasToolbar
+        pages={[
+          { id: ABOUT, title },
+          { id: HOME, title: "Home" },
+        ]}
+        shownPageId={ABOUT}
+        onShowPage={vi.fn()}
+        viewport="desktop"
+        onViewportChange={vi.fn()}
+        zoom="fit"
+        onZoomChange={vi.fn()}
+        size={null}
+        canvas={DEFAULT_PREFERENCES.canvas}
+        onCanvasChange={vi.fn()}
+      />,
+    );
+    return screen.getByRole("combobox", { name: "Page shown" });
+  };
+
+  it("is never narrower than its page's title, up to 20 characters, with no tooltip", async () => {
+    onTestFinished(measuring().mockRestore);
+    // 19 characters, 152 px, and the picker's 36 px beside them.
+    const select = picker("Opening hours & map");
+    expect(select.style.minWidth).toBe("188px");
+    await userEvent.hover(select);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("cuts a longer title at 20 characters, and shows it whole in a tooltip", async () => {
+    onTestFinished(measuring().mockRestore);
+    const title = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
+    const select = picker(title);
+    // 20 characters of 8 px, and 36 px.
+    expect(select.style.minWidth).toBe("196px");
+    expect(select.className).toContain("text-ellipsis");
+    await userEvent.hover(select);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
   });
 });

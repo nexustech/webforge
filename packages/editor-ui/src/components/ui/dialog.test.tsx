@@ -446,6 +446,36 @@ describe("the X's tooltip (UI rules §8.4, #1743)", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("shows none as a dialog opens with its first focus on the X, then shows it on pointing (#1731)", async () => {
+    // Nothing to focus but the X: Radix gives it the first focus, opened from the keyboard.
+    function Notice() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open Notice
+          </button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent>
+              <DialogTitle>Notice</DialogTitle>
+              <DialogDescription>Nothing to do here.</DialogDescription>
+            </DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<Notice />);
+    screen.getByRole("button", { name: "Open Notice" }).focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(x());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    await user.hover(x());
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(NAMED);
+  });
+
   it("closes on the first Esc and leaves the dialog open; the second Esc closes the dialog", async () => {
     const user = await setup();
     await user.hover(x());
