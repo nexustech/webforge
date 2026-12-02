@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import {
@@ -204,6 +205,19 @@ export type ProjectSessionOptions = {
    */
   readonly writer?: StorageWriter;
 };
+
+/**
+ * Removes the file a new site's creation made, and a journal SQLite may have left beside it, when
+ * filling it failed (#1852). Never throws: the fill's own error is the one to report, and a file
+ * that can't be removed is logged by its code only.
+ */
+async function removeMadeFile(path: string): Promise<void> {
+  for (const each of [path, `${path}-journal`]) {
+    await rm(each, { force: true }).catch((error: unknown) =>
+      logFailure("Webforge could not remove a new site it couldn't fill", error),
+    );
+  }
+}
 
 /**
  * The site open in the main process. At most one site is open at a time; opening or creating
@@ -484,17 +498,19 @@ export class ProjectSession {
     return result;
   }
 
-  /** A new site's file at `path`, filled as New Site asked, if it did; closed again if that fails. */
+  /**
+   * A new site's file at `path`, filled as New Site asked, if it did. If filling it fails, the file
+   * is closed and removed (#1852): a site with no pages, made of half a template, is no site to
+   * leave behind.
+   */
   async #newStore(path: string, name: string, newSite?: NewSiteFill): Promise<ProjectStore> {
     const store = this.#createStore(path, name);
     if (newSite === undefined) return store;
     try {
-      await newSite.fill({
-        store,
-        importFile: newSiteImporter(this.#writer, path),
-      });
+      await newSite.fill({ store, ...newSiteImporter(this.#writer, path) });
     } catch (error) {
       store.close();
+      await removeMadeFile(path);
       throw error;
     }
     return store;

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -244,13 +245,19 @@ describe("ProjectSession", () => {
     });
 
     const photo = join(TEMPLATES_DIR, "cafe", "images", "hero.jpg");
-    let stored: Awaited<ReturnType<NewSiteTarget["importFile"]>> | undefined;
+    let hash = "";
+    let stored: Awaited<ReturnType<NewSiteTarget["storeAll"]>> | undefined;
 
     const result = await session.create(join(dir, "bakery.wforge"), {
       name: "Rosa's Bakery",
-      fill: async ({ store, importFile }) => {
+      fill: async ({ store, prepare, storeAll }) => {
         // Into the new file, through the storage writer, before it opens.
-        stored = await importFile("photo00000000000", "hero.jpg", photo);
+        const prepared = await prepare("hero.jpg", photo);
+        if (prepared.status !== "prepared") throw new Error("The photo wasn't prepared");
+        hash = prepared.hash;
+        stored = await storeAll([
+          { prepared, mediaId: "photo00000000000", originalName: "hero.jpg" },
+        ]);
         store.saveSite(site);
       },
     });
@@ -260,18 +267,18 @@ describe("ProjectSession", () => {
       project: { name: "Rosa's Bakery", fileName: "bakery.wforge" },
     });
     expect(await session.readSite()).toEqual({ status: "ok", site });
-    expect(stored).toMatchObject({ status: "stored" });
+    expect(stored).toEqual({ status: "stored" });
     const sessionId = session.current()?.sessionId ?? "";
-    const hash = stored?.status === "stored" ? stored.hash : "";
     const media = await session.forSession(sessionId).readMedia(hash);
     expect(new Uint8Array(media?.data ?? [])).toEqual(new Uint8Array(readFileSync(photo)));
   });
 
-  it("keeps the current site, and closes the new file, when filling it fails (2.14a)", async () => {
+  it("keeps the current site, and closes and removes the new file, when filling it fails (2.14a, #1852)", async () => {
     await session.create(join(dir, "good.wforge"));
     let filled: ProjectStore | undefined;
+    const made = join(dir, "new.wforge");
 
-    const result = await session.create(join(dir, "new.wforge"), {
+    const result = await session.create(made, {
       name: "New",
       fill: async ({ store }) => {
         filled = store;
@@ -281,8 +288,10 @@ describe("ProjectSession", () => {
 
     expect(result).toEqual({ status: "failed", reason: "unknown" });
     expect(session.current()?.fileName).toBe("good.wforge");
-    // Closed: its file can be deleted, which Windows refuses while it is open.
+    // Closed, and its file removed, with no journal beside it: no site with no pages is left.
     expect(() => filled?.readDocuments()).toThrow();
+    expect(existsSync(made)).toBe(false);
+    expect(existsSync(`${made}-journal`)).toBe(false);
   });
 
   it("saves a copy of the open site as a ZIP that opens again as a new site (4.7)", async () => {
@@ -714,6 +723,7 @@ describe("ProjectSession site (A13)", () => {
       warm: () => undefined,
       prepare: vi.fn(),
       store,
+      storeAll: vi.fn(),
       discard: vi.fn(),
       putBlobs: vi.fn(),
       cleanUp: vi.fn(async () => ({ status: "failed" as const })),
@@ -1129,6 +1139,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
         return outcome.status === "prepared" ? { ...outcome, token: 1 } : outcome;
       },
       store: async (prepared, target) => jobs.store(prepared.token, target),
+      storeAll: async () => ({ status: "failed" }),
       discard: (prepared) => jobs.discard(prepared.token),
       putBlobs: async (sitePath, blobs, asset) => jobs.putBlobs(sitePath, blobs, asset),
       cleanUp: async (sitePath) => jobs.cleanUp(sitePath),

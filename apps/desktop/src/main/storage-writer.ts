@@ -32,6 +32,13 @@ type ImportTarget = {
   readonly originalName: string;
 };
 
+/** One of several prepared imports stored at once, and the Media item it's the asset of. */
+export type ImportItem = {
+  readonly prepared: PreparedImport;
+  readonly mediaId: string;
+  readonly originalName: string;
+};
+
 /**
  * Stores imports, pasted and downloaded files in the open site's file, and cleans it up as it
  * closes, off the main thread (R13b, ADR 0013, #664).
@@ -58,6 +65,12 @@ export type StorageWriter = {
   ): Promise<PreparedImport | Exclude<PrepareOutcome, { status: "prepared" }>>;
   /** Stores a prepared import, while its caller holds the store gate alone. Never throws. */
   store(prepared: PreparedImport, target: ImportTarget): Promise<StoreOutcome>;
+  /**
+   * Stores several prepared imports in `sitePath`, in one transaction, in their order, all or
+   * none: a new site's template images (#1852). Each prepared import is used up, stored or not.
+   * While its caller holds the store gate alone, or has the file to itself. Never throws.
+   */
+  storeAll(sitePath: string, items: readonly ImportItem[]): Promise<StoreOutcome>;
   /** Forgets a prepared import that goes no further, such as one for a site that has closed. */
   discard(prepared: PreparedImport): void;
   /**
@@ -210,6 +223,19 @@ export function createStorageWriter(
       }));
       return outcome.status === "stored" ? outcome : { status: "failed" };
     },
+    async storeAll(sitePath, items) {
+      const outcome = await ask((id) => ({
+        id,
+        type: "store-all",
+        sitePath,
+        items: items.map(({ prepared, mediaId, originalName }) => ({
+          prepared: prepared.token,
+          mediaId,
+          originalName,
+        })),
+      }));
+      return outcome.status === "stored" ? outcome : { status: "failed" };
+    },
     discard(prepared) {
       try {
         thread?.postMessage({ id: nextId++, type: "discard", prepared: prepared.token });
@@ -268,6 +294,15 @@ export function createInlineStorageWriter(jobs: WriterJobs): StorageWriter {
       return outcome.status === "prepared" ? { ...outcome, token } : outcome;
     },
     store: async (prepared, target) => jobs.store(prepared.token, target),
+    storeAll: async (sitePath, items) =>
+      jobs.storeAll(
+        sitePath,
+        items.map(({ prepared, mediaId, originalName }) => ({
+          prepared: prepared.token,
+          mediaId,
+          originalName,
+        })),
+      ),
     discard: (prepared) => jobs.discard(prepared.token),
     putBlobs: async (sitePath, blobs, asset) => jobs.putBlobs(sitePath, blobs, asset),
     cleanUp: async (sitePath, options = {}) =>

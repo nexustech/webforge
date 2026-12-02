@@ -36,7 +36,7 @@ describe("the opening's step times (#1560)", () => {
     const timings = await loaded("1");
 
     timings.timeStep("make the file", () => undefined);
-    await timings.timeStepLater("image 1 of 2", async () => undefined);
+    await timings.timeStepLater("prepare image 1 of 2", async () => undefined);
     expect(() =>
       timings.timeStep("flush the new file", () => {
         throw new Error("disk full");
@@ -50,7 +50,7 @@ describe("the opening's step times (#1560)", () => {
     const steps = timings.recordedSteps();
     expect(steps.map((each) => each.step)).toEqual([
       "make the file",
-      "image 1 of 2",
+      "prepare image 1 of 2",
       "flush the new file",
       "open the session",
       "a frame finished loading",

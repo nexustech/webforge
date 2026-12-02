@@ -13,11 +13,19 @@ const tempDir = tempDirFactory("webforge-writer-jobs-");
 
 /** A writer that records what it is asked to store. */
 function recordingWriter() {
-  const put = vi.fn((_asset: unknown, hash?: string) => hash ?? "");
+  const putAll = vi.fn((assets: readonly { readonly hash?: string }[]) =>
+    assets.map(({ hash }) => hash ?? ""),
+  );
   const putBlobs = vi.fn((blobs: readonly unknown[]) => blobs.map(() => "b".repeat(64)));
   const cleanUp = vi.fn(() => ({ blobs: 1, bytes: 10, assets: 0, vacuumed: false, freedBytes: 0 }));
   const close = vi.fn();
-  return { put, putBlobs, cleanUp, close, open: vi.fn(() => ({ put, putBlobs, cleanUp, close })) };
+  return {
+    putAll,
+    putBlobs,
+    cleanUp,
+    close,
+    open: vi.fn(() => ({ putAll, putBlobs, cleanUp, close })),
+  };
 }
 
 describe("createWriterJobs", () => {
@@ -34,12 +42,74 @@ describe("createWriterJobs", () => {
     const target = { sitePath: "site.wforge", mediaId: "shop", originalName: "shop.jpg" };
     expect(jobs.store(7, target)).toEqual({ status: "stored" });
     expect(writer.open).toHaveBeenCalledWith("site.wforge");
-    expect(writer.put).toHaveBeenCalledWith(
-      expect.objectContaining({ mediaId: "shop", mime: "image/jpeg", originalName: "shop.jpg" }),
-      prepared.status === "prepared" ? prepared.hash : "",
-    );
+    expect(writer.putAll).toHaveBeenCalledWith([
+      {
+        asset: expect.objectContaining({
+          mediaId: "shop",
+          mime: "image/jpeg",
+          originalName: "shop.jpg",
+        }),
+        hash: prepared.status === "prepared" ? prepared.hash : "",
+      },
+    ]);
     // Stored once: the bytes are gone.
     expect(jobs.store(7, target)).toEqual({ status: "failed" });
+  });
+
+  it("stores several prepared imports through one writer, in their order (#1852)", async () => {
+    const writer = recordingWriter();
+    const jobs = createWriterJobs(writer.open);
+    const shop = await jobs.prepare(1, "shop.jpg", { data: heroPhoto() });
+    const oven = await jobs.prepare(2, "oven.jpg", { data: heroPhoto() });
+    const items = [
+      { prepared: 2, mediaId: "oven", originalName: "oven.jpg" },
+      { prepared: 1, mediaId: "shop", originalName: "shop.jpg" },
+    ];
+
+    expect(jobs.storeAll("site.wforge", items)).toEqual({ status: "stored" });
+
+    // One connection, one call: one transaction.
+    expect(writer.open).toHaveBeenCalledOnce();
+    expect(writer.putAll).toHaveBeenCalledOnce();
+    expect(writer.putAll.mock.calls[0]?.[0]).toEqual([
+      {
+        asset: expect.objectContaining({ mediaId: "oven", originalName: "oven.jpg" }),
+        hash: oven.status === "prepared" ? oven.hash : "",
+      },
+      {
+        asset: expect.objectContaining({ mediaId: "shop", originalName: "shop.jpg" }),
+        hash: shop.status === "prepared" ? shop.hash : "",
+      },
+    ]);
+    expect(writer.close).toHaveBeenCalledOnce();
+    // Used up: stored once.
+    expect(jobs.storeAll("site.wforge", items)).toEqual({ status: "failed" });
+  });
+
+  it("stores none of several when one wasn't prepared, or the writer fails, using all up", async () => {
+    const writer = recordingWriter();
+    const jobs = createWriterJobs(writer.open);
+    await jobs.prepare(1, "shop.jpg", { data: heroPhoto() });
+
+    const missing = [
+      { prepared: 1, mediaId: "shop", originalName: "shop.jpg" },
+      { prepared: 9, mediaId: "oven", originalName: "oven.jpg" },
+    ];
+    expect(jobs.storeAll("site.wforge", missing)).toEqual({ status: "failed" });
+    expect(writer.open).not.toHaveBeenCalled();
+    // The one that was prepared is gone too: nothing waits on it.
+    expect(
+      jobs.store(1, { sitePath: "site.wforge", mediaId: "shop", originalName: "shop.jpg" }),
+    ).toEqual({ status: "failed" });
+
+    await jobs.prepare(3, "shop.jpg", { data: heroPhoto() });
+    writer.putAll.mockImplementationOnce(() => {
+      throw new Error("disk full");
+    });
+    expect(
+      jobs.storeAll("site.wforge", [{ prepared: 3, mediaId: "shop", originalName: "shop.jpg" }]),
+    ).toEqual({ status: "failed" });
+    expect(writer.close).toHaveBeenCalledOnce();
   });
 
   it("forgets what it discards, and stores nothing it didn't prepare", async () => {
