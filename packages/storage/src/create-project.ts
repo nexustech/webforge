@@ -15,7 +15,7 @@ import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
 import type { CreateStepTimer } from "./store-types.js";
 
 /** Each step run as it is, untimed. */
-const untimed: CreateStepTimer = (_step, run) => run();
+export const untimed: CreateStepTimer = (_step, run) => run();
 
 /** A temporary name beside `path`, hidden, for a file written there before it's renamed into place. */
 const tempPathFor = (path: string) => join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);

@@ -454,7 +454,8 @@ export class ProjectSession {
    *
    * New Site (2.14a) gives `newSite`: the site's name as typed, and `fill`, which writes its
    * pages, theme and Media into the new file before it opens, its images through the storage
-   * writer. A fill that fails closes the file, and the open site stays open.
+   * writer, under a temporary name it is moved from only once filled: a fill that fails leaves a
+   * file at `path` as it was, and the open site stays open (#1870).
    */
   async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
     const target = withProjectExtension(path);

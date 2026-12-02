@@ -29,7 +29,7 @@ import {
 } from "./blob-reach.js";
 import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./connection.js";
 import { stamped } from "./content-check.js";
-import { createProjectFile, stageProjectFile, writeInPlace } from "./create-project.js";
+import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError } from "./errors.js";
 import { FORMAT_VERSION } from "./schema.js";
 import {
@@ -132,7 +132,7 @@ export class ProjectStore {
    */
   static create(path: string, options: CreateProjectOptions): ProjectStore {
     createProjectFile(path, options.name, options.timed);
-    const timed = options.timed ?? ((_step, run) => run());
+    const timed = options.timed ?? untimed;
     return timed("check the new file", () => ProjectStore.open(path));
   }
 
@@ -143,7 +143,7 @@ export class ProjectStore {
    */
   static stage(path: string, options: CreateProjectOptions): StagedProject {
     const staged = stageProjectFile(path, options.name, options.timed);
-    const timed = options.timed ?? ((_step, run) => run());
+    const timed = options.timed ?? untimed;
     let store: ProjectStore;
     try {
       store = timed("check the new file", () => ProjectStore.open(staged.tempPath));
