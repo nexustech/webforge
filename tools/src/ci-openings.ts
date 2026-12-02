@@ -1,0 +1,309 @@
+// What CI's openings cost (#1625, #1809, #1560): the `[steps]` and `[work]` lines the E2E suite
+// prints for every timed opening, collected from the logs of CI's runs since a date and summed up.
+//
+// - `[steps]` (`e2e/app/steps.ts`, #1560): each step main timed after Create, with its ms. The
+//   report gives each step's median, p90 and slowest, counts the openings with a step over 200 ms
+//   and over 1 s, and lists the 20 slowest by run, job and what was opened: where a wait was.
+// - `[work]` (`e2e/app/budget.ts`, #1466): an opening's CPU-seconds against its budget, and its
+//   wall clock against its backstop. The report gives each opening's medians and slowest, and how
+//   close it came to its budget.
+//
+// Usage (the root "ci-openings" script):
+//   pnpm ci-openings --since 2026-11-30 [--os windows] [--what Photographer] [--until 2026-12-02]
+//   --since <date>  the first day (UTC) of the CI runs to read, as YYYY-MM-DD or a full ISO time
+//   --until <date>  the last moment (UTC) to read, now by default
+//   --os <name>     only the E2E jobs on that system: windows, ubuntu or macos
+//   --what <text>   only the openings whose name holds the text
+// It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
+// It reads the logs of completed runs of ci.yml only, eight at a time, and prints Markdown that
+// can go on an issue as it is. Logs hold only test names and timings: nothing of a site's content.
+//
+// This file has no relative imports so Node can run it directly with type stripping.
+
+import { execFile } from "node:child_process";
+import { parseArgs } from "node:util";
+import { z } from "zod";
+
+/** A step main timed in an opening, with its ms. */
+export type Step = { readonly step: string; readonly ms: number };
+
+/** Where a line came from: its run, and the job's name. */
+export type Source = { readonly run: string; readonly job: string };
+
+/** An opening's `[steps]` line: what was opened, and each step's time. */
+export type Steps = Source & { readonly what: string; readonly steps: readonly Step[] };
+
+/** An opening's `[work]` line: its CPU-seconds and wall clock, each against its budget. */
+export type Work = Source & {
+  readonly what: string;
+  readonly cpuSeconds: number;
+  readonly cpuBudget: number;
+  readonly wallMs: number;
+  readonly wallBudget: number;
+};
+
+/** A set of numbers summed up: how many, their median, their 90th percentile and the largest. */
+export type Spread = {
+  readonly count: number;
+  readonly median: number;
+  readonly p90: number;
+  readonly max: number;
+};
+
+/** A step slower than this is listed, with its opening. */
+export const SLOW_MS = 200;
+
+/** A step slower than this is a stall (#1625's criterion). */
+export const STALL_MS = 1000;
+
+/** The most openings with a slow step that are listed, slowest first. */
+export const LISTED = 20;
+
+const STEPS_LINE =
+  /\[steps\] (.+?): Each step after Create, its ms \(and when it ended, after Create\): (.+)$/;
+const STEP = /(.+?) (\d+(?:\.\d+)?) \(\+-?\d+\)(?:, |$)/g;
+const WORK_LINE =
+  /\[work\] (.+?): (\d+(?:\.\d+)?) CPU-s of (\d+(?:\.\d+)?) .*, (\d+) ms of (\d+)(?:;.*)?$/;
+
+/** The `[steps]` line in `line`, or undefined if it holds none (or one with no steps). */
+export function parseSteps(line: string, source: Source): Steps | undefined {
+  const found = STEPS_LINE.exec(line.trimEnd());
+  if (found === null) return undefined;
+  const [, what = "", list = ""] = found;
+  const steps = [...list.matchAll(STEP)].map(([, step = "", ms = "0"]) => ({
+    step: step.trim(),
+    ms: Number(ms),
+  }));
+  return steps.length === 0 ? undefined : { ...source, what, steps };
+}
+
+/** The `[work]` line of an opening in `line`, or undefined if it holds none. */
+export function parseWork(line: string, source: Source): Work | undefined {
+  const found = WORK_LINE.exec(line.trimEnd());
+  if (found === null) return undefined;
+  const [, what = "", cpu = "0", cpuBudget = "0", wall = "0", wallBudget = "0"] = found;
+  return {
+    ...source,
+    what,
+    cpuSeconds: Number(cpu),
+    cpuBudget: Number(cpuBudget),
+    wallMs: Number(wall),
+    wallBudget: Number(wallBudget),
+  };
+}
+
+/** Every `[steps]` and `[work]` line in a job's log. */
+export function linesOf(log: string, source: Source): { steps: Steps[]; work: Work[] } {
+  const steps: Steps[] = [];
+  const work: Work[] = [];
+  for (const line of log.split(/\r?\n/)) {
+    const opened = parseSteps(line, source);
+    if (opened !== undefined) steps.push(opened);
+    const cost = parseWork(line, source);
+    if (cost !== undefined) work.push(cost);
+  }
+  return { steps, work };
+}
+
+/** `values` summed up; all zeros when there are none. */
+export function spread(values: readonly number[]): Spread {
+  const sorted = values.toSorted((a, b) => a - b);
+  const at = (share: number) =>
+    sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
+  if (sorted.length === 0) return { count: 0, median: 0, p90: 0, max: 0 };
+  const middle = sorted.length / 2;
+  const median = Number.isInteger(middle)
+    ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
+    : (sorted[Math.floor(middle)] ?? 0);
+  return { count: sorted.length, median, p90: at(0.9) ?? 0, max: sorted.at(-1) ?? 0 };
+}
+
+/** `n` rounded for a table: one decimal under 100, none above. */
+const shown = (n: number) => (n < 100 ? n.toFixed(1) : Math.round(n).toLocaleString("en-GB"));
+
+/** Groups `items` by `key`, in the order each key is first met. */
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const name = key(item);
+    groups.set(name, [...(groups.get(name) ?? []), item]);
+  }
+  return groups;
+}
+
+/** The report: each step's spread, the slow openings, and each opening's cost against budget. */
+export function report(steps: readonly Steps[], work: readonly Work[]): string {
+  const out: string[] = [];
+  out.push(`**Openings with steps:** ${steps.length}. **With a cost:** ${work.length}.`, "");
+
+  if (steps.length > 0) {
+    out.push("| Step | Openings | Median ms | p90 | Slowest |", "| --- | --- | --- | --- | --- |");
+    const byStep = groupBy(
+      steps.flatMap((opening) => opening.steps),
+      (step) => step.step,
+    );
+    for (const [name, each] of byStep) {
+      const { count, median, p90, max } = spread(each.map((step) => step.ms));
+      out.push(`| ${name} | ${count} | ${shown(median)} | ${shown(p90)} | ${shown(max)} |`);
+    }
+    const slow = steps
+      .map((opening) => ({ opening, worst: Math.max(...opening.steps.map((step) => step.ms)) }))
+      .filter(({ worst }) => worst > SLOW_MS)
+      .toSorted((a, b) => b.worst - a.worst);
+    const stalls = slow.filter(({ worst }) => worst > STALL_MS).length;
+    const share = (n: number) => ((100 * n) / steps.length).toFixed(1);
+    out.push(
+      "",
+      `**A step over ${SLOW_MS} ms:** ${slow.length} openings (${share(slow.length)}%). **Over ${STALL_MS} ms:** ${stalls} (${share(stalls)}%).`,
+    );
+    for (const { opening } of slow.slice(0, LISTED)) {
+      const over = opening.steps
+        .filter((step) => step.ms > SLOW_MS)
+        .map((step) => `${step.step} ${shown(step.ms)}`)
+        .join(", ");
+      out.push(`- ${opening.what}: ${over} (run ${opening.run}, ${opening.job})`);
+    }
+    if (slow.length > LISTED) out.push(`- and ${slow.length - LISTED} more`);
+  }
+
+  if (work.length > 0) {
+    out.push(
+      "",
+      "| Opening | Openings | CPU-s median | p90 | Most | Most of its budget | Wall ms median | Slowest | Misses |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
+    for (const [what, each] of groupBy(work, (cost) => cost.what)) {
+      const cpu = spread(each.map((cost) => cost.cpuSeconds));
+      const wall = spread(each.map((cost) => cost.wallMs));
+      const share = Math.max(...each.map((cost) => cost.cpuSeconds / cost.cpuBudget));
+      const misses = each.filter(
+        (cost) => cost.cpuSeconds > cost.cpuBudget || cost.wallMs > cost.wallBudget,
+      ).length;
+      out.push(
+        `| ${what} | ${cpu.count} | ${cpu.median.toFixed(2)} | ${cpu.p90.toFixed(2)} | ${cpu.max.toFixed(2)} | ${Math.round(100 * share)}% | ${shown(wall.median)} | ${shown(wall.max)} | ${misses} |`,
+      );
+    }
+  }
+  return out.join("\n");
+}
+
+/** The systems an E2E job runs on, by the name `--os` takes. */
+const SYSTEMS = { windows: "windows-latest", ubuntu: "ubuntu-latest", macos: "macos-latest" };
+
+/** Whether a job is one of the E2E suite's, on `os` when given. */
+export function isE2eJob(name: string, os?: keyof typeof SYSTEMS): boolean {
+  return os === undefined ? name.startsWith("E2E (") : name.startsWith(`E2E (${SYSTEMS[os]},`);
+}
+
+const runsSchema = z.array(z.object({ databaseId: z.number(), conclusion: z.string() }));
+const jobsSchema = z.object({
+  jobs: z.array(z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable() })),
+});
+
+/** Runs `gh` with `args`, never through a shell. */
+function gh(args: readonly string[]): Promise<string> {
+  return new Promise((done, failed) => {
+    execFile("gh", args, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 }, (error, stdout) =>
+      error === null ? done(stdout) : failed(error),
+    );
+  });
+}
+
+/** `work` over `items`, `limit` at a time, in their order. */
+async function pooled<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>) {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next++;
+      results[at] = await work(items[at] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** Collects and prints the report for the arguments `argv`. */
+export async function main(argv: readonly string[]): Promise<void> {
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      since: { type: "string" },
+      until: { type: "string" },
+      os: { type: "string" },
+      what: { type: "string" },
+    },
+  });
+  const os = z.enum(["windows", "ubuntu", "macos"]).optional().parse(values.os);
+  const since = z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}/)
+    .parse(values.since);
+  const until =
+    values.until === undefined
+      ? "*"
+      : z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}/)
+          .parse(values.until);
+  const runs = runsSchema
+    .parse(
+      JSON.parse(
+        await gh([
+          "run",
+          "list",
+          "--workflow",
+          "ci.yml",
+          "--status",
+          "completed",
+          "--limit",
+          "1000",
+          "--created",
+          `${since}..${until}`,
+          "--json",
+          "databaseId,conclusion",
+        ]),
+      ),
+    )
+    .filter((run) => run.conclusion === "success" || run.conclusion === "failure")
+    .map((run) => String(run.databaseId));
+  const jobs = (
+    await pooled(runs, 8, async (run) =>
+      jobsSchema
+        .parse(
+          JSON.parse(
+            await gh([
+              "api",
+              `repos/{owner}/{repo}/actions/runs/${run}/jobs?per_page=100&filter=all`,
+            ]),
+          ),
+        )
+        .jobs.filter(
+          (job) =>
+            isE2eJob(job.name, os) &&
+            (job.conclusion === "success" || job.conclusion === "failure"),
+        )
+        .map((job) => ({ run, job: job.name, id: String(job.id) })),
+    )
+  ).flat();
+  const found = await pooled(jobs, 8, async ({ run, job, id }) =>
+    linesOf(await gh(["run", "view", run, "--log", "--job", id]).catch(() => ""), { run, job }),
+  );
+  const named = <T extends { readonly what: string }>(items: T[]) =>
+    values.what === undefined
+      ? items
+      : items.filter((item) => item.what.includes(values.what ?? ""));
+  console.log(
+    `From ${runs.length} runs of ci.yml and ${jobs.length} E2E jobs${os === undefined ? "" : ` on ${os}`}.\n`,
+  );
+  console.log(
+    report(named(found.flatMap((each) => each.steps)), named(found.flatMap((each) => each.work))),
+  );
+}
+
+if (import.meta.main) {
+  main(process.argv.slice(2)).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}
