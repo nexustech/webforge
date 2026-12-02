@@ -215,4 +215,10 @@ export {
 } from "./components/ui/tooltip.js";
 export { TourCard, type TourCardProps } from "./components/ui/tour-card.js";
 export { cn } from "./lib/cn.js";
-export { formatShortcut, isMac, type ParsedShortcut, parseShortcut } from "./lib/shortcuts.js";
+export {
+  formatShortcut,
+  isMac,
+  type ParsedShortcut,
+  parseShortcut,
+  withKeys,
+} from "./lib/shortcuts.js";

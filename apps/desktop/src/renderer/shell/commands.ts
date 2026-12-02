@@ -1,4 +1,4 @@
-import { formatShortcut, isMac, parseShortcut } from "@webforge/editor-ui";
+import { isMac, parseShortcut, withKeys } from "@webforge/editor-ui";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
@@ -210,11 +210,11 @@ function shownFirst(standard: StandardShortcut, mac: boolean): readonly string[]
 export function withShortcut(label: string, id: string, mac = isMac()): string {
   const standard = COMMAND_SHORTCUTS[id];
   const [shown] = standard === undefined ? [] : shownFirst(standard, mac);
-  return shown === undefined ? label : `${label} (${formatShortcut(shown, mac)})`;
+  return withKeys(label, shown, mac);
 }
 
 /** `command` with its keys from `standard`, the shown one first: the first this keyboard has. */
-function withKeys(
+function withStandardKeys(
   command: CommandSpec,
   standard: StandardShortcut | undefined,
   mac: boolean,
@@ -262,7 +262,7 @@ export function createCommandRegistry({
       if (commands.has(spec.id)) {
         throw new Error(`Command "${spec.id}" is already registered`);
       }
-      const command = withKeys(spec, shortcuts[spec.id], mac);
+      const command = withStandardKeys(spec, shortcuts[spec.id], mac);
       const owner = {};
       commands.set(command.id, command);
       owners.set(command.id, owner);

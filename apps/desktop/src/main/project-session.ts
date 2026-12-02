@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import {
@@ -39,7 +41,6 @@ import type {
   SiteUiState,
   UiStateResult,
 } from "../shared/ipc-contract.js";
-import { createWriterJobs } from "../worker/writer-jobs.js";
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
@@ -69,7 +70,7 @@ import {
 } from "./site-versions.js";
 import { saveSiteZip } from "./site-zip.js";
 import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
-import { createInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
+import { createLazyInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";
 
 /**
@@ -206,6 +207,19 @@ export type ProjectSessionOptions = {
 };
 
 /**
+ * Removes the file a new site's creation made, and a journal SQLite may have left beside it, when
+ * filling it failed (#1852). Never throws: the fill's own error is the one to report, and a file
+ * that can't be removed is logged by its code only.
+ */
+async function removeMadeFile(path: string): Promise<void> {
+  for (const each of [path, `${path}-journal`]) {
+    await rm(each, { force: true }).catch((error: unknown) =>
+      logFailure("Webforge could not remove a new site it couldn't fill", error),
+    );
+  }
+}
+
+/**
  * The site open in the main process. At most one site is open at a time; opening or creating
  * another replaces it only once the new one is open, so a failure keeps the current site.
  *
@@ -272,7 +286,7 @@ export class ProjectSession {
       });
     this.#createStore =
       options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep }));
-    this.#writer = options.writer ?? createInlineStorageWriter(createWriterJobs());
+    this.#writer = options.writer ?? createLazyInlineStorageWriter();
     this.#dailyVersion = options.dailyVersion;
   }
 
@@ -464,7 +478,10 @@ export class ProjectSession {
     }
     const name =
       newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
-    const made = await this.#newStore(target, name, newSite).then(
+    // A file there already is replaced as the new one is made: one whose fill fails then isn't
+    // removed, as that leaves the path with nothing at all (#1870).
+    const isNew = !existsSync(target);
+    const made = await this.#newStore(target, name, newSite, isNew).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
@@ -484,17 +501,24 @@ export class ProjectSession {
     return result;
   }
 
-  /** A new site's file at `path`, filled as New Site asked, if it did; closed again if that fails. */
-  async #newStore(path: string, name: string, newSite?: NewSiteFill): Promise<ProjectStore> {
+  /**
+   * A new site's file at `path`, filled as New Site asked, if it did. If filling it fails, the file
+   * is closed, and removed when it `isNew` (#1852): a site with no pages, made of half a template,
+   * is no site to leave behind where there was none.
+   */
+  async #newStore(
+    path: string,
+    name: string,
+    newSite: NewSiteFill | undefined,
+    isNew: boolean,
+  ): Promise<ProjectStore> {
     const store = this.#createStore(path, name);
     if (newSite === undefined) return store;
     try {
-      await newSite.fill({
-        store,
-        importFile: newSiteImporter(this.#writer, path),
-      });
+      await newSite.fill({ store, ...newSiteImporter(this.#writer, path) });
     } catch (error) {
       store.close();
+      if (isNew) await removeMadeFile(path);
       throw error;
     }
     return store;

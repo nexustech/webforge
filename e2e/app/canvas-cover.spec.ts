@@ -11,6 +11,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { stubFileDialogs } from "./sites.js";
+import { stepsSince } from "./steps.js";
 
 // The canvas's cover (#1013): a site's markup is drawn before its compiled CSS arrives, and it
 // looked broken for about 2 s on opening. From the moment the canvas has content, every frame
@@ -97,15 +98,22 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   const quickStart = page.getByRole("dialog", { name: "Start a site" });
   await quickStart.getByRole("radio", { name: "Food and drink" }).click();
   await quickStart.getByRole("textbox", { name: "Business or site name" }).fill("Rosa's Bakery");
+  const pressed = Date.now();
   await quickStart.getByRole("button", { name: "Create site" }).click();
+  /** A failure, with each step main timed since Create: where a stall was (#1871). */
+  const withSteps = async (error: unknown): Promise<never> => {
+    const said = error instanceof Error ? error.message : String(error);
+    const steps = app === undefined ? "No app to ask." : await stepsSince(app, pressed);
+    throw new Error(`${said}\n${steps}`);
+  };
 
   // Held over a second (LOADING_DELAY_MS, #1745), the cover says why the canvas is empty (#1167). The site can take longer than
   // Playwright's 5 s to open on a busy runner (Windows CI, PR 1331): the CSS is held 2 s from then,
   // so the cover still comes.
-  await expect(page.locator(".editor__canvas-cover")).toHaveText("Opening your site…", {
-    timeout: CANVAS_START_TIMEOUT_MS,
-  });
-  await waitForCanvas(page);
+  await expect(page.locator(".editor__canvas-cover"))
+    .toHaveText("Opening your site…", { timeout: CANVAS_START_TIMEOUT_MS })
+    .catch(withSteps);
+  await waitForCanvas(page).catch(withSteps);
   await expect(page.locator(".editor__canvas-cover")).toHaveCount(0);
   const created = await watched(page);
   expect(created.sampled).toBeGreaterThan(0);

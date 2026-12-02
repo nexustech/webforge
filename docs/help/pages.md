@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-11-29
+updated: 2026-12-02
 ---
 
 # Pages and the menu
@@ -19,6 +19,8 @@ Pages are listed in order. Click one to show it. Icons mark:
 - the **Page not found** page, shown when someone follows a broken link;
 - pages **hidden in the menu**;
 - **Draft** pages, which aren't on your website yet. See [Draft pages](#draft-pages).
+
+A long page name wraps onto a second line, so you can always read all of it.
 
 Click a page to show it, from its top. To jump to a page from anywhere, press Ctrl+P (Cmd+P on a Mac) and type its name.
 
@@ -69,6 +71,8 @@ Click **+** (**Add to Menu**) to add:
 - a **Link…**: to a page, a section, your blog's own page (_Blog (all posts)_ under **Page**), another website, an email address or a phone number;
 - a **Button…**: a link that stands out as a button;
 - a **Dropdown…**: a heading that opens a list of links.
+
+A long item name wraps onto a second line, as a page's does.
 
 Click **…** beside an item, or right-click it, to rename it, change its link, hide it, move it up or down, or move it into or out of a dropdown.
 

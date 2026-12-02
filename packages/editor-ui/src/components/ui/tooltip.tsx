@@ -6,6 +6,7 @@ import {
   type ReactElement,
   type ReactNode,
   useContext,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -84,14 +85,36 @@ function cut(element: Element | null): boolean {
   );
 }
 
+/** What can take the focus: a control round text that can't, whose tooltip shows it whole. */
+const FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]";
+
 /**
  * A tooltip's root, whether it's open, and the ref for its trigger. With `whenCut` it opens only
  * while the trigger's text is cut short: a label whose tooltip shows the whole of it.
+ *
+ * Cut text the focus can't reach (a site's name in its card) opens its tooltip on the keyboard's
+ * focus of the control round it, and closes as that loses it (#1731, UI rules §8.4).
  */
 export function useTooltipRoot(whenCut: boolean) {
   // The element under the trigger, whatever it is: Radix types it as a button.
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const element = trigger.current;
+    if (!whenCut || element === null || element.matches(FOCUSABLE)) return;
+    const holder = element.parentElement?.closest<HTMLElement>(FOCUSABLE);
+    if (holder === null || holder === undefined) return;
+    const onFocus = () => {
+      if (focusVisible(holder) && cut(element)) setOpen(true);
+    };
+    const onBlur = () => setOpen(false);
+    holder.addEventListener("focus", onFocus);
+    holder.addEventListener("blur", onBlur);
+    return () => {
+      holder.removeEventListener("focus", onFocus);
+      holder.removeEventListener("blur", onBlur);
+    };
+  }, [whenCut]);
   const root: ComponentProps<typeof Tooltip> = {
     open,
     onOpenChange: (next) => setOpen(next && (!whenCut || cut(trigger.current))),
@@ -142,10 +165,13 @@ export function WithTooltip({
     : tooltipRoot.root;
   const open = !none && tooltipRoot.open;
   const description = useId();
+  // What it says, on the trigger, for the check that cut text has a tooltip saying it whole
+  // (e2e/visual/cut-text-faults.ts, #1731).
+  const text = typeof tooltip === "string" && tooltip !== "" ? tooltip : undefined;
   if (!disableable) {
     return (
       <Tooltip {...root}>
-        <TooltipTrigger asChild ref={trigger}>
+        <TooltipTrigger asChild ref={trigger} data-tooltip-text={text}>
           {children}
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
@@ -167,7 +193,7 @@ export function WithTooltip({
     .join(" ");
   return (
     <Tooltip {...root}>
-      <TooltipTrigger asChild ref={trigger}>
+      <TooltipTrigger asChild ref={trigger} data-tooltip-text={text}>
         <span className="inline-flex">
           {cloneElement(children, {
             "aria-describedby": describedBy === "" ? undefined : describedBy,
@@ -201,7 +227,8 @@ export function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 rounded-sm border border-border-strong bg-popover px-2 py-1 text-xs",
+          // A line break in its text starts a new line: a card's name, then where it is (#1731).
+          "z-50 rounded-sm border border-border-strong bg-popover px-2 py-1 text-xs whitespace-pre-line",
           "text-popover-foreground shadow-md animate-in fade-in-0",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           className,

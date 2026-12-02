@@ -25,6 +25,24 @@ function renderTitleBar(registry: CommandRegistry = createCommandRegistry()) {
 }
 
 describe("TitleBar", () => {
+  it("shows a long site's name whole in a tooltip while the command box cuts it (#1731)", async () => {
+    const name = "Hightown Plumbing, Heating, and Bathroom Renovations Limited";
+    render(
+      <CommandRegistryProvider registry={createCommandRegistry()}>
+        <TooltipProvider delayDuration={0}>
+          <TitleBar siteName={name} saveStatus={<span>Saved</span>} />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+    // A test's page lays nothing out: cut it short by hand.
+    const shown = screen.getByText(name);
+    expect(shown.className).toContain("truncate");
+    Object.defineProperty(shown, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(shown, "clientWidth", { configurable: true, value: 120 });
+    await userEvent.hover(shown);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(name);
+  });
+
   it("is as tall as the native window controls, in pixels, whatever the type scale (#484)", () => {
     renderTitleBar();
     expect(TITLE_BAR_HEIGHT).toBe(40);

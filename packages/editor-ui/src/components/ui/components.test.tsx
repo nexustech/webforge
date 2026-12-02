@@ -672,6 +672,41 @@ describe("Tooltip", () => {
     await userEvent.hover(screen.getByText("L"));
     expect((await screen.findByRole("tooltip")).textContent).toBe("Locked");
   });
+
+  it("opens a cut text's tooltip on the keyboard's focus of the control round it (#1731)", async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <button type="button">
+          <WithTooltip tooltip="Hightown Plumbing, Heating and Bathrooms" whenCut>
+            <span className="truncate">Hightown Plumbing, Heating and Bathrooms</span>
+          </WithTooltip>
+        </button>
+        <button type="button">
+          <WithTooltip tooltip="Rosa's Bakery" whenCut>
+            <span className="truncate">Rosa's Bakery</span>
+          </WithTooltip>
+        </button>
+      </TooltipProvider>,
+    );
+    // A test's page lays nothing out: cut the first one short by hand.
+    const name = screen.getByText("Hightown Plumbing, Heating and Bathrooms");
+    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(name, "clientWidth", { configurable: true, value: 200 });
+    const [cut, fits] = screen.getAllByRole("button");
+
+    await user.tab();
+    expect(document.activeElement).toBe(cut);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Hightown Plumbing, Heating and Bathrooms",
+    );
+    // Gone as the focus leaves, and none for the one that fits.
+    await user.tab();
+    expect(document.activeElement).toBe(fits);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    // A click's focus opens none in the app (`:focus-visible`), which a test's page can't tell.
+  });
 });
 
 describe("ScrollArea", () => {

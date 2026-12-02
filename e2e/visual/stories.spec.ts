@@ -176,9 +176,6 @@ const CUT_TEXT_STORIES = "Tests/Cut text";
 /** A list item's summary, cut in the Edit panel's list field until #1866. */
 const LIST_SUMMARY = { issue: 1866, texts: ["The best bread in town"] };
 
-/** The breadcrumb's steps in the element toolbar's row, cut until #1731. */
-const BREADCRUMB = { issue: 1731, texts: ["My site › Section › Element"] };
-
 /** An automatic version's date line, in the time zone the suite runs in. */
 const AUTOMATIC = /^Nov 6, 2026, \d{1,2}:\d\d [AP]M · Saved by \S+$/;
 
@@ -199,8 +196,6 @@ const KNOWN_CUT: ReadonlyMap<
   ["edit-fields-list--disabled", LIST_SUMMARY],
   ["edit-fields-list--overridden", LIST_SUMMARY],
   ["edit-fields-list--with-error", LIST_SUMMARY],
-  ["shell-elementtoolbarrow--columns-narrow", BREADCRUMB],
-  ["shell-elementtoolbarrow--columns-selected", BREADCRUMB],
   [
     "panels-registered-versionhistory--version-history",
     {
@@ -303,12 +298,21 @@ for (const build of BUILDS) {
           (await page.evaluate(cutTextFaults)).map((fault) => fault.text),
         );
       }
+      const LONG = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
       expect(Object.fromEntries(found)).toEqual({
-        "Cut With No Tooltip": ["Boiler Servicing, Repairs and Emergency Callouts Across Town"],
+        "Cut With No Tooltip": [LONG],
         "Cut With Tooltip": [],
         "Cut In Its Control": [],
+        "Cut With Another Tooltip": [LONG],
+        "Cut In A Child": [LONG],
         Fits: [],
       });
+    });
+
+    // Every story KNOWN_CUT names is still there: one renamed or gone would never be checked.
+    test("lists only stories there are in KNOWN_CUT (#1731)", () => {
+      const ids = new Set(all.map((story) => story.id));
+      expect([...KNOWN_CUT.keys()].filter((id) => !ids.has(id))).toEqual([]);
     });
   }
 

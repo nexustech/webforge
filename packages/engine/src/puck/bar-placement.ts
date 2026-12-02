@@ -1,3 +1,4 @@
+import { canvasScroller, visibleSideways } from "./canvas-scroll.js";
 import { COMPONENT } from "./puck-dom.js";
 
 /** A box in the canvas's view, as `getBoundingClientRect` gives it. */
@@ -14,8 +15,11 @@ export type BarPlacement = {
   readonly element: Box;
   /** The bar's size. */
   readonly bar: { readonly width: number; readonly height: number };
-  /** The canvas's view. */
-  readonly view: { readonly width: number; readonly height: number };
+  /**
+   * The part of the canvas's view that shows: the page, less what a sideways scroll of the canvas
+   * around it hides (#1850).
+   */
+  readonly view: Box;
   /** The space kept between the bar and the element, or the view's edge. */
   readonly gap: number;
   /** The element's own text, line by line: read only when a place could cover it. */
@@ -54,14 +58,16 @@ export function placeBar({ element, bar, view, gap, ownText, parentText }: BarPl
   readonly left: number;
   readonly top: number;
 } | null {
-  if (element.bottom <= 0 || element.top >= view.height) return null;
-  const clampX = (x: number) => Math.max(0, Math.min(x, view.width - bar.width));
+  if (element.bottom <= view.top || element.top >= view.bottom) return null;
+  if (element.right <= view.left || element.left >= view.right) return null;
+  // At the view's left edge when the bar is wider than the view, never past it (#1850).
+  const clampX = (x: number) => Math.max(view.left, Math.min(x, view.right - bar.width));
   const atLeft = clampX(element.left);
   const atRight = clampX(element.right - bar.width);
   const above = element.top - gap - bar.height;
   const below = element.bottom + gap;
-  const topEdge = Math.min(gap, Math.max(0, view.height - bar.height));
-  const bottomEdge = Math.max(0, view.height - gap - bar.height);
+  const topEdge = view.top + Math.min(gap, Math.max(0, view.bottom - view.top - bar.height));
+  const bottomEdge = Math.max(view.top, view.bottom - gap - bar.height);
   const places = [
     { left: atLeft, top: above },
     { left: atLeft, top: below },
@@ -69,7 +75,7 @@ export function placeBar({ element, bar, view, gap, ownText, parentText }: BarPl
     { left: atRight, top: topEdge },
     { left: atLeft, top: bottomEdge },
     { left: atRight, top: bottomEdge },
-  ].filter((place) => place.top >= 0 && place.top + bar.height <= view.height);
+  ].filter((place) => place.top >= view.top && place.top + bar.height <= view.bottom);
   const fallback = { left: atLeft, top: topEdge };
   if (places.length === 0) return fallback;
 
@@ -168,8 +174,10 @@ const BAR_GAP = 4;
  * element's text changes (`wrapper`, Puck's wrapper around it) and as the bar changes size (the
  * format menu, while text is edited). Puck draws the bar above its element and keeps it in view by
  * sticking it inside the element, over its text; this moves it from there by a transform. It keeps
- * the bar no wider than the page, where it wraps (#1849). Returns what stops it, putting the bar
- * back.
+ * the bar no wider than the page, where it wraps (#1849). While a zoom shows the page wider than
+ * the canvas, it keeps the bar inside the part the canvas shows and no wider than the narrowest
+ * part a sideways scroll can show, so every button is in reach without a scroll (#1850). Returns
+ * what stops it, putting the bar back.
  *
  * Cheap on every scroll: it measures without first taking its move away, places once for whatever
  * happened in a task (in a microtask, not at the next frame, which a window behind others doesn't
@@ -187,6 +195,11 @@ export function followPlacement(
   // As wide as what it holds, up to its cap (in `place`): placed absolutely, it would shrink to
   // its narrow box otherwise, and wrap there (#1849).
   bar.style.width = "max-content";
+  // The frame and Puck's canvas around it, in the editor's window (#1850). They belong to that
+  // window, so `instanceof` against this realm fails.
+  const frame = (view.frameElement ?? null) as HTMLElement | null;
+  const outer = frame?.ownerDocument.defaultView ?? null;
+  const canvas = frame === null ? null : canvasScroller(frame);
   /** How far the bar is moved from where Puck puts it, in its own pixels. */
   let shift = { x: 0, y: 0 };
   /** The texts' lines in the page's coordinates, until the page changes. */
@@ -210,10 +223,18 @@ export function followPlacement(
     // 5 px off (#1849).
     const laidOut = Number.parseFloat(view.getComputedStyle(bar).width);
     const scale = now.width / (Number.isFinite(laidOut) && laidOut > 0 ? laidOut : bar.offsetWidth);
-    // No wider than the page, less its gaps, so a wide bar wraps onto more rows (#1849). From the
-    // page's width and the zoom alone, never what the bar holds, so its rows keep still. Measured
-    // again once it's set: the bar's size observer skips its first call, which may come after.
-    const widest = Math.max(0, Math.floor(root.clientWidth / scale - 2 * BAR_GAP));
+    // The part of the page the canvas shows across: all of it, unless a zoom shows the page wider
+    // than the canvas (#1850).
+    const page = root.clientWidth;
+    const shown = frame === null ? null : visibleSideways(frame, canvas);
+    const from = shown === null ? 0 : Math.max(0, shown.left);
+    const to = shown === null ? page : Math.max(from, Math.min(page, shown.right));
+    // No wider than that, less its gaps, so a wide bar wraps onto more rows (#1849). From the
+    // narrowest part a sideways scroll can show, where the canvas's gutter shows at its ends, and
+    // the zoom: never the scroll, nor what the bar holds, so its rows keep still. Measured again
+    // once it's set: the bar's size observer skips its first call, which may come after.
+    const room = shown === null ? page : Math.min(page, shown.narrowest);
+    const widest = Math.max(0, Math.floor(room / scale - 2 * BAR_GAP));
     if (Math.abs(widest - (Number.parseFloat(bar.style.maxWidth) || 0)) > 1) {
       bar.style.maxWidth = `${widest}px`;
       now = bar.getBoundingClientRect();
@@ -222,8 +243,8 @@ export function followPlacement(
     const target = placeBar({
       element: overlay.getBoundingClientRect(),
       bar: { width: now.width, height: now.height },
-      // Inside the scrollbars.
-      view: { width: root.clientWidth, height: root.clientHeight },
+      // Inside the scrollbars, and the part of the page that shows.
+      view: { left: from, top: 0, right: to, bottom: root.clientHeight },
       gap: BAR_GAP * scale,
       ownText: () => {
         own ??= wrapper === null ? [] : inPage(() => textLines(wrapper));
@@ -262,6 +283,17 @@ export function followPlacement(
     own = undefined;
     schedule();
   };
+  /**
+   * A scroll in the editor's window: the canvas's around the frame moves the part that shows
+   * (#1850). Every panel's and list's scroll comes here too, and is passed over before anything is
+   * measured. Several in a task place once, as the frame's own do.
+   */
+  const outerScrolled = (event: Event) => {
+    const target = event.target as Node | null;
+    if (frame !== null && typeof target?.contains === "function" && target.contains(frame)) {
+      schedule();
+    }
+  };
 
   schedule();
   view.addEventListener("scroll", schedule, { passive: true });
@@ -275,6 +307,14 @@ export function followPlacement(
     const retyped = new view.MutationObserver(ownChanged);
     retyped.observe(wrapper, { characterData: true, childList: true, subtree: true });
     observers.push(retyped);
+  }
+  // A scroll of an element doesn't bubble: heard on the way down.
+  outer?.document.addEventListener("scroll", outerScrolled, { capture: true, passive: true });
+  // The canvas changes width with the window and as panels open and close.
+  if (canvas !== null && typeof outer?.ResizeObserver === "function") {
+    const canvasResized = new outer.ResizeObserver(schedule);
+    canvasResized.observe(canvas);
+    observers.push(canvasResized);
   }
   if (typeof view.ResizeObserver === "function") {
     // Its first call says only the size the bar has now.
@@ -290,6 +330,7 @@ export function followPlacement(
     stopped = true;
     view.removeEventListener("scroll", schedule);
     view.removeEventListener("resize", changed);
+    outer?.document.removeEventListener("scroll", outerScrolled, { capture: true });
     for (const observer of observers) observer.disconnect();
     bar.style.transform = "";
     bar.style.width = "";
