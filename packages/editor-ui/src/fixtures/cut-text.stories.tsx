@@ -41,6 +41,26 @@ export const CutInItsControl: Story = {
   ),
 };
 
+/** Cut, with a tooltip that says something else (a button's action): it fails (#1731). */
+export const CutWithAnotherTooltip: Story = {
+  render: () => (
+    <WithTooltip tooltip="Open this site">
+      <button type="button" className="flex w-40">
+        <span className="truncate">{LONG}</span>
+      </button>
+    </WithTooltip>
+  ),
+};
+
+/** Cut by its parent, the text in a child of its own, with no tooltip: it fails (#1731). */
+export const CutInAChild: Story = {
+  render: () => (
+    <div className="w-40 truncate">
+      <span>{LONG}</span>
+    </div>
+  ),
+};
+
 /** Wide enough: nothing cut. */
 export const Fits: Story = {
   render: () => <p className="w-[60rem] truncate">{LONG}</p>,

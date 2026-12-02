@@ -7,6 +7,7 @@ import {
   ROOM_BESIDE,
   revealOffset,
   revealSideways,
+  visibleSideways,
 } from "./canvas-scroll.js";
 
 describe("revealOffset (#1176)", () => {
@@ -435,5 +436,54 @@ describe("after a chosen zoom, the reveal waits for the canvas to show it (#1843
     await drawn();
     expect(frames.size).toBe(0);
     expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Puck's canvas, 400 px wide from x = 300 on screen, with its 24 px gutter either side of a page
+ * 1280 px wide shown at `zoom`, scrolled `scrollLeft` px sideways; as at Fit when `zoom` is
+ * `undefined`, the page fitting.
+ */
+function guttered(scrollLeft: number, zoom?: number) {
+  const scroller = document.createElement("div");
+  scroller.style.overflowX = "auto";
+  const shown = zoom === undefined ? 352 : 1280 * zoom;
+  Object.defineProperty(scroller, "clientWidth", { value: 400 });
+  Object.defineProperty(scroller, "scrollWidth", { value: Math.max(400, shown + 48) });
+  Object.defineProperty(scroller, "scrollLeft", { value: scrollLeft });
+  scroller.getBoundingClientRect = () => new DOMRect(300, 0, 400, 600);
+  const frame = document.createElement("div");
+  Object.defineProperty(frame, "offsetWidth", { value: 1280 });
+  frame.getBoundingClientRect = () => new DOMRect(300 + 24 - scrollLeft, 0, shown, 600);
+  scroller.append(frame);
+  document.body.append(scroller);
+  return frame;
+}
+
+describe("the part of the page the canvas shows across (#1850)", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("is none at Fit, where all of the page's width shows", () => {
+    expect(visibleSideways(guttered(0))).toBeNull();
+  });
+
+  it("at 100%, gives the part shown, past the page's left edge at the scroll's start", () => {
+    // The gutter shows first: the page's 376 px from its left edge.
+    expect(visibleSideways(guttered(0, 1))).toEqual({ left: -24, right: 376, narrowest: 376 });
+    // In the middle, the canvas's 400 px; at the far end, the gutter again.
+    expect(visibleSideways(guttered(500, 1))).toEqual({ left: 476, right: 876, narrowest: 376 });
+    expect(visibleSideways(guttered(928, 1))).toEqual({ left: 904, right: 1304, narrowest: 376 });
+  });
+
+  it("at 200%, in the page's own pixels, the narrowest the same wherever it's scrolled", () => {
+    expect(visibleSideways(guttered(0, 2))).toEqual({ left: -12, right: 188, narrowest: 188 });
+    expect(visibleSideways(guttered(1000, 2))).toEqual({ left: 488, right: 688, narrowest: 188 });
+    expect(visibleSideways(guttered(2208, 2))).toEqual({
+      left: 1092,
+      right: 1292,
+      narrowest: 188,
+    });
   });
 });

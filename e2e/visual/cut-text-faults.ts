@@ -11,15 +11,17 @@ export type CutTextFault = {
  * Text cut short with no tooltip to read the rest (#1865; docs/ui-rules.md §1, §8.4), in the page:
  * run it as `page.evaluate(cutTextFaults)`, so it's self-contained.
  *
- * It counts only an element shown that holds text itself (a text node of its own) and is drawn to
- * cut it: its sideways overflow hidden or clipped, with an ellipsis (`truncate`) or on one line
- * (`whitespace-nowrap`). An overflow hidden for rounding, a scroll area or a clip around blocks
- * holds no text of its own, so isn't counted. One is cut when its text is wider than its box by
- * more than 1 px, which allows for rounding at 125%.
+ * It counts an element shown that is drawn to cut its text: its sideways overflow hidden or
+ * clipped, with an ellipsis (`truncate`) or on one line (`whitespace-nowrap`), and with text in it,
+ * its own or its children's (`<div class="truncate"><span>…</span></div>`, #1731). One is cut when
+ * its text is wider than its box by more than 1 px, which allows for rounding at 125%. Of a cut one
+ * inside another, only the inner one is counted. A scroll area or a clip around blocks isn't drawn
+ * to cut text, so isn't counted.
  *
- * A cut one passes when a tooltip can show it whole: it, or an ancestor up to the control that
- * holds it, is a tooltip's trigger (`WithTooltip`, `whenCut` or not), or the control's own wrapper
- * is (`WithTooltip disableable`). Left out:
+ * A cut one passes when a tooltip shows it whole: it, or an ancestor up to the control that holds
+ * it, or the control's own wrapper (`WithTooltip disableable`), is a tooltip's trigger whose text
+ * (`data-tooltip-text`, which `WithTooltip` sets from a string tooltip) holds the cut text (#1731).
+ * A tooltip saying something else (a button's action, over a cut name) doesn't pass it. Left out:
  * - text for screen readers only: `sr-only`, or any box 1 px wide or less, as a visually hidden
  *   heading is (the command box's "Commands");
  * - a decoration hidden from screen readers (`aria-hidden`), as a theme card's sample text is: a
@@ -30,32 +32,44 @@ export function cutTextFaults(): CutTextFault[] {
   const TRIGGER = '[data-slot="tooltip-trigger"]';
   const CONTROL =
     "button, a[href], input, select, textarea, label, summary, [tabindex], [role='option'], [role='tab'], [role='menuitem'], [role='treeitem']";
-  const holdsText = (element: Element) =>
-    [...element.childNodes].some(
-      (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
-    );
+  const HIDDEN = '.sr-only, [aria-hidden="true"], [data-slot="tooltip-content"]';
+  const words = (text: string) => text.replace(/\s+/g, " ").trim();
+  /** The text `element` shows: its text nodes', less what's for screen readers only. */
+  const shownText = (element: Element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (node.parentElement?.closest(HIDDEN) === null) parts.push(node.textContent ?? "");
+    }
+    return words(parts.join(""));
+  };
   const drawnToCut = (style: CSSStyleDeclaration) =>
     (style.overflowX === "hidden" || style.overflowX === "clip") &&
     (style.textOverflow === "ellipsis" || style.whiteSpace === "nowrap");
-  const tipped = (element: Element) => {
+  /** Whether a tooltip on `element`, or on the control that holds it, shows `text` whole. */
+  const tipped = (element: Element, text: string) => {
+    const says = (trigger: Element | null | undefined) =>
+      trigger?.matches(TRIGGER) === true &&
+      words(trigger.getAttribute("data-tooltip-text") ?? "").includes(text);
     for (let at: Element | null = element; at !== null; at = at.parentElement) {
-      if (at.matches(TRIGGER)) return true;
-      if (at.matches(CONTROL)) return at.parentElement?.matches(TRIGGER) === true;
+      if (says(at)) return true;
+      if (at.matches(CONTROL)) return says(at.parentElement);
     }
     return false;
   };
-  const faults: CutTextFault[] = [];
+  const cut: { readonly element: HTMLElement; readonly text: string }[] = [];
   for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
-    if (!holdsText(element) || !element.checkVisibility()) continue;
-    const hidden = '.sr-only, [aria-hidden="true"], [data-slot="tooltip-content"]';
-    if (element.closest(hidden) !== null || element.clientWidth <= 1) continue;
-    if (!drawnToCut(getComputedStyle(element))) continue;
-    if (element.scrollWidth <= element.clientWidth + 1 || tipped(element)) continue;
-    faults.push({
-      text: (element.textContent ?? "").trim(),
-      width: element.scrollWidth,
-      box: element.clientWidth,
-    });
+    if (!element.checkVisibility() || element.closest(HIDDEN) !== null) continue;
+    if (element.clientWidth <= 1 || !drawnToCut(getComputedStyle(element))) continue;
+    if (element.scrollWidth <= element.clientWidth + 1) continue;
+    const text = shownText(element);
+    if (text !== "") cut.push({ element, text });
   }
-  return faults;
+  return cut
+    .filter(
+      (each) =>
+        !cut.some((inner) => inner !== each && each.element.contains(inner.element)) &&
+        !tipped(each.element, each.text),
+    )
+    .map(({ element, text }) => ({ text, width: element.scrollWidth, box: element.clientWidth }));
 }

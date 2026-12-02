@@ -69,7 +69,12 @@ export function ToggleGroupItem({
       {/* The item outside, the tooltip's trigger inside: each sets `data-state`, and the item's
           ("on") must win, as its look follows it. */}
       <ToggleGroupPrimitive.Item {...item} asChild>
-        <TooltipTrigger ref={trigger}>{children}</TooltipTrigger>
+        <TooltipTrigger
+          ref={trigger}
+          data-tooltip-text={typeof tooltip === "string" ? tooltip : undefined}
+        >
+          {children}
+        </TooltipTrigger>
       </ToggleGroupPrimitive.Item>
       <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>

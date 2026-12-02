@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export]
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # Getting started
@@ -31,6 +31,7 @@ When no site is open, you see the start screen. On the left are {appName}'s icon
 On the right, **Recent sites** lists the sites you've opened, newest first.
 
 - Each site's card shows the top of its home page as your visitors see it, taken when you last closed the site or opened another one.
+- A name or a folder too long for its card ends in **…**: point at the card, or reach it with **Tab**, to see the site's name and where its file is, whole.
 - Click a card to open its site. If it takes more than a second, the card says **Opening…**, and the rest of the screen waits until the site is open. A site opened another way, such as with **Open a Site…** or Ctrl+O, says **Opening your site…** at the top once you've chosen its file, in the editor too. While one site opens, nothing else does.
 - **Search sites** finds one by its name, file name or folder.
 - The pin, beside the site's name, keeps a site at the top of the list.

@@ -297,6 +297,14 @@ ${SELECTED_COMPONENT} ${ACTIONS} ${RICH_TEXT_MENU} {
   display: contents;
 }
 /*
+ * So the line between the bar's name and its actions, the actions' own edge in Puck, is the name's
+ * (#1850): only when actions follow it, not on a locked element's bar, which shows its name alone.
+ */
+${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR_GROUP}:first-of-type:not(:last-of-type) {
+  border-inline-end: var(--puck-border-width-hairline) solid
+    var(--puck-actionbar-color-separator, var(--puck-color-border-inverse));
+}
+/*
  * A hovered element shows its name chip there too (SP-1): only the chip, which takes no clicks, so
  * the selected element's bar under it keeps them (Puck lets everything in its overlays take clicks).
  */

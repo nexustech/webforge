@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { selectionPath } from "./breadcrumbs.js";
-import { CanvasBreadcrumbs } from "./CanvasBreadcrumbs.js";
+import { BreadcrumbSteps, CanvasBreadcrumbs } from "./CanvasBreadcrumbs.js";
 
 const HOURS = "shared-hours" as SharedSectionId;
 
@@ -212,5 +212,41 @@ describe("CanvasBreadcrumbs", () => {
     vi.mocked(engine.outline).mockClear();
     unmount();
     expect(engine.outline).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("a step cut short (#1731)", () => {
+  it("shows its whole name in a tooltip, on pointing at it and on the keyboard's focus", async () => {
+    const page = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <BreadcrumbSteps
+          crumbs={[
+            { id: null, label: page },
+            { id: "section-1", label: "Section" },
+          ]}
+          onSelect={() => undefined}
+          onOutline={() => undefined}
+        />
+      </TooltipProvider>,
+    );
+    // A test's page lays nothing out: cut the page's step short by hand.
+    const step = screen.getByRole("button", { name: page });
+    Object.defineProperty(step, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(step, "clientWidth", { configurable: true, value: 180 });
+
+    await user.hover(step);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(page);
+    await user.unhover(step);
+    await user.keyboard("{Escape}");
+    await user.tab();
+    expect(document.activeElement).toBe(step);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(page);
+
+    // One that fits has none.
+    await user.hover(screen.getByRole("button", { name: "Section" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryAllByRole("tooltip").map((tip) => tip.textContent)).not.toContain("Section");
   });
 });

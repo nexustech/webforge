@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # The editor
@@ -23,7 +23,7 @@ When a site is open, the editor fills the window, and the window's title names t
   - [Site Check](site-check.md)'s button, showing what it found, such as _5 to fix · 13 tips_ or _No problems_. In a window narrower than about 1200 px it shows only what most needs doing, such as _5 to fix_, or _13 tips_ when there's nothing to fix; hover over it for the whole count. Click it to open Site Check;
   - **Preview**, **Export** and **Publish**, with **Publish** filled in colour. In a window narrower than about 1200 px, **Preview** and **Export** show only their icons, an eye and a down arrow; hover over one to see its name. **Publish** and Site Check's count keep their words at every width.
 - **Left column:** the [Add](add-panel.md) panel, [Undo History](undo-and-history.md), [Version History](version-history.md) and the [Assistant](assistant.md) as tabs, with [Layers](layers.md) underneath. These four tabs show icons: a square with a plus for Add, a clock with an arrow for Undo History, a box with an arrow for Version History and sparkles for the Assistant. Hover over one, or move to it with the keyboard, to see its name and what it's for.
-- **Middle:** your page, as visitors will see it. Above it are the canvas toolbar and a line showing where the selected item sits on the page. At that line's right end are the selected item's own buttons, if it has any (see [Toolbars for some elements](editing-on-the-page.md#toolbars-for-some-elements)). When the line is short of room, the steps between the page and the item fold into **…**: point at it to see them, or click it to choose one.
+- **Middle:** your page, as visitors will see it. Above it are the canvas toolbar and a line showing where the selected item sits on the page. At that line's right end are the selected item's own buttons, if it has any (see [Toolbars for some elements](editing-on-the-page.md#toolbars-for-some-elements)). When the line is short of room, the steps between the page and the item fold into **…**: point at it to see them, or click it to choose one. A step with a long name ends in **…** too: point at it, or reach it with **Tab**, to see the whole name.
 - **Right column:** the [Edit panel](edit-panel.md) for whatever you've selected, with tabs beside it for **Site** ([Pages](pages.md) and the menu), [Media](media.md) and [Theme](themes.md).
 - **Bottom panel:** [Site Check](site-check.md). Show or hide it with Ctrl+J (Cmd+J on a Mac).
 
@@ -92,7 +92,9 @@ In a narrow window the toolbar makes room for Desktop, Tablet and Mobile, which 
 
 - the size shows as a screen icon; click it for the device list, or hover over it to see the size;
 - the width box moves into the toolbar's **View** menu as **Canvas Width…**;
-- then zoom in, zoom out and **Rotate** move there too.
+- then zoom in, zoom out and **Rotate** move there too, and **View** shows as an icon (an eye in a frame): point at it to see its name.
+
+The page list at the right shows the page's name whole, up to about 20 letters, before any of that moves. A longer name ends in **…**: point at the list, or reach it with **Tab**, to see it whole.
 
 You can also drag the canvas's left or right edge to change the width. It snaps to each device's width; hold Alt to place it freely.
 
@@ -112,7 +114,7 @@ At 100%, every button, row and menu item is at least 24 pixels each way, so it's
 
 ## Finding a command
 
-**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. It also finds a page to go to, a section or element to add, and a help page to read. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
+**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
 
 ## Help
 

@@ -29,30 +29,31 @@ function matchesSearch(site: RecentSite, query: string): boolean {
 /**
  * Where a recent site's file is, on one line (#1767): its folder, then its file. The folder is cut
  * first; only when the file's name doesn't fit alone is it cut too, in the middle, keeping its
- * `.wforge` ({@link FileName}), as UI rules §1 asks. Whole on pointing at it while it's cut; the
- * card's name holds it whole for a screen reader.
+ * `.wforge` ({@link FileName}), as UI rules §1 asks. Whole in the card's tooltip while it's cut;
+ * the card's name holds it whole for a screen reader.
  */
 function PlaceOf({ site }: { readonly site: RecentSite }) {
-  const whole = site.folder === "" ? site.fileName : `${site.folder} › ${site.fileName}`;
   return (
-    <WithTooltip tooltip={whole} whenCut>
-      <span className="flex min-w-0 text-sm text-muted-foreground">
-        {site.folder === "" ? (
-          <FileName name={site.fileName} />
-        ) : (
-          <>
-            {/* Takes what the file leaves, down to its first letters and the ellipsis. */}
-            <span className="min-w-[3ch] truncate">{site.folder}</span>
-            <span className="shrink-0 whitespace-pre"> › </span>
-            {/* Never shrinks for the folder; cut in its middle only past the room the folder's
+    <span className="flex min-w-0 text-sm text-muted-foreground">
+      {site.folder === "" ? (
+        <FileName name={site.fileName} />
+      ) : (
+        <>
+          {/* Takes what the file leaves, down to its first letters and the ellipsis. */}
+          <span className="min-w-[3ch] truncate">{site.folder}</span>
+          <span className="shrink-0 whitespace-pre"> › </span>
+          {/* Never shrinks for the folder; cut in its middle only past the room the folder's
                 first letters and the › leave it. */}
-            <FileName name={site.fileName} className="max-w-[calc(100%-5ch)] shrink-0" />
-          </>
-        )}
-      </span>
-    </WithTooltip>
+          <FileName name={site.fileName} className="max-w-[calc(100%-5ch)] shrink-0" />
+        </>
+      )}
+    </span>
   );
 }
+
+/** Where a recent site's file is, whole: its folder, then its file. */
+const placeOf = (site: RecentSite) =>
+  site.folder === "" ? site.fileName : `${site.folder} › ${site.fileName}`;
 
 /**
  * The start screen's Recent sites (F-SITE-2, LF-10): a search over them, and a card each, with a
@@ -102,39 +103,48 @@ export function RecentSites({
               className={cn("relative", busy && site.id !== opening && "opacity-60")}
               aria-busy={site.id === opening || undefined}
             >
-              <button
-                type="button"
-                className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:focus-ring disabled:opacity-60"
-                disabled={site.missing}
-                onClick={() => onOpen(site)}
+              {/* One tooltip for the card, while its name or its place is cut: the name, then
+                  where it is, whole. On pointing at it, and on the keyboard's focus, which
+                  reaches the card and not the text (#1731, UI rules §8.4). */}
+              <WithTooltip
+                tooltip={`${site.name}
+${placeOf(site)}`}
+                whenCut
               >
-                {site.thumbnail === null ? (
-                  <span className="aspect-video w-full bg-muted" aria-hidden />
-                ) : (
-                  <img
-                    src={site.thumbnail}
-                    alt=""
-                    className="aspect-video w-full object-cover object-top"
-                  />
-                )}
-                {/* Room on the right for Pin and Remove, which sit beside the text, never on the
+                <button
+                  type="button"
+                  className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:focus-ring disabled:opacity-60"
+                  disabled={site.missing}
+                  onClick={() => onOpen(site)}
+                >
+                  {site.thumbnail === null ? (
+                    <span className="aspect-video w-full bg-muted" aria-hidden />
+                  ) : (
+                    <img
+                      src={site.thumbnail}
+                      alt=""
+                      className="aspect-video w-full object-cover object-top"
+                    />
+                  )}
+                  {/* Room on the right for Pin and Remove, which sit beside the text, never on the
                     picture (#1175). */}
-                <span className="flex flex-col gap-1 p-3 pr-20">
-                  {/* One line, so the cards stay one height in the grid; whole on pointing at it
-                      while it's cut, and in the card's name (#1767). */}
-                  <WithTooltip tooltip={site.name} whenCut>
+                  <span className="flex flex-col gap-1 p-3 pr-20">
+                    {/* One line, so the cards stay one height in the grid; whole in the card's
+                      tooltip while it's cut, and in the card's name (#1767). */}
                     <span className="truncate text-base font-medium">{site.name}</span>
-                  </WithTooltip>
-                  <PlaceOf site={site} />
-                  <span className="truncate text-sm text-muted-foreground">
-                    {site.missing
-                      ? t("site.start.missing")
-                      : site.lastEdited === null
-                        ? t("site.start.opened", { when: when.format(new Date(site.lastOpened)) })
-                        : t("site.start.edited", { when: when.format(new Date(site.lastEdited)) })}
+                    <PlaceOf site={site} />
+                    <span className="truncate text-sm text-muted-foreground">
+                      {site.missing
+                        ? t("site.start.missing")
+                        : site.lastEdited === null
+                          ? t("site.start.opened", { when: when.format(new Date(site.lastOpened)) })
+                          : t("site.start.edited", {
+                              when: when.format(new Date(site.lastEdited)),
+                            })}
+                    </span>
                   </span>
-                </span>
-              </button>
+                </button>
+              </WithTooltip>
               {/* Said on the card once opening takes a while (#1745): a quick open shows nothing
                   flash past. The screen waits, inert, so the start screen says it to a screen
                   reader too, from outside it. */}
