@@ -689,3 +689,53 @@ describe("Show mobile menu (UX-26)", () => {
     expect(toggle()).not.toBeNull();
   });
 });
+
+describe("the page picker's width (#1769)", () => {
+  /** A canvas that measures each character 8 px wide: a test's page can't measure text. */
+  const measuring = () =>
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      font: "",
+      measureText: (text: string) => ({ width: text.length * 8 }),
+    } as never);
+  const picker = (title: string) => {
+    render(
+      <CanvasToolbar
+        pages={[
+          { id: ABOUT, title },
+          { id: HOME, title: "Home" },
+        ]}
+        shownPageId={ABOUT}
+        onShowPage={vi.fn()}
+        viewport="desktop"
+        onViewportChange={vi.fn()}
+        zoom="fit"
+        onZoomChange={vi.fn()}
+        size={null}
+        canvas={DEFAULT_PREFERENCES.canvas}
+        onCanvasChange={vi.fn()}
+      />,
+    );
+    return screen.getByRole("combobox", { name: "Page shown" });
+  };
+
+  it("is never narrower than its page's title, up to 20 characters, with no tooltip", async () => {
+    onTestFinished(measuring().mockRestore);
+    // 19 characters, 152 px, and the picker's 40 px beside them.
+    const select = picker("Opening hours & map");
+    expect(select.style.minWidth).toBe("192px");
+    await userEvent.hover(select);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("cuts a longer title at 20 characters, and shows it whole in a tooltip", async () => {
+    onTestFinished(measuring().mockRestore);
+    const title = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
+    const select = picker(title);
+    // 20 characters of 8 px, and 40 px.
+    expect(select.style.minWidth).toBe("200px");
+    expect(select.className).toContain("text-ellipsis");
+    await userEvent.hover(select);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
+  });
+});

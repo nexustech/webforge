@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PageId } from "@webforge/model";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
 
 const noop = () => undefined;
@@ -69,3 +70,24 @@ export const At478: Story = at(478);
 
 /** 384 px, the toolbar at the smallest window: the page list narrower. */
 export const AtSmallestWindow: Story = at(384);
+
+/** Pages with these titles, the first shown. */
+const shownFirst = (titles: readonly string[]) => ({
+  pages: titles.map((title, at) => ({ id: `page-${at}` as PageId, title })),
+  shownPageId: "page-0" as PageId,
+});
+
+/**
+ * A title of 20 characters at the smallest window (#1769): whole, as the toolbar folds its
+ * other controls into the View menu first.
+ */
+export const TwentyCharacterTitle: Story = {
+  ...at(384),
+  args: shownFirst(["Opening hours & map", "Home"]),
+};
+
+/** A longer title (#1769): cut with an ellipsis at 20 characters, and whole in a tooltip. */
+export const LongPageTitle: Story = {
+  ...at(384),
+  args: shownFirst([LONG_NAMES.page, "Home"]),
+};
