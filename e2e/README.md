@@ -70,6 +70,7 @@ This builds the app in perf mode (`electron-vite build --mode perf`, which adds 
 
 ## Writing tests
 
+- **Every check the suite makes has a fixture that fails on purpose** (#1835), and a test that shows the check catches it: a check that can't fail passes on what it should catch. `app/dialog-fit.spec.ts`'s last test, `app/edit-panel.spec.ts`'s cut text and `visual/stories.spec.ts`'s failing plays do.
 - Launch the app with `launchDesktopApp()` from `app/launch.ts`.
 - **A test's timeout doesn't include the app's start** (#1582): the time `launchDesktopApp()` and `waitForCanvas()` take is added to the running test's timeout, up to 60 s in all, so a slow runner's launch no longer eats the time of the test's own steps. A start that hangs still fails, at its own wait. A test that calls `test.setTimeout()` after its launch sets its whole timeout again, without the start's time.
 - Use `page` for the window (`page.evaluate()` callbacks run in the renderer) and `app.evaluate()` for the main process.

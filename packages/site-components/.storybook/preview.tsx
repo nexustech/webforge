@@ -54,6 +54,9 @@ const preview: Preview = {
     layout: "fullscreen",
     backgrounds: { disable: true },
     viewport: { options: DEVICES },
+    // A play that throws, or whose check fails, shows the error display, which fails
+    // e2e/visual. Storybook's component testing turns that off, and only logs it (#1835).
+    throwPlayFunctionExceptions: true,
   },
   initialGlobals: { theme: "light", viewport: { value: "desktop", isRotated: false } },
 };

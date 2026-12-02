@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
 import { controlEdgeFaults } from "./control-edges.js";
@@ -160,11 +160,74 @@ function storiesOf(build: Build) {
 
 const SCREENSHOTS = process.env.VISUAL_SCREENSHOTS === "1";
 
+/** The tag of the stories whose plays fail on purpose, for the self-test only (#1835). */
+const FAILS_ON_PURPOSE = "fails-on-purpose";
+
+/** What each of their plays' messages starts with (`packages/editor-ui/src/fixtures`). */
+const FAILS_ON_PURPOSE_MESSAGE = "Fails on purpose (#1835)";
+
+/** Opens the story `id` of `build` in `theme`, once Storybook has drawn it and run its play. */
+async function showStory(page: Page, build: Build, id: string, theme: string): Promise<void> {
+  await page.goto(
+    `http://127.0.0.1:${build.port}/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`,
+  );
+  // Wait until Storybook has rendered the story and run its play function (the ContextMenu
+  // story opens its menu there); dialogs render outside #storybook-root, so don't look there.
+  await page.waitForFunction(
+    () =>
+      (window as { __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } } })
+        .__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished",
+  );
+}
+
+/**
+ * Why the story shown failed its play, or the keyboard check every site component's story ends
+ * with (2.16): Storybook's error display, shown in place of the story. Null when it didn't.
+ */
+function playFailure(page: Page): Promise<string | null> {
+  return page.evaluate(() =>
+    document.body.classList.contains("sb-show-errordisplay")
+      ? (document.querySelector("#error-message")?.textContent ?? "an error")
+      : null,
+  );
+}
+
 for (const build of BUILDS) {
-  const stories = storiesOf(build);
+  const all = storiesOf(build);
+  const stories = all.filter((story) => !story.tags.includes(FAILS_ON_PURPOSE));
+  const failing = all.filter((story) => story.tags.includes(FAILS_ON_PURPOSE));
 
   test(`finds the ${build.package} stories`, () => {
     expect(stories.length).toBeGreaterThan(0);
+  });
+
+  // The suite's own check of plays fails a play that fails (#1835): Storybook's component
+  // testing turns its error display off, so a failing play passed with a screenshot of wherever
+  // it stopped. Each build's preview turns it back on; editor-ui's stories that fail on purpose
+  // show the check still catches both kinds of failure.
+  test(`fails a ${build.package} story whose play fails (#1835)`, async ({ page }) => {
+    const first = stories[0];
+    if (first === undefined) throw new Error(`No ${build.package} stories`);
+    await showStory(page, build, first.id, build.themes[0] ?? "light");
+    const throws = await page.evaluate(
+      () =>
+        (
+          window as {
+            __STORYBOOK_PREVIEW__?: {
+              currentRender?: { story?: { parameters?: Record<string, unknown> } };
+            };
+          }
+        ).__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.throwPlayFunctionExceptions,
+    );
+    expect(throws, `${build.package}'s preview sets throwPlayFunctionExceptions`).toBe(true);
+    if (build.package !== "editor-ui") return;
+    expect(failing.map((story) => story.name).toSorted()).toEqual(["Failed Check", "Throws"]);
+    for (const story of failing) {
+      await showStory(page, build, story.id, "dark");
+      expect(await playFailure(page), `${story.title} › ${story.name}`).toContain(
+        FAILS_ON_PURPOSE_MESSAGE,
+      );
+    }
   });
 
   for (const story of stories) {
@@ -196,30 +259,17 @@ for (const build of BUILDS) {
           if (device !== undefined) {
             await page.setViewportSize({ width: device.width, height: device.height });
           }
-          await page.goto(
-            `http://127.0.0.1:${build.port}/iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}`,
-          );
-          // Wait until Storybook has rendered the story and run its play function (the ContextMenu
-          // story opens its menu there); dialogs render outside #storybook-root, so don't look there.
-          await page.waitForFunction(
-            () =>
-              (window as { __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } } })
-                .__STORYBOOK_PREVIEW__?.currentRender?.phase === "finished",
-          );
+          await showStory(page, build, story.id, theme);
           // A story that draws after it renders says so until it has (the app's panelStory():
           // its panels register in an effect), so a slow story is waited for, not failed (#365).
           await expect(
             page.locator('[data-story-state="drawing"]'),
             `${story.title} › ${story.name} is still drawing: its panels never registered`,
           ).toHaveCount(0, { timeout: 15_000 });
-          // A play function, or the keyboard check every site component's story ends with (2.16),
-          // that fails shows Storybook's error display, not the story.
-          const failed = await page.evaluate(() =>
-            document.body.classList.contains("sb-show-errordisplay")
-              ? (document.querySelector("#error-message")?.textContent ?? "an error")
-              : null,
-          );
-          expect(failed, `${story.title} › ${story.name} failed its checks`).toBeNull();
+          expect(
+            await playFailure(page),
+            `${story.title} › ${story.name} failed its checks`,
+          ).toBeNull();
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
           if (build.package === "site-components" && !story.tags.includes("own-theme")) {
             // The preset's stylesheet is on the page (2.16): a theme that fails to load fails here,
