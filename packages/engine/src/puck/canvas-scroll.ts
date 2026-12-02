@@ -50,19 +50,67 @@ function offsetIf(
 }
 
 /**
- * The element around `frame` that scrolls sideways: Puck's canvas, the nearest that may, while a
- * zoom shows the page wider than it (#1829). None at Fit, or when the page fits: never one further
- * out, which isn't the canvas.
+ * Puck's canvas around `frame`: the nearest element that may scroll sideways, whether or not it
+ * does now. Never one further out, which isn't the canvas.
  */
-function sidewaysScroller(frame: Element): HTMLElement | null {
+export function canvasScroller(frame: Element): HTMLElement | null {
   const view = frame.ownerDocument.defaultView;
   for (let each = frame.parentElement; each !== null; each = each.parentElement) {
     const overflow = view?.getComputedStyle(each).overflowX;
-    if (overflow === "auto" || overflow === "scroll") {
-      return each.scrollWidth > each.clientWidth ? each : null;
-    }
+    if (overflow === "auto" || overflow === "scroll") return each;
   }
   return null;
+}
+
+/**
+ * The canvas around `frame` while it scrolls sideways, as a zoom shows the page wider than it
+ * (#1829). None at Fit, or when the page fits.
+ */
+function sidewaysScroller(frame: Element): HTMLElement | null {
+  const scroller = canvasScroller(frame);
+  return scroller !== null && scroller.scrollWidth > scroller.clientWidth ? scroller : null;
+}
+
+/** The part of the page the canvas shows across, while it scrolls sideways (#1850). */
+export type ShownAcross = {
+  /**
+   * Its left and right edges, in the page's own pixels from its left edge. Either may be past the
+   * page's edge, where the canvas's gutter shows at an end of the scroll.
+   */
+  readonly left: number;
+  readonly right: number;
+  /**
+   * The narrowest part of the page a sideways scroll can show, in the page's pixels: the canvas
+   * less its wider gutter, at that end of the scroll. It doesn't change as the canvas scrolls.
+   */
+  readonly narrowest: number;
+};
+
+/** {@link ShownAcross} for `frame` in `scroller`, with the zoom it's measured at. */
+function shownIn(frame: HTMLElement, scroller: HTMLElement): ShownAcross & { zoom: number } {
+  const zoom = frameZoom(frame);
+  const page = frame.getBoundingClientRect();
+  const view = scroller.getBoundingClientRect().left + scroller.clientLeft;
+  // The gutters before and after the page, on screen, from the scroll's start.
+  const before = page.left - view + scroller.scrollLeft;
+  const after = scroller.scrollWidth - before - page.width;
+  return {
+    zoom,
+    left: (view - page.left) / zoom,
+    right: (view + scroller.clientWidth - page.left) / zoom,
+    narrowest: (scroller.clientWidth - Math.max(0, before, after)) / zoom,
+  };
+}
+
+/**
+ * The part of the page in `frame` that the canvas shows across, while a zoom shows the page wider
+ * than the canvas (#1850): none at Fit, or when the page fits, where all of its width shows.
+ */
+export function visibleSideways(frame: HTMLElement): ShownAcross | null {
+  const scroller = sidewaysScroller(frame);
+  if (scroller === null) return null;
+  const { left, right, narrowest } = shownIn(frame, scroller);
+  return { left, right, narrowest };
 }
 
 /**
@@ -79,13 +127,11 @@ export function revealSideways(
 ): void {
   const scroller = sidewaysScroller(frame);
   if (scroller === null) return;
-  const zoom = frameZoom(frame);
-  const start = frame.getBoundingClientRect().left;
-  const view = scroller.getBoundingClientRect().left + scroller.clientLeft;
+  const shown = shownIn(frame, scroller);
   const offset = offsetIf(
     hidden,
-    start + left * zoom - view,
-    start + right * zoom - view,
+    (left - shown.left) * shown.zoom,
+    (right - shown.left) * shown.zoom,
     scroller.clientWidth,
     ROOM_BESIDE,
     ROOM_BESIDE,
