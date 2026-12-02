@@ -330,9 +330,12 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
                 // Its posts' rows open their own menus (`useRowMenus` keeps them from reaching it).
                 onContextMenu={rowMenus.of(`collection:${row.collection.id}`).onContextMenu}
               >
-                <div className="group flex min-h-7 items-center gap-1.5 pr-1 pl-2 text-xs text-muted-foreground">
-                  <NewspaperIcon aria-hidden className="size-3.5 shrink-0" />
-                  <span className="min-w-0 break-words">{row.collection.name}</span>
+                {/* A long name wraps, its icon and buttons by its first line, as a page's (#1731). */}
+                <div className="group flex min-h-7 items-start gap-1.5 pr-1 pl-2 text-xs text-muted-foreground">
+                  <NewspaperIcon aria-hidden className="mt-2 size-3.5 shrink-0" />
+                  <span className="min-w-0 break-words py-1.5 leading-4">
+                    {row.collection.name}
+                  </span>
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -396,8 +399,8 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
               </li>
             ) : (
               <li key={`folder:${row.folder}`}>
-                <div className="flex min-h-7 items-center gap-1.5 px-2 py-1.5 text-xs leading-4 text-muted-foreground">
-                  <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+                <div className="flex min-h-7 items-start gap-1.5 px-2 py-1.5 text-xs leading-4 text-muted-foreground">
+                  <FolderIcon aria-hidden className="mt-px size-3.5 shrink-0" />
                   <span className="min-w-0 break-words">{row.folder}</span>
                 </div>
                 <ul aria-label={row.folder}>{row.pages.map((page) => pageRow(page, true))}</ul>

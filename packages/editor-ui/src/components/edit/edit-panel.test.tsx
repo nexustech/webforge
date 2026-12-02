@@ -549,6 +549,46 @@ describe("EditPanel", () => {
     expect(screen.getByRole("textbox", { name: "Words" })).toHaveProperty("value", "Hi");
   });
 
+  it("shows a list item's summary whole in a tooltip while it's cut short (#1866)", async () => {
+    const user = userEvent.setup();
+    const LONG = "The best bread in town, baked fresh every morning before the doors open";
+    render(
+      <ListField
+        id="quotes"
+        labelId="quotes-label"
+        field={{
+          kind: "list",
+          label: "Quotes",
+          itemLabel: "Quote",
+          itemFields: [{ name: "quote", kind: "text", label: "Words" }],
+        }}
+        value={[
+          { id: "a", quote: LONG },
+          { id: "b", quote: "Hi" },
+        ]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    // A test's page lays nothing out: cut the first one short by hand.
+    const summary = screen.getByText(LONG);
+    Object.defineProperty(summary, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(summary, "clientWidth", { configurable: true, value: 200 });
+    const [cut, fits] = screen.getAllByRole("button", { name: /^(The best|Hi)/ });
+    if (cut === undefined || fits === undefined) throw new Error("no rows");
+
+    // On pointing at it.
+    await user.hover(summary);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(LONG);
+    await user.unhover(summary);
+    await user.keyboard("{Escape}");
+    // On the keyboard's focus of its row, and gone as the focus leaves it.
+    cut.focus();
+    expect((await screen.findByRole("tooltip")).textContent).toBe(LONG);
+    fits.focus();
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
   it("lets two panels draw a kind with different renderers, and replace a built-in one (R11)", () => {
     const draw = (word: string) =>
       function Word({ id }: FieldRendererProps<"text">) {

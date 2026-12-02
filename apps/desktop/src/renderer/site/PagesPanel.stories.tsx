@@ -216,19 +216,35 @@ export const DeleteBlog: Story = {
 };
 
 /**
- * Long page and folder names (#1731): each wraps to a second line in the panel, its icon and its
- * marks on the first, never cut.
+ * Long page, folder and Blog names (#1731): each wraps to a second line in the panel, its icon,
+ * its marks and its buttons by the first, never cut. Contact and Thank you are left out, so every
+ * row shows in the taller frame.
  */
 export const LongNames: Story = {
   args: {
     site: (() => {
-      const base = site();
+      const base = structuredClone(withBlog.site);
       const about = base.pages["about" as PageId];
       const winter = base.pages["winter" as PageId];
-      if (about === undefined || winter === undefined) throw new Error("no pages");
+      const blog = base.collections["blog" as CollectionId];
+      if (about === undefined || winter === undefined || blog === undefined) {
+        throw new Error("no pages");
+      }
       about.title = LONG_NAMES.page;
       winter.title = "Winter specials, with mince pies and stollen";
+      blog.name = "News from the bakery, with recipes and opening times";
+      for (const entry of Object.values(base.pages)) {
+        if (entry.folder === "menu")
+          entry.folder = "seasonal-menus-cakes-and-special-orders-for-weddings";
+      }
+      for (const id of ["contact", "thanks"]) delete base.pages[id as PageId];
+      base.pageOrder = base.pageOrder.filter((id) => base.pages[id] !== undefined);
       return base;
     })(),
   },
+  render: (args) => (
+    <div className="h-[30rem] w-72 border border-border-strong bg-panel">
+      <PagesPanel {...args} />
+    </div>
+  ),
 };
