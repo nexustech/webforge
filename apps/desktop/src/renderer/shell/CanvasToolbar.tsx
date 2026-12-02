@@ -85,35 +85,57 @@ const FIT = { readout: 1, width: 2, zoom: 3 } as const;
 /** The longest page title the page picker shows whole, in average characters (#1769). */
 const TITLE_CHARACTERS = 20;
 
-/** The picker's own width beside its text: its padding, its edge and the browser's arrow. */
-const PICKER_CHROME_PX = 40;
+/**
+ * The picker's own width beside its text: its padding, its edge and the browser's arrow. At 80 px
+ * it showed "My sit" of "My site" (#1769), so it's 33 to 37 px; 36 keeps the toolbar's last fold
+ * inside 960 px with the starter's page shown.
+ */
+const PICKER_CHROME_PX = 36;
+
+/** How wide a page title is, the most the picker keeps room for, and the room it has, in px. */
+type TitleWidth = {
+  readonly text: number;
+  readonly limit: number;
+  /** The text's room in the picker as drawn; null before it's laid out (a test's page). */
+  readonly room: number | null;
+};
 
 /**
- * How wide `text` is in `select`'s font, in CSS pixels, and how wide {@link TITLE_CHARACTERS}
- * average characters are: measured with a canvas, as a select's text has no box of its own to
- * measure (#1769). Null before it's drawn, or where nothing can measure (a test's page).
+ * How wide `text` is in `select`'s font, in CSS pixels, how wide {@link TITLE_CHARACTERS} average
+ * characters are, and the room `select` has for its text, kept up to date as it's resized:
+ * measured with a canvas, as a select's text has no box of its own to measure (#1769). Null where
+ * nothing can measure (a test's page).
  */
 function useTitleWidth(
   select: RefObject<HTMLSelectElement | null>,
   text: string,
-): { readonly text: number; readonly limit: number } | null {
-  const [width, setWidth] = useState<{ readonly text: number; readonly limit: number } | null>(
-    null,
-  );
+): TitleWidth | null {
+  const [width, setWidth] = useState<TitleWidth | null>(null);
   useLayoutEffect(() => {
     const element = select.current;
     const context = element?.ownerDocument.createElement("canvas").getContext("2d");
     if (element === null || element === undefined || context === null || context === undefined) {
       return;
     }
-    context.font = getComputedStyle(element).font;
-    const measured = {
-      text: context.measureText(text).width,
-      limit: context.measureText("0").width * TITLE_CHARACTERS,
+    const measure = () => {
+      context.font = getComputedStyle(element).font;
+      const measured: TitleWidth = {
+        text: context.measureText(text).width,
+        limit: context.measureText("0").width * TITLE_CHARACTERS,
+        room: element.offsetWidth === 0 ? null : element.offsetWidth - PICKER_CHROME_PX,
+      };
+      setWidth((last) =>
+        last?.text === measured.text && last.limit === measured.limit && last.room === measured.room
+          ? last
+          : measured,
+      );
     };
-    setWidth((last) =>
-      last?.text === measured.text && last.limit === measured.limit ? last : measured,
-    );
+    measure();
+    const View = element.ownerDocument.defaultView?.ResizeObserver;
+    if (View === undefined) return;
+    const resized = new View(measure);
+    resized.observe(element);
+    return () => resized.disconnect();
   }, [select, text]);
   return width;
 }
@@ -148,9 +170,13 @@ export function CanvasToolbar({
   const pageSelect = useRef<HTMLSelectElement>(null);
   const shownTitle = pages.find((page) => page.id === shownPageId)?.title ?? "";
   const title = useTitleWidth(pageSelect, shownTitle);
-  const cutTitle = title !== null && title.text > title.limit;
+  // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
+  // last fold, where nothing else can give way and it shrinks again (#1769).
+  const cutTitle = title !== null && title.text > (title.room ?? title.limit) + 1;
   const needed =
     title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + PICKER_CHROME_PX;
+  // At the last fold, Desktop, Tablet and Mobile come first: the picker may be narrower.
+  const keptWide = needed !== null && fit < FIT.zoom;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);
   const width = widthOf(viewport, size?.width);
   const rotated = rotatedWidth(width, canvas.devices);
@@ -251,9 +277,10 @@ export function CanvasToolbar({
         <label htmlFor={pageId} className="sr-only">
           {t("canvasToolbar.page")}
         </label>
-        {/* Narrower at the narrowest, but never narrower than its page's title, up to
-            TITLE_CHARACTERS: the toolbar folds its other controls into the View menu first. A
-            longer title is cut with an ellipsis, and whole in a tooltip (#1769). */}
+        {/* As wide as its page's title, up to TITLE_CHARACTERS: the toolbar folds its other
+            controls into the View menu first. Only at its last fold, where Desktop, Tablet and
+            Mobile must stay, is it narrower. A title it cuts ends in an ellipsis, and shows
+            whole in a tooltip (#1769). */}
         <WithTooltip tooltip={cutTitle ? shownTitle : undefined}>
           <select
             ref={pageSelect}
@@ -262,10 +289,12 @@ export function CanvasToolbar({
               fieldControlClass,
               "w-44 text-ellipsis",
               fit >= FIT.zoom ? "shrink" : "shrink-0",
-              needed === null && fit >= FIT.zoom && "min-w-20",
+              !keptWide && fit >= FIT.zoom && "min-w-20",
             )}
             style={
-              needed === null ? undefined : { width: `max(11rem, ${needed}px)`, minWidth: needed }
+              needed === null
+                ? undefined
+                : { width: `max(11rem, ${needed}px)`, ...(keptWide ? { minWidth: needed } : {}) }
             }
             value={shownPageId}
             onChange={(event) => {

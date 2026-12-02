@@ -13,9 +13,14 @@ import { chooseFromMenu } from "./menus.js";
 const SITE = "Hightown Plumbing, Heating, and Bathroom Renovations Limited";
 const PAGE = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
 
+/**
+ * The rounds, and whether the page picker has room for 20 characters of its title there. At 960 ×
+ * 600 with both side columns open, the canvas toolbar is at its last fold, where Desktop, Tablet
+ * and Mobile come first and the picker shows what it can, the rest in its tooltip (#1769).
+ */
 const ROUNDS = [
-  { name: "960 × 600", width: 960, height: 600, zoom: 1 },
-  { name: "1366 × 768 at 125%", width: 1366, height: 768, zoom: 1.25 },
+  { name: "960 × 600", width: 960, height: 600, zoom: 1, twentyWhole: false },
+  { name: "1366 × 768 at 125%", width: 1366, height: 768, zoom: 1.25, twentyWhole: true },
 ] as const;
 
 let app: WebforgeApp;
@@ -37,6 +42,8 @@ test.beforeAll(async () => {
     .click();
   await pages().getByRole("button", { name: "Actions for My site" }).click();
   await page.getByRole("menuitem", { name: "Rename…" }).click();
+  // Typed once the field has the focus: the menu takes it back as it closes.
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Page name" })).toBeFocused();
   await page.keyboard.type(PAGE);
   await page.keyboard.press("Enter");
   await expect(pages().getByRole("button", { name: new RegExp(`^${PAGE}`) })).toBeVisible();
@@ -57,13 +64,12 @@ async function tooltipOf(target: Locator): Promise<{ pointing: string; focus: st
   await page.mouse.move(0, 0);
   await page.keyboard.press("Escape");
   await expect(tooltip).toHaveCount(0);
-  // The keyboard's focus: Tab from the control before it, so it's `:focus-visible`.
-  await target.evaluate((element) => {
-    const all = [...document.querySelectorAll<HTMLElement>("button, select, [tabindex='0']")];
-    all[all.indexOf(element as HTMLElement) - 1]?.focus();
-  });
-  await page.keyboard.press("Tab");
+  // The keyboard's focus, as Tab gives it (`:focus-visible`), straight to it.
+  await target.evaluate((element) =>
+    (element as HTMLElement).focus({ focusVisible: true } as FocusOptions),
+  );
   await expect(target).toBeFocused();
+  expect(await target.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
   await expect(tooltip).toBeVisible();
   const focus = (await tooltip.textContent()) ?? "";
   await page.keyboard.press("Escape");
@@ -104,7 +110,19 @@ for (const round of ROUNDS) {
       const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       return { inner: select.clientWidth - padding, twenty: context.measureText("0").width * 20 };
     });
-    expect(room.inner, "the picker's room for its title").toBeGreaterThanOrEqual(room.twenty);
+    if (round.twentyWhole) {
+      expect(room.inner, "the picker's room for its title").toBeGreaterThanOrEqual(room.twenty);
+    }
     expect(await tooltipOf(picker)).toEqual({ pointing: PAGE, focus: PAGE });
+    // Desktop, Tablet and Mobile always stay, inside the toolbar, whatever the picker takes.
+    const toolbar = page.getByRole("toolbar", { name: "Canvas" });
+    const edges = await toolbar.evaluate((bar) => {
+      const box = bar.getBoundingClientRect();
+      return [...bar.querySelectorAll<HTMLElement>("[role='radio']")].map((radio) => {
+        const { left, right } = radio.getBoundingClientRect();
+        return `${radio.getAttribute("aria-label")}: ${left >= box.left - 1 && right <= box.right + 1}`;
+      });
+    });
+    expect(edges).toEqual(["Desktop: true", "Tablet: true", "Mobile: true"]);
   });
 }

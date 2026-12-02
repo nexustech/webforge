@@ -720,9 +720,9 @@ describe("the page picker's width (#1769)", () => {
 
   it("is never narrower than its page's title, up to 20 characters, with no tooltip", async () => {
     onTestFinished(measuring().mockRestore);
-    // 19 characters, 152 px, and the picker's 40 px beside them.
+    // 19 characters, 152 px, and the picker's 36 px beside them.
     const select = picker("Opening hours & map");
-    expect(select.style.minWidth).toBe("192px");
+    expect(select.style.minWidth).toBe("188px");
     await userEvent.hover(select);
     await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -732,8 +732,8 @@ describe("the page picker's width (#1769)", () => {
     onTestFinished(measuring().mockRestore);
     const title = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
     const select = picker(title);
-    // 20 characters of 8 px, and 40 px.
-    expect(select.style.minWidth).toBe("200px");
+    // 20 characters of 8 px, and 36 px.
+    expect(select.style.minWidth).toBe("196px");
     expect(select.className).toContain("text-ellipsis");
     await userEvent.hover(select);
     expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
