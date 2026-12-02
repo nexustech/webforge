@@ -29,7 +29,7 @@ import {
 } from "./blob-reach.js";
 import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./connection.js";
 import { stamped } from "./content-check.js";
-import { createProjectFile, writeInPlace } from "./create-project.js";
+import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError } from "./errors.js";
 import { FORMAT_VERSION } from "./schema.js";
 import {
@@ -75,6 +75,24 @@ import {
 const JSON_MIME = "application/json";
 
 /**
+ * A new project built and opened under a temporary name, to be filled before it's placed (#1870):
+ * see {@link ProjectStore.stage}.
+ */
+export type StagedProject = {
+  /** The project, open on its temporary file: everything written to it goes there. */
+  readonly store: ProjectStore;
+  /** Where it is until it's placed: for the storage writer's own connection to it. */
+  readonly tempPath: string;
+  /**
+   * Closes it, renames it over the path it's for, and opens it there. Every other connection to it
+   * must be closed first: one still open leaves a journal, which fails the move.
+   */
+  readonly place: () => ProjectStore;
+  /** Closes it and deletes it, leaving the path it was for as it was. */
+  readonly discard: () => void;
+};
+
+/**
  * A `.wforge` project file: an SQLite database holding the working copy as JSON documents,
  * content-addressed blobs and saved versions (research/stack/06, ADR 0003).
  *
@@ -114,8 +132,38 @@ export class ProjectStore {
    */
   static create(path: string, options: CreateProjectOptions): ProjectStore {
     createProjectFile(path, options.name, options.timed);
-    const timed = options.timed ?? ((_step, run) => run());
+    const timed = options.timed ?? untimed;
     return timed("check the new file", () => ProjectStore.open(path));
+  }
+
+  /**
+   * Creates a new, empty project to fill before it's at `path` (#1870): built under a temporary
+   * name beside it and opened there. {@link StagedProject.place} moves it over `path` once filled;
+   * until then a file at `path` is as it was, and {@link StagedProject.discard} leaves it so.
+   */
+  static stage(path: string, options: CreateProjectOptions): StagedProject {
+    const staged = stageProjectFile(path, options.name, options.timed);
+    const timed = options.timed ?? untimed;
+    let store: ProjectStore;
+    try {
+      store = timed("check the new file", () => ProjectStore.open(staged.tempPath));
+    } catch (error) {
+      staged.discard();
+      throw error;
+    }
+    return {
+      store,
+      tempPath: staged.tempPath,
+      place: () => {
+        store.close();
+        staged.place();
+        return ProjectStore.open(path);
+      },
+      discard: () => {
+        store.close();
+        staged.discard();
+      },
+    };
   }
 
   /**

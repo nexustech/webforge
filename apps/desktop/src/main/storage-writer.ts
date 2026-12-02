@@ -333,7 +333,11 @@ export function createLazyInlineStorageWriter(): StorageWriter {
     store: async (prepared, target) => (await writer()).store(prepared, target),
     storeAll: async (sitePath, items) => (await writer()).storeAll(sitePath, items),
     // Prepared by this writer, so its jobs are loaded already.
-    discard: (prepared) => void writer().then((loadedWriter) => loadedWriter.discard(prepared)),
+    // Never throws, as `discard` doesn't elsewhere: a failed load has nothing to forget.
+    discard: (prepared) =>
+      void writer()
+        .then((loadedWriter) => loadedWriter.discard(prepared))
+        .catch(() => undefined),
     putBlobs: async (sitePath, blobs, asset) => (await writer()).putBlobs(sitePath, blobs, asset),
     cleanUp: async (sitePath, options) => (await writer()).cleanUp(sitePath, options),
     stop: async () => undefined,
