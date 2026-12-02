@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { t } from "@webforge/i18n/main";
@@ -478,7 +479,10 @@ export class ProjectSession {
     }
     const name =
       newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
-    const made = await this.#newStore(target, name, newSite).then(
+    // A file there already is replaced as the new one is made: one whose fill fails then isn't
+    // removed, as that leaves the path with nothing at all (#1870).
+    const isNew = !existsSync(target);
+    const made = await this.#newStore(target, name, newSite, isNew).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
@@ -500,17 +504,22 @@ export class ProjectSession {
 
   /**
    * A new site's file at `path`, filled as New Site asked, if it did. If filling it fails, the file
-   * is closed and removed (#1852): a site with no pages, made of half a template, is no site to
-   * leave behind.
+   * is closed, and removed when it `isNew` (#1852): a site with no pages, made of half a template,
+   * is no site to leave behind where there was none.
    */
-  async #newStore(path: string, name: string, newSite?: NewSiteFill): Promise<ProjectStore> {
+  async #newStore(
+    path: string,
+    name: string,
+    newSite: NewSiteFill | undefined,
+    isNew: boolean,
+  ): Promise<ProjectStore> {
     const store = this.#createStore(path, name);
     if (newSite === undefined) return store;
     try {
       await newSite.fill({ store, ...newSiteImporter(this.#writer, path) });
     } catch (error) {
       store.close();
-      await removeMadeFile(path);
+      if (isNew) await removeMadeFile(path);
       throw error;
     }
     return store;

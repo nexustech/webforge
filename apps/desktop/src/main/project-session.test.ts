@@ -294,6 +294,25 @@ describe("ProjectSession", () => {
     expect(existsSync(`${made}-journal`)).toBe(false);
   });
 
+  it("leaves the file when filling a new site over an existing one fails (#1852, #1870)", async () => {
+    // Replaced as the new one was made: removing it would leave nothing there at all, which
+    // #1870 is for.
+    const existing = join(dir, "existing.wforge");
+    await session.create(existing);
+    await session.create(join(dir, "other.wforge"));
+
+    const result = await session.create(existing, {
+      name: "New",
+      fill: async () => {
+        throw new Error("A template's image is missing");
+      },
+    });
+
+    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(session.current()?.fileName).toBe("other.wforge");
+    expect(existsSync(existing)).toBe(true);
+  });
+
   it("saves a copy of the open site as a ZIP that opens again as a new site (4.7)", async () => {
     await session.create(join(dir, "Rosa's Bakery.wforge"));
     await session.commit(
