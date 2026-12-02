@@ -41,6 +41,35 @@ export const CANVAS_HINT_CSS = `
 }
 `;
 
+/**
+ * Where hint `hint`'s text is drawn (#1826), in the frame's view: its `::after`, over its slot,
+ * which a hint draws at 11 px on screen at least, larger than its slot at a low zoom (#1789). That
+ * text has no box or text node of its own to read, so this takes the `::after`'s computed size,
+ * which is what's laid out, at the font the page has now. Self-contained, so the E2E tests can run
+ * it in the canvas as it is.
+ */
+export function drawnHintBox(hint: HTMLElement): {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+} {
+  const slot = hint.getBoundingClientRect();
+  const view = hint.ownerDocument.defaultView;
+  if (view === null)
+    return { left: slot.left, top: slot.top, right: slot.right, bottom: slot.bottom };
+  const drawn = view.getComputedStyle(hint, "::after");
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  // Its padding is inside its width already where the site's styles size boxes by their border.
+  const padded = drawn.boxSizing === "border-box";
+  const width = px(drawn.width) + (padded ? 0 : px(drawn.paddingLeft) + px(drawn.paddingRight));
+  const height = px(drawn.height) + (padded ? 0 : px(drawn.paddingTop) + px(drawn.paddingBottom));
+  // Drawn from the slot's left, moved left as `keepHintsOnPage` moves it, and centred on it.
+  const left = slot.left - px(hint.style.getPropertyValue("--wf-hint-shift"));
+  const middle = slot.top + slot.height / 2;
+  return { left, top: middle - height / 2, right: left + width, bottom: middle + height / 2 };
+}
+
 /** The properties a hint's drawn text is moved left by, and wraps at, in the page's pixels. */
 const SHIFT = "--wf-hint-shift";
 const ROOM = "--wf-hint-room";
