@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  formatShortcut,
   tipWithReason,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -14,7 +15,7 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommandLabel, reasonOf, reasonRowProps } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
-import { type Command, formatShortcut } from "./commands.js";
+import type { Command } from "./commands.js";
 
 /** Props of {@link CommandButton}. */
 export type CommandButtonProps = {
@@ -131,6 +132,8 @@ function MoreMenu({
           size="icon"
           className="w-7"
           aria-label={t("shell.moreOptions", { name })}
+          // Icon-only: named on pointing and on the keyboard's focus too (UI rules §8.4, #1743).
+          tooltip={t("shell.moreOptions", { name })}
         >
           <ChevronDownIcon aria-hidden />
         </Button>

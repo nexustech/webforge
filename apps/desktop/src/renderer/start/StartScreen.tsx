@@ -1,6 +1,7 @@
 import {
   Button,
   cn,
+  isMac,
   Tabs,
   TabsContent,
   TabsList,
@@ -42,7 +43,7 @@ import {
   useCommandRegistry,
 } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { createCommandRegistry, installCommandShortcuts, isMac } from "../shell/commands.js";
+import { createCommandRegistry, installCommandShortcuts } from "../shell/commands.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
 import { ShortcutSheet } from "../shell/ShortcutSheet.js";
 import { TitleBar } from "../shell/TitleBar.js";

@@ -418,3 +418,42 @@ describe("a dialog's way out (#1444)", () => {
     expect(dialog()).toBeNull();
   });
 });
+
+describe("the X's tooltip (UI rules §8.4, #1743)", () => {
+  const x = () => screen.getByRole("button", { name: "Close" });
+  /** The X's name and its key, as the menus write Esc on this system. */
+  const NAMED = /^Close \((Esc|⎋)\)$/;
+
+  it("names the X and its key on pointing at it", async () => {
+    const user = await setup();
+    await user.hover(x());
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(NAMED);
+  });
+
+  it("names it on the keyboard's focus too", async () => {
+    const user = await setup();
+    // The X is the last stop in the dialog, so Shift+Tab from the field reaches it.
+    screen.getByRole("textbox", { name: "Name" }).focus();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(x());
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(NAMED);
+  });
+
+  it("shows none as the dialog opens with its focus on a field", async () => {
+    await setup();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("closes on the first Esc and leaves the dialog open; the second Esc closes the dialog", async () => {
+    const user = await setup();
+    await user.hover(x());
+    await screen.findByRole("tooltip");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(dialog()).not.toBeNull();
+    await user.keyboard("{Escape}");
+    expect(dialog()).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
 import {
+  formatShortcut,
   Menubar,
   MenubarContent,
   MenubarItem,
@@ -16,7 +17,7 @@ import { MenuIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { CommandLabel, reasonRowProps } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
-import { type Command, formatShortcut, type MenuId, menuEntries } from "./commands.js";
+import { type Command, type MenuId, menuEntries } from "./commands.js";
 import { inGroups } from "./menu-groups.js";
 
 const MENUS: readonly MenuId[] = ["file", "edit", "view", "site", "help"];

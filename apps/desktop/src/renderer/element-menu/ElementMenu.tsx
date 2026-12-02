@@ -4,6 +4,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  formatShortcut,
   LabelWithReason,
   type MenuPoint,
   MenuPointTrigger,
@@ -16,7 +17,7 @@ import { useLayoutEffect, useState } from "react";
 import { CommandLabel, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { type Command, formatShortcut } from "../shell/commands.js";
+import type { Command } from "../shell/commands.js";
 
 /**
  * The commands the element menu runs, in its order (1.35). They are the Edit menu's own, so an item

@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn.js";
+import { formatShortcut } from "../../lib/shortcuts.js";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -24,6 +25,7 @@ import { Button } from "./button.js";
 import { dialogStyles } from "./dialog-styles.js";
 import { useReturnFocus } from "./return-focus.js";
 import { inToasts } from "./sonner.js";
+import { WithTooltip } from "./tooltip.js";
 
 export { dialogStyles };
 
@@ -273,12 +275,15 @@ export function DialogContent({
       >
         {children}
         {showClose && (
-          <DialogPrimitive.Close
-            className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring [&_svg]:size-4"
-            aria-label={t("ui.close")}
-          >
-            <XIcon />
-          </DialogPrimitive.Close>
+          // Named, with its key, on pointing and on the keyboard's focus (UI rules §8.4, #1743).
+          <WithTooltip tooltip={`${t("ui.close")} (${formatShortcut("Escape")})`}>
+            <DialogPrimitive.Close
+              className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring [&_svg]:size-4"
+              aria-label={t("ui.close")}
+            >
+              <XIcon />
+            </DialogPrimitive.Close>
+          </WithTooltip>
         )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
