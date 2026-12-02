@@ -40,6 +40,9 @@ port.on("message", (message: unknown) => {
     case "store":
       port.postMessage({ id: job.id, outcome: jobs.store(job.prepared, job) });
       return;
+    case "store-all":
+      port.postMessage({ id: job.id, outcome: jobs.storeAll(job.sitePath, job.items) });
+      return;
     case "discard":
       jobs.discard(job.prepared);
       return;

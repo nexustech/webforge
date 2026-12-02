@@ -355,7 +355,10 @@ export default {
     // and silently disable the rules above; doNotFollow already stops traversal into it.
     exclude: {
       path: [
+        // Folders .gitignore lists as build or test output are excluded here too:
+        // a report left by a local run is not the project's code (#1820).
         "^(apps|packages)/[^/]+/(out|dist|release|coverage|storybook-static)/",
+        "(^|/)(playwright-report|test-results)/",
         "/test/golden/",
         // Read as data by the UI-string guard's tests, never imported.
         "^tools/test/fixtures/",
