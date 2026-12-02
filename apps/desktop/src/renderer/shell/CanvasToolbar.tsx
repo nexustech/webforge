@@ -13,6 +13,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   useMenuDialog,
+  WithTooltip,
 } from "@webforge/editor-ui";
 import type { CanvasSize, Viewport } from "@webforge/engine";
 import { t } from "@webforge/i18n";
@@ -27,7 +28,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { type CanvasPreferences, DEVICE_SIZE, MAX_DEVICES } from "../../shared/ipc/prefs.js";
 import {
   DESKTOP_SIZES,
@@ -81,6 +82,42 @@ const VIEW_OPTIONS = [
  */
 const FIT = { readout: 1, width: 2, zoom: 3 } as const;
 
+/** The longest page title the page picker shows whole, in average characters (#1769). */
+const TITLE_CHARACTERS = 20;
+
+/** The picker's own width beside its text: its padding, its edge and the browser's arrow. */
+const PICKER_CHROME_PX = 40;
+
+/**
+ * How wide `text` is in `select`'s font, in CSS pixels, and how wide {@link TITLE_CHARACTERS}
+ * average characters are: measured with a canvas, as a select's text has no box of its own to
+ * measure (#1769). Null before it's drawn, or where nothing can measure (a test's page).
+ */
+function useTitleWidth(
+  select: RefObject<HTMLSelectElement | null>,
+  text: string,
+): { readonly text: number; readonly limit: number } | null {
+  const [width, setWidth] = useState<{ readonly text: number; readonly limit: number } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const element = select.current;
+    const context = element?.ownerDocument.createElement("canvas").getContext("2d");
+    if (element === null || element === undefined || context === null || context === undefined) {
+      return;
+    }
+    context.font = getComputedStyle(element).font;
+    const measured = {
+      text: context.measureText(text).width,
+      limit: context.measureText("0").width * TITLE_CHARACTERS,
+    };
+    setWidth((last) =>
+      last?.text === measured.text && last.limit === measured.limit ? last : measured,
+    );
+  }, [select, text]);
+  return width;
+}
+
 /** A scale as a whole percentage: 0.64 → 64. */
 const percent = (zoom: number) => Math.round(zoom * 100);
 
@@ -107,6 +144,13 @@ export function CanvasToolbar({
   const zoomId = useId();
   const toolbar = useRef<HTMLDivElement>(null);
   const fit = useFitLevel(toolbar, FIT.zoom);
+  // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
+  const pageSelect = useRef<HTMLSelectElement>(null);
+  const shownTitle = pages.find((page) => page.id === shownPageId)?.title ?? "";
+  const title = useTitleWidth(pageSelect, shownTitle);
+  const cutTitle = title !== null && title.text > title.limit;
+  const needed =
+    title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + PICKER_CHROME_PX;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);
   const width = widthOf(viewport, size?.width);
   const rotated = rotatedWidth(width, canvas.devices);
@@ -207,27 +251,36 @@ export function CanvasToolbar({
         <label htmlFor={pageId} className="sr-only">
           {t("canvasToolbar.page")}
         </label>
-        <select
-          id={pageId}
-          // Narrower, at the narrowest, rather than the toolbar cutting anything off.
-          className={cn(
-            fieldControlClass,
-            "w-44",
-            fit >= FIT.zoom ? "min-w-20 shrink" : "shrink-0",
-          )}
-          value={shownPageId}
-          onChange={(event) => {
-            const { value } = event.currentTarget;
-            const page = pages.find((candidate) => candidate.id === value);
-            if (page !== undefined) onShowPage(page.id);
-          }}
-        >
-          {pages.map((page) => (
-            <option key={page.id} value={page.id}>
-              {page.title}
-            </option>
-          ))}
-        </select>
+        {/* Narrower at the narrowest, but never narrower than its page's title, up to
+            TITLE_CHARACTERS: the toolbar folds its other controls into the View menu first. A
+            longer title is cut with an ellipsis, and whole in a tooltip (#1769). */}
+        <WithTooltip tooltip={cutTitle ? shownTitle : undefined}>
+          <select
+            ref={pageSelect}
+            id={pageId}
+            className={cn(
+              fieldControlClass,
+              "w-44 text-ellipsis",
+              fit >= FIT.zoom ? "shrink" : "shrink-0",
+              needed === null && fit >= FIT.zoom && "min-w-20",
+            )}
+            style={
+              needed === null ? undefined : { width: `max(11rem, ${needed}px)`, minWidth: needed }
+            }
+            value={shownPageId}
+            onChange={(event) => {
+              const { value } = event.currentTarget;
+              const page = pages.find((candidate) => candidate.id === value);
+              if (page !== undefined) onShowPage(page.id);
+            }}
+          >
+            {pages.map((page) => (
+              <option key={page.id} value={page.id}>
+                {page.title}
+              </option>
+            ))}
+          </select>
+        </WithTooltip>
 
         <ToggleGroup
           type="single"

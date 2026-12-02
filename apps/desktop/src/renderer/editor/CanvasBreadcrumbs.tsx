@@ -52,25 +52,34 @@ export function CanvasBreadcrumbs({ session, engine, end }: CanvasBreadcrumbsPro
 
   return (
     <div className={BREADCRUMB_LINE_CLASS}>
-      {/* The steps keep room for the page, "…" and the element as the toolbar fits itself. */}
-      <nav aria-label={t("canvas.breadcrumbs")} className="flex min-w-28 flex-1 items-center">
-        <Trail crumbs={crumbs} onSelect={(id) => session.select(id)} onOutline={outline} />
-      </nav>
+      <BreadcrumbSteps crumbs={crumbs} onSelect={(id) => session.select(id)} onOutline={outline} />
       {end}
     </div>
   );
 }
 
-/** The steps, the middle ones folded into "…" as far as the line needs ({@link useFitLevel}). */
-function Trail({
-  crumbs,
-  onSelect,
-  onOutline,
-}: {
+/** What {@link BreadcrumbSteps} shows, and what a step does. */
+type TrailProps = {
   readonly crumbs: readonly Crumb[];
   readonly onSelect: (id: string | null) => void;
   readonly onOutline: (id: string | null) => void;
-}) {
+};
+
+/**
+ * The breadcrumb line's steps, as {@link CanvasBreadcrumbs} shows them: for it and for the stories
+ * that draw the line (#1731). They keep room for the page, "…" and the element as the element's
+ * toolbar fits itself.
+ */
+export function BreadcrumbSteps(props: TrailProps) {
+  return (
+    <nav aria-label={t("canvas.breadcrumbs")} className="flex min-w-28 flex-1 items-center">
+      <Trail {...props} />
+    </nav>
+  );
+}
+
+/** The steps, the middle ones folded into "…" as far as the line needs ({@link useFitLevel}). */
+function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
   const list = useRef<HTMLOListElement>(null);
   // Each level folds one more step, from the first after the page; the page and the selected
   // element always show.
@@ -90,22 +99,25 @@ function Trail({
         {index === 0 ? null : (
           <ChevronRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
         )}
-        <button
-          type="button"
-          aria-current={last ? "location" : undefined}
-          className={cn(
-            "h-7 max-w-48 truncate rounded-sm px-1.5 outline-none",
-            "hover:bg-hover focus-visible:focus-ring",
-            last ? "font-medium text-foreground" : "text-muted-foreground",
-          )}
-          onClick={() => onSelect(crumb.id)}
-          onPointerEnter={() => onOutline(crumb.id)}
-          onPointerLeave={() => onOutline(null)}
-          onFocus={() => onOutline(crumb.id)}
-          onBlur={() => onOutline(null)}
-        >
-          {crumb.label}
-        </button>
+        {/* Up to 12 rem: a longer name is cut, and whole in a tooltip while it is (#1731). */}
+        <WithTooltip tooltip={crumb.label} whenCut>
+          <button
+            type="button"
+            aria-current={last ? "location" : undefined}
+            className={cn(
+              "h-7 max-w-48 truncate rounded-sm px-1.5 outline-none",
+              "hover:bg-hover focus-visible:focus-ring",
+              last ? "font-medium text-foreground" : "text-muted-foreground",
+            )}
+            onClick={() => onSelect(crumb.id)}
+            onPointerEnter={() => onOutline(crumb.id)}
+            onPointerLeave={() => onOutline(null)}
+            onFocus={() => onOutline(crumb.id)}
+            onBlur={() => onOutline(null)}
+          >
+            {crumb.label}
+          </button>
+        </WithTooltip>
       </li>
     );
   };
