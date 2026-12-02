@@ -186,6 +186,7 @@ describe("followPlacement (#1177)", () => {
       configurable: true,
     });
     Object.defineProperty(bar, "offsetHeight", { value: 30, configurable: true });
+    Object.defineProperty(bar, "offsetWidth", { value: 200, configurable: true });
     // Where Puck puts the bar, moved by its transform, as a browser measures it.
     const measured = vi.fn(() => {
       const [, x = "0", y = "0"] =
@@ -213,14 +214,59 @@ describe("followPlacement (#1177)", () => {
     await settled();
     expect(bar.style.transform).toBe("translate(0px, 98px)");
 
-    // Placed again: measured with its move, which stays.
+    // Placed again: measured with its move, which stays. Measured twice the first time: again
+    // once its width is capped (#1849).
     window.dispatchEvent(new Event("scroll"));
     await settled();
     expect(bar.style.transform).toBe("translate(0px, 98px)");
-    expect(measured).toHaveBeenCalledTimes(2);
+    expect(measured).toHaveBeenCalledTimes(3);
 
     stop();
     expect(bar.style.transform).toBe("");
+  });
+
+  it("keeps the bar no wider than the page at the zoom shown, from those alone (#1849)", async () => {
+    const { overlay, bar, wrapper, measured } = canvas(new DOMRect(0, 200, 800, 100));
+    const stop = followPlacement(bar, overlay, wrapper);
+    await settled();
+    // The 800 px view, less a 4 px gap each side, in the bar's own pixels at 100%.
+    expect(bar.style.maxWidth).toBe("792px");
+
+    // At 62%, the bar drawn at 1 / 0.62 its size to keep its size on screen: the cap is in its own
+    // pixels, so it holds what fits the page's 800 px once scaled.
+    measured.mockImplementation(() => new DOMRect(0, 166, 200 / 0.62, 30 / 0.62));
+    window.dispatchEvent(new Event("resize"));
+    await settled();
+    expect(bar.style.maxWidth).toBe(`${Math.floor(800 * 0.62 - 8)}px`);
+
+    // What the bar holds doesn't move its cap: wider or narrower, the page and the zoom are as
+    // they were (bold pressed, a colour chosen).
+    Object.defineProperty(bar, "offsetWidth", { value: 300, configurable: true });
+    measured.mockImplementation(() => new DOMRect(0, 166, 300 / 0.62, 30 / 0.62));
+    window.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(bar.style.maxWidth).toBe(`${Math.floor(800 * 0.62 - 8)}px`);
+
+    stop();
+    expect(bar.style.maxWidth).toBe("");
+  });
+
+  it("places a bar its cap wraps by its wrapped size, on its first placing (#1849)", async () => {
+    // An element at the view's foot: its bar goes above it, so where depends on its height.
+    const { overlay, bar, wrapper, measured } = canvas(new DOMRect(0, 500, 800, 100));
+    // A bar 1000 px wide on one row, 30 px tall; capped at the page's 792, it takes two rows.
+    Object.defineProperty(bar, "offsetWidth", { value: 1000, configurable: true });
+    measured.mockImplementation(() => {
+      const [, x = "0", y = "0"] =
+        /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(bar.style.transform) ?? [];
+      const wrapped = bar.style.maxWidth !== "";
+      return new DOMRect(Number(x), 466 + Number(y), wrapped ? 792 : 1000, wrapped ? 60 : 30);
+    });
+    followPlacement(bar, overlay, wrapper);
+    await settled();
+    expect(bar.style.maxWidth).toBe("792px");
+    // Above the element by its two rows and the gap: 500 - 4 - 60.
+    expect(bar.getBoundingClientRect().top).toBe(436);
   });
 
   it("places once for several scrolls in a task", async () => {
