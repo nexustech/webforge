@@ -1,44 +1,163 @@
 import type { Locator } from "@playwright/test";
-import { ACTION_BAR } from "@webforge/engine/puck-dom";
+import { ACTION_BAR, COMPONENT } from "@webforge/engine/puck-dom";
+import { timeForRun } from "./budget.js";
 
-// The selected element's bar on the canvas takes its place after it shows: it moves off the
-// element's text (#1177), and widens when text editing adds its format menu. A person's eye settles
-// on a button before they click it; a test waits for the same (#1462).
+// What a test presses on can move as it's pressed: the selected element's bar takes its place after
+// it shows (#1177) and widens when text editing adds its format menu; the canvas lays out a new
+// element once its styles arrive; a grip moves as its section's padding is measured (#1789). A
+// person's eye settles on a target before they press it; a test waits for the same (#1462, #1831).
 
-/** How long apart the two looks at a button are. */
+/** How long apart the two looks at a target are. */
 const LOOK_MS = 100;
 
-/** How long a button may take to settle before the wait fails. */
+/** How long a target may take to settle before the wait fails, on CI; longer on a slower machine. */
 const SETTLE_MS = 5_000;
 
+/** A box on the window, as Playwright's `boundingBox` gives it. */
+type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
+
+/** What {@link settled} takes. */
+export type SettleOptions = {
+  /**
+   * The point a press will land on, from the target's top-left corner in the window's pixels, as
+   * Playwright's `position` is; its centre by default. The press must hit the target there: the
+   * target, something inside it, or the Puck wrapper around it, which takes the pointer for an
+   * element on the canvas. `false` when something is laid over the target on purpose.
+   */
+  readonly at?: { readonly x: number; readonly y: number } | false;
+};
+
 /**
- * Waits until `button` is the same element in the same place across two looks {@link LOOK_MS}
- * apart. Logs what changed meanwhile, its place (by how much, how long after the first look) or
- * the element itself, so CI's logs say whether the bar moves or is drawn anew as it settles.
+ * Waits until `target` is the same element, in the same place and the same size, across two looks
+ * {@link LOOK_MS} apart, with no animation of it or around it still running, and a press at `at`
+ * would hit it; then returns its box on the window. Logs what kept it meanwhile: its box (from what
+ * to what, how long after the first look), the element itself drawn anew, an animation, or what
+ * covers the point, so CI's logs say why it waited.
+ *
+ * An animation counts until it ends, even one cut to 0.01 ms under reduced motion (`theme.css`):
+ * the page draws its first frame until the next one, which a slow runner can hold back for longer
+ * than both looks, as it did a dialog at 95% of its size (#1831).
+ *
+ * The point is mapped into the target's own document at the canvas's zoom: the canvas's frame is
+ * scaled, so a point on the window is `1 / zoom` as far in the frame's pixels (#1831).
+ *
+ * "Still" isn't "done moving": a box that hasn't started to move yet is still too. A zoom or a
+ * window's size that the canvas is still fitting is waited for with `settledFit`
+ * (`canvas-click.ts`), not with this.
  */
-export async function settled(button: Locator, name: string): Promise<void> {
+export async function settled(
+  target: Locator,
+  name = "the target",
+  options: SettleOptions = {},
+): Promise<Box> {
+  const at = options.at;
+  if (at !== false) await target.scrollIntoViewIfNeeded();
   const look = () =>
-    button.evaluate((element) => {
-      const marked = element as Element & { wfSettle?: true };
-      const seen = marked.wfSettle === true;
-      marked.wfSettle = true;
-      const { x, y } = element.getBoundingClientRect();
-      return { seen, x: Math.round(x), y: Math.round(y) };
-    });
+    target.evaluate(
+      (element, { at, wrapper }) => {
+        const marked = element as Element & { wfSettle?: true };
+        const seen = marked.wfSettle === true;
+        marked.wfSettle = true;
+        const rect = element.getBoundingClientRect();
+        const view = element.ownerDocument.defaultView;
+        const page = {
+          width: view?.innerWidth ?? rect.right,
+          height: view?.innerHeight ?? rect.bottom,
+        };
+        // What shows of it on its page, for a failure to say.
+        const shown = {
+          left: Math.max(rect.left, 0),
+          top: Math.max(rect.top, 0),
+          right: Math.min(rect.right, page.width),
+          bottom: Math.min(rect.bottom, page.height),
+        };
+        const size = (width: number, height: number) =>
+          `${Math.round(width)} × ${Math.round(height)}`;
+        const cut =
+          shown.right - shown.left < rect.width - 0.5 ||
+          shown.bottom - shown.top < rect.height - 0.5
+            ? `only ${size(shown.right - shown.left, shown.bottom - shown.top)} of its ${size(rect.width, rect.height)} at ${Math.round(rect.left)}, ${Math.round(rect.top)} shows on its ${size(page.width, page.height)} page`
+            : null;
+        let covered: string | null = null;
+        if (at !== false) {
+          const frame = view?.frameElement as HTMLElement | null | undefined;
+          const zoom =
+            frame !== null && frame !== undefined && frame.offsetWidth > 0
+              ? frame.getBoundingClientRect().width / frame.offsetWidth
+              : 1;
+          const x = at === undefined ? rect.left + rect.width / 2 : rect.left + at.x / zoom;
+          const y = at === undefined ? rect.top + rect.height / 2 : rect.top + at.y / zoom;
+          const hit = element.ownerDocument.elementFromPoint(x, y);
+          if (hit === null) covered = `nothing: ${cut ?? "the point is off its page"}`;
+          else if (hit !== element && !element.contains(hit) && hit !== element.closest(wrapper)) {
+            covered = `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
+          }
+        }
+        // A finite animation still running on it or around it, such as a dialog's opening zoom.
+        let animation: string | null = null;
+        for (
+          let node: Element | null = element;
+          node !== null && animation === null;
+          node = node.parentElement
+        ) {
+          const running = node
+            .getAnimations()
+            .find(
+              (each) =>
+                each.playState === "running" &&
+                each.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
+            );
+          if (running !== undefined) {
+            const named = running as Animation & { animationName?: string };
+            animation = `${named.animationName ?? running.constructor.name} on ${node.tagName.toLowerCase()}`;
+          }
+        }
+        const tenth = (value: number) => Math.round(value * 10) / 10;
+        return {
+          seen,
+          animation,
+          x: tenth(rect.x),
+          y: tenth(rect.y),
+          width: tenth(rect.width),
+          height: tenth(rect.height),
+          covered,
+        };
+      },
+      { at, wrapper: COMPONENT },
+    );
+  const limit = timeForRun(SETTLE_MS);
   const start = Date.now();
   let last = await look();
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
     const next = await look();
-    const moved = next.x !== last.x || next.y !== last.y;
-    if (next.seen && !moved) return;
+    // Its size too: a box still growing in place hasn't settled either.
+    const moved =
+      next.x !== last.x ||
+      next.y !== last.y ||
+      next.width !== last.width ||
+      next.height !== last.height;
+    if (next.seen && !moved && next.animation === null && next.covered === null) {
+      const box = await target.boundingBox();
+      if (box !== null) return box;
+    }
     const after = Date.now() - start;
     console.log(
-      next.seen
-        ? `[settle] ${name} moved ${next.x - last.x}, ${next.y - last.y} px, ${after} ms after it showed`
-        : `[settle] ${name} was drawn anew, ${after} ms after it showed`,
+      !next.seen
+        ? `[settle] ${name} was drawn anew, ${after} ms after it showed`
+        : moved
+          ? `[settle] ${name} moved from ${last.x}, ${last.y} ${last.width} × ${last.height} to ${next.x}, ${next.y} ${next.width} × ${next.height}, ${after} ms after it showed`
+          : next.animation !== null
+            ? `[settle] ${name} is still animating (${next.animation}), ${after} ms after it showed`
+            : `[settle] ${name} is covered at the press's point by ${next.covered}, ${after} ms after it showed`,
     );
-    if (after > SETTLE_MS) throw new Error(`${name} didn't settle in ${SETTLE_MS} ms`);
+    if (after > limit) {
+      throw new Error(
+        next.covered === null
+          ? `${name} didn't settle in ${limit} ms`
+          : `${name} didn't settle in ${limit} ms: a press there hits ${next.covered}`,
+      );
+    }
     last = next;
   }
 }

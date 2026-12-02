@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { clickOnCanvas } from "./canvas-click.js";
+import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Spacing handles on the canvas (1.32, F-ED-25): grips on the selected element's edges set its
@@ -29,15 +29,6 @@ const steps = () => page.locator(".undo-history__step");
 const grip = (property: "padding" | "margin", side: "top" | "bottom") =>
   canvas().locator(`.wf-grip[data-property="${property}"][data-side="${side}"]`);
 
-/** Selects the starter Section by clicking inside its bottom padding, clear of its grips. */
-async function selectSection(): Promise<void> {
-  const section = canvas().locator(".site-section");
-  const box = await section.boundingBox();
-  if (box === null) throw new Error("Section not visible");
-  await section.click({ force: true, position: { x: 10, y: box.height - 16 } });
-  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
-}
-
 /** Selects the heading by clicking past the end of its text, at its bottom edge. */
 async function selectHeading(): Promise<void> {
   const heading = canvas().locator(".site-heading");
@@ -60,7 +51,7 @@ async function dragBy(handle: ReturnType<typeof grip>, by: number): Promise<void
 
 test("drags a section's padding as one step, shown live; Esc cancels a drag", async () => {
   const section = canvas().locator(".site-section");
-  await selectSection();
+  await selectSection(page);
 
   // Far into the section: the largest size.
   await dragBy(grip("padding", "top"), 300);
@@ -94,7 +85,7 @@ test("drags a section's padding as one step, shown live; Esc cancels a drag", as
 test("drags a Medium Section's padding on its column, the section a band across the page (#643)", async () => {
   const section = canvas().locator(".site-section");
   const column = canvas().locator(".site-section > .site-section-column");
-  await selectSection();
+  await selectSection(page);
   await panel().getByRole("tab", { name: "Style" }).click();
   await panel().getByLabel("Content width", { exact: true }).selectOption("medium");
   await expect(column).toHaveCSS("padding-top", "64px");
@@ -140,12 +131,12 @@ test("drags a heading's margin on Mobile; hidden in Content mode", async () => {
 });
 
 test("keeps clicks on a selected section's padding and its elements selecting them", async () => {
-  await selectSection();
+  await selectSection(page);
   await expect(grip("padding", "bottom")).toBeVisible();
 
   // An element inside the selected section, then the section again by its padding.
   await selectHeading();
-  await selectSection();
+  await selectSection(page);
   // In the middle of its bottom padding too, where the grips are not.
   await selectHeading();
   const section = canvas().locator(".site-section");
