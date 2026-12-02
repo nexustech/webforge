@@ -92,7 +92,7 @@ In a narrow window the toolbar makes room for Desktop, Tablet and Mobile, which 
 
 - the size shows as a screen icon; click it for the device list, or hover over it to see the size;
 - the width box moves into the toolbar's **View** menu as **Canvas Width…**;
-- then zoom in, zoom out and **Rotate** move there too.
+- then zoom in, zoom out and **Rotate** move there too, and **View** shows as an icon (an eye in a frame): point at it to see its name.
 
 The page list at the right shows the page's name whole, up to about 20 letters, before any of that moves. A longer name ends in **…**: point at the list, or reach it with **Tab**, to see it whole.
 

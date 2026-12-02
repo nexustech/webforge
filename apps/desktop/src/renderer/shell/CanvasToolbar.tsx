@@ -23,6 +23,7 @@ import {
   MonitorIcon,
   MonitorSmartphoneIcon,
   RotateCwIcon,
+  ScanEyeIcon,
   SmartphoneIcon,
   TabletIcon,
   ZoomInIcon,
@@ -78,7 +79,8 @@ const VIEW_OPTIONS = [
 /**
  * What the toolbar moves into its View menu as it narrows (#1008), first to last: the size
  * read-out (its device list stays, behind an icon), the width box, then Zoom In, Zoom Out and
- * Rotate. Desktop, Tablet and Mobile, the zoom and the page never leave it.
+ * Rotate, as the View menu's own button folds to an icon, for the page's name (#1769). Desktop,
+ * Tablet and Mobile, the zoom and the page never leave it.
  */
 const FIT = { readout: 1, width: 2, zoom: 3 } as const;
 
@@ -248,6 +250,7 @@ export function CanvasToolbar({
       </select>
 
       <ViewMenu
+        compact={fit >= FIT.zoom}
         canvas={canvas}
         onCanvasChange={onCanvasChange}
         moved={{
@@ -374,8 +377,14 @@ function ViewMenu({
   moved,
   width,
   onViewportChange,
+  compact,
 }: Pick<CanvasToolbarProps, "canvas" | "onCanvasChange" | "onViewportChange"> & {
   readonly moved: MovedControls;
+  /**
+   * Its button as an icon, named in its tooltip: at the toolbar's last fold, for the page picker's
+   * room (#1769), as the size read-out folds to an icon at {@link FIT.readout}.
+   */
+  readonly compact: boolean;
   /** The canvas's width now, for *Canvas width…*. */
   readonly width: number;
 }) {
@@ -386,9 +395,23 @@ function ViewMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" variant="ghost">
-            {t("canvasToolbar.view")}
-            <ChevronDownIcon aria-hidden />
+          <Button
+            type="button"
+            size={compact ? "icon" : "sm"}
+            variant="ghost"
+            // In both sizes, so the button doesn't remount (closing its menu) as the toolbar narrows.
+            aria-label={t("canvasToolbar.view")}
+            tooltip={compact ? t("canvasToolbar.view") : undefined}
+          >
+            {compact ? (
+              // What the canvas shows, besides the page: its own icon, used nowhere else.
+              <ScanEyeIcon aria-hidden />
+            ) : (
+              <>
+                {t("canvasToolbar.view")}
+                <ChevronDownIcon aria-hidden />
+              </>
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={dialog.onCloseAutoFocus}>

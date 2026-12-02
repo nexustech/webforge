@@ -422,8 +422,14 @@ describe("a narrow toolbar (#1008)", () => {
       name: "Page size 375 × 900 @ 100%: choose a device",
     });
     expect(sizeButton.textContent).toBe("");
+    // The View menu's button an icon too, still named View, with its name in a tooltip (#1769).
+    const view = screen.getByRole("button", { name: "View" });
+    expect(view.textContent).toBe("");
+    await user().hover(view);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("View");
+    await user().unhover(view);
 
-    await user().click(screen.getByRole("button", { name: "View" }));
+    await user().click(view);
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Zoom In",
       "Zoom Out",
@@ -435,6 +441,12 @@ describe("a narrow toolbar (#1008)", () => {
     expect(onZoomChange).toHaveBeenCalledOnce();
     await user().click(screen.getByRole("menuitem", { name: "Rotate" }));
     expect(onViewportChange).toHaveBeenCalledExactlyOnceWith(812);
+  });
+
+  it("keeps the View menu's word while the toolbar has room for it (#1769)", () => {
+    toolbarOf(2000, 1000);
+    setUp();
+    expect(screen.getByRole("button", { name: "View" }).textContent).toBe("View");
   });
 
   it("takes a width from the View menu's Canvas Width…, as the width box did", async () => {

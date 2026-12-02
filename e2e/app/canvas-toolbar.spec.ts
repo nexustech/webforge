@@ -548,6 +548,15 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
       return room >= text ? "whole" : `"${title}" (${text} px) in ${room} px`;
     });
     expect(fits, `the page picker at ${width} px`).toBe("whole");
+    if (width === 960) {
+      // At the last fold, the View menu's button is an icon, still named View, its name in a
+      // tooltip, to leave the page's name its room (#1769).
+      const view = toolbar().getByRole("button", { name: "View", exact: true });
+      await expect(view).toHaveText("");
+      await view.hover();
+      await expect(page.getByRole("tooltip")).toHaveText("View");
+      await page.mouse.move(0, 0);
+    }
     // The zoom box shows its value, not a bare arrow.
     const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
     expect((await zoom.boundingBox())?.width).toBeGreaterThan(60);
