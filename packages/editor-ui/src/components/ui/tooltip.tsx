@@ -100,19 +100,27 @@ export function useTooltipRoot(whenCut: boolean) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const element = trigger.current;
-    if (!whenCut || element === null || element.matches(FOCUSABLE)) return;
-    const holder = element.parentElement?.closest<HTMLElement>(FOCUSABLE);
-    if (holder === null || holder === undefined) return;
-    const onFocus = () => {
-      if (focusVisible(holder) && cut(element)) setOpen(true);
+    if (!whenCut) return;
+    // The focusable control round the trigger, found as the focus moves rather than once, so a
+    // trigger or a control swapped since keeps its tooltip.
+    const holderOf = (target: EventTarget | null): HTMLElement | undefined => {
+      const element = trigger.current;
+      if (element === null || element.matches(FOCUSABLE)) return undefined;
+      const holder = element.parentElement?.closest<HTMLElement>(FOCUSABLE) ?? undefined;
+      return holder !== undefined && holder === target ? holder : undefined;
     };
-    const onBlur = () => setOpen(false);
-    holder.addEventListener("focus", onFocus);
-    holder.addEventListener("blur", onBlur);
+    const onFocus = (event: FocusEvent) => {
+      const holder = holderOf(event.target);
+      if (holder !== undefined && focusVisible(holder) && cut(trigger.current)) setOpen(true);
+    };
+    const onBlur = (event: FocusEvent) => {
+      if (holderOf(event.target) !== undefined) setOpen(false);
+    };
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onBlur);
     return () => {
-      holder.removeEventListener("focus", onFocus);
-      holder.removeEventListener("blur", onBlur);
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onBlur);
     };
   }, [whenCut]);
   const root: ComponentProps<typeof Tooltip> = {

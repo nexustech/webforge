@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
 import { EmptyState } from "../ui/empty-state.js";
+import { WithTooltip } from "../ui/tooltip.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
 import type {
   FieldRendererProps,
@@ -191,7 +192,11 @@ export function ListField({
                         expanded && "rotate-90",
                       )}
                     />
-                    <span className="truncate">{summary}</span>
+                    {/* Cut short in a narrow panel: whole in a tooltip, on pointing at it and on
+                        the keyboard's focus of its row (#1866). */}
+                    <WithTooltip tooltip={summary} whenCut>
+                      <span className="truncate">{summary}</span>
+                    </WithTooltip>
                   </button>
                   {field.orderless === true ? null : (
                     <>
