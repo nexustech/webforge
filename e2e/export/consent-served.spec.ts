@@ -23,6 +23,9 @@ test("Cookie settings, then Decline after accepting: Google's requests stop and 
   context,
   page,
 }) => {
+  // Its Cookies banner didn't show within 5 s on a Windows runner, and passed on the re-run
+  // (#1892).
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #1892");
   const google: string[] = [];
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
