@@ -1,10 +1,35 @@
-import { cn, ScrollArea } from "@webforge/editor-ui";
+import { cn, ScrollArea, Swatch } from "@webforge/editor-ui";
 import type { ThemeTokens } from "@webforge/model";
 import { oklchCss, THEME_PRESETS } from "@webforge/themes";
 import { presetLabel } from "./template-labels.js";
 
 /** The colours a theme's swatch row shows: its page, then its brand colours. */
 const SWATCHES = ["base-100", "primary", "secondary", "accent"] as const;
+
+/**
+ * A theme's colours as a row of overlapping circles, the `roles` given in order: a theme in this
+ * list, or a choice of colours in the quick start (#1822).
+ */
+export function ThemeSwatches({
+  colors,
+  roles,
+}: {
+  readonly colors: ThemeTokens["colors"];
+  readonly roles: readonly (keyof ThemeTokens["colors"])[];
+}) {
+  return (
+    <span className="flex shrink-0" aria-hidden>
+      {roles.map((role) => (
+        <Swatch
+          key={role}
+          colour={oklchCss(colors[role])}
+          shape="round"
+          className="-ml-1 size-4 first:ml-0"
+        />
+      ))}
+    </span>
+  );
+}
 
 /** A theme preset to choose: its name and a row of its main colours. */
 function ThemeOption({
@@ -35,15 +60,7 @@ function ThemeOption({
         onChange={onChoose}
         className="sr-only"
       />
-      <span className="flex shrink-0" aria-hidden>
-        {SWATCHES.map((role) => (
-          <span
-            key={role}
-            className="-ml-1 size-4 rounded-full border border-border-strong first:ml-0"
-            style={{ backgroundColor: oklchCss(colors[role]) }}
-          />
-        ))}
-      </span>
+      <ThemeSwatches colors={colors} roles={SWATCHES} />
       <span className="truncate">{presetLabel(preset.preset)}</span>
     </label>
   );

@@ -139,7 +139,8 @@ describe("waitForRun (#1881)", () => {
     });
 
     expect(found).toEqual({ id: 46887283877, state: "WAITING", created: "2026-12-02T13:02:35Z" });
-    expect(pauses).toEqual([WAIT.pauseMs]);
+    // Found by the next look past the commit's own lookup, the fourth.
+    expect(pauses).toEqual(Array(WAIT.deepEvery).fill(WAIT.pauseMs));
   });
 
   it("finds a run that shows only on the third look: none at first, then held, then listed", () => {
@@ -156,9 +157,26 @@ describe("waitForRun (#1881)", () => {
     const found = waitForRun(HEAD, gh, () => looks.shift()?.());
 
     expect(found).toEqual({ id: 46887283877, state: "WAITING", created: "2026-12-02T13:02:35Z" });
-    // Three looks, each starting with the commit's own runs: NONE, HELD, then the run.
-    expect(gh.asked.filter(([command]) => command === "run")).toHaveLength(3);
+    // Listed from the third look, found on the next that reads the unfiltered runs: the fourth,
+    // each look starting with the commit's own runs.
+    expect(gh.asked.filter(([command]) => command === "run")).toHaveLength(WAIT.deepEvery + 1);
     expect(looks).toEqual([]);
+  });
+
+  it("reads the commit's date once, and past its own runs only every few looks", () => {
+    const gh = fakeGh({});
+    expect(waitForRun(HEAD, gh, () => undefined).state).toBe("NONE");
+
+    const asked = (match: (path: string) => boolean) =>
+      gh.asked.filter(([command, path = ""]) => command === "api" && match(path)).length;
+    // Looks 0, 3, …, 27 and the last, 29.
+    const deep = Math.ceil(WAIT.tries / WAIT.deepEvery) + 1;
+    expect(gh.asked.filter(([command]) => command === "run")).toHaveLength(WAIT.tries);
+    expect(asked((path) => path.endsWith(`/commits/${HEAD}`))).toBe(1);
+    expect(asked((path) => path.includes("/runs?"))).toBe(deep);
+    expect(asked((path) => path.endsWith("/check-suites"))).toBe(deep);
+    // About 50 calls over the minute, where every look read everything before: 30 × 4.
+    expect(gh.asked.length).toBeLessThanOrEqual(55);
   });
 
   it("gives the first state that isn't NONE or HELD, at once", () => {

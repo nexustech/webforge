@@ -192,6 +192,8 @@ Some kinds belong to no component, so they skip places 1–3, 6 and `FIELD_KINDS
 
 The form engine's _Every kind_ story lists every kind, so a new one appears there too.
 
+A colour shown to choose or compare, in a field or anywhere else, is editor-ui's `Swatch` (#1822). It has the raised edge at 3:1 on every surface, a mark for a choice with no colour, and the `data-swatch` that `e2e/visual/control-edges.ts` measures. Don't draw a swatch by hand.
+
 ## Site Check rules
 
 A rule (`packages/site-check`, [ADR 0016](adr/0016-site-check-in-the-renderer.md)) is:

@@ -1,4 +1,10 @@
-import { ColourPicker, cn, type FieldRendererProps, fieldControlClass } from "@webforge/editor-ui";
+import {
+  ColourPicker,
+  cn,
+  type FieldRendererProps,
+  fieldControlClass,
+  Swatch,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import { type Oklch, oklchSchema } from "@webforge/model";
 import { hexOf, hexToOklch } from "@webforge/themes";
@@ -124,11 +130,7 @@ export function ThemeColorField({
             onCommit();
           }}
         >
-          <span
-            aria-hidden
-            className="size-3.5 shrink-0 rounded-sm border border-border-strong"
-            style={{ backgroundColor: hexOf(suggested.data) }}
-          />
+          <Swatch colour={hexOf(suggested.data)} className="size-3.5" />
           {suggestion.label}
         </button>
       )}

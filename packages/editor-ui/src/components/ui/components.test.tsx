@@ -707,6 +707,47 @@ describe("Tooltip", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
     // A click's focus opens none in the app (`:focus-visible`), which a test's page can't tell.
   });
+
+  it("keeps a cut text's tooltip on the keyboard's focus as its text or its control is swapped", async () => {
+    const user = userEvent.setup();
+    const NAME = "Hightown Plumbing, Heating and Bathrooms";
+    const Row = ({ strong, control }: { readonly strong: boolean; readonly control: string }) => (
+      <TooltipProvider delayDuration={0}>
+        <button type="button" key={control}>
+          <WithTooltip tooltip={NAME} whenCut>
+            {strong ? (
+              <strong className="truncate">{NAME}</strong>
+            ) : (
+              <span className="truncate">{NAME}</span>
+            )}
+          </WithTooltip>
+        </button>
+        <button type="button">After</button>
+      </TooltipProvider>
+    );
+    const cutShort = () => {
+      const name = screen.getByText(NAME);
+      Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
+      Object.defineProperty(name, "clientWidth", { configurable: true, value: 200 });
+    };
+    const opensOnTab = async () => {
+      await user.tab();
+      expect((await screen.findByRole("tooltip")).textContent).toBe(NAME);
+      await user.tab();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.queryByRole("tooltip")).toBeNull();
+      (document.activeElement as HTMLElement | null)?.blur();
+    };
+    const { rerender } = render(<Row strong={false} control="first" />);
+    // Another element for the text, under the same control.
+    rerender(<Row strong control="first" />);
+    cutShort();
+    await opensOnTab();
+    // Another control round it.
+    rerender(<Row strong control="second" />);
+    cutShort();
+    await opensOnTab();
+  });
 });
 
 describe("ScrollArea", () => {

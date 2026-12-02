@@ -173,42 +173,33 @@ const FAILING_PLAYS = "Tests/Failing play";
 /** The title of the cut-text check's own stories (#1865), among {@link FAILS_ON_PURPOSE}'s. */
 const CUT_TEXT_STORIES = "Tests/Cut text";
 
-/** A list item's summary, cut in the Edit panel's list field until #1866. */
-const LIST_SUMMARY = { issue: 1866, texts: ["The best bread in town"] };
-
-/** An automatic version's date line, in the time zone the suite runs in. */
-const AUTOMATIC = /^Nov 6, 2026, \d{1,2}:\d\d [AP]M · Saved by \S+$/;
+/** The breadcrumb's steps at full fold, squeezed narrower than "H…" or "C…" until #1890. */
+const BREADCRUMB_AT_FULL_FOLD = {
+  issue: 1890,
+  texts: [
+    "squeezed: Home",
+    "squeezed: Columns",
+    "squeezed: Boiler Servicing, Repairs and Emergency Callouts Across Town",
+  ],
+};
 
 /**
- * Stories that show text cut short with no tooltip today (#1865), by id: the texts that may be cut
- * (a date as a pattern, as the time zone decides its hour), and the issue that fixes them. Each
- * text the check finds must be listed, and at least one must still be found: a story that cuts
- * something new fails, and so does one fixed, until its entry comes out. Not every listed text need
- * be cut on every system, as one that only just doesn't fit here fits in CI's fonts ("Before a
- * change to every page", 180 px in 173 on Windows). Nothing is skipped silently.
+ * Stories that show text cut short with no tooltip today (#1865), by id.
+ * An entry gives the texts that may be cut (a date as a pattern, as the time zone decides its
+ * hour), and the issue that fixes them. A text squeezed narrower than its first letter is listed as
+ * "squeezed: " and its text ({@link faultKey}), so a tooltip added later can't make it look fixed
+ * (#1880). Each text the check finds must be listed, and at least one must still be found: a story that cuts something new fails, and so does one fixed, until its
+ * entry comes out. Not every listed text need be cut on every system, as one that only just doesn't
+ * fit here fits in CI's fonts ("Before a change to every page", 180 px in 173 on Windows). Nothing
+ * is skipped silently.
  */
 const KNOWN_CUT: ReadonlyMap<
   string,
   { readonly issue: number; readonly texts: readonly (string | RegExp)[] }
 > = new Map([
-  ["edit-editpanel--repeating-list", LIST_SUMMARY],
-  ["edit-fields-list--default", LIST_SUMMARY],
-  ["edit-fields-list--disabled", LIST_SUMMARY],
-  ["edit-fields-list--overridden", LIST_SUMMARY],
-  ["edit-fields-list--with-error", LIST_SUMMARY],
-  [
-    "panels-registered-versionhistory--version-history",
-    {
-      issue: 1867,
-      texts: [
-        AUTOMATIC,
-        "Before a change to every page",
-        AUTOMATIC,
-        AUTOMATIC,
-        "Spring opening hours, with the long name a person might give a version",
-      ],
-    },
-  ],
+  // The breadcrumb at full fold: its steps' ellipses clipped to two dots in CI's fonts.
+  ["shell-elementtoolbarrow--columns-narrow", BREADCRUMB_AT_FULL_FOLD],
+  ["shell-elementtoolbarrow--long-page-name", BREADCRUMB_AT_FULL_FOLD],
 ]);
 
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
@@ -218,8 +209,15 @@ const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[
     texts.some((text) => (typeof text === "string" ? each === text : text.test(each))),
   );
 
+/** A fault as KNOWN_CUT and the self-test name it: its text, after "squeezed: " if it's squeezed. */
+const faultKey = (fault: CutTextFault) =>
+  fault.squeezed === false ? fault.text : `squeezed: ${fault.text}`;
+
 /** A fault as the check's failure names it: its text, how wide it is and its box. */
-const describeCut = (fault: CutTextFault) => `"${fault.text}" (${fault.width} px in ${fault.box})`;
+const describeCut = ({ text, width, box, squeezed }: CutTextFault) =>
+  squeezed === false
+    ? `"${text}" (${width} px in ${box})`
+    : `squeezed, "${text}" (${squeezed.room} px of room, its first letter and "…" need ${squeezed.needs})`;
 
 /** Opens the story `id` of `build` in `theme`, once Storybook has drawn it and run its play. */
 async function showStory(page: Page, build: Build, id: string, theme: string): Promise<void> {
@@ -308,16 +306,14 @@ for (const build of BUILDS) {
   });
 
   // The suite's check of text cut short fails one with no tooltip (#1865), and passes the same
-  // text with a tooltip, on it or on its control, and text that fits.
+  // text with a tooltip, on it or on its control, and text that fits. It fails text squeezed
+  // narrower than its first letter, tooltip or not, and passes text hidden on purpose (#1880).
   if (build.package === "editor-ui") {
     test("fails a story with text cut short and no tooltip (#1865)", async ({ page }) => {
       const found = new Map<string, string[]>();
       for (const story of failing.filter((each) => each.title === CUT_TEXT_STORIES)) {
         await showStory(page, build, story.id, "dark");
-        found.set(
-          story.name,
-          (await page.evaluate(cutTextFaults)).map((fault) => fault.text),
-        );
+        found.set(story.name, (await page.evaluate(cutTextFaults)).map(faultKey));
       }
       const LONG = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
       expect(Object.fromEntries(found)).toEqual({
@@ -327,6 +323,11 @@ for (const build of BUILDS) {
         "Cut With Another Tooltip": [LONG],
         "Cut In A Child": [LONG],
         Fits: [],
+        "Squeezed With Tooltip": [`squeezed: ${LONG}`],
+        "Visually Hidden": [],
+        "Clipped Away": [],
+        "Masked Away": [],
+        "Partly Masked": [LONG],
       });
     });
 
@@ -494,15 +495,12 @@ for (const build of BUILDS) {
             const known = KNOWN_CUT.get(story.id);
             if (known === undefined) {
               expect(
-                cut.map((fault) => fault.text),
-                `${story.title} › ${story.name}: text cut short with no tooltip: ${found}`,
+                cut.map(faultKey),
+                `${story.title} › ${story.name}: text cut short with no tooltip, or squeezed: ${found}`,
               ).toEqual([]);
             } else {
               expect(
-                cutAsKnown(
-                  cut.map((fault) => fault.text),
-                  known.texts,
-                ),
+                cutAsKnown(cut.map(faultKey), known.texts),
                 `${story.title} › ${story.name}: KNOWN_CUT allows #${known.issue}'s faults (${known.texts.join("; ")}): one not listed is new, and none means it's fixed, so remove its entry. Found: ${found || "none"}`,
               ).toBe(true);
             }
