@@ -2,7 +2,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { keepElementsGroups } from "./element-roles.js";
 
+/** What stops each keeper a test starts: stopped after it, passed or not (#1863). */
+const keepers: (() => void)[] = [];
+const keep = () => {
+  const stop = keepElementsGroups(document);
+  keepers.push(stop);
+  return stop;
+};
+
 afterEach(() => {
+  for (const stop of keepers.splice(0)) stop();
   document.body.innerHTML = "";
 });
 
@@ -23,7 +32,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve));
 describe("keepElementsGroups (#465)", () => {
   it("makes the wrappers groups, now and whenever dnd-kit makes one a button", async () => {
     const element = wrapper();
-    const stop = keepElementsGroups(document);
+    const stop = keep();
     expect(element.getAttribute("role")).toBe("group");
     // Only a button may say it is pressed; still focusable, for dragging from the keyboard.
     expect(element.hasAttribute("aria-pressed")).toBe(false);
@@ -49,7 +58,7 @@ describe("keepElementsGroups (#465)", () => {
     button.setAttribute("role", "button");
     document.body.append(button);
     const region = wrapper("region");
-    keepElementsGroups(document);
+    keep();
     await settled();
 
     expect(button.getAttribute("role")).toBe("button");
