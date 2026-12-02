@@ -211,7 +211,7 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
           type="button"
           className={cn(
             "flex h-7 w-full items-center gap-1.5 rounded-sm px-2 pr-8 text-left text-xs outline-none",
-            "hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "hover:bg-hover focus-visible:focus-ring-inset",
             indented && "pl-6",
             shown && "bg-accent font-medium text-accent-foreground",
           )}

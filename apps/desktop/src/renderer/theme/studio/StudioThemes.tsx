@@ -47,7 +47,7 @@ function ThemeCard({
       onClick={onChoose}
       className={cn(
         "flex w-full flex-col gap-1.5 rounded-md border border-border p-1.5 text-left hover:bg-hover",
-        "focus-visible:outline-2 focus-visible:outline-ring",
+        "focus-visible:focus-ring",
         current && "border-selected-edge ring-2 ring-selected-edge",
       )}
     >

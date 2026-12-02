@@ -82,7 +82,7 @@ export function ReviewCard({
                 <WithTooltip tooltip={t("assistant.review.show", { change: label })}>
                   <button
                     type="button"
-                    className="rounded-sm px-1 text-left underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="rounded-sm px-1 text-left underline-offset-2 hover:underline focus-visible:focus-ring"
                     onClick={() => onShowStep(step)}
                   >
                     {label}

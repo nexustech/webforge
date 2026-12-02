@@ -43,7 +43,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
       className={cn(
         "inline-flex items-center gap-1.5 rounded-t-sm px-2.5 text-xs font-semibold",
         "text-tab-inactive outline-none hover:text-foreground",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:text-disabled",
+        "focus-visible:focus-ring-inset disabled:text-disabled",
         // A strip's active tab is lifted (#524); a list down the side (a dialog's sections, LF-12)
         // marks its chosen row with the accent, as a list does (#564).
         "data-[orientation=horizontal]:data-[state=active]:bg-linear-to-b data-[orientation=horizontal]:data-[state=active]:from-tab-active-top data-[orientation=horizontal]:data-[state=active]:to-panel",
@@ -65,7 +65,10 @@ export function TabsContent({ className, ...props }: ComponentProps<typeof TabsP
       // Positioned, so a child placed absolutely (a visually hidden input) is placed in the tab, not
       // against something outside it: in a tab that scrolls, it would make the dialog scroll too
       // (#1437, #1443, #1535).
-      className={cn("relative min-h-0 flex-1 bg-panel outline-none", className)}
+      className={cn(
+        "relative min-h-0 flex-1 bg-panel outline-none focus-visible:focus-ring-inset",
+        className,
+      )}
       {...props}
     />
   );

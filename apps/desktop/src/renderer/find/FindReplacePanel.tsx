@@ -162,7 +162,7 @@ export function FindReplacePanel({
                   <li key={row.key} className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="min-w-0 flex-1 truncate rounded px-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                      className="min-w-0 flex-1 truncate rounded px-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:focus-ring"
                       onClick={() => onShow(row)}
                     >
                       <span className="text-muted-foreground">{row.where}: </span>

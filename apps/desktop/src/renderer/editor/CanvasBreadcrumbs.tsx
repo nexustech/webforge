@@ -95,7 +95,7 @@ function Trail({
           aria-current={last ? "location" : undefined}
           className={cn(
             "h-7 max-w-48 truncate rounded-sm px-1.5 outline-none",
-            "hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
+            "hover:bg-hover focus-visible:focus-ring",
             last ? "font-medium text-foreground" : "text-muted-foreground",
           )}
           onClick={() => onSelect(crumb.id)}
@@ -130,7 +130,7 @@ function Trail({
               <DropdownMenuTrigger
                 className={cn(
                   "h-7 rounded-sm px-1.5 text-muted-foreground outline-none",
-                  "hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
+                  "hover:bg-hover focus-visible:focus-ring",
                 )}
                 // The steps it holds are in the list for a screen reader already.
                 aria-label={t("canvas.breadcrumbs.more")}

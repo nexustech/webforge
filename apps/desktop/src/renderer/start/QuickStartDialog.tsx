@@ -258,7 +258,7 @@ function StepList({
             onClick={() => onStep(index)}
             className={cn(
               "flex w-full flex-col gap-0.5 border-t-2 pt-2 text-left text-sm",
-              "focus-visible:outline-2 focus-visible:outline-ring",
+              "focus-visible:focus-ring",
               index <= step ? "border-selected-edge" : "border-border",
               index === step ? "font-medium text-foreground" : "text-muted-foreground",
             )}
@@ -687,7 +687,7 @@ function LayoutOption({
       className={cn(
         "flex cursor-pointer flex-col gap-0.5 rounded-sm border border-border px-3 py-2 text-sm",
         "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
-        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+        "has-[:focus-visible]:focus-ring",
       )}
     >
       <input
@@ -723,7 +723,7 @@ function ColoursOption({
       className={cn(
         "flex min-w-0 cursor-pointer items-center gap-2 rounded-sm border border-transparent px-2 py-1.5 text-sm",
         "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
-        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+        "has-[:focus-visible]:focus-ring",
       )}
     >
       <input

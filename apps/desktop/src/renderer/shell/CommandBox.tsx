@@ -103,7 +103,7 @@ export function CommandBox({ siteName }: CommandBoxProps) {
           px it fits beside the folded menu, Site Check's count and Publish (#1166). */}
       <button
         type="button"
-        className="flex h-7 w-full max-w-md min-w-40 items-center gap-2 rounded-md bg-input px-2 text-sm outline-none hover:bg-input/80 focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-7 w-full max-w-md min-w-40 items-center gap-2 rounded-md bg-input px-2 text-sm outline-none hover:bg-input/80 focus-visible:focus-ring"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >

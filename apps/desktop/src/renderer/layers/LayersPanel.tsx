@@ -343,6 +343,9 @@ function ToolButton({
     <Button
       variant="ghost"
       size="icon-sm"
+      // The focus drawn inside: the bar sits at the foot of the Layers pane, which would cut an
+      // outline drawn outside (#1734).
+      className="focus-visible:focus-ring-inset"
       aria-label={label}
       tooltip={tipWithReason(label, onClick === undefined ? reason : undefined)}
       disabled={onClick === undefined}

@@ -165,6 +165,7 @@ A command is in the command box, and in a menu if it names one (`shell/commands.
 - **A change to the site goes through `session.history`** as one undo step with a meaningful label ("Changed Hero button link"), never around it.
 - **Shortcuts** follow the standard (Mod for Ctrl or Cmd). Text keeps its own keys while it's being edited (`textKeys`). Keys without Mod are left to a focused field, list or menu, except a function key marked `everywhere` in the standard (F1, F6), which no control types with.
 - **Parts of the window:** a new top-level part (a panel column, a bar) carries `data-region` (`REGION_ATTRIBUTE` from `shell/regions.ts`), so F6 and Shift+F6 reach it, in document order.
+- **Focus** shows one way (UI rules §8.4, #1734): a control that sets `outline-none` takes `focus-visible:focus-ring` beside it, or `focus-ring-inset` in a list or panel that would clip it (`has-[:focus-visible]:focus-ring` on a card round a hidden input). `pnpm ui-strings` fails an `outline-none` with nothing in its place and any other focus ring or outline; where something else shows the focus (a menu row's highlight), say what with a `// focus: shown by <what>` comment on the line or the two above it. On the canvas, a control of the chrome's own takes the `wf-focus` class.
 - **Dialogs** built on editor-ui's `DialogContent` or `AlertDialogContent` give the focus back to what had it when they opened, with or without a trigger; an `onCloseAutoFocus` that prevents the default places it itself.
 
 ## Contextual toolbars

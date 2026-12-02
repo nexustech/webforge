@@ -260,7 +260,7 @@ export function PreviewStrip({ label, draw, toolbar }: PreviewStripProps) {
                 tabIndex={0}
                 // Its scrollbar's room kept: a preview fills the width, which a scrollbar coming and
                 // going would change, and with it the preview's height, over and over.
-                className="min-h-0 flex-1 overflow-auto rounded-sm [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring"
+                className="min-h-0 flex-1 overflow-auto rounded-sm [scrollbar-gutter:stable] focus-visible:focus-ring"
               >
                 {draw(each, index === 0)}
               </section>
@@ -279,7 +279,7 @@ export function PreviewStrip({ label, draw, toolbar }: PreviewStripProps) {
       // The preview's one scroll area, top to bottom only, its switches in view at its top. Its
       // scrollbar's room kept: a preview fills the width, which a scrollbar coming and going would
       // change, and with it the preview's height, over and over.
-      className="flex h-full min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-sm [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex h-full min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-sm [scrollbar-gutter:stable] focus-visible:focus-ring"
     >
       {toolbar === undefined && !short ? null : (
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-card pb-1">

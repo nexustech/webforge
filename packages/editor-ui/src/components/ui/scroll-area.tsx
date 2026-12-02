@@ -18,7 +18,7 @@ export function ScrollArea({
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
         tabIndex={0}
-        className="size-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="size-full rounded-[inherit] outline-none focus-visible:focus-ring-inset"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

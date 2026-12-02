@@ -30,7 +30,7 @@ export function ResizableHandle({ className, ...props }: ComponentProps<typeof S
     <Separator
       data-slot="resizable-handle"
       className={cn(
-        "relative z-10 flex w-px cursor-col-resize items-center justify-center bg-border-strong outline-none",
+        "relative z-10 flex w-px cursor-col-resize items-center justify-center bg-border-strong outline-none focus-visible:focus-ring",
         "after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2",
         "hover:bg-ring focus-visible:bg-ring data-[separator=active]:bg-ring",
         "aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full",

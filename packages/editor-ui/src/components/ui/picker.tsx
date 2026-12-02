@@ -329,7 +329,7 @@ export function Picker<Item extends PickerItem>({
                       tabIndex={isActive ? 0 : -1}
                       className={cn(
                         "flex min-w-0 cursor-default rounded-sm border border-transparent p-1 text-xs outline-none",
-                        "hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
+                        "hover:bg-hover focus-visible:focus-ring",
                         layout === "grid" ? "flex-col gap-1" : "items-center gap-2",
                         isActive && "border-ring bg-accent text-accent-foreground",
                       )}
