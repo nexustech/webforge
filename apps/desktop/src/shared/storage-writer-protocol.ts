@@ -57,6 +57,25 @@ export const storageWriterMessageSchema = z.discriminatedUnion("type", [
     mediaId: z.string().min(1).max(100),
     originalName: z.string().min(1).max(255),
   }),
+  /**
+   * Store the bytes prepared under each `prepared` as its Media item's asset in `sitePath`, in one
+   * transaction, all or none, in the order given: a new site's template images (#1852).
+   */
+  z.strictObject({
+    id: z.number().int(),
+    type: z.literal("store-all"),
+    sitePath: z.string().min(1),
+    items: z
+      .array(
+        z.strictObject({
+          prepared: z.number().int(),
+          mediaId: z.string().min(1).max(100),
+          originalName: z.string().min(1).max(255),
+        }),
+      )
+      .min(1)
+      .max(1000),
+  }),
   /** Forget the bytes prepared under `prepared`: the import goes no further. */
   z.strictObject({ id: z.number().int(), type: z.literal("discard"), prepared: z.number().int() }),
   /**
