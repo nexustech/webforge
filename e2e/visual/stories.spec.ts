@@ -205,7 +205,7 @@ for (const build of BUILDS) {
   // testing turns its error display off, so a failing play passed with a screenshot of wherever
   // it stopped. Each build's preview turns it back on; editor-ui's stories that fail on purpose
   // show the check still catches both kinds of failure.
-  test(`fails a ${build.package} story whose play fails (#1835)`, async ({ page }) => {
+  test(`fails a story of ${build.package} whose play fails (#1835)`, async ({ page }) => {
     const first = stories[0];
     if (first === undefined) throw new Error(`No ${build.package} stories`);
     await showStory(page, build, first.id, build.themes[0] ?? "light");
