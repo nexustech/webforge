@@ -1,8 +1,9 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { clickOnCanvas } from "./canvas-click.js";
+import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { type Box, below, boxOf, drag } from "./drag.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { settled } from "./settled.js";
 
 // Shared sections (1.29, F-ED-23): a section saved once and placed as linked copies; editing any
 // copy changes them all in one undo step, and Detach makes one copy a normal section again.
@@ -43,32 +44,6 @@ async function sharedSectionMenu(name: string): Promise<void> {
   await chooseFromSubmenu(app, page, "Edit", "Shared Section", name);
 }
 
-/** Waits until `target` stays where it is: Puck animates the canvas, and redraws a saved section. */
-async function settled(target: Locator): Promise<void> {
-  let last = "";
-  await expect
-    .poll(async () => {
-      const box = JSON.stringify(await target.boundingBox());
-      const still = box === last;
-      last = box;
-      return still;
-    })
-    .toBe(true);
-}
-
-/**
- * Selects the first Section by clicking its bottom padding, once the canvas has finished resizing
- * to the device view (Puck animates it).
- */
-async function selectSection(): Promise<void> {
-  const section = canvas().locator(".site-section").first();
-  await settled(section);
-  const box = await section.boundingBox();
-  if (box === null) throw new Error("Section not visible");
-  await section.click({ force: true, position: { x: 10, y: box.height - 16 } });
-  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
-}
-
 /**
  * Saves the selected section as shared section `name`, from its dialog, and waits for the dialog to
  * go: it fades out over the canvas, which takes no clicks or drags meanwhile (#1478).
@@ -92,7 +67,7 @@ async function selectHeading(index: number): Promise<void> {
 }
 
 test("saves a shared section, edits every copy at once, undoes it, and detaches one", async () => {
-  await selectSection();
+  await selectSection(page);
   await saveAsShared("Welcome");
 
   await expect(steps().first()).toHaveText("Saved “Welcome” as a shared section");
@@ -128,13 +103,13 @@ test("saves a shared section, edits every copy at once, undoes it, and detaches 
 });
 
 test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V places another linked copy (F-ED-23)", async () => {
-  await selectSection();
+  await selectSection(page);
   await saveAsShared("Welcome");
   await expect(banner()).toHaveText(
     "Editing shared section “Welcome”: changes apply to 1 copy on 1 page",
   );
-  await settled(canvas().locator(".site-section").first());
-  await selectSection();
+  await settled(canvas().locator(".site-section").first(), "the section", { at: false });
+  await selectSection(page);
   await page.keyboard.press("ControlOrMeta+c");
 
   await page.keyboard.press("ControlOrMeta+v");
@@ -161,7 +136,7 @@ test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V
 });
 
 test("renames a shared section, then deletes it after asking, its copies staying", async () => {
-  await selectSection();
+  await selectSection(page);
   await saveAsShared("Welcome");
   await editMenu("Duplicate");
   await expect(headings()).toHaveCount(2);
@@ -202,7 +177,7 @@ test("renames a shared section, then deletes it after asking, its copies staying
 });
 
 test("renames and deletes a shared section on no page from the Add panel, and undoes the delete", async () => {
-  await selectSection();
+  await selectSection(page);
   await saveAsShared("Welcome");
   // Its only copy deleted: the shared section is on no page, so only the Add panel reaches it.
   await editMenu(/^Delete(?! shared)/);
@@ -249,7 +224,7 @@ const padding = (box: Box, fromBottom = 6) => ({
 });
 
 test("Ctrl/Cmd+Shift-drag of a copy places another linked copy; Ctrl/Cmd-drag a section of the page's own (1.30)", async () => {
-  await selectSection();
+  await selectSection(page);
   await saveAsShared("Welcome");
   await expect(steps().first()).toHaveText("Saved “Welcome” as a shared section");
   const sections = canvas().locator(".site-section");
@@ -258,7 +233,7 @@ test("Ctrl/Cmd+Shift-drag of a copy places another linked copy; Ctrl/Cmd-drag a 
   await expect(banner()).toHaveText(
     "Editing shared section “Welcome”: changes apply to 1 copy on 1 page",
   );
-  await settled(first);
+  await settled(first, "the section", { at: false });
 
   // Dragged with Ctrl/Cmd+Shift onto its own lower edge: another linked copy, after it.
   await page.keyboard.down("ControlOrMeta");

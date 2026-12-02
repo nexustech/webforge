@@ -7,9 +7,10 @@ import {
   OVERLAY,
 } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
-import { clickOnCanvas, editOnCanvas, stillBox } from "./canvas-click.js";
+import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { settled } from "./settled.js";
 
 // The Table (6.16c): placed from the Add panel, its rows laid out on the canvas as the export lays
 // them out, though Puck wraps each in a div of its own; each row selected by a click, its cells
@@ -120,7 +121,10 @@ const wrapperOf = (n: number) =>
  * row keeps still, so the point is still on it when the pointer gets there (#1147).
  */
 async function edgeOf(n: number) {
-  const box = await stillBox(wrapperOf(n));
+  const shown = await wrapperOf(n).boundingBox();
+  if (shown === null) throw new Error(`Row ${n} not shown`);
+  // Settled with the point pressed its own: 4 px in, halfway down.
+  const box = await settled(wrapperOf(n), `row ${n}`, { at: { x: 4, y: shown.height / 2 } });
   return { x: box.x + 4, y: box.y + box.height / 2 };
 }
 
@@ -395,8 +399,8 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
 
   // The third row, pressed on its edge (its first cell's padding, not its text, which edits),
   // dragged above the first: the drop preview shows there before it is let go.
-  const third = await stillBox(wrapperOf(2));
-  const first = await stillBox(wrapperOf(0));
+  const third = await settled(wrapperOf(2), "row 2", { at: false });
+  const first = await settled(wrapperOf(0), "row 0", { at: false });
   await drag(
     page,
     wrapperOf(2),
