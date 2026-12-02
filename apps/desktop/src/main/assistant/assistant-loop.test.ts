@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyHeld,
   REPLY_CAPS,
@@ -90,6 +90,10 @@ function toolLayer(answers: Record<string, (args: Record<string, unknown>) => un
 }
 
 let entry = 0;
+// Each test numbers its undo entries from h1, in whatever order the tests run (#1862).
+beforeEach(() => {
+  entry = 0;
+});
 /** A command's answer, as the tool layer gives it to the assistant: a step of its own. */
 const changed = (label: string, pageId = "home") => {
   entry += 1;
