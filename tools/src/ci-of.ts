@@ -9,7 +9,9 @@
 // commit's GitHub Actions check suite says a run waits for approval, the run is `HELD`: the queue
 // can't approve what it can't find, and says so.
 //
-// Usage: node tools/src/ci-of.ts <commit>
+// Usage: node tools/src/ci-of.ts [--wait] <commit>
+//   --wait  looks again every 2 s, up to 30 times, while there's no run or it's HELD: a run looked
+//           for seconds after a push may not show yet (#1881)
 //   prints "<run id> <state> <created>": the state is NONE, WAITING (held for approval, with the
 //   run's id), HELD (held, run not found: id 0), RUNNING, SUCCESS or the failure's conclusion
 //   (FAILURE, TIMED_OUT…), and created is when GitHub started the run ("-" with none). Exits 1,
@@ -131,6 +133,31 @@ export function ciOf(commit: string, gh: Gh): CiState {
   );
 }
 
+/** How many times {@link waitForRun} looks, and how long it waits between looks. */
+export const WAIT = { tries: 30, pauseMs: 2000 } as const;
+
+/**
+ * {@link ciOf} until the run shows (#1881): looked for seconds after a push, a run isn't there yet
+ * (`NONE`), or its check suite says it's held before GitHub's run list shows it (`HELD`). Gives
+ * the first other state, or the last look's after {@link WAIT}'s tries.
+ */
+export function waitForRun(
+  commit: string,
+  gh: Gh,
+  pause: (ms: number) => void,
+  tries: number = WAIT.tries,
+): CiState {
+  let found = ciOf(commit, gh);
+  for (let look = 1; look < tries && (found.state === "NONE" || found.state === "HELD"); look++) {
+    pause(WAIT.pauseMs);
+    found = ciOf(commit, gh);
+  }
+  return found;
+}
+
+/** Waits `ms` on this thread: the command line has nothing else to do meanwhile. */
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
 /** The line the workflow reads: "<run id> <state> <created>". */
 export function line({ id, state, created }: CiState): string {
   return `${id} ${state} ${created ?? "-"}`;
@@ -146,7 +173,9 @@ const realGh: Gh = (args) =>
 
 if (import.meta.main) {
   try {
-    console.log(line(ciOf(process.argv[2] ?? "", realGh)));
+    const [first = "", second = ""] = process.argv.slice(2);
+    const found = first === "--wait" ? waitForRun(second, realGh, sleep) : ciOf(first, realGh);
+    console.log(line(found));
   } catch (error) {
     console.error(
       error instanceof z.ZodError
