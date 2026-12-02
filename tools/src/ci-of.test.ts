@@ -142,6 +142,25 @@ describe("waitForRun (#1881)", () => {
     expect(pauses).toEqual([WAIT.pauseMs]);
   });
 
+  it("finds a run that shows only on the third look: none at first, then held, then listed", () => {
+    const fake: Fake = {};
+    const looks = [
+      () => {
+        fake.suites = [held];
+      },
+      () => {
+        fake.pages = [[apiRun(46887283877, HEAD, "2026-12-02T13:02:35Z", "action_required")]];
+      },
+    ];
+    const gh = fakeGh(fake);
+    const found = waitForRun(HEAD, gh, () => looks.shift()?.());
+
+    expect(found).toEqual({ id: 46887283877, state: "WAITING", created: "2026-12-02T13:02:35Z" });
+    // Three looks, each starting with the commit's own runs: NONE, HELD, then the run.
+    expect(gh.asked.filter(([command]) => command === "run")).toHaveLength(3);
+    expect(looks).toEqual([]);
+  });
+
   it("gives the first state that isn't NONE or HELD, at once", () => {
     const pause = (): void => {
       throw new Error("No pause expected");
