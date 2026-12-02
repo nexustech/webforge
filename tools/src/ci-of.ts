@@ -69,11 +69,18 @@ function stateOf(id: number, status: string, conclusion: string, created: string
   return { id, state: conclusion.toUpperCase(), created };
 }
 
-/** The latest pull-request run on `commit` that ci.yml's unfiltered runs list, newest first. */
-function fromUnfiltered(commit: string, gh: Gh): CiState | undefined {
-  const since = Date.parse(
+/** When `commit` was committed, in ms: how far back {@link fromUnfiltered} reads. */
+function commitDate(commit: string, gh: Gh): number {
+  return Date.parse(
     gh(["api", `repos/{owner}/{repo}/commits/${commit}`, "--jq", ".commit.committer.date"]).trim(),
   );
+}
+
+/**
+ * The latest pull-request run on `commit` that ci.yml's unfiltered runs list, newest first, read
+ * back to `since`, the commit's date.
+ */
+function fromUnfiltered(commit: string, gh: Gh, since: number): CiState | undefined {
   for (let page = 1; page <= MAX_PAGES; page++) {
     const runs = z
       .array(apiRunSchema)
@@ -111,8 +118,8 @@ function heldBySuite(commit: string, gh: Gh): boolean {
   );
 }
 
-/** The latest pull-request CI run on `commit` (see the file's header). Throws if GitHub can't be read. */
-export function ciOf(commit: string, gh: Gh): CiState {
+/** The latest pull-request CI run on `commit` that its own lookup lists: never a held one. */
+function listedRun(commit: string, gh: Gh): CiState | undefined {
   const listed = z
     .array(listedRunSchema)
     .parse(
@@ -124,22 +131,38 @@ export function ciOf(commit: string, gh: Gh): CiState {
       ),
     )
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  if (listed !== undefined) {
-    return stateOf(listed.databaseId, listed.status, listed.conclusion, listed.createdAt);
-  }
+  return listed === undefined
+    ? undefined
+    : stateOf(listed.databaseId, listed.status, listed.conclusion, listed.createdAt);
+}
+
+/** What the unfiltered runs and the check suite say of a run the commit's lookup doesn't list. */
+function unlistedRun(commit: string, gh: Gh, since: number): CiState {
   return (
-    fromUnfiltered(commit, gh) ??
+    fromUnfiltered(commit, gh, since) ??
     (heldBySuite(commit, gh) ? { id: 0, state: "HELD" } : { id: 0, state: "NONE" })
   );
 }
 
-/** How many times {@link waitForRun} looks, and how long it waits between looks. */
-export const WAIT = { tries: 30, pauseMs: 2000 } as const;
+/** The latest pull-request CI run on `commit` (see the file's header). Throws if GitHub can't be read. */
+export function ciOf(commit: string, gh: Gh): CiState {
+  return listedRun(commit, gh) ?? unlistedRun(commit, gh, commitDate(commit, gh));
+}
+
+/**
+ * How {@link waitForRun} looks: up to `tries` times, `pauseMs` apart, and past the commit's own
+ * lookup (to the unfiltered runs and the check suite) on every `deepEvery`th look and the last.
+ */
+export const WAIT = { tries: 30, pauseMs: 2000, deepEvery: 3 } as const;
 
 /**
  * {@link ciOf} until the run shows (#1881): looked for seconds after a push, a run isn't there yet
  * (`NONE`), or its check suite says it's held before GitHub's run list shows it (`HELD`). Gives
  * the first other state, or the last look's after {@link WAIT}'s tries.
+ *
+ * Each look reads the commit's own runs, one call. The unfiltered runs and the check suite, a call
+ * or more each, are read on every {@link WAIT}'s `deepEvery`th look and the last, and the commit's
+ * date once: about 50 calls over the minute rather than 120, of the job token's 1,000 an hour.
  */
 export function waitForRun(
   commit: string,
@@ -147,10 +170,17 @@ export function waitForRun(
   pause: (ms: number) => void,
   tries: number = WAIT.tries,
 ): CiState {
-  let found = ciOf(commit, gh);
-  for (let look = 1; look < tries && (found.state === "NONE" || found.state === "HELD"); look++) {
-    pause(WAIT.pauseMs);
-    found = ciOf(commit, gh);
+  let since: number | undefined;
+  let found: CiState = { id: 0, state: "NONE" };
+  for (let look = 0; look < tries; look++) {
+    if (look > 0) pause(WAIT.pauseMs);
+    const listed = listedRun(commit, gh);
+    if (listed !== undefined) return listed;
+    if (look % WAIT.deepEvery === 0 || look === tries - 1) {
+      since ??= commitDate(commit, gh);
+      found = unlistedRun(commit, gh, since);
+      if (found.state !== "NONE" && found.state !== "HELD") return found;
+    }
   }
   return found;
 }
