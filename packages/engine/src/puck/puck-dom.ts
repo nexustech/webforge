@@ -146,6 +146,8 @@ export const SELECTED_COMPONENT = '[class*="_DraggableComponent--isSelected_"]';
  */
 export const ACTION_BAR = '[class*="_ActionBar_"]';
 export const ACTION_BAR_LABEL = '[class*="_ActionBar-label_"]';
+/** A group of a component's action bar: its name, then its actions (the format menu among them). */
+export const ACTION_BAR_GROUP = '[class*="_ActionBar-group_"]';
 export const ACTION_BAR_ACTION = '[class*="_ActionBarAction_"]';
 
 /** The rich-text editor's formatting menu, which Puck draws over the text being edited. */

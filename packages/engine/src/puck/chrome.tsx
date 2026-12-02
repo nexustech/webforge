@@ -24,6 +24,7 @@ import { hasExamples } from "./examples.js";
 import { FRAME_TOOLTIP_CSS } from "./frame-tooltips.js";
 import {
   ACTION_BAR,
+  ACTION_BAR_GROUP,
   ACTIONS,
   ACTIONS_OVERLAY,
   COMPONENT,
@@ -34,6 +35,7 @@ import {
   HOVERED_COMPONENT,
   NOTE_ATTRIBUTE,
   OVERLAY,
+  RICH_TEXT_MENU,
   SELECTED_COMPONENT,
   TABLE_ROW_WRAPPER,
   WRAPPING_ROW_ELEMENT,
@@ -279,6 +281,20 @@ ${SELECTED_COMPONENT} ${ACTIONS} {
 }
 ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR} {
   pointer-events: auto;
+}
+/*
+ * A bar wider than the page wraps onto more rows (#1849): \`followPlacement\` keeps it no wider than
+ * the page at the zoom shown. Its actions and the format menu's groups share its rows, which break
+ * between buttons and between groups, never inside a group: the group of actions and the menu
+ * around them lay out no box of their own.
+ */
+${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR} {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR_GROUP}:not(:first-of-type),
+${SELECTED_COMPONENT} ${ACTIONS} ${RICH_TEXT_MENU} {
+  display: contents;
 }
 /*
  * A hovered element shows its name chip there too (SP-1): only the chip, which takes no clicks, so
