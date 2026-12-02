@@ -68,4 +68,4 @@ On Windows, a commit's flush now and then waits a second or more (#1625). A new 
 - **A job `store-all`** stores several prepared imports as their Media items' assets, in one transaction through one connection (`SiteFileWriter.putAll`), all or none, in their order. Each prepared import is used up, stored or not. `store` is `store-all` of one.
 - **New Site prepares every image first** and checks each hash against the template's manifest, then stores them all at once. No gate is taken: the file isn't the open site's yet.
 - **The site's documents are still saved on the main connection** ("save the site"), since only main writes documents.
-- **A new site whose fill fails** is closed and its file removed, so no site with no pages is left behind.
+- **A new site New Site fills is built and filled under a temporary name** beside its path, and moved over it only once whole (#1870). A fill that fails, or a crash, leaves whatever was at the path as it was, and the temporary file is deleted (or, after a crash, by the next create of the same site). The storage writer's `store-all` writes to the temporary file, which isn't the open site, so it takes no gate.

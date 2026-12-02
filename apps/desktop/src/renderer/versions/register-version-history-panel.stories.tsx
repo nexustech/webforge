@@ -30,8 +30,12 @@ const storyOf = (listed: ListVersionsResult) =>
     ),
   );
 
-/** A site with the person's own versions and {appName}'s, newest first. */
-export const VersionHistory: Story = storyOf({
+/**
+ * A site with the person's own versions and {appName}'s, newest first. The longest content (#1867):
+ * an automatic version with a long name, so a long name and the long date line ("· Saved by
+ * {appName}") share a row; each wraps, never cut.
+ */
+const LISTED: ListVersionsResult = {
   status: "ok",
   bytes: 2_516_582,
   versions: [
@@ -42,6 +46,13 @@ export const VersionHistory: Story = storyOf({
       createdAt: "2026-11-06T16:20:00.000Z",
       bytes: 0,
       published: { at: "2026-11-06T16:20:00.000Z", to: "Rosa's host" },
+    },
+    {
+      id: "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      name: "Before: Move the Spring opening hours page into the Events folder",
+      reason: "before-site-wide",
+      createdAt: "2026-11-06T16:02:00.000Z",
+      bytes: 1024,
     },
     {
       id: "4f0c1a52-8d3e-4b6a-9f21-7c5d8e9a0b11",
@@ -72,7 +83,14 @@ export const VersionHistory: Story = storyOf({
       bytes: 1_990_000,
     },
   ],
-});
+};
+
+export const VersionHistory: Story = storyOf(LISTED);
+
+/** The same at 125% interface text, which is the window's zoom: the same here. */
+export const At125: Story = {
+  render: () => <div style={{ zoom: 1.25 }}>{storyOf(LISTED).render()}</div>,
+};
 
 /** A new site, with no versions yet. */
 export const NoVersions: Story = storyOf({ status: "ok", bytes: 0, versions: [] });

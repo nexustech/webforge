@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # The Edit panel
@@ -25,7 +25,9 @@ In Content mode, only the Content tab is shown. An item with no style of its own
 
 ## Lists of items
 
-Sections such as a Gallery, an FAQ or Pricing hold a list of items. In the Content tab:
+Sections such as a Gallery, an FAQ or Pricing hold a list of items, in the Content tab. Each item's row shows its first text: click it to open the item. If the text is too long for the row, point at it, or press Tab to reach it, to read it whole.
+
+To change the list:
 
 - **Add** puts a new item at the end;
 - the arrows move an item up or down;
