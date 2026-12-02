@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { CANVAS, COMPONENT } from "@webforge/engine/puck-dom";
-import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
+import { COMPONENT } from "@webforge/engine/puck-dom";
+import { clickOnCanvas, scrollCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -60,12 +60,7 @@ test("takes a press's point on the window to the canvas at its zoom, below and a
     // At 200% the heading is wider than the canvas: scrolled to the page's right edge, its end
     // shows, where the press goes (#1850).
     await heading().scrollIntoViewIfNeeded();
-    await page
-      .locator(CANVAS)
-      .first()
-      .evaluate((scroller) => {
-        scroller.scrollLeft = scroller.scrollWidth;
-      });
+    await scrollCanvas(page, "right");
     const box = await heading().boundingBox();
     if (box === null) throw new Error("Heading not visible");
     // 97% of the way along it on the window is its own at any zoom: in the frame's pixels that's

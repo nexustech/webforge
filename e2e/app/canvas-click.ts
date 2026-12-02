@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { CANVAS } from "@webforge/engine/puck-dom";
 import { timeForRun } from "./budget.js";
 import { settled } from "./settled.js";
 
@@ -13,6 +14,20 @@ export async function sizeReadout(page: Page): Promise<string> {
     .getAttribute("aria-label", { timeout: 250 })
     .catch(() => null);
   return /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "";
+}
+
+/**
+ * Scrolls the canvas fully to `side`, as its scrollbar would, and returns how far it's scrolled:
+ * at a zoom that shows the page wider than the canvas, the rest of the page is to the side (#1850).
+ */
+export function scrollCanvas(page: Page, side: "left" | "right"): Promise<number> {
+  return page
+    .locator(CANVAS)
+    .first()
+    .evaluate((scroller, to) => {
+      scroller.scrollLeft = to === "left" ? 0 : scroller.scrollWidth;
+      return scroller.scrollLeft;
+    }, side);
 }
 
 /**

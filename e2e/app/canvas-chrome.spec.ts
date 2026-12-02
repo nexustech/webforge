@@ -1,13 +1,12 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import {
   ACTION_BAR,
-  CANVAS,
   COMPONENT_ATTRIBUTE,
   LAYOUT,
   OVERLAY,
   RICH_TEXT,
 } from "@webforge/engine/puck-dom";
-import { clickOnCanvas, settledFit } from "./canvas-click.js";
+import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { sizeWindow } from "./fits.js";
@@ -545,19 +544,6 @@ test.describe("the bar of a text being edited (#1849)", () => {
   }
 
   /**
-   * Scrolls the canvas fully to `side`, as its scrollbar would, and returns how far it's scrolled:
-   * at 100% the page is wider than the canvas (#1850).
-   */
-  const scrollCanvas = (side: "left" | "right") =>
-    page
-      .locator(CANVAS)
-      .first()
-      .evaluate((scroller, to) => {
-        scroller.scrollLeft = to === "left" ? 0 : scroller.scrollWidth;
-        return scroller.scrollLeft;
-      }, side);
-
-  /**
    * Each of the bar's controls, pressed where it is, with no scroll: its centre must be its own
    * (`settled`), in the part of the page the canvas shows (#1850).
    */
@@ -608,7 +594,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
       // Scrolled sideways to the far right, where the canvas's gutter shows, and back: the bar
       // slides to stay in the part of the page that shows, its rows as they were (#1850).
       for (const side of ["right", "left"] as const) {
-        const scrolled = await scrollCanvas(side);
+        const scrolled = await scrollCanvas(page, side);
         if (side === "right") expect(scrolled, "the canvas scrolls sideways").toBeGreaterThan(0);
         await settled(quickAction("Delete"), "Delete", { scroll: false });
         const slid = await barPlace();

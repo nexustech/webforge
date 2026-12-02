@@ -199,6 +199,7 @@ export function followPlacement(
   // window, so `instanceof` against this realm fails.
   const frame = (view.frameElement ?? null) as HTMLElement | null;
   const outer = frame?.ownerDocument.defaultView ?? null;
+  const canvas = frame === null ? null : canvasScroller(frame);
   /** How far the bar is moved from where Puck puts it, in its own pixels. */
   let shift = { x: 0, y: 0 };
   /** The texts' lines in the page's coordinates, until the page changes. */
@@ -225,7 +226,7 @@ export function followPlacement(
     // The part of the page the canvas shows across: all of it, unless a zoom shows the page wider
     // than the canvas (#1850).
     const page = root.clientWidth;
-    const shown = frame === null ? null : visibleSideways(frame);
+    const shown = frame === null ? null : visibleSideways(frame, canvas);
     const from = shown === null ? 0 : Math.max(0, shown.left);
     const to = shown === null ? page : Math.max(from, Math.min(page, shown.right));
     // No wider than that, less its gaps, so a wide bar wraps onto more rows (#1849). From the
@@ -310,10 +311,9 @@ export function followPlacement(
   // A scroll of an element doesn't bubble: heard on the way down.
   outer?.document.addEventListener("scroll", outerScrolled, { capture: true, passive: true });
   // The canvas changes width with the window and as panels open and close.
-  const around = frame === null ? null : canvasScroller(frame);
-  if (around !== null && typeof outer?.ResizeObserver === "function") {
+  if (canvas !== null && typeof outer?.ResizeObserver === "function") {
     const canvasResized = new outer.ResizeObserver(schedule);
-    canvasResized.observe(around);
+    canvasResized.observe(canvas);
     observers.push(canvasResized);
   }
   if (typeof view.ResizeObserver === "function") {

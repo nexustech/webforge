@@ -64,10 +64,9 @@ export function canvasScroller(frame: Element): HTMLElement | null {
 
 /**
  * The canvas around `frame` while it scrolls sideways, as a zoom shows the page wider than it
- * (#1829). None at Fit, or when the page fits.
+ * (#1829). None at Fit, or when the page fits. `scroller` is the canvas, when it's known already.
  */
-function sidewaysScroller(frame: Element): HTMLElement | null {
-  const scroller = canvasScroller(frame);
+function sidewaysScroller(frame: Element, scroller = canvasScroller(frame)): HTMLElement | null {
   return scroller !== null && scroller.scrollWidth > scroller.clientWidth ? scroller : null;
 }
 
@@ -105,9 +104,13 @@ function shownIn(frame: HTMLElement, scroller: HTMLElement): ShownAcross & { zoo
 /**
  * The part of the page in `frame` that the canvas shows across, while a zoom shows the page wider
  * than the canvas (#1850): none at Fit, or when the page fits, where all of its width shows.
+ * `canvas` is {@link canvasScroller}'s, when it's known already: saves looking for it on a scroll.
  */
-export function visibleSideways(frame: HTMLElement): ShownAcross | null {
-  const scroller = sidewaysScroller(frame);
+export function visibleSideways(
+  frame: HTMLElement,
+  canvas = canvasScroller(frame),
+): ShownAcross | null {
+  const scroller = sidewaysScroller(frame, canvas);
   if (scroller === null) return null;
   const { left, right, narrowest } = shownIn(frame, scroller);
   return { left, right, narrowest };
