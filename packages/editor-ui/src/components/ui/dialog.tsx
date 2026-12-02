@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn.js";
-import { formatShortcut } from "../../lib/shortcuts.js";
+import { withKeys } from "../../lib/shortcuts.js";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -244,7 +244,19 @@ export function DialogContent({
   onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { readonly showClose?: boolean }) {
-  const returnFocus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
+  // While the dialog puts its first focus in: Radix moves it straight after this event, in the
+  // same task, so a microtask later it's done (#1731).
+  const opening = useRef(false);
+  const returnFocus = useReturnFocus({
+    onOpenAutoFocus: (event) => {
+      opening.current = true;
+      queueMicrotask(() => {
+        opening.current = false;
+      });
+      onOpenAutoFocus?.(event);
+    },
+    onCloseAutoFocus,
+  });
   const unsaved = useContext(UnsavedContext);
   return (
     <DialogPrimitive.Portal>
@@ -276,10 +288,16 @@ export function DialogContent({
         {children}
         {showClose && (
           // Named, with its key, on pointing and on the keyboard's focus (UI rules §8.4, #1743).
-          <WithTooltip tooltip={`${t("ui.close")} (${formatShortcut("Escape")})`}>
+          <WithTooltip tooltip={withKeys(t("ui.close"), "Escape")}>
             <DialogPrimitive.Close
               className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring [&_svg]:size-4"
               aria-label={t("ui.close")}
+              // A dialog with nothing to focus before the X gives it the first focus, which
+              // isn't the person reaching it: no tooltip then, as Radix opens one on any focus
+              // whose default goes on. Pointing at it, or Tab, still shows it (#1731).
+              onFocus={(event) => {
+                if (opening.current) event.preventDefault();
+              }}
             >
               <XIcon />
             </DialogPrimitive.Close>

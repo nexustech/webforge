@@ -566,21 +566,32 @@ describe("StartScreen", () => {
     expect(end.className).not.toContain("truncate");
   });
 
-  it("keeps a long site's name on one line, whole on pointing at it (#1767)", async () => {
+  /** A card for a site with a long name, its name cut short by hand: a test's page lays nothing out. */
+  const longCard = async () => {
     await render(api([{ ...bakery, name: LONG_NAMES.site }]));
-    const user = userEvent.setup();
-
-    const name = within(screen.getByRole("button", { name: /^Hightown Plumbing/ })).getByText(
-      LONG_NAMES.site,
-    );
+    const card = screen.getByRole("button", { name: /^Hightown Plumbing/ });
+    const name = within(card).getByText(LONG_NAMES.site);
     expect(name.className).toContain("truncate");
-    // A test's page lays nothing out: cut it short by hand.
     Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
     Object.defineProperty(name, "clientWidth", { configurable: true, value: 200 });
-    await user.hover(name);
-    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(
-      LONG_NAMES.site,
-    );
+    return { card, name };
+  };
+  /** The card's one tooltip: the name, then where it is, so both can be read (#1731). */
+  const WHOLE = `${LONG_NAMES.site}
+Sites › Rosa's Bakery.wforge`;
+
+  it("keeps a long site's name on one line, whole with its place on pointing at it (#1767, #1731)", async () => {
+    const { name } = await longCard();
+    await userEvent.setup().hover(name);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(WHOLE);
+  });
+
+  it("shows the card's tooltip on the keyboard's focus too, which reaches the card (#1731)", async () => {
+    const { card } = await longCard();
+    const user = userEvent.setup();
+    for (let stops = 0; stops < 20 && document.activeElement !== card; stops++) await user.tab();
+    expect(document.activeElement).toBe(card);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(WHOLE);
   });
 
   it("tries the app's example, named after it, without New Site's dialog (2.14b, PG-3)", async () => {
