@@ -184,6 +184,9 @@ export function followPlacement(
   const view = doc.defaultView;
   bar.style.transform = "";
   if (view === null) return () => undefined;
+  // As wide as what it holds, up to its cap (in `place`): placed absolutely, it would shrink to
+  // its narrow box otherwise, and wrap there (#1849).
+  bar.style.width = "max-content";
   /** How far the bar is moved from where Puck puts it, in its own pixels. */
   let shift = { x: 0, y: 0 };
   /** The texts' lines in the page's coordinates, until the page changes. */
@@ -212,9 +215,6 @@ export function followPlacement(
     // again once it's set: the bar's size observer skips its first call, which may come after.
     const widest = Math.max(0, Math.floor(root.clientWidth / scale - 2 * BAR_GAP));
     if (Math.abs(widest - (Number.parseFloat(bar.style.maxWidth) || 0)) > 1) {
-      // As wide as what it holds, up to that: placed absolutely, it would shrink to its narrow
-      // box otherwise, and wrap there.
-      bar.style.width = "max-content";
       bar.style.maxWidth = `${widest}px`;
       now = bar.getBoundingClientRect();
     }

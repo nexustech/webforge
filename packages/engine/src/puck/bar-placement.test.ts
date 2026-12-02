@@ -166,6 +166,13 @@ describe("textLines (#1177)", () => {
 });
 
 describe("followPlacement (#1177)", () => {
+  /** How far `bar`'s transform moves it. */
+  const movedBy = (bar: HTMLElement) => {
+    const [, x = "0", y = "0"] =
+      /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(bar.style.transform) ?? [];
+    return { x: Number(x), y: Number(y) };
+  };
+
   /** The canvas's view, 800 × 600, and its element, under a 200 × 30 bar Puck puts above it. */
   function canvas(element: DOMRect, text: DOMRect[] = []) {
     document.body.innerHTML =
@@ -189,10 +196,8 @@ describe("followPlacement (#1177)", () => {
     Object.defineProperty(bar, "offsetWidth", { value: 200, configurable: true });
     // Where Puck puts the bar, moved by its transform, as a browser measures it.
     const measured = vi.fn(() => {
-      const [, x = "0", y = "0"] =
-        /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(bar.style.transform) ?? [];
-      const top = placed.element.top - 34;
-      return new DOMRect(placed.element.left + Number(x), top + Number(y), 200, 30);
+      const { x, y } = movedBy(bar);
+      return new DOMRect(placed.element.left + x, placed.element.top - 34 + y, 200, 30);
     });
     bar.getBoundingClientRect = measured;
     vi.spyOn(Range.prototype, "getClientRects").mockImplementation(
@@ -260,10 +265,9 @@ describe("followPlacement (#1177)", () => {
     // A bar 1000 px wide on one row, 30 px tall; capped at the page's 792, it takes two rows.
     Object.defineProperty(bar, "offsetWidth", { value: 1000, configurable: true });
     measured.mockImplementation(() => {
-      const [, x = "0", y = "0"] =
-        /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(bar.style.transform) ?? [];
+      const { x, y } = movedBy(bar);
       const wrapped = bar.style.maxWidth !== "";
-      return new DOMRect(Number(x), 466 + Number(y), wrapped ? 792 : 1000, wrapped ? 60 : 30);
+      return new DOMRect(x, 466 + y, wrapped ? 792 : 1000, wrapped ? 60 : 30);
     });
     followPlacement(bar, overlay, wrapper);
     await settled();
@@ -277,10 +281,7 @@ describe("followPlacement (#1177)", () => {
     // which offsetWidth rounds to 216: at 100% the move is still exactly 98.
     const { overlay, bar, wrapper, measured } = canvas(new DOMRect(0, 0, 800, 60));
     Object.defineProperty(bar, "offsetWidth", { value: 216, configurable: true });
-    measured.mockImplementation(() => {
-      const [, , y = "0"] = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(bar.style.transform) ?? [];
-      return new DOMRect(0, -34 + Number(y), 215.52, 30);
-    });
+    measured.mockImplementation(() => new DOMRect(0, -34 + movedBy(bar).y, 215.52, 30));
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((element) =>
       element === bar ? ({ width: "215.52px" } as CSSStyleDeclaration) : computed(element),

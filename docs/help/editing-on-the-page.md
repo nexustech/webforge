@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Editing on the page
@@ -21,7 +21,7 @@ updated: 2026-12-01
 
 ## The bar on the selected item
 
-The bar sits just above the item, or below it when there's no room above. For an item taller than the page you can see, it sits at the top or bottom edge of the page. It stays clear of the item's own text where it can, as you scroll and as you type. When the item is scrolled out of sight, its bar goes with it. On a page shown narrower than the bar, such as a zoomed-out page while you type, the bar takes two rows, so every button stays on the page.
+The bar sits just above the item, or below it when there's no room above. For an item taller than the page you can see, it sits at the top or bottom edge of the page. It stays clear of the item's own text where it can, as you scroll and as you type. When the item is scrolled out of sight, its bar goes with it. On a page shown narrower than the bar, such as a zoomed-out page while you type, the bar wraps onto more rows, so every button stays on the page.
 
 Hover over a button on the bar, the + beside a section, a handle or a button on the text toolbar to see what it does.
 

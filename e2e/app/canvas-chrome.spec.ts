@@ -8,6 +8,7 @@ import {
 } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
+import { dontPublish } from "./dont-publish.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { clickSettled, settled } from "./settled.js";
@@ -470,7 +471,7 @@ test.describe("keyboard and floating add", () => {
 // The bar of a text being edited holds its format menu, and at Fit it's wider than the page: it
 // wraps onto more rows, no wider than the page, rather than running off it (#1849).
 test.describe("the bar of a text being edited (#1849)", () => {
-  /** Where the edited text's bar is against the page and the text, in the page's pixels. */
+  /** Where the selected element's bar is against the page and the text, in the page's pixels. */
   const barPlace = () =>
     selectedBar()
       .locator(ACTION_BAR)
@@ -484,11 +485,15 @@ test.describe("the bar of a text being edited (#1849)", () => {
           Math.min(rect.bottom, box.bottom) > Math.max(rect.top, box.top);
         // The text being edited, line by line, and the caret's line.
         const edited = doc.activeElement;
-        const range = doc.createRange();
-        if (edited !== null) range.selectNodeContents(edited);
-        const lines = edited === null ? [] : [...range.getClientRects()];
-        const caret = doc.getSelection()?.rangeCount
-          ? doc.getSelection()?.getRangeAt(0).getClientRects()[0]
+        let lines: DOMRect[] = [];
+        if (edited !== null) {
+          const range = doc.createRange();
+          range.selectNodeContents(edited);
+          lines = [...range.getClientRects()];
+        }
+        const selection = doc.getSelection();
+        const caret = selection?.rangeCount
+          ? selection.getRangeAt(0).getClientRects()[0]
           : undefined;
         // Each control's row, by its top: what a toggle mustn't change.
         const controls = [...bar.querySelectorAll("button, select")].map((control) => {
@@ -519,6 +524,25 @@ test.describe("the bar of a text being edited (#1849)", () => {
         };
       });
 
+  /**
+   * Edits the starter Text, then checks its bar: inside the page, and over no line of the text
+   * nor its caret. Returns where the bar is.
+   */
+  async function editedBarClear(named: string) {
+    await canvas().getByText(STARTER_TEXT).click();
+    await expect(quickAction("Bold")).toBeVisible();
+    await settled(quickAction("Delete"), "Delete");
+    const place = await barPlace();
+    expect(place.editing).toBe(true);
+    expect(
+      place.outside,
+      `${named}: the bar is ${place.width} px on a ${place.view} px page`,
+    ).toEqual([]);
+    expect(place.overText, `${named}: the bar covers the text being edited`).toBe(0);
+    expect(place.overCaret, `${named}: the bar covers the caret's line`).toBe(false);
+    return place;
+  }
+
   /** Each of the bar's controls, pressed where it is: its centre must be its own (`settled`). */
   async function everyControlPressable(): Promise<void> {
     const controls = selectedBar().locator(ACTION_BAR).locator("button, select");
@@ -531,48 +555,36 @@ test.describe("the bar of a text being edited (#1849)", () => {
     }
   }
 
-  for (const size of [
-    { width: 960, height: 600 },
-    { width: 1366, height: 768 },
-    { width: 960, height: 600, zoom: 1.25 },
+  // 125% interface text at Fit only: the bar's size on screen grows with it. At Fit in the small
+  // window the page is narrower than the bar, which wraps.
+  for (const each of [
+    { width: 960, height: 600, scale: "Fit", wraps: true },
+    { width: 960, height: 600, scale: "100%" },
+    { width: 1366, height: 768, scale: "Fit" },
+    { width: 1366, height: 768, scale: "100%" },
+    { width: 960, height: 600, zoom: 1.25, scale: "Fit", wraps: true },
   ]) {
-    for (const scale of ["Fit", "100%"] as const) {
-      // 125% interface text at Fit only: the bar's size on screen grows with it.
-      if (size.zoom !== undefined && scale !== "Fit") continue;
-      const named = `${size.width} × ${size.height}${size.zoom === undefined ? "" : ", 125% text"}, ${scale}`;
-      test(`keeps every button on the page and off the text being edited, its rows still, ${named}`, async () => {
-        await sizeWindow(app, page, size);
-        await settledFit(page);
-        if (scale !== "Fit") {
-          await page
-            .getByRole("toolbar", { name: "Canvas" })
-            .getByRole("combobox", { name: "Zoom" })
-            .selectOption(scale);
-        }
-        await canvas().getByText(STARTER_TEXT).click();
-        await expect(quickAction("Bold")).toBeVisible();
-        await settled(quickAction("Delete"), "Delete");
+    const named = `${each.width} × ${each.height}${each.zoom === undefined ? "" : ", 125% text"}, ${each.scale}`;
+    test(`keeps every button on the page and off the text being edited, its rows still, ${named}`, async () => {
+      await sizeWindow(app, page, each);
+      await settledFit(page);
+      if (each.scale !== "Fit") {
+        await page
+          .getByRole("toolbar", { name: "Canvas" })
+          .getByRole("combobox", { name: "Zoom" })
+          .selectOption(each.scale);
+      }
+      const before = await editedBarClear(named);
+      if (each.wraps === true) expect(before.wrapped).toBe(true);
+      await everyControlPressable();
 
-        const before = await barPlace();
-        expect(before.editing).toBe(true);
-        expect(
-          before.outside,
-          `${named}: the bar is ${before.width} px on a ${before.view} px page`,
-        ).toEqual([]);
-        expect(before.overText, `${named}: the bar covers the text being edited`).toBe(0);
-        expect(before.overCaret).toBe(false);
-        // At Fit in the small window the page is narrower than the bar: it has wrapped.
-        if (scale === "Fit" && size.width === 960) expect(before.wrapped).toBe(true);
-        await everyControlPressable();
-
-        // Bold pressed: the same rows, nothing moved between them.
-        await clickSettled(quickAction("Bold"), "Bold");
-        await expect(quickAction("Bold")).toHaveClass(/_ActionBarAction--active_/);
-        const after = await barPlace();
-        expect(after.rowsOf).toEqual(before.rowsOf);
-        expect(after.overCaret).toBe(false);
-      });
-    }
+      // Bold pressed: the same rows, nothing moved between them.
+      await clickSettled(quickAction("Bold"), "Bold");
+      await expect(quickAction("Bold")).toHaveClass(/_ActionBarAction--active_/);
+      const after = await barPlace();
+      expect(after.rowsOf).toEqual(before.rowsOf);
+      expect(after.overCaret).toBe(false);
+    });
   }
 
   test("keeps a bar that fits the page on one row, as wide as what it holds", async () => {
@@ -594,21 +606,8 @@ test.describe("the bar of a text being edited (#1849)", () => {
     await selectHeading();
     await clickSettled(quickAction("Delete"), "Delete");
     await expect(canvas().locator("h1")).toHaveCount(0);
-    const layers = page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tree", { name: "Layers" });
-    await layers.getByRole("treeitem").first().hover();
-    await layers.getByRole("button", { name: "Shown. Choose whether Header shows…" }).click();
-    await page.getByRole("menuitemradio", { name: "Don't Publish" }).click();
+    await dontPublish(page, "Header");
     await expect(canvas().locator(".site-header")).toHaveCount(0);
-
-    await canvas().getByText(STARTER_TEXT).click();
-    await expect(quickAction("Bold")).toBeVisible();
-    await settled(quickAction("Delete"), "Delete");
-    const place = await barPlace();
-    expect(place.editing).toBe(true);
-    expect(place.outside).toEqual([]);
-    expect(place.overText, "the bar covers the text being edited").toBe(0);
-    expect(place.overCaret).toBe(false);
+    await editedBarClear("the page's top");
   });
 });
