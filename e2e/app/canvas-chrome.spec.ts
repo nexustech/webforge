@@ -504,7 +504,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
               control.getAttribute("title") ??
               control.textContent ??
               "",
-            top: Math.round(rect.top),
+            top: rect.top,
             inside: rect.left >= -0.5 && rect.right <= view + 0.5,
             height: rect.height,
           };
@@ -520,7 +520,9 @@ test.describe("the bar of a text being edited (#1849)", () => {
           outside: controls.filter((control) => !control.inside).map((control) => control.name),
           overText: lines.filter(overlaps).length,
           overCaret: caret !== undefined && overlaps(caret),
-          rowsOf: controls.map((control) => `${control.name}@${control.top - Math.round(box.top)}`),
+          // Rounded from the bar's top, not each on its own: a slide of the bar by part of a pixel,
+          // as a sideways scroll makes, moves no row (#1850).
+          rowsOf: controls.map((control) => `${control.name}@${Math.round(control.top - box.top)}`),
         };
       });
 
