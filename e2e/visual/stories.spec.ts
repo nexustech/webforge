@@ -183,10 +183,12 @@ const BREADCRUMB = { issue: 1731, texts: ["My site › Section › Element"] };
 const AUTOMATIC = /^Nov 6, 2026, \d{1,2}:\d\d [AP]M · Saved by \S+$/;
 
 /**
- * Stories that show text cut short with no tooltip today (#1865), by id: the texts the check finds,
- * in order (a date as a pattern, as the time zone decides its hour), and the issue that fixes
- * them. The check asserts exactly these, so a story fixed, or showing another, fails until its
- * entry changes. Nothing is skipped silently.
+ * Stories that show text cut short with no tooltip today (#1865), by id: the texts that may be cut
+ * (a date as a pattern, as the time zone decides its hour), and the issue that fixes them. Each
+ * text the check finds must be listed, and at least one must still be found: a story that cuts
+ * something new fails, and so does one fixed, until its entry comes out. Not every listed text need
+ * be cut on every system, as one that only just doesn't fit here fits in CI's fonts ("Before a
+ * change to every page", 180 px in 173 on Windows). Nothing is skipped silently.
  */
 const KNOWN_CUT: ReadonlyMap<
   string,
@@ -214,11 +216,11 @@ const KNOWN_CUT: ReadonlyMap<
   ],
 ]);
 
-/** Whether `found`, the texts a story cuts, are its known ones, `texts`, in order. */
+/** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
-  found.length === texts.length &&
-  texts.every((text, at) =>
-    typeof text === "string" ? found[at] === text : text.test(found[at] ?? ""),
+  found.length > 0 &&
+  found.every((each) =>
+    texts.some((text) => (typeof text === "string" ? each === text : text.test(each))),
   );
 
 /** A fault as the check's failure names it: its text, how wide it is and its box. */
@@ -471,7 +473,7 @@ for (const build of BUILDS) {
                   cut.map((fault) => fault.text),
                   known.texts,
                 ),
-                `${story.title} › ${story.name}: KNOWN_CUT expects #${known.issue}'s faults (${known.texts.join("; ")}); once it's fixed, remove its entry. Found: ${found}`,
+                `${story.title} › ${story.name}: KNOWN_CUT allows #${known.issue}'s faults (${known.texts.join("; ")}): one not listed is new, and none means it's fixed, so remove its entry. Found: ${found || "none"}`,
               ).toBe(true);
             }
           }
