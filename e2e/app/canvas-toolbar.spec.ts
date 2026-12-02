@@ -239,6 +239,16 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await settledFit(page);
   await zoom.selectOption("200%");
   await expect.poll(size).toMatch(/@ 200%$/);
+  // The canvas's frame reaches the zoom chosen, as the reveal after a zoom waits for it (#1843):
+  // its width on screen over its own. A mismatch would leave every reveal a second late (#1769).
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const frame = document.querySelector<HTMLElement>(".editor__canvas iframe");
+        return frame === null ? 0 : frame.getBoundingClientRect().width / frame.offsetWidth;
+      }),
+    )
+    .toBeCloseTo(2, 2);
   // From Fit, the page was centred: the zoom keeps its middle in view, as before (#1829), to within
   // the canvas's scrollbar and rounding.
   await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
