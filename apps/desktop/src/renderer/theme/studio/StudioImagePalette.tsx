@@ -1,4 +1,4 @@
-import { Button, Picker } from "@webforge/editor-ui";
+import { Button, Picker, Swatch } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import { type ImageMeta, isImageMeta, type SiteDoc, type ThemeTokens } from "@webforge/model";
 import {
@@ -123,15 +123,16 @@ export function StudioImagePalette({
               {PAIRS.map(([role, text, name]) => (
                 <li
                   key={role}
-                  className="flex min-w-20 flex-col items-start gap-0.5 rounded-sm bg-(--swatch) px-2 py-1.5 text-xs text-(--swatch-text)"
-                  style={
-                    {
-                      "--swatch": oklchCss(proposal[role]),
-                      "--swatch-text": oklchCss(proposal[text]),
-                    } as CSSProperties
-                  }
+                  className="flex"
+                  style={{ "--swatch-text": oklchCss(proposal[text]) } as CSSProperties}
                 >
-                  <span className="font-medium">{t(name)}</span>
+                  {/* The colour with its role's name on it, in the text colour it pairs with. */}
+                  <Swatch
+                    colour={oklchCss(proposal[role])}
+                    className="flex min-w-20 flex-col items-start gap-0.5 px-2 py-1.5 text-xs text-(--swatch-text)"
+                  >
+                    <span className="font-medium">{t(name)}</span>
+                  </Swatch>
                 </li>
               ))}
             </ul>

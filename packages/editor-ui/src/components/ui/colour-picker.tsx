@@ -15,6 +15,7 @@ import {
 } from "../../lib/colour.js";
 import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
+import { Swatch } from "./swatch.js";
 import { WithTooltip } from "./tooltip.js";
 
 /** Chromium's eyedropper, where the window has it (5.26): a colour from anywhere on the screen. */
@@ -278,11 +279,7 @@ export function ColourPicker({
           data-slot="colour-picker-trigger"
           className={cn(fieldControlClass, "h-7 w-9 shrink-0 cursor-pointer p-0.5", className)}
         >
-          <span
-            aria-hidden
-            className="block size-full rounded-sm border border-border"
-            style={{ backgroundColor: open ? hex : value }}
-          />
+          <Swatch colour={open ? hex : value} className="block size-full" />
           <span id={codeId} className="sr-only">
             {open ? hex : value}
           </span>
@@ -327,11 +324,7 @@ export function ColourPicker({
               onClick={() => show(hsvFor(opened, undefined))}
             >
               <span aria-hidden>{t("ui.colourPicker.before")}</span>
-              <span
-                aria-hidden
-                className="block h-6 w-full rounded-sm border border-border"
-                style={{ backgroundColor: opened }}
-              />
+              <Swatch colour={opened} className="block h-6 w-full" />
             </button>
             <div
               role="img"
@@ -340,11 +333,7 @@ export function ColourPicker({
               className="flex flex-col gap-0.5"
             >
               <span aria-hidden>{t("ui.colourPicker.now")}</span>
-              <span
-                aria-hidden
-                className="block h-6 w-full rounded-sm border border-border"
-                style={{ backgroundColor: hex }}
-              />
+              <Swatch colour={hex} className="block h-6 w-full" />
             </div>
           </div>
           <div
@@ -463,11 +452,7 @@ export function ColourPicker({
                       )}
                       onClick={() => show(hsvFor(each, undefined))}
                     >
-                      <span
-                        aria-hidden
-                        className="block size-full rounded-sm border border-border"
-                        style={{ backgroundColor: each }}
-                      />
+                      <Swatch colour={each} className="block size-full" />
                     </button>
                   </li>
                 ))}

@@ -5,6 +5,7 @@ import {
   type FieldRenderer,
   type FieldRendererProps,
   fieldControlClass,
+  Swatch,
   SwatchField,
   type SwatchOption,
   ToggleGroup,
@@ -42,7 +43,7 @@ import {
   resolveColorRef,
   type Surface,
 } from "@webforge/themes";
-import { type CSSProperties, type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { type StoreApi, useStore } from "zustand";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { useDocument } from "../../editor/use-document.js";
@@ -182,9 +183,6 @@ const isShaded = (role: ColorRole) => (SHADED_ROLES as readonly string[]).includ
  */
 export const shownRatio = (ratio: number) => (Math.floor(ratio * 10) / 10).toFixed(1);
 
-/** A swatch's colour, as CSS. */
-const swatchStyle = (colour: string): CSSProperties => ({ "--swatch": colour }) as CSSProperties;
-
 /**
  * The Edit panel's colour field (1.37, UX-25, ADR 0009): the theme's colours as swatches, as this
  * site shows them, by their glossary names, and under *Your colours* the person's own (TC-1b); then
@@ -262,6 +260,8 @@ export function ColourField({
     swatches.push({
       value: CUSTOM,
       label: t("colour.custom"),
+      // Until one is chosen: the way to choose a colour, not a choice of none (#1822).
+      empty: "choose",
       ...(hex === undefined ? {} : { colour: hex }),
     });
   }
@@ -381,13 +381,7 @@ export function ColourField({
               )}
               onClick={() => choose(withOpacity({ base: { hex: readableHex } }))}
             >
-              <span
-                aria-hidden
-                data-swatch
-                // The raised edge, at 3:1 against what it sits on, as every swatch's (#1786).
-                className="size-3.5 shrink-0 rounded-sm border border-control-edge-raised bg-(--swatch)"
-                style={swatchStyle(readableHex)}
-              />
+              <Swatch colour={readableHex} className="size-3.5" />
               {t(darker ? "colour.darker" : "colour.lighter")}
             </button>
           )}
@@ -449,15 +443,12 @@ export function ColourField({
                 tooltip={t("colour.shadeStep", { step })}
                 className="size-5 min-w-0 rounded-sm p-0 data-[state=on]:ring-2 data-[state=on]:ring-ring"
               >
-                <span
-                  aria-hidden
-                  className="block size-full rounded-sm bg-(--swatch)"
-                  style={swatchStyle(
-                    oklchCss(
-                      resolveColorRef(theme, formatColorRef({ base: shaded, shade: step }))
-                        ?.color ?? theme.colors["base-content"],
-                    ),
+                <Swatch
+                  colour={oklchCss(
+                    resolveColorRef(theme, formatColorRef({ base: shaded, shade: step }))?.color ??
+                      theme.colors["base-content"],
                   )}
+                  className="block size-full"
                 />
               </ToggleGroupItem>
             ))}
