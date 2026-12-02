@@ -93,8 +93,13 @@ function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
     return (
       <li
         key={crumb.id ?? "page"}
-        // Whole until every step that can fold has; then the rest may cut off with an ellipsis.
-        className={cn("flex items-center gap-0.5", folded >= most ? "min-w-0" : "shrink-0")}
+        // Whole until every step that can fold has; then the rest may cut off with an ellipsis. The
+        // page's step gives way first, so a long page name never squeezes the selected element's
+        // to nothing; each keeps its first letter (#1731).
+        className={cn(
+          "flex items-center gap-0.5",
+          folded < most ? "shrink-0" : index === 0 && !last ? "min-w-7 shrink-100" : "min-w-10",
+        )}
       >
         {index === 0 ? null : (
           <ChevronRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />

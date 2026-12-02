@@ -124,5 +124,19 @@ for (const round of ROUNDS) {
       });
     });
     expect(edges).toEqual(["Desktop: true", "Tablet: true", "Mobile: true"]);
+
+    // With a heading selected, its toolbar takes most of the line: the page's step gives way
+    // first, and the heading's keeps at least its first letter and the ellipsis.
+    await page
+      .getByRole("tree", { name: "Layers" })
+      .getByRole("treeitem", { name: /^Heading/ })
+      .first()
+      .click();
+    const trail = page.getByRole("navigation", { name: "Where the selection is" });
+    const selected = trail.locator("[aria-current='location']");
+    await expect(selected).toHaveText("Heading");
+    for (const shown of [trail.getByRole("button", { name: PAGE }), selected]) {
+      expect((await shown.boundingBox())?.width ?? 0, "a step's width").toBeGreaterThanOrEqual(20);
+    }
   });
 }
