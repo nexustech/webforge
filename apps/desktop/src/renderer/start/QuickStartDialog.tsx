@@ -13,7 +13,6 @@ import {
   Form,
   type FormState,
   ScrollArea,
-  Swatch,
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
@@ -23,7 +22,7 @@ import {
 import { plural, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_DESCRIPTION_MAX, SITE_NAME_MAX, sameJson } from "@webforge/model";
 import { type BusinessDetails, TEMPLATE_CATEGORIES } from "@webforge/templates";
-import { hexOf, type ImageColour, imageColours, oklchCss } from "@webforge/themes";
+import { hexOf, type ImageColour, imageColours } from "@webforge/themes";
 import { FileIcon, ImageIcon } from "lucide-react";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { BUSINESS_ABOUT_MAX, type NewSiteRequest } from "../../shared/ipc/project.js";
@@ -54,7 +53,7 @@ import {
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { ThemeList } from "./ThemeList.js";
+import { ThemeList, ThemeSwatches } from "./ThemeList.js";
 import { presetLabel, TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** One of {@link QUICK_START_STEPS}. */
@@ -704,6 +703,9 @@ function LayoutOption({
   );
 }
 
+/** The colours a choice of colours shows: the theme's brand colours, Brand first. */
+const BRAND_ROLES = ["primary", "secondary", "accent"] as const;
+
 /** The brand colours to choose: a radio with the colours they give the theme, Brand first. */
 function ColoursOption({
   name,
@@ -734,16 +736,7 @@ function ColoursOption({
         onChange={onChoose}
         className="sr-only"
       />
-      <span className="flex shrink-0" aria-hidden>
-        {(["primary", "secondary", "accent"] as const).map((role) => (
-          <Swatch
-            key={role}
-            colour={oklchCss(colors[role])}
-            shape="round"
-            className="-ml-1 size-4 first:ml-0"
-          />
-        ))}
-      </span>
+      <ThemeSwatches colors={colors} roles={BRAND_ROLES} />
       <span className="truncate">{label}</span>
     </label>
   );
