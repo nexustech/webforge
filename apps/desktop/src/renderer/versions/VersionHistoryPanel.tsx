@@ -14,7 +14,6 @@ import {
   RowActions,
   useMenuDialog,
   useRowMenus,
-  WithTooltip,
 } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
@@ -107,7 +106,7 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
               return (
                 <li
                   key={version.id}
-                  className="version-history__version group flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-hover"
+                  className="version-history__version group flex items-start gap-2 rounded-sm px-1.5 py-1 hover:bg-hover"
                   // Its "…" menu's items at the pointer (#1446), unless a change is under way.
                   onContextMenu={busy ? undefined : rowMenus.of(version.id).onContextMenu}
                 >
@@ -125,17 +124,16 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
                       className="h-9 w-14 shrink-0 rounded-xs border bg-muted object-cover object-top"
                     />
                   )}
-                  <div className="min-w-0 flex-1">
-                    <p className="m-0 truncate text-xs font-medium">{name}</p>
-                    <p className="m-0 truncate text-xs text-muted-foreground">
+                  {/* Each line wraps rather than cutting, so all of it can be read, by the
+                      keyboard too: the row has no control round its text (#1867). */}
+                  <div className="min-w-0 flex-1 break-words">
+                    <p className="m-0 text-xs font-medium">{name}</p>
+                    <p className="m-0 text-xs text-muted-foreground">
                       {versionDate(version, locale)}
                       {version.reason === "manual" ? null : ` · ${t("versionHistory.automatic")}`}
                     </p>
                     {published === undefined ? null : (
-                      // Cut short in a narrow panel: the whole of it on hover.
-                      <WithTooltip tooltip={published} whenCut>
-                        <p className="m-0 truncate text-xs text-muted-foreground">{published}</p>
-                      </WithTooltip>
+                      <p className="m-0 text-xs text-muted-foreground">{published}</p>
                     )}
                   </div>
                   <RowActions

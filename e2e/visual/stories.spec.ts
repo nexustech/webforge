@@ -86,27 +86,7 @@ function footerFaults(buttons: readonly FooterButton[]): string[] {
  * Delete Page and the rest), as `docs/extending.md`'s footer rule has it (`AlertDialogCancel` in a
  * confirmation). One built on a plain `Dialog` with a red button in its footer would slip past.
  */
-const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
-  ["base-alertdialog--delete-page", false],
-  ["base-alertdialog--delete-version", true],
-  ["base-dialog--unsaved-changes", true],
-  ["ai-mediarequestdialog--asking", false],
-  ["edit-apply-look-to-every--confirmation", false],
-  ["edit-apply-look-to-every--confirmation-on-this-page", false],
-  ["dialogs-ai-apps--removing", true],
-  ["dialogs-clear-recent--asking", true],
-  ["dialogs-diagnostics--clearing", true],
-  ["dialogs-my-themes--delete-in-use", true],
-  ["dialogs-publish-outcome--replace-other-site", true],
-  ["dialogs-theme-studio-your-colours--deleting-one-in-use", false],
-  ["panels-media--deleting-one-in-use", false],
-  ["panels-pages--delete-blog", false],
-  ["shell-sitewideconfirmdialog--delete-page", false],
-  ["shell-sitewideconfirmdialog--ai-app-offers-unasked", false],
-  ["shell-sitewideconfirmdialog--shared-footer-element", false],
-  ["shell-sitewideconfirmdialog--long-plan", false],
-  ["shell-sitewideconfirmdialog--ai-app-sets-logo", false],
-]);
+const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([]);
 
 /** The development presets (S3) every pull request checks the site components in (2.16). */
 const PR_PRESETS: readonly string[] = ["light", "dark", "high-contrast-rounded"];
@@ -173,15 +153,10 @@ const FAILING_PLAYS = "Tests/Failing play";
 /** The title of the cut-text check's own stories (#1865), among {@link FAILS_ON_PURPOSE}'s. */
 const CUT_TEXT_STORIES = "Tests/Cut text";
 
-/** A list item's summary, cut in the Edit panel's list field until #1866. */
-const LIST_SUMMARY = { issue: 1866, texts: ["The best bread in town"] };
-
-/** An automatic version's date line, in the time zone the suite runs in. */
-const AUTOMATIC = /^Nov 6, 2026, \d{1,2}:\d\d [AP]M · Saved by \S+$/;
-
 /**
- * Stories that show text cut short with no tooltip today (#1865), by id: the texts that may be cut
- * (a date as a pattern, as the time zone decides its hour), and the issue that fixes them. Each
+ * Stories that show text cut short with no tooltip today (#1865), by id: none since #1866 and #1867.
+ * An entry gives the texts that may be cut (a date as a pattern, as the time zone decides its
+ * hour), and the issue that fixes them. Each
  * text the check finds must be listed, and at least one must still be found: a story that cuts
  * something new fails, and so does one fixed, until its entry comes out. Not every listed text need
  * be cut on every system, as one that only just doesn't fit here fits in CI's fonts ("Before a
@@ -190,26 +165,7 @@ const AUTOMATIC = /^Nov 6, 2026, \d{1,2}:\d\d [AP]M · Saved by \S+$/;
 const KNOWN_CUT: ReadonlyMap<
   string,
   { readonly issue: number; readonly texts: readonly (string | RegExp)[] }
-> = new Map([
-  ["edit-editpanel--repeating-list", LIST_SUMMARY],
-  ["edit-fields-list--default", LIST_SUMMARY],
-  ["edit-fields-list--disabled", LIST_SUMMARY],
-  ["edit-fields-list--overridden", LIST_SUMMARY],
-  ["edit-fields-list--with-error", LIST_SUMMARY],
-  [
-    "panels-registered-versionhistory--version-history",
-    {
-      issue: 1867,
-      texts: [
-        AUTOMATIC,
-        "Before a change to every page",
-        AUTOMATIC,
-        AUTOMATIC,
-        "Spring opening hours, with the long name a person might give a version",
-      ],
-    },
-  ],
-]);
+> = new Map();
 
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
