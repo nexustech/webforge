@@ -278,6 +278,20 @@
   outline-offset: calc(-1 * var(--focus-width));
 }
 
+/*
+ * A swatch with no colour of its own (editor-ui's `Swatch`, #1822): a slash from corner to corner
+ * in the muted text's colour, so it reads as "none", never as white.
+ */
+@utility swatch-none {
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.75px),
+    var(--muted-foreground) calc(50% - 0.75px),
+    var(--muted-foreground) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+}
+
 @layer base {
   * {
     @apply border-border;

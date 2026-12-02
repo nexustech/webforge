@@ -204,6 +204,7 @@ export {
 } from "./components/ui/row-actions.js";
 export { ScrollArea, ScrollBar } from "./components/ui/scroll-area.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
+export { Swatch, type SwatchProps } from "./components/ui/swatch.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { ToggleGroup, ToggleGroupItem } from "./components/ui/toggle-group.js";
 export {

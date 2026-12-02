@@ -13,6 +13,7 @@ import {
   Form,
   type FormState,
   ScrollArea,
+  Swatch,
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
@@ -735,10 +736,11 @@ function ColoursOption({
       />
       <span className="flex shrink-0" aria-hidden>
         {(["primary", "secondary", "accent"] as const).map((role) => (
-          <span
+          <Swatch
             key={role}
-            className="-ml-1 size-4 rounded-full border border-border-strong first:ml-0"
-            style={{ backgroundColor: oklchCss(colors[role]) }}
+            colour={oklchCss(colors[role])}
+            shape="round"
+            className="-ml-1 size-4 first:ml-0"
           />
         ))}
       </span>

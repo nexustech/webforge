@@ -1,4 +1,4 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, Swatch } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
 import type { OwnColor } from "@webforge/model";
 import { oklchCss } from "@webforge/themes";
@@ -63,11 +63,7 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
                 className="flex flex-col gap-1.5 rounded-sm border border-border p-2 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="size-5 shrink-0 rounded-sm border border-border-strong"
-                    style={{ backgroundColor: hex }}
-                  />
+                  <Swatch colour={hex} className="size-5" />
                   <span className="font-mono">{hex}</span>
                   <span className="text-muted-foreground">
                     {plural("theme.studio.oneOff.uses", uses.length)}
@@ -83,11 +79,7 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
                         })}
                         onClick={() => props.onUseNearest(hex)}
                       >
-                        <span
-                          aria-hidden
-                          className="size-3.5 shrink-0 rounded-sm border border-border-strong"
-                          style={{ backgroundColor: oklchCss(nearest.color) }}
-                        />
+                        <Swatch colour={oklchCss(nearest.color)} className="size-3.5" />
                         {t("theme.studio.oneOff.nearest", { name: nearest.name })}
                       </Button>
                     )}
