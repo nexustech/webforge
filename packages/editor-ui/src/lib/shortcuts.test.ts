@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatShortcut, isMac, parseShortcut } from "./shortcuts.js";
+import { formatShortcut, isMac, parseShortcut, withKeys } from "./shortcuts.js";
 
 // Moved from the renderer's `commands.test.ts` with the code (#1743).
 
@@ -46,6 +46,13 @@ describe("shortcuts as people read them", () => {
     });
     // Modifiers alone: no key.
     expect(parseShortcut("Mod+Shift")).toEqual({ key: "", mod: true, shift: true, alt: false });
+  });
+
+  it("writes a label with its keys, the one place that form is built (#1731)", () => {
+    expect(withKeys("Close", "Escape", false)).toBe("Close (Esc)");
+    expect(withKeys("Close", "Escape", true)).toBe("Close (⎋)");
+    expect(withKeys("Undo", "Mod+z", true)).toBe("Undo (⌘Z)");
+    expect(withKeys("Publish", undefined, false)).toBe("Publish");
   });
 
   it("knows macOS by its platform name", () => {

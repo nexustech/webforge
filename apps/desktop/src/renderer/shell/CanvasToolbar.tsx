@@ -13,6 +13,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   useMenuDialog,
+  WithTooltip,
 } from "@webforge/editor-ui";
 import type { CanvasSize, Viewport } from "@webforge/engine";
 import { t } from "@webforge/i18n";
@@ -22,12 +23,13 @@ import {
   MonitorIcon,
   MonitorSmartphoneIcon,
   RotateCwIcon,
+  ScanEyeIcon,
   SmartphoneIcon,
   TabletIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { type CanvasPreferences, DEVICE_SIZE, MAX_DEVICES } from "../../shared/ipc/prefs.js";
 import {
   DESKTOP_SIZES,
@@ -77,9 +79,68 @@ const VIEW_OPTIONS = [
 /**
  * What the toolbar moves into its View menu as it narrows (#1008), first to last: the size
  * read-out (its device list stays, behind an icon), the width box, then Zoom In, Zoom Out and
- * Rotate. Desktop, Tablet and Mobile, the zoom and the page never leave it.
+ * Rotate, as the View menu's own button folds to an icon, for the page's name (#1769). Desktop,
+ * Tablet and Mobile, the zoom and the page never leave it.
  */
 const FIT = { readout: 1, width: 2, zoom: 3 } as const;
+
+/** The longest page title the page picker shows whole, in average characters (#1769). */
+const TITLE_CHARACTERS = 20;
+
+/**
+ * The picker's own width beside its text: its padding, its edge and the browser's arrow. At 80 px
+ * it showed "My sit" of "My site" (#1769), so it's 33 to 37 px; 36 keeps the toolbar's last fold
+ * inside 960 px with the starter's page shown.
+ */
+const PICKER_CHROME_PX = 36;
+
+/** How wide a page title is, the most the picker keeps room for, and the room it has, in px. */
+type TitleWidth = {
+  readonly text: number;
+  readonly limit: number;
+  /** The text's room in the picker as drawn; null before it's laid out (a test's page). */
+  readonly room: number | null;
+};
+
+/**
+ * How wide `text` is in `select`'s font, in CSS pixels, how wide {@link TITLE_CHARACTERS} average
+ * characters are, and the room `select` has for its text, kept up to date as it's resized:
+ * measured with a canvas, as a select's text has no box of its own to measure (#1769). Null where
+ * nothing can measure (a test's page).
+ */
+function useTitleWidth(
+  select: RefObject<HTMLSelectElement | null>,
+  text: string,
+): TitleWidth | null {
+  const [width, setWidth] = useState<TitleWidth | null>(null);
+  useLayoutEffect(() => {
+    const element = select.current;
+    const context = element?.ownerDocument.createElement("canvas").getContext("2d");
+    if (element === null || element === undefined || context === null || context === undefined) {
+      return;
+    }
+    const measure = () => {
+      context.font = getComputedStyle(element).font;
+      const measured: TitleWidth = {
+        text: context.measureText(text).width,
+        limit: context.measureText("0").width * TITLE_CHARACTERS,
+        room: element.offsetWidth === 0 ? null : element.offsetWidth - PICKER_CHROME_PX,
+      };
+      setWidth((last) =>
+        last?.text === measured.text && last.limit === measured.limit && last.room === measured.room
+          ? last
+          : measured,
+      );
+    };
+    measure();
+    const View = element.ownerDocument.defaultView?.ResizeObserver;
+    if (View === undefined) return;
+    const resized = new View(measure);
+    resized.observe(element);
+    return () => resized.disconnect();
+  }, [select, text]);
+  return width;
+}
 
 /** A scale as a whole percentage: 0.64 → 64. */
 const percent = (zoom: number) => Math.round(zoom * 100);
@@ -107,6 +168,17 @@ export function CanvasToolbar({
   const zoomId = useId();
   const toolbar = useRef<HTMLDivElement>(null);
   const fit = useFitLevel(toolbar, FIT.zoom);
+  // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
+  const pageSelect = useRef<HTMLSelectElement>(null);
+  const shownTitle = pages.find((page) => page.id === shownPageId)?.title ?? "";
+  const title = useTitleWidth(pageSelect, shownTitle);
+  // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
+  // last fold, where nothing else can give way and it shrinks again (#1769).
+  const cutTitle = title !== null && title.text > (title.room ?? title.limit) + 1;
+  const needed =
+    title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + PICKER_CHROME_PX;
+  // At the last fold, Desktop, Tablet and Mobile come first: the picker may be narrower.
+  const keptWide = needed !== null && fit < FIT.zoom;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);
   const width = widthOf(viewport, size?.width);
   const rotated = rotatedWidth(width, canvas.devices);
@@ -178,6 +250,7 @@ export function CanvasToolbar({
       </select>
 
       <ViewMenu
+        compact={fit >= FIT.zoom}
         canvas={canvas}
         onCanvasChange={onCanvasChange}
         moved={{
@@ -207,27 +280,39 @@ export function CanvasToolbar({
         <label htmlFor={pageId} className="sr-only">
           {t("canvasToolbar.page")}
         </label>
-        <select
-          id={pageId}
-          // Narrower, at the narrowest, rather than the toolbar cutting anything off.
-          className={cn(
-            fieldControlClass,
-            "w-44",
-            fit >= FIT.zoom ? "min-w-20 shrink" : "shrink-0",
-          )}
-          value={shownPageId}
-          onChange={(event) => {
-            const { value } = event.currentTarget;
-            const page = pages.find((candidate) => candidate.id === value);
-            if (page !== undefined) onShowPage(page.id);
-          }}
-        >
-          {pages.map((page) => (
-            <option key={page.id} value={page.id}>
-              {page.title}
-            </option>
-          ))}
-        </select>
+        {/* As wide as its page's title, up to TITLE_CHARACTERS: the toolbar folds its other
+            controls into the View menu first. Only at its last fold, where Desktop, Tablet and
+            Mobile must stay, is it narrower. A title it cuts ends in an ellipsis, and shows
+            whole in a tooltip (#1769). */}
+        <WithTooltip tooltip={cutTitle ? shownTitle : undefined}>
+          <select
+            ref={pageSelect}
+            id={pageId}
+            className={cn(
+              fieldControlClass,
+              "w-44 text-ellipsis",
+              fit >= FIT.zoom ? "shrink" : "shrink-0",
+              !keptWide && fit >= FIT.zoom && "min-w-20",
+            )}
+            style={
+              needed === null
+                ? undefined
+                : { width: `max(11rem, ${needed}px)`, ...(keptWide ? { minWidth: needed } : {}) }
+            }
+            value={shownPageId}
+            onChange={(event) => {
+              const { value } = event.currentTarget;
+              const page = pages.find((candidate) => candidate.id === value);
+              if (page !== undefined) onShowPage(page.id);
+            }}
+          >
+            {pages.map((page) => (
+              <option key={page.id} value={page.id}>
+                {page.title}
+              </option>
+            ))}
+          </select>
+        </WithTooltip>
 
         <ToggleGroup
           type="single"
@@ -292,8 +377,14 @@ function ViewMenu({
   moved,
   width,
   onViewportChange,
+  compact,
 }: Pick<CanvasToolbarProps, "canvas" | "onCanvasChange" | "onViewportChange"> & {
   readonly moved: MovedControls;
+  /**
+   * Its button as an icon, named in its tooltip: at the toolbar's last fold, for the page picker's
+   * room (#1769), as the size read-out folds to an icon at {@link FIT.readout}.
+   */
+  readonly compact: boolean;
   /** The canvas's width now, for *Canvas width…*. */
   readonly width: number;
 }) {
@@ -304,9 +395,23 @@ function ViewMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" variant="ghost">
-            {t("canvasToolbar.view")}
-            <ChevronDownIcon aria-hidden />
+          <Button
+            type="button"
+            size={compact ? "icon" : "sm"}
+            variant="ghost"
+            // In both sizes, so the button doesn't remount (closing its menu) as the toolbar narrows.
+            aria-label={t("canvasToolbar.view")}
+            tooltip={compact ? t("canvasToolbar.view") : undefined}
+          >
+            {compact ? (
+              // What the canvas shows, besides the page: its own icon, used nowhere else.
+              <ScanEyeIcon aria-hidden />
+            ) : (
+              <>
+                {t("canvasToolbar.view")}
+                <ChevronDownIcon aria-hidden />
+              </>
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={dialog.onCloseAutoFocus}>
