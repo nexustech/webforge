@@ -23,25 +23,37 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const PageSettings: Story = {
-  render: () => (
-    <Dialog defaultOpen>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Page Settings</DialogTitle>
-          <DialogDescription>The title and description search engines show.</DialogDescription>
-        </DialogHeader>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Title
-          <input className={fieldControlClass} defaultValue="About us" />
-        </label>
-        <DialogFooter>
-          <DialogCloseButton>Cancel</DialogCloseButton>
-          <Button>Save</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  ),
+/** Page Settings: a title to change, and Cancel and Save. */
+const pageSettings = () => (
+  <Dialog defaultOpen>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Page Settings</DialogTitle>
+        <DialogDescription>The title and description search engines show.</DialogDescription>
+      </DialogHeader>
+      <label className="grid gap-1 text-xs text-muted-foreground">
+        Title
+        <input className={fieldControlClass} defaultValue="About us" />
+      </label>
+      <DialogFooter>
+        <DialogCloseButton>Cancel</DialogCloseButton>
+        <Button>Save</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+);
+
+export const PageSettings: Story = { render: pageSettings };
+
+/** The X pointed at (UI rules §8.4, #1743): its tooltip names it and its key, "Close (Esc)". */
+export const CloseTooltip: Story = {
+  render: pageSettings,
+  play: async ({ canvasElement }) => {
+    // The dialog is in a portal on the body.
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.hover(await body.findByRole("button", { name: "Close" }));
+    await expect(await body.findByRole("tooltip")).toHaveTextContent(/^Close \((Esc|⎋)\)$/);
+  },
 };
 
 /** Page Settings' title, which counts as changed once it differs from where it started. */

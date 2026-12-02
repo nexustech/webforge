@@ -7,6 +7,7 @@ import { CANVAS_INNER } from "@webforge/engine/puck-dom";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
+import { dontPublish } from "./dont-publish.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
@@ -213,11 +214,8 @@ for (const size of [
     const contact = canvas().locator("section", { has: hint });
 
     // The Header, which has no grips, left off this page: its first Section is at the page's top,
-    // with no room above it for a grip (#1789). The Header's row is the first.
-    const header = layers().getByRole("treeitem").first();
-    await header.hover();
-    await layers().getByRole("button", { name: "Shown. Choose whether Header shows…" }).click();
-    await page.getByRole("menuitemradio", { name: "Don't Publish" }).click();
+    // with no room above it for a grip (#1789).
+    await dontPublish(page, "Header");
     await expect(canvas().locator(".site-header")).toHaveCount(0);
     const first = canvas().locator("section").first();
     await expect(first).toHaveText(/Welcome to our business/);

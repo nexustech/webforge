@@ -6,7 +6,10 @@ import { createCommandRegistry } from "../shell/commands.js";
 import { registerSaveSiteZipCommand } from "./save-site-zip.js";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("@webforge/editor-ui", () => ({ toast }));
+vi.mock("@webforge/editor-ui", async (original) => ({
+  ...(await original<typeof import("@webforge/editor-ui")>()),
+  toast,
+}));
 
 beforeEach(() => vi.clearAllMocks());
 
