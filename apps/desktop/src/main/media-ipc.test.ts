@@ -25,7 +25,7 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
   } as unknown as Pick<IpcMain, "handle">;
   // Reads and checks as the storage writer does; stores nowhere.
   const jobs = createWriterJobs(() => ({
-    put: () => "a".repeat(64),
+    putAll: (assets: readonly unknown[]) => assets.map(() => "a".repeat(64)),
     putBlobs: () => [],
     cleanUp: () => ({ blobs: 0, bytes: 0, assets: 0, vacuumed: false, freedBytes: 0 }),
     close: () => undefined,

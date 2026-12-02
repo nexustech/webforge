@@ -17,7 +17,7 @@ const place = (
   placeBar({
     element,
     bar: { width: 200, height: 30 },
-    view: { width: 800, height: 600 },
+    view: box(0, 0, 800, 600),
     gap: 4,
     ownText: () => own,
     parentText: () => parent,
@@ -77,13 +77,34 @@ describe("placeBar (#1177)", () => {
     expect(place(box(-50, 200, 100, 300))).toEqual({ left: 0, top: 166 });
   });
 
+  it("keeps the bar inside the part of the page the canvas shows, at its left edge when narrower (#1850)", () => {
+    const shown = (element: Box, view: Box) =>
+      placeBar({
+        element,
+        bar: { width: 200, height: 30 },
+        view,
+        gap: 4,
+        ownText: () => [],
+        parentText: () => [],
+      });
+    // The canvas scrolled sideways to show the page from 300 to 600: a Text from 100 to 700 has its
+    // bar from the part's left; one ending at 550 has it end there.
+    expect(shown(box(100, 200, 700, 300), box(300, 0, 600, 600))).toEqual({ left: 300, top: 166 });
+    expect(shown(box(450, 200, 550, 300), box(300, 0, 600, 600))).toEqual({ left: 400, top: 166 });
+    // A part narrower than the bar, where its range would go below its left edge: at that edge.
+    expect(shown(box(100, 200, 700, 300), box(300, 0, 450, 600))).toEqual({ left: 300, top: 166 });
+    // Wholly out of the part, to either side: left where Puck puts it, as out of view up or down.
+    expect(shown(box(0, 200, 300, 300), box(300, 0, 600, 600))).toBeNull();
+    expect(shown(box(600, 200, 900, 300), box(300, 0, 600, 600))).toBeNull();
+  });
+
   it("reads no text when the bar fits above the element", () => {
     const ownText = vi.fn(() => []);
     const parentText = vi.fn(() => []);
     placeBar({
       element: box(100, 200, 500, 300),
       bar: { width: 200, height: 30 },
-      view: { width: 800, height: 600 },
+      view: box(0, 0, 800, 600),
       gap: 4,
       ownText,
       parentText,
@@ -96,7 +117,7 @@ describe("placeBar (#1177)", () => {
     const placed = placeBar({
       element: box(0, 0, 100, 10),
       bar: { width: 200, height: 30 },
-      view: { width: 800, height: 20 },
+      view: box(0, 0, 800, 20),
       gap: 4,
       ownText: () => [],
       parentText: () => [],
@@ -289,6 +310,86 @@ describe("followPlacement (#1177)", () => {
     followPlacement(bar, overlay, wrapper);
     await settled();
     expect(bar.style.transform).toBe("translate(0px, 98px)");
+  });
+
+  describe("while a zoom shows the page wider than the canvas (#1850)", () => {
+    /**
+     * The canvas's document in a frame, the page 800 px wide at 100%, in Puck's canvas 400 px wide
+     * with a 24 px gutter either side, scrolled `scrollLeft` px; and a panel beside it that scrolls
+     * too.
+     */
+    function inCanvas(element: DOMRect) {
+      const parts = canvas(element);
+      const scroller = document.createElement("div");
+      scroller.style.overflowX = "auto";
+      const scrolled = { left: 0 };
+      Object.defineProperty(scroller, "clientWidth", { value: 400 });
+      Object.defineProperty(scroller, "scrollWidth", { value: 848 });
+      Object.defineProperty(scroller, "scrollLeft", { get: () => scrolled.left });
+      scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600);
+      const frame = document.createElement("div");
+      Object.defineProperty(frame, "offsetWidth", { value: 800 });
+      frame.getBoundingClientRect = () => new DOMRect(24 - scrolled.left, 0, 800, 600);
+      scroller.append(frame);
+      const panel = document.createElement("div");
+      document.body.append(scroller, panel);
+      Object.defineProperty(window, "frameElement", { value: frame, configurable: true });
+      /** Scrolls the canvas to `left`, as a person would. */
+      const scrollTo = async (left: number) => {
+        scrolled.left = left;
+        scroller.dispatchEvent(new Event("scroll"));
+        await settled();
+      };
+      return { ...parts, panel, scrollTo };
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(window, "frameElement");
+    });
+
+    it("keeps the bar in the part that shows as the canvas scrolls, its cap still", async () => {
+      // A Text from 300 to 700 on the page: Puck puts its bar at 300, past the 376 px that show.
+      const { overlay, bar, wrapper } = inCanvas(new DOMRect(300, 200, 400, 100));
+      followPlacement(bar, overlay, wrapper);
+      await settled();
+      // No wider than the narrowest part a scroll shows, 376 px less the gaps, wherever it's
+      // scrolled: at the scroll's start, its end at the part's right edge.
+      expect(bar.style.maxWidth).toBe("368px");
+      expect(movedBy(bar)).toEqual({ x: 176 - 300, y: 0 });
+      expect(bar.getBoundingClientRect().right).toBe(376);
+    });
+
+    it("moves the bar with a sideways scroll, to either end, its cap unchanged", async () => {
+      const { overlay, bar, wrapper, scrollTo } = inCanvas(new DOMRect(300, 200, 400, 100));
+      followPlacement(bar, overlay, wrapper);
+      await settled();
+      // Scrolled to the far right (448): the part shown is the page's 424 to 800, its left past
+      // the Text's.
+      await scrollTo(448);
+      expect(movedBy(bar)).toEqual({ x: 124, y: 0 });
+      expect(bar.style.maxWidth).toBe("368px");
+      // And back to the start.
+      await scrollTo(0);
+      expect(movedBy(bar)).toEqual({ x: -124, y: 0 });
+      expect(bar.style.maxWidth).toBe("368px");
+    });
+
+    it("passes over a panel's scroll before measuring, and stops hearing the canvas's", async () => {
+      const { overlay, bar, wrapper, measured, panel, scrollTo } = inCanvas(
+        new DOMRect(300, 200, 400, 100),
+      );
+      const stop = followPlacement(bar, overlay, wrapper);
+      await settled();
+      measured.mockClear();
+      panel.dispatchEvent(new Event("scroll"));
+      await settled();
+      expect(measured).not.toHaveBeenCalled();
+
+      stop();
+      await scrollTo(448);
+      expect(measured).not.toHaveBeenCalled();
+      expect(bar.style.transform).toBe("");
+    });
   });
 
   it("places once for several scrolls in a task", async () => {

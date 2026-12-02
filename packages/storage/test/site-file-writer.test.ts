@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { ProjectFileError, ProjectStore, SiteFileWriter } from "../src/index.js";
 
@@ -15,6 +16,19 @@ function createProject(): string {
   const path = join(tempDir(), "site.wforge");
   ProjectStore.create(path, { name: "Writer" }).close();
   return path;
+}
+
+/** The rows `sql` reads from the file at `path`, with its own read-only connection. */
+function rowsOf(path: string, sql: string, params: readonly unknown[] = []): unknown[][] {
+  const db = new Database(path, { readonly: true });
+  try {
+    return db
+      .prepare(sql)
+      .raw()
+      .all(...params) as unknown[][];
+  } finally {
+    db.close();
+  }
 }
 
 const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -57,6 +71,42 @@ describe("SiteFileWriter", () => {
     } finally {
       reopened.close();
     }
+  });
+
+  it("stores several imports in one transaction, in their order, all or none (#1852)", () => {
+    const path = createProject();
+    const other = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9]);
+    const writer = SiteFileWriter.open(path);
+    const before = readFileSync(path);
+
+    // The second asset's width isn't an integer, which the STRICT table refuses: nothing is stored.
+    expect(() =>
+      writer.putAll([{ asset: asset("shop") }, { asset: { ...asset("oven"), width: 1.5 } }]),
+    ).toThrow();
+    expect(readFileSync(path)).toEqual(before);
+
+    const hashes = writer.putAll([
+      { asset: { ...asset("oven"), data: other, mime: "image/png" } },
+      { asset: asset("shop"), hash: sha(photo) },
+    ]);
+    writer.close();
+
+    expect(hashes).toEqual([sha(other), sha(photo)]);
+    const store = ProjectStore.open(path);
+    try {
+      expect(store.listAssets().map((each) => [each.mediaId, each.hash])).toEqual([
+        ["oven", sha(other)],
+        ["shop", sha(photo)],
+      ]);
+    } finally {
+      store.close();
+    }
+    // In the order given: the blobs' rows, as a new site's images are listed by its manifest.
+    const order = rowsOf(path, "SELECT hash FROM blobs WHERE hash IN (?, ?) ORDER BY rowid", [
+      sha(other),
+      sha(photo),
+    ]);
+    expect(order).toEqual([[sha(other)], [sha(photo)]]);
   });
 
   it("leaves an import nothing in the site names to garbage collection", () => {

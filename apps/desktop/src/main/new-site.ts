@@ -5,8 +5,9 @@ import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
+import type { PrepareOutcome, StoreOutcome } from "../shared/storage-writer-protocol.js";
 import { timeStep, timeStepLater } from "./step-timings.js";
-import type { StorageWriter } from "./storage-writer.js";
+import type { ImportItem, PreparedImport, StorageWriter } from "./storage-writer.js";
 
 /** What New Site makes of a new site (2.14a): its name, and what writes its content. */
 export type NewSiteFill = {
@@ -26,33 +27,34 @@ export const shippedTemplateReader =
   (id) =>
     readTemplate(id, dir);
 
-/** What came of putting a file into the new site: stored under `hash`, or not. */
-type NewSiteImport =
-  | { readonly status: "stored"; readonly hash: string }
-  | { readonly status: "rejected" | "skipped" | "failed" };
+/** A template image read, checked and hashed for the new site, or why it wasn't. */
+type NewSitePrepared = PreparedImport | Exclude<PrepareOutcome, { status: "prepared" }>;
 
-/** The new site's file as New Site fills it, before it opens (2.14a). */
-export type NewSiteTarget = {
-  readonly store: ProjectStore;
-  /** Stores the file at `path` as Media item `mediaId`'s asset in the new file. */
-  readonly importFile: (mediaId: string, fileName: string, path: string) => Promise<NewSiteImport>;
+/** How New Site puts files into the new site's file: {@link newSiteImporter}. */
+export type NewSiteImports = {
+  /** Reads, checks and hashes the file at `path`, off the main thread, without writing. */
+  readonly prepare: (fileName: string, path: string) => Promise<NewSitePrepared>;
+  /** Stores prepared files as Media items' assets, in one transaction, all or none (#1852). */
+  readonly storeAll: (items: readonly ImportItem[]) => Promise<StoreOutcome>;
+  /** Forgets a prepared file that goes no further. */
+  readonly discard: (prepared: PreparedImport) => void;
 };
 
+/** The new site's file as New Site fills it, before it opens (2.14a). */
+export type NewSiteTarget = NewSiteImports & { readonly store: ProjectStore };
+
 /**
- * How New Site puts a file into the new site's file at `sitePath`: through the storage writer, off
+ * How New Site puts files into the new site's file at `sitePath`: through the storage writer, off
  * the main thread as imports are (R13b). No gate: the file isn't the open site's yet.
  */
 export function newSiteImporter(
-  writer: Pick<StorageWriter, "prepare" | "store">,
+  writer: Pick<StorageWriter, "prepare" | "storeAll" | "discard">,
   sitePath: string,
-): NewSiteTarget["importFile"] {
-  return async (mediaId, fileName, path) => {
-    const prepared = await writer.prepare(fileName, { path });
-    if (prepared.status !== "prepared") return { status: prepared.status };
-    const stored = await writer.store(prepared, { sitePath, mediaId, originalName: fileName });
-    return stored.status === "stored"
-      ? { status: "stored", hash: prepared.hash }
-      : { status: "failed" };
+): NewSiteImports {
+  return {
+    prepare: (fileName, path) => writer.prepare(fileName, { path }),
+    storeAll: (items) => writer.storeAll(sitePath, items),
+    discard: (prepared) => writer.discard(prepared),
   };
 }
 
@@ -62,10 +64,8 @@ export function newSiteImporter(
  * template's without one (2.15c). Named as typed, in the chosen theme preset (the default theme
  * for a preset this build doesn't have). Main does it, since the images go into the site file.
  *
- * The images go through the storage writer, off the main thread as imports do (R13b), and each
- * must be stored under the hash its manifest gives, which the site's Media items name: a shipped
- * file that differs (re-encoded, or a stale copy) fails the site clearly instead of making one
- * whose photos are missing.
+ * The images go through the storage writer, off the main thread as imports do (R13b), all in one
+ * transaction ({@link storeImages}).
  */
 export async function fillNewSite(
   target: NewSiteTarget,
@@ -75,17 +75,7 @@ export async function fillNewSite(
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
   const folder = template(request.template ?? BLANK_TEMPLATE_ID);
-  for (const [index, image] of folder.images.entries()) {
-    // Numbered, never named, in the E2E tests' step times (#1560).
-    const outcome = await timeStepLater(`image ${index + 1} of ${folder.images.length}`, () =>
-      target.importFile(image.mediaId, image.file, join(folder.imagesDir, image.file)),
-    );
-    if (outcome.status !== "stored" || outcome.hash !== image.hash) {
-      throw new Error(
-        `Template ${folder.template.id}'s image ${image.file} isn't as its manifest says (${outcome.status})`,
-      );
-    }
-  }
+  await storeImages(target, folder);
   const site = siteFromTemplate(folder.template, folder.images, {
     name: request.name,
     theme,
@@ -93,4 +83,44 @@ export async function fillNewSite(
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
   timeStep("save the site", () => target.store.saveSite(site));
+}
+
+/**
+ * Puts the template's images into the new site's file (#1852): each read, checked and hashed off
+ * the main thread, then all of them stored in one transaction. Every image must hash as its
+ * manifest says, which the site's Media items name, before anything is written: a shipped file
+ * that differs (re-encoded, or a stale copy) fails the site clearly instead of making one whose
+ * photos are missing. One commit, not one an image: on Windows, a commit's flush now and then waits
+ * a second or more (#1625).
+ */
+async function storeImages(target: NewSiteImports, folder: TemplateFolder): Promise<void> {
+  const { images } = folder;
+  const items: ImportItem[] = [];
+  let handedOver = false;
+  try {
+    for (const [index, image] of images.entries()) {
+      // Numbered, never named, in the E2E tests' step times (#1560).
+      const outcome = await timeStepLater(`prepare image ${index + 1} of ${images.length}`, () =>
+        target.prepare(image.file, join(folder.imagesDir, image.file)),
+      );
+      if (outcome.status === "prepared") {
+        items.push({ prepared: outcome, mediaId: image.mediaId, originalName: image.file });
+      }
+      if (outcome.status !== "prepared" || outcome.hash !== image.hash) {
+        const found = outcome.status === "prepared" ? "another hash" : outcome.status;
+        throw new Error(
+          `Template ${folder.template.id}'s image ${image.file} isn't as its manifest says (${found})`,
+        );
+      }
+    }
+    if (items.length === 0) return;
+    handedOver = true;
+    const stored = await timeStepLater("store the images", () => target.storeAll(items));
+    if (stored.status !== "stored") {
+      throw new Error(`Template ${folder.template.id}'s images couldn't be stored`);
+    }
+  } finally {
+    // Once handed to the writer, each is used up, stored or not.
+    if (!handedOver) for (const item of items) target.discard(item.prepared);
+  }
 }
