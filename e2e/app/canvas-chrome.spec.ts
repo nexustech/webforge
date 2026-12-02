@@ -6,7 +6,7 @@ import {
   OVERLAY,
   RICH_TEXT,
 } from "@webforge/engine/puck-dom";
-import { clickOnCanvas, settledFit } from "./canvas-click.js";
+import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { sizeWindow } from "./fits.js";
@@ -504,7 +504,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
               control.getAttribute("title") ??
               control.textContent ??
               "",
-            top: Math.round(rect.top),
+            top: rect.top,
             inside: rect.left >= -0.5 && rect.right <= view + 0.5,
             height: rect.height,
           };
@@ -520,7 +520,9 @@ test.describe("the bar of a text being edited (#1849)", () => {
           outside: controls.filter((control) => !control.inside).map((control) => control.name),
           overText: lines.filter(overlaps).length,
           overCaret: caret !== undefined && overlaps(caret),
-          rowsOf: controls.map((control) => `${control.name}@${control.top - Math.round(box.top)}`),
+          // Rounded from the bar's top, not each on its own: a slide of the bar by part of a pixel,
+          // as a sideways scroll makes, moves no row (#1850).
+          rowsOf: controls.map((control) => `${control.name}@${Math.round(control.top - box.top)}`),
         };
       });
 
@@ -543,7 +545,10 @@ test.describe("the bar of a text being edited (#1849)", () => {
     return place;
   }
 
-  /** Each of the bar's controls, pressed where it is: its centre must be its own (`settled`). */
+  /**
+   * Each of the bar's controls, pressed where it is, with no scroll: its centre must be its own
+   * (`settled`), in the part of the page the canvas shows (#1850).
+   */
   async function everyControlPressable(): Promise<void> {
     const controls = selectedBar().locator(ACTION_BAR).locator("button, select");
     const count = await controls.count();
@@ -551,18 +556,20 @@ test.describe("the bar of a text being edited (#1849)", () => {
     for (let n = 0; n < count; n += 1) {
       const control = controls.nth(n);
       const name = (await control.getAttribute("aria-label")) ?? `control ${n}`;
-      await settled(control, name);
+      await settled(control, name, { scroll: false });
     }
   }
 
-  // 125% interface text at Fit only: the bar's size on screen grows with it. At Fit in the small
-  // window the page is narrower than the bar, which wraps.
+  // 125% interface text in the small window: the bar's size on screen grows with it. At Fit there
+  // the page is narrower than the bar, which wraps. At 100% the page is wider than the canvas, and
+  // the bar stays in the part of it that shows (#1850).
   for (const each of [
     { width: 960, height: 600, scale: "Fit", wraps: true },
     { width: 960, height: 600, scale: "100%" },
     { width: 1366, height: 768, scale: "Fit" },
     { width: 1366, height: 768, scale: "100%" },
     { width: 960, height: 600, zoom: 1.25, scale: "Fit", wraps: true },
+    { width: 960, height: 600, zoom: 1.25, scale: "100%" },
   ]) {
     const named = `${each.width} × ${each.height}${each.zoom === undefined ? "" : ", 125% text"}, ${each.scale}`;
     test(`keeps every button on the page and off the text being edited, its rows still, ${named}`, async () => {
@@ -584,6 +591,20 @@ test.describe("the bar of a text being edited (#1849)", () => {
       const after = await barPlace();
       expect(after.rowsOf).toEqual(before.rowsOf);
       expect(after.overCaret).toBe(false);
+      if (each.scale === "Fit") return;
+
+      // Scrolled sideways to the far right, where the canvas's gutter shows, and back: the bar
+      // slides to stay in the part of the page that shows, its rows as they were (#1850).
+      for (const side of ["right", "left"] as const) {
+        const scrolled = await scrollCanvas(page, side);
+        if (side === "right") expect(scrolled, "the canvas scrolls sideways").toBeGreaterThan(0);
+        await settled(quickAction("Delete"), "Delete", { scroll: false });
+        const slid = await barPlace();
+        expect(slid.rowsOf, `${named}, scrolled to the ${side}`).toEqual(after.rowsOf);
+        expect(slid.overText).toBe(0);
+        expect(slid.overCaret).toBe(false);
+        await everyControlPressable();
+      }
     });
   }
 

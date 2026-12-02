@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { CANVAS } from "@webforge/engine/puck-dom";
 import { timeForRun } from "./budget.js";
 import { settled } from "./settled.js";
 
@@ -13,6 +14,20 @@ export async function sizeReadout(page: Page): Promise<string> {
     .getAttribute("aria-label", { timeout: 250 })
     .catch(() => null);
   return /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "";
+}
+
+/**
+ * Scrolls the canvas fully to `side`, as its scrollbar would, and returns how far it's scrolled:
+ * at a zoom that shows the page wider than the canvas, the rest of the page is to the side (#1850).
+ */
+export function scrollCanvas(page: Page, side: "left" | "right"): Promise<number> {
+  return page
+    .locator(CANVAS)
+    .first()
+    .evaluate((scroller, to) => {
+      scroller.scrollLeft = to === "left" ? 0 : scroller.scrollWidth;
+      return scroller.scrollLeft;
+    }, side);
 }
 
 /**
@@ -58,9 +73,9 @@ type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "fo
  * only that one check, and then clicks with force:
  * - `target` is visible and enabled, and settled ({@link settled}): in the same place across two
  *   looks, and the point clicked hits `target`, something in it, or the wrapper around it, so a
- *   click that something else would catch (another element's bar) still fails;
- * - in the editor's window, that point is the canvas, not a dialog or panel over it, once any
- *   dialog that has just closed is gone (#1478).
+ *   click that something else would catch (another element's bar) still fails; and in the
+ *   editor's window that point is the canvas, not a dialog or panel over it nor off its edge
+ *   (#1850), once any dialog that has just closed is gone (#1478).
  */
 export async function clickOnCanvas(
   target: Locator,
@@ -68,7 +83,7 @@ export async function clickOnCanvas(
 ): Promise<void> {
   // A dialog fades out over the editor once it has closed, and until it's gone the window takes no
   // clicks: its overlay holds the pointer, and the page has it turned off. An open dialog's overlay
-  // isn't waited for: the check below says the canvas is covered.
+  // isn't waited for: `settled` says what covers the canvas.
   await expect(
     target
       .page()
@@ -85,14 +100,6 @@ export async function clickOnCanvas(
     options.position === undefined ? {} : { at: options.position },
   );
   const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
-  const over = await target.page().evaluate(
-    ({ x, y }) => {
-      const at = document.elementFromPoint(x, y);
-      return at?.tagName === "IFRAME" ? null : `${at?.tagName.toLowerCase()}.${at?.className}`;
-    },
-    { x: box.x + position.x, y: box.y + position.y },
-  );
-  expect(over, `the canvas is covered by ${over}`).toBeNull();
   await target.click({ ...options, position, force: true });
 }
 
