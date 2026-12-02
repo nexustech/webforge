@@ -313,3 +313,29 @@ export function createInlineStorageWriter(jobs: WriterJobs): StorageWriter {
     stop: async () => undefined,
   };
 }
+
+/**
+ * {@link createInlineStorageWriter}, its jobs loaded when it's first used: the default of a session
+ * given no writer, as in tests. The app always gives its thread's, so main's start-up never loads
+ * the jobs' code (#1852, `main-start.spec.ts`).
+ */
+export function createLazyInlineStorageWriter(): StorageWriter {
+  let loaded: Promise<StorageWriter> | undefined;
+  const writer = () => {
+    loaded ??= import("../worker/writer-jobs.js").then(({ createWriterJobs }) =>
+      createInlineStorageWriter(createWriterJobs()),
+    );
+    return loaded;
+  };
+  return {
+    warm: () => undefined,
+    prepare: async (fileName, source) => (await writer()).prepare(fileName, source),
+    store: async (prepared, target) => (await writer()).store(prepared, target),
+    storeAll: async (sitePath, items) => (await writer()).storeAll(sitePath, items),
+    // Prepared by this writer, so its jobs are loaded already.
+    discard: (prepared) => void writer().then((loadedWriter) => loadedWriter.discard(prepared)),
+    putBlobs: async (sitePath, blobs, asset) => (await writer()).putBlobs(sitePath, blobs, asset),
+    cleanUp: async (sitePath, options) => (await writer()).cleanUp(sitePath, options),
+    stop: async () => undefined,
+  };
+}

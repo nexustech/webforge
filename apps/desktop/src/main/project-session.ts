@@ -41,7 +41,6 @@ import type {
   SiteUiState,
   UiStateResult,
 } from "../shared/ipc-contract.js";
-import { createWriterJobs } from "../worker/writer-jobs.js";
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
@@ -71,7 +70,7 @@ import {
 } from "./site-versions.js";
 import { saveSiteZip } from "./site-zip.js";
 import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
-import { createInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
+import { createLazyInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";
 
 /**
@@ -287,7 +286,7 @@ export class ProjectSession {
       });
     this.#createStore =
       options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep }));
-    this.#writer = options.writer ?? createInlineStorageWriter(createWriterJobs());
+    this.#writer = options.writer ?? createLazyInlineStorageWriter();
     this.#dailyVersion = options.dailyVersion;
   }
 
