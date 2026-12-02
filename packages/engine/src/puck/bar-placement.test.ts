@@ -229,8 +229,10 @@ describe("followPlacement (#1177)", () => {
     const { overlay, bar, wrapper, measured } = canvas(new DOMRect(0, 200, 800, 100));
     const stop = followPlacement(bar, overlay, wrapper);
     await settled();
-    // The 800 px view, less a 4 px gap each side, in the bar's own pixels at 100%.
+    // The 800 px view, less a 4 px gap each side, in the bar's own pixels at 100%; as wide as
+    // what it holds up to that, not shrunk to the box it's placed in.
     expect(bar.style.maxWidth).toBe("792px");
+    expect(bar.style.width).toBe("max-content");
 
     // At 62%, the bar drawn at 1 / 0.62 its size to keep its size on screen: the cap is in its own
     // pixels, so it holds what fits the page's 800 px once scaled.
@@ -249,6 +251,7 @@ describe("followPlacement (#1177)", () => {
 
     stop();
     expect(bar.style.maxWidth).toBe("");
+    expect(bar.style.width).toBe("");
   });
 
   it("places a bar its cap wraps by its wrapped size, on its first placing (#1849)", async () => {
@@ -267,6 +270,24 @@ describe("followPlacement (#1177)", () => {
     expect(bar.style.maxWidth).toBe("792px");
     // Above the element by its two rows and the gap: 500 - 4 - 60.
     expect(bar.getBoundingClientRect().top).toBe(436);
+  });
+
+  it("moves the bar by its laid-out width's scale, not offsetWidth's rounded one (#1849)", async () => {
+    // A Header at the view's top, as above: its bar goes 98 px down. Laid out 215.52 px wide,
+    // which offsetWidth rounds to 216: at 100% the move is still exactly 98.
+    const { overlay, bar, wrapper, measured } = canvas(new DOMRect(0, 0, 800, 60));
+    Object.defineProperty(bar, "offsetWidth", { value: 216, configurable: true });
+    measured.mockImplementation(() => {
+      const [, , y = "0"] = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(bar.style.transform) ?? [];
+      return new DOMRect(0, -34 + Number(y), 215.52, 30);
+    });
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element) =>
+      element === bar ? ({ width: "215.52px" } as CSSStyleDeclaration) : computed(element),
+    );
+    followPlacement(bar, overlay, wrapper);
+    await settled();
+    expect(bar.style.transform).toBe("translate(0px, 98px)");
   });
 
   it("places once for several scrolls in a task", async () => {

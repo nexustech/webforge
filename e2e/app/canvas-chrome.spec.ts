@@ -98,9 +98,6 @@ test.describe("selection chrome", () => {
   });
 
   test("its buttons work while the element's text is being edited, the format menu with them (LF-3)", async () => {
-    // Linux's 1280 × 800 window shows the canvas at Fit, where the edited Text's bar runs off the
-    // page and Delete with it (#1849): settled's press check finds nothing there.
-    test.fixme(process.platform === "linux", "the Text's bar runs off the page at Fit: #1849");
     // Clicking the text edits it: the bar holds the format menu too.
     await canvas().getByText(STARTER_TEXT).click();
     await expect(quickAction("Bold")).toBeVisible();
@@ -577,6 +574,18 @@ test.describe("the bar of a text being edited (#1849)", () => {
       });
     }
   }
+
+  test("keeps a bar that fits the page on one row, as wide as what it holds", async () => {
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await settledFit(page);
+    // Selected, not edited: no format menu, a bar well inside the page. Placed in a narrow box, it
+    // mustn't shrink to that and wrap.
+    await selectHeading();
+    await settled(quickAction("Delete"), "Delete");
+    const place = await barPlace();
+    expect(place.wrapped, `the Heading's bar: ${place.rowsOf.join(", ")}`).toBe(false);
+    expect(place.outside).toEqual([]);
+  });
 
   test("goes below a text at the page's top, where there's no room above, clear of it", async () => {
     await sizeWindow(app, page, { width: 960, height: 600 });
