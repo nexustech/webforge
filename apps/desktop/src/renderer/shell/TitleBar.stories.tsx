@@ -172,23 +172,39 @@ export const PhonePreviewOnAt960: Story = {
   render: () => <WithCommands commands={PHONE_ON} width={960} />,
 };
 
-/**
- * A command that goes with Export (LF-13), as ZIP export will (3.3): Export becomes a split
- * button, its caret open.
- */
-export const SplitButton: Story = {
-  render: () => (
+/** The title bar with Export as a split button: a command that goes with it. */
+function WithSplitButton() {
+  return (
     <WithCommands
       commands={[
         ...COMMANDS,
         { id: "site.exportZip", label: "Export as ZIP…", more: COMMAND_IDS.exportSite, run: noop },
       ]}
     />
-  ),
+  );
+}
+
+/**
+ * A command that goes with Export (LF-13), as ZIP export will (3.3): Export becomes a split
+ * button, its caret open.
+ */
+export const SplitButton: Story = {
+  render: () => <WithSplitButton />,
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement).getByRole("button", { name: "More Export options" }),
     );
+  },
+};
+
+/** The split button's caret pointed at (UI rules §8.4, #1743): its tooltip names it. */
+export const SplitButtonTooltip: Story = {
+  render: () => <WithSplitButton />,
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(
+      within(canvasElement).getByRole("button", { name: "More Export options" }),
+    );
+    await within(canvasElement.ownerDocument.body).findByRole("tooltip");
   },
 };
 

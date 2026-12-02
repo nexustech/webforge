@@ -198,6 +198,21 @@ describe("TitleBar", () => {
     expect(screen.queryByRole("button", { name: /^More (Preview|Publish) options$/ })).toBeNull();
   });
 
+  it("names the caret in a tooltip, as an icon-only control (UI rules §8.4, #1743)", async () => {
+    const registry = renderTitleBar();
+    act(() => {
+      registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
+      registry.register({
+        id: "site.exportZip",
+        label: "Export as ZIP…",
+        more: COMMAND_IDS.exportSite,
+        run: vi.fn(),
+      });
+    });
+    await userEvent.hover(screen.getByRole("button", { name: "More Export options" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("More Export options");
+  });
+
   it("runs a registered command from its button, and labels icon buttons with the command", async () => {
     const registry = createCommandRegistry();
     const exportSite = vi.fn();
