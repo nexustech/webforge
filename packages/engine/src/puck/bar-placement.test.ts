@@ -280,6 +280,39 @@ describe("followPlacement (#1177)", () => {
     expect(bar.style.width).toBe("");
   });
 
+  it("settles when the bar's own width brings the page a scrollbar, at its width with it (#1886)", async () => {
+    const { overlay, bar, wrapper } = canvas(new DOMRect(0, 200, 800, 100));
+    // The page's width with a scrollbar while the bar is capped wider than 780 px, as the bar's
+    // width makes the page overflow; without one when it's narrower.
+    Object.defineProperty(document.documentElement, "clientWidth", {
+      get: () => ((Number.parseFloat(bar.style.maxWidth) || 0) > 780 ? 785 : 800),
+      configurable: true,
+    });
+    const caps: string[] = [];
+    const stop = followPlacement(bar, overlay, wrapper);
+    for (let each = 0; each < 5; each += 1) {
+      await settled();
+      caps.push(bar.style.maxWidth);
+      window.dispatchEvent(new Event("scroll"));
+    }
+    // Capped from 800 at first; from 785 once the scrollbar showed, and kept there when it goes:
+    // never back to 792, which would bring it again (it flip-flopped 792, 777, 792…).
+    expect(caps).toEqual(["792px", "777px", "777px", "777px", "777px"]);
+
+    // Another width of the frame (another device) starts afresh.
+    Object.defineProperty(document.documentElement, "clientWidth", {
+      value: 700,
+      configurable: true,
+    });
+    const before = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: before - 100, configurable: true });
+    window.dispatchEvent(new Event("resize"));
+    await settled();
+    expect(bar.style.maxWidth).toBe("692px");
+    Object.defineProperty(window, "innerWidth", { value: before, configurable: true });
+    stop();
+  });
+
   it("places a bar its cap wraps by its wrapped size, on its first placing (#1849)", async () => {
     // An element at the view's foot: its bar goes above it, so where depends on its height.
     const { overlay, bar, wrapper, measured } = canvas(new DOMRect(0, 500, 800, 100));

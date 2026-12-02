@@ -207,6 +207,21 @@ export function followPlacement(
   let parent: readonly Box[] | undefined;
   let pending = false;
   let stopped = false;
+  /**
+   * The narrowest the page has been at the frame's width now: with its scrollbar, once it has had
+   * one (#1886). The bar's own width can bring a scrollbar to the page, and a cap from the page
+   * without it would widen the bar to take the scrollbar away again: the bar flickered between two
+   * widths at Fit beside the panels. A new width of the frame (another device) starts it afresh.
+   */
+  let narrowest = { frame: Number.NaN, page: Number.POSITIVE_INFINITY };
+  const pageForCap = (page: number) => {
+    const frameWidth = view.innerWidth;
+    narrowest = {
+      frame: frameWidth,
+      page: Math.min(page, frameWidth === narrowest.frame ? narrowest.page : page),
+    };
+    return narrowest.page;
+  };
 
   /** `read`'s lines in the page's coordinates, from those in the view. */
   const inPage = (read: () => readonly Box[]) => moved(read(), view.scrollX, view.scrollY);
@@ -231,9 +246,10 @@ export function followPlacement(
     const to = shown === null ? page : Math.max(from, Math.min(page, shown.right));
     // No wider than that, less its gaps, so a wide bar wraps onto more rows (#1849). From the
     // narrowest part a sideways scroll can show, where the canvas's gutter shows at its ends, and
-    // the zoom: never the scroll, nor what the bar holds, so its rows keep still. Measured again
-    // once it's set: the bar's size observer skips its first call, which may come after.
-    const room = shown === null ? page : Math.min(page, shown.narrowest);
+    // the zoom: never the scroll, nor what the bar holds, nor a scrollbar the bar brings (#1886),
+    // so its rows keep still. Measured again once it's set: the bar's size observer skips its
+    // first call, which may come after.
+    const room = Math.min(pageForCap(page), shown === null ? page : shown.narrowest);
     const widest = Math.max(0, Math.floor(room / scale - 2 * BAR_GAP));
     if (Math.abs(widest - (Number.parseFloat(bar.style.maxWidth) || 0)) > 1) {
       bar.style.maxWidth = `${widest}px`;
