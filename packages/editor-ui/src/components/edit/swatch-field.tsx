@@ -1,6 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react";
-import { type CSSProperties, Fragment, useId } from "react";
-import { cn } from "../../lib/cn.js";
+import { Fragment, useId } from "react";
+import { Swatch } from "../ui/swatch.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 
 /** One colour a {@link SwatchField} offers. */
@@ -10,6 +10,8 @@ export type SwatchOption = {
   readonly label: string;
   /** The colour as CSS, as the site shows it now; none for a choice that has no colour of its own. */
   readonly colour?: string;
+  /** Without a colour: a choice of none, or the way to choose one not chosen yet ({@link Swatch}). */
+  readonly empty?: "none" | "choose";
   /** A heading above it that starts a group of options, such as the person's own colours. */
   readonly heading?: string;
 };
@@ -61,22 +63,12 @@ export function SwatchField({ id, labelId, options, value, onChoose, warning }: 
               tooltipWhenCut
               className="h-7 justify-start gap-1.5 px-1.5 text-xs"
             >
-              <span
-                aria-hidden
-                data-swatch
-                // An edge on every swatch, at 3:1 against its row (UI rules §3, #1786): a colour close
-                // to the list's own (Surface on a light list) is still a swatch. The raised edge, as
-                // a row's fill is lighter than the panel in Dark, the chosen row's lighter still
-                // (4.0:1 and 3.4:1 there; the same as `--control-edge` in Light).
-                className={cn(
-                  "size-4 shrink-0 rounded-full border border-control-edge-raised",
-                  option.colour !== undefined && "bg-(--swatch)",
-                )}
-                style={
-                  option.colour === undefined
-                    ? undefined
-                    : ({ "--swatch": option.colour } as CSSProperties)
-                }
+              {/* At 3:1 against its row, the chosen one's too (#1786); none marked as none. */}
+              <Swatch
+                colour={option.colour}
+                empty={option.empty}
+                shape="round"
+                className="size-4"
               />
               <span className="truncate">{option.label}</span>
             </ToggleGroupItem>

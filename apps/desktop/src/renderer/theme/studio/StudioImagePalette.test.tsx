@@ -79,6 +79,19 @@ describe("a palette from an image (2.3b, PG-2)", () => {
     await vi.waitFor(() => expect(screen.queryByRole("list", { name: /Colours from/ })).toBeNull());
   });
 
+  it("draws each proposed colour as a swatch with an edge, its name still read out (#1822)", async () => {
+    const { user } = setUp();
+
+    await chooseLogo(user);
+    const proposal = await screen.findByRole("list", { name: "Colours from Logo.png" });
+    for (const name of ["Brand", "Accent", "Second accent"]) {
+      const shown = within(proposal).getByText(name);
+      // On the swatch, which `control-edges.ts` measures, and not hidden from a screen reader.
+      expect(shown.closest("[data-swatch]")).not.toBeNull();
+      expect(shown.closest("[aria-hidden='true']")).toBeNull();
+    }
+  });
+
   it("fits the proposal to the theme as it is when it's used, not when it was chosen (#462)", async () => {
     const onUse = vi.fn(() => Promise.resolve(true));
     const props = {
