@@ -1,4 +1,7 @@
-import { THEMED_SITE_DIR } from "./exported-site.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { EXPORTED_SITE_DIR, THEMED_SITE_DIR } from "./exported-site.js";
 import {
   dynamicPortCount,
   failureReport,
@@ -60,9 +63,13 @@ test("names only the site's own failed requests: the tests block every other add
   expect(siteRequestFailure("http://127.0.0.1:62171/about.html", "net::ERR_FAILED")).toBe(
     "/about.html net::ERR_FAILED",
   );
-  expect(siteRequestFailure("file:///C:/site/index.html", undefined)).toBe(
-    "/C:/site/index.html failed",
+  // From disk: its path in the exported sites' folder, or its name, never the folders above.
+  const exported = pathToFileURL(join(EXPORTED_SITE_DIR, "themed", "assets", "a.js")).href;
+  expect(siteRequestFailure(exported, "net::ERR_FAILED")).toBe(
+    "themed/assets/a.js net::ERR_FAILED",
   );
+  const elsewhere = pathToFileURL(join(tmpdir(), "someone", "site", "index.html")).href;
+  expect(siteRequestFailure(elsewhere, undefined)).toBe("index.html failed");
   expect(siteRequestFailure("https://www.googletagmanager.com/gtag/js", "net::ERR_FAILED")).toBe(
     undefined,
   );

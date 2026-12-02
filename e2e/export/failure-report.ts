@@ -1,5 +1,8 @@
 import { execFileSync } from "node:child_process";
+import { basename, isAbsolute, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BrowserContext } from "@playwright/test";
+import { EXPORTED_SITE_DIR } from "./exported-site.js";
 
 // What an exported-site test's failure says beyond its error (#1892): the site's own requests that
 // failed, and on Windows how the machine's TCP connections stood. A Cookies banner never showed on
@@ -7,17 +10,35 @@ import type { BrowserContext } from "@playwright/test";
 // which only the trace showed; the next one shows in the log, with whether the ports had run out.
 
 /**
- * `url`'s failure, as `<path> <error>`, when it's the site's own: a page from disk, or from the
- * test's server on this computer. Addresses elsewhere are left out: the tests block those on
- * purpose.
+ * A file's path in the exported sites' folder (`themed/index.html`), or its name alone outside it:
+ * never the folders above, which name the person or runner the test ran as.
+ */
+function sitePath(file: string): string {
+  const inSites = relative(EXPORTED_SITE_DIR, file);
+  return inSites.startsWith("..") || isAbsolute(inSites)
+    ? basename(file)
+    : inSites.split(sep).join("/");
+}
+
+/**
+ * `url`'s failure, as `<path> <error>`, when it's the site's own: a page from disk, by its path in
+ * the exported sites' folder, or from the test's server on this computer. Addresses elsewhere are
+ * left out: the tests block those on purpose.
  */
 export function siteRequestFailure(url: string, error: string | undefined): string | undefined {
   const parsed = new URL(url);
-  const own =
-    parsed.protocol === "file:" ||
-    parsed.hostname === "127.0.0.1" ||
-    parsed.hostname === "localhost";
-  return own ? `${parsed.pathname} ${error ?? "failed"}` : undefined;
+  const served = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
+  if (parsed.protocol !== "file:" && !served) return undefined;
+  return `${served ? parsed.pathname : fileOf(parsed)} ${error ?? "failed"}`;
+}
+
+/** {@link sitePath} of a `file:` URL; "a file" for one that isn't a path on this system. */
+function fileOf(url: URL): string {
+  try {
+    return sitePath(fileURLToPath(url));
+  } catch {
+    return "a file";
+  }
 }
 
 /** Collects the site's own requests that fail in `context`, as {@link siteRequestFailure} says. */
