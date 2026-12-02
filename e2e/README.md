@@ -36,6 +36,8 @@ pnpm e2e --project=app --shard=2/3
 pnpm e2e --project=export-setup --project=export-chromium
 ```
 
+An exported-site test that fails also says which of the site's own requests failed, with the browser's error, and on Windows how the machine's TCP connections stood: a count by state and the number of dynamic ports, never an address (`export/failure-report.ts`, #1892). It's attached to the test as "failed requests and connections" and printed in its output.
+
 To check that a test waiting on timing, such as a drag, holds on a busy runner, slow the app's renderer from the moment its canvas shows (`waitForCanvas`) with `WEBFORGE_E2E_CPU_SLOWDOWN`, how many times slower, and repeat it ([anti-pattern 22](../docs/anti-patterns.md)):
 
 ```sh
