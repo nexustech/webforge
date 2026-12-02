@@ -123,18 +123,28 @@ overrides:
 auditConfig:
   ignoreGhsas:
     - GHSA-fc5q-39xc-vjpf
-    # tar below 8 lets an archive's symbolic links reach outside the folder it extracts to (all
-    # high, 2 Dec 2026), fixed only in tar 8, which is ESM only and needs Node 22. tar is reached
-    # only through electron-builder (app-builder-lib, ^7.5.7) and node-gyp (^7.5.4), which
-    # `require` it: they package the app and rebuild its native modules, on our machines and CI,
-    # and extract only archives they download themselves over HTTPS (Electron's zips, Node's
-    # headers), checked against their checksums. The app doesn't ship tar: `pnpm audit --prod`
-    # finds nothing, and the packaged app's app.asar and app.asar.unpacked hold no tar (#1856).
-    # The product owner's decision for tar (1 Dec 2026): ignore until updated. Remove these, and
-    # the 7.5.21 pin above, once electron-builder and node-gyp take tar 8.
+    # tar 7.5.21 has fourteen advisories published on 2 Dec 2026 (all high but one, medium): an
+    # archive's symbolic links reaching outside the folder it extracts to, and PAX headers misread
+    # or made to exhaust memory. All but one are fixed only in tar 8, which is ESM only and needs
+    # Node 22; GHSA-ph3c-p786-j4rp in 7.5.24, which has GHSA-25mm and GHSA-72fp. tar is reached only
+    # through electron-builder (app-builder-lib, ^7.5.7) and node-gyp (^7.5.4), which `require` it:
+    # they package the app and rebuild its native modules, on our machines and CI, and extract only
+    # archives they download themselves over HTTPS (Electron's zips, Node's headers), checked
+    # against their checksums. The app doesn't ship tar: `pnpm audit --prod` finds nothing, and the
+    # packaged app's app.asar and app.asar.unpacked hold no tar (#1856). The product owner's
+    # decision for tar (1 Dec 2026): ignore until updated. Remove these, and the 7.5.21 pin above,
+    # once electron-builder and node-gyp take tar 8.
     - GHSA-3wwj-8j6r-q339
     - GHSA-4pf9-5fpx-xmr6
     - GHSA-gvrf-jx37-rjv5
     - GHSA-hqgx-p3r3-2cfg
     - GHSA-jmj2-9c5q-vw73
     - GHSA-mhqm-9wj8-w7r4
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-ph3c-p786-j4rp
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
