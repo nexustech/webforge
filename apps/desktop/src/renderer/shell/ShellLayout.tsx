@@ -372,7 +372,7 @@ function PanelStrip({
           <button
             type="button"
             aria-label={panel.title}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:focus-ring"
             onClick={() => registry.show(panel.id)}
           >
             {panel.icon === undefined ? (

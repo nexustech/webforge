@@ -227,6 +227,7 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
           )}
         </div>
       </nav>
+      {/* focus: shown by the page it starts reading at: not a keyboard stop (tabIndex -1) */}
       <main ref={main} tabIndex={-1} className="flex-1 overflow-y-auto px-8 py-6 outline-none">
         {place.before.length > 0 && (
           <Button

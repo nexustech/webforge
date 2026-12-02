@@ -114,7 +114,8 @@ function GroupButton({
         className={cn(
           "flex size-7 shrink-0 items-center justify-center rounded-sm",
           QUIET_CONTROL_CLASSES,
-          "hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring",
+          // Inside, as its heading's is: a heading at the top of the panel would cut it (#1734).
+          "hover:bg-hover focus-visible:focus-ring-inset",
           "disabled:pointer-events-none disabled:text-disabled [&_svg]:size-3.5",
         )}
       >
@@ -260,7 +261,7 @@ export function FieldList({
                     aria-controls={open ? bodyId : undefined}
                     className={cn(
                       "flex h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
-                      "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                      "focus-visible:focus-ring-inset",
                       changed.length > 0 ? "text-ring" : "text-foreground",
                     )}
                     data-changed={changed.length > 0 ? "" : undefined}

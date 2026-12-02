@@ -24,17 +24,21 @@ describe("the chrome's colours (R8)", () => {
       popover: "#ffffff",
       popoverForeground: "#26292b",
       borderStrong: "#acb1b7",
+      focusWidth: "2px",
     });
   });
 
   it("gives the canvas the editor's colours, again when the editor's theme switches", async () => {
     document.documentElement.style.setProperty("--primary", "#0a6fb7");
+    document.documentElement.style.setProperty("--focus-width", "2px");
     const stop = applyChromeStyles(document, document);
     expect(tokensStyle()).toContain("--wf-primary: #0a6fb7;");
     // Hover and selection outlines are the accent too (LF-1).
     expect(tokensStyle()).toContain("--wf-outline-color: #0a6fb7;");
     // The controls' tooltips are the editor's popover (#1011).
     expect(tokensStyle()).toContain("--wf-tip-bg: #ffffff;");
+    // The keyboard's focus has the editor's width (#1734).
+    expect(tokensStyle()).toContain("--wf-focus-width: 2px;");
 
     document.documentElement.style.setProperty("--primary", "#1d6fd0");
     document.documentElement.setAttribute("data-theme", "dark");

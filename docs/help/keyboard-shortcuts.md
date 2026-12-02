@@ -4,7 +4,7 @@ id: keyboard-shortcuts
 title: Keyboard shortcuts
 summary: Every keyboard shortcut in {appName}, by what it does.
 related: [the-editor, editing-on-the-page, layers, edit-panel]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Keyboard shortcuts
@@ -14,6 +14,8 @@ Press **?** in {appName}, or choose **Help › Keyboard Shortcuts**, to see thes
 To find a shortcut there, type in the search box at the top: part of its name, such as _zoom_, or its keys, such as _Ctrl+D_. Esc clears the search, and pressed again, closes the list.
 
 On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt**.
+
+As you move with **Tab** and the arrow keys, whatever you reach has an outline round it: a button, a field, a row in a list, a divider between panels or a tab's panel. On the page you're building, the outline is blue with a thin white edge, so it shows on any colour.
 
 ## Site
 

@@ -180,7 +180,7 @@ export function ListField({
                     }
                     className={cn(
                       "flex min-w-0 flex-1 items-center gap-1 rounded-sm px-1.5 py-1 text-left text-xs",
-                      "outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
+                      "outline-none hover:bg-hover focus-visible:focus-ring",
                     )}
                     onClick={() => setOpen(expanded ? null : { id: entry.id })}
                   >

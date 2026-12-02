@@ -539,7 +539,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
           <li key={choice.id}>
             <button
               type="button"
-              className="flex size-full flex-col gap-2 rounded-lg border border-border bg-panel p-5 text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex size-full flex-col gap-2 rounded-lg border border-border bg-panel p-5 text-left hover:border-border-strong focus-visible:focus-ring"
               onClick={() => void choice.run()}
             >
               {choice.icon}
