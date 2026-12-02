@@ -79,6 +79,9 @@ const watched = (page: Page) =>
   page.evaluate(() => (window as unknown as { canvasWatch: Watch }).canvasWatch);
 
 test("never shows a site's page unstyled, as it's created or opened again", async () => {
+  // Its cover never showed as the Café site was made on a Windows runner, and passed on the
+  // re-run (#1871).
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #1871");
   app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
   const page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
