@@ -260,6 +260,8 @@ export function ColourField({
     swatches.push({
       value: CUSTOM,
       label: t("colour.custom"),
+      // Until one is chosen: the way to choose a colour, not a choice of none (#1822).
+      empty: "choose",
       ...(hex === undefined ? {} : { colour: hex }),
     });
   }

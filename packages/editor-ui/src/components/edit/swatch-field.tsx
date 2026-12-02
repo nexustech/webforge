@@ -10,6 +10,8 @@ export type SwatchOption = {
   readonly label: string;
   /** The colour as CSS, as the site shows it now; none for a choice that has no colour of its own. */
   readonly colour?: string;
+  /** Without a colour: a choice of none, or the way to choose one not chosen yet ({@link Swatch}). */
+  readonly empty?: "none" | "choose";
   /** A heading above it that starts a group of options, such as the person's own colours. */
   readonly heading?: string;
 };
@@ -62,7 +64,12 @@ export function SwatchField({ id, labelId, options, value, onChoose, warning }: 
               className="h-7 justify-start gap-1.5 px-1.5 text-xs"
             >
               {/* At 3:1 against its row, the chosen one's too (#1786); none marked as none. */}
-              <Swatch colour={option.colour} shape="round" className="size-4" />
+              <Swatch
+                colour={option.colour}
+                empty={option.empty}
+                shape="round"
+                className="size-4"
+              />
               <span className="truncate">{option.label}</span>
             </ToggleGroupItem>
           </Fragment>

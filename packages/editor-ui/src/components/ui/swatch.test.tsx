@@ -25,6 +25,16 @@ describe("Swatch (#1822)", () => {
     expect(swatch?.style.getPropertyValue("--swatch")).toBe("");
   });
 
+  it("shows the way to choose a colour not chosen yet with a plus, not the mark for none", () => {
+    const { container } = render(<Swatch empty="choose" />);
+    const swatch = container.querySelector<HTMLElement>("[data-swatch]");
+    expect(swatch?.classList).not.toContain("swatch-none");
+    expect(swatch?.classList).not.toContain("border-dashed");
+    expect(swatch?.classList).toContain("border-control-edge-raised");
+    expect(swatch?.querySelector("svg")).not.toBeNull();
+    expect(swatch?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("is round or square", () => {
     const { container } = render(
       <>

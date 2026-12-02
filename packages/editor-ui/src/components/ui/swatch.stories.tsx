@@ -8,18 +8,22 @@ const COLOURS = [
   { name: "Mid", colour: "oklch(55% 0.2 260)" },
   { name: "Near black", colour: "oklch(22% 0.01 250)" },
   { name: "None", colour: undefined },
+  { name: "To choose", colour: undefined, empty: "choose" },
 ] as const;
+
+/** What a colour of {@link COLOURS} shows without a colour. */
+const empty = (each: (typeof COLOURS)[number]) => ("empty" in each ? each.empty : undefined);
 
 /** Each colour as a round and a square swatch, on the surface given. */
 function Swatches({ surface }: { readonly surface: string }) {
   return (
     <ul className={`m-0 flex list-none flex-col gap-1.5 p-2 ${surface}`}>
-      {COLOURS.map(({ name, colour }) => (
-        <li key={name} className="flex items-center gap-2 text-xs">
-          <Swatch colour={colour} shape="round" className="size-4" />
-          <Swatch colour={colour} className="size-4" />
-          <Swatch colour={colour} className="h-6 w-16" />
-          {name}
+      {COLOURS.map((each) => (
+        <li key={each.name} className="flex items-center gap-2 text-xs">
+          <Swatch colour={each.colour} empty={empty(each)} shape="round" className="size-4" />
+          <Swatch colour={each.colour} empty={empty(each)} className="size-4" />
+          <Swatch colour={each.colour} empty={empty(each)} className="h-6 w-16" />
+          {each.name}
         </li>
       ))}
     </ul>
@@ -35,7 +39,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** On a panel: White and Near white keep their edge in Light, Near black in Dark; None is marked. */
+/**
+ * On a panel: White and Near white keep their edge in Light, Near black in Dark. None has its line
+ * through it, and a colour still to choose its plus.
+ */
 export const OnAPanel: Story = {};
 
 /** On a field's fill, as in a button's suggestion: the edge is at 3:1 here too, in Dark. */
