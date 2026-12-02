@@ -84,9 +84,6 @@ test.describe("Undo History and Undo toasts", () => {
   });
 
   test("the arrow beside Undo undoes back to a recent step, which Redo brings back (UX-16)", async () => {
-    // Linux's 1280 × 800 window shows the canvas at Fit, where the edited Text's bar runs off the
-    // page and Delete with it (#1849): settled's press check finds nothing there.
-    test.fixme(process.platform === "linux", "the Text's bar runs off the page at Fit: #1849");
     await deleteHeading();
     await canvas().getByText(STARTER_TEXT).click();
     await expect(selected()).toHaveText("Text");

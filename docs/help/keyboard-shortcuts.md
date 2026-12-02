@@ -4,7 +4,7 @@ id: keyboard-shortcuts
 title: Keyboard shortcuts
 summary: Every keyboard shortcut in {appName}, by what it does.
 related: [the-editor, editing-on-the-page, layers, edit-panel]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Keyboard shortcuts
@@ -16,6 +16,8 @@ To find a shortcut there, type in the search box at the top: part of its name, s
 On a Mac, use **Cmd** wherever this page says **Ctrl**, and **Option** for **Alt**.
 
 As you move with **Tab** and the arrow keys, whatever you reach has an outline round it: a button, a field, a row in a list, a divider between panels or a tab's panel. On the page you're building, the outline is blue with a thin white edge, so it shows on any colour.
+
+A button that shows only an icon says what it does, and its key if it has one, when you point at it or reach it with **Tab**. A dialog's **×** says **Close (Esc)**, or **Close (⎋)** on a Mac.
 
 ## Site
 

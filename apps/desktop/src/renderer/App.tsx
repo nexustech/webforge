@@ -1,4 +1,4 @@
-import { type ResizableLayout, Toaster, TooltipProvider, toast } from "@webforge/editor-ui";
+import { isMac, type ResizableLayout, Toaster, TooltipProvider, toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
@@ -25,7 +25,7 @@ import { CommandButton } from "./shell/CommandButton.js";
 import { createCanvasView } from "./shell/canvas-view.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
 import { COMMAND_IDS } from "./shell/command-ids.js";
-import { createCommandRegistry, installCommandShortcuts, isMac } from "./shell/commands.js";
+import { createCommandRegistry, installCommandShortcuts } from "./shell/commands.js";
 import {
   createSiteWideConfirm,
   pauseCommandsWhileAsking,

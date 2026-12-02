@@ -64,6 +64,18 @@ export const Searched: Story = {
   },
 };
 
+/** A colour's delete pointed at (UI rules §8.4, #1743): its tooltip names it, "Delete Fern". */
+export const DeleteTooltip: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(
+      within(canvasElement).getByRole("button", {
+        name: t("theme.studio.own.delete", { name: "Fern" }),
+      }),
+    );
+    await within(document.body).findByRole("tooltip");
+  },
+};
+
 /** Deleting a colour in use: give its uses to another colour, or keep each as it looks. */
 export const DeletingOneInUse: Story = {
   play: async ({ canvasElement }) => {

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { isMac } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorUsage } from "../../shared/usage.js";
 import { setFailureLog } from "../log.js";
@@ -6,9 +7,7 @@ import { setUsageLog } from "../usage.js";
 import {
   availability,
   createCommandRegistry,
-  formatShortcut,
   installCommandShortcuts,
-  isMac,
   matchesShortcut,
   onKeyboard,
   withShortcut,
@@ -253,33 +252,10 @@ describe("shortcuts", () => {
     expect(withShortcut("Rotate", "view.rotate", false)).toBe("Rotate");
   });
 
-  it("formats shortcuts for each platform", () => {
-    expect(formatShortcut("Mod+Shift+Z", false)).toBe("Ctrl+Shift+Z");
-    expect(formatShortcut("Mod+Shift+Z", true)).toBe("⇧⌘Z");
-    expect(formatShortcut("Alt+Mod+k", true)).toBe("⌥⌘K");
-    expect(formatShortcut("Mod+Delete", false)).toBe("Ctrl+Delete");
-    expect(formatShortcut("Mod+Backspace", true)).toBe("⌘⌫");
-    expect(formatShortcut("Mod+Alt+ArrowUp", false)).toBe("Ctrl+Alt+↑");
-    expect(formatShortcut("Mod+Alt+ArrowUp", true)).toBe("⌥⌘↑");
-    // Plus and minus by name, as "+" joins the keys (#1457); a Mac joins none, so keeps the signs.
-    expect(formatShortcut("Mod+-", false)).toBe("Ctrl+Minus");
-    expect(formatShortcut("Mod+Plus", false)).toBe("Ctrl+Plus");
-    expect(formatShortcut("Mod+Alt+Plus", false)).toBe("Ctrl+Alt+Plus");
-    expect(formatShortcut("Mod+=", false)).toBe("Ctrl+=");
-    expect(formatShortcut("Mod+-", true)).toBe("⌘−");
-    expect(formatShortcut("Mod+Plus", true)).toBe("⌘+");
-    // Modifiers alone, held while dragging (1.35): shown, never matched.
-    expect(formatShortcut("Mod", false)).toBe("Ctrl");
-    expect(formatShortcut("Mod+Shift", false)).toBe("Ctrl+Shift");
-    expect(formatShortcut("Mod+Shift", true)).toBe("⇧⌘");
+  it("never matches modifiers alone, held while dragging (1.35), and matches Shift+Space", () => {
     expect(
       matchesShortcut(key({ key: "Shift", ctrlKey: true, shiftKey: true }), "Mod+Shift", false),
     ).toBe(false);
-    expect(formatShortcut("Escape", false)).toBe("Esc");
-    expect(formatShortcut("Enter", true)).toBe("↩");
-    expect(formatShortcut("?", false)).toBe("?");
-    expect(formatShortcut("Shift+Space", false)).toBe("Shift+Space");
-    expect(formatShortcut("Shift+Space", true)).toBe("⇧Space");
     expect(matchesShortcut(key({ key: " ", shiftKey: true }), "Shift+Space", false)).toBe(true);
   });
 
@@ -287,11 +263,6 @@ describe("shortcuts", () => {
     expect(onKeyboard("Delete", true)).toBe(false);
     expect(onKeyboard("Delete", false)).toBe(true);
     expect(onKeyboard("Mod+Backspace", true)).toBe(true);
-  });
-
-  it("knows macOS by its platform name", () => {
-    expect(isMac("MacIntel")).toBe(true);
-    expect(isMac("Win32")).toBe(false);
   });
 
   describe("installCommandShortcuts", () => {
