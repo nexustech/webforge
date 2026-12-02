@@ -52,7 +52,9 @@ test("a secret encrypted by one run decrypts in the next, saved as before or now
   const secret = "test-only-ftp-password-ü";
 
   app = await launchDesktopApp({ userDataDir: userData, site: false });
-  const sealed = await app.evaluate(async ({ safeStorage }, value) => {
+  // Once Electron is ready: the launch doesn't wait for it, and safeStorage refuses before (#1875).
+  const sealed = await app.evaluate(async ({ app: electronApp, safeStorage }, value) => {
+    await electronApp.whenReady();
     if (!(await safeStorage.isAsyncEncryptionAvailable())) return null;
     return {
       now: (await safeStorage.encryptStringAsync(value)).toString("base64"),
@@ -78,16 +80,15 @@ test("a secret encrypted by one run decrypts in the next, saved as before or now
   }
 
   app = await launchDesktopApp({ userDataDir: userData, site: false });
-  const opened = await app.evaluate(
-    async ({ safeStorage }, saved) =>
-      Promise.all(
-        [saved.now, saved.before].map(
-          async (base64) =>
-            (await safeStorage.decryptStringAsync(Buffer.from(base64, "base64"))).result,
-        ),
+  const opened = await app.evaluate(async ({ app: electronApp, safeStorage }, saved) => {
+    await electronApp.whenReady();
+    return Promise.all(
+      [saved.now, saved.before].map(
+        async (base64) =>
+          (await safeStorage.decryptStringAsync(Buffer.from(base64, "base64"))).result,
       ),
-    sealed,
-  );
+    );
+  }, sealed);
 
   expect(opened).toEqual([secret, secret]);
 });
