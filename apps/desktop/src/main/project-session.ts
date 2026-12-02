@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import {
@@ -19,6 +17,7 @@ import {
   ProjectStore,
   ReadOnlyProjectError,
   reachableBlobs,
+  type StagedProject,
   type StoredBlob,
   type StoredFormats,
   type VersionManifest,
@@ -199,25 +198,14 @@ export type ProjectSessionOptions = {
   readonly dailyVersion?: { readonly kept: () => number };
   /** Creates a site's file; `ProjectStore.create` unless a test wraps it. */
   readonly createStore?: (path: string, name: string) => ProjectStore;
+  /** Creates a site's file to fill before it's placed; `ProjectStore.stage` unless a test wraps it. */
+  readonly stageStore?: (path: string, name: string) => StagedProject;
   /**
    * Stores imports off the main thread (R13b, ADR 0013): the storage writer thread in the app.
    * Without one, imports are stored on the calling thread, as in tests.
    */
   readonly writer?: StorageWriter;
 };
-
-/**
- * Removes the file a new site's creation made, and a journal SQLite may have left beside it, when
- * filling it failed (#1852). Never throws: the fill's own error is the one to report, and a file
- * that can't be removed is logged by its code only.
- */
-async function removeMadeFile(path: string): Promise<void> {
-  for (const each of [path, `${path}-journal`]) {
-    await rm(each, { force: true }).catch((error: unknown) =>
-      logFailure("Webforge could not remove a new site it couldn't fill", error),
-    );
-  }
-}
 
 /**
  * The site open in the main process. At most one site is open at a time; opening or creating
@@ -238,6 +226,7 @@ export class ProjectSession {
   readonly #gate: StoreGate;
   readonly #openStore: (path: string) => ProjectStore;
   readonly #createStore: (path: string, name: string) => ProjectStore;
+  readonly #stageStore: (path: string, name: string) => StagedProject;
   readonly #writer: StorageWriter;
   readonly #dailyVersion: ProjectSessionOptions["dailyVersion"];
   /** The opening and day the daily version was last looked for: one look a day, not a commit. */
@@ -286,6 +275,8 @@ export class ProjectSession {
       });
     this.#createStore =
       options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep }));
+    this.#stageStore =
+      options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep }));
     this.#writer = options.writer ?? createLazyInlineStorageWriter();
     this.#dailyVersion = options.dailyVersion;
   }
@@ -478,10 +469,7 @@ export class ProjectSession {
     }
     const name =
       newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
-    // A file there already is replaced as the new one is made: one whose fill fails then isn't
-    // removed, as that leaves the path with nothing at all (#1870).
-    const isNew = !existsSync(target);
-    const made = await this.#newStore(target, name, newSite, isNew).then(
+    const made = await this.#newStore(target, name, newSite).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
@@ -502,26 +490,29 @@ export class ProjectSession {
   }
 
   /**
-   * A new site's file at `path`, filled as New Site asked, if it did. If filling it fails, the file
-   * is closed, and removed when it `isNew` (#1852): a site with no pages, made of half a template,
-   * is no site to leave behind where there was none.
+   * A new site's file at `path`, filled as New Site asked, if it did. A site New Site fills is
+   * built and filled under a temporary name beside `path`, then moved over it (#1870): a file there
+   * is replaced only by a whole new site, so a fill that fails (a damaged template image, a full
+   * disk) or a crash leaves it as it was, and the temporary file goes.
    */
-  async #newStore(
-    path: string,
-    name: string,
-    newSite: NewSiteFill | undefined,
-    isNew: boolean,
-  ): Promise<ProjectStore> {
-    const store = this.#createStore(path, name);
-    if (newSite === undefined) return store;
+  async #newStore(path: string, name: string, newSite?: NewSiteFill): Promise<ProjectStore> {
+    if (newSite === undefined) return this.#createStore(path, name);
+    const staged = this.#stageStore(path, name);
     try {
-      await newSite.fill({ store, ...newSiteImporter(this.#writer, path) });
+      await newSite.fill({
+        store: staged.store,
+        ...newSiteImporter(this.#writer, staged.tempPath),
+      });
+      return staged.place();
     } catch (error) {
-      store.close();
-      if (isNew) await removeMadeFile(path);
+      try {
+        staged.discard();
+      } catch (discardError) {
+        // The fill's own error is the one to report.
+        logFailure("Webforge could not remove a new site it couldn't make", discardError);
+      }
       throw error;
     }
-    return store;
   }
 
   /** Opens the site at `path`. */

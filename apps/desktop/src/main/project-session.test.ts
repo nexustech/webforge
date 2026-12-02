@@ -273,7 +273,17 @@ describe("ProjectSession", () => {
     expect(new Uint8Array(media?.data ?? [])).toEqual(new Uint8Array(readFileSync(photo)));
   });
 
-  it("keeps the current site, and closes and removes the new file, when filling it fails (2.14a, #1852)", async () => {
+  /** A site as New Site would fill a new one with (#1870). */
+  const site = createSite({
+    name: "Rosa's Bakery",
+    language: "en",
+    homeTitle: "Home",
+    notFoundTitle: "Page not found",
+  });
+  /** The files in the test's folder that a create made under a temporary name (#1870). */
+  const temporary = () => readdirSync(dir).filter((name) => /\.tmp(-journal)?$/.test(name));
+
+  it("keeps the current site, and makes no file, when filling a new one fails (2.14a, #1852, #1870)", async () => {
     await session.create(join(dir, "good.wforge"));
     let filled: ProjectStore | undefined;
     const made = join(dir, "new.wforge");
@@ -288,20 +298,43 @@ describe("ProjectSession", () => {
 
     expect(result).toEqual({ status: "failed", reason: "unknown" });
     expect(session.current()?.fileName).toBe("good.wforge");
-    // Closed, and its file removed, with no journal beside it: no site with no pages is left.
+    // Filled under a temporary name, then closed and deleted: nothing is left at either.
     expect(() => filled?.readDocuments()).toThrow();
     expect(existsSync(made)).toBe(false);
-    expect(existsSync(`${made}-journal`)).toBe(false);
+    expect(temporary()).toEqual([]);
   });
 
-  it("leaves the file when filling a new site over an existing one fails (#1852, #1870)", async () => {
-    // Replaced as the new one was made: removing it would leave nothing there at all, which
-    // #1870 is for.
+  it.each([
+    ["a damaged template image", false],
+    ["a full disk as it saves the site", true],
+  ])("leaves the site a new one would replace as it was, after %s (#1870)", async (_, saved) => {
     const existing = join(dir, "existing.wforge");
     await session.create(existing);
+    await session.commit(changedDocuments(undefined, site));
     await session.create(join(dir, "other.wforge"));
+    const before = readFileSync(existing);
 
     const result = await session.create(existing, {
+      name: "New",
+      fill: async ({ store }) => {
+        if (saved) store.saveSite(site);
+        throw new Error(saved ? "SQLITE_FULL" : "A template's image is missing");
+      },
+    });
+
+    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(session.current()?.fileName).toBe("other.wforge");
+    expect(readFileSync(existing)).toEqual(before);
+    expect(temporary()).toEqual([]);
+  });
+
+  it("opens the site it would replace again, as it was, when that was the open one (#1870)", async () => {
+    const open = join(dir, "open.wforge");
+    await session.create(open);
+    await session.commit(changedDocuments(undefined, site));
+    const sessionId = session.current()?.sessionId;
+
+    const result = await session.create(open, {
       name: "New",
       fill: async () => {
         throw new Error("A template's image is missing");
@@ -309,8 +342,36 @@ describe("ProjectSession", () => {
     });
 
     expect(result).toEqual({ status: "failed", reason: "unknown" });
-    expect(session.current()?.fileName).toBe("other.wforge");
-    expect(existsSync(existing)).toBe(true);
+    // Closed so its file could be replaced, then opened again, as the same opening, unchanged.
+    expect(session.current()).toMatchObject({ fileName: "open.wforge", sessionId });
+    expect(await session.readSite()).toEqual({ status: "ok", site });
+    expect(temporary()).toEqual([]);
+  });
+
+  it("puts a new site over the one it replaces only once it's filled, naming nothing else (#1870)", async () => {
+    const existing = join(dir, "existing.wforge");
+    await session.create(existing);
+    await session.create(join(dir, "other.wforge"));
+    let filledAt = "";
+
+    const result = await session.create(existing, {
+      name: "Rosa's Bakery",
+      fill: async ({ store }) => {
+        // Filled where it's being made, not yet over the old file.
+        filledAt = readdirSync(dir)
+          .filter((name) => name.endsWith(".tmp"))
+          .join();
+        store.saveSite(site);
+      },
+    });
+
+    expect(filledAt).toMatch(/^\.existing\.wforge\.[0-9a-f-]{36}\.tmp$/);
+    expect(result).toMatchObject({ status: "opened", project: { fileName: "existing.wforge" } });
+    // The session, and so Recent, backups, the daily version and the editor's state, which take
+    // its path, name the site's own file; no temporary file is left.
+    expect(session.currentPath()).toBe(existing);
+    expect(await session.readSite()).toEqual({ status: "ok", site });
+    expect(temporary()).toEqual([]);
   });
 
   it("saves a copy of the open site as a ZIP that opens again as a new site (4.7)", async () => {

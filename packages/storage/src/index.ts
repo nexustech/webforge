@@ -5,7 +5,7 @@ export {
   type VersionSpace,
 } from "./blob-reach.js";
 export { ProjectFileError, type ProjectFileErrorCode, ReadOnlyProjectError } from "./errors.js";
-export { ProjectStore } from "./project-store.js";
+export { ProjectStore, type StagedProject } from "./project-store.js";
 export { APPLICATION_ID, FORMAT_VERSION } from "./schema.js";
 export {
   type BlobAsset,
