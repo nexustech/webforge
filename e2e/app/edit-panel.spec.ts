@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { clickOnCanvas } from "./canvas-click.js";
+import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { cutText } from "./cut-text.js";
@@ -397,33 +397,18 @@ test("undoes with Ctrl/Cmd+Z in a panel field through the site's history (ADR 00
 });
 
 /**
- * Selects the first Section by clicking its bottom padding, once the canvas has finished resizing
- * to the device view (Puck animates it), and shows its Style tab: the panel opens a section on
- * Content, where its background image is (2.26).
+ * Selects the first Section ({@link selectSection}) and shows its Style tab: the panel opens a
+ * section on Content, where its background image is (2.26).
  */
-async function selectSection(): Promise<void> {
-  const section = canvas().locator(".site-section");
-  let last = "";
-  await expect
-    .poll(async () => {
-      const box = JSON.stringify(await section.boundingBox());
-      const settled = box === last;
-      last = box;
-      return settled;
-    })
-    .toBe(true);
-  const box = await section.boundingBox();
-  if (box === null) throw new Error("Section not visible");
-  // Inside its bottom padding (32 px or more), clear of the edge: at a small zoom 4 px is a pixel.
-  await section.click({ force: true, position: { x: 10, y: box.height - 16 } });
-  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+async function selectSectionStyle(): Promise<void> {
+  await selectSection(page);
   await panel().getByRole("tab", { name: "Style" }).click();
 }
 
 test("sets a padding for the Mobile view only, shown and cleared with its dot (F-ED-4, UX-19)", async () => {
   const section = canvas().locator(".site-section");
   await deviceView("Mobile").click();
-  await selectSection();
+  await selectSectionStyle();
 
   // A new site's Section has Medium padding above and below, so each side has its own row (1.32).
   const top = panel().getByRole("radiogroup", { name: "Space inside Top" });
@@ -451,7 +436,7 @@ test("sets a padding for the Mobile view only, shown and cleared with its dot (F
 
   // The accent dot clears Mobile's own value, as one step: the dot turns grey.
   await page.getByRole("radio", { name: "Design", exact: true }).click();
-  await selectSection();
+  await selectSectionStyle();
   await dot.click();
   await expect(steps().first()).toHaveText("Reset Section space inside on Mobile");
   await expect(
@@ -470,7 +455,7 @@ test("reverses a section's colours, on the canvas too, as one step (2.4, F-DS-3)
       return { background: style.backgroundColor, text: style.color };
     });
   const before = await colours();
-  await selectSection();
+  await selectSectionStyle();
 
   await panel().getByLabel("Colours", { exact: true }).selectOption("inverse");
 

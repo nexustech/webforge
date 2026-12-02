@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
-import { stillBox } from "./canvas-click.js";
+import { settled } from "./settled.js";
 
 // Whether a dialog or panel fits the window (product owner, 26 Nov 2026; CLAUDE.md, "Every dialog
 // and panel fits the window"): inside it and below the title bar, never scrolling sideways, never
@@ -163,7 +163,8 @@ function readFit(target: Locator): Promise<Fit> {
  * window controls' overlay reporting late both show as a second reading that differs.
  */
 export async function fitOf(target: Locator): Promise<Fit> {
-  await stillBox(target);
+  // Read, not pressed: no point of it need be its own.
+  await settled(target, "the measured box", { at: false });
   let last = "";
   let fit: Fit | undefined;
   await expect

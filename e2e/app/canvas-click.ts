@@ -1,42 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { COMPONENT } from "@webforge/engine/puck-dom";
 import { timeForRun } from "./budget.js";
-
-/** Puck's wrapper around each element on the canvas. */
-const WRAPPER = COMPONENT;
-
-/**
- * `target`'s box once it is visible and keeps still: the same across two animation frames. A box
- * read while the canvas still moves (scrolling a new element into view, laying out once its styles
- * arrive) points beside it by the time the pointer gets there (#1147).
- */
-export async function stillBox(
-  target: Locator,
-): Promise<NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>> {
-  await expect(target).toBeVisible();
-  const twoFrames = () =>
-    target.evaluate(
-      (element) =>
-        new Promise((resolve) =>
-          element.ownerDocument.defaultView?.requestAnimationFrame(() =>
-            element.ownerDocument.defaultView?.requestAnimationFrame(resolve),
-          ),
-        ),
-    );
-  await expect
-    .poll(
-      async () => {
-        const before = JSON.stringify(await target.boundingBox());
-        await twoFrames();
-        return before === JSON.stringify(await target.boundingBox());
-      },
-      { message: "the target keeps still" },
-    )
-    .toBe(true);
-  const box = await target.boundingBox();
-  if (box === null) throw new Error("The target has no box");
-  return box;
-}
+import { settled } from "./settled.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -92,9 +56,9 @@ type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "fo
  * text aren't controls inside a control. Playwright clicks only an element it hits itself, or one
  * inside a button or link it hits, so it would refuse. This checks what Playwright checks, skipping
  * only that one check, and then clicks with force:
- * - `target` is visible and enabled, and stable: its box the same across two animation frames;
- * - the point clicked hits `target`, something in it, or the wrapper around it, so a click that
- *   something else would catch (another element's bar) still fails;
+ * - `target` is visible and enabled, and settled ({@link settled}): in the same place across two
+ *   looks, and the point clicked hits `target`, something in it, or the wrapper around it, so a
+ *   click that something else would catch (another element's bar) still fails;
  * - in the editor's window, that point is the canvas, not a dialog or panel over it, once any
  *   dialog that has just closed is gone (#1478).
  */
@@ -113,21 +77,14 @@ export async function clickOnCanvas(
       ),
     "a closed dialog fading out over the canvas",
   ).toHaveCount(0);
+  await expect(target).toBeVisible();
   await expect(target).toBeEnabled();
-  const box = await stillBox(target);
-  const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
-  const hit = await target.evaluate(
-    (element, { point, wrapper }) => {
-      const rect = element.getBoundingClientRect();
-      const at = element.ownerDocument.elementFromPoint(rect.left + point.x, rect.top + point.y);
-      if (at === null) return "nothing";
-      if (at === element || element.contains(at)) return "the target";
-      if (at === element.closest(wrapper)) return "its wrapper";
-      return `${at.tagName.toLowerCase()}.${at.className}`;
-    },
-    { point: position, wrapper: WRAPPER },
+  const box = await settled(
+    target,
+    "the click's target",
+    options.position === undefined ? {} : { at: options.position },
   );
-  expect(["the target", "its wrapper"], `the click hits ${hit}`).toContain(hit);
+  const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
   const over = await target.page().evaluate(
     ({ x, y }) => {
       const at = document.elementFromPoint(x, y);
@@ -159,4 +116,26 @@ export async function editOnCanvas(field: Locator): Promise<void> {
     await clickOnCanvas(field);
     await expect(field).toBeFocused({ timeout: 5_000 });
   }).toPass({ timeout: 45_000 });
+}
+
+/**
+ * Selects `section` (the page's first Section by default) by clicking it 10 px in from its left and
+ * 16 px up from its bottom, in its bottom padding, once it has settled with that point its own: a
+ * grip or the floating + there would take the click (#1831). Waits for the Edit panel to show it.
+ */
+export async function selectSection(page: Page, section?: Locator): Promise<void> {
+  const target =
+    section ?? page.frameLocator(".editor__canvas iframe").locator(".site-section").first();
+  await expect(target).toBeVisible();
+  const first = await target.boundingBox();
+  if (first === null) throw new Error("Section not visible");
+  const at = { x: 10, y: first.height - 16 };
+  const box = await settled(target, "the section", { at });
+  await target.click({ force: true, position: { x: 10, y: box.height - 16 } });
+  await expect(
+    page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
+      name: "Section",
+      exact: true,
+    }),
+  ).toBeVisible();
 }

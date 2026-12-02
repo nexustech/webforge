@@ -1,9 +1,10 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
-import { settledFit, stillBox } from "./canvas-click.js";
+import { settledFit } from "./canvas-click.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp } from "./launch.js";
 import { chooseFromSubmenu } from "./menus.js";
+import { settled } from "./settled.js";
 
 // Layers tools and the element menu (1.35, F-ED-26): one right-click menu on the canvas and in
 // Layers; while a layer is dragged, the rows it can't go to are marked; a filter and Expand/Collapse
@@ -49,7 +50,7 @@ async function clearOfPointer(x: number, y: number): Promise<number> {
   // Once it keeps still: a lifted menu moves to its side a frame or so after it opens, and a slow
   // runner was read between the two (macOS CI, #1792's record: lifted, but its edge still at the
   // pointer).
-  const box = await stillBox(menu());
+  const box = await settled(menu(), "the menu", { at: false });
   return Math.max(box.x - x, x - (box.x + box.width), box.y - y, y - (box.y + box.height));
 }
 
@@ -371,7 +372,7 @@ test("opens under the title bar with all the room below it, where it fits neithe
   await sizeWindow(app, page, { width: 960, height: 600 });
   const footer = canvas().locator('[data-puck-component="footer"]').first();
   // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
-  const box = await stillBox(footer);
+  const box = await settled(footer, "the Footer", { at: false });
   const at = await rightClickOnCanvas(footer, { x: 40, y: box.height / 2 });
   const pointer = at.y;
   await expect(menu()).toBeVisible();
@@ -429,7 +430,7 @@ test("shows every item from Layers' last row, where the room above it is a few p
   )
     .split(",")
     .map(Number);
-  await stillBox(menu());
+  await settled(menu(), "the menu", { at: false });
   const { top, scrolls } = await menu().evaluate((root) => ({
     top: root.getBoundingClientRect().top,
     scrolls: root.scrollHeight > root.clientHeight,
@@ -460,10 +461,10 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
     .click();
   const footer = canvas().locator('[data-puck-component="footer"]').first();
   // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
-  const box = await stillBox(footer);
+  const box = await settled(footer, "the Footer", { at: false });
   const { x, y } = await rightClickOnCanvas(footer, { x: box.width - 20, y: box.height / 2 });
   await expect(menu()).toBeVisible();
-  const shown = await stillBox(menu());
+  const shown = await settled(menu(), "the menu", { at: false });
   // The case this is about: lifted (just under the 40 px title bar), with no room on the right.
   expect(shown.y, "the menu wasn't lifted: move the click").toBeLessThanOrEqual(60);
   expect(shown.y).toBeGreaterThanOrEqual(39);
@@ -507,11 +508,11 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
         { cause: error },
       );
     });
-  await stillBox(section);
+  await settled(section, "the section", { at: false });
   await page.locator(".editor__canvas iframe").focus();
   await page.keyboard.press("Shift+F10");
   await expect(menu()).toBeVisible();
-  const shown = await stillBox(menu());
+  const shown = await settled(menu(), "the menu", { at: false });
   expect(shown.y).toBeGreaterThanOrEqual(39);
   expect(shown.y + shown.height).toBeLessThanOrEqual(600);
 });

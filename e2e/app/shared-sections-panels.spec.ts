@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { OVERLAY } from "@webforge/engine/puck-dom";
+import { selectSection } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 
@@ -42,27 +43,6 @@ async function sharedSectionMenu(name: string): Promise<void> {
 }
 
 /**
- * Selects the first Section by clicking its bottom padding, once the canvas has finished resizing
- * to the device view (Puck animates it).
- */
-async function selectSection(): Promise<void> {
-  const section = canvas().locator(".site-section").first();
-  let last = "";
-  await expect
-    .poll(async () => {
-      const box = JSON.stringify(await section.boundingBox());
-      const settled = box === last;
-      last = box;
-      return settled;
-    })
-    .toBe(true);
-  const box = await section.boundingBox();
-  if (box === null) throw new Error("Section not visible");
-  await section.click({ force: true, position: { x: 10, y: box.height - 16 } });
-  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
-}
-
-/**
  * Deletes heading `index` through the Edit menu: a click on its text selects it (and edits it, so
  * the Delete key would go to the text).
  */
@@ -73,7 +53,7 @@ async function deleteHeading(index: number): Promise<void> {
 }
 
 test("places a copy from the Add panel, asks before deleting inside one, marks copies in Layers, and deletes whole copies without asking", async () => {
-  await selectSection();
+  await selectSection(page);
   await sharedSectionMenu("Save as Shared Section…");
   const dialog = page.getByRole("dialog", { name: "Save as shared section" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Welcome");

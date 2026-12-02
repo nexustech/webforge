@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { stillBox } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { settled } from "./settled.js";
 
 // A theme change cancelled at its question says so (#614): an Escape meant to close Theme Studio
 // answers "Switch to the theme …?" first, which has Cancel focused. The note says "Not changed",
@@ -100,7 +100,7 @@ test("a look applies at once, unasked, announced with Undo, and Ctrl+Z takes it 
   // Read once the dialog has finished its zoom as it opens (#972, #1275). Within 2 px, for
   // rounding.
   await expect(accent).toBeVisible();
-  await stillBox(studio());
+  await settled(studio(), "Theme Studio", { at: false });
   const shownAt = await accent.boundingBox();
   // Drawn: the preview's figures hold the drawings' frames.
   await expect(studio().locator("figure iframe").first()).toBeVisible();
