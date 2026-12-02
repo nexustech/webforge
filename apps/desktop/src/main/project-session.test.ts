@@ -353,6 +353,9 @@ describe("ProjectSession", () => {
     await session.create(existing);
     await session.create(join(dir, "other.wforge"));
     let filledAt = "";
+    // What Recent, the backups, the daily version and the features hear of the site.
+    const opened = vi.fn();
+    session.listen({ opened });
 
     const result = await session.create(existing, {
       name: "Rosa's Bakery",
@@ -370,6 +373,7 @@ describe("ProjectSession", () => {
     // The session, and so Recent, backups, the daily version and the editor's state, which take
     // its path, name the site's own file; no temporary file is left.
     expect(session.currentPath()).toBe(existing);
+    expect(opened.mock.calls.map(([, path]) => path)).toEqual([existing]);
     expect(await session.readSite()).toEqual({ status: "ok", site });
     expect(temporary()).toEqual([]);
   });
