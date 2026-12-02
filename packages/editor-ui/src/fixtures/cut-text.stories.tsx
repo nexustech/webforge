@@ -65,3 +65,55 @@ export const CutInAChild: Story = {
 export const Fits: Story = {
   render: () => <p className="w-[60rem] truncate">{LONG}</p>,
 };
+
+/**
+ * Squeezed to 1 px by its row, with a tooltip that shows it whole: it fails, as nothing of it can
+ * be read where it stands (#1880).
+ */
+export const SqueezedWithTooltip: Story = {
+  render: () => (
+    <div className="flex w-40">
+      <span className="w-[calc(100%-1px)] shrink-0" />
+      <WithTooltip tooltip={LONG} whenCut>
+        <button type="button" className="min-w-0 truncate">
+          {LONG}
+        </button>
+      </WithTooltip>
+    </div>
+  ),
+};
+
+/** For screen readers only (`sr-only`): left out. */
+export const VisuallyHidden: Story = {
+  render: () => <p className="sr-only">{LONG}</p>,
+};
+
+/** Clipped away as cmdk hides its label (`clip: rect(0, 0, 0, 0)`): left out. */
+export const ClippedAway: Story = {
+  render: () => (
+    <p
+      className="absolute -m-px size-px overflow-hidden border-0 p-0 whitespace-nowrap"
+      style={{ clip: "rect(0, 0, 0, 0)" }}
+    >
+      {LONG}
+    </p>
+  ),
+};
+
+/** Cut, and masked away whole by a `clip-path` that shows none of it: left out. */
+export const MaskedAway: Story = {
+  render: () => (
+    <p className="w-40 truncate" style={{ clipPath: "inset(50%)" }}>
+      {LONG}
+    </p>
+  ),
+};
+
+/** Cut, with a `clip-path` that shows part of it, and no tooltip: it fails, as part is shown. */
+export const PartlyMasked: Story = {
+  render: () => (
+    <p className="w-40 truncate" style={{ clipPath: "inset(0 25% 0 0)" }}>
+      {LONG}
+    </p>
+  ),
+};
