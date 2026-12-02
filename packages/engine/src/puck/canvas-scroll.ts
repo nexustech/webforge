@@ -14,6 +14,8 @@ export const ROOM_BESIDE = 16;
  */
 const RETRY_MS = 16;
 const TRIES = 60;
+/** How near the frame's zoom must be to a chosen one to be it: it's a ratio of two widths. */
+const ZOOM_NEAR = 0.005;
 
 /**
  * How far to scroll a view `height` tall to show a box from `top` to `bottom` (both measured from
@@ -101,9 +103,10 @@ export type CanvasScroll = {
   toTop(): void;
   /**
    * Scrolls element `id` into view, clear of its selection bar, once the canvas has drawn the change
-   * that selected it. With `hidden` (after a zoom), only if none of it shows, and then just enough.
+   * that selected it. After a chosen zoom to `zoom`, only once the canvas shows that zoom (#1843),
+   * and only if none of it shows, and then just enough.
    */
-  reveal(id: string, hidden?: boolean): void;
+  reveal(id: string, zoom?: number): void;
   /** Forgets what was still to do: the canvas goes. */
   cancel(): void;
 };
@@ -113,15 +116,30 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
   let shown: string | null = null;
   /** Whether {@link shown} moves only if none of it shows (after a zoom, #1834). */
   let onlyHidden = false;
-  /** The window and timer of the next look for {@link shown}, while the canvas hasn't drawn it. */
-  let waiting: { readonly view: Window; readonly timer: number } | null = null;
+  /** The zoom chosen, which the canvas is to show before {@link shown} is measured (#1843). */
+  let zoomTo: number | null = null;
+  /**
+   * The window, timer and animation frame of the next look for {@link shown}, while the canvas
+   * hasn't drawn it or doesn't show the zoom chosen yet.
+   */
+  let waiting: {
+    readonly view: Window;
+    readonly timer: number;
+    readonly frame?: number;
+  } | null = null;
   /** Counts the reveals asked for, so a first look still to come knows when it's been replaced. */
   let asked = 0;
 
+  const clearWaiting = () => {
+    if (waiting === null) return;
+    waiting.view.clearTimeout(waiting.timer);
+    if (waiting.frame !== undefined) waiting.view.cancelAnimationFrame(waiting.frame);
+    waiting = null;
+  };
+
   const stopWaiting = () => {
     asked += 1;
-    waiting?.view.clearTimeout(waiting.timer);
-    waiting = null;
+    clearWaiting();
   };
 
   /** Shows {@link shown} if the canvas has drawn it, or looks again in a moment. */
@@ -161,6 +179,44 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
     }
   };
 
+  /**
+   * Shows {@link shown} once the canvas shows the zoom chosen, {@link zoomTo}, and has drawn one
+   * frame more for what that zoom moved (#1829's scroll, which keeps the middle). The zoom is drawn
+   * in a render after the one that asked for it, so until then the canvas measures at the old zoom.
+   * Looks anyway after about a second, for a zoom that never shows.
+   */
+  const whenZoomed = (tries: number) => {
+    waiting = null;
+    const view = document()?.defaultView;
+    // The frame belongs to the editor window, so `instanceof` against this realm fails.
+    const frame = view?.frameElement as HTMLElement | null | undefined;
+    if (
+      zoomTo === null ||
+      view === null ||
+      view === undefined ||
+      frame === null ||
+      frame === undefined
+    ) {
+      show(0);
+      return;
+    }
+    if (Math.abs(frameZoom(frame) - zoomTo) > ZOOM_NEAR && tries < TRIES) {
+      waiting = { view, timer: view.setTimeout(() => whenZoomed(tries + 1), RETRY_MS) };
+      return;
+    }
+    zoomTo = null;
+    // The next frame, or a moment, whichever comes first: a window behind others gets no frames.
+    const next = () => {
+      clearWaiting();
+      show(0);
+    };
+    waiting = {
+      view,
+      timer: view.setTimeout(next, RETRY_MS),
+      frame: view.requestAnimationFrame(next),
+    };
+  };
+
   return {
     toTop() {
       // An element of the page before is no longer there to show.
@@ -168,19 +224,20 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
       shown = null;
       document()?.defaultView?.scrollTo(0, 0);
     },
-    reveal(id, hidden = false) {
+    reveal(id, zoom) {
       // A zoom before a selection from outside the canvas is drawn keeps that one's full reveal.
       const fullToCome = shown === id && !onlyHidden;
       stopWaiting();
       shown = id;
-      onlyHidden = hidden && !fullToCome;
+      onlyHidden = zoom !== undefined && !fullToCome;
+      zoomTo = zoom ?? null;
       // The first look comes once the change that selected it is drawn: the app selects straight
       // after it changes the page (an undo that moves a section back and selects it), and React
       // draws that in a microtask queued before this one. Not at the next frame, which a window
       // behind others doesn't get.
       const look = asked;
       queueMicrotask(() => {
-        if (look === asked) show(0);
+        if (look === asked) whenZoomed(0);
       });
     },
     cancel() {

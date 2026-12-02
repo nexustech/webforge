@@ -5,6 +5,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
+import { dontPublish } from "./dont-publish.js";
 import {
   APP_START_TIMEOUT_MS,
   launchDesktopApp,
@@ -211,11 +212,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await tree().getByRole("textbox", { name: "Name for this Text" }).fill("Intro");
   await page.keyboard.press("Enter");
   await expect(row("Intro")).toBeVisible();
-  await tree().getByRole("button", { name: "Shown. Choose whether Image shows…" }).click();
-  await page.getByRole("menuitemradio", { name: "Don't Publish" }).click();
-  await expect(
-    tree().getByRole("button", { name: "Not published. Choose whether Image shows…" }),
-  ).toBeVisible();
+  await dontPublish(page, "Image");
 
   await selectSection();
   await chooseFromSubmenu(running(), page, "Edit", "Shared Section", "Save as Shared Section…");

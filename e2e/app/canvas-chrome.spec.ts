@@ -6,10 +6,12 @@ import {
   OVERLAY,
   RICH_TEXT,
 } from "@webforge/engine/puck-dom";
-import { clickOnCanvas } from "./canvas-click.js";
+import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
+import { dontPublish } from "./dont-publish.js";
+import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
-import { clickSettled } from "./settled.js";
+import { clickSettled, settled } from "./settled.js";
 
 // Selection chrome on the canvas (1.12): magenta outlines and the selected element's quick
 // actions, each one labelled undo step.
@@ -97,9 +99,6 @@ test.describe("selection chrome", () => {
   });
 
   test("its buttons work while the element's text is being edited, the format menu with them (LF-3)", async () => {
-    // Linux's 1280 × 800 window shows the canvas at Fit, where the edited Text's bar runs off the
-    // page and Delete with it (#1849): settled's press check finds nothing there.
-    test.fixme(process.platform === "linux", "the Text's bar runs off the page at Fit: #1849");
     // Clicking the text edits it: the bar holds the format menu too.
     await canvas().getByText(STARTER_TEXT).click();
     await expect(quickAction("Bold")).toBeVisible();
@@ -466,5 +465,149 @@ test.describe("keyboard and floating add", () => {
     await expect(canvas().locator(".site-section")).toHaveCount(2);
     // After the hovered Section, not before it.
     await expect(canvas().locator(".site-section").first().locator("h1")).toHaveCount(1);
+  });
+});
+
+// The bar of a text being edited holds its format menu, and at Fit it's wider than the page: it
+// wraps onto more rows, no wider than the page, rather than running off it (#1849).
+test.describe("the bar of a text being edited (#1849)", () => {
+  /** Where the selected element's bar is against the page and the text, in the page's pixels. */
+  const barPlace = () =>
+    selectedBar()
+      .locator(ACTION_BAR)
+      .evaluate((bar) => {
+        const doc = bar.ownerDocument;
+        const view = doc.documentElement.clientWidth;
+        const box = bar.getBoundingClientRect();
+        const overlaps = (rect: DOMRect) =>
+          rect.width > 0 &&
+          Math.min(rect.right, box.right) > Math.max(rect.left, box.left) &&
+          Math.min(rect.bottom, box.bottom) > Math.max(rect.top, box.top);
+        // The text being edited, line by line, and the caret's line.
+        const edited = doc.activeElement;
+        let lines: DOMRect[] = [];
+        if (edited !== null) {
+          const range = doc.createRange();
+          range.selectNodeContents(edited);
+          lines = [...range.getClientRects()];
+        }
+        const selection = doc.getSelection();
+        const caret = selection?.rangeCount
+          ? selection.getRangeAt(0).getClientRects()[0]
+          : undefined;
+        // Each control's row, by its top: what a toggle mustn't change.
+        const controls = [...bar.querySelectorAll("button, select")].map((control) => {
+          const rect = control.getBoundingClientRect();
+          return {
+            name:
+              control.getAttribute("aria-label") ??
+              control.getAttribute("title") ??
+              control.textContent ??
+              "",
+            top: Math.round(rect.top),
+            inside: rect.left >= -0.5 && rect.right <= view + 0.5,
+            height: rect.height,
+          };
+        });
+        const tops = controls.map((control) => control.top);
+        const shortest = Math.min(...controls.map((control) => control.height));
+        return {
+          editing: edited?.getAttribute("contenteditable") === "true",
+          width: Math.round(box.width),
+          view,
+          // On more than one row: tops further apart than half a control.
+          wrapped: Math.max(...tops) - Math.min(...tops) > shortest / 2,
+          outside: controls.filter((control) => !control.inside).map((control) => control.name),
+          overText: lines.filter(overlaps).length,
+          overCaret: caret !== undefined && overlaps(caret),
+          rowsOf: controls.map((control) => `${control.name}@${control.top - Math.round(box.top)}`),
+        };
+      });
+
+  /**
+   * Edits the starter Text, then checks its bar: inside the page, and over no line of the text
+   * nor its caret. Returns where the bar is.
+   */
+  async function editedBarClear(named: string) {
+    await canvas().getByText(STARTER_TEXT).click();
+    await expect(quickAction("Bold")).toBeVisible();
+    await settled(quickAction("Delete"), "Delete");
+    const place = await barPlace();
+    expect(place.editing).toBe(true);
+    expect(
+      place.outside,
+      `${named}: the bar is ${place.width} px on a ${place.view} px page`,
+    ).toEqual([]);
+    expect(place.overText, `${named}: the bar covers the text being edited`).toBe(0);
+    expect(place.overCaret, `${named}: the bar covers the caret's line`).toBe(false);
+    return place;
+  }
+
+  /** Each of the bar's controls, pressed where it is: its centre must be its own (`settled`). */
+  async function everyControlPressable(): Promise<void> {
+    const controls = selectedBar().locator(ACTION_BAR).locator("button, select");
+    const count = await controls.count();
+    expect(count).toBeGreaterThan(10);
+    for (let n = 0; n < count; n += 1) {
+      const control = controls.nth(n);
+      const name = (await control.getAttribute("aria-label")) ?? `control ${n}`;
+      await settled(control, name);
+    }
+  }
+
+  // 125% interface text at Fit only: the bar's size on screen grows with it. At Fit in the small
+  // window the page is narrower than the bar, which wraps.
+  for (const each of [
+    { width: 960, height: 600, scale: "Fit", wraps: true },
+    { width: 960, height: 600, scale: "100%" },
+    { width: 1366, height: 768, scale: "Fit" },
+    { width: 1366, height: 768, scale: "100%" },
+    { width: 960, height: 600, zoom: 1.25, scale: "Fit", wraps: true },
+  ]) {
+    const named = `${each.width} × ${each.height}${each.zoom === undefined ? "" : ", 125% text"}, ${each.scale}`;
+    test(`keeps every button on the page and off the text being edited, its rows still, ${named}`, async () => {
+      await sizeWindow(app, page, each);
+      await settledFit(page);
+      if (each.scale !== "Fit") {
+        await page
+          .getByRole("toolbar", { name: "Canvas" })
+          .getByRole("combobox", { name: "Zoom" })
+          .selectOption(each.scale);
+      }
+      const before = await editedBarClear(named);
+      if (each.wraps === true) expect(before.wrapped).toBe(true);
+      await everyControlPressable();
+
+      // Bold pressed: the same rows, nothing moved between them.
+      await clickSettled(quickAction("Bold"), "Bold");
+      await expect(quickAction("Bold")).toHaveClass(/_ActionBarAction--active_/);
+      const after = await barPlace();
+      expect(after.rowsOf).toEqual(before.rowsOf);
+      expect(after.overCaret).toBe(false);
+    });
+  }
+
+  test("keeps a bar that fits the page on one row, as wide as what it holds", async () => {
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await settledFit(page);
+    // Selected, not edited: no format menu, a bar well inside the page. Placed in a narrow box, it
+    // mustn't shrink to that and wrap.
+    await selectHeading();
+    await settled(quickAction("Delete"), "Delete");
+    const place = await barPlace();
+    expect(place.wrapped, `the Heading's bar: ${place.rowsOf.join(", ")}`).toBe(false);
+    expect(place.outside).toEqual([]);
+  });
+
+  test("goes below a text at the page's top, where there's no room above, clear of it", async () => {
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await settledFit(page);
+    // The Header left off this page and the Heading deleted: the Text is the page's first.
+    await selectHeading();
+    await clickSettled(quickAction("Delete"), "Delete");
+    await expect(canvas().locator("h1")).toHaveCount(0);
+    await dontPublish(page, "Header");
+    await expect(canvas().locator(".site-header")).toHaveCount(0);
+    await editedBarClear("the page's top");
   });
 });

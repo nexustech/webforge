@@ -4,7 +4,10 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { registerCloseSiteCommand } from "./close-site.js";
 
-vi.mock("@webforge/editor-ui", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@webforge/editor-ui", async (original) => ({
+  ...(await original<typeof import("@webforge/editor-ui")>()),
+  toast: { error: vi.fn() },
+}));
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 
 describe("File › Close Site (#1016)", () => {

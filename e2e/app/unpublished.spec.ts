@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { dontPublish } from "./dont-publish.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Elements set to Don't Publish (#1512): the canvas's badge, Layers, Preview's message, the Publish
@@ -31,18 +32,6 @@ const drawer = () => page.getByRole("region", { name: "Bottom panel" });
 const unpublishedTip = () => drawer().locator('[data-rule="unpublished"]');
 const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
 const editPanel = () => page.getByRole("region", { name: "Right panels" });
-
-/** Sets `item` to Don't Publish from its row's eye in Layers (UX-23). */
-async function dontPublish(item: string): Promise<void> {
-  await row(item).hover();
-  await tree()
-    .getByRole("button", { name: `Shown. Choose whether ${item} shows…` })
-    .click();
-  await page.getByRole("menuitemradio", { name: "Don't Publish" }).click();
-  await expect(
-    tree().getByRole("button", { name: `Not published. Choose whether ${item} shows…` }),
-  ).toBeVisible();
-}
 
 /** The badges the canvas shows: one inside an element left out is hidden by its CSS. */
 const shownBadges = () =>
@@ -79,8 +68,8 @@ test("the badge, Layers, Preview, Publish and Site Check name the same elements,
   await expect(row("Section")).toBeVisible();
 
   // Two elements in a section that's shown: two each.
-  await dontPublish("Heading");
-  await dontPublish("Text");
+  await dontPublish(page, "Heading");
+  await dontPublish(page, "Text");
   await expect(shownBadges()).toHaveCount(2);
   await expect(outermostRows()).toHaveCount(2);
   await expect(unpublishedTip().getByRole("button", { name: /^Show / })).toHaveCount(2);
@@ -97,7 +86,7 @@ test("the badge, Layers, Preview, Publish and Site Check name the same elements,
   await expect(publish).toHaveCount(0);
 
   // The section around them left out too: it alone, everywhere.
-  await dontPublish("Section");
+  await dontPublish(page, "Section");
   await expect(shownBadges()).toHaveCount(1);
   await expect(outermostRows()).toHaveCount(1);
   await expect(outermostRows()).toContainText("Section");
@@ -128,7 +117,7 @@ test("the badge, Layers, Preview, Publish and Site Check name the same elements,
 });
 
 test("Show selects the element from another page, and in Content mode, without showing it (#1512)", async () => {
-  await dontPublish("Heading");
+  await dontPublish(page, "Heading");
   await page.getByRole("radio", { name: "Content", exact: true }).click();
 
   // From Publish, on another page: the page with it opens, and it's selected.

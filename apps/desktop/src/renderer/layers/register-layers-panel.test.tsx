@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { isMac } from "@webforge/editor-ui";
 import {
   type CollectionId,
   copiedNodeId,
@@ -16,7 +18,7 @@ import { currentPage } from "../editor/editor-session.js";
 import { copyLayer } from "../editor/layers.js";
 import { selectedIds } from "../editor/selection.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
-import { createCommandRegistry, isMac } from "../shell/commands.js";
+import { createCommandRegistry } from "../shell/commands.js";
 import { createPanelRegistry, panelsInSlot } from "../shell/panels.js";
 import { insertBlog } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
