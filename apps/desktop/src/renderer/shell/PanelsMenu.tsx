@@ -5,12 +5,12 @@ import {
   DropdownMenuContent,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  formatShortcut,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PanelsTopLeftIcon } from "lucide-react";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { formatShortcut } from "./commands.js";
 
 /** The panels the menu shows or hides, by their commands, with each one's name in the menu. */
 const PANELS = [

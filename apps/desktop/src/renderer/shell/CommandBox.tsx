@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogTitle,
   filterByKeywords,
+  formatShortcut,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
@@ -18,12 +19,7 @@ import { useEffect, useState } from "react";
 import { CommandLabel, reasonOf, reasonRowProps } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import {
-  type Command as AppCommand,
-  formatShortcut,
-  type PaletteGroup,
-  submenuOpeners,
-} from "./commands.js";
+import { type Command as AppCommand, type PaletteGroup, submenuOpeners } from "./commands.js";
 
 /** The palette's groups, in order: the app's commands, pages to go to, things to add, help. */
 const GROUPS = [

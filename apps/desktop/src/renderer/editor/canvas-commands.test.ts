@@ -1,6 +1,7 @@
+import { isMac } from "@webforge/editor-ui";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import { createCommandRegistry, isMac } from "../shell/commands.js";
+import { createCommandRegistry } from "../shell/commands.js";
 import { registerCanvasCommands } from "./canvas-commands.js";
 
 describe("registerCanvasCommands", () => {
