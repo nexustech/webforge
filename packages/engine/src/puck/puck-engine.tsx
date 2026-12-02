@@ -545,7 +545,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       // just far enough to come back into view, only if that left none of it showing (#1834). Fit
       // shows the whole width.
       const id = selection.current();
-      if (zoom !== "fit" && id !== null) scroll.reveal(id, true);
+      if (zoom !== "fit" && id !== null) scroll.reveal(id, zoom);
     },
     onCanvasSize: view.onSize,
 

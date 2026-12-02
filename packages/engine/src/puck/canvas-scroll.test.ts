@@ -164,10 +164,10 @@ describe("the canvas's scrolling (#1176)", () => {
     const scroll = createCanvasScroll(() => document);
 
     // A tall section that still shows stays where the zoom left it.
-    scroll.reveal("section-1", true);
+    scroll.reveal("section-1", 2);
     await drawn();
     expect(scrollBy).not.toHaveBeenCalled();
-    scroll.reveal("text-1", true);
+    scroll.reveal("text-1", 2);
     await drawn();
     expect(scrollBy).toHaveBeenCalledWith(0, 2100 - (window.innerHeight - ROOM_BELOW));
   });
@@ -178,7 +178,7 @@ describe("the canvas's scrolling (#1176)", () => {
 
     // Selected from Layers, then zoomed at once: the section's top still shows, under its bar.
     scroll.reveal("section-1");
-    scroll.reveal("section-1", true);
+    scroll.reveal("section-1", 2);
     await drawn();
     expect(scrollBy).toHaveBeenCalledWith(0, -200 - ROOM_ABOVE);
   });
@@ -296,5 +296,144 @@ describe("the canvas's sideways scrolling (#1834)", () => {
     await Promise.resolve();
     expect(window.scrollBy).not.toHaveBeenCalled();
     expect(scrollBy).toHaveBeenCalledWith(2300 - (400 - ROOM_BESIDE), 0);
+  });
+});
+
+describe("after a chosen zoom, the reveal waits for the canvas to show it (#1843)", () => {
+  /** The frame's width on screen: 1280 px shown at 1 until the zoom is drawn. */
+  let onScreen = 1280;
+  /** The animation frames asked for and not cancelled, run by {@link nextFrame}. */
+  let frames: Map<number, FrameRequestCallback>;
+  let scrollBy: ReturnType<typeof vi.spyOn>;
+  const drawn = () => Promise.resolve();
+  const nextFrame = () => {
+    const due = [...frames.values()];
+    frames.clear();
+    for (const run of due) run(0);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    onScreen = 1280;
+    frames = new Map();
+    let id = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+      id += 1;
+      frames.set(id, run);
+      return id;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((cancelled) => {
+      frames.delete(cancelled);
+    });
+    scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    // The canvas's document in a frame 1280 px wide, shown at `onScreen` px.
+    const frame = document.createElement("div");
+    Object.defineProperty(frame, "offsetWidth", { value: 1280 });
+    frame.getBoundingClientRect = () => new DOMRect(0, 0, onScreen, 600);
+    Object.defineProperty(window, "frameElement", { value: frame, configurable: true });
+    // Below the view, so a reveal scrolls to it.
+    document.body.append(element("text-1", 2000, 2100));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(window, "frameElement");
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it("measures nothing at the old zoom, and only a frame after the new one shows", async () => {
+    const scroll = createCanvasScroll(() => document);
+
+    scroll.reveal("text-1", 2);
+    await drawn();
+    vi.advanceTimersByTime(3 * 16);
+    expect(frames.size).toBe(0);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    // The render that draws the zoom.
+    onScreen = 2560;
+    vi.advanceTimersByTime(16);
+    expect(frames.size).toBe(1);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    nextFrame();
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    // The timer racing the frame is stopped: nothing measures again.
+    vi.advanceTimersByTime(100);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("looks on a timer when the frame never comes, as behind other windows", async () => {
+    onScreen = 2560;
+    createCanvasScroll(() => document).reveal("text-1", 2);
+    await drawn();
+    expect(frames.size).toBe(1);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(16);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(frames.size).toBe(0);
+  });
+
+  it("looks anyway after about a second when the zoom never shows", async () => {
+    createCanvasScroll(() => document).reveal("text-1", 2);
+    await drawn();
+    vi.advanceTimersByTime(59 * 16);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(2 * 16);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("after two zooms in a row, waits for the second, never measuring at the first", async () => {
+    const scroll = createCanvasScroll(() => document);
+
+    // Ctrl+= pressed twice before the first zoom is drawn.
+    scroll.reveal("text-1", 1.5);
+    await drawn();
+    vi.advanceTimersByTime(16);
+    scroll.reveal("text-1", 2);
+    await drawn();
+
+    onScreen = 1920;
+    vi.advanceTimersByTime(3 * 16);
+    nextFrame();
+    expect(frames.size).toBe(0);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    onScreen = 2560;
+    vi.advanceTimersByTime(16);
+    nextFrame();
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops waiting for the zoom, or for the frame after it, once cancelled or replaced", async () => {
+    const scroll = createCanvasScroll(() => document);
+
+    scroll.reveal("text-1", 2);
+    await drawn();
+    scroll.cancel();
+    onScreen = 2560;
+    vi.advanceTimersByTime(100);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    // Waiting for the frame: a page shown instead drops it, the frame and its timer.
+    scroll.reveal("text-1", 2);
+    await drawn();
+    expect(frames.size).toBe(1);
+    scroll.toTop();
+    expect(frames.size).toBe(0);
+    vi.advanceTimersByTime(100);
+    expect(scrollBy).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("measures a reveal with no zoom chosen at once, as before", async () => {
+    createCanvasScroll(() => document).reveal("text-1");
+    await drawn();
+    expect(frames.size).toBe(0);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 });
