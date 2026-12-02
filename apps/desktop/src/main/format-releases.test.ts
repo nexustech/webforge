@@ -39,7 +39,7 @@ describe("the releases that open each format (#1525)", () => {
     });
     expect(releasesThatOpen({ fileFormat: 2, siteFormat: 12 }, "0.10.0")).toEqual({
       first: "0.1.0",
-      last: "0.3.1",
+      last: "0.5.0",
     });
   });
 
@@ -48,6 +48,11 @@ describe("the releases that open each format (#1525)", () => {
     expect(releasesThatOpen({ fileFormat: 2, siteFormat: 22 }, "0.4.0")).toEqual({
       first: "0.3.1",
       last: "0.3.1",
+    });
+    // Saved by 0.3.1, 0.4.0 or 0.5.0 (#1894): each writes site format 22.
+    expect(releasesThatOpen({ fileFormat: 2, siteFormat: 22 }, "0.6.0")).toEqual({
+      first: "0.3.1",
+      last: "0.5.0",
     });
     // Saved by a build between 0.2.0 and 0.3.0.
     expect(releasesThatOpen({ fileFormat: 2, siteFormat: 16 }, "0.4.0")).toEqual({
