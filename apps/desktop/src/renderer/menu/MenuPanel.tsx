@@ -212,7 +212,8 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
                 )
           }
           className={cn(
-            "flex h-7 w-full items-center gap-1.5 rounded-sm px-2 pr-8 text-left text-xs outline-none",
+            // A long name wraps, its icon and marks on its first line (#1731): 28 px for one line.
+            "flex min-h-7 w-full items-start gap-1.5 rounded-sm px-2 py-1.5 pr-8 text-left text-xs leading-4 outline-none",
             "hover:bg-hover focus-visible:focus-ring-inset",
             row.group !== null && "pl-6",
             hidden && "text-muted-foreground",
@@ -220,10 +221,13 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
           onClick={() => openDialog({ kind: "edit", id: item.id })}
           onKeyDown={(event) => onKeyDown(event, row)}
         >
-          <Icon aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate">{name}</span>
+          <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{name}</span>
           {hidden && (
-            <EyeOffIcon aria-hidden className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+            <EyeOffIcon
+              aria-hidden
+              className="mt-px ml-auto size-3.5 shrink-0 text-muted-foreground"
+            />
           )}
         </button>
         <ItemMenu

@@ -239,6 +239,16 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await settledFit(page);
   await zoom.selectOption("200%");
   await expect.poll(size).toMatch(/@ 200%$/);
+  // The canvas's frame reaches the zoom chosen, as the reveal after a zoom waits for it (#1843):
+  // its width on screen over its own. A mismatch would leave every reveal a second late (#1769).
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const frame = document.querySelector<HTMLElement>(".editor__canvas iframe");
+        return frame === null ? 0 : frame.getBoundingClientRect().width / frame.offsetWidth;
+      }),
+    )
+    .toBeCloseTo(2, 2);
   // From Fit, the page was centred: the zoom keeps its middle in view, as before (#1829), to within
   // the canvas's scrollbar and rounding.
   await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
@@ -524,6 +534,29 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
     );
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
     await expect.poll(cutOff, `at ${width} px`).toEqual([]);
+    // The page picker shows its page whole, "My site", with both side columns open (#1769): at
+    // the toolbar's last fold it takes the room left, not less. Its text has no box of its own,
+    // so its room (less its padding, edge and arrow, 36 px) is measured against the title's width.
+    const picker = toolbar().getByRole("combobox", { name: "Page shown" });
+    const fits = await picker.evaluate((select: HTMLSelectElement) => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (context === null) return "nothing to measure with";
+      context.font = getComputedStyle(select).font;
+      const title = select.selectedOptions[0]?.textContent ?? "";
+      const text = Math.ceil(context.measureText(title).width);
+      const room = select.offsetWidth - 36;
+      return room >= text ? "whole" : `"${title}" (${text} px) in ${room} px`;
+    });
+    expect(fits, `the page picker at ${width} px`).toBe("whole");
+    if (width === 960) {
+      // At the last fold, the View menu's button is an icon, still named View, its name in a
+      // tooltip, to leave the page's name its room (#1769).
+      const view = toolbar().getByRole("button", { name: "View", exact: true });
+      await expect(view).toHaveText("");
+      await view.hover();
+      await expect(page.getByRole("tooltip")).toHaveText("View");
+      await page.mouse.move(0, 0);
+    }
     // The zoom box shows its value, not a bare arrow.
     const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
     expect((await zoom.boundingBox())?.width).toBeGreaterThan(60);

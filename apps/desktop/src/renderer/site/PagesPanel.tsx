@@ -210,7 +210,8 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
         <button
           type="button"
           className={cn(
-            "flex h-7 w-full items-center gap-1.5 rounded-sm px-2 pr-8 text-left text-xs outline-none",
+            // A long name wraps, its icon and marks on its first line (#1731): 28 px for one line.
+            "flex min-h-7 w-full items-start gap-1.5 rounded-sm px-2 py-1.5 pr-8 text-left text-xs leading-4 outline-none",
             "hover:bg-hover focus-visible:focus-ring-inset",
             indented && "pl-6",
             shown && "bg-accent font-medium text-accent-foreground",
@@ -218,13 +219,13 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
           aria-current={shown ? "page" : undefined}
           onClick={() => actions.show(page.id)}
         >
-          <Icon aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate">{page.title}</span>
+          <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{page.title}</span>
           {home && <span className="sr-only">({t("pages.home")})</span>}
           {notFound && <span className="sr-only">({t("pages.notFound")})</span>}
           {isDraft && (
             // A draft (G37, #864): kept in the site, not on the website.
-            <span className="ml-auto shrink-0 rounded-sm border border-border px-1 text-2xs text-muted-foreground">
+            <span className="ml-auto shrink-0 rounded-sm border border-border px-1 text-2xs leading-[14px] text-muted-foreground">
               {t("pages.draftBadge")}
             </span>
           )}
@@ -232,7 +233,10 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
             <>
               <EyeOffIcon
                 aria-hidden
-                className={cn("size-3.5 shrink-0 text-muted-foreground", !isDraft && "ml-auto")}
+                className={cn(
+                  "mt-px size-3.5 shrink-0 text-muted-foreground",
+                  !isDraft && "ml-auto",
+                )}
               />
               <span className="sr-only">({t("pages.hiddenFromNavigation")})</span>
             </>
@@ -326,9 +330,12 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
                 // Its posts' rows open their own menus (`useRowMenus` keeps them from reaching it).
                 onContextMenu={rowMenus.of(`collection:${row.collection.id}`).onContextMenu}
               >
-                <div className="group flex h-7 items-center gap-1.5 pr-1 pl-2 text-xs text-muted-foreground">
-                  <NewspaperIcon aria-hidden className="size-3.5 shrink-0" />
-                  <span className="truncate">{row.collection.name}</span>
+                {/* A long name wraps, its icon and buttons by its first line, as a page's (#1731). */}
+                <div className="group flex min-h-7 items-start gap-1.5 pr-1 pl-2 text-xs text-muted-foreground">
+                  <NewspaperIcon aria-hidden className="mt-2 size-3.5 shrink-0" />
+                  <span className="min-w-0 break-words py-1.5 leading-4">
+                    {row.collection.name}
+                  </span>
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -392,9 +399,9 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
               </li>
             ) : (
               <li key={`folder:${row.folder}`}>
-                <div className="flex h-7 items-center gap-1.5 px-2 text-xs text-muted-foreground">
-                  <FolderIcon aria-hidden className="size-3.5 shrink-0" />
-                  <span className="truncate">{row.folder}</span>
+                <div className="flex min-h-7 items-start gap-1.5 px-2 py-1.5 text-xs leading-4 text-muted-foreground">
+                  <FolderIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+                  <span className="min-w-0 break-words">{row.folder}</span>
                 </div>
                 <ul aria-label={row.folder}>{row.pages.map((page) => pageRow(page, true))}</ul>
               </li>

@@ -17,6 +17,7 @@ import {
   ProjectStore,
   ReadOnlyProjectError,
   reachableBlobs,
+  type StagedProject,
   type StoredBlob,
   type StoredFormats,
   type VersionManifest,
@@ -39,7 +40,6 @@ import type {
   SiteUiState,
   UiStateResult,
 } from "../shared/ipc-contract.js";
-import { createWriterJobs } from "../worker/writer-jobs.js";
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
@@ -69,7 +69,7 @@ import {
 } from "./site-versions.js";
 import { saveSiteZip } from "./site-zip.js";
 import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
-import { createInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
+import { createLazyInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";
 
 /**
@@ -198,6 +198,8 @@ export type ProjectSessionOptions = {
   readonly dailyVersion?: { readonly kept: () => number };
   /** Creates a site's file; `ProjectStore.create` unless a test wraps it. */
   readonly createStore?: (path: string, name: string) => ProjectStore;
+  /** Creates a site's file to fill before it's placed; `ProjectStore.stage` unless a test wraps it. */
+  readonly stageStore?: (path: string, name: string) => StagedProject;
   /**
    * Stores imports off the main thread (R13b, ADR 0013): the storage writer thread in the app.
    * Without one, imports are stored on the calling thread, as in tests.
@@ -224,6 +226,7 @@ export class ProjectSession {
   readonly #gate: StoreGate;
   readonly #openStore: (path: string) => ProjectStore;
   readonly #createStore: (path: string, name: string) => ProjectStore;
+  readonly #stageStore: (path: string, name: string) => StagedProject;
   readonly #writer: StorageWriter;
   readonly #dailyVersion: ProjectSessionOptions["dailyVersion"];
   /** The opening and day the daily version was last looked for: one look a day, not a commit. */
@@ -272,7 +275,9 @@ export class ProjectSession {
       });
     this.#createStore =
       options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep }));
-    this.#writer = options.writer ?? createInlineStorageWriter(createWriterJobs());
+    this.#stageStore =
+      options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep }));
+    this.#writer = options.writer ?? createLazyInlineStorageWriter();
     this.#dailyVersion = options.dailyVersion;
   }
 
@@ -449,7 +454,8 @@ export class ProjectSession {
    *
    * New Site (2.14a) gives `newSite`: the site's name as typed, and `fill`, which writes its
    * pages, theme and Media into the new file before it opens, its images through the storage
-   * writer. A fill that fails closes the file, and the open site stays open.
+   * writer, under a temporary name it is moved from only once filled: a fill that fails leaves a
+   * file at `path` as it was, and the open site stays open (#1870).
    */
   async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
     const target = withProjectExtension(path);
@@ -484,20 +490,30 @@ export class ProjectSession {
     return result;
   }
 
-  /** A new site's file at `path`, filled as New Site asked, if it did; closed again if that fails. */
+  /**
+   * A new site's file at `path`, filled as New Site asked, if it did. A site New Site fills is
+   * built and filled under a temporary name beside `path`, then moved over it (#1870): a file there
+   * is replaced only by a whole new site, so a fill that fails (a damaged template image, a full
+   * disk) or a crash leaves it as it was, and the temporary file goes.
+   */
   async #newStore(path: string, name: string, newSite?: NewSiteFill): Promise<ProjectStore> {
-    const store = this.#createStore(path, name);
-    if (newSite === undefined) return store;
+    if (newSite === undefined) return this.#createStore(path, name);
+    const staged = this.#stageStore(path, name);
     try {
       await newSite.fill({
-        store,
-        importFile: newSiteImporter(this.#writer, path),
+        store: staged.store,
+        ...newSiteImporter(this.#writer, staged.tempPath),
       });
+      return staged.place();
     } catch (error) {
-      store.close();
+      try {
+        staged.discard();
+      } catch (discardError) {
+        // The fill's own error is the one to report.
+        logFailure("Webforge could not remove a new site it couldn't make", discardError);
+      }
       throw error;
     }
-    return store;
   }
 
   /** Opens the site at `path`. */

@@ -83,7 +83,7 @@ type Prepared = {
 };
 
 /** What the jobs write a site's file with: a {@link SiteFileWriter}, or a fake in tests. */
-type FileWriter = Pick<SiteFileWriter, "put" | "putBlobs" | "cleanUp" | "close">;
+type FileWriter = Pick<SiteFileWriter, "putAll" | "putBlobs" | "cleanUp" | "close">;
 
 /**
  * The storage writer's work (R13b, ADR 0013), in its thread or, for tests, on the calling one. An
@@ -115,6 +115,42 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
     }
   };
   const prepared = new Map<number, Prepared>();
+  /**
+   * Stores the imports prepared under each item's `prepared` id in one transaction, in their
+   * order, all or none (#1852). Every item's prepared bytes are forgotten, stored or not.
+   */
+  const storeAll = (
+    sitePath: string,
+    items: readonly {
+      readonly prepared: number;
+      readonly mediaId: string;
+      readonly originalName: string;
+    }[],
+  ): StoreOutcome => {
+    const ready = items.flatMap((item) => {
+      const bytes = prepared.get(item.prepared);
+      prepared.delete(item.prepared);
+      return bytes === undefined ? [] : [{ item, ...bytes }];
+    });
+    if (ready.length !== items.length) {
+      return { status: "failed" };
+    }
+    const stored = withWriter(sitePath, (writer) =>
+      writer.putAll(
+        ready.map(({ item, data, hash, media }) => ({
+          asset: {
+            mediaId: item.mediaId,
+            data,
+            mime: media.mimeType,
+            ...(media.kind === "image" ? { width: media.width, height: media.height } : {}),
+            originalName: item.originalName,
+          },
+          hash,
+        })),
+      ),
+    );
+    return stored === undefined ? { status: "failed" } : { status: "stored" };
+  };
   return {
     async prepare(id: number, fileName: string, source: ImportSource): Promise<PrepareOutcome> {
       const data = "path" in source ? await readFile(source.path) : source.data;
@@ -139,26 +175,11 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
       id: number,
       at: { readonly sitePath: string; readonly mediaId: string; readonly originalName: string },
     ): StoreOutcome {
-      const ready = prepared.get(id);
-      prepared.delete(id);
-      if (ready === undefined) {
-        return { status: "failed" };
-      }
-      const { data, hash, media } = ready;
-      const stored = withWriter(at.sitePath, (writer) =>
-        writer.put(
-          {
-            mediaId: at.mediaId,
-            data,
-            mime: media.mimeType,
-            ...(media.kind === "image" ? { width: media.width, height: media.height } : {}),
-            originalName: at.originalName,
-          },
-          hash,
-        ),
-      );
-      return stored === undefined ? { status: "failed" } : { status: "stored" };
+      return storeAll(at.sitePath, [
+        { prepared: id, mediaId: at.mediaId, originalName: at.originalName },
+      ]);
     },
+    storeAll,
     discard(id: number): void {
       prepared.delete(id);
     },

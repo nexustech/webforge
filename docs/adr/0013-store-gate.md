@@ -60,3 +60,12 @@ The architecture review of 30 Oct 2026 (A5) found that garbage collection, and t
 - **The thread answers a message it can't read** (one past the protocol's limits, such as more than 1000 files) as failed, whenever it has an id, so the turn that sent it lets the store gate go.
 - **The writer's turn refuses a read-only site** (`read-only`), whatever it writes: its own connection can't tell, as the store's can.
 - The main connection keeps its reads, its commits and the backups. `ProjectStore.collectGarbage` stays for tests and tools.
+
+## Addendum (2026-12-02, #1852): a new site's images in one transaction
+
+On Windows, a commit's flush now and then waits a second or more (#1625). A new site's template images were stored one `store` job at a time, each with its own connection, commit and flush, and an opening once waited 18 s.
+
+- **A job `store-all`** stores several prepared imports as their Media items' assets, in one transaction through one connection (`SiteFileWriter.putAll`), all or none, in their order. Each prepared import is used up, stored or not. `store` is `store-all` of one.
+- **New Site prepares every image first** and checks each hash against the template's manifest, then stores them all at once. No gate is taken: the file isn't the open site's yet.
+- **The site's documents are still saved on the main connection** ("save the site"), since only main writes documents.
+- **A new site New Site fills is built and filled under a temporary name** beside its path, and moved over it only once whole (#1870). A fill that fails, or a crash, leaves whatever was at the path as it was, and the temporary file is deleted (or, after a crash, by the next create of the same site). The storage writer's `store-all` writes to the temporary file, which isn't the open site, so it takes no gate.

@@ -49,8 +49,29 @@ jobs:
   next:
     name: Bring the next pull request up to date
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Setting up Node and the tools takes about a minute of it.
+    timeout-minutes: 8
     steps:
+      # For `tools/src/ci-of.ts` (#1878). Always `main`'s code, never a pull request's, though a
+      # pull request's event starts this job: its token can write. "Run workflow" takes the branch
+      # chosen, which only someone who can write may choose.
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || 'main' }}
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the tools' dependencies
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
+
       - name: Find and update the next pull request
         shell: bash
         env:
@@ -64,31 +85,29 @@ jobs:
           # run but holds it for approval, as the push comes from a bot (the approval rule for
           # outside contributors), so this approves it.
           #
-          # The latest pull-request CI run on a commit, as "id state": state is NONE, WAITING
-          # (held for approval), RUNNING, SUCCESS or the failure's conclusion.
-          ci_of() {
-            gh run list --workflow ci.yml --commit "$1" --event pull_request \
-              --json databaseId,status,conclusion,createdAt \
-              --jq 'sort_by(.createdAt) | last
-                | if . == null then "0 NONE"
-                  elif .conclusion == "action_required" then "\(.databaseId) WAITING"
-                  elif .status != "completed" then "\(.databaseId) RUNNING"
-                  else "\(.databaseId) \(.conclusion | ascii_upcase)" end'
-          }
-          # Approves the PR's CI run held on commit `$1`, once it appears.
+          # The latest pull-request CI run on a commit, as "id state created": state is NONE,
+          # WAITING (held for approval), HELD (held, but GitHub's lists don't show the run, so it
+          # can't be approved here), RUNNING, SUCCESS or the failure's conclusion. GitHub leaves a
+          # held run out of every filtered lookup: ci-of.ts finds it (#1878).
+          ci_of() { node tools/src/ci-of.ts "$1"; }
+          # Approves the PR's CI run held on commit `$1`, once it appears. Seconds after a push the
+          # run may not show yet, or show only as HELD by its check suite: `--wait` looks again for
+          # up to a minute (#1881).
           approve_ci() {
             if [ "$DRY_RUN" = true ]; then return; fi
-            for _ in $(seq 30); do
-              read -r id state <<< "$(ci_of "$1")"
-              if [ "$state" = WAITING ]; then
+            read -r id state _ <<< "$(node tools/src/ci-of.ts --wait "$1")"
+            case "$state" in
+              WAITING)
                 gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve" > /dev/null
                 echo "Approved CI run $id."
-                return
-              fi
-              [ "$state" = NONE ] || return
-              sleep 2
-            done
-            echo "::warning::No CI run appeared for $1: push to the branch to start one."
+                ;;
+              HELD)
+                echo "::warning::A CI run for $1 is held for approval, but GitHub's lists don't show it: approve it in Actions (#1878)."
+                ;;
+              NONE)
+                echo "::warning::No CI run appeared for $1: push to the branch to start one."
+                ;;
+            esac
           }
           # Commits on main that commit `$1` doesn't have: 0 when it's up to date with main.
           behind_by() {
@@ -140,7 +159,7 @@ jobs:
               continue
             fi
             behind=$(behind_by "$head")
-            read -r _ ci <<< "$(ci_of "$head")"
+            read -r _ ci _ <<< "$(ci_of "$head")"
             case "$ci" in
               FAILURE | TIMED_OUT | STARTUP_FAILURE)
                 echo "#$number failed CI ($ci): its stream fixes it."
@@ -157,6 +176,11 @@ jobs:
               WAITING)
                 echo "#$number's CI is held for approval: approving it."
                 approve_ci "$head"
+                exit 0
+                ;;
+              HELD)
+                # It holds the queue until someone approves it: say so where it shows (#1878).
+                echo "::warning::#$number's CI is held for approval, but GitHub's lists don't show the run: approve it in Actions (#1878)."
                 exit 0
                 ;;
               RUNNING | NONE)
@@ -246,19 +270,11 @@ jobs:
           set -euo pipefail
           TITLE="Stuck pull requests"
           now=$(date -u +%s)
-          # The latest pull-request CI run on commit `$1`, as "state created": state as the queue's
-          # job reads it (NONE, WAITING, RUNNING, SUCCESS or the conclusion), and when GitHub started
-          # the run, which is when the commit was pushed ("-" with no run). awaiting-review.ts reads
-          # "CI passed" the same way (keep them in step).
-          ci_of() {
-            gh run list --workflow ci.yml --commit "$1" --event pull_request \
-              --json status,conclusion,createdAt \
-              --jq 'sort_by(.createdAt) | last
-                | if . == null then "NONE -"
-                  elif .conclusion == "action_required" then "WAITING \(.createdAt)"
-                  elif .status != "completed" then "RUNNING \(.createdAt)"
-                  else "\(.conclusion | ascii_upcase) \(.createdAt)" end'
-          }
+          # The latest pull-request CI run on commit `$1`, as "id state created", as the queue's job
+          # reads it (ci-of.ts, #1878): created is when GitHub started the run, which is when the
+          # commit was pushed ("-" with no run). awaiting-review.ts reads "CI passed" by the commit
+          # alone, which shows every run but a held one.
+          ci_of() { node tools/src/ci-of.ts "$1"; }
           # A conclusion in words: TIMED_OUT as "timed out".
           words() { local w="${1,,}"; echo "${w//_/ }"; }
           # The row for one PR, or nothing if it hasn't waited an hour. Fails if GitHub can't be
@@ -267,7 +283,7 @@ jobs:
             local number="$1" head="$2" mergeable="$3" auto="$4" url="$5" title="$6"
             local found ci created pushed hours behind state move
             found=$(ci_of "$head") || return 1
-            read -r ci created <<< "$found"
+            read -r _ ci created <<< "$found"
             # Its last push: when its CI run started, or its head's commit date if it has none.
             if [ "$created" = - ]; then
               pushed=$(gh api "repos/$GH_REPO/commits/$head" --jq .commit.committer.date) || return 1
@@ -305,6 +321,10 @@ jobs:
                 RUNNING | WAITING)
                   state="Up to date, CI $(words "$ci")"
                   move="The merge queue: waiting for its CI (it approves a held run)"
+                  ;;
+                HELD)
+                  state="Up to date, CI held for approval, but GitHub's lists don't show the run"
+                  move="The owner: approve it in Actions. Until then it holds the queue (#1878)"
                   ;;
                 NONE)
                   state="Up to date, no CI run"
@@ -345,7 +365,8 @@ jobs:
               echo "Couldn't read #$number's CI for the PR in flight." >&2
               continue
             fi
-            [[ "$found" =~ ^(RUNNING|WAITING|NONE) ]] || continue
+            read -r _ state _ <<< "$found"
+            [[ "$state" =~ ^(RUNNING|WAITING|HELD|NONE)$ ]] || continue
             if ! behind=$(gh api "repos/$GH_REPO/compare/main...$head" --jq .behind_by); then
               echo "Couldn't compare #$number with main for the PR in flight." >&2
               continue

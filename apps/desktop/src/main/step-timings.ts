@@ -14,7 +14,9 @@ import type { CreateProjectStep, WriteParts } from "@webforge/storage";
 /** The steps, by name. Images are numbered, never named: an image's name is the site's content. */
 export type StepName =
   | CreateProjectStep
-  | `image ${number} of ${number}`
+  // A new site's template images: each read, checked and hashed, then all stored at once (#1852).
+  | `prepare image ${number} of ${number}`
+  | "store the images"
   | "save the site"
   | "open the session"
   | "a frame finished loading"

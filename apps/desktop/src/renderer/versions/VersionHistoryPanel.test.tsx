@@ -165,6 +165,29 @@ describe("the Version History panel (4.6)", () => {
     expect(actions.republish).toHaveBeenCalledWith(published);
   });
 
+  it("wraps a version's name, date and publish line, never cutting them (#1867)", () => {
+    const long: VersionSummary = {
+      ...mine,
+      name: "Spring opening hours, with the long name a person might give a version",
+      published: { at: "2026-11-07T09:15:00.000Z", to: "Rosa's host" },
+    };
+    draw({ state: { status: "ready", versions: [long, daily], bytes: 1 } });
+
+    const list = screen.getByRole("list", { name: t("versionHistory.list") });
+    for (const line of [
+      within(list).getByText(long.name),
+      within(list).getByText(/Published to Rosa's host/),
+      within(list).getByText(new RegExp(t("versionHistory.automatic"))),
+    ]) {
+      // Nothing round it is drawn to cut (a test's page lays nothing out, so by its classes), and
+      // it may break a long word.
+      expect(line.closest(".truncate"), line.textContent ?? "").toBeNull();
+      expect(line.closest(".break-words"), line.textContent ?? "").not.toBeNull();
+      // With nothing cut, nothing needs a tooltip.
+      expect(line.closest("[data-tooltip-text]"), line.textContent ?? "").toBeNull();
+    }
+  });
+
   it("shows the space the versions use with Clean up, which cleans up (P3)", async () => {
     const { actions } = draw();
 

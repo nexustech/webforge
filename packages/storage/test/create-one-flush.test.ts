@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
@@ -89,7 +89,10 @@ describe("ProjectStore.create's one flush (#1625)", () => {
     const uuid = "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d";
     // Left by a create that stopped before its rename; another site's; and not one of ours.
     writeFileSync(join(dir, `.Bakery.wforge.${uuid}.tmp`), "half a file");
+    // And the journal a fill of it may have left (#1870).
+    writeFileSync(join(dir, `.Bakery.wforge.${uuid}.tmp-journal`), "its journal");
     writeFileSync(join(dir, `.Salon.wforge.${uuid}.tmp`), "another site's");
+    writeFileSync(join(dir, `.Salon.wforge.${uuid}.tmp-journal`), "another site's journal");
     writeFileSync(join(dir, ".Bakery.wforge.notes.tmp"), "someone's notes");
 
     ProjectStore.create(join(dir, "Bakery.wforge"), { name: "Bakery" }).close();
@@ -97,6 +100,78 @@ describe("ProjectStore.create's one flush (#1625)", () => {
     expect(leftovers(dir).toSorted()).toEqual([
       ".Bakery.wforge.notes.tmp",
       `.Salon.wforge.${uuid}.tmp`,
+      `.Salon.wforge.${uuid}.tmp-journal`,
     ]);
+  });
+});
+
+describe("ProjectStore.stage: a new site filled before it's placed (#1870)", () => {
+  /** A site at `path` with a page's worth of content, as a person's site would have. */
+  function existingSite(path: string): Buffer {
+    const store = ProjectStore.create(path, { name: "Old" });
+    store.putBlob(new Uint8Array([1, 2, 3]), "image/png");
+    store.close();
+    return readFileSync(path);
+  }
+
+  it("fills under a temporary name, and places it over the old file only when asked", () => {
+    const dir = tempDir();
+    const path = join(dir, "Bakery.wforge");
+    const old = existingSite(path);
+
+    const staged = ProjectStore.stage(path, { name: "Bakery" });
+    expect(staged.tempPath).toMatch(/[\\/]\.Bakery\.wforge\.[0-9a-f-]{36}\.tmp$/);
+    staged.store.putBlob(new Uint8Array([9, 9]), "image/png");
+    // Until it's placed, the old file is as it was.
+    expect(readFileSync(path)).toEqual(old);
+
+    const placed = staged.place();
+    try {
+      expect(placed.info.name).toBe("Bakery");
+    } finally {
+      placed.close();
+    }
+    expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+  });
+
+  it("leaves the old file as it was, and no temporary file, when it's discarded", () => {
+    const dir = tempDir();
+    const path = join(dir, "Bakery.wforge");
+    const old = existingSite(path);
+
+    const staged = ProjectStore.stage(path, { name: "Bakery" });
+    staged.store.putBlob(new Uint8Array([9, 9]), "image/png");
+    staged.discard();
+
+    expect(readFileSync(path)).toEqual(old);
+    expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+  });
+
+  it("refuses to place a file with a journal beside it: another connection is still open", () => {
+    const dir = tempDir();
+    const path = join(dir, "Bakery.wforge");
+    const old = existingSite(path);
+    const staged = ProjectStore.stage(path, { name: "Bakery" });
+    writeFileSync(`${staged.tempPath}-journal`, "a writer's journal");
+
+    expect(() => staged.place()).toThrow("still has a journal");
+    expect(readFileSync(path)).toEqual(old);
+    staged.discard();
+    expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
+  });
+
+  it("leaves what's at the path when the move fails, and the temporary file goes on discard", () => {
+    const dir = tempDir();
+    // A folder with something in it, which no file can be renamed over.
+    const path = join(dir, "Bakery.wforge");
+    mkdirSync(path);
+    writeFileSync(join(path, "keep.txt"), "kept");
+
+    const staged = ProjectStore.stage(path, { name: "Bakery" });
+    expect(() => staged.place()).toThrow();
+    staged.discard();
+
+    expect(readFileSync(join(path, "keep.txt"), "utf8")).toBe("kept");
+    expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);
   });
 });

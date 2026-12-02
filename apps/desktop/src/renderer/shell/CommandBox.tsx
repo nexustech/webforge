@@ -12,6 +12,7 @@ import {
   DialogTitle,
   filterByKeywords,
   formatShortcut,
+  WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
@@ -96,21 +97,24 @@ export function CommandBox({ siteName }: CommandBoxProps) {
   return (
     <>
       {/* At least 10 rem (140 px), room for the icon, a short site name and the shortcut: at 960
-          px it fits beside the folded menu, Site Check's count and Publish (#1166). */}
-      <button
-        type="button"
-        className="flex h-7 w-full max-w-md min-w-40 items-center gap-2 rounded-md bg-input px-2 text-sm outline-none hover:bg-input/80 focus-visible:focus-ring"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        {/* Named by its content, so the name includes the visible site name (WCAG 2.5.3). */}
-        <span className="sr-only">{t("shell.commandBox.open")}</span>
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-left">{siteName}</span>
-        {ownKey !== undefined && (
-          <kbd className="font-sans text-xs text-muted-foreground">{formatShortcut(ownKey)}</kbd>
-        )}
-      </button>
+          px it fits beside the folded menu, Site Check's count and Publish (#1166). A name cut
+          short shows whole in a tooltip, on pointing and on the keyboard's focus (#1731). */}
+      <WithTooltip tooltip={siteName} whenCut>
+        <button
+          type="button"
+          className="flex h-7 w-full max-w-md min-w-40 items-center gap-2 rounded-md bg-input px-2 text-sm outline-none hover:bg-input/80 focus-visible:focus-ring"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          {/* Named by its content, so the name includes the visible site name (WCAG 2.5.3). */}
+          <span className="sr-only">{t("shell.commandBox.open")}</span>
+          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-left">{siteName}</span>
+          {ownKey !== undefined && (
+            <kbd className="font-sans text-xs text-muted-foreground">{formatShortcut(ownKey)}</kbd>
+          )}
+        </button>
+      </WithTooltip>
       <Dialog open={open} onOpenChange={setOpen}>
         {/* Near the top, not centred: no taller than the window below it, less a margin. */}
         <DialogContent

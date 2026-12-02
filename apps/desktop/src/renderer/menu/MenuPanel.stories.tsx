@@ -4,6 +4,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { linkTargets } from "../links/index.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { MenuPanel, type MenuPanelActions } from "./MenuPanel.js";
 
 const noop = () => undefined;
@@ -92,5 +93,31 @@ export const AddingAButton: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Add to Menu" }));
     await userEvent.click(within(document.body).getByRole("menuitem", { name: "Button…" }));
+  },
+};
+
+/** Long names (#1731): a page's and a button's, each wrapped to a second line, never cut. */
+export const LongNames: Story = {
+  args: {
+    site: (() => {
+      const site = editedSite();
+      const about = site.pages["page-about" as PageId];
+      if (about === undefined) throw new Error("no About page");
+      about.title = LONG_NAMES.page;
+      site.menu.items = site.menu.items.map((item) =>
+        item.kind === "button"
+          ? { ...item, label: "Book a boiler service or an emergency callout" }
+          : item,
+      );
+      if (site.menu.items[1]?.kind === "group") {
+        site.menu.items[1] = {
+          ...site.menu.items[1],
+          children: site.menu.items[1].children.map((child) =>
+            child.kind === "page" ? { ...child, label: undefined } : child,
+          ),
+        };
+      }
+      return site;
+    })(),
   },
 };
