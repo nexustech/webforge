@@ -5,6 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
 import { controlEdgeFaults } from "./control-edges.js";
+import { type CutTextFault, cutTextFaults } from "./cut-text-faults.js";
 
 // Every story of the editor UI in both themes, and of the site components in each theme on Desktop
 // and Mobile (standards §5): no serious or critical axe violations, and (in CI's Linux container)
@@ -166,6 +167,63 @@ const FAILS_ON_PURPOSE = "fails-on-purpose";
 /** What each of their plays' messages starts with (`packages/editor-ui/src/fixtures`). */
 const FAILS_ON_PURPOSE_MESSAGE = "Fails on purpose (#1835)";
 
+/** The title of the stories whose plays fail on purpose, among {@link FAILS_ON_PURPOSE}'s. */
+const FAILING_PLAYS = "Tests/Failing play";
+
+/** The title of the cut-text check's own stories (#1865), among {@link FAILS_ON_PURPOSE}'s. */
+const CUT_TEXT_STORIES = "Tests/Cut text";
+
+/** A list item's summary, cut in the Edit panel's list field until #1866. */
+const LIST_SUMMARY = { issue: 1866, texts: ["The best bread in town"] };
+
+/** The breadcrumb's steps in the element toolbar's row, cut until #1731. */
+const BREADCRUMB = { issue: 1731, texts: ["My site › Section › Element"] };
+
+/** An automatic version's date line, in the time zone the suite runs in. */
+const AUTOMATIC = /^Nov 6, 2026, \d{1,2}:\d\d [AP]M · Saved by \S+$/;
+
+/**
+ * Stories that show text cut short with no tooltip today (#1865), by id: the texts the check finds,
+ * in order (a date as a pattern, as the time zone decides its hour), and the issue that fixes
+ * them. The check asserts exactly these, so a story fixed, or showing another, fails until its
+ * entry changes. Nothing is skipped silently.
+ */
+const KNOWN_CUT: ReadonlyMap<
+  string,
+  { readonly issue: number; readonly texts: readonly (string | RegExp)[] }
+> = new Map([
+  ["edit-editpanel--repeating-list", LIST_SUMMARY],
+  ["edit-fields-list--default", LIST_SUMMARY],
+  ["edit-fields-list--disabled", LIST_SUMMARY],
+  ["edit-fields-list--overridden", LIST_SUMMARY],
+  ["edit-fields-list--with-error", LIST_SUMMARY],
+  ["shell-elementtoolbarrow--columns-narrow", BREADCRUMB],
+  ["shell-elementtoolbarrow--columns-selected", BREADCRUMB],
+  [
+    "panels-registered-versionhistory--version-history",
+    {
+      issue: 1867,
+      texts: [
+        AUTOMATIC,
+        "Before a change to every page",
+        AUTOMATIC,
+        AUTOMATIC,
+        "Spring opening hours, with the long name a person might give a version",
+      ],
+    },
+  ],
+]);
+
+/** Whether `found`, the texts a story cuts, are its known ones, `texts`, in order. */
+const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
+  found.length === texts.length &&
+  texts.every((text, at) =>
+    typeof text === "string" ? found[at] === text : text.test(found[at] ?? ""),
+  );
+
+/** A fault as the check's failure names it: its text, how wide it is and its box. */
+const describeCut = (fault: CutTextFault) => `"${fault.text}" (${fault.width} px in ${fault.box})`;
+
 /** Opens the story `id` of `build` in `theme`, once Storybook has drawn it and run its play. */
 async function showStory(page: Page, build: Build, id: string, theme: string): Promise<void> {
   await page.goto(
@@ -221,14 +279,36 @@ for (const build of BUILDS) {
     );
     expect(throws, `${build.package}'s preview sets throwPlayFunctionExceptions`).toBe(true);
     if (build.package !== "editor-ui") return;
-    expect(failing.map((story) => story.name).toSorted()).toEqual(["Failed Check", "Throws"]);
-    for (const story of failing) {
+    const plays = failing.filter((story) => story.title === FAILING_PLAYS);
+    expect(plays.map((story) => story.name).toSorted()).toEqual(["Failed Check", "Throws"]);
+    for (const story of plays) {
       await showStory(page, build, story.id, "dark");
       expect(await playFailure(page), `${story.title} › ${story.name}`).toContain(
         FAILS_ON_PURPOSE_MESSAGE,
       );
     }
   });
+
+  // The suite's check of text cut short fails one with no tooltip (#1865), and passes the same
+  // text with a tooltip, on it or on its control, and text that fits.
+  if (build.package === "editor-ui") {
+    test("fails a story with text cut short and no tooltip (#1865)", async ({ page }) => {
+      const found = new Map<string, string[]>();
+      for (const story of failing.filter((each) => each.title === CUT_TEXT_STORIES)) {
+        await showStory(page, build, story.id, "dark");
+        found.set(
+          story.name,
+          (await page.evaluate(cutTextFaults)).map((fault) => fault.text),
+        );
+      }
+      expect(Object.fromEntries(found)).toEqual({
+        "Cut With No Tooltip": ["Boiler Servicing, Repairs and Emergency Callouts Across Town"],
+        "Cut With Tooltip": [],
+        "Cut In Its Control": [],
+        Fits: [],
+      });
+    });
+  }
 
   for (const story of stories) {
     // A story that shows its own theme (the themes' pages, 2.13) looks the same in every one.
@@ -374,6 +454,26 @@ for (const build of BUILDS) {
               await page.evaluate(controlEdgeFaults),
               `${story.title} › ${story.name}: controls' edges under 3:1`,
             ).toEqual([]);
+
+            // No text cut short without a tooltip to read it whole (#1865, UI rules §1, §8.4):
+            // `WithTooltip whenCut`. One filed and not yet fixed is in KNOWN_CUT.
+            const cut = await page.evaluate(cutTextFaults);
+            const found = cut.map(describeCut).join("; ");
+            const known = KNOWN_CUT.get(story.id);
+            if (known === undefined) {
+              expect(
+                cut.map((fault) => fault.text),
+                `${story.title} › ${story.name}: text cut short with no tooltip: ${found}`,
+              ).toEqual([]);
+            } else {
+              expect(
+                cutAsKnown(
+                  cut.map((fault) => fault.text),
+                  known.texts,
+                ),
+                `${story.title} › ${story.name}: KNOWN_CUT expects #${known.issue}'s faults (${known.texts.join("; ")}); once it's fixed, remove its entry. Found: ${found}`,
+              ).toBe(true);
+            }
           }
         });
       }
