@@ -167,8 +167,9 @@ const BAR_GAP = 4;
  * scrolls or changes size, as Puck measures the element again (its `overlay`'s style), as the
  * element's text changes (`wrapper`, Puck's wrapper around it) and as the bar changes size (the
  * format menu, while text is edited). Puck draws the bar above its element and keeps it in view by
- * sticking it inside the element, over its text; this moves it from there by a transform. Returns
- * what stops it, putting the bar back.
+ * sticking it inside the element, over its text; this moves it from there by a transform. It keeps
+ * the bar no wider than the page, where it wraps (#1849). Returns what stops it, putting the bar
+ * back.
  *
  * Cheap on every scroll: it measures without first taking its move away, places once for whatever
  * happened in a task (in a microtask, not at the next frame, which a window behind others doesn't
@@ -183,6 +184,9 @@ export function followPlacement(
   const view = doc.defaultView;
   bar.style.transform = "";
   if (view === null) return () => undefined;
+  // As wide as what it holds, up to its cap (in `place`): placed absolutely, it would shrink to
+  // its narrow box otherwise, and wrap there (#1849).
+  bar.style.width = "max-content";
   /** How far the bar is moved from where Puck puts it, in its own pixels. */
   let shift = { x: 0, y: 0 };
   /** The texts' lines in the page's coordinates, until the page changes. */
@@ -198,12 +202,23 @@ export function followPlacement(
   const place = () => {
     pending = false;
     if (stopped) return;
-    const now = bar.getBoundingClientRect();
-    if (now.height === 0 || bar.offsetHeight === 0) return;
-    // The bar is scaled to stay the same size on screen: `scale` turns its pixels into the frame's.
-    const scale = now.height / bar.offsetHeight;
-    const natural = { left: now.left - shift.x * scale, top: now.top - shift.y * scale };
     const root = doc.documentElement;
+    let now = bar.getBoundingClientRect();
+    if (now.width === 0 || bar.offsetWidth === 0 || bar.offsetHeight === 0) return;
+    // The bar is scaled to stay the same size on screen: `scale` turns its pixels into the frame's.
+    // From its laid-out width, unrounded: `offsetWidth`'s whole pixel would put a bar moved 1000 px
+    // 5 px off (#1849).
+    const laidOut = Number.parseFloat(view.getComputedStyle(bar).width);
+    const scale = now.width / (Number.isFinite(laidOut) && laidOut > 0 ? laidOut : bar.offsetWidth);
+    // No wider than the page, less its gaps, so a wide bar wraps onto more rows (#1849). From the
+    // page's width and the zoom alone, never what the bar holds, so its rows keep still. Measured
+    // again once it's set: the bar's size observer skips its first call, which may come after.
+    const widest = Math.max(0, Math.floor(root.clientWidth / scale - 2 * BAR_GAP));
+    if (Math.abs(widest - (Number.parseFloat(bar.style.maxWidth) || 0)) > 1) {
+      bar.style.maxWidth = `${widest}px`;
+      now = bar.getBoundingClientRect();
+    }
+    const natural = { left: now.left - shift.x * scale, top: now.top - shift.y * scale };
     const target = placeBar({
       element: overlay.getBoundingClientRect(),
       bar: { width: now.width, height: now.height },
@@ -277,5 +292,7 @@ export function followPlacement(
     view.removeEventListener("resize", changed);
     for (const observer of observers) observer.disconnect();
     bar.style.transform = "";
+    bar.style.width = "";
+    bar.style.maxWidth = "";
   };
 }

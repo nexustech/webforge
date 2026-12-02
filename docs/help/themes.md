@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # Themes, colours and fonts
@@ -105,7 +105,7 @@ Besides the theme's five colours, you can keep your business's own colours in th
 
 Your colours are in every colour picker on the Edit panel, under **Your colours**, with their shades and opacity, and either end of a gradient can be one ([Colours](styling.md#colours)). Change one in Theme Studio and everything that uses it changes too.
 
-**Delete** removes a colour. If nothing uses it, it goes straight away. If something does, {appName} says how many times, and asks what to do with them:
+**Delete**, the bin beside a colour, removes it. If nothing uses it, it goes straight away. If something does, {appName} says how many times, and asks what to do with them:
 
 - **Use That Colour** gives them another of your colours, chosen in the list, with the same shade and opacity.
 - **Keep Each as It Looks** keeps each one in the colour it has now, as a colour of its own that doesn't change with the theme.

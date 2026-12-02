@@ -27,7 +27,11 @@ const toast = vi.hoisted(() => ({
   error: vi.fn(),
   dismiss: vi.fn(),
 }));
-vi.mock("@webforge/editor-ui", () => ({ toast, QUIET_ACTION_TOAST: "toast-quiet-action" }));
+vi.mock("@webforge/editor-ui", async (original) => ({
+  ...(await original<typeof import("@webforge/editor-ui")>()),
+  toast,
+  QUIET_ACTION_TOAST: "toast-quiet-action",
+}));
 
 beforeEach(() => vi.clearAllMocks());
 

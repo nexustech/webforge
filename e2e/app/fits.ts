@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
+import { timeForRun } from "./budget.js";
 import { settled } from "./settled.js";
 
 // Whether a dialog or panel fits the window (product owner, 26 Nov 2026; CLAUDE.md, "Every dialog
@@ -157,30 +158,58 @@ function readFit(target: Locator): Promise<Fit> {
   });
 }
 
+/** How long apart two readings of a {@link Fit} are. */
+const READ_MS = 100;
+
+/** How long a fit may take to read the same twice, on CI; longer on a slower machine (#1839). */
+const STEADY_MS = 5_000;
+
 /**
- * `target`'s {@link Fit} once the page has settled (anti-pattern 19): its box still across two
- * animation frames, then the same reading twice, 100 ms apart. A list still filling in or a
- * window controls' overlay reporting late both show as a second reading that differs.
+ * The fields of two readings of a {@link Fit} that differ, each as `field: before → after`, for a
+ * log line or a failure to say what changed (anti-pattern 20, #1839). Empty when they're the same.
+ */
+export function fitChanges(before: Fit, after: Fit): string[] {
+  return (Object.keys(after) as (keyof Fit)[])
+    .filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
+    .map((field) => `${field}: ${JSON.stringify(before[field])} → ${JSON.stringify(after[field])}`);
+}
+
+/**
+ * The first {@link Fit} that `read` gives twice in a row, {@link READ_MS} apart. Logs each change
+ * meanwhile, and fails after `limitMs` naming the fields that still changed, so a failure says
+ * what moved rather than only that something did (#1839).
+ */
+export async function steadyFit(read: () => Promise<Fit>, limitMs: number): Promise<Fit> {
+  const start = Date.now();
+  let last = await read();
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, READ_MS));
+    const next = await read();
+    const changes = fitChanges(last, next);
+    if (changes.length === 0) return next;
+    const after = Date.now() - start;
+    console.log(`[fit] changed ${after} ms after its box settled: ${changes.join("; ")}`);
+    if (after > limitMs) {
+      throw new Error(
+        `The dialog or panel didn't keep still in ${limitMs} ms: ${changes.join("; ")}`,
+      );
+    }
+    last = next;
+  }
+}
+
+/**
+ * `target`'s {@link Fit} once the page has settled (anti-pattern 19). First its box, with
+ * {@link settled}: the same across two looks, no animation on it or around it. Then the whole
+ * reading, the same twice ({@link steadyFit}). The second wait stays apart from `settled`
+ * because a fit is more than the box: a list still filling in, a scroll bar coming, or a window
+ * controls' overlay reporting late all change it with the box still. Both wait for longer on a
+ * slower machine ({@link timeForRun}).
  */
 export async function fitOf(target: Locator): Promise<Fit> {
   // Read, not pressed: no point of it need be its own.
   await settled(target, "the measured box", { at: false });
-  let last = "";
-  let fit: Fit | undefined;
-  await expect
-    .poll(
-      async () => {
-        fit = await readFit(target);
-        const now = JSON.stringify(fit);
-        const same = now === last;
-        last = now;
-        return same;
-      },
-      { intervals: [100], message: "the dialog or panel keeps still" },
-    )
-    .toBe(true);
-  if (fit === undefined) throw new Error("Not measured");
-  return fit;
+  return steadyFit(() => readFit(target), timeForRun(STEADY_MS));
 }
 
 /**
