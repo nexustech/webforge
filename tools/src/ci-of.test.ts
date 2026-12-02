@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciOf, type Gh, line, MAX_PAGES } from "./ci-of.js";
+import { ciOf, type Gh, line, MAX_PAGES, WAIT, waitForRun } from "./ci-of.js";
 
 // The merge queue's lookup of a pull request's CI run (#1878), against a fake `gh` that answers as
 // GitHub did on 2 Dec 2026: run 46872760284, held for approval, missing from the commit's lookup
@@ -20,9 +20,9 @@ const apiRun = (id: number, headSha: string, created: string, conclusion: string
 });
 
 type Fake = {
-  readonly listed?: readonly unknown[];
-  readonly pages?: readonly (readonly unknown[])[];
-  readonly suites?: readonly unknown[];
+  listed?: readonly unknown[];
+  pages?: readonly (readonly unknown[])[];
+  suites?: readonly unknown[];
 };
 
 /** A `gh` answering from `fake`, recording what it was asked. */
@@ -123,5 +123,42 @@ describe("ciOf", () => {
       throw new Error("HTTP 502");
     };
     expect(() => ciOf(HEAD, failing)).toThrow("HTTP 502");
+  });
+});
+
+describe("waitForRun (#1881)", () => {
+  const held = { app: { slug: "github-actions" }, conclusion: "action_required" };
+
+  it("looks again while a held run's check suite shows before the run does", () => {
+    // As on 2 Dec at 13:02:40: the suite said held 5 s after the push; the list caught up later.
+    const fake: Fake = { suites: [held] };
+    const pauses: number[] = [];
+    const found = waitForRun(HEAD, fakeGh(fake), (ms) => {
+      pauses.push(ms);
+      fake.pages = [[apiRun(46887283877, HEAD, "2026-12-02T13:02:35Z", "action_required")]];
+    });
+
+    expect(found).toEqual({ id: 46887283877, state: "WAITING", created: "2026-12-02T13:02:35Z" });
+    expect(pauses).toEqual([WAIT.pauseMs]);
+  });
+
+  it("gives the first state that isn't NONE or HELD, at once", () => {
+    const pause = (): void => {
+      throw new Error("No pause expected");
+    };
+    const running = fakeGh({
+      listed: [{ databaseId: 3, status: "in_progress", conclusion: "", createdAt: PUSHED }],
+    });
+    expect(waitForRun(HEAD, running, pause).state).toBe("RUNNING");
+  });
+
+  it("gives the last look's state after its tries", () => {
+    const pauses: number[] = [];
+    expect(waitForRun(HEAD, fakeGh({ suites: [held] }), (ms) => pauses.push(ms), 4)).toEqual({
+      id: 0,
+      state: "HELD",
+    });
+    expect(pauses).toHaveLength(3);
+    expect(waitForRun(HEAD, fakeGh({}), () => undefined, 2).state).toBe("NONE");
   });
 });

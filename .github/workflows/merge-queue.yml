@@ -90,24 +90,24 @@ jobs:
           # can't be approved here), RUNNING, SUCCESS or the failure's conclusion. GitHub leaves a
           # held run out of every filtered lookup: ci-of.ts finds it (#1878).
           ci_of() { node tools/src/ci-of.ts "$1"; }
-          # Approves the PR's CI run held on commit `$1`, once it appears.
+          # Approves the PR's CI run held on commit `$1`, once it appears. Seconds after a push the
+          # run may not show yet, or show only as HELD by its check suite: `--wait` looks again for
+          # up to a minute (#1881).
           approve_ci() {
             if [ "$DRY_RUN" = true ]; then return; fi
-            for _ in $(seq 30); do
-              read -r id state _ <<< "$(ci_of "$1")"
-              if [ "$state" = HELD ]; then
-                echo "::warning::A CI run for $1 is held for approval, but GitHub's lists don't show it: approve it in Actions (#1878)."
-                return
-              fi
-              if [ "$state" = WAITING ]; then
+            read -r id state _ <<< "$(node tools/src/ci-of.ts --wait "$1")"
+            case "$state" in
+              WAITING)
                 gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve" > /dev/null
                 echo "Approved CI run $id."
-                return
-              fi
-              [ "$state" = NONE ] || return
-              sleep 2
-            done
-            echo "::warning::No CI run appeared for $1: push to the branch to start one."
+                ;;
+              HELD)
+                echo "::warning::A CI run for $1 is held for approval, but GitHub's lists don't show it: approve it in Actions (#1878)."
+                ;;
+              NONE)
+                echo "::warning::No CI run appeared for $1: push to the branch to start one."
+                ;;
+            esac
           }
           # Commits on main that commit `$1` doesn't have: 0 when it's up to date with main.
           behind_by() {
