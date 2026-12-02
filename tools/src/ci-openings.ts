@@ -196,12 +196,33 @@ export function isE2eJob(name: string, os?: keyof typeof SYSTEMS): boolean {
 }
 
 /** The most runs read: `gh run list`'s own limit. */
-const RUN_LIMIT = 1000;
+export const RUN_LIMIT = 1000;
+
+/**
+ * Whether `gh run list` gave as many runs as it was asked for, so older ones in the window were
+ * left out. Judged on everything it listed, before cancelled and skipped runs are dropped: a list
+ * cut at the limit with any of those in it would otherwise look whole.
+ */
+export function cutShort(listed: number): boolean {
+  return listed >= RUN_LIMIT;
+}
 
 const runsSchema = z.array(z.object({ databaseId: z.number(), conclusion: z.string() }));
-const jobsSchema = z.object({
-  jobs: z.array(z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable() })),
-});
+const jobSchema = z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable() });
+
+/** A run's job, as {@link readJobs} reads it. */
+export type Job = z.infer<typeof jobSchema>;
+
+/**
+ * The jobs in `gh api --paginate … --jq '.jobs[] | {id, name, conclusion}'`'s output: one JSON
+ * object a line, from every page. A run re-run a few times has more than one page of jobs.
+ */
+export function readJobs(paged: string): Job[] {
+  return paged
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "")
+    .map((line) => jobSchema.parse(JSON.parse(line)));
+}
 
 /** Runs `gh` with `args`, never through a shell. */
 function gh(args: readonly string[]): Promise<string> {
@@ -247,39 +268,39 @@ export async function main(argv: readonly string[]): Promise<void> {
     });
   const since = date("--since").parse(values.since);
   const until = values.until === undefined ? "*" : date("--until").parse(values.until);
-  const runs = runsSchema
-    .parse(
-      JSON.parse(
-        await gh([
-          "run",
-          "list",
-          "--workflow",
-          "ci.yml",
-          "--status",
-          "completed",
-          "--limit",
-          String(RUN_LIMIT),
-          "--created",
-          `${since}..${until}`,
-          "--json",
-          "databaseId,conclusion",
-        ]),
-      ),
-    )
+  const listed = runsSchema.parse(
+    JSON.parse(
+      await gh([
+        "run",
+        "list",
+        "--workflow",
+        "ci.yml",
+        "--status",
+        "completed",
+        "--limit",
+        String(RUN_LIMIT),
+        "--created",
+        `${since}..${until}`,
+        "--json",
+        "databaseId,conclusion",
+      ]),
+    ),
+  );
+  const runs = listed
     .filter((run) => run.conclusion === "success" || run.conclusion === "failure")
     .map((run) => String(run.databaseId));
   const jobs = (
     await pooled(runs, 8, async (run) =>
-      jobsSchema
-        .parse(
-          JSON.parse(
-            await gh([
-              "api",
-              `repos/{owner}/{repo}/actions/runs/${run}/jobs?per_page=100&filter=all`,
-            ]),
-          ),
-        )
-        .jobs.filter(
+      readJobs(
+        await gh([
+          "api",
+          "--paginate",
+          `repos/{owner}/{repo}/actions/runs/${run}/jobs?per_page=100&filter=all`,
+          "--jq",
+          ".jobs[] | {id, name, conclusion}",
+        ]),
+      )
+        .filter(
           (job) =>
             isE2eJob(job.name, os) &&
             (job.conclusion === "success" || job.conclusion === "failure"),
@@ -288,8 +309,14 @@ export async function main(argv: readonly string[]): Promise<void> {
     )
   ).flat();
   // A log GitHub no longer has, or won't give now, is counted and said, never taken as no openings.
+  // A refusal under load passes on a second try a few seconds later, so each gets one.
+  const readLog = (run: string, id: string) =>
+    gh(["run", "view", run, "--log", "--job", id]).catch(async () => {
+      await new Promise((done) => setTimeout(done, 3000));
+      return gh(["run", "view", run, "--log", "--job", id]).catch(() => undefined);
+    });
   const logs = await pooled(jobs, 8, async ({ run, job, id }) => {
-    const log = await gh(["run", "view", run, "--log", "--job", id]).catch(() => undefined);
+    const log = await readLog(run, id);
     return log === undefined ? undefined : linesOf(log, { run, job });
   });
   const found = logs.filter((each) => each !== undefined);
@@ -300,7 +327,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   console.log(
     `From ${runs.length} runs of ci.yml and ${jobs.length} E2E jobs${os === undefined ? "" : ` on ${os}`}.`,
   );
-  if (runs.length >= RUN_LIMIT) {
+  if (cutShort(listed.length)) {
     console.log(`Only the latest ${RUN_LIMIT} runs were read: give a later --since or an --until.`);
   }
   const unread = jobs.length - found.length;

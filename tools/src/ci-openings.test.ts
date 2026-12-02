@@ -1,5 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { isE2eJob, linesOf, parseSteps, parseWork, report, spread } from "./ci-openings.js";
+import {
+  cutShort,
+  isE2eJob,
+  linesOf,
+  parseSteps,
+  parseWork,
+  RUN_LIMIT,
+  readJobs,
+  report,
+  spread,
+} from "./ci-openings.js";
+
+describe("cutShort", () => {
+  it("says the list was cut when gh gave as many runs as asked, cancelled ones included", () => {
+    // 1,000 listed, 40 of them cancelled: what's read is 960, but older runs were left out.
+    expect(cutShort(RUN_LIMIT)).toBe(true);
+    expect(cutShort(RUN_LIMIT - 1)).toBe(false);
+  });
+});
+
+describe("readJobs", () => {
+  it("reads every page's jobs, one object a line, with Windows' line ends", () => {
+    const paged = [
+      '{"conclusion":"success","id":143213688130,"name":"Changes"}',
+      '{"conclusion":"failure","id":143213731352,"name":"E2E (ubuntu-latest, app-1)"}',
+      "",
+      '{"conclusion":null,"id":143213731999,"name":"E2E (windows-latest, app-3)"}',
+    ].join("\r\n");
+    expect(readJobs(paged)).toEqual([
+      { id: 143213688130, name: "Changes", conclusion: "success" },
+      { id: 143213731352, name: "E2E (ubuntu-latest, app-1)", conclusion: "failure" },
+      { id: 143213731999, name: "E2E (windows-latest, app-3)", conclusion: null },
+    ]);
+  });
+
+  it("reads nothing from nothing, and fails on a line that isn't a job", () => {
+    expect(readJobs("")).toEqual([]);
+    expect(() => readJobs('{"id":"one"}')).toThrow();
+  });
+});
 
 const SOURCE = { run: "46567120213", job: "E2E (windows-latest, app-3)" };
 
