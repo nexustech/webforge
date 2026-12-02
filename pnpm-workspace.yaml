@@ -133,8 +133,8 @@ auditConfig:
     # machines and CI, and extract only archives they download themselves over HTTPS (Electron's
     # zips, Node's headers), checked against their checksums. The app doesn't ship tar:
     # `pnpm audit --prod` finds nothing, and the packaged app's app.asar and app.asar.unpacked hold
-    # no tar (#1856). The product owner's decision for tar (1 Dec 2026): ignore until updated. Remove
-    # these, and the 7.5.21 pin above, once electron-builder and node-gyp take tar 8.
+    # no tar (#1856). The product owner's decision for tar (1 Dec 2026): ignore until updated.
+    # Remove these, and the 7.5.21 pin above, once electron-builder and node-gyp take tar 8.
     - GHSA-3wwj-8j6r-q339
     - GHSA-4pf9-5fpx-xmr6
     - GHSA-gvrf-jx37-rjv5
