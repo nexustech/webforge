@@ -86,7 +86,27 @@ function footerFaults(buttons: readonly FooterButton[]): string[] {
  * Delete Page and the rest), as `docs/extending.md`'s footer rule has it (`AlertDialogCancel` in a
  * confirmation). One built on a plain `Dialog` with a red button in its footer would slip past.
  */
-const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([]);
+const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
+  ["base-alertdialog--delete-page", false],
+  ["base-alertdialog--delete-version", true],
+  ["base-dialog--unsaved-changes", true],
+  ["ai-mediarequestdialog--asking", false],
+  ["edit-apply-look-to-every--confirmation", false],
+  ["edit-apply-look-to-every--confirmation-on-this-page", false],
+  ["dialogs-ai-apps--removing", true],
+  ["dialogs-clear-recent--asking", true],
+  ["dialogs-diagnostics--clearing", true],
+  ["dialogs-my-themes--delete-in-use", true],
+  ["dialogs-publish-outcome--replace-other-site", true],
+  ["dialogs-theme-studio-your-colours--deleting-one-in-use", false],
+  ["panels-media--deleting-one-in-use", false],
+  ["panels-pages--delete-blog", false],
+  ["shell-sitewideconfirmdialog--delete-page", false],
+  ["shell-sitewideconfirmdialog--ai-app-offers-unasked", false],
+  ["shell-sitewideconfirmdialog--shared-footer-element", false],
+  ["shell-sitewideconfirmdialog--long-plan", false],
+  ["shell-sitewideconfirmdialog--ai-app-sets-logo", false],
+]);
 
 /** The development presets (S3) every pull request checks the site components in (2.16). */
 const PR_PRESETS: readonly string[] = ["light", "dark", "high-contrast-rounded"];
@@ -156,11 +176,11 @@ const CUT_TEXT_STORIES = "Tests/Cut text";
 /**
  * Stories that show text cut short with no tooltip today (#1865), by id: none since #1866 and #1867.
  * An entry gives the texts that may be cut (a date as a pattern, as the time zone decides its
- * hour), and the issue that fixes them. Each
- * text the check finds must be listed, and at least one must still be found: a story that cuts
- * something new fails, and so does one fixed, until its entry comes out. Not every listed text need
- * be cut on every system, as one that only just doesn't fit here fits in CI's fonts ("Before a
- * change to every page", 180 px in 173 on Windows). Nothing is skipped silently.
+ * hour), and the issue that fixes them. Each text the check finds must be listed, and at least one
+ * must still be found: a story that cuts something new fails, and so does one fixed, until its
+ * entry comes out. Not every listed text need be cut on every system, as one that only just doesn't
+ * fit here fits in CI's fonts ("Before a change to every page", 180 px in 173 on Windows). Nothing
+ * is skipped silently.
  */
 const KNOWN_CUT: ReadonlyMap<
   string,
