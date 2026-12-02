@@ -158,6 +158,8 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
                     size="icon-sm"
                     variant="ghost"
                     aria-label={t("theme.studio.own.delete", { name: colour.name })}
+                    // Icon-only: named on pointing and on the keyboard's focus too (§8.4, #1743).
+                    tooltip={t("theme.studio.own.delete", { name: colour.name })}
                     onClick={() => {
                       const uses = props.usesOf(colour.id);
                       // Not used anywhere: nothing to ask, and Undo brings it back.

@@ -1,3 +1,4 @@
+import { isMac } from "@webforge/editor-ui";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -7,7 +8,6 @@ import {
   useState,
 } from "react";
 import type { Layer } from "../editor/layers.js";
-import { isMac } from "../shell/commands.js";
 import type { LayersPanelActions } from "./layer-rows.js";
 import { parentsOf, rowsOf, type TreeRow, withChildren } from "./layer-rows.js";
 

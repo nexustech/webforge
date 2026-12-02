@@ -1,5 +1,6 @@
+import { formatShortcut, isMac } from "@webforge/editor-ui";
 import { type MessageKey, plural, t } from "@webforge/i18n";
-import { type Command, formatShortcut, isMac, onKeyboard } from "./commands.js";
+import { type Command, onKeyboard } from "./commands.js";
 import {
   COMMAND_SHORTCUTS,
   OTHER_SHORTCUTS,

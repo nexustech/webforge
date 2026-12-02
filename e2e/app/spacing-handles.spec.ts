@@ -1,6 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { settled } from "./settled.js";
 
 // Spacing handles on the canvas (1.32, F-ED-25): grips on the selected element's edges set its
 // padding and margin, each drag one labelled undo step; Esc cancels a drag.
@@ -38,10 +39,13 @@ async function selectHeading(): Promise<void> {
   await expect(panel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
 }
 
-/** Presses on `handle` and moves the mouse `by` pixels down (up if negative), without letting go. */
+/**
+ * Presses on `handle` and moves the mouse `by` pixels down (up if negative), without letting go:
+ * once it has settled, a press at its centre its own. A grip moves after it first shows, as the
+ * site's styles give its element's padding, and Puck draws the bar over it before moving it (#1825).
+ */
 async function dragBy(handle: ReturnType<typeof grip>, by: number): Promise<void> {
-  const box = await handle.boundingBox();
-  if (box === null) throw new Error("Grip not visible");
+  const box = await settled(handle, "the grip");
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);

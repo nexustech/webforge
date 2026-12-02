@@ -6,7 +6,10 @@ import { createCommandRegistry } from "../shell/commands.js";
 import { keptCopyArea } from "./kept-copy.js";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
-vi.mock("@webforge/editor-ui", () => ({ toast }));
+vi.mock("@webforge/editor-ui", async (original) => ({
+  ...(await original<typeof import("@webforge/editor-ui")>()),
+  toast,
+}));
 vi.mock("../storage/index.js", () => ({ siteSession: () => "opening-1" }));
 
 beforeEach(() => vi.clearAllMocks());

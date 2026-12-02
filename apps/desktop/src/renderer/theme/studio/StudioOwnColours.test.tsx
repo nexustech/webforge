@@ -32,6 +32,12 @@ function shown(colors: readonly OwnColor[], uses: (id: string) => number = () =>
 }
 
 describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
+  it("names a colour's delete in a tooltip, as an icon-only control (UI rules §8.4, #1743)", async () => {
+    const { user } = shown([SKY]);
+    await user.hover(screen.getByRole("button", { name: "Delete Sky" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Delete Sky");
+  });
+
   it("adds a colour named for its place, and renames one when its name is left", async () => {
     // The first name no colour has: here "Colour 1" is taken, "Colour 2" not.
     const { props, user } = shown([SKY, { ...SEA, name: "Colour 1" }]);
