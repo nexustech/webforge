@@ -120,6 +120,9 @@ overrides:
 # (and vite's tinyglobby and fdir), which match the test files' globs: nothing the app or a site
 # ships loads it. Approved by the product owner (18 Nov). Remove this once picomatch is patched
 # (#1154).
+# Every entry here holds only while its package stays out of what the app ships: CI's Dependency
+# audit runs tools/src/audit-ignores.ts, which fails if a vulnerable copy of one is in the app's
+# production dependencies or its bundles, and warns when an entry can come out (#1861).
 auditConfig:
   ignoreGhsas:
     - GHSA-fc5q-39xc-vjpf
