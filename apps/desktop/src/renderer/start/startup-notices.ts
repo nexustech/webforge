@@ -13,8 +13,9 @@ import { reportFailure } from "../log.js";
 // notice is asked for before, and shown after. Only which notice is kept, in the window's own
 // session storage, which ends with the window: never a name or a path, read from the open site
 // instead. It waits while the tour's offer, or a step of it, is showing, so the person is asked
-// one thing at a time. The notice after a crash (#1733) waits the same way: main says once
-// whether there was one, and the start screen shows it too.
+// one thing at a time. The notice after a crash (#1733) waits the same way, and the start screen
+// shows it too: main says whether there was one, and is told only once the notice has shown, so a
+// window that starts over first leaves it for the next.
 
 /** The notices the window can be asked to show once it has started over. */
 const STARTUP_NOTICES = ["siteCreated", "siteOpenedFromZip"] as const;
@@ -102,12 +103,18 @@ export function showStartupNotice(
   toast.success(title, { description });
 }
 
+/** What the notice after a crash needs of main (#1733). */
+type CrashNoticeApi = Pick<AppApi, "hasCrashNotice" | "markCrashNoticeSeen" | "openCrashReports">;
+
 /**
  * The notice after a crash (#1733): {appName} closed unexpectedly, the work was saved, and a report
  * was kept on this computer, with the folder's button. Nothing of the report is in it. It stays
- * until it's closed, so a person who looked away doesn't miss it, and there is only ever one.
+ * until it's closed, so a person who looked away doesn't miss it, and there is only ever one. Once
+ * it shows, main is told the person knows.
  */
-export function showCrashNotice(app: Pick<AppApi, "openCrashReports">): void {
+export function showCrashNotice(
+  app: Pick<CrashNoticeApi, "markCrashNoticeSeen" | "openCrashReports">,
+): void {
   toast.info(t("storage.crash.message"), {
     id: "crashNotice",
     description: t("storage.crash.detail"),
@@ -122,18 +129,19 @@ export function showCrashNotice(app: Pick<AppApi, "openCrashReports">): void {
       },
     },
   });
+  app.markCrashNoticeSeen().catch((error: unknown) => reportFailure("storage.crashNotice", error));
 }
 
 /**
- * Asks main, once, whether {appName} closed unexpectedly since the person was told, and if so
- * shows the notice through `when`: at once, or once the tour isn't showing.
+ * Asks main whether {appName} closed unexpectedly since the person was told, and if so shows the
+ * notice through `when`: at once, or once the tour isn't showing. Until it shows, main keeps it.
  */
-export function crashNoticeOnce(
-  app: Pick<AppApi, "takeCrashNotice" | "openCrashReports">,
+export function crashNoticeIfUnseen(
+  app: CrashNoticeApi,
   when: (show: () => void) => void = (show) => show(),
 ): void {
   app
-    .takeCrashNotice()
+    .hasCrashNotice()
     .then((crashed) => {
       if (crashed) when(() => showCrashNotice(app));
     })
@@ -166,7 +174,7 @@ export const startupNoticesArea: Area<WindowContext> = {
       };
       cancels.push(whenNotBusy(tour, show));
     }
-    crashNoticeOnce(api.app, (show) => {
+    crashNoticeIfUnseen(api.app, (show) => {
       if (!stopped) cancels.push(whenNotBusy(tour, show));
     });
     return () => {

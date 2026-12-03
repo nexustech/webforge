@@ -33,7 +33,10 @@ describe("the notices that say what to do next (#1740)", () => {
 describe("the notice after a crash (#1733)", () => {
   it("is read as it appears, with the folder's button and a Close button", async () => {
     render(<Toaster theme="dark" />);
-    const app = { openCrashReports: vi.fn(async () => null) };
+    const app = {
+      openCrashReports: vi.fn(async () => null),
+      markCrashNoticeSeen: vi.fn(async () => null),
+    };
 
     act(() => showCrashNotice(app));
 

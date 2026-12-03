@@ -98,7 +98,8 @@ const clipboard = { copyText: vi.fn(async () => null), copySecret: vi.fn(async (
 /** Whether main says Webforge closed unexpectedly (#1733): not, unless a test says otherwise. */
 let crashed = false;
 const crashNotice = {
-  takeCrashNotice: vi.fn(async () => crashed),
+  hasCrashNotice: vi.fn(async () => crashed),
+  markCrashNoticeSeen: vi.fn(async () => null),
   openCrashReports: vi.fn(async () => null),
 };
 
@@ -168,7 +169,8 @@ describe("StartScreen", () => {
 
   it("says Webforge closed unexpectedly after a crash, with nothing to close first (#1733)", async () => {
     crashed = true;
-    crashNotice.takeCrashNotice.mockClear();
+    crashNotice.hasCrashNotice.mockClear();
+    crashNotice.markCrashNoticeSeen.mockClear();
     try {
       await render(api([]));
       await vi.waitFor(() =>
@@ -176,7 +178,9 @@ describe("StartScreen", () => {
           "Webforge closed unexpectedly. Your work was saved.",
         ),
       );
-      expect(crashNotice.takeCrashNotice).toHaveBeenCalledOnce();
+      expect(crashNotice.hasCrashNotice).toHaveBeenCalledOnce();
+      // Told once it has shown, not before.
+      expect(crashNotice.markCrashNoticeSeen).toHaveBeenCalledOnce();
       expect(screen.getByRole("button", { name: "Open Crash Reports Folder" })).toBeTruthy();
     } finally {
       crashed = false;

@@ -128,6 +128,17 @@ describe("createHandOff after a site that can't open (#1733)", () => {
     expect(calls.slice(-2)).toEqual(["open /sites/Other.wforge", "reload"]);
   });
 
+  it("says nothing more when the person declined a damaged site's backups", async () => {
+    const { handOff, options, calls } = setup({
+      open: vi.fn(async () => ({ status: "canceled" }) as const),
+    });
+
+    await handOff.open("/sites/Damaged.wforge");
+
+    expect(options.failed).not.toHaveBeenCalled();
+    expect(calls).toEqual(["focus", "leave"]);
+  });
+
   it("chooses nothing when the person closes the message, and opens nothing when canceled", async () => {
     const closed = setup({ open: vi.fn(async () => missing) });
     await closed.handOff.open("/sites/Gone.wforge");

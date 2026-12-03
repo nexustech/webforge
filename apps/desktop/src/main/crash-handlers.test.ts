@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { installWorkerCrashHandlers } from "../worker/crash-handlers.js";
-import { type CrashSources, installCrashHandlers, takeCrashNotice } from "./crash-handlers.js";
+import { type CrashSources, installCrashHandlers } from "./crash-handlers.js";
 import type { CrashContext, CrashReport } from "./crash-reports.js";
 
 const context: CrashContext = {
@@ -203,28 +203,5 @@ describe("installCrashHandlers", () => {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       expect(source, file).not.toMatch(/node:(?:http|https|net|tls|dgram)|\bfetch\(|net\.request/);
     }
-  });
-});
-
-describe("takeCrashNotice (#1733)", () => {
-  it("is true once after a crash, then false", () => {
-    let unseen = true;
-    const reports = {
-      hasUnseen: () => unseen,
-      markSeen: vi.fn(() => {
-        unseen = false;
-      }),
-    };
-
-    expect(takeCrashNotice(reports)).toBe(true);
-    expect(reports.markSeen).toHaveBeenCalledTimes(1);
-    expect(takeCrashNotice(reports)).toBe(false);
-  });
-
-  it("is false without a crash since the person was told, and marks nothing", () => {
-    const reports = { hasUnseen: () => false, markSeen: vi.fn() };
-
-    expect(takeCrashNotice(reports)).toBe(false);
-    expect(reports.markSeen).not.toHaveBeenCalled();
   });
 });

@@ -180,9 +180,15 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       );
       registerIpcHandler(
         ipc,
-        "takeCrashNotice",
+        "hasCrashNotice",
         () => true,
         () => false,
+      );
+      registerIpcHandler(
+        ipc,
+        "markCrashNoticeSeen",
+        () => true,
+        () => null,
       );
       registerIpcHandler(
         ipc,
@@ -538,6 +544,19 @@ describe("startApp", () => {
         }),
       ),
     );
+  });
+
+  it("says nothing more at launch when the person declined a damaged site's backups (#1733)", async () => {
+    const fake = fakeElectron();
+    // As `openOrRecover` answers once the recovery box is left with Cancel.
+    vi.spyOn(ProjectSession.prototype, "open").mockResolvedValue({ status: "canceled" } as never);
+    const started = fake.start();
+    fake.appEvents.emit("open-file", { preventDefault: vi.fn() }, join(fake.parts.dir, "D.wforge"));
+    await started;
+
+    fake.windows[0]?.events.emit("show");
+    await Promise.resolve();
+    expect(fake.dialog.showMessageBox).not.toHaveBeenCalled();
   });
 
   it("starts the canvas's styles worker as the window opens with a site, while the editor loads (#894)", async () => {

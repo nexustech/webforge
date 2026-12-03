@@ -95,14 +95,15 @@ describe("openOrRecover", () => {
     expect(stranger.backups.restore).not.toHaveBeenCalled();
   });
 
-  it("leaves the damaged site alone when the user cancels", async () => {
+  it("leaves the damaged site alone when the user cancels, as canceled, told already (#1733)", async () => {
     for (const dialogs of [
       { ask: vi.fn(async () => "cancel" as const) },
       { ask: vi.fn(async () => "choose" as const), chooseBackup: vi.fn(async () => undefined) },
     ]) {
       const { run, backups } = setUp([corrupt], [latest], dialogs);
 
-      await expect(run()).resolves.toEqual(corrupt);
+      // Not the failure: a caller would say again what the recovery box just said.
+      await expect(run()).resolves.toEqual({ status: "canceled" });
       expect(backups.restore).not.toHaveBeenCalled();
     }
   });

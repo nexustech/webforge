@@ -168,13 +168,19 @@ export const appChannels = {
     response: z.null(),
   },
   /**
-   * Whether the app closed unexpectedly since the person was last told (#1733): true once, for the
-   * window's notice, then false. Only that it happened: nothing of the report.
+   * Whether the app closed unexpectedly since the person was last told (#1733), for the window's
+   * notice. Only that it happened: nothing of the report. It stays true until the notice shows.
    */
-  takeCrashNotice: {
-    channel: "app:take-crash-notice",
+  hasCrashNotice: {
+    channel: "app:has-crash-notice",
     request: z.tuple([]),
     response: z.boolean(),
+  },
+  /** The window's notice after a crash has shown (#1733): the person has been told. */
+  markCrashNoticeSeen: {
+    channel: "app:mark-crash-notice-seen",
+    request: z.tuple([]),
+    response: z.null(),
   },
   /**
    * Writes a local crash report of an error in the renderer (R3, F-SITE-7): how it surfaced, the
@@ -346,8 +352,10 @@ export interface AppApi {
   getInfo(): Promise<AppInfo>;
   /** Shows the local crash-reports folder. */
   openCrashReports(): Promise<null>;
-  /** Whether the app closed unexpectedly since the person was last told: true once. */
-  takeCrashNotice(): Promise<boolean>;
+  /** Whether the app closed unexpectedly since the person was last told: true until marked. */
+  hasCrashNotice(): Promise<boolean>;
+  /** Marks the crashes so far as told, once the window's notice has shown. */
+  markCrashNoticeSeen(): Promise<null>;
   /** Writes a local crash report of a renderer error: its name and frames only. */
   reportError(kind: RendererErrorKind, error: ErrorDetails): Promise<null>;
   /** Logs a handled failure: where (`clipboard.paste`) and the error's name and code only. */

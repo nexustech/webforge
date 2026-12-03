@@ -4,7 +4,7 @@ import { createStore } from "zustand/vanilla";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { WindowContext } from "../editor/areas.js";
 import {
-  crashNoticeOnce,
+  crashNoticeIfUnseen,
   noticeAfterRestart,
   startupNoticesArea,
   startupNoticeText,
@@ -42,18 +42,33 @@ const SITE: RecentSite = {
   open: true,
 };
 
+/** Main's side of the notice after a crash: whether one is `unseen`, until it's marked seen. */
+function crashes(unseen: boolean) {
+  const main = { unseen };
+  return {
+    main,
+    hasCrashNotice: vi.fn(async () => main.unseen),
+    markCrashNoticeSeen: vi.fn(async () => {
+      main.unseen = false;
+      return null;
+    }),
+    openCrashReports: vi.fn(async () => null),
+  };
+}
+
 /**
- * The area registered with `sites` on the Recent list, the tour `showing` or not, and main saying
- * whether {appName} `crashed` since the person was told.
+ * The area registered with `sites` on the Recent list, the tour `showing` or not, and main's
+ * side of the notice after a crash: `app`, or one with a crash unseen when `crashed`.
  */
-function registered(sites: RecentSite[], showing = false, crashed = false) {
+function registered(
+  sites: RecentSite[],
+  showing = false,
+  crashed: boolean | ReturnType<typeof crashes> = false,
+) {
   const tour = createStore<boolean>(() => showing);
   const api = {
     project: { listRecent: vi.fn(async () => sites) },
-    app: {
-      takeCrashNotice: vi.fn(async () => crashed),
-      openCrashReports: vi.fn(async () => null),
-    },
+    app: typeof crashed === "boolean" ? crashes(crashed) : crashed,
   };
   const dispose = startupNoticesArea.register({
     api,
@@ -151,23 +166,43 @@ describe("the notice after a crash (#1733)", () => {
     });
     (options.action as { onClick: () => void }).onClick();
     expect(api.app.openCrashReports).toHaveBeenCalledOnce();
-    expect(api.app.takeCrashNotice).toHaveBeenCalledOnce();
+    // Told once it has shown.
+    expect(api.app.markCrashNoticeSeen).toHaveBeenCalledOnce();
   });
 
   it("waits while the tour's offer shows, and comes once it's answered", async () => {
     const { api, tour } = registered([SITE], true, true);
 
-    await vi.waitFor(() => expect(api.app.takeCrashNotice).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(api.app.hasCrashNotice).toHaveBeenCalledOnce());
     await Promise.resolve();
     expect(toast.info).not.toHaveBeenCalled();
+    expect(api.app.markCrashNoticeSeen).not.toHaveBeenCalled();
 
     tour.setState(false, true);
     expect(toast.info).toHaveBeenCalledOnce();
+    expect(api.app.markCrashNoticeSeen).toHaveBeenCalledOnce();
+  });
+
+  it("is kept for the next window when this one starts over before the tour ends", async () => {
+    const main = crashes(true);
+    const first = registered([SITE], true, main);
+    await vi.waitFor(() => expect(main.hasCrashNotice).toHaveBeenCalledOnce());
+    // A site opened from Recent, or from the tour's offer: the window starts over.
+    first.dispose();
+    first.tour.setState(false, true);
+    await Promise.resolve();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(main.main.unseen).toBe(true);
+
+    registered([SITE], false, main);
+
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+    expect(main.main.unseen).toBe(false);
   });
 
   it("shows nothing without a crash, or when the window closes first", async () => {
     const calm = registered([SITE]);
-    await vi.waitFor(() => expect(calm.api.app.takeCrashNotice).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(calm.api.app.hasCrashNotice).toHaveBeenCalledOnce());
 
     const { dispose, tour } = registered([SITE], true, true);
     dispose();
@@ -179,11 +214,12 @@ describe("the notice after a crash (#1733)", () => {
   });
 
   it("shows at once where there's nothing to wait for, as on the start screen", async () => {
-    const app = { takeCrashNotice: vi.fn(async () => true), openCrashReports: vi.fn() };
+    const app = crashes(true);
 
-    crashNoticeOnce(app);
+    crashNoticeIfUnseen(app);
 
     await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+    expect(app.markCrashNoticeSeen).toHaveBeenCalledOnce();
   });
 });
 

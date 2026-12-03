@@ -173,16 +173,3 @@ export function installCrashHandlers(
     },
   };
 }
-
-/**
- * The next-launch notice (F-SITE-7, #1733): whether Webforge crashed since the user was last told
- * (autosave means the work up to the last few seconds is in the file). True once: the window's
- * notice says so and offers the folder. A crash no window asked about stays unseen for the next.
- */
-export function takeCrashNotice(reports: Pick<CrashReports, "hasUnseen" | "markSeen">): boolean {
-  if (!reports.hasUnseen()) {
-    return false;
-  }
-  reports.markSeen();
-  return true;
-}

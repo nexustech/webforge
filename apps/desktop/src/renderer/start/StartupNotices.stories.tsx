@@ -23,7 +23,10 @@ function Notice({ shown }: { readonly shown: Shown }) {
         action: { label: t("versionHistory.savedOpen"), onClick: () => undefined },
       });
     } else if (shown === "crashed") {
-      showCrashNotice({ openCrashReports: async () => null });
+      showCrashNotice({
+        openCrashReports: async () => null,
+        markCrashNoticeSeen: async () => null,
+      });
     } else if (shown === "postsImported") {
       toast.success(plural("blog.import.done", 12), {
         description: t("blog.import.doneNext", { blog: "News" }),

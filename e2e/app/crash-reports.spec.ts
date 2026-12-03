@@ -162,7 +162,7 @@ test("after a crash, the next start says so in the window once, after the tour's
   app = await startWithSecretSite();
   const again = await app.firstWindow();
   const told = await again.evaluate(() =>
-    (window as unknown as RendererWindow).webforge.app.takeCrashNotice(),
+    (window as unknown as RendererWindow).webforge.app.hasCrashNotice(),
   );
   expect(told).toBe(false);
   await expect(again.getByText("Webforge closed unexpectedly. Your work was saved.")).toHaveCount(

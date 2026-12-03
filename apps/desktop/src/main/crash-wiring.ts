@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
 import { app, crashReporter, type IpcMain, shell } from "electron";
-import { installCrashHandlers, takeCrashNotice } from "./crash-handlers.js";
+import { installCrashHandlers } from "./crash-handlers.js";
 import { createCrashReports } from "./crash-reports.js";
 import { registerIpcHandler } from "./ipc.js";
 
@@ -54,8 +54,13 @@ export function startCrashReports(primary: boolean) {
         await openFolder();
         return null;
       });
-      // Asked once by the window that opens (#1733): its notice says so, nothing must be closed.
-      registerIpcHandler(ipc, "takeCrashNotice", isTrustedSender, () => takeCrashNotice(reports));
+      // The window's notice after a crash (#1733): told only once it has shown, so a window that
+      // starts over before then leaves it for the next.
+      registerIpcHandler(ipc, "hasCrashNotice", isTrustedSender, () => reports.hasUnseen());
+      registerIpcHandler(ipc, "markCrashNoticeSeen", isTrustedSender, () => {
+        reports.markSeen();
+        return null;
+      });
       registerIpcHandler(ipc, "reportError", isTrustedSender, (kind, error) => {
         handlers.report({ process: "renderer", kind, error, fatal: false });
         return null;
