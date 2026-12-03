@@ -575,6 +575,7 @@ describe("a spacing grip's picker (#1830)", () => {
     expect(heard).not.toHaveBeenCalled();
     // Tab and other keys are the page's: a grip doesn't keep them.
     expect(key(grip("margin", "bottom"), "Tab").defaultPrevented).toBe(false);
+    expect(key(grip("margin", "bottom"), "Tab", { shiftKey: true }).defaultPrevented).toBe(false);
   });
 
   it("leaves an arrow with Ctrl, Cmd or Alt held to the app's shortcuts", () => {

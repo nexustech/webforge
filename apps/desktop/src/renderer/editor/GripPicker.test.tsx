@@ -64,7 +64,7 @@ describe("GripPicker (#1830)", () => {
     session.setViewport("mobile");
     open({ value: { top: "m" } });
 
-    expect(checked("Space inside Top")).toEqual(["M", "This side"]);
+    expect(checked("Space inside Top")).toEqual(["M", "This Side"]);
     await userEvent.click(picker("Space inside Top").getByRole("menuitemradio", { name: "L" }));
 
     expect(screen.queryByRole("menu")).toBeNull();
@@ -78,9 +78,9 @@ describe("GripPicker (#1830)", () => {
     open({ side: "left", scope: "pair", value: { top: "m", bottom: "m" } });
     const shown = picker("Space inside Left");
 
-    expect(checked("Space inside Left")).toEqual(["Default", "Left and right"]);
+    expect(checked("Space inside Left")).toEqual(["Default", "Left and Right"]);
     // Choosing the sides keeps it open, for the size.
-    await userEvent.click(shown.getByRole("menuitemradio", { name: "Every side" }));
+    await userEvent.click(shown.getByRole("menuitemradio", { name: "Every Side" }));
     await userEvent.click(shown.getByRole("menuitemradio", { name: "S" }));
 
     expect(labels()).toEqual(["Changed Section space inside"]);
@@ -107,7 +107,7 @@ describe("GripPicker (#1830)", () => {
         .getAllByRole("menuitemradio")
         .slice(-2)
         .map((item) => item.textContent),
-    ).toEqual(["This side", "Top and bottom"]);
+    ).toEqual(["This Side", "Top and Bottom"]);
     await userEvent.click(shown.getByRole("menuitemradio", { name: "Default" }));
 
     expect(labels()).toEqual(["Changed Heading space outside"]);
@@ -117,7 +117,7 @@ describe("GripPicker (#1830)", () => {
     const { open } = setUp();
     open({ ...headingMargin, scope: "every" });
 
-    expect(checked("Space outside Bottom")).toEqual(["L", "Top and bottom"]);
+    expect(checked("Space outside Bottom")).toEqual(["L", "Top and Bottom"]);
   });
 
   it("closes on Esc with nothing changed, the focus back on the grip", async () => {
@@ -145,7 +145,7 @@ describe("GripPicker (#1830)", () => {
     open({ value: { top: "m" } });
     const shown = picker("Space inside Top");
 
-    await userEvent.click(shown.getByRole("menuitemradio", { name: "Every side" }));
+    await userEvent.click(shown.getByRole("menuitemradio", { name: "Every Side" }));
     await userEvent.click(shown.getByRole("menuitemradio", { name: "M" }));
 
     expect(labels()).toEqual(["Changed Section space inside"]);

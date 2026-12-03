@@ -55,10 +55,10 @@ export const canvas = {
   "canvas.gripPicker.label": "{field} {side}",
   "canvas.gripPicker.size": "Size",
   "canvas.gripPicker.sides": "Sides",
-  "canvas.gripPicker.thisSide": "This side",
-  "canvas.gripPicker.topAndBottom": "Top and bottom",
-  "canvas.gripPicker.leftAndRight": "Left and right",
-  "canvas.gripPicker.everySide": "Every side",
+  "canvas.gripPicker.thisSide": "This Side",
+  "canvas.gripPicker.topAndBottom": "Top and Bottom",
+  "canvas.gripPicker.leftAndRight": "Left and Right",
+  "canvas.gripPicker.everySide": "Every Side",
   // The width handles on a selected Image's edges (2.17): their tooltip, and the readout while one
   // is dragged ("Width: Medium").
   "canvas.width.handle": "Drag to change the {field}",
