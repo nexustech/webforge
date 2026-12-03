@@ -491,23 +491,6 @@ export function createSelectionOutline(
         : undefined;
     return (
       <div ref={ref} className="wf-outline" data-state={state} data-wf-id={componentId}>
-        {showAdd ? (
-          <button
-            ref={add}
-            type="button"
-            className="wf-add"
-            data-wf-tip={t("canvas.addSection")}
-            aria-label={t("canvas.addSection")}
-            // Not a click on the section underneath: no selecting, no dragging.
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onAdd({ index: topLevelIndex + 1 });
-            }}
-          >
-            +
-          </button>
-        ) : null}
         {spacing !== undefined && boxFields.length > 0 ? (
           <SpacingHandles
             nodeId={componentId}
@@ -526,6 +509,24 @@ export function createSelectionOutline(
             breakpoint={spacing.breakpoint}
             onFieldDrag={spacing.onFieldDrag}
           />
+        ) : null}
+        {/* After the handles, so Tab goes from the element's toolbar to its handles, then here (#1830). Its z-index keeps it drawn above them. */}
+        {showAdd ? (
+          <button
+            ref={add}
+            type="button"
+            className="wf-add"
+            data-wf-tip={t("canvas.addSection")}
+            aria-label={t("canvas.addSection")}
+            // Not a click on the section underneath: no selecting, no dragging.
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onAdd({ index: topLevelIndex + 1 });
+            }}
+          >
+            +
+          </button>
         ) : null}
       </div>
     );
