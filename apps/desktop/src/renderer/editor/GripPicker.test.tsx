@@ -27,6 +27,8 @@ function setUp() {
         value: section()?.padding,
         x: 200,
         y: 120,
+        width: 24,
+        height: 28,
         ...request,
       }),
     );

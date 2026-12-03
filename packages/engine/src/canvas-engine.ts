@@ -272,9 +272,14 @@ export type GripPicker = {
   readonly chosen: readonly BoxSide[];
   /** The field's value for the device the canvas shows, as the Edit panel sets it. */
   readonly value: unknown;
-  /** The grip's outer end, in the editor window: where the picker opens, away from the side. */
+  /**
+   * The grip's box in the editor window, its top left corner and its size: the picker opens beside
+   * it, on the grip's side of the element, and never over it.
+   */
   readonly x: number;
   readonly y: number;
+  readonly width: number;
+  readonly height: number;
 };
 
 /** Where the floating + asks to add a section: a position in the page's top-level list. */

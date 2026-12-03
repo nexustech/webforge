@@ -111,7 +111,8 @@ export function GripPicker({
   const request = shown?.request;
   const box = boxValueOf(request?.value);
   const size = request === undefined ? undefined : box[request.side];
-  // Within the window and below the title bar: a grip at the canvas's edge can be past them.
+  // The grip's box, within the window and below the title bar: a grip at the canvas's edge can
+  // be past them.
   const at: MenuPoint | null =
     request === undefined
       ? null
@@ -119,6 +120,8 @@ export function GripPicker({
           x: Math.min(Math.max(request.x, 0), window.innerWidth),
           y: Math.min(Math.max(request.y, clearance), window.innerHeight),
         };
+  const gripSize =
+    request === undefined ? undefined : { width: request.width, height: request.height };
 
   const choose = (choice: string) => {
     if (shown === null) return;
@@ -137,7 +140,7 @@ export function GripPicker({
     setShown(null);
   };
 
-  const pairs = shown !== null && shown.sides.includes(ACROSS[shown.request.side]);
+  const pairs = shown?.sides.includes(ACROSS[shown.request.side]) === true;
   const vertical = request?.side === "top" || request?.side === "bottom";
   return (
     <DropdownMenu
@@ -146,9 +149,9 @@ export function GripPicker({
         if (!open) setShown(null);
       }}
     >
-      <MenuPointTrigger at={at} />
+      <MenuPointTrigger at={at} size={gripSize} />
       <DropdownMenuContent
-        // Away from the side it sets, so it never covers it.
+        // Beside the grip, on its side of the element; flipped past it where there's no room.
         side={request?.side ?? "bottom"}
         align="center"
         sideOffset={SIDE_OFFSET}

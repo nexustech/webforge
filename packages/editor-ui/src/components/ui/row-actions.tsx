@@ -25,16 +25,28 @@ export function menuPointOf(event: MouseEvent<Element>): MenuPoint {
 
 /**
  * The trigger of a menu opened at a point rather than from a button: a right-click's menu. It goes
- * inside the menu's `DropdownMenu`; the menu opens from `at`.
+ * inside the menu's `DropdownMenu`; the menu opens from `at`. With a `size`, from the box of that
+ * size at `at` instead, so a menu that flips to the other side for room still never covers it (a
+ * spacing grip's picker, #1830).
  */
-export function MenuPointTrigger({ at }: { readonly at: MenuPoint | null }) {
+export function MenuPointTrigger({
+  at,
+  size,
+}: {
+  readonly at: MenuPoint | null;
+  readonly size?: { readonly width: number; readonly height: number } | undefined;
+}) {
   return (
     <DropdownMenuTrigger asChild>
       {/* The point the menu opens from: the pointer, or the row it was opened for. */}
       <span
         aria-hidden
         className="pointer-events-none fixed size-0"
-        style={{ left: at?.x ?? 0, top: at?.y ?? 0 }}
+        style={{
+          left: at?.x ?? 0,
+          top: at?.y ?? 0,
+          ...(size === undefined ? {} : { width: size.width, height: size.height }),
+        }}
       />
     </DropdownMenuTrigger>
   );

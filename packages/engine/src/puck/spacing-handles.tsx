@@ -495,22 +495,6 @@ export function sidesChosen(
   return keys.shiftKey && field.sides.includes(across) ? [side, across] : [side];
 }
 
-/** A grip's outer end, in its own document: the middle of the edge facing away from the box. */
-function outerEnd(grip: HTMLElement, side: BoxSide): { readonly x: number; readonly y: number } {
-  const box = grip.getBoundingClientRect();
-  const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-  switch (side) {
-    case "top":
-      return { x: middle.x, y: box.top };
-    case "bottom":
-      return { x: middle.x, y: box.bottom };
-    case "left":
-      return { x: box.left, y: middle.y };
-    case "right":
-      return { x: box.right, y: middle.y };
-  }
-}
-
 /** The attribute giving each grip its place in the order Tab and the arrows meet them. */
 const GRIP_INDEX = "data-wf-grip";
 
@@ -746,14 +730,18 @@ export function SpacingHandles({
     boxValueOf(resolveResponsive(responsiveBoxOf(props?.[field.name]), shownBreakpoint()));
 
   const openPicker = (grip: HTMLElement, field: BoxHandleField, side: BoxSide, keys: HeldKeys) => {
-    const end = outerEnd(grip, side);
+    const box = grip.getBoundingClientRect();
+    const from = inEditorWindow(grip.ownerDocument, box.left, box.top);
+    const to = inEditorWindow(grip.ownerDocument, box.right, box.bottom);
     onGripPicker({
       nodeId,
       field: field.name,
       side,
       chosen: sidesChosen(field, side, keys),
       value: shownValue(field),
-      ...inEditorWindow(grip.ownerDocument, end.x, end.y),
+      ...from,
+      width: to.x - from.x,
+      height: to.y - from.y,
     });
   };
 
