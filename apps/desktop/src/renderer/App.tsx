@@ -1,4 +1,11 @@
-import { isMac, type ResizableLayout, Toaster, TooltipProvider, toast } from "@webforge/editor-ui";
+import {
+  EditorLevelProvider,
+  isMac,
+  type ResizableLayout,
+  Toaster,
+  TooltipProvider,
+  toast,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
@@ -225,110 +232,116 @@ export function App({
         <PanelRegistryProvider registry={panels}>
           <ContextualToolbarsProvider registry={toolbars}>
             <TooltipProvider>
-              <div className="flex h-full flex-col">
-                <TitleBar
-                  siteName={siteName}
-                  // On macOS the menus are the menu bar's (LF-13).
-                  menuBar={isMac() ? api.app : undefined}
-                  saveStatus={<AutosaveStatus session={session} loaded={loaded} api={api} />}
-                  aiStatus={
-                    <AiAppsStatus mcp={api.mcp} onOpen={() => registry.run(COMMAND_IDS.aiApps)} />
-                  }
-                  undoSteps={
-                    <UndoStepsMenu
-                      state={session.history.state}
-                      undoTo={(entryId) => session.undoTo(entryId)}
-                    />
-                  }
-                  tools={
-                    <>
-                      <ModeToggle
-                        mode={mode}
-                        onModeChange={(next) => preferences.changeMode(next)}
+              {/* The editor's level, for every panel and dialog's fields (F-ED-11). */}
+              <EditorLevelProvider level={editorLevel}>
+                <div className="flex h-full flex-col">
+                  <TitleBar
+                    siteName={siteName}
+                    // On macOS the menus are the menu bar's (LF-13).
+                    menuBar={isMac() ? api.app : undefined}
+                    saveStatus={<AutosaveStatus session={session} loaded={loaded} api={api} />}
+                    aiStatus={
+                      <AiAppsStatus mcp={api.mcp} onOpen={() => registry.run(COMMAND_IDS.aiApps)} />
+                    }
+                    undoSteps={
+                      <UndoStepsMenu
+                        state={session.history.state}
+                        undoTo={(entryId) => session.undoTo(entryId)}
                       />
-                      <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-                      {/* One Panels menu while the title bar is narrow (#1195). Written out in
+                    }
+                    tools={
+                      <>
+                        <ModeToggle
+                          mode={mode}
+                          onModeChange={(next) => preferences.changeMode(next)}
+                        />
+                        <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+                        {/* One Panels menu while the title bar is narrow (#1195). Written out in
                           full: Tailwind finds its classes in the source as they are. */}
-                      <div className="hidden @min-[960px]/title-bar:contents">
-                        <CommandButton
-                          commandId={COMMAND_IDS.toggleLeftPanels}
-                          icon={<PanelLeftIcon />}
-                        />
-                        <CommandButton
-                          commandId={COMMAND_IDS.toggleDrawer}
-                          icon={<PanelBottomIcon />}
-                        />
-                        <CommandButton
-                          commandId={COMMAND_IDS.toggleRightPanels}
-                          icon={<PanelRightIcon />}
-                        />
-                      </div>
-                      {/* Hidden as a whole: its tooltip's wrapper, not only its button, so no
-                          empty item takes a gap in a wide title bar. */}
-                      <div className="contents @min-[960px]/title-bar:hidden">
-                        <PanelsMenu />
-                      </div>
-                      <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-                    </>
-                  }
-                />
-                <main className="min-h-0 flex-1">
-                  <ShellLayout
-                    layout={panelLayout}
-                    onLayoutChange={rememberLayout}
-                    editorLevel={editorLevel}
-                    center={
-                      <div className="flex h-full flex-col">
-                        <CanvasToolbarHost
-                          session={session}
-                          view={canvasView}
-                          preferences={preferences}
-                        />
-                        <div className="min-h-0 flex-1">
-                          <Editor
-                            session={session}
-                            api={api}
-                            areas={EDITOR_AREAS}
-                            {...(createEngine === undefined ? {} : { createEngine })}
-                            preferences={preferences}
-                            breadcrumbsEnd={
-                              <SelectedElementToolbar session={session} preferences={preferences} />
-                            }
-                            siteWide={siteWide}
-                            ownThemes={ownThemes}
-                            canvasView={canvasView}
-                            canvasPointer={canvasPointer}
+                        <div className="hidden @min-[960px]/title-bar:contents">
+                          <CommandButton
+                            commandId={COMMAND_IDS.toggleLeftPanels}
+                            icon={<PanelLeftIcon />}
+                          />
+                          <CommandButton
+                            commandId={COMMAND_IDS.toggleDrawer}
+                            icon={<PanelBottomIcon />}
+                          />
+                          <CommandButton
+                            commandId={COMMAND_IDS.toggleRightPanels}
+                            icon={<PanelRightIcon />}
                           />
                         </div>
-                      </div>
+                        {/* Hidden as a whole: its tooltip's wrapper, not only its button, so no
+                          empty item takes a gap in a wide title bar. */}
+                        <div className="contents @min-[960px]/title-bar:hidden">
+                          <PanelsMenu />
+                        </div>
+                        <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+                      </>
                     }
                   />
-                </main>
-              </div>
-              <HelpCommands help={api.help} />
-              <ReportProblem
-                api={api.app}
-                copyText={(text) => api.clipboard.copyText(text)}
-                preferences={preferences}
-              />
-              <DiagnosticsWindow api={api.app} />
-              <AboutDialog info={info} />
-              <OpenSourceLicences licences={api.app} />
-              <ShortcutSheet />
-              <SiteCommands
-                project={api.project}
-                templates={api.templates}
-                ai={api.ai}
-                // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
-                refuseBrief={() => preferences.getState().mode === "content"}
-              />
-              {/* While another site opens, from File › Open or the like, a second does nothing:
+                  <main className="min-h-0 flex-1">
+                    <ShellLayout
+                      layout={panelLayout}
+                      onLayoutChange={rememberLayout}
+                      editorLevel={editorLevel}
+                      center={
+                        <div className="flex h-full flex-col">
+                          <CanvasToolbarHost
+                            session={session}
+                            view={canvasView}
+                            preferences={preferences}
+                          />
+                          <div className="min-h-0 flex-1">
+                            <Editor
+                              session={session}
+                              api={api}
+                              areas={EDITOR_AREAS}
+                              {...(createEngine === undefined ? {} : { createEngine })}
+                              preferences={preferences}
+                              breadcrumbsEnd={
+                                <SelectedElementToolbar
+                                  session={session}
+                                  preferences={preferences}
+                                />
+                              }
+                              siteWide={siteWide}
+                              ownThemes={ownThemes}
+                              canvasView={canvasView}
+                              canvasPointer={canvasPointer}
+                            />
+                          </div>
+                        </div>
+                      }
+                    />
+                  </main>
+                </div>
+                <HelpCommands help={api.help} />
+                <ReportProblem
+                  api={api.app}
+                  copyText={(text) => api.clipboard.copyText(text)}
+                  preferences={preferences}
+                />
+                <DiagnosticsWindow api={api.app} />
+                <AboutDialog info={info} />
+                <OpenSourceLicences licences={api.app} />
+                <ShortcutSheet />
+                <SiteCommands
+                  project={api.project}
+                  templates={api.templates}
+                  ai={api.ai}
+                  // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
+                  refuseBrief={() => preferences.getState().mode === "content"}
+                />
+                {/* While another site opens, from File › Open or the like, a second does nothing:
                   this says why, after the one delay (#1745). */}
-              <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
-              <SettingsHost registry={settings} />
-              <WindowDialogs registry={windowDialogs} />
-              <SiteWideConfirmDialog confirm={siteWide} />
-              <Toaster theme={theme} />
+                <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
+                <SettingsHost registry={settings} />
+                <WindowDialogs registry={windowDialogs} />
+                <SiteWideConfirmDialog confirm={siteWide} />
+                <Toaster theme={theme} />
+              </EditorLevelProvider>
             </TooltipProvider>
           </ContextualToolbarsProvider>
         </PanelRegistryProvider>

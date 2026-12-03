@@ -37,7 +37,7 @@ On the right, **Recent sites** lists the sites you've opened, newest first.
 - The pin, beside the site's name, keeps a site at the top of the list.
 - The **×** takes a site off the list. It doesn't delete the site's file.
 
-If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**.
+If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**. A site you double-clicked that can't be opened says the same in a message of its own, with **Choose Another File…** and **Close**; a site saved by a newer version of {appName} has **Close** only, as updating {appName} is what opens it.
 
 The **Help** tab lists the help pages to start with (this one, _The editor_ and _Keyboard shortcuts_), then the keyboard shortcuts and the example site.
 

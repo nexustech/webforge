@@ -5,6 +5,8 @@ import type { Call, Subscribe } from "./call.js";
 export const appApi = (call: Call, subscribe: Subscribe): AppApi => ({
   getInfo: () => call("getAppInfo"),
   openCrashReports: () => call("openCrashReports"),
+  hasCrashNotice: () => call("hasCrashNotice"),
+  markCrashNoticeSeen: () => call("markCrashNoticeSeen"),
   reportError: (kind, error) => call("reportError", kind, error),
   logFailure: (context, code) => call("logFailure", context, code),
   recordUsage: (usage) => call("recordUsage", usage),

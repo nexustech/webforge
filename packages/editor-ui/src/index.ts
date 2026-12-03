@@ -12,6 +12,11 @@ export type {
   GroupAction,
   OptionGroup,
 } from "./components/edit/edit-panel-types.js";
+export {
+  type EditorLevel,
+  EditorLevelProvider,
+  useEditorLevel,
+} from "./components/edit/editor-level.js";
 export { FieldRenderersProvider } from "./components/edit/field-context.js";
 export type {
   FieldChoice,

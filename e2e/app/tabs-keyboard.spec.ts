@@ -23,7 +23,7 @@ test.afterEach(async () => {
 test("Shift+Tab leaves Theme Studio's section tabs, and Tab comes back to the one chosen (#1650)", async () => {
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
-  const components = studio.getByRole("tab", { name: "Components" });
+  const components = studio.getByRole("tab", { name: "Sections and elements" });
   await components.click();
   // Before #1650, Shift+Tab from here stayed on the tab, however many times it was pressed.
   await tabUntil(page, studio.getByRole("button", { name: "Close", exact: true }), {

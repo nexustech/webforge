@@ -4,6 +4,7 @@ import { createStore } from "zustand/vanilla";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { WindowContext } from "../editor/areas.js";
 import {
+  crashNoticeIfUnseen,
   noticeAfterRestart,
   startupNoticesArea,
   startupNoticeText,
@@ -13,7 +14,9 @@ import {
 
 // A notice once the window has started over with a site just made, or opened from a ZIP (#1740).
 
-const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }),
+);
 vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<typeof import("@webforge/editor-ui")>()),
   toast,
@@ -39,10 +42,34 @@ const SITE: RecentSite = {
   open: true,
 };
 
-/** The area registered with `sites` on the Recent list and the tour `showing` or not. */
-function registered(sites: RecentSite[], showing = false) {
+/** Main's side of the notice after a crash: whether one is `unseen`, until it's marked seen. */
+function crashes(unseen: boolean) {
+  const main = { unseen };
+  return {
+    main,
+    hasCrashNotice: vi.fn(async () => main.unseen),
+    markCrashNoticeSeen: vi.fn(async () => {
+      main.unseen = false;
+      return null;
+    }),
+    openCrashReports: vi.fn(async () => null),
+  };
+}
+
+/**
+ * The area registered with `sites` on the Recent list, the tour `showing` or not, and main's
+ * side of the notice after a crash: `app`, or one with a crash unseen when `crashed`.
+ */
+function registered(
+  sites: RecentSite[],
+  showing = false,
+  crashed: boolean | ReturnType<typeof crashes> = false,
+) {
   const tour = createStore<boolean>(() => showing);
-  const api = { project: { listRecent: vi.fn(async () => sites) } };
+  const api = {
+    project: { listRecent: vi.fn(async () => sites) },
+    app: typeof crashed === "boolean" ? crashes(crashed) : crashed,
+  };
   const dispose = startupNoticesArea.register({
     api,
     use: () => tour,
@@ -117,6 +144,82 @@ describe("the notice asked for before the window started over (#1740)", () => {
 
     await Promise.resolve();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("the notice after a crash (#1733)", () => {
+  /** The notice's options, as the toast was given them. */
+  const shown = () => toast.info.mock.calls[0] as unknown as [string, Record<string, unknown>];
+
+  it("says {appName} closed and the work was saved, stays until closed, and offers the folder", async () => {
+    const { api } = registered([SITE], false, true);
+
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+    const [title, options] = shown();
+    expect(title).toBe("Webforge closed unexpectedly. Your work was saved.");
+    expect(options).toMatchObject({
+      description:
+        "A crash report was saved on this computer. It contains no site content or personal details, and nothing was sent anywhere.",
+      duration: Number.POSITIVE_INFINITY,
+      closeButton: true,
+      action: { label: "Open Crash Reports Folder" },
+    });
+    (options.action as { onClick: () => void }).onClick();
+    expect(api.app.openCrashReports).toHaveBeenCalledOnce();
+    // Told once it has shown.
+    expect(api.app.markCrashNoticeSeen).toHaveBeenCalledOnce();
+  });
+
+  it("waits while the tour's offer shows, and comes once it's answered", async () => {
+    const { api, tour } = registered([SITE], true, true);
+
+    await vi.waitFor(() => expect(api.app.hasCrashNotice).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(api.app.markCrashNoticeSeen).not.toHaveBeenCalled();
+
+    tour.setState(false, true);
+    expect(toast.info).toHaveBeenCalledOnce();
+    expect(api.app.markCrashNoticeSeen).toHaveBeenCalledOnce();
+  });
+
+  it("is kept for the next window when this one starts over before the tour ends", async () => {
+    const main = crashes(true);
+    const first = registered([SITE], true, main);
+    await vi.waitFor(() => expect(main.hasCrashNotice).toHaveBeenCalledOnce());
+    // A site opened from Recent, or from the tour's offer: the window starts over.
+    first.dispose();
+    first.tour.setState(false, true);
+    await Promise.resolve();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(main.main.unseen).toBe(true);
+
+    registered([SITE], false, main);
+
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+    expect(main.main.unseen).toBe(false);
+  });
+
+  it("shows nothing without a crash, or when the window closes first", async () => {
+    const calm = registered([SITE]);
+    await vi.waitFor(() => expect(calm.api.app.hasCrashNotice).toHaveBeenCalledOnce());
+
+    const { dispose, tour } = registered([SITE], true, true);
+    dispose();
+    tour.setState(false, true);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("shows at once where there's nothing to wait for, as on the start screen", async () => {
+    const app = crashes(true);
+
+    crashNoticeIfUnseen(app);
+
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+    expect(app.markCrashNoticeSeen).toHaveBeenCalledOnce();
   });
 });
 

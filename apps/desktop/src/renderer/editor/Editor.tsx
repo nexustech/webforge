@@ -388,8 +388,14 @@ export function Editor({
     () =>
       engine === null || canvasView === undefined
         ? undefined
-        : connectCanvasView(engine, canvasView),
-    [engine, canvasView],
+        : connectCanvasView(engine, canvasView, {
+            // The same changes the session shows the engine (`engine.setViewport`).
+            onViewport: (listener) =>
+              session.ui.subscribe((state, previous) => {
+                if (state.viewport !== previous.viewport) listener();
+              }),
+          }),
+    [engine, canvasView, session],
   );
   useEffect(
     () => (engine === null ? undefined : canvasPointer?.connect(engine)),

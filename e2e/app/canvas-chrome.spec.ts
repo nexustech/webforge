@@ -717,9 +717,6 @@ test.describe("the backdrop round the page (#1902)", () => {
         const faults: string[] = [];
         for (const device of ["Mobile", "Tablet", "Desktop"]) {
           await toolbar.getByRole("radio", { name: device }).click();
-          // Fit chosen too: a device view chosen within a second of a zoom the canvas showed
-          // already keeps that zoom (#1905).
-          await zoom.selectOption("fit");
           await settledFit(page);
           faults.push(...(await bands(`${device} at Fit`)));
           await zoom.selectOption("100%");

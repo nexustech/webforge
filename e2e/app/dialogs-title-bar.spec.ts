@@ -27,9 +27,9 @@ const cornerClose = (dialog: Locator) => dialog.locator(':scope > button[aria-la
 
 test("Theme Studio's X closes Theme Studio, not the app, with nothing to ask (#1411, M1)", async () => {
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
-  await studio().getByRole("tab", { name: "Components" }).click();
+  await studio().getByRole("tab", { name: "Sections and elements" }).click();
   await studio()
-    .getByRole("combobox", { name: "Sections and elements" })
+    .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Features" });
   await studio()
     .locator('[data-field="lookBackground"]')

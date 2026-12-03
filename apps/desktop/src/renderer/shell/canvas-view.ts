@@ -51,23 +51,42 @@ const sameZoom = (a: number, b: number) => Math.abs(a - b) < 0.005;
  */
 const ZOOM_SETTLE_MS = 1_000;
 
+/** How {@link connectCanvasView} learns of time and of the device view. */
+type CanvasViewOptions = {
+  /** The clock {@link ZOOM_SETTLE_MS} is measured on. */
+  readonly now?: () => number;
+  /**
+   * Calls `listener` whenever the canvas is to show a new device view or width, and returns a
+   * function that stops it.
+   */
+  readonly onViewport?: (listener: () => void) => () => void;
+};
+
 /**
  * Keeps a canvas engine and the canvas view in step: the chosen zoom goes to the engine, and the
  * size and scale it shows come back for the readout. The engine's reports are the truth: a chosen
- * zoom stays as the canvas changes size (#1817), but a device view fits the page again, so a
- * chosen zoom that the canvas no longer shows becomes Fit (see {@link ZOOM_SETTLE_MS} for one not
- * shown yet). At Fit, the page follows the canvas's size.
+ * zoom stays as the canvas changes size (#1817), but a device view fits the page again, so it shows
+ * Fit at once, and a chosen zoom that the canvas no longer shows becomes Fit (see
+ * {@link ZOOM_SETTLE_MS} for one not shown yet). At Fit, the page follows the canvas's size.
  * Returns a function that disconnects them.
  */
 export function connectCanvasView(
   engine: ZoomableCanvas,
   view: CanvasView,
-  now: () => number = () => performance.now(),
+  { now = () => performance.now(), onViewport }: CanvasViewOptions = {},
 ): () => void {
   /** A zoom asked of the engine that no report has shown yet, and when it was asked. */
   let requested: { readonly zoom: number; readonly at: number } | null = null;
+  /**
+   * The scale the canvas last reported, while it still holds: a new device view makes it unknown
+   * until the next report.
+   */
+  let shown: number | null = null;
   const send = (zoom: CanvasZoom) => {
-    requested = zoom === "fit" ? null : { zoom, at: now() };
+    // A zoom the canvas already shows brings no report, as the engine reports only a change, so it
+    // isn't waited for (#1905). Puck is still told it was chosen.
+    const settled = zoom === "fit" || (shown !== null && sameZoom(shown, zoom));
+    requested = settled ? null : { zoom, at: now() };
     engine.setZoom(zoom);
   };
   send(view.getState().zoom);
@@ -77,7 +96,15 @@ export function connectCanvasView(
       send(state.zoom);
     }
   });
+  const stopViewport = onViewport?.(() => {
+    // The engine fits the page to a new device view (#1817): a zoom chosen before it, shown or
+    // waiting, gives way to Fit now, not at the next report (#1905).
+    requested = null;
+    shown = null;
+    if (view.getState().zoom !== "fit") view.setState({ zoom: "fit" });
+  });
   const stopSize = engine.onCanvasSize((size) => {
+    shown = size.zoom;
     const { zoom } = view.getState();
     if (requested !== null) {
       if (sameZoom(size.zoom, requested.zoom)) {
@@ -98,6 +125,7 @@ export function connectCanvasView(
   });
   return () => {
     stopZoom();
+    stopViewport?.();
     stopSize();
   };
 }

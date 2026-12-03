@@ -33,7 +33,6 @@ function setUp(
   const all: RecoveryDialogs = {
     ask: vi.fn(async () => "cancel" as const),
     chooseBackup: vi.fn(async () => undefined),
-    noBackups: vi.fn(async () => undefined),
     ...dialogs,
   };
   const run = () => openOrRecover(session, "/sites/Bakery.wforge", backups, all);
@@ -65,7 +64,7 @@ describe("openOrRecover", () => {
     // Any other file that isn't a site: no backups, so just the usual failure, no message.
     const other = setUp([notASite], [], {});
     await expect(other.run()).resolves.toEqual(notASite);
-    expect(other.dialogs.noBackups).not.toHaveBeenCalled();
+    expect(other.dialogs.ask).not.toHaveBeenCalled();
   });
 
   it("restores the latest backup of a damaged site and opens it", async () => {
@@ -96,24 +95,26 @@ describe("openOrRecover", () => {
     expect(stranger.backups.restore).not.toHaveBeenCalled();
   });
 
-  it("leaves the damaged site alone when the user cancels", async () => {
+  it("leaves the damaged site alone when the user cancels, as canceled, told already (#1733)", async () => {
     for (const dialogs of [
       { ask: vi.fn(async () => "cancel" as const) },
       { ask: vi.fn(async () => "choose" as const), chooseBackup: vi.fn(async () => undefined) },
     ]) {
       const { run, backups } = setUp([corrupt], [latest], dialogs);
 
-      await expect(run()).resolves.toEqual(corrupt);
+      // Not the failure: a caller would say again what the recovery box just said.
+      await expect(run()).resolves.toEqual({ status: "canceled" });
       expect(backups.restore).not.toHaveBeenCalled();
     }
   });
 
-  it("says so when a damaged site has no backup yet", async () => {
+  it("gives the damaged site's failure without a box when it has no backup yet (#1733)", async () => {
     const { run, dialogs } = setUp([corrupt], [], {});
 
+    // The caller says the file is damaged and what to do next: one message, not two.
     await expect(run()).resolves.toEqual(corrupt);
-    expect(dialogs.noBackups).toHaveBeenCalled();
     expect(dialogs.ask).not.toHaveBeenCalled();
+    expect(dialogs.chooseBackup).not.toHaveBeenCalled();
   });
 });
 

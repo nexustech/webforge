@@ -152,13 +152,13 @@ for (const size of SIZES) {
     await expect(dialog.getByRole("button", { name: "Change" })).toBeFocused();
   });
 
-  test(`Theme Studio's Components gives its controls the height, its preview beside them, ${at} (H3)`, async () => {
+  test(`Theme Studio's Sections and elements gives its controls the height, its preview beside them, ${at} (H3)`, async () => {
     await sizeWindow(app, page, size);
     await chooseFromMenu(app, page, "Site", "Theme Studio…");
     const dialog = page.getByRole("dialog", { name: "Theme Studio" });
-    await dialog.getByRole("tab", { name: "Components" }).click();
+    await dialog.getByRole("tab", { name: "Sections and elements" }).click();
 
-    const controls = dialog.getByRole("tabpanel", { name: "Components" });
+    const controls = dialog.getByRole("tabpanel", { name: "Sections and elements" });
     const preview = dialog.getByRole("region", { name: /as it looks in this theme$/ });
     expect(await heightOf(controls)).toBeGreaterThanOrEqual((await heightOf(dialog)) / 2);
     await expectPreviewBeside(dialog, controls, preview, size.short, `Theme Studio, ${at}`);
@@ -169,8 +169,8 @@ for (const size of SIZES) {
         controls.locator("[data-field]").last(),
         preview,
       ],
-      `Theme Studio's Components, ${at}`,
+      `Theme Studio's Sections and elements, ${at}`,
     );
-    await expectFocusClearOfHeadings(controls, `Theme Studio's Components, ${at}`);
+    await expectFocusClearOfHeadings(controls, `Theme Studio's Sections and elements, ${at}`);
   });
 }

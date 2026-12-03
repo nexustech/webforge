@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Toaster, toast } from "@webforge/editor-ui";
-import { afterEach, describe, expect, it } from "vitest";
-import { startupNoticeText } from "./startup-notices.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { showCrashNotice, startupNoticeText } from "./startup-notices.js";
 
 // A screen reader reads each notice as it appears (#1740, UI rules §9.2): the notices are in the
 // Toaster's live region, which says what's added to it, title and next step both.
@@ -27,5 +27,23 @@ describe("the notices that say what to do next (#1740)", () => {
     expect(region?.getAttribute("aria-live")).toBe("polite");
     expect(region?.getAttribute("aria-relevant")).toContain("additions");
     expect(region?.textContent).toContain(description);
+  });
+});
+
+describe("the notice after a crash (#1733)", () => {
+  it("is read as it appears, with the folder's button and a Close button", async () => {
+    render(<Toaster theme="dark" />);
+    const app = {
+      openCrashReports: vi.fn(async () => null),
+      markCrashNoticeSeen: vi.fn(async () => null),
+    };
+
+    act(() => showCrashNotice(app));
+
+    const shown = await screen.findByText("Webforge closed unexpectedly. Your work was saved.");
+    expect(shown.closest("[aria-live]")?.getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open Crash Reports Folder" }));
+    expect(app.openCrashReports).toHaveBeenCalledOnce();
   });
 });

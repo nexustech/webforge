@@ -4,14 +4,14 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Themes, colours and fonts
 
 Your site's **theme** sets its colours, fonts, text sizes, buttons, corners and spacing on every page. Change it and the whole site follows, so everything stays consistent. Each change is a single step you can undo.
 
-A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this). A look changed in Theme Studio's **Components** applies at once, with **Undo**.
+A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this). A look changed in Theme Studio's **Sections and elements** applies at once, with **Undo**.
 
 You'll find the **Theme** panel in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
 
@@ -87,11 +87,11 @@ Built-in themes never change. The first time you change one, {appName} saves **y
 - **Colours:** every colour and its shades, for the page and for reversed sections side by side, and [your colours](#your-colours). **Colours from an Image…** suggests brand colours from your logo or a photo in Media.
 - **Text:** size, weight and line spacing for each kind of text.
 - **Styles:** corners, shadows and the other settings, drawn as examples.
-- **Components:** the look of every kind of section and element across the site, such as every Button or every card. Choose which kind from the list beside the tabs; a kind whose look you've changed says **(changed)** there. Beside the list, **Reset Button to Default** (named for the kind you chose) takes every Button back to the theme's colours, text and styles. It leaves the button settings above the look as they are, and an element you styled with **Style This…** keeps its style. While nothing is changed it's greyed out; point at it, or move to it with Tab, to see why. In the settings, a dot beside a setting's name, and beside its group's name, shows what you've changed. A gradient is added as in **Style This…**: choose its direction, and it starts as Brand to Accent ([Gradients](styling.md#gradients)).
+- **Sections and elements:** the look of every kind of section and element across the site, such as every Button or every card. Choose which kind from the list beside the tabs; a kind whose look you've changed says **(changed)** there. Beside the list, **Reset Button to Default** (named for the kind you chose) takes every Button back to the theme's colours, text and styles. It leaves the button settings above the look as they are, and an element you styled with **Style This…** keeps its style. While nothing is changed it's greyed out; point at it, or move to it with Tab, to see why. In the settings, a dot beside a setting's name, and beside its group's name, shows what you've changed. A gradient is added as in **Style This…**: choose its direction, and it starts as Brand to Accent ([Gradients](styling.md#gradients)).
 
 Beside Colours, Text and Styles, on the right, a sample page shows your theme on Desktop and Mobile as you change it, while the settings use the window's full height on the left. In a smaller window, one shows at a time: choose **Desktop** or **Mobile** above it. To give it more room, drag the line between it and the settings, or select the line and use the arrow keys.
 
-In **Components**, the kind you chose is shown in the same place, and each group's name stays at the top while you scroll through its settings. Where a kind has nothing in it yet, it's shown with sample content to see its look against: a heading and text in a Section, slides in a Carousel, made-up profiles in Social links, an empty space for a video or map. A section is shown as on a page, made smaller to fit; an element, such as a Button or a Divider, at its own size, so a change to it shows. So are the Contact buttons, which stay in the screen's corner at their own size on your website. The sample page and these previews show made-up contact details too, never your own, and none of it goes on your pages. As on every tab, each change applies at once: {appName} doesn't ask first. A note at the bottom of the window then says what changed and how far, such as "Changed every Button on your site (12)", with **Undo**, which puts it back in one step. Ctrl+Z (Cmd+Z on a Mac) undoes it too. On **Styles**, a change such as the corners says how many pages it changed.
+In **Sections and elements**, the kind you chose is shown in the same place, and each group's name stays at the top while you scroll through its settings. Where a kind has nothing in it yet, it's shown with sample content to see its look against: a heading and text in a Section, slides in a Carousel, made-up profiles in Social links, an empty space for a video or map. A section is shown as on a page, made smaller to fit; an element, such as a Button or a Divider, at its own size, so a change to it shows. So are the Contact buttons, which stay in the screen's corner at their own size on your website. The sample page and these previews show made-up contact details too, never your own, and none of it goes on your pages. As on every tab, each change applies at once: {appName} doesn't ask first. A note at the bottom of the window then says what changed and how far, such as "Changed every Button on your site (12)", with **Undo**, which puts it back in one step. Ctrl+Z (Cmd+Z on a Mac) undoes it too. On **Styles**, a change such as the corners says how many pages it changed.
 
 ### Your colours
 
