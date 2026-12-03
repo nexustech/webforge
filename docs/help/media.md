@@ -2,48 +2,48 @@
 
 id: media
 title: Media
-summary: Add pictures and documents to your site, describe them, and choose what stays in view.
+summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
 updated: 2026-12-03
 ---
 
 # Media
 
-**Media**, in the right column, holds your site's pictures and documents. They're kept inside your site's file, so they travel with it.
+**Media**, in the right column, holds your site's images and files. They're kept inside your site's file, so they travel with it.
 
 ## Adding files
 
 - Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If a drop takes more than a second, a notice counts them in, such as _3 of 20 added_. **Cancel** stops it before the next one: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**. If something goes wrong partway, those already in stay too, and {appName} says why the rest didn't come in.
-- Paste a picture onto the page and it's added to Media.
+- Paste an image onto the page and it's added to Media.
 - In an image option, **Add a New Image…** adds one and places it straight away.
 
 {appName} takes:
 
-- **pictures:** JPEG and PNG;
-- **documents:** PDF, Word, Excel, PowerPoint, OpenDocument, plain text and CSV.
+- **images:** JPEG and PNG;
+- **files:** PDF, Word, Excel, PowerPoint, OpenDocument, plain text and CSV.
 
-Each file can be up to 50 MB, and each picture up to 50 megapixels. {appName} counts a megabyte as 1,000,000 bytes, as a Mac does, so Windows' File Explorer shows the same file a little smaller: 50 MB here is about 47.6 MB there. A file gets a web-friendly name from its file name, such as `shop-front`.
+Each file can be up to 50 MB, and each image up to 50 megapixels. {appName} counts a megabyte as 1,000,000 bytes, as a Mac does, so Windows' File Explorer shows the same file a little smaller: 50 MB here is about 47.6 MB there. A file gets a web-friendly name from its file name, such as `shop-front`.
 
-Media, and every place you choose a picture (an Image's **Choose an Image…**, Site Settings' **Logo** and **Site icon**, a page's **Share image**), shows each file by its file name. A long name is shortened in the middle, keeping its end and its extension, such as `rive…ast.jpg`; point at it to see it whole.
+Media, and every place you choose an image (an Image's **Choose an Image…**, Site Settings' **Logo** and **Site icon**, a page's **Share image**), shows each file by its file name. A long name is shortened in the middle, keeping its end and its extension, such as `rive…ast.jpg`; point at it to see it whole.
 
-## A picture's details
+## An image's details
 
-Select a picture in Media to see:
+Select an image in Media to see:
 
-- **Alt text:** a short description for people who can't see the picture, such as "Fresh bread on the counter". It's used everywhere the picture is placed, and search engines read it too. [Site Check](site-check.md) lists pictures without it.
-- **Focal point:** click the part of the picture that must stay in view. When a shape or a small screen cuts the picture to fit, that part stays.
+- **Alt text:** a short description for people who can't see the image, such as "Fresh bread on the counter". It's used everywhere the image is placed, and search engines read it too. [Site Check](site-check.md) lists images without it.
+- **Focal point:** click the part of the image that must stay in view. When a shape or a small screen cuts the image to fit, that part stays.
 - **Crop:** _Original_, _Square_, _4:3_, _3:2_, _16:9_ or _3:4_, centred on the focal point.
-- **Replace…:** swaps in a new file everywhere the picture is used. Its name, alt text and focal point stay.
+- **Replace…:** swaps in a new file everywhere the image is used. Its name, alt text and focal point stay.
 - **Delete:** says how many pages use it first. You can undo it.
 
-## Placing a picture
+## Placing an image
 
-Image options in the Edit panel have **Choose an Image…**. Double-click a picture, or press Enter, to place it. **Alt text here** gives this one place its own description; leave it empty to use the one from Media.
+Image options in the Edit panel have **Choose an Image…**. Double-click an image, or press Enter, to place it. **Alt text here** gives this one place its own description; leave it empty to use the one from Media.
 
-## Documents
+## Files
 
 Files show their type and size, such as "Word file, 820 KB". To offer one on your site, [link to it](links.md) with the **File** kind of link. Only files something links to go on your website.
 
 ## On your website
 
-When you export, {appName} makes each picture in modern sizes for phones, tablets and computers. Each has a copy that older browsers can show. Pictures load as visitors scroll to them, so pages open quickly. Pictures and documents that no page uses are left out.
+When you export, {appName} makes each image in modern sizes for phones, tablets and computers. Each has a copy that older browsers can show. Images load as visitors scroll to them, so pages open quickly. Images and files that no page uses are left out.
