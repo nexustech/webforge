@@ -134,8 +134,9 @@ jobs:
           # What the editor UI's and the site components' stories render (.storybook/main.ts and
           # their imports), and the templates' thumbnails (the pipeline's export of each, 2.14b).
           storybook='^(packages/(editor-ui|i18n|model|history|engine|site-components|themes|pipeline|templates)/|apps/desktop/src/renderer/|e2e/visual/|e2e/playwright\.visual\.config\.ts$|e2e/package\.json$)'
-          # The dependencies: any manifest, the lockfile or the workspace file (overrides, catalog).
-          deps='(^|/)package.json$|^pnpm-(lock|workspace).yaml$'
+          # The dependencies: any manifest, the lockfile or the workspace file (overrides, catalog),
+          # and the check that the ignored advisories aren't in what the app ships (#1861).
+          deps='(^|/)package.json$|^pnpm-(lock|workspace).yaml$|^tools/src/(audit-ignores|third-party-notices)\.ts$'
           # The FTP, FTPS and SFTP publishers, which the file-transfer job publishes with (4.3).
           transfer='^packages/(publish|errors)/'
           # What the benchmarks measure (bench/, 5.1): the history, storage, pipeline and Site Check,
@@ -164,11 +165,13 @@ jobs:
     # them, and every night. Dependabot can't see packages taken from the pnpm catalog ("catalog:"
     # in a manifest), so this is the check that covers every dependency. Fails on a high or
     # critical advisory in any dependency, and on a moderate one in what the app ships (#656).
+    # The advisories it ignores (pnpm-workspace.yaml) stay with the build and test tools: the last
+    # step fails if a vulnerable copy of one's package is in what the app ships (#1861).
     name: Dependency audit
     needs: changes
     if: needs.changes.outputs.audit == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -180,12 +183,24 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: pnpm
 
       - name: pnpm audit (high and critical)
         run: pnpm audit --audit-level=high
 
       - name: pnpm audit of production dependencies (moderate and above)
         run: pnpm audit --prod --audit-level=moderate
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the desktop app's bundles (their notices list what it ships)
+        run: pnpm --filter @webforge/desktop build
+
+      - name: The ignored advisories aren't in what the app ships (#1861)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/src/audit-ignores.ts --notices apps/desktop/out/notices
 
   help:
     # The help pages in docs/help (5.4b, HP-5): their front matter, links, anchors and component

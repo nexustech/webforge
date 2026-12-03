@@ -173,16 +173,6 @@ const FAILING_PLAYS = "Tests/Failing play";
 /** The title of the cut-text check's own stories (#1865), among {@link FAILS_ON_PURPOSE}'s. */
 const CUT_TEXT_STORIES = "Tests/Cut text";
 
-/** The breadcrumb's steps at full fold, squeezed narrower than "H…" or "C…" until #1890. */
-const BREADCRUMB_AT_FULL_FOLD = {
-  issue: 1890,
-  texts: [
-    "squeezed: Home",
-    "squeezed: Columns",
-    "squeezed: Boiler Servicing, Repairs and Emergency Callouts Across Town",
-  ],
-};
-
 /**
  * Stories that show text cut short with no tooltip today (#1865), by id.
  * An entry gives the texts that may be cut (a date as a pattern, as the time zone decides its
@@ -196,11 +186,7 @@ const BREADCRUMB_AT_FULL_FOLD = {
 const KNOWN_CUT: ReadonlyMap<
   string,
   { readonly issue: number; readonly texts: readonly (string | RegExp)[] }
-> = new Map([
-  // The breadcrumb at full fold: its steps' ellipses clipped to two dots in CI's fonts.
-  ["shell-elementtoolbarrow--columns-narrow", BREADCRUMB_AT_FULL_FOLD],
-  ["shell-elementtoolbarrow--long-page-name", BREADCRUMB_AT_FULL_FOLD],
-]);
+> = new Map();
 
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>

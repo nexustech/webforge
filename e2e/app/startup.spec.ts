@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
@@ -51,16 +44,7 @@ test.afterEach(async () => {
 
 /** Launches the app for someone in the light theme, which the start-up screen must be drawn in. */
 async function launchInLightTheme(): Promise<WebforgeApp> {
-  const userDataDir = join(dir, "user-data");
-  mkdirSync(userDataDir, { recursive: true });
-  writeFileSync(
-    join(userDataDir, "preferences.json"),
-    JSON.stringify({
-      theme: "light",
-      onboarding: { tour: "new", tipsSeen: [], showTips: false },
-    }),
-  );
-  return launchDesktopApp({ userDataDir });
+  return launchDesktopApp({ userDataDir: join(dir, "user-data"), theme: "light" });
 }
 
 /** The start-up screen's indeterminate bar, named by its label. */
