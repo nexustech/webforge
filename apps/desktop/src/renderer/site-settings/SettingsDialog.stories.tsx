@@ -25,6 +25,8 @@ function parts() {
     () => undefined,
     // A beta version: Updates follows Beta until the person chooses (5.2).
     "0.9.0",
+    // A Windows install, which looks for updates by itself and says so (#1746).
+    () => true,
   );
   const site = starterSite();
   site.settings.general = { name: "Rosa's Bakery", description: "", language: "en-GB" };

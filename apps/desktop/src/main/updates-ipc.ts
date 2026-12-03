@@ -6,21 +6,28 @@ import { logFailure } from "./log.js";
 import { createUpdateService, type Updater, type UpdateService } from "./updates.js";
 
 /**
- * Webforge's own updates as a feature (0.5a): `updates:status` tells the window the update's state.
+ * Webforge's own updates as a feature (0.5a): `updates:status` tells the window the update's state,
+ * and `updates:automatic` whether this build looks for them by itself (#1746).
  * Installing a downloaded one is quitting's last step (`closeThenExit`'s `install`), not this
  * feature's `quit`, so it never starts while other features are still writing. `service` is looked
  * up as it's called: it starts after the window opens, and never in a build that doesn't update
  * itself, whose state is always `idle`.
  */
-export function updatesFeature(service: () => UpdateService | undefined): AppFeature {
+export function updatesFeature(
+  service: () => UpdateService | undefined,
+  supported: boolean,
+): AppFeature {
   return {
-    register: (ipc, isTrustedSender) =>
+    register: (ipc, isTrustedSender) => {
       registerIpcHandler(
         ipc,
         "updatesStatus",
         isTrustedSender,
         () => service()?.status() ?? { state: "idle" },
-      ),
+      );
+      // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
+      registerIpcHandler(ipc, "updatesAutomatic", isTrustedSender, () => supported);
+    },
   };
 }
 
@@ -47,7 +54,7 @@ export function createUpdates(
 ): AppFeature & { readonly service: () => UpdateService | undefined } {
   let service: UpdateService | undefined;
   return {
-    ...updatesFeature(() => service),
+    ...updatesFeature(() => service, deps.supported),
     service: () => service,
     started() {
       if (!deps.supported) return;

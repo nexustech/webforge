@@ -163,14 +163,28 @@ type UpdatesValues = { readonly channel: UpdateChannel };
 
 const updatesSchema = z.strictObject({ channel: updateChannelSchema });
 
-/** Updates (5.2): the channel {appName}'s updates come from, Stable or Beta. */
-const UPDATES: FormSpec<UpdatesValues, z.infer<typeof updatesSchema>> = {
+/**
+ * What Settings › Updates says first (#1746, UR-6): that this build looks for updates by itself,
+ * and on what, or how to update it instead. Nothing while main hasn't said which it is.
+ */
+function updatesSaid(automatic: boolean | undefined): string[] {
+  if (automatic === undefined) return [];
+  return [t(automatic ? "settings.updates.automatic" : "settings.updates.manual")];
+}
+
+/**
+ * Updates (5.2): the channel {appName}'s updates come from, Stable or Beta, below whether this
+ * build looks for them by itself (`automatic`, #1746).
+ */
+const updatesSpec = (
+  automatic: () => boolean | undefined,
+): FormSpec<UpdatesValues, z.infer<typeof updatesSchema>> => ({
   fields: () => [
     {
       kind: "select",
       name: "channel",
       label: t("settings.updates.channel"),
-      help: t("settings.updates.channelHelp"),
+      help: [...updatesSaid(automatic()), t("settings.updates.channelHelp")].join(" "),
       options: [
         { label: t("settings.updates.stable"), value: "stable" },
         { label: t("settings.updates.beta"), value: "beta" },
@@ -180,7 +194,7 @@ const UPDATES: FormSpec<UpdatesValues, z.infer<typeof updatesSchema>> = {
   ],
   schema: updatesSchema,
   toModel: (values) => values,
-};
+});
 
 /**
  * AI apps (F-AI-1, #752): a line that opens *AI apps…*. Its own dialog acts at once, so it isn't a
@@ -233,6 +247,8 @@ export function registerAppSettings(
   preferences: PreferencesStore,
   openAiApps: (() => void) | undefined,
   appVersion: string,
+  /** Whether this build looks for updates by itself, once main has said (#1746). */
+  updatesAutomatic: () => boolean | undefined = () => undefined,
 ): () => void {
   const now = () => preferences.getState().preferences;
   const channel = () => updateChannelFor(now().updateChannel, appVersion);
@@ -299,7 +315,7 @@ export function registerAppSettings(
           id: "updates",
           heading: "app",
           label: t("settings.updates"),
-          spec: UPDATES,
+          spec: updatesSpec(updatesAutomatic),
           initial: { channel: channel() },
           save: (change) => {
             // Only a choice is kept: Save alone leaves the default to follow the version.

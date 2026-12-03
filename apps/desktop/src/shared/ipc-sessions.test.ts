@@ -124,6 +124,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
     "files chosen to import posts from, read as text; the renderer adds the posts (6.10b)",
   "prefs:get": "the person's preferences",
   "updates:status": "the app's own update, whichever site is open",
+  "updates:automatic": "whether this build looks for updates by itself, whichever site is open",
   "prefs:set": "the person's preferences",
   "project:create": "opens another site: a hand-off of its own",
   "project:open": "opens another site: a hand-off of its own",

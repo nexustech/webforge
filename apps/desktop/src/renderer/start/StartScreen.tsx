@@ -92,8 +92,12 @@ export type StartScreenProps = {
   readonly ai?: Pick<AiApi, "onBrief">;
   /** The person's preferences, where the quick start asks for the tour (OB-1); injectable for tests. */
   readonly prefs?: Pick<PrefsApi, "get" | "set">;
-  /** Webforge's own update (0.5a), whose notice shows here too; injectable for tests. */
-  readonly updates?: Pick<UpdatesApi, "status" | "onStatus">;
+  /**
+   * Webforge's own update (0.5a), whose notice shows here too, and whether this build looks for
+   * them by itself, for Settings (#1746); injectable for tests.
+   */
+  readonly updates?: Pick<UpdatesApi, "status" | "onStatus"> &
+    Partial<Pick<UpdatesApi, "automatic">>;
   /** AI apps (F-AI-1), connected from here before any site exists (#1244); injectable for tests. */
   readonly mcp?: McpApi;
   /** Copies AI apps' commands and key (4.9); injectable for tests. */
@@ -140,6 +144,16 @@ export function StartScreen({
       { preferences: (change) => (prefs ?? window.webforge.prefs).set(change) },
     ),
   );
+  // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
+  const updatesAutomatic = useRef<boolean>(undefined);
+  useEffect(() => {
+    (updates ?? window.webforge.updates)
+      .automatic?.()
+      .then((answer) => {
+        updatesAutomatic.current = answer;
+      })
+      .catch((error: unknown) => reportFailure("settings.updatesAutomatic", error));
+  }, [updates]);
   // Its AI apps line too (#1244): an app is connected here, before it's asked for a site (4.12a).
   useEffect(
     () =>
@@ -150,6 +164,7 @@ export function StartScreen({
           registry.run(COMMAND_IDS.aiApps);
         },
         info.version,
+        () => updatesAutomatic.current,
       ),
     [settings, preferenceStore, info.version, registry],
   );
