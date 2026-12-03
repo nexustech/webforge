@@ -28,7 +28,7 @@ describe("AssistantExamplesDialog (5.21, OL-8)", () => {
     ).toEqual([expect.stringContaining("Use a friendlier font for the headings.")]);
     await user.type(within(dialog).getByRole("searchbox"), "zz");
     expect(within(dialog).getByRole("status").textContent).toBe(
-      "No examples have “fontzz” in them.",
+      "No examples have “fontzz” in them. Try other words, or clear the search.",
     );
   });
 

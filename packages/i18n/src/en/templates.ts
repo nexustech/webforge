@@ -116,7 +116,7 @@ export const templates = {
   // Why Create is off, while the site has no name (#1451).
   "newSite.create.noName": "No name yet: type the site's name first.",
   "newSite.cancel": "Cancel",
-  "newSite.noTemplates": "No templates of this type yet.",
+  "newSite.noTemplates": "No templates of this type yet. Choose another type.",
   // The quick start (QS-1, 3.11b): four steps, each optional, then the site.
   "quickStart.title": "Start a Site",
   "quickStart.description":

@@ -106,7 +106,7 @@ export const panels = {
   "add.noHolder.selected":
     "The selected section, {section}, holds no elements of its own. Elements go inside a Section: add one from Sections, or select one.",
   "add.noHolder": "Elements go inside a Section, and this page has none. Add one from Sections.",
-  "add.noMatch": "Nothing matches “{query}”.",
+  "add.noMatch": "Nothing matches “{query}”. Try other words, or clear the search.",
   // What a section's larger preview shows of what the site gives it (#1175): sample contact
   // details and posts, never the site's own.
   "add.sample.businessName": "Your business",

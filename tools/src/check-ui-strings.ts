@@ -15,7 +15,11 @@
 // itself; elsewhere `.title` is mostly a page's. TypeScript 7 has no JavaScript compiler API, so
 // the files are parsed with swc, as dependency-cruiser does (ADR 0001). `--class-rules <folder>`
 // (repeatable) also checks the class names its .ts and .tsx files give elements against
-// `CLASS_RULES` (#1734): one focus style, and no focus hidden with nothing in its place.
+// `CLASS_RULES` (#1734): one focus style, and no focus hidden with nothing in its place. In the
+// .tsx files under the folders it checks, it also fails on an empty state written by hand (#1741):
+// an element of muted text (`text-muted-foreground`) that holds only a message whose key says
+// what's missing (`….empty`, `….none`, `….noMatch`, `….noPosts`…), where the shared `EmptyState`
+// should be. `// empty state: <reason>` just above lets one through, listed on every run.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
@@ -710,6 +714,107 @@ export function findClassRuleViolations(
   return violations.toSorted((a, b) => a.line - b.line);
 }
 
+/**
+ * The last part of a message's key that says what's missing, the words of an empty state:
+ * `layers.empty`, `aiApps.none`, `add.noMatch`, `blog.noPosts` (#1741).
+ */
+const EMPTY_KEY = /\.(?:empty|none|no[A-Z][A-Za-z]*)$/;
+
+/** The comment that lets one hand-written empty state through, with its reason. */
+const EMPTY_STATE_ESCAPE = /(?:\/\/|\/\*|\{\/\*)[ \t]*empty state:[ \t]+([^*\n]+)/;
+
+/** An empty state written by hand, or (with `escaped`) one let through by its comment. */
+export type EmptyStateViolation = {
+  readonly file: string;
+  readonly line: number;
+  /** The key of the message it shows. */
+  readonly key: string;
+  /** The reason its comment gives, when it was let through. */
+  readonly escaped?: string;
+};
+
+/** The keys of the `t()` messages `node` shows: a call, or either branch of a `?:`. */
+function shownKeys(node: unknown): string[] {
+  if (!isNode(node)) return [];
+  if (node.type === "ParenthesisExpression") return shownKeys(node.expression);
+  if (node.type === "ConditionalExpression") {
+    return [...shownKeys(node.consequent), ...shownKeys(node.alternate)];
+  }
+  if (
+    node.type !== "CallExpression" ||
+    !isNode(node.callee) ||
+    node.callee.type !== "Identifier" ||
+    node.callee.value !== "t" ||
+    !Array.isArray(node.arguments)
+  ) {
+    return [];
+  }
+  const first: unknown = node.arguments[0];
+  const key =
+    typeof first === "object" && first !== null && "expression" in first ? first.expression : null;
+  return isNode(key) && key.type === "StringLiteral" && typeof key.value === "string"
+    ? [key.value]
+    : [];
+}
+
+/**
+ * Empty states written by hand in one .tsx source file (#1741): an element of muted text that
+ * holds nothing but a message whose key says what's missing, where `EmptyState` should be. Those
+ * let through by `// empty state: <reason>` come back with `escaped` set.
+ */
+export function findEmptyStates(source: string, file: string): EmptyStateViolation[] {
+  const { ast, lineAt } = parsed(source, true);
+  const lines = source.split("\n");
+  const found: EmptyStateViolation[] = [];
+  for (const node of walkAll(ast)) {
+    if (node.type !== "JSXElement" || !isNode(node.opening)) continue;
+    const attributes = Array.isArray(node.opening.attributes) ? node.opening.attributes : [];
+    const muted = attributes.some(
+      (attribute: unknown) =>
+        isNode(attribute) &&
+        attribute.type === "JSXAttribute" &&
+        attributeName(attribute.name) === "className" &&
+        stringsIn(attribute.value).some((each) =>
+          (classText(each) ?? "").split(/\s+/).includes("text-muted-foreground"),
+        ),
+    );
+    if (!muted || !Array.isArray(node.children)) continue;
+    const content = node.children.filter(
+      (child: unknown) =>
+        !(isNode(child) && child.type === "JSXText" && String(child.value).trim() === ""),
+    );
+    const only: unknown = content.length === 1 ? content[0] : null;
+    if (!isNode(only) || only.type !== "JSXExpressionContainer") continue;
+    const key = shownKeys(only.expression).find((each) => EMPTY_KEY.test(each));
+    if (key === undefined) continue;
+    const line = lineAt(node.span);
+    // On the line directly above, so it can't let a neighbour through too.
+    const reason = EMPTY_STATE_ESCAPE.exec(lines[line - 2] ?? "")?.[1]?.trim();
+    found.push({ file, line, key, ...(reason === undefined ? {} : { escaped: reason }) });
+  }
+  return found.toSorted((a, b) => a.line - b.line);
+}
+
+/** Checks every .tsx file under `folders` for hand-written empty states. Paths relative to `root`. */
+export function checkEmptyStateFolders(
+  folders: readonly string[],
+  root: string,
+): EmptyStateViolation[] {
+  return folders.flatMap((folder) =>
+    listCheckedFiles(folder).flatMap((path) =>
+      findEmptyStates(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
+    ),
+  );
+}
+
+/** One line per hand-written empty state, for the terminal. */
+export function formatEmptyStateViolations(violations: readonly EmptyStateViolation[]): string {
+  return [
+    `Found ${violations.length} empty state(s) written by hand. Use EmptyState from @webforge/editor-ui, with the next step in its words (UI rules §8.1, #1741), or say why not with \`// empty state: <reason>\`:`,
+    ...violations.map((violation) => `  ${violation.file}:${violation.line}  ${violation.key}`),
+  ].join("\n");
+}
+
 /** Whether a file's class names are checked: sources, not their tests or stories. */
 export function isClassCheckedFile(path: string): boolean {
   return /\.tsx?$/.test(path) && !/\.(test|stories)\.tsx?$/.test(path) && !path.endsWith(".d.ts");
@@ -805,6 +910,7 @@ function main(): void {
   const titled: string[] = [];
   const titledProperties: string[] = [];
   const classChecked: string[] = [];
+  const emptyChecked: string[] = [];
   let catalogue: string | undefined;
   let missing = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -813,7 +919,8 @@ function main(): void {
       arg === "--catalogue" ||
       arg === "--no-title" ||
       arg === "--no-title-property" ||
-      arg === "--class-rules"
+      arg === "--class-rules" ||
+      arg === "--empty-states"
     ) {
       const value = args[index + 1];
       index += 1;
@@ -821,6 +928,7 @@ function main(): void {
       else if (arg === "--catalogue") catalogue = value;
       else if (arg === "--no-title") titled.push(value);
       else if (arg === "--class-rules") classChecked.push(value);
+      else if (arg === "--empty-states") emptyChecked.push(value);
       else titledProperties.push(value);
     } else {
       folders.push(arg);
@@ -828,7 +936,7 @@ function main(): void {
   }
   if (folders.length === 0 || missing) {
     console.error(
-      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... <folder>...",
+      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>...",
     );
     process.exitCode = 2;
     return;
@@ -842,6 +950,14 @@ function main(): void {
   const titles = checkTitleFolders(titled, process.cwd(), titledProperties);
   if (titles.length > 0) {
     console.error(formatTitleViolations(titles));
+    process.exitCode = 1;
+    return;
+  }
+  // The editor's own folders only: the site's components and the engine can't use EmptyState.
+  const empty = checkEmptyStateFolders(emptyChecked, process.cwd());
+  const handWritten = empty.filter((violation) => violation.escaped === undefined);
+  if (handWritten.length > 0) {
+    console.error(formatEmptyStateViolations(handWritten));
     process.exitCode = 1;
     return;
   }
@@ -874,6 +990,10 @@ function main(): void {
   console.log(`No hard-coded UI strings in ${folders.join(", ")}.`);
   const noTitles = [...new Set([...titled, ...titledProperties])];
   if (noTitles.length > 0) console.log(`No title attributes in ${noTitles.join(", ")}.`);
+  console.log(`Every empty state in ${emptyChecked.join(", ")} is an EmptyState. Let through:`);
+  for (const violation of empty) {
+    console.log(`  ${violation.file}:${violation.line}  ${violation.key}: ${violation.escaped}`);
+  }
   if (classChecked.length > 0) {
     console.log(`Every class name in ${classChecked.join(", ")} keeps to the rules. Let through:`);
     for (const violation of classes) {

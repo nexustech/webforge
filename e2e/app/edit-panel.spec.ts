@@ -187,7 +187,9 @@ test.describe("Edit panel", () => {
   });
 
   test("asks for a selection, then shows the selected element's fields", async () => {
-    await expect(panel().getByText("Select an element to edit it")).toBeVisible();
+    await expect(
+      panel().getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeVisible();
 
     await selectHeading();
 

@@ -158,7 +158,8 @@ export const assistant = {
   "assistant.examples.description":
     "Examples of what you can ask the assistant. Try one to put it in the assistant's box, where you can change it before you send it.",
   "assistant.examples.search": "Search the examples",
-  "assistant.examples.none": "No examples have “{query}” in them.",
+  "assistant.examples.none":
+    "No examples have “{query}” in them. Try other words, or clear the search.",
   "assistant.examples.try": "Try It",
   "assistant.examples.tryLabel": "Try “{example}”",
   "assistant.examples.close": "Close",

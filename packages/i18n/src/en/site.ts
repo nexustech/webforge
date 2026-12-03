@@ -456,7 +456,8 @@ export const site = {
   // reader, or shown over the screen when it was opened another way.
   "site.start.openingNamed": "Opening “{name}”…",
   "site.start.openingSite": "Opening your site…",
-  "site.start.noRecent": "Sites you open or create appear here.",
+  "site.start.noRecent":
+    "Sites you open or create appear here. Start one from a template, or open one you have.",
   "site.start.edited": "Edited {when}",
   "site.start.opened": "Opened {when}",
   "site.start.missing": "The file has been moved or deleted",
@@ -465,7 +466,7 @@ export const site = {
   "site.start.version": "Version {version}",
   "site.start.tryExample": "Try an Example",
   "site.start.search": "Search sites",
-  "site.start.noMatch": "No site matches “{query}”.",
+  "site.start.noMatch": "No site matches “{query}”. Try other words, or find it with Open a Site…",
   // The pin is a toggle: its name stays "Pin …" whether pressed or not; its tooltip says what a
   // click does.
   "site.start.pin": "Pin {name}",

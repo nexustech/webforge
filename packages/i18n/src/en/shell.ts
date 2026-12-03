@@ -59,7 +59,7 @@ export const shell = {
   "ui.picker.search": "Search",
   "ui.picker.categories": "Categories",
   "ui.picker.all": "All",
-  "ui.picker.noMatch": "Nothing matches “{query}”.",
+  "ui.picker.noMatch": "Nothing matches “{query}”. Try other words, or clear the search.",
   // Webforge's own colour picker (5.26, OL-19).
   "ui.colourPicker.label": "Colour picker",
   "ui.colourPicker.area": "Saturation and brightness",
@@ -334,7 +334,7 @@ export const shell = {
   "shortcuts.title": "Keyboard Shortcuts",
   "shortcuts.description": "Keys for the things you do most. Menus show them too.",
   "shortcuts.search": "Search shortcuts",
-  "shortcuts.noMatch": "No shortcut matches “{query}”.",
+  "shortcuts.noMatch": "No shortcut matches “{query}”. Try other words, or clear the search.",
   // A count: plural("shortcuts.match", n) picks one or other (B10).
   "shortcuts.match.one": "{count} shortcut",
   "shortcuts.match.other": "{count} shortcuts",
