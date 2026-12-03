@@ -113,11 +113,11 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
 
   const { publish, form } = await addNetlify(page, netlify);
   const site = form.getByLabel("Netlify site");
-  // A site whose visitors must log in to Netlify is warned about; the other isn't.
+  // A site whose visitors must sign in to Netlify is warned about; the other isn't.
   await site.selectOption({ label: "rosas-staging" });
-  await expect(form.getByText("Visitors have to log in to see this site")).toBeVisible();
+  await expect(form.getByText("Visitors have to sign in to see this site")).toBeVisible();
   await site.selectOption({ label: "rosas-bakery" });
-  await expect(form.getByText("Visitors have to log in to see this site")).toHaveCount(0);
+  await expect(form.getByText("Visitors have to sign in to see this site")).toHaveCount(0);
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toBeHidden();
 
@@ -151,7 +151,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
   netlify.protect(siteId);
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
   await publish.getByRole("button", { name: "Publish to rosas-bakery" }).click();
-  await expect(live.getByRole("alert")).toContainText("Visitors have to log in to see this site", {
+  await expect(live.getByRole("alert")).toContainText("Visitors have to sign in to see this site", {
     timeout: 60_000,
   });
   await live.getByRole("button", { name: "Done" }).click();

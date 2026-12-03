@@ -79,7 +79,7 @@ test.afterEach(async () => {
 });
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");
-const NAME = "Open a larger picture: Our shop front";
+const NAME = "Open a larger image: Our shop front";
 
 test("selects the Image clicked on the canvas, opening nothing and following no link", async () => {
   const before = await canvas()

@@ -122,7 +122,7 @@ function codeFields(): FormField[] {
       help: t("site.code.allowedHint"),
       itemLabel: t("site.code.allowedAddress"),
       addLabel: t("site.code.allowedAdd"),
-      removeLabel: t("site.code.allowedRemove"),
+      removeLabel: (name) => t("ui.removeNamed", { name }),
       // Each address is allowed or not; their order means nothing.
       orderless: true,
       itemFields: [

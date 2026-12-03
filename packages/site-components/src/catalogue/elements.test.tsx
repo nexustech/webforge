@@ -322,7 +322,7 @@ describe("an Image that opens larger (3.20)", () => {
       '<figure class="site-image w-full mx-auto max-w-none" data-wf-enlarge="">',
     );
     expect(html).toContain(
-      '<a href="assets/img/shop-640.jpg" class="block" aria-label="Open a larger picture: The window" data-wf-lightbox-item="">',
+      '<a href="assets/img/shop-640.jpg" class="block" aria-label="Open a larger image: The window" data-wf-lightbox-item="">',
     );
     // No lightbox of its own: the export adds one a page's Images share.
     expect(html).not.toContain("<dialog");
@@ -335,9 +335,9 @@ describe("an Image that opens larger (3.20)", () => {
   it("is named for its caption without alt text, and needs the lightbox behaviour", () => {
     expect(
       render("Image", { image: { mediaId: "shop", alt: "" }, enlarge: true, caption: "Hi" }),
-    ).toContain('aria-label="Open a larger picture: Hi"');
+    ).toContain('aria-label="Open a larger image: Hi"');
     expect(render("Image", { image: { mediaId: "shop", alt: "" }, enlarge: true })).toContain(
-      'aria-label="Open a larger picture"',
+      'aria-label="Open a larger image"',
     );
     const behaviours = siteLibrary.components.Image?.behaviours;
     const of = (values: Record<string, unknown>) =>

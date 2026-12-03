@@ -573,7 +573,7 @@
           "value": "25"
         }
       ],
-      "help": "How much of the picture shows through the gradient.",
+      "help": "How much of the image shows through the gradient.",
       "unset": "50"
     },
     "lookBorderTop": {
@@ -1267,7 +1267,7 @@
         "background": {
           "kind": "select",
           "label": "Background",
-          "help": "On every page: its own band, or the picture or colour the page's first section opens with.",
+          "help": "On every page: its own band, or the image or colour the page's first section opens with.",
           "options": [
             {
               "label": "Its own",
@@ -2015,7 +2015,7 @@
         "shape": {
           "kind": "select",
           "label": "Shape",
-          "help": "Every shape but Original crops the picture to fill the shape, keeping its focal point in view.",
+          "help": "Every shape but Original crops the image to fill the shape, keeping its focal point in view.",
           "responsive": true,
           "options": [
             {
@@ -2092,14 +2092,14 @@
         },
         "link": {
           "kind": "link",
-          "label": "Picture link",
-          "help": "Where a click on the picture goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
+          "label": "Image link",
+          "help": "Where a click on the image goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
           "group": "content"
         },
         "enlarge": {
           "kind": "toggle",
           "label": "Open larger when clicked",
-          "help": "Visitors can click the picture to see all of it, larger. On the canvas a click still selects it.",
+          "help": "Visitors can click the image to see all of it, larger. On the canvas a click still selects it.",
           "group": "content"
         },
         "hover": {
@@ -2675,7 +2675,7 @@
         "lastFirst": {
           "kind": "toggle",
           "label": "Last column first",
-          "help": "Draws the columns in the opposite order, on the devices you choose: a picture on the right shows above its text on a phone. Tab and screen readers still go through them in their order here.",
+          "help": "Draws the columns in the opposite order, on the devices you choose: an image on the right shows above its text on a phone. Tab and screen readers still go through them in their order here.",
           "responsive": true
         },
         "margin": {
@@ -3378,8 +3378,8 @@
         },
         "textPlace": {
           "kind": "select",
-          "label": "Text on the picture",
-          "help": "Where the title, text and button sit on the picture. At the bottom, the picture's subject stays in view above them, most on a tall Hero.",
+          "label": "Text on the image",
+          "help": "Where the title, text and button sit on the image. At the bottom, the image's subject stays in view above them, most on a tall Hero.",
           "options": [
             {
               "label": "Middle",
@@ -7261,7 +7261,7 @@
               "value": "large"
             },
             {
-              "label": "Photo beside each quote",
+              "label": "Image beside each quote",
               "value": "photos"
             }
           ]
@@ -7332,7 +7332,7 @@
         },
         "photo": {
           "kind": "media",
-          "label": "Photo"
+          "label": "Image"
         }
       },
       "defaults": {
@@ -7639,7 +7639,7 @@
               "value": "cards"
             },
             {
-              "label": "Round photos",
+              "label": "Round images",
               "value": "round"
             },
             {
@@ -7700,7 +7700,7 @@
       "fields": {
         "photo": {
           "kind": "media",
-          "label": "Photo"
+          "label": "Image"
         },
         "name": {
           "kind": "text",
@@ -9599,7 +9599,7 @@
         "phone": {
           "kind": "text",
           "label": "Phone number",
-          "help": "Leave it empty to use the one in Site Settings › Contact."
+          "help": "Leave it empty to use the one in Site Settings › Contact & hours."
         },
         "whatsapp": {
           "kind": "toggle",
@@ -9617,7 +9617,7 @@
         "emailAddress": {
           "kind": "text",
           "label": "Email address",
-          "help": "Leave it empty to use the one in Site Settings › Contact."
+          "help": "Leave it empty to use the one in Site Settings › Contact & hours."
         },
         "contentWidth": {
           "kind": "select",

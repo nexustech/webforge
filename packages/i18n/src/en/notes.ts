@@ -11,6 +11,7 @@ export const notes = {
   "notes.description":
     "Only for you: it's never on your website. Site Check lists it until you resolve it.",
   "notes.field": "Note",
+  // words: a real photograph the person will supply, not the app's Image
   "notes.placeholder": "Swap this photo before launch",
   "notes.help": "Empty it and save to resolve the note.",
   "notes.save": "Save",

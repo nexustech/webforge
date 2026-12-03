@@ -1108,7 +1108,7 @@ describe("EditPanelHost", () => {
       }));
       act(() => addMedia(session, [shop, door]));
       const hero = () => currentPage(session)?.doc.content[1]?.props;
-      const cleared = /The old picture's alt text was cleared/;
+      const cleared = /The old image's alt text was cleared/;
 
       await user.click(screen.getByRole("tab", { name: "Content" }));
       await user.click(screen.getByRole("button", { name: "Image Choose an Image…" }));

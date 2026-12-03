@@ -134,7 +134,7 @@ const DEVICES: FormSpec<DeviceValues, z.infer<typeof devicesSchema>> = {
       help: t("canvasToolbar.addDevice.range", DEVICE_SIZE),
       itemLabel: t("settings.devices.item"),
       addLabel: t("settings.devices.add"),
-      removeLabel: t("settings.devices.remove"),
+      removeLabel: (name) => t("ui.removeNamed", { name }),
       itemFields: [
         {
           kind: "text",

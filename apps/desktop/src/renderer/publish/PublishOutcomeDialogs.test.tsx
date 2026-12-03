@@ -32,7 +32,7 @@ describe("Your site is live, for a Netlify site visitors can't see (4.4b, #826 r
 
     act(() => outcomes.markProtected(LIVE.operationId));
     expect(screen.getByRole("alert").textContent).toContain(
-      "Visitors have to log in to see this site",
+      "Visitors have to sign in to see this site",
     );
   });
 });

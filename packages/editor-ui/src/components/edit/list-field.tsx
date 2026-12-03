@@ -116,7 +116,8 @@ export function ListField({
 }: FieldRendererProps<"list">) {
   const items = itemsOf(value);
   const { itemLabel: item, itemFields: fields } = field;
-  const remove = field.removeLabel ?? t("editPanel.list.delete", { item });
+  const remove = (name: string) =>
+    field.removeLabel?.(name) ?? t("editPanel.list.delete", { item });
   // The panel's renderers, over the plain ones a list drawn on its own has (R11).
   const renderers: FieldRenderers = { ...PLAIN_RENDERERS, ...useFieldRenderers() };
   const [open, setOpen] = useState<Open>(null);
@@ -217,7 +218,7 @@ export function ListField({
                     </>
                   )}
                   <RowAction
-                    label={remove}
+                    label={remove(summary)}
                     disabled={disabled}
                     onClick={() => {
                       const next = items[index + 1] ?? items[index - 1];
