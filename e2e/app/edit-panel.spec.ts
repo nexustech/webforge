@@ -263,6 +263,8 @@ test.describe("Edit panel", () => {
   });
 
   test("makes a heading's one-off one of your colours, as one step, which undo reverses (TC-3)", async () => {
+    // The new colour's radio wasn't found once after it was added, on Windows CI: quarantined (#1928).
+    test.fixme(process.platform === "win32", "flaky on Windows: #1928");
     await selectHeading();
     await panel().getByRole("tab", { name: "Style" }).click();
     const heading = canvas().locator(".site-heading");
