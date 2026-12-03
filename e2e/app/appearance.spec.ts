@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -24,13 +24,7 @@ test.afterEach(async () => {
 
 /** Launches the app for someone with `theme` as their appearance, as a new install has it. */
 async function launchWith(theme: "system" | "dark"): Promise<WebforgeApp> {
-  const userDataDir = join(dir, "user-data");
-  mkdirSync(userDataDir, { recursive: true });
-  writeFileSync(
-    join(userDataDir, "preferences.json"),
-    JSON.stringify({ theme, onboarding: { tour: "new", tipsSeen: [], showTips: false } }),
-  );
-  return launchDesktopApp({ userDataDir });
+  return launchDesktopApp({ userDataDir: join(dir, "user-data"), theme });
 }
 
 test("follows the computer's light or dark setting as it changes (#1169)", async () => {

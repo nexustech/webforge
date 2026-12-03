@@ -518,6 +518,18 @@ export const site = {
     "This version saves the site in a newer way. Save the copy to open the site in the older version. It's in the File menu too.",
   "site.keptCopy.save": "Save…",
   "site.keptCopy.saved": "Saved {name}",
+  // Once the window has started over with a site just made, or opened from a ZIP (#1740): what it
+  // is, where it's saved, and what to do next. {folder} is the folder's name, never its path.
+  "site.notice.created.title": "Your site is ready",
+  "site.notice.created.description":
+    "Saved as {file} in {folder}. When it's ready to go online, choose Publish.",
+  "site.notice.created.descriptionNoFolder":
+    "Saved as {file}. When it's ready to go online, choose Publish.",
+  "site.notice.openedFromZip.title": "Opened {name} from the ZIP",
+  "site.notice.openedFromZip.description":
+    "Saved as {file} in {folder}, apart from the ZIP. Change it here, then Publish or Export it.",
+  "site.notice.openedFromZip.descriptionNoFolder":
+    "Saved as {file}, apart from the ZIP. Change it here, then Publish or Export it.",
   "site.keptCopy.savedDescription": "Open it in the older version of {appName}.",
   "site.keptCopy.saveFailed": "The copy couldn't be saved. Try another folder.",
   "site.keptCopy.saveOverOpenSite":

@@ -1,4 +1,5 @@
 import type { Area, WindowContext } from "../editor/areas.js";
+import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { registerAppSettings } from "./app-settings.js";
 
@@ -9,13 +10,23 @@ import { registerAppSettings } from "./app-settings.js";
  */
 export const settingsArea: Area<WindowContext> = {
   id: "settings",
-  register: ({ settings, preferences, commands, appVersion }) =>
-    registerAppSettings(
+  register: ({ api, settings, preferences, commands, appVersion }) => {
+    // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
+    let automatic: boolean | undefined;
+    void api.updates
+      .automatic()
+      .then((answer) => {
+        automatic = answer;
+      })
+      .catch((error: unknown) => reportFailure("settings.updatesAutomatic", error));
+    return registerAppSettings(
       settings,
       preferences,
       () => {
         commands.run(COMMAND_IDS.aiApps);
       },
       appVersion,
-    ),
+      () => automatic,
+    );
+  },
 };

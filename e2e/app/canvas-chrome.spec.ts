@@ -1,6 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import {
   ACTION_BAR,
+  CANVAS,
   COMPONENT_ATTRIBUTE,
   LAYOUT,
   OVERLAY,
@@ -11,6 +12,7 @@ import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { colourDistance, screenColours } from "./screen-colour.js";
 import { clickSettled, settled } from "./settled.js";
 
 // Selection chrome on the canvas (1.12): magenta outlines and the selected element's quick
@@ -632,4 +634,107 @@ test.describe("the bar of a text being edited (#1849)", () => {
     await expect(canvas().locator(".site-header")).toHaveCount(0);
     await editedBarClear("the page's top");
   });
+});
+
+// LF-2: the page sits flush on the editor's own backdrop, with nothing drawn round it. Puck's
+// canvas pads the page by 24 px at its sides and bottom, and what shows through that padding was
+// Puck's layout surface, a light band round the page, with Puck's outline along its edge (#1902).
+test.describe("the backdrop round the page (#1902)", () => {
+  /** How far outside the page's edge each sample is, in the window's pixels. */
+  const OUTSIDE = 4;
+
+  /** Points just outside the page's edges that the canvas shows, and the backdrop's colour. */
+  const round = () =>
+    page.evaluate(
+      ({ scrollerSelector, outside }) => {
+        const scroller = document.querySelector<HTMLElement>(`.editor__canvas ${scrollerSelector}`);
+        const frame = document.querySelector(".editor__canvas iframe");
+        const panel = document.querySelector(".canvas-backdrop");
+        if (scroller === null || frame === null || panel === null) {
+          throw new Error("No canvas, page or backdrop");
+        }
+        const shown = scroller.getBoundingClientRect();
+        const right = shown.left + scroller.clientWidth;
+        const bottom = shown.top + scroller.clientHeight;
+        const edge = frame.getBoundingClientRect();
+        const middleY = (Math.max(edge.top, shown.top) + Math.min(edge.bottom, bottom)) / 2;
+        const middleX = (Math.max(edge.left, shown.left) + Math.min(edge.right, right)) / 2;
+        const points: { where: string; at: [number, number] }[] = [];
+        if (edge.left - outside > shown.left) {
+          points.push({ where: "left of the page", at: [edge.left - outside, middleY] });
+        }
+        if (edge.right + outside < right) {
+          points.push({ where: "right of the page", at: [edge.right + outside, middleY] });
+        }
+        if (edge.bottom + outside < bottom) {
+          points.push({ where: "below the page", at: [middleX, edge.bottom + outside] });
+        }
+        const backdrop = (getComputedStyle(panel).backgroundColor.match(/\d+/g) ?? [])
+          .slice(0, 3)
+          .map(Number);
+        return { points, backdrop };
+      },
+      { scrollerSelector: CANVAS, outside: OUTSIDE },
+    );
+
+  /** Each edge of the page the canvas shows whose colour just outside isn't the backdrop's. */
+  async function bands(named: string): Promise<string[]> {
+    const { points, backdrop } = await round();
+    expect(points.length, `${named}: some of the canvas shows past the page`).toBeGreaterThan(0);
+    const [red = 0, green = 0, blue = 0] = backdrop;
+    const drawn = await screenColours(
+      page,
+      points.map((each) => each.at),
+    );
+    return points.flatMap((each, at) => {
+      const colour = drawn[at] ?? [0, 0, 0];
+      return colourDistance(colour, [red, green, blue]) > 2
+        ? [
+            `${named}, ${each.where}: rgb(${colour.join(", ")}), not the backdrop's rgb(${red}, ${green}, ${blue})`,
+          ]
+        : [];
+    });
+  }
+
+  for (const size of [
+    { width: 960, height: 600 },
+    { width: 1366, height: 768 },
+  ]) {
+    for (const theme of ["dark", "light"] as const) {
+      test(`shows the editor's backdrop round the page, ${size.width} × ${size.height}, ${theme}`, async () => {
+        // The editor reads its appearance as it starts: launched again in Light.
+        if (theme !== "dark") {
+          await app.close();
+          app = await launchDesktopApp({ theme });
+          page = await app.firstWindow();
+          await waitForCanvas(page);
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await sizeWindow(app, page, size);
+        const toolbar = page.getByRole("toolbar", { name: "Canvas" });
+        const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
+        const frame = page.locator(".editor__canvas iframe");
+        const faults: string[] = [];
+        for (const device of ["Mobile", "Tablet", "Desktop"]) {
+          await toolbar.getByRole("radio", { name: device }).click();
+          // Fit chosen too: a device view chosen within a second of a zoom the canvas showed
+          // already keeps that zoom (#1905).
+          await zoom.selectOption("fit");
+          await settledFit(page);
+          faults.push(...(await bands(`${device} at Fit`)));
+          await zoom.selectOption("100%");
+          await settled(frame, "the page", { at: false, scroll: false });
+          faults.push(...(await bands(`${device} at 100%`)));
+          // A page wider than the canvas: the canvas's padding shows past its right edge once
+          // scrolled there.
+          if ((await scrollCanvas(page, "right")) > 0) {
+            await settled(frame, "the page", { at: false, scroll: false });
+            faults.push(...(await bands(`${device} at 100%, scrolled right`)));
+            await scrollCanvas(page, "left");
+          }
+        }
+        expect(faults).toEqual([]);
+      });
+    }
+  }
 });

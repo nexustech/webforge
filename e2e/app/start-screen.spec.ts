@@ -14,6 +14,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
+import { coloursOf, type Point } from "./screen-colour.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 
 // The start screen (F-SITE-1, F-SITE-2): new → edit → quit → reopen from the Recent list.
@@ -144,28 +145,20 @@ test("pictures the home page for the Recent list, not the editor with its select
   // Drawn, and with the site's CSS: more than one colour, and the Footer's band at the bottom of
   // the page as tall as the window, which only the site's CSS lays out (a blank or unstyled
   // capture has neither).
-  const pixels = await picture.evaluate((image: HTMLImageElement) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d");
-    if (context === null) return undefined;
-    context.drawImage(image, 0, 0);
-    const at = (x: number, y: number) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
-    const grid = new Set<string>();
-    for (let x = 20; x < canvas.width; x += 40) {
-      for (let y = 15; y < canvas.height; y += 30) grid.add(at(x, y).join(","));
-    }
-    return {
-      colours: grid.size,
-      page: at(canvas.width / 2, Math.round(canvas.height * 0.66)),
-      footer: at(canvas.width / 2, canvas.height - 6),
-    };
-  });
-  if (pixels === undefined) throw new Error("The picture can't be read");
-  expect(pixels.colours).toBeGreaterThan(1);
-  const apart = pixels.page.reduce(
-    (sum, value, at) => sum + Math.abs(value - (pixels.footer[at] ?? 0)),
+  const grid: Point[] = [];
+  for (let x = 20; x < size.width; x += 40) {
+    for (let y = 15; y < size.height; y += 30) grid.push([x, y]);
+  }
+  const points: Point[] = [
+    [size.width / 2, Math.round(size.height * 0.66)],
+    [size.width / 2, size.height - 6],
+    ...grid,
+  ];
+  const [pagePoint, footerPoint, ...gridColours] = await picture.evaluate(coloursOf, points);
+  if (pagePoint === undefined || footerPoint === undefined) throw new Error("No colours read");
+  expect(new Set(gridColours.map((colour) => colour.join(","))).size).toBeGreaterThan(1);
+  const apart = pagePoint.reduce(
+    (sum, value, at) => sum + Math.abs(value - (footerPoint[at] ?? 0)),
     0,
   );
   expect(apart).toBeGreaterThan(6);

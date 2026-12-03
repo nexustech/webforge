@@ -26,6 +26,15 @@ export const updatesChannels = {
     request: z.tuple([]),
     response: updateStatusSchema,
   },
+  /**
+   * Whether this build looks for updates by itself (`updatesSupported`): Settings › Updates says
+   * so, or says how to update it instead (#1746, UR-6).
+   */
+  updatesAutomatic: {
+    channel: "updates:automatic",
+    request: z.tuple([]),
+    response: z.boolean(),
+  },
 } as const;
 
 /** Messages the main process sends the editor window. Its preload checks each one's arguments. */
@@ -38,6 +47,8 @@ export const updatesEvents = {
 export interface UpdatesApi {
   /** The update's state now. */
   status(): Promise<UpdateStatus>;
+  /** Whether this build looks for updates by itself (#1746). */
+  automatic(): Promise<boolean>;
   /** Calls `listener` whenever the update's state changes. Returns a stop function. */
   onStatus(listener: (status: UpdateStatus) => void): () => void;
 }
