@@ -528,7 +528,7 @@ describe("copy and paste (1.25)", () => {
 
       expect(content(session).at(-1)?.props.image).toEqual({ mediaId: photo.id });
       expect(notify).toHaveBeenCalledWith(
-        "The old picture's alt text was cleared, as it doesn't describe this one. Describe the new picture here.",
+        "The old image's alt text was cleared, as it doesn't describe this one. Describe the new image here.",
       );
       // Without alt text of its own to clear, and the new picture described in Media: nothing said.
       const quiet = vi.fn();
@@ -591,7 +591,7 @@ describe("copy and paste (1.25)", () => {
       expect(content(session).at(-1)?.props).not.toHaveProperty("image");
       expect(site(session).media[prices.id]).toBeDefined();
       expect(notify.mock.calls.map(([message]) => message)).toEqual([
-        "notes.txt isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+        "notes.txt isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
         "Added “prices.pdf” to Media",
       ]);
       // Nothing Media takes: nothing pasted.

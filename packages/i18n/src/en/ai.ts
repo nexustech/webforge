@@ -61,9 +61,9 @@ export const ai = {
   "ai.confirm.toFile": "the file “{file}”",
   // A logo or site icon an AI app sets, by its file name (UA-8): "Logo: from none to the picture
   // “logo.png”.", with "none" while there's none.
-  "ai.confirm.toPicture": "the picture “{file}”",
+  "ai.confirm.toPicture": "the image “{file}”",
   "ai.confirm.noPicture": "none",
-  "ai.confirm.toMissingPicture": "a picture that isn't there",
+  "ai.confirm.toMissingPicture": "an image that isn't there",
   "ai.confirm.toList": "the list “{list}”",
   // A page, file or list a link names that the site doesn't have any more.
   "ai.confirm.toMissingPage": "a page that isn't there",
@@ -73,7 +73,7 @@ export const ai = {
   "ai.confirm.yes": "yes",
   "ai.confirm.no": "no",
   // An AI app asks for pictures or files (4.12b): its reason in its own words, quoted.
-  "ai.media.title": "{app} Asks You to Add Pictures or Files",
+  "ai.media.title": "{app} Asks You to Add Images or Files",
   // While you were away (5.36, UA-3): what an app working without asking changed meanwhile.
   "ai.away.title": "While You Were Away",
   "ai.away.description":
@@ -91,23 +91,29 @@ export const ai = {
   "ai.media.notNow": "Not Now",
   // The MCP server's prompt (4.12b, AIB-8), in an AI app's prompt menu, and the message it puts in
   // the person's name: the order of the tools, and what stays theirs.
+  // words: the prompt asks an AI app to build a site: the person's own verb, not the export's
   "ai.prompt.title": "Build a site from a description",
+  // words: the prompt asks an AI app to build a site: the person's own verb, not the export's
   "ai.prompt.description":
     "Builds a website for a business from a description, in the order that works: a new site from a brief, the catalogue, one plan, Site Check and the preview, then what's left for you to do.",
   "ai.prompt.argument":
     'The business and the site, in your words: "A site for my garage, Rapidfix Vehicle Repair: MOTs, car repair and a bodyshop, in red and white."',
+  // words: the prompt asks an AI app to build a site: the person's own verb, not the export's
   "ai.prompt.ask":
     "Build a website in {appName} for my business. Ask me what the business is, what it offers and the look I want, then:",
+  // words: the prompt asks an AI app to build a site: the person's own verb, not the export's
   "ai.prompt.from": "Build a website in {appName} from this description:\n\n{description}\n\nThen:",
   "ai.prompt.start":
     '1. Start the site. For a new one, call siteChoices, then createSiteFromBrief with the business type and kind, the name, what it does, a template, the colours and the contact details. I check it in {appName} and click Create site, or not. If it answers "waiting", call briefStatus with its briefId until it says what I chose. To change the site I have open instead, call outline.',
+  // words: the AI app's tool is named the components query
   "ai.prompt.catalogue":
     "2. Read the catalogue (the catalogue resource, or the components query) for the sections and elements you can add, and their fields.",
   "ai.prompt.plan":
     "3. Make the changes as one plan: a title, and the commands in order, for the pages, sections, text, theme and Site Settings. I allow it once, and Undo takes it all back. New pages' and elements' ids aren't known until a plan runs, so add pages in one plan and fill them in the next. If a plan answers waiting, I haven't answered yet: call changeStatus with its changeId until it says what I chose, and don't send the plan again.",
   "ai.prompt.check":
-    "4. Call runSiteCheck, and fix what it finds that you can. Its templateImages tip lists the template's pictures still shown: call requestMedia to ask me for my own, and put them in place with updateFields. Choosing them takes me a few minutes: if it answers waiting, call mediaStatus with its requestId until it says what I added.",
+    "4. Call runSiteCheck, and fix what it finds that you can. Its templateImages tip lists the template's images still shown: call requestMedia to ask me for my own, and put them in place with updateFields. Choosing them takes me a few minutes: if it answers waiting, call mediaStatus with its requestId until it says what I added.",
   "ai.prompt.preview": "5. Call openPreview, so I can see the site in my browser.",
+  // words: a real photograph the person will supply, not the app's Image
   "ai.prompt.left":
     "6. Tell me what's still mine to do: my own photos if I haven't added them, choosing where the contact form sends messages, and publishing.",
   "ai.prompt.untrusted":

@@ -422,7 +422,7 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
   }
 });
 
-test("an AI app asks for pictures with its reason; the person chooses them in Add files (4.12b)", async () => {
+test("an AI app asks for images with its reason; the person chooses them in Add files (4.12b)", async () => {
   test.skip(
     process.platform !== "win32" && process.platform !== "darwin",
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
@@ -436,7 +436,7 @@ test("an AI app asks for pictures with its reason; the person chooses them in Ad
     writeFileSync(photo, heroPhoto());
     await stubFileDialogs(app, photo);
     const asked = page.getByRole("alertdialog", {
-      name: "Test client asks you to add pictures or files",
+      name: "Test client asks you to add images or files",
     });
 
     // Add Files…: the file the person chooses, by its id, and Media lists it.
@@ -481,7 +481,7 @@ test("an AI app asks for pictures with its reason; the person chooses them in Ad
     const allowLogo = page.getByRole("alertdialog", {
       name: "Allow Test client to Change Site Settings: General?",
     });
-    await expect(allowLogo).toContainText("Logo: from none to the picture “Workshop.jpg”.");
+    await expect(allowLogo).toContainText("Logo: from none to the image “Workshop.jpg”.");
     await expect(allowLogo.locator("figcaption")).toHaveText("Logo");
     const thumbnail = allowLogo.locator("figure img");
     // Drawn from Media's thumbnail, not a broken picture.
@@ -539,7 +539,7 @@ test("files chosen in Add files after an app's timeouts still reach it, through 
       });
     }, photo);
     const asked = page.getByRole("alertdialog", {
-      name: "Test client asks you to add pictures or files",
+      name: "Test client asks you to add images or files",
     });
 
     const started = Date.now();

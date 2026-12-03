@@ -78,8 +78,11 @@ type FieldSpecs = {
     readonly orderless?: boolean;
     /** Its add button ("Add a profile"), already translated; "Add {item}" when left out. */
     readonly addLabel?: string;
-    /** Each item's remove button ("Remove this profile"); "Delete {item}" when left out. */
-    readonly removeLabel?: string;
+    /**
+     * Each item's remove button, given the item's name as its row shows it ("Remove Instagram"), so
+     * a list's buttons are told apart (#1736, UI rules §8.3); "Delete {item}" when left out.
+     */
+    readonly removeLabel?: (name: string) => string;
   };
   /** Drawn by the app: where a link goes (1.19). */
   readonly link: Nothing;

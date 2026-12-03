@@ -103,7 +103,7 @@ const contactButtons = defineSection({
     phone: {
       kind: "text",
       label: t("field.contactButtons.phone"),
-      help: t("field.contactButtons.phone.help"),
+      help: t("field.contactButtons.phone.help", { section: t("site.settings.section.contact") }),
       shownWhen: (values) => values.call === true,
     },
     whatsapp: { kind: "toggle", label: t("field.contactButtons.whatsapp") },
@@ -117,7 +117,9 @@ const contactButtons = defineSection({
     emailAddress: {
       kind: "text",
       label: t("field.contactButtons.emailAddress"),
-      help: t("field.contactButtons.emailAddress.help"),
+      help: t("field.contactButtons.emailAddress.help", {
+        section: t("site.settings.section.contact"),
+      }),
       shownWhen: (values) => values.email === true,
     },
   },

@@ -924,7 +924,7 @@ test.describe("exported site from disk", () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, "about.html");
       const link = page.getByRole("link", {
-        name: "Open a larger picture: Hills in a portrait frame",
+        name: "Open a larger image: Hills in a portrait frame",
       });
       const viewer = page.getByRole("dialog", { name: "Image viewer" });
 
@@ -974,7 +974,7 @@ test.describe("exported site from disk", () => {
         });
       });
 
-      const lane = page.getByRole("link", { name: "Open a larger picture: Hills at a set height" });
+      const lane = page.getByRole("link", { name: "Open a larger image: Hills at a set height" });
       await lane.click();
       await expect(viewer).toBeVisible();
       await expect(viewer.getByRole("img")).toHaveAttribute("alt", "Hills at a set height");
@@ -988,7 +988,7 @@ test.describe("exported site from disk", () => {
 
       // The other Image opens its own picture and caption in the same lightbox.
       await page
-        .getByRole("link", { name: "Open a larger picture: Hills in a portrait frame" })
+        .getByRole("link", { name: "Open a larger image: Hills in a portrait frame" })
         .click();
       await expect(viewer).toBeVisible();
       await expect(viewer.getByRole("img")).toHaveAttribute("alt", "Hills in a portrait frame");
@@ -1108,7 +1108,7 @@ test.describe("exported site from disk", () => {
       await open(page, "about.html");
 
       await page
-        .getByRole("link", { name: "Open a larger picture: Hills in a portrait frame" })
+        .getByRole("link", { name: "Open a larger image: Hills in a portrait frame" })
         .click();
 
       // The largest fallback, no wider than the 1600 px original.

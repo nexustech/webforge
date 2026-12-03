@@ -248,7 +248,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
       const dialog = within(screen.getByRole("dialog", { name: "Link" }));
       await user.click(dialog.getByRole("radio", { name: "File" }));
 
-      expect(dialog.getByText("Add a document to Media first, then link to it.")).toBeTruthy();
+      expect(dialog.getByText("Add a file to Media first, then link to it.")).toBeTruthy();
       expect((dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(
         true,
       );

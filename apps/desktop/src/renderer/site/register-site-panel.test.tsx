@@ -118,7 +118,7 @@ describe("Site panel", () => {
     // It is in the menu that every page shows: all 3 pages change.
     expect(confirmSiteWide).toHaveBeenLastCalledWith({
       action: "Delete Page “About”?",
-      description: "This removes the page and its content.",
+      description: "This deletes the page and its content.",
       confirm: "Delete Page",
       destructive: false,
       affectedPages: 3,

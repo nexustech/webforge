@@ -115,7 +115,7 @@ describe("MediaPanel", () => {
     ]);
     expect(media()[prices.id]).toEqual(prices);
     expect(notify).toHaveBeenCalledWith(
-      "logo.gif isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+      "logo.gif isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
     );
   });
 

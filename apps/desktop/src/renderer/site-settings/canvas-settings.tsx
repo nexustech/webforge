@@ -49,7 +49,10 @@ export function canvasSettingsContext(settings: SiteDoc["settings"]): SiteBindin
     siteText: siteTextFor(settings.general.language, siteLabelsOf(settings)),
     ...(settings.forms.service === undefined ? {} : { formService: settings.forms.service }),
     formHint: (reason) => hint(t(`site.binding.formHint.${reason}`)),
-    elementHint: (missing) => hint(t(`site.binding.elementHint.${missing}`)),
+    elementHint: (missing) =>
+      hint(
+        t(`site.binding.elementHint.${missing}`, { section: t("site.settings.section.contact") }),
+      ),
   };
 }
 

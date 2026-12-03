@@ -120,8 +120,8 @@ describe("exportFailure", () => {
 describe("progressText", () => {
   it("counts images and pages from 1, and names the other stages", () => {
     expect(progressText({ stage: "images", done: 0, total: 3 })).toBe("Preparing image 1 of 3");
-    expect(progressText({ stage: "pages", done: 2, total: 3 })).toBe("Building page 3 of 3");
-    expect(progressText({ stage: "styles" })).toBe("Building the styles");
+    expect(progressText({ stage: "pages", done: 2, total: 3 })).toBe("Getting page 3 of 3 ready");
+    expect(progressText({ stage: "styles" })).toBe("Getting the styles ready");
     expect(progressText({ stage: "fonts" })).toBe("Adding the fonts");
     expect(progressText({ stage: "writing" })).toBe("Saving the files");
   });
@@ -532,7 +532,7 @@ describe("registerExportCommand", () => {
     tell({ stage: "pages", done: 0, total: 2 });
     expect(toast.loading).toHaveBeenLastCalledWith(
       "Exporting…",
-      expect.objectContaining({ id: "progress", description: "Building page 1 of 2" }),
+      expect.objectContaining({ id: "progress", description: "Getting page 1 of 2 ready" }),
     );
     const [, options] = toast.loading.mock.lastCall as unknown as [
       string,

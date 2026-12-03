@@ -5,7 +5,8 @@ export const contactButtons = {
   "section.contactButtons": "Contact buttons",
   "field.contactButtons.call": "Call button",
   "field.contactButtons.phone": "Phone number",
-  "field.contactButtons.phone.help": "Leave it empty to use the one in Site Settings › Contact.",
+  // {section} is Site Settings' tab, by its own string, so it can't drift (#1736).
+  "field.contactButtons.phone.help": "Leave it empty to use the one in Site Settings › {section}.",
   "field.contactButtons.whatsapp": "WhatsApp button",
   "field.contactButtons.whatsappNumber": "WhatsApp number",
   "field.contactButtons.whatsappNumber.help":
@@ -13,7 +14,7 @@ export const contactButtons = {
   "field.contactButtons.email": "Email button",
   "field.contactButtons.emailAddress": "Email address",
   "field.contactButtons.emailAddress.help":
-    "Leave it empty to use the one in Site Settings › Contact.",
+    "Leave it empty to use the one in Site Settings › {section}.",
   // On the exported site: what screen readers call the buttons, and each one's tooltip.
   "siteText.contactButtons.label": "Contact us",
   "siteText.contactButtons.call": "Call us",

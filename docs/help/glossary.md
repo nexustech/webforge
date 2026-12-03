@@ -25,7 +25,8 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 - **One-page site:** a site with everything on its home page, one section after another, and a menu that scrolls to each. See [One-page sites](one-page-sites.md).
 - **Template:** a ready-made site to start from, chosen when you make a new site. See [Templates and example sites](templates.md).
 - **Theme:** your site's colours, fonts and corners, used on every page. See [Themes, colours and fonts](themes.md).
-- **Media:** the pictures and files your site uses. A **file** is anything in Media that isn't a picture, such as a PDF price list, which visitors can download. See [Media](media.md).
+- **Media:** the images and files your site uses. A **file** is anything in Media that isn't an image, such as a PDF price list, which visitors can download. See [Media](media.md).
+- **Image:** a picture or photo in Media, and the element that shows one. {appName} calls them all images, but a blog post's **Picture**, the one its page and Latest posts show. See [Media](media.md).
 
 ## Building pages
 

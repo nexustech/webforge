@@ -343,7 +343,7 @@ const CASES: readonly FitCase[] = [
       await panel.getByRole("button", { name: "Style This Contact buttons…" }).click();
       const dialog = await shown(page.getByRole("dialog", { name: "Style this Contact buttons" }));
       await expect(
-        dialog.getByText("Turn on the Call, WhatsApp or Email button in the Edit panel"),
+        dialog.getByText("Turn on Call, WhatsApp or Email in Style › Options"),
       ).toBeVisible();
       return dialog;
     },

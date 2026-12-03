@@ -79,16 +79,16 @@ An app can't start a new site while you're in [Content mode](the-editor.md#desig
 
 An app can make the links you can make in the link dialog, in text and in a button's link: to one of your pages, a section on a page that has an anchor, a file in Media, an email address, a phone number or another website. A link to one of your pages follows the page if you rename it.
 
-## Pictures
+## Images
 
-An app never adds a picture itself, and {appName} downloads nothing. To use your own photos, the app asks you: {appName} shows **_app_ asks you to add pictures or files**, with the app's reason, such as "Photos of your workshop and team".
+An app never adds an image itself, and {appName} downloads nothing. To use your own photos, the app asks you: {appName} shows **_app_ asks you to add images or files**, with the app's reason, such as "Photos of your workshop and team".
 
 - Click **Add Files…** to choose them on your computer, as **Add Images or Files…** in [Media](media.md#adding-files) does. They're added to Media as one step in Undo History, and the app is told which you added.
 - Click **Not Now**, or choose no files, and nothing is added.
 
 Take as long as you need to choose: the app waits. If you're still choosing after about 25 seconds, the app is told you are, and it asks again a little later for what you added. While you choose, it can't ask you for more files. If you leave the question itself unanswered for a minute, it closes, and nothing is added.
 
-A site made from a template starts with the template's pictures. Site Check's tip **Pictures from the template** lists those your pages still show, so you and the app know which to replace. When an app puts a new picture in place of another, the alt text that described the old one is cleared, as it is when you do it, and the app is told to ask you to describe the new picture or write a description itself.
+A site made from a template starts with the template's images. Site Check's tip **Images from the template** lists those your pages still show, so you and the app know which to replace. When an app puts a new picture in place of another, the alt text that described the old one is cleared, as it is when you do it, and the app is told to ask you to describe the new picture or write a description itself.
 
 ## What an app can do
 
@@ -101,7 +101,7 @@ An app works on the site you have open in {appName}, and only that one. It can:
 - change the theme, all of it or one part, such as the line spacing of your headings;
 - see what's in [Media](media.md), and place your pictures in elements. It can see which picture is your logo, and a picture's main colours, which {appName} works out on your computer, to match the theme to your logo. It never sees the picture itself;
 - set or clear your **Logo** and **Site icon** in [Site Settings](site-settings.md), choosing among the pictures in Media. It always asks first, and the question names the picture before and after by its file name and shows the new one small;
-- ask you to add pictures or files (see [Pictures](#pictures));
+- ask you to add images or files (see [Images](#images));
 - run [Site Check](site-check.md), and open the [Preview](preview.md) in your browser. The app is told the page's address, which works on this computer only, so it can look at its work: how the page looks at desktop and phone widths, and whether its pictures show. It sees the Preview only when it opens it in your browser, so you see it too.
 
 It can't change publishing, forms, analytics, Custom Code or search engines' verification codes: those stay yours. It never adds a picture or file itself.

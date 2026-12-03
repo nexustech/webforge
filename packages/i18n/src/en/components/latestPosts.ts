@@ -9,6 +9,7 @@ export const latestPosts = {
   "field.latestPostsLayout.cards": "Cards",
   "field.latestPostsLayout.list": "List",
   "field.latestPostsCount": "Number of posts",
+  // words: the posts' pictures, a blog post's picture as the glossary has it
   "field.latestPostsPicture": "Show pictures",
   "field.latestPostsDate": "Show dates",
   "field.latestPostsSummary": "Show summaries",

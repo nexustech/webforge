@@ -144,6 +144,6 @@ describe("a palette from an image (2.3b, PG-2)", () => {
 
     await user.click(screen.getByRole("button", { name: "Colours from an Image…" }));
 
-    expect(screen.getByText("Add your logo or a photo to Media first.")).toBeTruthy();
+    expect(screen.getByText("Add your logo or an image to Media first.")).toBeTruthy();
   });
 });
