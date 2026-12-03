@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # Publish
@@ -57,7 +57,7 @@ As with a web host, **Back** returns to the list. A sign-in you made and didn't 
 
 Once your site has a Netlify destination, [forms](forms.md) can send their messages with **Netlify Forms**.
 
-### When visitors have to log in
+### When visitors have to sign in
 
 Netlify can show visitors its log-in page instead of your site. {appName} warns you when it does: for the site you choose, and on **Your Site Is Live** after publishing to Netlify. It's usually because the site is still **private**: Netlify may keep a new site private, and {appName} reminds you of this when you choose **A new site**. If your site is for everyone:
 

@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add pictures and documents to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # Media
@@ -42,7 +42,7 @@ Image options in the Edit panel have **Choose an Image…**. Double-click a pict
 
 ## Documents
 
-Documents show their type and size, such as "Word document, 820 KB". To offer one on your site, [link to it](links.md) with the **File** kind of link. Only documents something links to go on your website.
+Files show their type and size, such as "Word file, 820 KB". To offer one on your site, [link to it](links.md) with the **File** kind of link. Only files something links to go on your website.
 
 ## On your website
 

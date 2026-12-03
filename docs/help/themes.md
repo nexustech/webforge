@@ -51,7 +51,7 @@ The Theme panel lists the theme's settings:
 - **Buttons:** shape (_Square_, _Rounded_ or _Pill_), size and style.
 - **Links:** underlined always, or only when pointed at.
 - **Corners** of boxes, buttons and fields, from _Square_ to _Round_.
-- **Photo corners**, **Card style**, **Section backgrounds** (all the same, or alternating), **Room around things**, **Shadows**, **Border width** and **Effects**.
+- **Image corners**, **Card style**, **Section backgrounds** (all the same, or alternating), **Room around things**, **Shadows**, **Border width** and **Effects**.
 
 ### The colour picker
 
