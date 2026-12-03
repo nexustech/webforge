@@ -1,4 +1,9 @@
-import { EditPanel, type GroupAction } from "@webforge/editor-ui";
+import {
+  EditorLevelProvider,
+  EditPanel,
+  type GroupAction,
+  useEditorLevel,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { type ReactNode, useEffect, useMemo } from "react";
@@ -16,8 +21,6 @@ export type EditPanelHostProps = {
   readonly session: EditorSession;
   /** Ends a canvas text session before the panel changes the document. */
   readonly flush: () => void;
-  /** Shows the Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11). */
-  readonly advanced?: boolean;
   /** Shows the Content tab only: Content mode locks styles and the Advanced settings (M3). */
   readonly contentOnly?: boolean;
   /**
@@ -61,7 +64,6 @@ export type EditPanelHostProps = {
 export function EditPanelHost({
   session,
   flush,
-  advanced = false,
   contentOnly = false,
   closedGroups,
   onClosedGroupsChange,
@@ -75,6 +77,8 @@ export function EditPanelHost({
   stickyHeadings = false,
 }: EditPanelHostProps) {
   const { library } = session;
+  // The Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11).
+  const advanced = useEditorLevel() === "advanced";
   const { pageId, nodeId, viewport, others = [] } = useUi(session, (ui) => ui);
   const { target, anchors } = useDocument(
     session,
@@ -137,7 +141,7 @@ export function EditPanelHost({
       ? own
       : [headerBackgroundField(headerLine, (header) => session.select(header)), ...own];
 
-  return (
+  const panel = (
     <EditPanel
       heading={component.label}
       headingAside={headingAside}
@@ -161,7 +165,6 @@ export function EditPanelHost({
             onClosedGroupsChange: (closed: readonly string[]) =>
               onClosedGroupsChange?.(node.type, closed),
           })}
-      advanced={advanced && !appearanceOnly}
       contentOnly={contentOnly}
       single={appearanceOnly}
       itemKey={id}
@@ -174,4 +177,6 @@ export function EditPanelHost({
       }
     />
   );
+  // An element's Appearance alone shows none of the Advanced tab.
+  return appearanceOnly ? <EditorLevelProvider level="simple">{panel}</EditorLevelProvider> : panel;
 }

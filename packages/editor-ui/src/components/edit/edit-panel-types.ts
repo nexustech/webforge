@@ -135,8 +135,6 @@ export type EditPanelProps = {
    */
   readonly closedGroups?: readonly string[] | undefined;
   onClosedGroupsChange?(closed: readonly string[]): void;
-  /** Shows the Advanced tab and its fields (Advanced mode, F-ED-11). */
-  readonly advanced?: boolean | undefined;
   /** Shows the Content tab only, without Style and Advanced (Content mode, M3). */
   readonly contentOnly?: boolean | undefined;
   /**
