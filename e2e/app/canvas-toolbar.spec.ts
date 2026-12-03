@@ -152,6 +152,27 @@ test("zooms the canvas and shows the size and scale, back to Fit when the view c
   await expect(steps()).toHaveText(["Opened page"]);
 });
 
+test("a device view fits a zoom the canvas showed already, and a zoom chosen just after it stays (#1905)", async () => {
+  const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
+  // Room for Mobile at 100% at Fit, but not for Tablet (at 960 px, Fit shows Mobile at 94%).
+  await windowWidth(1366);
+  await toolbar().getByRole("radio", { name: "Mobile" }).click();
+  expect(await settledFit(page)).toMatch(/^375 × \d+ @ 100%$/);
+
+  // 100%, which the canvas shows already, then at once another device view: it fits the page.
+  await zoom.selectOption("1");
+  await toolbar().getByRole("radio", { name: "Tablet" }).click();
+  await zoomStays("fit");
+  await expect.poll(size).toMatch(/^768 × \d+ @ [1-9]\d%$/);
+
+  // The other order: a device view, then at once a zoom. The zoom stays, and is what's shown.
+  await toolbar().getByRole("radio", { name: "Mobile" }).click();
+  await zoom.selectOption("1.5");
+  await zoomStays("1.5");
+  await expect.poll(size).toMatch(/^375 × \d+ @ 150%$/);
+  await expect(steps()).toHaveText(["Opened page"]);
+});
+
 /**
  * Waits until the Zoom box has said `value` five times in a row, a quarter of a second apart: a
  * zoom that stays, not one the canvas is about to fit again.
