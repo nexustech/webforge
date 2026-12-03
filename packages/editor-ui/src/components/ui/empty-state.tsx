@@ -41,8 +41,14 @@ export type LiveEmptyStateProps = EmptyStateProps & {
 /**
  * An {@link EmptyState} a screen reader hears as it appears, as when a search finds nothing (UI
  * rules §8.1): its status region stays on the page while there are results, and the empty state is
- * put in it, as many screen readers announce only a change inside a region already there.
+ * put in it, as many screen readers announce only a change inside a region already there. The
+ * region takes no room of its own (`display: contents`), so while it's empty it adds no gap to the
+ * list or column it sits in.
  */
 export function LiveEmptyState({ empty, ...props }: LiveEmptyStateProps) {
-  return <div role="status">{empty ? <EmptyState {...props} /> : null}</div>;
+  return (
+    <div role="status" className="contents">
+      {empty ? <EmptyState {...props} /> : null}
+    </div>
+  );
 }
