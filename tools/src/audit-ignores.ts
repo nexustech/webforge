@@ -16,7 +16,7 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { execFileSync, execSync } from "node:child_process";
+import { execFileSync, execSync, type StdioOptions } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { readNotices } from "@webforge/tools/third-party-notices";
 import { z } from "zod";
@@ -126,7 +126,7 @@ const listedSchema: z.ZodType<Listed> = z.lazy(() =>
     dependencies: z.record(z.string(), listedSchema).optional(),
   }),
 );
-type Listed = { version?: string; dependencies?: Record<string, Listed> };
+type Listed = { version?: string | undefined; dependencies?: Record<string, Listed> | undefined };
 
 /** The kinds of dependency a project lists in `pnpm list --json`, each under its own key. */
 const KINDS = ["dependencies", "devDependencies", "optionalDependencies"] as const;
@@ -219,10 +219,10 @@ export function checkIgnores(
 /** {@link Run} on the real commands, which fail on a failing command. */
 const realRun: Run = (command, args) => {
   const options = {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+    encoding: "utf8" as const,
+    stdio: ["ignore", "pipe", "pipe"] satisfies StdioOptions,
     maxBuffer: 64 * 1024 * 1024,
-  } as const;
+  };
   // pnpm is a script on Windows, which only a shell runs: one command line of this file's own
   // fixed words, nothing from outside.
   return command === "pnpm"
