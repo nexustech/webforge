@@ -3,7 +3,7 @@ import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
 // A gradient's direction turns it on (CT-10, 5.11): chosen in *Style this Hero…* or for every Hero
-// in Theme Studio › Components, it draws Brand to Accent on the canvas at once, without a colour
+// in Theme Studio › Sections and elements, it draws Brand to Accent on the canvas at once, without a colour
 // chosen. The product owner's steps from 12 Nov 2026, when the end colour left at Theme's drew
 // nothing.
 
@@ -84,10 +84,10 @@ test("a direction chosen for every Hero in Theme Studio draws Brand to Accent on
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
-  await studio.getByRole("tab", { name: "Components" }).click();
+  await studio.getByRole("tab", { name: "Sections and elements" }).click();
   // The kinds are a list in the bar at the top (CT-11).
   await studio
-    .getByRole("combobox", { name: "Sections and elements" })
+    .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Hero" });
   const look = studio.getByRole("region", { name: "Hero" });
   await look.getByRole("combobox", { name: "Gradient", exact: true }).selectOption("toRight");

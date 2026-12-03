@@ -263,10 +263,10 @@ test("Theme Studio's and Settings' controls are 24 px or more", async () => {
     found.push(...(await hiddenWhenFocused(page)).map((hidden) => `${state}: ${hidden} unseen`));
   };
   await measure("Theme Studio");
-  // Components: a kind's option groups, with their headers' buttons (#1454).
-  await studio.getByRole("tab", { name: "Components" }).click();
-  await expect(studio.getByRole("combobox", { name: "Sections and elements" })).toBeVisible();
-  await measure("Theme Studio, Components");
+  // Sections and elements: a kind's option groups, with their headers' buttons (#1454).
+  await studio.getByRole("tab", { name: "Sections and elements" }).click();
+  await expect(studio.getByRole("combobox", { name: "Section or element to style" })).toBeVisible();
+  await measure("Theme Studio, Sections and elements");
   await page.keyboard.press("Escape");
   await expect(studio).toBeHidden();
 

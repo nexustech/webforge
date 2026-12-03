@@ -50,7 +50,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       within(dialog)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Themes", "Colours", "Text", "Styles", "Components"]);
+    ).toEqual(["Themes", "Colours", "Text", "Styles", "Sections and elements"]);
     await userEvent.keyboard("{Escape}");
     expect(studio.getState().open).toBe(false);
   });
@@ -59,7 +59,9 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     const { studio } = setUp("components");
 
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Components" })),
+      expect(document.activeElement).toBe(
+        screen.getByRole("tab", { name: "Sections and elements" }),
+      ),
     );
     expect(studio.getState().section).toBe("components");
   });
@@ -165,7 +167,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     expect(theme().radius.box).toBe("xl");
     expect(theme().effects.noise).toBe(true);
     expect(labels()).toEqual(["Changed corner style", "Changed effects"]);
-    // The buttons' tokens and the card style are in Components, with their looks (3.12).
+    // The buttons' tokens and the card style are in Sections and elements, with their looks (3.12).
     expect(dialog().queryByRole("combobox", { name: "Card style" })).toBeNull();
   });
 });
@@ -261,9 +263,9 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
   });
 });
 
-describe("Theme Studio's Components (3.12, CT-1; M1)", () => {
+describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
   /**
-   * Theme Studio on Components' Button, on a site with two Buttons, with a preview strip that says
+   * Theme Studio on Sections and elements' Button, on a site with two Buttons, with a preview strip that says
    * which look it draws, and the notices it shows.
    */
   function onButton() {
@@ -307,12 +309,22 @@ describe("Theme Studio's Components (3.12, CT-1; M1)", () => {
       notices,
       dialog: () => within(screen.getByRole("dialog", { name: "Theme Studio" })),
       button: () => within(screen.getByRole("region", { name: "Button" })),
-      kinds: () => screen.getByRole("combobox", { name: "Sections and elements" }),
+      kinds: () => screen.getByRole("combobox", { name: "Section or element to style" }),
       labels: () => session.history.entries().map((entry) => entry.label),
       theme: () => session.history.document.getState().theme,
       user: userEvent.setup({ delay: null }),
     };
   }
+
+  it("names the tab in the glossary's words, never Components, and its kind list apart (UR-8, #1748)", () => {
+    const { dialog, kinds } = onButton();
+
+    expect(dialog().getByRole("tab", { name: "Sections and elements" })).toBeTruthy();
+    expect(dialog().queryByText(/\bComponents\b/)).toBeNull();
+    expect(dialog().queryAllByRole("tab", { name: /Components/ })).toEqual([]);
+    // Two controls, two names: a screen reader tells the tab and the list beside it apart.
+    expect(kinds().getAttribute("aria-label")).toBe("Section or element to style");
+  });
 
   it("applies each change at once as one step, unasked, saying how many it restyled with Undo", async () => {
     const { dialog, button, kinds, labels, theme, siteWide, notices, user } = onButton();
@@ -485,7 +497,7 @@ describe("Theme Studio's Components (3.12, CT-1; M1)", () => {
     const { dialog, labels, theme, user } = setUp("components");
 
     await user.selectOptions(
-      dialog().getByRole("combobox", { name: "Sections and elements" }),
+      dialog().getByRole("combobox", { name: "Section or element to style" }),
       "Card",
     );
     const card = within(dialog().getByRole("region", { name: "Card" }));
@@ -549,7 +561,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     expect(studio.getState().open).toBe(true);
   });
 
-  it("writes a run still open in Components first, then goes to the use", async () => {
+  it("writes a run still open in Sections and elements first, then goes to the use", async () => {
     const { session, studio, user } = withOneOff();
     act(() =>
       studio.setState({

@@ -288,14 +288,14 @@ const CASES: readonly FitCase[] = [
       tab("Colours"),
       tab("Text"),
       tab("Styles"),
-      tab("Components"),
+      tab("Sections and elements"),
       // From a section, drawn as a page, to the tallest elements, drawn at their own size (#1712).
       ...["Hero", "Text", "Image", "EmbedMap"].map(
         (kind): Change => ({
-          name: `Components' ${kind}`,
+          name: `Sections and elements' ${kind}`,
           run: async (target) => {
             await target
-              .getByRole("combobox", { name: "Sections and elements" })
+              .getByRole("combobox", { name: "Section or element to style" })
               .selectOption({ value: kind });
           },
         }),

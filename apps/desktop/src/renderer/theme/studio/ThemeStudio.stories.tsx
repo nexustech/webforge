@@ -78,7 +78,7 @@ export const MyThemes: Story = dialogStory((session) => {
   return <ThemeStudio session={session} studio={studio} ownThemes={ownThemes} />;
 });
 
-/** Components on `kind`, for a site whose theme has a look for Buttons. */
+/** Sections and elements on `kind`, for a site whose theme has a look for Buttons. */
 const componentsOn = (kind: string): Story =>
   dialogStory(
     (session) => {
@@ -101,13 +101,16 @@ const componentsOn = (kind: string): Story =>
  * The Button's look set, beside the theme's button tokens, its fields in one column beside the
  * preview (H3); the kinds by category in the bar at the top.
  */
-export const Components: Story = componentsOn("Button");
+export const SectionsAndElements: Story = componentsOn("Button");
 
-/** Components at 1920 × 1080 px: the preview wider beside the look's groups (H3). */
-export const ComponentsWide: Story = { ...componentsOn("Button"), tags: ["wide-window"] };
+/** Sections and elements at 1920 × 1080 px: the preview wider beside the look's groups (H3). */
+export const SectionsAndElementsWide: Story = { ...componentsOn("Button"), tags: ["wide-window"] };
 
-/** Components in the app's smallest window, 960 × 600 px: one preview at a time (H3). */
-export const ComponentsShort: Story = { ...componentsOn("Button"), tags: ["short-window"] };
+/** Sections and elements in the app's smallest window, 960 × 600 px: one preview at a time (H3). */
+export const SectionsAndElementsShort: Story = {
+  ...componentsOn("Button"),
+  tags: ["short-window"],
+};
 
 /** The theme's card style, as the Card look. */
-export const ComponentsCard: Story = componentsOn("Card");
+export const SectionsAndElementsCard: Story = componentsOn("Card");
