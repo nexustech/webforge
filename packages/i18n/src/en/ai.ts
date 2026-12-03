@@ -61,9 +61,9 @@ export const ai = {
   "ai.confirm.toFile": "the file “{file}”",
   // A logo or site icon an AI app sets, by its file name (UA-8): "Logo: from none to the picture
   // “logo.png”.", with "none" while there's none.
-  "ai.confirm.toPicture": "the picture “{file}”",
+  "ai.confirm.toPicture": "the image “{file}”",
   "ai.confirm.noPicture": "none",
-  "ai.confirm.toMissingPicture": "a picture that isn't there",
+  "ai.confirm.toMissingPicture": "an image that isn't there",
   "ai.confirm.toList": "the list “{list}”",
   // A page, file or list a link names that the site doesn't have any more.
   "ai.confirm.toMissingPage": "a page that isn't there",
@@ -73,7 +73,7 @@ export const ai = {
   "ai.confirm.yes": "yes",
   "ai.confirm.no": "no",
   // An AI app asks for pictures or files (4.12b): its reason in its own words, quoted.
-  "ai.media.title": "{app} Asks You to Add Pictures or Files",
+  "ai.media.title": "{app} Asks You to Add Images or Files",
   // While you were away (5.36, UA-3): what an app working without asking changed meanwhile.
   "ai.away.title": "While You Were Away",
   "ai.away.description":
@@ -106,7 +106,7 @@ export const ai = {
   "ai.prompt.plan":
     "3. Make the changes as one plan: a title, and the commands in order, for the pages, sections, text, theme and Site Settings. I allow it once, and Undo takes it all back. New pages' and elements' ids aren't known until a plan runs, so add pages in one plan and fill them in the next. If a plan answers waiting, I haven't answered yet: call changeStatus with its changeId until it says what I chose, and don't send the plan again.",
   "ai.prompt.check":
-    "4. Call runSiteCheck, and fix what it finds that you can. Its templateImages tip lists the template's pictures still shown: call requestMedia to ask me for my own, and put them in place with updateFields. Choosing them takes me a few minutes: if it answers waiting, call mediaStatus with its requestId until it says what I added.",
+    "4. Call runSiteCheck, and fix what it finds that you can. Its templateImages tip lists the template's images still shown: call requestMedia to ask me for my own, and put them in place with updateFields. Choosing them takes me a few minutes: if it answers waiting, call mediaStatus with its requestId until it says what I added.",
   "ai.prompt.preview": "5. Call openPreview, so I can see the site in my browser.",
   "ai.prompt.left":
     "6. Tell me what's still mine to do: my own photos if I haven't added them, choosing where the contact form sends messages, and publishing.",

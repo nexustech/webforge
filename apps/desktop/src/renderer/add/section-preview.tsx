@@ -422,10 +422,19 @@ async function drawNode(
   };
 }
 
-/** The words in `html`, without its markup; none when it has none. Parsed inert: nothing loads. */
-function textOf(html: string): string | undefined {
-  const text = new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
-  return text === "" ? undefined : text;
+/**
+ * The words in `html`, without its markup, each piece of text joined to the next with a space, so
+ * two hints don't run together (#1736); none when it has none. Parsed inert: nothing loads.
+ */
+export function textOf(html: string): string | undefined {
+  const body = new DOMParser().parseFromString(html, "text/html").body;
+  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const pieces: string[] = [];
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const piece = node.textContent?.trim() ?? "";
+    if (piece !== "") pieces.push(piece);
+  }
+  return pieces.length === 0 ? undefined : pieces.join(" ");
 }
 
 /**
@@ -923,7 +932,8 @@ function ItemPreview({
 }
 
 /** "phone number and email address": in English, as the editor is (#1785). */
-const SAMPLE_LIST = new Intl.ListFormat("en", { type: "conjunction" });
+// British English, as the app's words are: no comma before "and" (#1736).
+export const SAMPLE_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /**
  * How `type`'s preview fits it to its place (#1712): an element at its own size, and a section that
@@ -947,10 +957,9 @@ export function itemFit(library: ComponentLibrary, type: string): ItemFit {
  * Drawn in `context`: Theme Studio's kinds and sample page with {@link previewContext}'s sample
  * details (#1450); the person's own item with what the canvas draws it with ({@link
  * ownItemContext}, #1772), a getter that gives a new context once Site Settings change, drawing the
- * preview shown again; or, without one, the editor's context. With 
-ote (unless false), a preview
- * says under it what the previews show of the samples, or why an item shows nothing (#1785): the
- * first device shown does, once for all.
+ * preview shown again; or, without one, the editor's context. With `note` (unless false), a
+ * preview says under it what the previews show of the samples, or why an item shows nothing
+ * (#1785): the first device shown does, once for all.
  */
 export function createItemPreviews(
   source: Omit<PreviewSource, "sharedSection">,

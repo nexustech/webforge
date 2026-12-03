@@ -57,7 +57,7 @@ export function contactDetailFields(): FormField[] {
       label: t("site.settings.openingHours"),
       itemLabel: t("site.settings.openingHours"),
       addLabel: t("site.settings.addHours"),
-      removeLabel: t("site.settings.removeHours"),
+      removeLabel: (name) => t("ui.removeNamed", { name }),
       itemFields: [
         {
           kind: "multiChoice",
@@ -160,7 +160,7 @@ function keptAddressesField(pages: readonly SettingsPage[]): FormField {
     help: t("site.settings.keptAddressesHint"),
     itemLabel: t("site.settings.keptAddress"),
     addLabel: t("site.settings.addKeptAddress"),
-    removeLabel: t("site.settings.removeKeptAddress"),
+    removeLabel: (name) => t("ui.removeNamed", { name }),
     orderless: true,
     itemFields: [
       {
@@ -219,7 +219,7 @@ function labelsField(language: string): FormField {
     help: t("site.settings.labelsHint"),
     itemLabel: t("site.settings.label"),
     addLabel: t("site.settings.addLabel"),
-    removeLabel: t("site.settings.removeLabel"),
+    removeLabel: (name) => t("site.settings.removeLabel", { name }),
     orderless: true,
     itemFields: [
       { kind: "select", name: "key", label: t("site.settings.labelKey"), options },
@@ -364,7 +364,7 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           help: t("site.settings.profilesHint"),
           itemLabel: t("site.settings.profileUrl"),
           addLabel: t("site.settings.addProfile"),
-          removeLabel: t("site.settings.removeProfile"),
+          removeLabel: (name) => t("ui.removeNamed", { name }),
           itemFields: [
             {
               kind: "select",

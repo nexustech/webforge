@@ -26,9 +26,9 @@ export const sections = {
   "field.secondButtonLabel": "Second button text",
   "field.secondButtonLabel.help": "Shown, outlined, beside the first button once it has text.",
   "field.secondButtonLink": "Second button link",
-  "field.heroTextPlace": "Text on the picture",
+  "field.heroTextPlace": "Text on the image",
   "field.heroTextPlace.help":
-    "Where the title, text and button sit on the picture. At the bottom, the picture's subject stays in view above them, most on a tall Hero.",
+    "Where the title, text and button sit on the image. At the bottom, the image's subject stays in view above them, most on a tall Hero.",
   "field.heroTextPlace.middle": "Middle",
   "field.heroTextPlace.bottom": "Bottom",
   // How wide the Hero's title and text are (#1631): not Content width's Narrow…Full.

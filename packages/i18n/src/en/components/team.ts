@@ -7,7 +7,7 @@ export const team = {
   "category.team": "Team",
   "field.teamMembers": "Team members",
   "field.teamLayout.cards": "Cards",
-  "field.teamLayout.round": "Round photos",
+  "field.teamLayout.round": "Round images",
   "field.teamLayout.list": "List",
   "field.teamMemberName": "Name",
   "field.teamMemberRole": "What they do",

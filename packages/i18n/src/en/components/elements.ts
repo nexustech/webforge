@@ -16,7 +16,7 @@ export const elements = {
   "field.imageWidth.full": "Full width",
   "field.imageShape": "Shape",
   "field.imageShape.help":
-    "Every shape but Original crops the picture to fill the shape, keeping its focal point in view.",
+    "Every shape but Original crops the image to fill the shape, keeping its focal point in view.",
   "field.imageShape.original": "Original",
   "field.imageShape.square": "Square",
   "field.imageShape.landscape": "Landscape (4:3)",
@@ -29,14 +29,14 @@ export const elements = {
   "field.imageHeight.large": "Large",
   "field.imageEnlarge": "Open larger when clicked",
   "field.imageEnlarge.help":
-    "Visitors can click the picture to see all of it, larger. On the canvas a click still selects it.",
+    "Visitors can click the image to see all of it, larger. On the canvas a click still selects it.",
   // A link on a picture (CP-9, #1541): the Image's, and a Gallery's picture's (#1531).
-  "field.pictureLink": "Picture link",
+  "field.pictureLink": "Image link",
   "field.pictureLink.help":
-    "Where a click on the picture goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
+    "Where a click on the image goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
   // The link around an Image that opens larger (3.20): its alt text, else its caption.
-  "siteText.openLargerPictureOf": "Open a larger picture: {name}",
-  "siteText.openLargerPicture": "Open a larger picture",
+  "siteText.openLargerPictureOf": "Open a larger image: {name}",
+  "siteText.openLargerPicture": "Open a larger image",
   "field.rounded": "Rounded corners",
   "field.buttonStyle": "Style",
   "field.buttonStyle.theme": "Theme's style",
@@ -72,7 +72,7 @@ export const elements = {
   "field.columnLineUp.bottom": "Bottom",
   "field.columnLastFirst": "Last column first",
   "field.columnLastFirst.help":
-    "Draws the columns in the opposite order, on the devices you choose: a picture on the right shows above its text on a phone. Tab and screen readers still go through them in their order here.",
+    "Draws the columns in the opposite order, on the devices you choose: an image on the right shows above its text on a phone. Tab and screen readers still go through them in their order here.",
   "field.listItems": "Items",
   "field.listStyle": "Style",
   "field.listStyle.bullets": "Bullets",

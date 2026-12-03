@@ -81,9 +81,9 @@ export const siteCheck = {
   "siteCheck.rule.webAddress": "Web address",
   "siteCheck.rule.webAddress.pass": "The site's web address is in Site Settings",
   "siteCheck.rule.webAddress.fail.one":
-    "Add your web address: without it, the site has no sitemap, no picture when it's shared and no business details for search engines",
+    "Add your web address: without it, the site has no sitemap, no image when it's shared and no business details for search engines",
   "siteCheck.rule.webAddress.fail.other":
-    "Add your web address: without it, the site has no sitemap, no picture when it's shared and no business details for search engines",
+    "Add your web address: without it, the site has no sitemap, no image when it's shared and no business details for search engines",
   "siteCheck.rule.externalResources": "Files from other websites",
   "siteCheck.rule.externalResources.pass": "Your site loads nothing from other websites",
   "siteCheck.rule.externalResources.fail.one":
@@ -140,12 +140,12 @@ export const siteCheck = {
   "siteCheck.rule.largeFiles.fail.one": "1 linked file is over 10 MB, slow to download on a phone",
   "siteCheck.rule.largeFiles.fail.other":
     "{count} linked files are over 10 MB, slow to download on a phone",
-  "siteCheck.rule.templateImages": "Pictures from the template",
-  "siteCheck.rule.templateImages.pass": "Every picture is your own",
+  "siteCheck.rule.templateImages": "Images from the template",
+  "siteCheck.rule.templateImages.pass": "Every image is your own",
   "siteCheck.rule.templateImages.fail.one":
-    "1 picture is still the template's: replace it with your own",
+    "1 image is still the template's: replace it with your own",
   "siteCheck.rule.templateImages.fail.other":
-    "{count} pictures are still the template's: replace them with your own",
+    "{count} images are still the template's: replace them with your own",
   "siteCheck.rule.underlinedText": "Underlined text",
   "siteCheck.rule.underlinedText.pass": "Only links are underlined",
   "siteCheck.rule.underlinedText.fail.one":
@@ -158,9 +158,10 @@ export const siteCheck = {
   "siteCheck.rule.notes.fail.other": "{count} notes to resolve",
   "siteCheck.rule.unpublished": "Not published",
   "siteCheck.rule.unpublished.pass": "Everything is published",
-  "siteCheck.rule.unpublished.fail.one": "1 item isn't published, so it's left out of your website",
+  "siteCheck.rule.unpublished.fail.one":
+    "1 section or element isn't published, so it's left out of your website",
   "siteCheck.rule.unpublished.fail.other":
-    "{count} items aren't published, so they're left out of your website",
+    "{count} sections and elements aren't published, so they're left out of your website",
   "siteCheck.rule.outdatedYear": "Year on your site",
   "siteCheck.rule.outdatedYear.pass": "Your published site shows this year",
   "siteCheck.rule.outdatedYear.fail.one":
@@ -296,7 +297,7 @@ export const siteCheck = {
     "{ratio}:1 at one end of its gradient, needs {required}:1. {colour} reads on both ends",
   "siteCheck.detail.size": "{width} × {height} pixels",
   "siteCheck.detail.linkedPicture":
-    "This picture is a link, and without alt text its link has no name",
+    "This image is a link, and without alt text its link has no name",
   "siteCheck.detail.insecure": "{url}: change it to https://, or remove it",
   "siteCheck.detail.noHeading": "No main heading: add a large Heading or a Hero",
   "siteCheck.detail.headings": "{count} main headings: keep one large Heading or Hero",

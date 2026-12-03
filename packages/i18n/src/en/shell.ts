@@ -20,6 +20,8 @@ export const shell = {
   "shell.undoSteps.one": "Undoes this step",
   "shell.undoSteps.many": "Undoes {count} steps",
   "ui.close": "Close",
+  // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
+  "ui.removeNamed": "Remove {name}",
   // A secret field's button (#1735): what it will do, by what the field holds.
   "ui.password.show": "Show password",
   "ui.password.hide": "Hide password",
@@ -120,20 +122,20 @@ export const shell = {
   // Preview and Preview on Phone (3.2, F-PV-1).
   "preview.opened": "Opened in your browser",
   "preview.unpublished.one":
-    "1 item on this page isn't published, so the preview leaves it out, as your website will.",
+    "1 section or element on this page isn't published, so the preview leaves it out, as your website will.",
   "preview.unpublished.other":
-    "{count} items on this page aren't published, so the preview leaves them out, as your website will.",
+    "{count} sections and elements on this page aren't published, so the preview leaves them out, as your website will.",
   "preview.failed": "{appName} couldn't open the preview. Try again in a moment.",
   // Save Page as Image… and Save Page as PDF… (5.22, OL-9).
   "preview.save.imageTitle": "Save Page as Image",
   "preview.save.pdfTitle": "Save Page as PDF",
   "preview.save.imageType": "PNG image",
-  "preview.save.pdfType": "PDF document",
+  "preview.save.pdfType": "PDF file",
   "preview.save.untitled": "Page",
   "preview.save.saved": "Saved {name}",
   "preview.save.savedDescription": "The page as Preview shows it, {width} pixels wide.",
   "preview.save.cut":
-    "The page is longer than one picture can hold, so it stops short of the end. Save it as a PDF to have all of it.",
+    "The page is longer than one image can hold, so it stops short of the end. Save it as a PDF to have all of it.",
   "preview.save.drawFailed": "{appName} couldn't draw the page. Try again in a moment.",
   // A PDF that couldn't be made, even after a second go (#1508): the picture is the other way.
   "preview.save.pdfFailed":
@@ -201,7 +203,6 @@ export const shell = {
   "settings.devices.label": "Your devices",
   "settings.devices.item": "Device",
   "settings.devices.add": "Add a Device",
-  "settings.devices.remove": "Remove this device",
   // Where updates come from (5.2): Stable, or Beta, which gets each new version first.
   "settings.updates": "Updates",
   "settings.updates.channel": "Get updates from",

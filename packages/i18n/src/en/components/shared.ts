@@ -237,7 +237,7 @@ export const shared = {
   "field.look.gradientTo": "Gradient ends with",
   // Over a background picture only (CT-14): how much of the picture the gradient covers.
   "field.look.gradientOpacity": "Gradient opacity",
-  "field.look.gradientOpacity.help": "How much of the picture shows through the gradient.",
+  "field.look.gradientOpacity.help": "How much of the image shows through the gradient.",
   "field.look.borderTop": "Top border",
   "field.look.borderRight": "Right border",
   "field.look.borderBottom": "Bottom border",

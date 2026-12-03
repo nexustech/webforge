@@ -128,7 +128,8 @@ test("says why Contact buttons with none turned on have no preview, in its place
     await panel().getByRole("switch", { name }).click();
   }
   // The canvas says it too, in the same words: one string for one message.
-  const why = "Turn on the Call, WhatsApp or Email button in the Edit panel";
+  const why =
+    "Turn on the Call, WhatsApp or Email button in the Edit panel's Style tab, under Options";
   await expect(canvas().getByText(why)).toBeVisible();
   await panel()
     .getByRole("button", { name: /^Style This .*…$/ })
