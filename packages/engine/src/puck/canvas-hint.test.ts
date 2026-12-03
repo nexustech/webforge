@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CANVAS_HINT_ATTRIBUTE, hintPlace, keepHintsOnPage } from "./canvas-hint.js";
+import { CANVAS_HINT_ATTRIBUTE, drawnHintBox, hintPlace, keepHintsOnPage } from "./canvas-hint.js";
 
 /** A hint `text` long, its slot `left` px from the page's left edge. */
 function hintAt(left: number, text: string): HTMLElement {
@@ -56,5 +56,36 @@ describe("keepHintsOnPage (#1789)", () => {
     const hint = hintAt(900, "x".repeat(20));
     keepHintsOnPage(document)();
     expect(hint.style.getPropertyValue("--wf-hint-shift")).toBe("");
+  });
+});
+
+describe("drawnHintBox (#1826)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it("is the ::after's laid-out box with its padding, centred on the slot, moved left as drawn", () => {
+    const hint = document.createElement("span");
+    hint.setAttribute(CANVAS_HINT_ATTRIBUTE, "Turn on a button");
+    document.body.append(hint);
+    hint.getBoundingClientRect = () => new DOMRect(16, 513, 992, 24);
+    hint.style.setProperty("--wf-hint-shift", "10px");
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
+      pseudo === "::after"
+        ? ({
+            boxSizing: "content-box",
+            width: "947.5px",
+            height: "43px",
+            paddingLeft: "6px",
+            paddingRight: "6px",
+            paddingTop: "0px",
+            paddingBottom: "0px",
+          } as CSSStyleDeclaration)
+        : real(element, pseudo),
+    );
+    // Its middle is the slot's, 525; drawn from 16 less the 10 it's moved, 959.5 wide.
+    expect(drawnHintBox(hint)).toEqual({ left: 6, top: 503.5, right: 965.5, bottom: 546.5 });
   });
 });

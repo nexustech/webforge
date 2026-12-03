@@ -11,6 +11,9 @@
 
 import { HIDDEN_ATTRIBUTE } from "@webforge/model";
 
+// Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
+export { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
+
 /** The attribute on each component's wrapper on the canvas, which holds the element's id. */
 export const COMPONENT_ATTRIBUTE = "data-puck-component";
 
