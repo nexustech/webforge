@@ -36,6 +36,7 @@ import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-setti
 import { closeSiteArea } from "./start/close-site.js";
 import { keptCopyArea } from "./start/kept-copy.js";
 import { saveSiteZipArea } from "./start/save-site-zip.js";
+import { startupNoticesArea } from "./start/startup-notices.js";
 import { crashReportsArea } from "./storage/area.js";
 import { stylesheetPanelArea } from "./stylesheet/area.js";
 import { themePanelArea } from "./theme/area.js";
@@ -106,6 +107,8 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   assistantPanelArea,
   helpForElementArea,
   onboardingArea,
+  // After onboarding, whose tour its notice waits for (#1740).
+  startupNoticesArea,
   updatesArea,
   findReplacePanelArea,
   stylesheetPanelArea,

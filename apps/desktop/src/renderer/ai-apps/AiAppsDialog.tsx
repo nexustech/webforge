@@ -535,6 +535,11 @@ export function AiAppsDialog({
           <DialogTitle>{t("aiApps.title")}</DialogTitle>
           <DialogDescription>{t("aiApps.description")}</DialogDescription>
         </DialogHeader>
+        {/* Where what an app reads goes, before any app is added and after (#1747, UR-7). */}
+        <div className="flex flex-col gap-2 text-sm">
+          <p className="m-0">{t("aiApps.sent")}</p>
+          <p className="m-0">{t("aiApps.people")}</p>
+        </div>
         {status === null ? null : (
           <div className="flex flex-col gap-4">
             <Check

@@ -46,6 +46,8 @@ export const blog = {
   "blog.import.fileType": "Markdown or CSV",
   "blog.import.done.one": "Imported 1 post",
   "blog.import.done.other": "Imported {count} posts",
+  // Where the posts are, by the blog's own name (#1740).
+  "blog.import.doneNext": "They're in Pages, under {blog}.",
   "blog.import.none": "No posts found in the files: see Help for what they need",
   "blog.import.tooLarge": "{name} is too large to import: split it into smaller files",
   "blog.import.tooMany": "Choose at most 200 files at once",

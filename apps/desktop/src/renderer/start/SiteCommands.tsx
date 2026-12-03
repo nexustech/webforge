@@ -15,6 +15,7 @@ import { OpenRecent, type ShownRecentSites } from "./OpenRecent.js";
 import { openSiteWith, siteChosen } from "./open-site.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
 import { answersFromBrief, type QuickStartAnswers } from "./quick-start.js";
+import type { StartupNotice } from "./startup-notices.js";
 import { templateName } from "./template-labels.js";
 
 /** Props of {@link SiteCommands}. */
@@ -145,7 +146,12 @@ export function SiteCommands({
       id: COMMAND_IDS.openSiteZip,
       label: t("command.openSiteZip"),
       menu: "file",
-      run: () => openWith(restart, () => (project ?? window.webforge.project).openZip()),
+      run: () =>
+        openWith(
+          restart,
+          () => (project ?? window.webforge.project).openZip(),
+          "siteOpenedFromZip",
+        ),
     });
     return () => {
       removeNew();
@@ -179,8 +185,10 @@ export function SiteCommands({
       label: t("command.tryExample"),
       menu: "help",
       run: () =>
-        openWith(restart, () =>
-          (project ?? window.webforge.project).create(exampleRequest(example)),
+        openWith(
+          restart,
+          () => (project ?? window.webforge.project).create(exampleRequest(example)),
+          "siteCreated",
         ),
     });
   }, [registry, example, project, restart]);
@@ -235,7 +243,7 @@ export function SiteCommands({
       return result;
     };
     if (brief === undefined) {
-      openWith(restart, made);
+      openWith(restart, made, "siteCreated");
       return;
     }
     // The AI app hears it was made before the window starts over with the new site.
@@ -247,7 +255,7 @@ export function SiteCommands({
         created = true;
         void brief.answer("created").finally(startOver);
       },
-      { choosing: true },
+      { choosing: true, notice: "siteCreated" },
     ).then((message) => {
       if (message !== undefined) toast.error(message);
       if (!created) void brief.answer("declined");
@@ -276,8 +284,10 @@ export function SiteCommands({
           // The example is the template's, not the brief's.
           decline();
           setOpen(null);
-          openWith(restart, () =>
-            (project ?? window.webforge.project).create(exampleRequest(template)),
+          openWith(
+            restart,
+            () => (project ?? window.webforge.project).create(exampleRequest(template)),
+            "siteCreated",
           );
         }}
         // New Site, with the templates already listed: one click away (QS-4).
@@ -306,8 +316,12 @@ const exampleRequest = (template: TemplateSummary): NewSiteRequest => ({
  * Runs a create or open request, showing why it failed as a toast. Each shows main's dialog first,
  * so the window says nothing is opening until a file is chosen (#1745).
  */
-function openWith(restart: (() => void) | undefined, request: () => Promise<ProjectResult>) {
-  void openSiteWith(request, restart, { choosing: true }).then((message) => {
+function openWith(
+  restart: (() => void) | undefined,
+  request: () => Promise<ProjectResult>,
+  notice?: StartupNotice,
+) {
+  void openSiteWith(request, restart, { choosing: true, notice }).then((message) => {
     if (message !== undefined) toast.error(message);
   });
 }

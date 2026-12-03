@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check]
-updated: 2026-11-29
+updated: 2026-12-03
 ---
 
 # AI apps
@@ -12,6 +12,8 @@ updated: 2026-11-29
 You can let an AI app on this computer, such as Claude Desktop, work on the site you have open: ask it to rewrite a page's text, add a section or check the site. Each change it makes is a step in [Undo History](undo-and-history.md), named after the app, so you can undo it like your own.
 
 This is off until you turn it on. When it's on, only apps on this computer that you've added can connect; nothing on the internet or on another computer can.
+
+An app you add reads your site's content to work on it, and may send what it reads to the company that makes it. What it reads goes from {appName} to the app on this computer, not to the makers of {appName}. If your site holds other people's details, such as names in testimonials, staff or contact details, an app may read them. Only add an app you trust with your site. **AI Apps** says this too, above **Let AI apps connect**.
 
 ## Turning it on
 
