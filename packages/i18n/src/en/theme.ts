@@ -189,7 +189,7 @@ export const theme = {
   "theme.studio.own.add": "Add a Colour",
   "theme.studio.own.newName": "Colour {n}",
   "theme.studio.own.search": "Find a colour by name",
-  "theme.studio.own.noMatch": "No colour has that name",
+  "theme.studio.own.noMatch": "No colour has that name. Try another, or clear the search.",
   "theme.studio.own.colour": "{name}: its colour",
   "theme.studio.own.name": "{name}: its name",
   "theme.studio.own.delete": "Delete {name}",
@@ -343,7 +343,7 @@ export const theme = {
   "theme.own.defaultNameNumbered": "{name} (yours, {number})",
   "theme.own.mine": "My themes",
   "theme.own.builtIn": "Built-in themes",
-  "theme.own.none": "Themes you save or create are listed here.",
+  "theme.own.none": "Themes you create are listed here. Start one with New Theme…",
   "theme.own.new": "New Theme…",
   "theme.own.newTitle": "New Theme",
   "theme.own.newDescription":

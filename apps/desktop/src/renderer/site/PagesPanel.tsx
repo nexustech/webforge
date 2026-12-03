@@ -389,6 +389,7 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
                 </div>
                 <ul aria-label={row.collection.name}>
                   {row.pages.length === 0 ? (
+                    // empty state: a row in the Pages tree, not a panel; its words give the next step
                     <li className="h-7 pl-6 text-xs leading-7 text-muted-foreground">
                       {t("blog.noPosts")}
                     </li>

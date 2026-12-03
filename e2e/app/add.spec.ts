@@ -69,12 +69,16 @@ test("the canvas's + opens Add at its place, even with the left panels hidden", 
   await section.click({ force: true, position: { x: 10, y: box.height - 4 } });
 
   await canvas().getByRole("button", { name: "Add a section here" }).click();
-  await expect(left().getByRole("status")).toHaveText(/Choose a section to add after Section\./);
+  // The place note is one status; the search's empty state, empty for now, is another (#1741).
+  const placeNote = left()
+    .getByRole("status")
+    .filter({ hasText: /Choose a section to add/ });
+  await expect(placeNote).toHaveText(/Choose a section to add after Section\./);
   await item("FAQ").click();
 
   await expect(left()).toBeVisible();
   await expect(canvas().locator(".site-faq")).toHaveCount(1);
-  await expect(left().getByRole("status")).toHaveCount(0);
+  await expect(placeNote).toHaveCount(0);
 });
 
 test("drags a section onto the page, as one step; nothing offers the Header, Footer or a question", async () => {

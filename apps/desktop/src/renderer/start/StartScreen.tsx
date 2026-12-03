@@ -586,6 +586,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       >
         {t("site.start.new")}
       </Button>
+      {/* empty state: a hint in the page's flow, not an empty list */}
       <p className="m-0 text-sm text-muted-foreground">{t("site.start.noRecent")}</p>
     </div>
   );

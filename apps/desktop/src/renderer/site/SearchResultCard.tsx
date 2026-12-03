@@ -32,6 +32,7 @@ export function SearchResultCard({ preview }: { readonly preview: PagePreview })
           {preview.title}
         </p>
         {preview.description === undefined ? (
+          // empty state: a preview's stand-in for the page's description, not an empty list
           <p className="m-0 text-sm text-muted-foreground italic">
             {t("pageSettings.preview.noDescription")}
           </p>
