@@ -1,3 +1,4 @@
+import type { EditorLevel } from "@webforge/editor-ui";
 import type { ComponentType } from "react";
 
 /**
@@ -109,7 +110,7 @@ export function createPanelRegistry(): PanelRegistry {
 export function panelsInSlot(
   panels: readonly Panel[],
   slot: PanelSlot,
-  editorLevel: "simple" | "advanced",
+  editorLevel: EditorLevel,
 ): Panel[] {
   return panels
     .filter((panel) => panel.slot === slot && (editorLevel === "advanced" || !panel.advancedOnly))

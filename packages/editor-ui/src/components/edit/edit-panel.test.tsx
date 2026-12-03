@@ -294,6 +294,28 @@ describe("EditPanel", () => {
     expect(header()?.className).toContain("sticky top-0");
   });
 
+  it("shows a single list, with no Advanced tab or fields, in Advanced mode too (3.13b)", () => {
+    // An element's Appearance alone, as the Style dialog shows it (#1832): the level stays Advanced.
+    render(
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="Heading"
+          single
+          fields={[
+            ...fields,
+            { name: "classes", kind: "text", label: "Classes", group: "advanced", value: "" },
+          ]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+        />
+      </EditorLevelProvider>,
+    );
+
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(screen.getByLabelText("Text")).toBeDefined();
+    expect(screen.queryByLabelText("Classes")).toBeNull();
+  });
+
   it("shows the Content tab only in Content mode, without Style or Advanced (M3)", () => {
     render(
       <EditorLevelProvider level="advanced">

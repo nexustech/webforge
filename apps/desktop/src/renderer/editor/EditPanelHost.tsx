@@ -1,9 +1,4 @@
-import {
-  EditorLevelProvider,
-  EditPanel,
-  type GroupAction,
-  useEditorLevel,
-} from "@webforge/editor-ui";
+import { EditPanel, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { type ReactNode, useEffect, useMemo } from "react";
@@ -141,7 +136,7 @@ export function EditPanelHost({
       ? own
       : [headerBackgroundField(headerLine, (header) => session.select(header)), ...own];
 
-  const panel = (
+  return (
     <EditPanel
       heading={component.label}
       headingAside={headingAside}
@@ -177,6 +172,4 @@ export function EditPanelHost({
       }
     />
   );
-  // An element's Appearance alone shows none of the Advanced tab.
-  return appearanceOnly ? <EditorLevelProvider level="simple">{panel}</EditorLevelProvider> : panel;
 }

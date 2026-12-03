@@ -1,3 +1,4 @@
+import type { EditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import {
   clearsDescription,
@@ -342,7 +343,7 @@ export async function pasteElements(
   clipboard: Pick<ClipboardApi, "read">,
   notify: (message: string) => void,
   linked = false,
-  level: "simple" | "advanced" = "simple",
+  level: EditorLevel = "simple",
 ): Promise<boolean> {
   let result: ClipboardReadResult;
   try {
