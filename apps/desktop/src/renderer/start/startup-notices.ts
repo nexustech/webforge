@@ -91,6 +91,15 @@ export function startupNoticeText(
   };
 }
 
+/** Shows `notice` about the open `site`: a notice that says it worked and what to do next. */
+export function showStartupNotice(
+  notice: StartupNotice,
+  site: Pick<RecentSite, "name" | "fileName" | "folder">,
+): void {
+  const { title, description } = startupNoticeText(notice, site);
+  toast.success(title, { description });
+}
+
 /**
  * The notice asked for before the window started over, if any (#1740): shown once the tour isn't,
  * about the site the Recent list has open.
@@ -108,8 +117,7 @@ export const startupNoticesArea: Area<WindowContext> = {
         .then((sites) => {
           const open = sites.find((site) => site.open);
           if (stopped || open === undefined) return;
-          const { title, description } = startupNoticeText(notice, open);
-          toast.success(title, { description });
+          showStartupNotice(notice, open);
         })
         .catch((error: unknown) => reportFailure("site.startupNotice", error));
     };

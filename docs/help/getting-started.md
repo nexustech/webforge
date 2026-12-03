@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Getting started
@@ -56,7 +56,7 @@ Once you've answered something, a stray click outside the quick start doesn't cl
 3. **Pages:** choose **Separate pages** or **One page**, which puts everything on your home page with a menu that scrolls to each section (see [One-page sites](one-page-sites.md)). Untick a template page to leave it out. **More pages for** your business type suggests extra pages, such as _Reviews_ or _Areas we cover_.
 4. **Colours and details:** keep the theme's colours, pick your own brand colour, or choose **From My Logo…** to take colours from your logo. {appName} reads the logo on this computer and doesn't add it to your site. Then add your email, phone number, address, opening hours and web address, if you have them.
 
-{appName} asks where to save the site's file, then opens it: the page says _Opening your site…_ until it's ready to show. Your answers replace the template's sample business wherever it appeared: in the text, the Header, the Footer and [Site Settings](site-settings.md). Anything you skipped keeps the template's sample text, except your contact details: an email address, phone number, address or opening hours you didn't give are left empty in Site Settings, never the template's made-up ones, and the places that show them say they're not set yet. [Site Check](site-check.md) points out the sample text, any sample email address or phone number still written in a page, such as a _Call us_ button's, and the template's sample reviews, which are examples, before you export.
+{appName} asks where to save the site's file, then opens it: the page says _Opening your site…_ until it's ready to show. Once it's open, a notice at the bottom of the window says _Your site is ready_, where its file is saved, and that **Publish** puts it online when it's ready. If the tour is offered, the notice waits until you've answered it. Your answers replace the template's sample business wherever it appeared: in the text, the Header, the Footer and [Site Settings](site-settings.md). Anything you skipped keeps the template's sample text, except your contact details: an email address, phone number, address or opening hours you didn't give are left empty in Site Settings, never the template's made-up ones, and the places that show them say they're not set yet. [Site Check](site-check.md) points out the sample text, any sample email address or phone number still written in a page, such as a _Call us_ button's, and the template's sample reviews, which are examples, before you export.
 
 ## The tour
 
