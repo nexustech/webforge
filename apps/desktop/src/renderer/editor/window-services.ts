@@ -58,6 +58,12 @@ export const VersionHistory = defineService<{
 export const TipPlaces = defineService<FirstTips>("tipPlaces");
 
 /**
+ * Whether the tour shows now, its offer or a step (OB-1): a notice as the window opens waits until
+ * it doesn't, so the person is asked one thing at a time (#1740). Onboarding provides it.
+ */
+export const TourShowing = defineService<StoreApi<boolean>>("tourShowing");
+
+/**
  * How many things Site Check lists to fix in the open site: *Must fix* and *Should fix*, ignored
  * ones left out, as its title-bar button counts them (#1009). The export's and Publish's reports
  * say it (#1171). Site Check provides it.

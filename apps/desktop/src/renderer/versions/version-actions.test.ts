@@ -53,6 +53,7 @@ function setUp(
   };
   const restart = vi.fn();
   const republish = vi.fn();
+  const showHistory = vi.fn();
   const actions = createVersionActions({
     versions,
     preview,
@@ -62,6 +63,7 @@ function setUp(
     notify,
     restart,
     republish,
+    showHistory,
   });
   const doc = () => session.history.document.getState();
   return {
@@ -75,6 +77,7 @@ function setUp(
     working,
     restart,
     republish,
+    showHistory,
     doc,
   };
 }
@@ -101,7 +104,7 @@ function siteAndVersion() {
 
 describe("Version History's actions (4.6)", () => {
   it("saves the person's version by its name, once the canvas's edit has ended", async () => {
-    const { actions, versions, flush, list, notify } = setUp();
+    const { actions, versions, flush, list, notify, showHistory } = setUp();
 
     expect(await actions.save("Before the menu")).toBe(true);
 
@@ -111,8 +114,13 @@ describe("Version History's actions (4.6)", () => {
       reason: "manual",
     });
     expect(list.refresh).toHaveBeenCalledOnce();
+    // It worked, and where the version is now, with a button there (#1740).
     expect(notify.success).toHaveBeenCalledWith(
       t("versionHistory.saved", { name: "Before the menu" }),
+      {
+        description: t("versionHistory.savedNext"),
+        action: { label: t("versionHistory.savedOpen"), onClick: showHistory },
+      },
     );
   });
 

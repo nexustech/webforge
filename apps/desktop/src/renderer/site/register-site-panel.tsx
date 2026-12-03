@@ -1,5 +1,5 @@
-import { t } from "@webforge/i18n";
-import type { CollectionId, SiteDoc } from "@webforge/model";
+import { plural, t } from "@webforge/i18n";
+import { type CollectionId, collectionById, type SiteDoc } from "@webforge/model";
 import { FilesIcon } from "lucide-react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -150,7 +150,8 @@ function samePageList(a: SiteDoc, b: SiteDoc): boolean {
 /** What *Import Posts…* needs (6.10b): main's file dialog, and a way to tell how it went. */
 export type PostImports = {
   readonly chooseFiles: () => Promise<ChosenPostFiles>;
-  readonly notify: (message: string, failed: boolean) => void;
+  /** Says how an import went; a done one with its next step: where the posts are (#1740). */
+  readonly notify: (message: string, failed: boolean, description?: string) => void;
 };
 
 /**
@@ -173,9 +174,11 @@ export async function importChosenPosts(
     case "chosen": {
       const count = importPosts(session, collectionId, postsFromFiles(chosen.files));
       if (count === 0) return notify(t("blog.import.none"), true);
+      const blog = collectionById(session.history.document.getState(), collectionId)?.name;
       return notify(
-        count === 1 ? t("blog.import.done.one") : t("blog.import.done.other", { count }),
+        plural("blog.import.done", count),
         false,
+        blog === undefined ? undefined : t("blog.import.doneNext", { blog }),
       );
     }
   }

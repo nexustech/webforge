@@ -70,9 +70,15 @@ allowBuilds:
 # inside [data-sonner-toaster] (#1528): a notice's Undo is reached by Tab or Alt+T with a dialog
 # open, and Sonner gives the focus back when it leaves them. Ours alone, so it stays when Radix
 # fixes #1672's part; toast-focus.test.tsx fails if it goes.
+# Sonner (the notices) pauses a notice's timer while the pointer is on the notices, not while the
+# focus is: a keyboard user's Undo went from under the focus (#1807, WCAG 2.2.1). The patch expands
+# the list while the focus is in it, which pauses the timers, and collapses it as the focus leaves.
+# Not fixed upstream in 2.0.8, the latest release on 3 Dec 2026: drop it once Sonner pauses on focus.
+# It edits both builds (ESM and CommonJS); sonner.test.tsx fails if the pause goes.
 patchedDependencies:
   "@puckeditor/core@0.24.0": patches/@puckeditor__core@0.24.0.patch
   "@radix-ui/react-focus-scope@1.3.1": patches/@radix-ui__react-focus-scope@1.3.1.patch
+  sonner@2.0.8: patches/sonner@2.0.8.patch
 
 # happy-dom, the DOM for Vitest, is pinned to 21.0.4 in each workspace that tests React
 # (CVE-2026-33943, Dependabot alerts 2–5), not in the catalog: the dependency graph reads a

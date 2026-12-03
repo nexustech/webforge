@@ -2,11 +2,12 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { DEFAULT_PREFERENCES, type OnboardingPreferences } from "../../shared/ipc/prefs.js";
 import { WINDOW_AREAS } from "../areas.js";
 import type { WindowContext } from "../editor/areas.js";
 import { createFirstTips } from "../editor/first-tips.js";
-import { TipPlaces } from "../editor/window-services.js";
+import { TipPlaces, TourShowing } from "../editor/window-services.js";
 import { bundledHelpLibrary } from "../help/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
@@ -40,12 +41,13 @@ function setUp(
   const windowDialogs = createWindowDialogs();
   const open = vi.fn(async () => true);
   const places = createFirstTips();
+  const showing = createStore<boolean>(() => false);
   const remove = onboardingArea.register({
     ...registries,
     preferences,
     session,
     windowDialogs,
-    ...servicesForTest([TipPlaces, places]),
+    ...servicesForTest([TipPlaces, places], [TourShowing, showing]),
     api: fakePreloadApi({ help: { open } }),
   } as unknown as WindowContext);
   render(<WindowDialogs registry={windowDialogs} />);
@@ -61,6 +63,7 @@ function setUp(
     places,
     preferences,
     seen,
+    showing,
   };
 }
 
@@ -72,7 +75,9 @@ describe("the tour (5.4a, OB-1…OB-3)", () => {
   });
 
   it("is offered once the quick start has asked, and Not now remembers it as skipped", async () => {
-    const { tourState } = setUp("offer");
+    const { tourState, showing } = setUp("offer");
+    // A notice as the window opens waits while it shows (#1740).
+    expect(showing.getState()).toBe(true);
     expect(card().getAttribute("aria-labelledby")).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Want a Quick Tour?" })).toBeTruthy();
     expect(document.activeElement).toBe(card());
@@ -81,11 +86,13 @@ describe("the tour (5.4a, OB-1…OB-3)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Not Now" }));
     expect(screen.queryByRole("region")).toBeNull();
     expect(tourState()).toBe("skipped");
+    expect(showing.getState()).toBe(false);
   });
 
   it("isn't offered by itself otherwise", () => {
-    setUp("new");
+    const { showing } = setUp("new");
     expect(screen.queryByRole("region")).toBeNull();
+    expect(showing.getState()).toBe(false);
   });
 
   it("shows three steps and where help is, with Back, Next, Skip tour and Learn more", async () => {

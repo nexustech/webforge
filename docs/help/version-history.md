@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Version History
@@ -19,7 +19,7 @@ A **version** is a copy of your whole site as it was at one moment: every page, 
 
 ## Saving a version
 
-Choose **File › Save Version…**, press Ctrl+Alt+S (Cmd+Alt+S on a Mac), or click **Save Version…** at the top of the panel. Give it a **Version name** that says what it was, such as "Before the new menu", and click **Save Version**. Without a name it's listed as _Untitled version_.
+Choose **File › Save Version…**, press Ctrl+Alt+S (Cmd+Alt+S on a Mac), or click **Save Version…** at the top of the panel. Give it a **Version name** that says what it was, such as "Before the new menu", and click **Save Version**. Without a name it's listed as _Untitled version_. A notice says the version is saved, with **Open Version History** to see it in the list.
 
 Versions you save yourself are always kept, until you delete them.
 

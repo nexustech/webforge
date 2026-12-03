@@ -230,6 +230,7 @@ overrides:
 patchedDependencies:
   '@puckeditor/core@0.24.0': 46aa093a7fc3f9ba95c939257df922b129cf268c7f36b71d8c9e2b383463018e
   '@radix-ui/react-focus-scope@1.3.1': 4678799b75c9fe774c83854c27d97cf6b7a3df65170570a1c8c3e27fe6504400
+  sonner@2.0.8: 03cc6469585b92675ff929a6d0dee4d527d79b8929ed6aa0a6221b6603c94946
 
 importers:
 
@@ -644,7 +645,7 @@ importers:
         version: 4.19.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       sonner:
         specifier: 2.0.8
-        version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 2.0.8(patch_hash=03cc6469585b92675ff929a6d0dee4d527d79b8929ed6aa0a6221b6603c94946)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwind-merge:
         specifier: 3.7.0
         version: 3.7.0
@@ -11931,7 +11932,7 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  sonner@2.0.8(patch_hash=03cc6469585b92675ff929a6d0dee4d527d79b8929ed6aa0a6221b6603c94946)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)

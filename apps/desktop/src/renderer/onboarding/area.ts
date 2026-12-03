@@ -1,9 +1,10 @@
 import { t } from "@webforge/i18n";
 import { createElement } from "react";
+import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { createFirstTips } from "../editor/first-tips.js";
 import { provide } from "../editor/services.js";
-import { TipPlaces } from "../editor/window-services.js";
+import { TipPlaces, TourShowing } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { TipCard } from "./TipCard.js";
 import { TourCards } from "./TourCards.js";
@@ -20,10 +21,16 @@ import { createTour } from "./tour-store.js";
  */
 export const onboardingArea: Area<WindowContext> = {
   id: "onboarding",
-  provides: [provide(TipPlaces, () => createFirstTips())],
+  provides: [
+    provide(TipPlaces, () => createFirstTips()),
+    provide(TourShowing, () => createStore<boolean>(() => false)),
+  ],
   register: ({ api, preferences, session, commands, windowDialogs, use }) => {
     const places = use(TipPlaces);
     const tour = createTour(preferences);
+    // Whether the tour shows, for the notices that wait for it (#1740).
+    const showing = use(TourShowing);
+    showing.setState(tour.stage.getState() !== "closed", true);
     const tips = createTips(preferences, () => tour.stage.getState() !== "closed");
     const Cards = () => createElement(TourCards, { tour, help: api.help });
     const Tip = () => createElement(TipCard, { tips, session });
@@ -45,6 +52,7 @@ export const onboardingArea: Area<WindowContext> = {
       // The tour takes the place of a tip shown.
       tour.stage.subscribe((stage) => {
         if (stage !== "closed") tips.dismiss();
+        showing.setState(stage !== "closed", true);
       }),
       places.onReached(tips.reached),
       session.ui.subscribe((state, previous) => {

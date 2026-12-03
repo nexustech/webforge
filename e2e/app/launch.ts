@@ -69,18 +69,27 @@ export function electronCommand(): { executablePath: string; env: Record<string,
   };
 }
 
+/** An appearance a test launches the app in, as Settings' Appearance saves it. */
+export type TestTheme = "dark" | "light" | "system";
+
 /**
  * Gives `userData` the preferences a test starts with: the first-time tips (5.4a) shown only with
- * `tips`. Only where there are no preferences yet: a test that restarts the app keeps its own.
+ * `tips`, in `theme`. Only where there are no preferences yet: a test that restarts the app keeps
+ * its own.
  */
-export function writeTestPreferences(userData: string, tips = false): void {
+export function writeTestPreferences(
+  userData: string,
+  tips = false,
+  theme: TestTheme = "dark",
+): void {
   const preferences = join(userData, "preferences.json");
   if (existsSync(preferences)) return;
   mkdirSync(userData, { recursive: true });
   writeFileSync(
     preferences,
-    // Dark, as the editor was before it followed the computer (#1169): the same on every runner.
-    JSON.stringify({ theme: "dark", onboarding: { tour: "new", tipsSeen: [], showTips: tips } }),
+    // Dark by default, as the editor was before it followed the computer (#1169): the same on
+    // every runner.
+    JSON.stringify({ theme, onboarding: { tour: "new", tipsSeen: [], showTips: tips } }),
   );
 }
 
@@ -217,6 +226,11 @@ type LaunchOptions = {
    * so a tip never covers what a test clicks next; onboarding.spec.ts turns them on.
    */
   readonly tips?: boolean;
+  /**
+   * The appearance it starts in: Dark by default. The editor reads it as it starts, so a test of
+   * Light launches in it, then waits for `html[data-theme]`.
+   */
+  readonly theme?: TestTheme;
   /** More of the app's environment: `WEBFORGE_E2E_NETLIFY_API`, the mock Netlify's (#70). */
   readonly env?: Readonly<Record<string, string>>;
   /**
@@ -232,7 +246,7 @@ type LaunchOptions = {
 async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   const { executablePath, env } = electronCommand();
   const userData = options.userDataDir ?? newUserDataDir();
-  writeTestPreferences(userData, options.tips === true);
+  writeTestPreferences(userData, options.tips === true, options.theme);
   const args = [...(options.args ?? [])];
   let siteDir: string | undefined;
   if (options.site !== false && !args.some((arg) => arg.toLowerCase().endsWith(".wforge"))) {

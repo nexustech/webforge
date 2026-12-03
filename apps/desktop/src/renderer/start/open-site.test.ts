@@ -9,6 +9,7 @@ import {
   takeFocusBack,
   useSiteOpeningShown,
 } from "./open-site.js";
+import { takeStartupNotice } from "./startup-notices.js";
 
 const project = {
   sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
@@ -29,6 +30,30 @@ describe("openSiteWith", () => {
       openSiteWith(async () => ({ status: "opened", project }), restart),
     ).resolves.toBeUndefined();
     expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for its notice before the window starts over, only when the site opened (#1740)", async () => {
+    sessionStorage.clear();
+    const restart = vi.fn(() => {
+      // Asked for by the time the window starts over.
+      expect(takeStartupNotice()).toBe("siteCreated");
+    });
+
+    await openSiteWith(async () => ({ status: "opened", project }), restart, {
+      notice: "siteCreated",
+    });
+    expect(restart).toHaveBeenCalledOnce();
+
+    endSiteOpening();
+    await openSiteWith(async () => ({ status: "canceled" }), vi.fn(), { notice: "siteCreated" });
+    await openSiteWith(async () => ({ status: "failed", reason: "not-a-project" }), vi.fn(), {
+      notice: "siteOpenedFromZip",
+    });
+    expect(takeStartupNotice()).toBeUndefined();
+    // A site the person chose to open asks for none.
+    endSiteOpening();
+    await openSiteWith(async () => ({ status: "opened", project }), vi.fn());
+    expect(takeStartupNotice()).toBeUndefined();
   });
 
   it("does nothing when the user cancels", async () => {
