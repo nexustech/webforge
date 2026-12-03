@@ -43,7 +43,7 @@ A button or menu item you can't use at the moment is greyed out, and most say wh
 - Collapse the left, right or bottom panels with the button at the end of their row of tabs, which points the way they fold. A side column leaves a strip of panel icons: the button at its top opens the column again on the panel it last showed, and a panel's icon opens it on that panel. The bottom panel leaves a slim bar with the button that opens it again.
 - The title bar's three panel buttons, and the **View** menu, collapse and open them too, as do the keys: **Ctrl+Alt+B** for the left panels, **Ctrl+Alt+Shift+B** for the right panels and **Ctrl+J** for the bottom panel (on a Mac, **Cmd+Option+B**, **Cmd+Option+Shift+B** and **Cmd+J**).
 - **View › Reset Panels** puts everything back as it was.
-- **In a small window** (narrower than about 1100 px), the side columns take turns, so your page stays big enough to read. The editor opens in a small window with the left column as its strip, and opening one side column folds the other. Make the window small with both columns open and the left one folds too. Your own layout is kept: make the window bigger and it comes back. To have both open in a small window anyway, open the folded one again, or drag a column wider.
+- **In a small window** (narrower than about 1100 px), the side columns take turns, so your page stays big enough to read. Open the editor in a small window, or make the window small, with both side columns open, whatever your layout, and the left one folds to its strip; opening one side column folds the other. Your own layout is kept: make the window bigger and it comes back. To have both open in a small window anyway, drag the folded column's edge to widen it.
 
 ## Using the keyboard
 

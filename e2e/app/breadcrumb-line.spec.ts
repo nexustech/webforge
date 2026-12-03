@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { sizeWindow } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // The breadcrumb line holds the selected element's own toolbar at its end (UI5b, #1458): no empty
@@ -77,6 +77,7 @@ test("has no band between the canvas toolbar and the crumbs, and the canvas keep
 
 test("fits each element's toolbar on the line in the smallest window (#1458, #1577)", async () => {
   await sizeWindow(app, page, { width: 960, height: 600 });
+  await openBothColumns(page);
 
   for (const element of ["Heading", "List", "Columns"]) {
     await add(element);

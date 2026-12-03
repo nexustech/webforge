@@ -1,6 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { settledFit, sizeReadout } from "./canvas-click.js";
+import { openBothColumns } from "./fits.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
 // The canvas toolbar (1.15, F-ED-8): device views, a custom width and the page shown, none of
@@ -45,7 +46,8 @@ const size = () => sizeReadout(page);
  * Sets the window's content to `width` × 900 and waits until the editor's page has that size. The
  * canvas lays out again after that: a check of the page's width must tell the new layout from the
  * one before, which on a busy computer is still there for a while (#1084), as
- * {@link desktopWidth} does.
+ * {@link desktopWidth} does. Both side columns open, as they were measured before a narrow window
+ * folded the left (#1742).
  */
 async function windowWidth(width: number): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
@@ -54,6 +56,7 @@ async function windowWidth(width: number): Promise<void> {
     width,
   );
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+  await openBothColumns(page);
 }
 
 /**
@@ -533,6 +536,7 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
       [width, height] as const,
     );
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+    await openBothColumns(page);
     await expect.poll(cutOff, `at ${width} px`).toEqual([]);
     // The page picker shows its page whole, "My site", with both side columns open (#1769): at
     // the toolbar's last fold it takes the room left, not less. Its text has no box of its own,

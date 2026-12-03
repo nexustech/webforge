@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectOneScrollAreaUnder, sizeWindow } from "./fits.js";
+import { expectOneScrollAreaUnder, openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -118,6 +118,7 @@ for (const size of SIZES) {
 
   test(`Style This Hero gives its controls the height, its preview beside them, ${at} (H3)`, async () => {
     await sizeWindow(app, page, size);
+    await openBothColumns(page);
     await left().getByRole("tab", { name: "Add" }).click();
     await left().getByRole("button", { name: "Hero", exact: true }).click();
     await expect(canvas().locator(".site-hero h1")).toBeVisible();
