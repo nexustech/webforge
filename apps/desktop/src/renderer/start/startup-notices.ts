@@ -15,7 +15,7 @@ import { reportFailure } from "../log.js";
 // one thing at a time. #1733's notice after a crash comes this way too.
 
 /** The notices the window can be asked to show once it has started over. */
-export const STARTUP_NOTICES = ["siteCreated", "siteOpenedFromZip"] as const;
+const STARTUP_NOTICES = ["siteCreated", "siteOpenedFromZip"] as const;
 
 /** One of {@link STARTUP_NOTICES}. */
 export type StartupNotice = (typeof STARTUP_NOTICES)[number];

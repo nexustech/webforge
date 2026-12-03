@@ -21,7 +21,7 @@ import { fit, newSiteName, versionName } from "./version-words.js";
 
 /** What the person is told: a toast in the app. */
 /** What a notice says next, and its button, if it has one (#1740). */
-export type NoticeNext = {
+type NoticeNext = {
   readonly description: string;
   readonly action?: { readonly label: string; readonly onClick: () => void };
 };
