@@ -204,7 +204,7 @@ describe("zoom and size readout", () => {
         return () => undefined;
       },
     };
-    connectCanvasView(engine, view, () => time);
+    connectCanvasView(engine, view, { now: () => time });
     view.setState({ zoom: 2 });
     report?.({ width: 1024, height: 222, zoom: 2 });
     time += 5_000;
@@ -233,7 +233,7 @@ describe("a zoom not shown yet", () => {
         return () => undefined;
       },
     };
-    connectCanvasView(engine, view, () => time);
+    connectCanvasView(engine, view, { now: () => time });
     const fitted = { width: 1280, height: 700, zoom: 0.58 };
     return {
       view,
@@ -268,6 +268,84 @@ describe("a zoom not shown yet", () => {
 
     expect(engine.setZoom.mock.calls).toEqual([[0.5], [0.5], ["fit"]]);
     expect(view.getState().zoom).toBe("fit");
+  });
+});
+
+describe("a zoom and a device view (#1905)", () => {
+  function setUp() {
+    let time = 0;
+    const view = createCanvasView();
+    let report: ((size: CanvasSize) => void) | undefined;
+    let viewport: (() => void) | undefined;
+    const engine = {
+      setZoom: vi.fn<(zoom: CanvasZoom) => void>(),
+      onCanvasSize: (cb: (size: CanvasSize) => void) => {
+        report = cb;
+        return () => undefined;
+      },
+    };
+    connectCanvasView(engine, view, {
+      now: () => time,
+      onViewport: (listener) => {
+        viewport = listener;
+        return () => undefined;
+      },
+    });
+    return {
+      view,
+      engine,
+      report: (zoom: number) => report?.({ width: 1024, height: 700, zoom }),
+      /** The person chooses another device view. */
+      device: () => viewport?.(),
+      wait: (ms: number) => {
+        time += ms;
+      },
+    };
+  }
+
+  it("doesn't wait for a zoom the canvas already shows, so a device view then fits", () => {
+    const { view, engine, report, device, wait } = setUp();
+    // Fit shows the page at 100%; 100% is chosen, and no report follows, as nothing changed.
+    report(1);
+    view.setState({ zoom: 1 });
+    wait(200);
+
+    // A device view within the second: the engine fits the page again.
+    device();
+    report(0.6);
+
+    expect(view.getState().zoom).toBe("fit");
+    expect(engine.setZoom.mock.calls).toEqual([["fit"], [1], ["fit"]]);
+  });
+
+  it("shows Fit as soon as a device view is chosen, dropping a zoom still waiting", () => {
+    const { view, engine, report, device } = setUp();
+    report(0.6);
+    view.setState({ zoom: 2 });
+
+    device();
+    expect(view.getState().zoom).toBe("fit");
+    // A report from the new device view isn't taken for the zoom not shown yet.
+    report(0.5);
+
+    expect(view.getState()).toEqual({ zoom: "fit", size: { width: 1024, height: 700, zoom: 0.5 } });
+    expect(engine.setZoom.mock.calls).toEqual([["fit"], [2], ["fit"]]);
+  });
+
+  it("keeps a zoom chosen just after a device view, though the canvas showed it before", () => {
+    const { view, engine, report, device, wait } = setUp();
+    report(1);
+
+    device();
+    view.setState({ zoom: 1 });
+    // The new device view's fit, from before the zoom took effect: the zoom is asked for again.
+    wait(100);
+    report(0.6);
+    expect(view.getState().zoom).toBe(1);
+    report(1);
+
+    expect(view.getState()).toEqual({ zoom: 1, size: { width: 1024, height: 700, zoom: 1 } });
+    expect(engine.setZoom.mock.calls).toEqual([["fit"], [1], [1]]);
   });
 });
 
