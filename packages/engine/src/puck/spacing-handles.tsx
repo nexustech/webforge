@@ -485,11 +485,7 @@ type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
  * The sides a grip of `side` sets with `keys` held: the side alone; with Shift the side across too;
  * with Ctrl/Cmd+Shift every side `field` has. A drag and the picker choose them the same way.
  */
-export function sidesChosen(
-  field: BoxHandleField,
-  side: BoxSide,
-  keys: HeldKeys,
-): readonly BoxSide[] {
+function sidesChosen(field: BoxHandleField, side: BoxSide, keys: HeldKeys): readonly BoxSide[] {
   if (keys.shiftKey && (keys.ctrlKey || keys.metaKey)) return field.sides;
   const across = OPPOSITE[side];
   return keys.shiftKey && field.sides.includes(across) ? [side, across] : [side];
