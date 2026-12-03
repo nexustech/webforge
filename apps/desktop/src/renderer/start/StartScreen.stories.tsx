@@ -73,7 +73,12 @@ const meta = {
   ],
   args: {
     info: { name: "Webforge", version: "1.0.0" },
-    app: { onFlushRequest: () => () => undefined },
+    app: {
+      onFlushRequest: () => () => undefined,
+      hasCrashNotice: async () => false,
+      markCrashNoticeSeen: async () => null,
+      openCrashReports: async () => null,
+    },
     templates: { list: async () => [example] },
     restart: () => undefined,
     locale: "en-GB",

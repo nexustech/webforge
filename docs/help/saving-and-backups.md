@@ -48,6 +48,8 @@ If your site's file is ever damaged (for example by a sync service such as OneDr
 
 The damaged file is kept beside the restored one, so nothing is lost.
 
+If there's no backup of it yet, {appName} says the file is damaged and can't be opened, and what to do: choose another file, or a copy of the site you saved.
+
 ## A copy from before an update
 
 Now and then a new version of {appName} saves sites in a newer way, which the version before it can't open. So the first time the new version saves a change to a site made in an older one, it first keeps a copy of the site's file exactly as it was. Opening a site without changing it keeps nothing and changes nothing.
@@ -64,6 +66,8 @@ A site saved by a newer version of {appName} doesn't open in an older one. {appN
 ## If {appName} closes unexpectedly
 
 Your work is saved as you go, so it's still there when you open {appName} again. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
+
+The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and your work was saved, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
 
 ## Reporting a problem
 
