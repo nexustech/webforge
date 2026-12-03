@@ -767,10 +767,10 @@ const CASES: readonly FitCase[] = [
       // The Edit panel first, where selectSection looks for the selection: the case mustn't depend
       // on the cases before it, and one of them (the Media dialog's) leaves the column on Media.
       await sideTab(page, "Right", "Edit");
-      await selectSection(page);
-      const grip = page
-        .frameLocator(".editor__canvas iframe")
-        .locator('.wf-grip[data-property="padding"][data-side="bottom"]');
+      // The seeded page's one section is its Hero.
+      const canvas = page.frameLocator(".editor__canvas iframe");
+      await selectSection(page, canvas.locator(".site-hero").first(), "Hero");
+      const grip = canvas.locator('.wf-grip[data-property="padding"][data-side="bottom"]');
       const box = await settled(grip, "the grip");
       // What's under the click, in the editor and in the canvas, when it isn't the grip.
       const under = await grip.evaluate((element) => {

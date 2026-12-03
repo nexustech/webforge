@@ -128,9 +128,14 @@ export async function editOnCanvas(field: Locator): Promise<void> {
 /**
  * Selects `section` (the page's first Section by default) by clicking it 10 px in from its left and
  * 16 px up from its bottom, in its bottom padding, once it has settled with that point its own: a
- * grip or the floating + there would take the click (#1831). Waits for the Edit panel to show it.
+ * grip or the floating + there would take the click (#1831). Waits for the Edit panel to show it,
+ * headed `name`: another section, a Hero say, is named for its kind.
  */
-export async function selectSection(page: Page, section?: Locator): Promise<void> {
+export async function selectSection(
+  page: Page,
+  section?: Locator,
+  name = "Section",
+): Promise<void> {
   const target =
     section ?? page.frameLocator(".editor__canvas iframe").locator(".site-section").first();
   await expect(target).toBeVisible();
@@ -141,7 +146,7 @@ export async function selectSection(page: Page, section?: Locator): Promise<void
   await target.click({ force: true, position: { x: 10, y: box.height - 16 } });
   await expect(
     page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
-      name: "Section",
+      name,
       exact: true,
     }),
   ).toBeVisible();
