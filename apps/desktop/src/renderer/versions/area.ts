@@ -31,7 +31,7 @@ export const versionHistoryArea: Area<WindowContext> = {
   uses: [Publishing],
   // Its list and actions, which AI apps' While you were away restores with (5.36).
   provides: [
-    provide(VersionHistory, ({ api, session, use }: WindowContext) => {
+    provide(VersionHistory, ({ api, session, commands, use }: WindowContext) => {
       const publishing = use(Publishing);
       const list = createVersionList(() => api.versions.list(siteSession()));
       const actions = createVersionActions({
@@ -41,12 +41,13 @@ export const versionHistoryArea: Area<WindowContext> = {
         session,
         list,
         notify: {
-          success: (message) => toast.success(message),
+          success: (message, next) => toast.success(message, next),
           error: (message) => toast.error(message),
           working: workingNotice,
         },
         restart: () => window.location.reload(),
         republish: (version) => publishing.republish(version),
+        showHistory: () => void commands.run(COMMAND_IDS.versionHistory),
       });
       return { list, actions };
     }),

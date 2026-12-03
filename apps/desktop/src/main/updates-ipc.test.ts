@@ -6,17 +6,19 @@ import { createUpdates, updatesFeature } from "./updates-ipc.js";
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 /** The feature's `updates:status`, called as from a renderer that `trusted` says it trusts or not. */
-function featureWith(service: UpdateService | undefined, trusted = true) {
+function featureWith(service: UpdateService | undefined, trusted = true, supported = true) {
   const registered = new Map<string, Handler>();
   const ipc = {
     handle: (name: string, handler: Handler) => registered.set(name, handler),
   } as unknown as Pick<IpcMain, "handle">;
-  const feature = updatesFeature(() => service);
+  const feature = updatesFeature(() => service, supported);
   feature.register?.(ipc, () => trusted);
+  const called = (name: string) =>
+    registered.get(name)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
   return {
     feature,
-    status: () =>
-      registered.get("updates:status")?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent),
+    status: () => called("updates:status"),
+    automatic: () => called("updates:automatic"),
   };
 }
 
@@ -31,6 +33,11 @@ function fakeService(): UpdateService {
 }
 
 describe("updatesFeature (0.5a)", () => {
+  it("tells the window whether this build looks for updates by itself (#1746)", async () => {
+    expect(await featureWith(undefined, true, true).automatic()).toBe(true);
+    expect(await featureWith(undefined, true, false).automatic()).toBe(false);
+  });
+
   it("tells the window the update's state", async () => {
     expect(await featureWith(fakeService()).status()).toEqual({
       state: "downloaded",

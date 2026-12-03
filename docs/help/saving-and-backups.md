@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started]
-updated: 2026-11-29
+updated: 2026-12-03
 ---
 
 # Saving, copies and backups
@@ -33,7 +33,7 @@ To keep your site as it is before a big change, and go back to it later, save a 
 
 **File › Save a Copy as ZIP…** saves your whole site, with its pictures, versions and settings, as one ZIP file. Use it to keep a backup somewhere safe, or to move the site to another computer. Passwords for publishing don't go in it.
 
-**File › Open Site from ZIP…** opens such a ZIP again. {appName} asks where to save it as a new site.
+**File › Open Site from ZIP…** opens such a ZIP again. {appName} asks where to save it as a new site. Once it's open, a notice says where its file is saved: it's a site of its own, and the ZIP stays as it was.
 
 This isn't your website: to make that, see [Export](export.md).
 

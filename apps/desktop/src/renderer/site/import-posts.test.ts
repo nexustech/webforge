@@ -105,7 +105,18 @@ describe("importPosts (6.10b)", () => {
     ) => importChosenPosts(session, blog.id, { chooseFiles: async () => chosen, notify });
 
     await run({ status: "chosen", files: [md("a.md", "# A"), md("b.md", "# B")] });
-    expect(notify).toHaveBeenLastCalledWith("Imported 2 posts", false);
+    // Where the posts are, by the blog's own name (#1740).
+    expect(notify).toHaveBeenLastCalledWith(
+      "Imported 2 posts",
+      false,
+      `They're in Pages, under ${blog.name}.`,
+    );
+    await run({ status: "chosen", files: [md("c.md", "# C")] });
+    expect(notify).toHaveBeenLastCalledWith(
+      "Imported 1 post",
+      false,
+      `They're in Pages, under ${blog.name}.`,
+    );
     await run({ status: "chosen", files: [md("empty.csv", "title\n")] });
     expect(notify).toHaveBeenLastCalledWith(
       "No posts found in the files: see Help for what they need",
