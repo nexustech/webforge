@@ -20,8 +20,14 @@ import type { SiteWideAction } from "../shell/confirm-site-wide.js";
 import { fit, newSiteName, versionName } from "./version-words.js";
 
 /** What the person is told: a toast in the app. */
+/** What a notice says next, and its button, if it has one (#1740). */
+export type NoticeNext = {
+  readonly description: string;
+  readonly action?: { readonly label: string; readonly onClick: () => void };
+};
+
 type VersionNotices = {
-  readonly success: (message: string) => void;
+  readonly success: (message: string, next?: NoticeNext) => void;
   readonly error: (message: string) => void;
   /**
    * Says something is under way until the returned function is called; with `after`, only once it
@@ -51,6 +57,8 @@ export type VersionActionsDeps = {
   readonly restart: () => void;
   /** Asks Publish to republish a version: its destinations open, to choose where (4.6b). */
   readonly republish: (version: VersionToRepublish) => void;
+  /** Opens Version History, where a version just saved is: the saved notice's button (#1740). */
+  readonly showHistory: () => void;
 };
 
 /** A name that fits a version's: `name`, cut to the longest a version may have. */
@@ -128,7 +136,11 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         notify.error(failure);
         return false;
       }
-      notify.success(t("versionHistory.saved", { name: fitted(name) }));
+      // It worked, and where the version is now (#1740).
+      notify.success(t("versionHistory.saved", { name: fitted(name) }), {
+        description: t("versionHistory.savedNext"),
+        action: { label: t("versionHistory.savedOpen"), onClick: deps.showHistory },
+      });
       return true;
     },
 

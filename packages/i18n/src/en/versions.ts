@@ -42,6 +42,9 @@ export const versions = {
   "versionHistory.saveDialog.name": "Version name",
   "versionHistory.saveDialog.confirm": "Save Version",
   "versionHistory.saved": "Saved version “{name}”.",
+  // What to do with it next (#1740), and the notice's button.
+  "versionHistory.savedNext": "You can look at it or restore it from Version History.",
+  "versionHistory.savedOpen": "Open Version History",
   "versionHistory.saveFailed":
     "{appName} couldn't save the version. Try again, or free some space on the disk first.",
   "versionHistory.readOnly":
