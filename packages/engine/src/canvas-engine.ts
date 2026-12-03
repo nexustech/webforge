@@ -280,6 +280,11 @@ export type GripPicker = {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /**
+   * Puts the keyboard's focus back on the grip, inside the canvas's frame, as the picker closes:
+   * focusing the frame alone leaves it nowhere.
+   */
+  readonly focusGrip: () => void;
 };
 
 /** Where the floating + asks to add a section: a position in the page's top-level list. */

@@ -84,8 +84,10 @@ export function GripPicker({
 }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [scope, setScope] = useState<GripSides>("side");
-  // What had the focus when the picker opened (the canvas's frame, its grip focused inside it).
+  // What had the focus when the picker opened (the canvas's frame), and the grip's way back to it:
+  // both outlive `shown`, which is cleared before the picker closes.
   const opener = useRef<Element | null>(null);
+  const focusGrip = useRef<(() => void) | null>(null);
   const clearance = useMenuClearance();
 
   useEffect(
@@ -102,6 +104,7 @@ export function GripPicker({
         if (field?.kind !== "box") return;
         const sides = field.sides ?? BOX_SIDES;
         opener.current = document.activeElement;
+        focusGrip.current = request.focusGrip;
         setScope(scopeOf(request.chosen, sides));
         setShown({ request, label: field.label, sides });
       }),
@@ -165,9 +168,10 @@ export function GripPicker({
         }
         aria-labelledby={undefined}
         onCloseAutoFocus={(event) => {
-          // Back to the canvas's frame, whose document still has the grip focused.
+          // Back to the canvas's frame, then to the grip inside it.
           event.preventDefault();
           (opener.current as HTMLElement | null)?.focus?.();
+          focusGrip.current?.();
         }}
       >
         <DropdownMenuLabel>{t("canvas.gripPicker.size")}</DropdownMenuLabel>

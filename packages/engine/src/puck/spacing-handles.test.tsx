@@ -506,6 +506,9 @@ describe("a spacing grip's picker (#1830)", () => {
         value: { top: "m", bottom: "m" },
       }),
     ]);
+    // As the picker closes, the focus goes back to the grip.
+    pickers[0]?.focusGrip();
+    expect(document.activeElement).toBe(top);
   });
 
   it("drags once the press leaves the slop, and asks for no picker", () => {

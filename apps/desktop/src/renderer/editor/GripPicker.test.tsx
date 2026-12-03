@@ -14,6 +14,7 @@ function setUp() {
   const session = sessionWith();
   const engine = createFakeEngine();
   const flush = vi.fn();
+  const focusGrip = vi.fn();
   render(<GripPicker engine={engine} session={session} flush={flush} />);
   const labels = () => session.history.entries().map((entry) => entry.label);
   const section = () => currentPage(session)?.doc.content[0]?.props;
@@ -29,10 +30,11 @@ function setUp() {
         y: 120,
         width: 24,
         height: 28,
+        focusGrip,
         ...request,
       }),
     );
-  return { session, flush, labels, section, open };
+  return { session, flush, labels, section, open, focusGrip };
 }
 
 const picker = (name: string) => within(screen.getByRole("menu", { name }));
@@ -88,8 +90,8 @@ describe("GripPicker (#1830)", () => {
     session.history.undo();
   });
 
-  it("closes on Esc with nothing changed, the focus back where it was", async () => {
-    const { labels, open } = setUp();
+  it("closes on Esc with nothing changed, the focus back on the canvas and its grip", async () => {
+    const { labels, open, focusGrip } = setUp();
     const canvas = document.createElement("button");
     document.body.append(canvas);
     canvas.focus();
@@ -100,6 +102,7 @@ describe("GripPicker (#1830)", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     expect(labels()).toEqual([]);
     expect(document.activeElement).toBe(canvas);
+    expect(focusGrip).toHaveBeenCalledOnce();
     canvas.remove();
   });
 

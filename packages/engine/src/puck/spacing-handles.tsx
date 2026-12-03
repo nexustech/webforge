@@ -742,6 +742,7 @@ export function SpacingHandles({
       ...from,
       width: to.x - from.x,
       height: to.y - from.y,
+      focusGrip: () => grip.focus(),
     });
   };
 
