@@ -137,6 +137,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     currentPath: () => projectSession.currentPath(),
     leaveSite: () => siteSwitch.leaveSite(),
     open: openSite,
+    chooseSite: () => dialogs.project.chooseProjectToOpen(),
     ...handOffWindow({ lifecycle, openWindow: (prefs) => mainWindows.open(prefs), dialog }),
   });
 
@@ -337,14 +338,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     markStartup("ipc-registered");
     // A site double-clicked in Explorer arrives as a command-line argument (P1).
     const projectToOpen = lifecycle.projectFromFinder ?? findProjectArgument(process.argv);
-    if (projectToOpen !== undefined) {
-      await openSite(projectToOpen);
-      markStartup("site-opened");
-    }
+    const opened = projectToOpen === undefined ? undefined : await openSite(projectToOpen);
+    if (opened !== undefined) markStartup("site-opened");
     mainWindows.open(preferences);
+    if (opened?.status === "failed") handOff.failedAtLaunch(lifecycle.mainWindow(), opened.reason);
     // The start-up's stages, in a perf build (#891).
     logStartupTimes(import.meta.env.MODE);
-    void crashReports.noticeAfterLaunch();
     // What waited for the window: the canvas's styles with a site open, a check for an update.
     for (const feature of features) feature.started?.();
 

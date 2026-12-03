@@ -22,6 +22,10 @@ export type RendererWindow = {
     prefs: {
       get(): Promise<{ onboarding: { tour: string; tipsSeen: string[]; showTips: boolean } }>;
     };
+    /** Whether the app closed unexpectedly since the person was told (#1733). */
+    app: {
+      hasCrashNotice(): Promise<boolean>;
+    };
   };
 };
 

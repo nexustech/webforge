@@ -1,4 +1,4 @@
-import { Button, cn } from "@webforge/editor-ui";
+import { Button, cn, EmptyState } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { inverseColors, oklchCss, radiusCss, THEME_PRESETS } from "@webforge/themes";
@@ -160,7 +160,7 @@ export function StudioThemes({
             )}
           </div>
           {own.length === 0 ? (
-            <p className="m-0 px-1 text-xs text-muted-foreground">{t("theme.own.none")}</p>
+            <EmptyState>{t("theme.own.none")}</EmptyState>
           ) : (
             <ul aria-labelledby={mineId} className={GRID}>
               {own.map((each) => (

@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   fieldControlClass,
   ScrollArea,
   TextInput,
@@ -206,7 +207,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                 </span>
               </div>
               {shown.length === 0 ? (
-                <p className="m-0 text-sm text-muted-foreground">{t("newSite.noTemplates")}</p>
+                <EmptyState>{t("newSite.noTemplates")}</EmptyState>
               ) : (
                 <div className={TEMPLATE_GRID}>
                   {shown.map((template) => (

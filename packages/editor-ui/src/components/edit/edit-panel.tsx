@@ -1,12 +1,14 @@
 import { t } from "@webforge/i18n";
-import { PaletteIcon } from "lucide-react";
+import { MousePointerClickIcon, PaletteIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { ActionField } from "../form/form-fields.js";
 import { Button } from "../ui/button.js";
+import { EmptyState } from "../ui/empty-state.js";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
 import { BoxField } from "./box-field.js";
 import type { EditPanelField, EditPanelProps, FieldGroup } from "./edit-panel-types.js";
+import { useEditorLevel } from "./editor-level.js";
 import { FieldRenderersProvider, useFieldRenderers } from "./field-context.js";
 import { type CopiedGroup, FieldList } from "./field-list.js";
 import { resettable } from "./field-row.js";
@@ -50,7 +52,6 @@ export function EditPanel({
   groupActions,
   closedGroups,
   onClosedGroupsChange,
-  advanced = false,
   contentOnly = false,
   single = false,
   itemKey,
@@ -85,11 +86,13 @@ export function EditPanel({
     );
   // The app's renderers over the built-in ones, for its fields and its lists' items.
   const renderers: FieldRenderers = { ...BUILT_IN, ...useFieldRenderers() };
+  // The Advanced tab and its fields, in Advanced mode (F-ED-11).
+  const advanced = useEditorLevel() === "advanced";
   if (heading === undefined) {
     return (
-      <p className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
+      <EmptyState icon={MousePointerClickIcon} className="h-full justify-center">
         {t("editPanel.empty")}
-      </p>
+      </EmptyState>
     );
   }
   const wanted = query.trim().toLocaleLowerCase();

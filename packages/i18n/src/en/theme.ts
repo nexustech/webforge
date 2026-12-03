@@ -189,7 +189,7 @@ export const theme = {
   "theme.studio.own.add": "Add a Colour",
   "theme.studio.own.newName": "Colour {n}",
   "theme.studio.own.search": "Find a colour by name",
-  "theme.studio.own.noMatch": "No colour has that name",
+  "theme.studio.own.noMatch": "No colour has that name. Try another, or clear the search.",
   "theme.studio.own.colour": "{name}: its colour",
   "theme.studio.own.name": "{name}: its name",
   "theme.studio.own.delete": "Delete {name}",
@@ -223,8 +223,10 @@ export const theme = {
     "As text, hard to read on {background} in reversed sections: {ratio}:1, needs {needed}:1",
   "theme.studio.section.text": "Text",
   "theme.studio.section.styles": "Styles",
-  "theme.studio.section.components": "Components",
-  "theme.components.kinds": "Sections and elements",
+  // The glossary's words for them, never "Components" (UR-8, #1748).
+  "theme.studio.section.components": "Sections and elements",
+  // The kind list beside the tabs, for a screen reader: not the tab's own name (#1748).
+  "theme.components.kinds": "Section or element to style",
   "theme.components.sections": "Sections",
   "theme.components.otherElements": "Other elements",
   "theme.components.perDevice":
@@ -341,7 +343,7 @@ export const theme = {
   "theme.own.defaultNameNumbered": "{name} (yours, {number})",
   "theme.own.mine": "My themes",
   "theme.own.builtIn": "Built-in themes",
-  "theme.own.none": "Themes you save or create are listed here.",
+  "theme.own.none": "Themes you create are listed here. Start one with New Theme…",
   "theme.own.new": "New Theme…",
   "theme.own.newTitle": "New Theme",
   "theme.own.newDescription":

@@ -95,6 +95,14 @@ const mcp = {
 } satisfies McpApi;
 const clipboard = { copyText: vi.fn(async () => null), copySecret: vi.fn(async () => null) };
 
+/** Whether main says Webforge closed unexpectedly (#1733): not, unless a test says otherwise. */
+let crashed = false;
+const crashNotice = {
+  hasCrashNotice: vi.fn(async () => crashed),
+  markCrashNoticeSeen: vi.fn(async () => null),
+  openCrashReports: vi.fn(async () => null),
+};
+
 /** The Help window, as the start screen opens it (5.4b). */
 const helpWindow = { open: vi.fn(async () => true) };
 
@@ -117,7 +125,7 @@ async function render(
         info={info}
         project={project}
         templates={{ list: templates }}
-        app={{ onFlushRequest: flushRequests }}
+        app={{ onFlushRequest: flushRequests, ...crashNotice }}
         restart={restart}
         locale="en-GB"
         help={helpWindow}
@@ -155,6 +163,27 @@ describe("StartScreen", () => {
     } finally {
       updateStatus = { state: "idle" };
       // Toasts are the page's, not the screen's: none may stay for the next test.
+      act(() => toast.dismiss());
+    }
+  });
+
+  it("says Webforge closed unexpectedly after a crash, with nothing to close first (#1733)", async () => {
+    crashed = true;
+    crashNotice.hasCrashNotice.mockClear();
+    crashNotice.markCrashNoticeSeen.mockClear();
+    try {
+      await render(api([]));
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+          "Webforge closed unexpectedly. Your work was saved.",
+        ),
+      );
+      expect(crashNotice.hasCrashNotice).toHaveBeenCalledOnce();
+      // Told once it has shown, not before.
+      expect(crashNotice.markCrashNoticeSeen).toHaveBeenCalledOnce();
+      expect(screen.getByRole("button", { name: "Open Crash Reports Folder" })).toBeTruthy();
+    } finally {
+      crashed = false;
       act(() => toast.dismiss());
     }
   });

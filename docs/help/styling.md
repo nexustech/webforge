@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Styling
@@ -29,7 +29,7 @@ _Same as theme_ means the item follows the theme. In a colour list it shows as a
 The items inside a section, such as a Feature, a Step, a Testimonial, a team member, a pricing plan or an FAQ question, have no Appearance group, and no **Style** on their bar. They take their look from their section and the theme, so every item in a section looks alike:
 
 - **For one section's items:** select the section and change its Style tab, or open **Style This…** for it. Its **Background** is behind the items, and sections of cards have **Cards when hovered** ([Hover effects](#hover-effects)). Its text settings change only its own title.
-- **For every card on the site:** change **Card style** in the [theme](themes.md), or the Card look in Theme Studio's **Components**.
+- **For every card on the site:** change **Card style** in the [theme](themes.md), or the Card look in Theme Studio's **Sections and elements**.
 
 ## Colours
 

@@ -60,6 +60,7 @@ import { RecentSites } from "./RecentSites.js";
 import { SiteCommands } from "./SiteCommands.js";
 import { SiteOpeningNotice } from "./SiteOpeningNotice.js";
 import { StartHelp } from "./StartHelp.js";
+import { crashNoticeIfUnseen } from "./startup-notices.js";
 
 /** Props of {@link StartScreen}. */
 export type StartScreenProps = {
@@ -80,8 +81,11 @@ export type StartScreenProps = {
   >;
   /** Lists the templates New Site offers; injectable for tests. */
   readonly templates?: Pick<TemplatesApi, "list">;
-  /** Answers the main process's save requests; injectable for tests. */
-  readonly app?: Pick<AppApi, "onFlushRequest">;
+  /** Answers the main process's save requests, and tells of a crash (#1733); injectable for tests. */
+  readonly app?: Pick<
+    AppApi,
+    "onFlushRequest" | "hasCrashNotice" | "markCrashNoticeSeen" | "openCrashReports"
+  >;
   /** Starts the window over with the newly opened site; injectable for tests. */
   readonly restart?: () => void;
   /** Formats times on the Recent list; injectable for tests. */
@@ -187,6 +191,14 @@ export function StartScreen({
 
   // Nothing to save here: answer at once, so closing the window never waits for a timeout.
   useEffect(() => (app ?? window.webforge.app).onFlushRequest(async () => undefined), [app]);
+
+  // The notice after a crash (#1733), at once: there's no tour here. Asked once per screen.
+  const askedForCrash = useRef(false);
+  useEffect(() => {
+    if (askedForCrash.current) return;
+    askedForCrash.current = true;
+    crashNoticeIfUnseen(app ?? window.webforge.app);
+  }, [app]);
 
   // An update ready to install says so here as in the editor (0.5a).
   useEffect(() => watchUpdates(updates ?? window.webforge.updates), [updates]);
@@ -574,6 +586,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       >
         {t("site.start.new")}
       </Button>
+      {/* empty state: a hint in the page's flow, not an empty list */}
       <p className="m-0 text-sm text-muted-foreground">{t("site.start.noRecent")}</p>
     </div>
   );

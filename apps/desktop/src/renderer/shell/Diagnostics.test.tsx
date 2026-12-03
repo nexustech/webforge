@@ -112,7 +112,9 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(computer.split(" ").at(-1)).not.toMatch(/^[a-z]{2,3}(-[A-Za-z]+)?$/);
     expect(dialog.getByText("Starting Webforge: 1.1 s in the middle of 3 times")).toBeDefined();
     // Sections with nothing counted say so.
-    expect(dialog.getAllByText("Nothing counted yet").length).toBeGreaterThan(0);
+    expect(
+      dialog.getAllByText(/^Nothing counted yet: it fills in as you use /).length,
+    ).toBeGreaterThan(0);
   });
 
   it("saves the report, opens the folder, and clears only after asking", async () => {

@@ -313,7 +313,7 @@ describe("the Theme tab's reveal (3.12, CT-3)", () => {
     removeAdvanced();
   });
 
-  it("opens Theme Studio's Components at a kind's look", () => {
+  it("opens Theme Studio's Sections and elements at a kind's look", () => {
     const { panels } = registriesForTest();
     const studio = createStudio();
     const remove = registerThemePanel(panels, sessionWith(), undefined, studio);

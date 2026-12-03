@@ -14,6 +14,7 @@ export function ShareCard({ preview }: { readonly preview: PagePreview }) {
     >
       <div className="grid w-full max-w-[22rem] overflow-hidden rounded-md border border-border bg-card">
         {preview.image === undefined ? (
+          // empty state: a preview's stand-in for the share image, not an empty list
           <div className="flex aspect-[1.91/1] items-center justify-center bg-muted text-xs text-muted-foreground">
             {t("pageSettings.preview.noImage")}
           </div>

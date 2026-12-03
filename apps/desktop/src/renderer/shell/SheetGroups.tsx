@@ -1,4 +1,4 @@
-import { formatShortcut, isMac } from "@webforge/editor-ui";
+import { EmptyState, formatShortcut, isMac } from "@webforge/editor-ui";
 import { type MessageKey, plural, t } from "@webforge/i18n";
 import { type Command, onKeyboard } from "./commands.js";
 import {
@@ -155,9 +155,7 @@ export function SheetGroups({
             : plural("shortcuts.match", found)}
       </p>
       {query !== "" && found === 0 ? (
-        <p className="m-0 py-4 text-center text-sm text-muted-foreground">
-          {t("shortcuts.noMatch", { query })}
-        </p>
+        <EmptyState>{t("shortcuts.noMatch", { query })}</EmptyState>
       ) : null}
       <div className="columns-1 gap-8 @lg:columns-2 @4xl:columns-3">
         {groups.map(({ group, rows }) => (

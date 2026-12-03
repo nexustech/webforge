@@ -90,7 +90,11 @@ describe("Editor", () => {
     );
 
   it("says how many copies a change reaches while an element of a copy is selected (F-ED-23)", async () => {
-    const banner = () => container.querySelector('[role="status"]')?.textContent ?? null;
+    // The status that says something: an empty search's stays on the page, empty (#1741).
+    const banner = () =>
+      [...container.querySelectorAll('[role="status"]')]
+        .map((status) => status.textContent)
+        .find((text) => text !== "") ?? null;
     await act(async () => {
       session.select("section-1");
       saveAsSharedSection(session, "Welcome");
@@ -255,7 +259,11 @@ describe("Editor", () => {
   });
 
   it("says how many pages a change reaches while a shared element is selected (F-ED-7)", async () => {
-    const banner = () => container.querySelector('[role="status"]')?.textContent ?? null;
+    // The status that says something: an empty search's stays on the page, empty (#1741).
+    const banner = () =>
+      [...container.querySelectorAll('[role="status"]')]
+        .map((status) => status.textContent)
+        .find((text) => text !== "") ?? null;
     const pages = Object.keys(session.history.document.getState().pages).length;
     expect(banner()).toBeNull();
 

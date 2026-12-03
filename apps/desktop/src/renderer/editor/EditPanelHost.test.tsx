@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type FieldRenderers, FieldRenderersProvider } from "@webforge/editor-ui";
+import {
+  EditorLevelProvider,
+  type FieldRenderers,
+  FieldRenderersProvider,
+} from "@webforge/editor-ui";
 import { copiedNodeId, type MediaId, type PageDoc } from "@webforge/model";
 import {
   BACKGROUND_FIELDS,
@@ -192,7 +196,9 @@ describe("EditPanelHost", () => {
   it("asks for a selection when nothing is selected", () => {
     setup(null);
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
   });
 
   it("says how many elements are selected while several are (1.31)", () => {
@@ -308,7 +314,9 @@ describe("EditPanelHost", () => {
     });
     fireEvent.blur(input);
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
     expect(labels()).toEqual(["Edited Heading text", "Deleted Heading"]);
     const section = currentPage(session)?.doc.content[0];
     expect(section?.props.content).toEqual([]);
@@ -324,7 +332,9 @@ describe("EditPanelHost", () => {
       }),
     );
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
   });
 
   it("edits an element of a linked copy in its shared section, which every copy shows (F-ED-23)", async () => {
@@ -919,7 +929,9 @@ describe("EditPanelHost", () => {
         <FieldRenderersProvider
           renderers={{ classes: classesFieldRenderer({ session, canvas: () => canvas }) }}
         >
-          <EditPanelHost session={session} flush={vi.fn()} advanced />
+          <EditorLevelProvider level="advanced">
+            <EditPanelHost session={session} flush={vi.fn()} />
+          </EditorLevelProvider>
         </FieldRenderersProvider>,
       );
       const labels = () => session.history.entries().map((entry) => entry.label);

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./dialog.js";
+import { EmptyState } from "./empty-state.js";
 import { FileName } from "./file-name.js";
 import { ScrollArea } from "./scroll-area.js";
 import { WithTooltip } from "./tooltip.js";
@@ -299,9 +300,9 @@ export function Picker<Item extends PickerItem>({
           </p>
           <ScrollArea className="min-h-0 flex-1 rounded-md border border-border">
             {items.length === 0 || shown.length === 0 ? (
-              <p className="m-0 p-4 text-center text-sm text-muted-foreground">
+              <EmptyState className="p-4">
                 {items.length === 0 ? emptyText : t("ui.picker.noMatch", { query: query.trim() })}
-              </p>
+              </EmptyState>
             ) : null}
             <div
               ref={list}

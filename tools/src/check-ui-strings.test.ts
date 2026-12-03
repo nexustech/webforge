@@ -3,15 +3,18 @@ import { describe, expect, it } from "vitest";
 import {
   checkCatalogue,
   checkCatalogueQuotes,
+  checkEmptyStateFolders,
   checkFolders,
   checkTitleFolders,
   findAppNames,
   findClassRuleViolations,
+  findEmptyStates,
   findQuotedNames,
   findTitleAttributes,
   findUiStrings,
   formatAppNameViolations,
   formatClassRuleViolations,
+  formatEmptyStateViolations,
   formatQuotedNameViolations,
   formatTitleViolations,
   formatUiStringViolations,
@@ -377,5 +380,105 @@ describe("class names: one focus style, never hidden (#1734)", () => {
     ]);
     expect(message).toContain("Found 1 class name(s)");
     expect(message).toContain("a/Panel.tsx:3  outline-none hides the keyboard's focus");
+  });
+});
+
+describe("empty states written by hand (#1741)", () => {
+  const ROOT = join(import.meta.dirname, "../..");
+
+  it("reports muted text holding only a message of what's missing, in a <p> or a <li>", () => {
+    const source = [
+      "export const A = () => (",
+      "  <div>",
+      '    <p className="m-0 text-xs text-muted-foreground">{t("aiApps.none")}</p>',
+      '    <ul><li className="text-muted-foreground">{t("blog.noPosts")}</li></ul>',
+      "  </div>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 3, key: "aiApps.none" },
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts" },
+    ]);
+  });
+
+  it("reports one shown by either branch of a ?:", () => {
+    const source = [
+      "export const A = ({ query }) => (",
+      '  <p className="text-muted-foreground">',
+      '    {query === "" ? t("editPanel.noFields") : t("editPanel.noMatches")}',
+      "  </p>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx").map((each) => each.key)).toEqual([
+      "editPanel.noFields",
+    ]);
+  });
+
+  it("passes EmptyState, an error message and muted text that says something else", () => {
+    const source = [
+      "export const A = () => (",
+      "  <div>",
+      '    <EmptyState>{t("aiApps.none")}</EmptyState>',
+      '    <p className="text-destructive">{t("form.error.empty")}</p>',
+      '    <p className="text-muted-foreground">{t("aiApps.about")}</p>',
+      '    <p className="text-muted-foreground">{t("aiApps.none")} {t("aiApps.about")}</p>',
+      "  </div>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([]);
+  });
+
+  it("lets one through with its reason, from a comment on the line above it", () => {
+    const source = [
+      "export const A = () => (",
+      "  <ul>",
+      "    {/* empty state: a row in the tree, not a panel */}",
+      '    <li className="text-muted-foreground">{t("blog.noPosts")}</li>',
+      "  </ul>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts", escaped: "a row in the tree, not a panel" },
+    ]);
+  });
+
+  it("lets none through from a comment further up, which belongs to a neighbour", () => {
+    const source = [
+      "export const A = () => (",
+      "  <ul>",
+      "    {/* empty state: a row in the tree, not a panel */}",
+      '    <li className="text-muted-foreground">{t("blog.noPosts")}</li>',
+      '    <li className="text-muted-foreground">{t("pages.none")}</li>',
+      "  </ul>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts", escaped: "a row in the tree, not a panel" },
+      { file: "a/A.tsx", line: 5, key: "pages.none" },
+    ]);
+  });
+
+  it("finds none in the editor but the ones let through, each with its reason", () => {
+    const found = checkEmptyStateFolders(
+      [join(ROOT, "apps/desktop/src/renderer"), join(ROOT, "packages/editor-ui/src")],
+      ROOT,
+    );
+    expect(found.filter((each) => each.escaped === undefined)).toEqual([]);
+    // Still looking: the seven let through are found, so the check hasn't gone quiet.
+    expect(found.map((each) => each.key).toSorted()).toEqual([
+      "blog.noPosts",
+      "pageSettings.preview.noDescription",
+      "pageSettings.preview.noImage",
+      "quickStart.noType",
+      "site.start.noRecent",
+      "theme.studio.oneOff.none",
+      "theme.studio.own.none",
+    ]);
+  });
+
+  it("formats one line per empty state", () => {
+    const message = formatEmptyStateViolations([{ file: "a/A.tsx", line: 3, key: "aiApps.none" }]);
+    expect(message).toContain("Found 1 empty state(s) written by hand. Use EmptyState");
+    expect(message).toContain("a/A.tsx:3  aiApps.none");
   });
 });

@@ -2,7 +2,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
-// A kind's look on the canvas (3.12, CT-1; #622): set in Theme Studio › Components, it restyles
+// A kind's look on the canvas (3.12, CT-1; #622): set in Theme Studio › Sections and elements, it restyles
 // every item of the kind that sets nothing of its own, as soon as Theme Studio closes. The product
 // owner's steps from #614: Features › Background → Accent.
 
@@ -31,10 +31,10 @@ test("a kind's look set in Theme Studio shows on an item without its own, once i
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
-  await studio.getByRole("tab", { name: "Components" }).click();
+  await studio.getByRole("tab", { name: "Sections and elements" }).click();
   // The kinds are a list in the bar at the top (CT-11).
   await studio
-    .getByRole("combobox", { name: "Sections and elements" })
+    .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Features" });
   await studio
     .getByRole("region", { name: "Features" })
@@ -79,10 +79,10 @@ test("Theme Studio draws its samples' buttons as links, not greyed for want of o
   expect(sample.links).toBeGreaterThan(0);
   expect(sample.greyed).toBe(0);
 
-  // A Button's own preview, under Components.
-  await studio.getByRole("tab", { name: "Components" }).click();
+  // A Button's own preview, under Sections and elements.
+  await studio.getByRole("tab", { name: "Sections and elements" }).click();
   await studio
-    .getByRole("combobox", { name: "Sections and elements" })
+    .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Button" });
   const button = await buttonsIn("Button, as it looks in this theme", "body > .site-button");
   expect(button.links).toBeGreaterThan(0);

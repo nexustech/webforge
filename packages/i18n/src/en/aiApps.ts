@@ -25,7 +25,9 @@ export const aiApps = {
   // At start, until AI apps has been opened (S27, #794).
   "aiApps.movedToast":
     "{appName}'s address for AI apps has changed. Open AI apps to connect your apps again.",
-  "aiApps.none": "No AI apps yet.",
+  "aiApps.none": "No AI apps yet. Add one to let it work on your site.",
+  // The same while Let AI apps connect is off, when Add AI App… can't be used: the step that works.
+  "aiApps.none.off": "No AI apps yet. Turn on “Let AI apps connect”, then add one.",
   "aiApps.list": "Your AI apps",
   "aiApps.status.connected": "Connected",
   "aiApps.status.idle": "Not connected",

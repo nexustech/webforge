@@ -239,7 +239,6 @@ describe("registerProjectHandlers", () => {
       dialogs: {
         ask: vi.fn(async () => "cancel" as const),
         chooseBackup: vi.fn(async () => undefined),
-        noBackups: vi.fn(async () => undefined),
       },
     };
     const { invoke, session } = setUp({}, { recovery });
@@ -247,7 +246,8 @@ describe("registerProjectHandlers", () => {
 
     await expect(invoke("project:open")).resolves.toEqual({ status: "failed", reason: "corrupt" });
     expect(recovery.backups.list).toHaveBeenCalledWith("/sites/Bakery.wforge");
-    expect(recovery.dialogs.noBackups).toHaveBeenCalled();
+    // No backup yet: the renderer says it's damaged and what to do next, with no box (#1733).
+    expect(recovery.dialogs.ask).not.toHaveBeenCalled();
   });
 
   it("saves the open site before another replaces it", async () => {

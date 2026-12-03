@@ -5,7 +5,7 @@ import { settled } from "./settled.js";
 
 // A theme change cancelled at its question says so (#614): an Escape meant to close Theme Studio
 // answers "Switch to the theme …?" first, which has Cancel focused. The note says "Not changed",
-// and the canvas stays as it was. A look in Components asks nothing (M1): it applies at once, and
+// and the canvas stays as it was. A look in Sections and elements asks nothing (M1): it applies at once, and
 // a notice says how far it reached, announced, which Ctrl/Cmd+Z takes back from the keyboard.
 
 let app: ElectronApplication;
@@ -88,10 +88,10 @@ test("a look applies at once, unasked, announced with Undo, and Ctrl+Z takes it 
   const before = await background();
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
-  await studio().getByRole("tab", { name: "Components" }).click();
+  await studio().getByRole("tab", { name: "Sections and elements" }).click();
   // The kinds are a list in the bar at the top (CT-11).
   await studio()
-    .getByRole("combobox", { name: "Sections and elements" })
+    .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Features" });
   // The section's own Background, not its cards'.
   const field = studio().locator('[data-field="lookBackground"]');
