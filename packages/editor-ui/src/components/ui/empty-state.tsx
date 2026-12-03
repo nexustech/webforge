@@ -9,8 +9,6 @@ export type EmptyStateProps = {
   readonly icon?: ComponentType<{ readonly className?: string; readonly "aria-hidden"?: boolean }>;
   /** The next step as a button, under the text. */
   readonly action?: ReactNode;
-  /** `status` for one a screen reader should hear as it appears, as when a list has loaded empty. */
-  readonly role?: "status";
   readonly className?: string;
 };
 
@@ -19,10 +17,9 @@ export type EmptyStateProps = {
  * every empty state, the text centred and muted, with an optional icon over it and an action under
  * it. The text says what's missing and where to go next.
  */
-export function EmptyState({ children, icon: Icon, action, role, className }: EmptyStateProps) {
+export function EmptyState({ children, icon: Icon, action, className }: EmptyStateProps) {
   return (
     <div
-      role={role}
       className={cn(
         "flex flex-col items-center gap-2 px-3 py-4 text-center text-xs text-muted-foreground",
         className,
@@ -33,4 +30,19 @@ export function EmptyState({ children, icon: Icon, action, role, className }: Em
       {action}
     </div>
   );
+}
+
+/** Props of {@link LiveEmptyState}. */
+export type LiveEmptyStateProps = EmptyStateProps & {
+  /** Whether there's nothing to show: the empty state is shown only then. */
+  readonly empty: boolean;
+};
+
+/**
+ * An {@link EmptyState} a screen reader hears as it appears, as when a search finds nothing (UI
+ * rules §8.1): its status region stays on the page while there are results, and the empty state is
+ * put in it, as many screen readers announce only a change inside a region already there.
+ */
+export function LiveEmptyState({ empty, ...props }: LiveEmptyStateProps) {
+  return <div role="status">{empty ? <EmptyState {...props} /> : null}</div>;
 }

@@ -7,11 +7,11 @@ import {
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  EmptyState,
   fieldControlClass,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  LiveEmptyState,
   RowActions,
   ScrollArea,
   Tabs,
@@ -291,73 +291,72 @@ export function AddPanel({
     return (
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>
-        {groups.length === 0 ? (
-          <EmptyState role="status">{t("add.noMatch", { query: query.trim() })}</EmptyState>
-        ) : (
-          groups.map((group) => {
-            const name = group.category || t("add.other");
-            const key = `${kind}:${name}`;
-            return (
-              // A category the person can close (LF-6), with its triangle; a search opens all.
-              <details
-                key={group.category}
-                open={searching || !closed.has(key)}
-                className="group/category px-2 pb-1"
+        <LiveEmptyState empty={groups.length === 0}>
+          {t("add.noMatch", { query: query.trim() })}
+        </LiveEmptyState>
+        {groups.map((group) => {
+          const name = group.category || t("add.other");
+          const key = `${kind}:${name}`;
+          return (
+            // A category the person can close (LF-6), with its triangle; a search opens all.
+            <details
+              key={group.category}
+              open={searching || !closed.has(key)}
+              className="group/category px-2 pb-1"
+            >
+              <summary
+                // The panel keeps which are open, not the page: a click toggles that, and the
+                // <details> follows. A search shows every category, so a click there does
+                // nothing (#421 review). On the way down, so the toggle is cancelled before
+                // anything on the way up could act on it.
+                onClickCapture={(event) => {
+                  event.preventDefault();
+                  if (searching) return;
+                  setClosed((current) => {
+                    const next = new Set(current);
+                    if (!next.delete(key)) next.add(key);
+                    return next;
+                  });
+                }}
+                className="flex cursor-default list-none items-center gap-1 rounded-sm py-1 text-xs font-semibold outline-none focus-visible:focus-ring [&::-webkit-details-marker]:hidden"
               >
-                <summary
-                  // The panel keeps which are open, not the page: a click toggles that, and the
-                  // <details> follows. A search shows every category, so a click there does
-                  // nothing (#421 review). On the way down, so the toggle is cancelled before
-                  // anything on the way up could act on it.
-                  onClickCapture={(event) => {
-                    event.preventDefault();
-                    if (searching) return;
-                    setClosed((current) => {
-                      const next = new Set(current);
-                      if (!next.delete(key)) next.add(key);
-                      return next;
-                    });
-                  }}
-                  className="flex cursor-default list-none items-center gap-1 rounded-sm py-1 text-xs font-semibold outline-none focus-visible:focus-ring [&::-webkit-details-marker]:hidden"
-                >
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-3 shrink-0 transition-transform group-open/category:rotate-90"
-                  />
-                  {name}
-                </summary>
-                <ul aria-label={name} className="m-0 grid list-none gap-px p-0 pb-1">
-                  {group.items.map((item) => {
-                    const shared = sharedActions === undefined ? undefined : item.sharedSectionId;
-                    return (
-                      <li key={item.type} className="group relative">
-                        <AddButton
+                <ChevronRightIcon
+                  aria-hidden
+                  className="size-3 shrink-0 transition-transform group-open/category:rotate-90"
+                />
+                {name}
+              </summary>
+              <ul aria-label={name} className="m-0 grid list-none gap-px p-0 pb-1">
+                {group.items.map((item) => {
+                  const shared = sharedActions === undefined ? undefined : item.sharedSectionId;
+                  return (
+                    <li key={item.type} className="group relative">
+                      <AddButton
+                        item={item}
+                        kind={kind}
+                        disabled={!canAdd(item.type)}
+                        why={someAddable && !canAdd(item.type) ? t("add.notHere") : undefined}
+                        onAdd={onAdd}
+                        dragSource={dragSource}
+                        withMenu={shared !== undefined}
+                        favourites={favourites}
+                        preview={preview}
+                      />
+                      {shared !== undefined && (
+                        <SharedSectionMenu
                           item={item}
-                          kind={kind}
-                          disabled={!canAdd(item.type)}
-                          why={someAddable && !canAdd(item.type) ? t("add.notHere") : undefined}
-                          onAdd={onAdd}
-                          dragSource={dragSource}
-                          withMenu={shared !== undefined}
-                          favourites={favourites}
-                          preview={preview}
+                          onRename={() => menuDialog.choose({ kind: "rename", id: shared })}
+                          onDelete={() => menuDialog.choose({ kind: "remove", id: shared })}
+                          onCloseAutoFocus={menuDialog.onCloseAutoFocus}
                         />
-                        {shared !== undefined && (
-                          <SharedSectionMenu
-                            item={item}
-                            onRename={() => menuDialog.choose({ kind: "rename", id: shared })}
-                            onDelete={() => menuDialog.choose({ kind: "remove", id: shared })}
-                            onCloseAutoFocus={menuDialog.onCloseAutoFocus}
-                          />
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
-            );
-          })
-        )}
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          );
+        })}
       </ScrollArea>
     );
   };

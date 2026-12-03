@@ -633,7 +633,7 @@ export function AiAppsDialog({
             ) : null}
             <section aria-label={t("aiApps.list")}>
               {status.apps.length === 0 ? (
-                <EmptyState>{t("aiApps.none")}</EmptyState>
+                <EmptyState>{t(enabled ? "aiApps.none" : "aiApps.none.off")}</EmptyState>
               ) : (
                 <ul className="flex flex-col gap-1">
                   {status.apps.map((app) => (

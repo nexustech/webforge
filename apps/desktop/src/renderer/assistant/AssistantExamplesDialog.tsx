@@ -7,8 +7,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   fieldControlClass,
+  LiveEmptyState,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId, useRef, useState } from "react";
@@ -71,38 +71,35 @@ export function AssistantExamplesDialog({
         </div>
         {/* A plain scroller, as the licences': the dialog keeps its height on screen. */}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
-          {topics.length === 0 ? (
-            <EmptyState role="status">
-              {t("assistant.examples.none", { query: query.trim() })}
-            </EmptyState>
-          ) : (
-            topics.map(({ topic, title, examples }) => (
-              <section key={topic} aria-labelledby={`${searchId}-${topic}`}>
-                <h3 id={`${searchId}-${topic}`} className="m-0 mb-1 text-sm font-semibold">
-                  {title}
-                </h3>
-                <ul className="m-0 list-none divide-y rounded-md border p-0">
-                  {examples.map(({ id, text }) => (
-                    <li key={id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                      <span className="min-w-0 flex-1">{text}</span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={t("assistant.examples.tryLabel", { example: text })}
-                        onClick={() => {
-                          tried.current = true;
-                          onTry(text);
-                          onOpenChange(false);
-                        }}
-                      >
-                        {t("assistant.examples.try")}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))
-          )}
+          <LiveEmptyState empty={topics.length === 0}>
+            {t("assistant.examples.none", { query: query.trim() })}
+          </LiveEmptyState>
+          {topics.map(({ topic, title, examples }) => (
+            <section key={topic} aria-labelledby={`${searchId}-${topic}`}>
+              <h3 id={`${searchId}-${topic}`} className="m-0 mb-1 text-sm font-semibold">
+                {title}
+              </h3>
+              <ul className="m-0 list-none divide-y rounded-md border p-0">
+                {examples.map(({ id, text }) => (
+                  <li key={id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1">{text}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={t("assistant.examples.tryLabel", { example: text })}
+                      onClick={() => {
+                        tried.current = true;
+                        onTry(text);
+                        onOpenChange(false);
+                      }}
+                    >
+                      {t("assistant.examples.try")}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
         <DialogFooter>
           <DialogCancel onClick={() => onOpenChange(false)}>

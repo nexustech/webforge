@@ -1,9 +1,9 @@
 import {
   Button,
   cn,
-  EmptyState,
   FileName,
   fieldControlClass,
+  LiveEmptyState,
   Loading,
   WithTooltip,
 } from "@webforge/editor-ui";
@@ -98,9 +98,10 @@ export function RecentSites({
           className={cn(fieldControlClass, "h-10 pl-9 text-base")}
         />
       </div>
-      {shown.length === 0 ? (
-        <EmptyState role="status">{t("site.start.noMatch", { query: query.trim() })}</EmptyState>
-      ) : (
+      <LiveEmptyState empty={shown.length === 0}>
+        {t("site.start.noMatch", { query: query.trim() })}
+      </LiveEmptyState>
+      {shown.length === 0 ? null : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 p-0">
           {shown.map((site) => (
             <li

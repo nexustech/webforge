@@ -174,7 +174,7 @@ export const canvas = {
   "bulk.overfull":
     "What you're copying holds a Columns with more than four columns. Remove one first, then copy it.",
   "bulk.last": "{item} is already last: nothing moved.",
-  "editPanel.noFields": "Nothing to change here. Select another element, or the section it's in.",
+  "editPanel.noFields": "Nothing to change here. Select another item on the page or in Layers.",
   // The Edit panel's search field (UX-13): the fields whose name has the text are shown.
   "editPanel.search": "Search options",
   "editPanel.searchPlaceholder": "Search options",

@@ -691,9 +691,8 @@ export function findEmptyStates(source: string, file: string): EmptyStateViolati
     const key = shownKeys(only.expression).find((each) => EMPTY_KEY.test(each));
     if (key === undefined) continue;
     const line = lineAt(node.span);
-    const reason = EMPTY_STATE_ESCAPE.exec(
-      lines.slice(Math.max(0, line - 4), line).join("\n"),
-    )?.[1]?.trim();
+    // On the line directly above, so it can't let a neighbour through too.
+    const reason = EMPTY_STATE_ESCAPE.exec(lines[line - 2] ?? "")?.[1]?.trim();
     found.push({ file, line, key, ...(reason === undefined ? {} : { escaped: reason }) });
   }
   return found.toSorted((a, b) => a.line - b.line);
@@ -814,6 +813,7 @@ function main(): void {
   const titled: string[] = [];
   const titledProperties: string[] = [];
   const classChecked: string[] = [];
+  const emptyChecked: string[] = [];
   let catalogue: string | undefined;
   let missing = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -822,7 +822,8 @@ function main(): void {
       arg === "--catalogue" ||
       arg === "--no-title" ||
       arg === "--no-title-property" ||
-      arg === "--class-rules"
+      arg === "--class-rules" ||
+      arg === "--empty-states"
     ) {
       const value = args[index + 1];
       index += 1;
@@ -830,6 +831,7 @@ function main(): void {
       else if (arg === "--catalogue") catalogue = value;
       else if (arg === "--no-title") titled.push(value);
       else if (arg === "--class-rules") classChecked.push(value);
+      else if (arg === "--empty-states") emptyChecked.push(value);
       else titledProperties.push(value);
     } else {
       folders.push(arg);
@@ -837,7 +839,7 @@ function main(): void {
   }
   if (folders.length === 0 || missing) {
     console.error(
-      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... <folder>...",
+      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>...",
     );
     process.exitCode = 2;
     return;
@@ -854,7 +856,8 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  const empty = checkEmptyStateFolders(folders, process.cwd());
+  // The editor's own folders only: the site's components and the engine can't use EmptyState.
+  const empty = checkEmptyStateFolders(emptyChecked, process.cwd());
   const handWritten = empty.filter((violation) => violation.escaped === undefined);
   if (handWritten.length > 0) {
     console.error(formatEmptyStateViolations(handWritten));
@@ -883,7 +886,7 @@ function main(): void {
   console.log(`No hard-coded UI strings in ${folders.join(", ")}.`);
   const noTitles = [...new Set([...titled, ...titledProperties])];
   if (noTitles.length > 0) console.log(`No title attributes in ${noTitles.join(", ")}.`);
-  console.log(`Every empty state in ${folders.join(", ")} is an EmptyState. Let through:`);
+  console.log(`Every empty state in ${emptyChecked.join(", ")} is an EmptyState. Let through:`);
   for (const violation of empty) {
     console.log(`  ${violation.file}:${violation.line}  ${violation.key}: ${violation.escaped}`);
   }

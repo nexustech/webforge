@@ -9,8 +9,8 @@ import {
   Button,
   ColourPicker,
   cn,
-  EmptyState,
   fieldControlClass,
+  LiveEmptyState,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
@@ -124,75 +124,75 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
         />
       )}
       {colors.length === 0 ? null : (
-        <ul
-          aria-label={t("theme.studio.own.title")}
-          className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0"
-        >
-          {shown.map((colour) => {
-            const warning = warningOf(props.issues ?? [], colour.id);
-            return (
-              <li key={colour.id} className="flex flex-col gap-0.5">
-                <div className="flex items-center gap-2">
-                  <ColourPicker
-                    value={hexOf(colour.color)}
-                    aria-label={t("theme.studio.own.colour", { name: colour.name })}
-                    onChoose={(hex) => props.onSetColor(colour.id, hexToOklch(hex))}
-                    onPreview={(hex) => props.preview?.(colour.id).show(hexToOklch(hex))}
-                    onPreviewEnd={(chosen) => props.preview?.(colour.id).end(chosen)}
-                  />
-                  <input
-                    // A new key once renamed elsewhere (undo): the field shows the name as it is.
-                    key={colour.name}
-                    aria-label={t("theme.studio.own.name", { name: colour.name })}
-                    defaultValue={colour.name}
-                    maxLength={OWN_COLOR_NAME_MAX}
-                    className={cn(fieldControlClass, "flex-1 text-xs")}
-                    onBlur={(event) => {
-                      const name = event.currentTarget.value.trim();
-                      if (name !== "" && name !== colour.name) props.onRename(colour.id, name);
-                      else event.currentTarget.value = colour.name;
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") event.currentTarget.blur();
-                    }}
-                  />
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t("theme.studio.own.delete", { name: colour.name })}
-                    // Icon-only: named on pointing and on the keyboard's focus too (§8.4, #1743).
-                    tooltip={t("theme.studio.own.delete", { name: colour.name })}
-                    onClick={() => {
-                      const uses = props.usesOf(colour.id);
-                      // Not used anywhere: nothing to ask, and Undo brings it back.
-                      if (uses === 0) props.onDelete(colour.id, { kind: "oneOff" });
-                      else {
-                        setReplacement(undefined);
-                        setDeleting({ id: colour.id, uses });
-                      }
-                    }}
-                  >
-                    <Trash2Icon aria-hidden />
-                  </Button>
-                </div>
-                {warning === undefined ? null : (
-                  <p className="m-0 flex items-start gap-1 text-xs">
-                    <TriangleAlertIcon
-                      aria-hidden
-                      className="mt-0.5 size-3.5 shrink-0 text-warning"
+        <>
+          <ul
+            aria-label={t("theme.studio.own.title")}
+            className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0"
+          >
+            {shown.map((colour) => {
+              const warning = warningOf(props.issues ?? [], colour.id);
+              return (
+                <li key={colour.id} className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2">
+                    <ColourPicker
+                      value={hexOf(colour.color)}
+                      aria-label={t("theme.studio.own.colour", { name: colour.name })}
+                      onChoose={(hex) => props.onSetColor(colour.id, hexToOklch(hex))}
+                      onPreview={(hex) => props.preview?.(colour.id).show(hexToOklch(hex))}
+                      onPreviewEnd={(chosen) => props.preview?.(colour.id).end(chosen)}
                     />
-                    {warning}
-                  </p>
-                )}
-              </li>
-            );
-          })}
-          {shown.length === 0 ? (
-            <li>
-              <EmptyState role="status">{t("theme.studio.own.noMatch")}</EmptyState>
-            </li>
-          ) : null}
-        </ul>
+                    <input
+                      // A new key once renamed elsewhere (undo): the field shows the name as it is.
+                      key={colour.name}
+                      aria-label={t("theme.studio.own.name", { name: colour.name })}
+                      defaultValue={colour.name}
+                      maxLength={OWN_COLOR_NAME_MAX}
+                      className={cn(fieldControlClass, "flex-1 text-xs")}
+                      onBlur={(event) => {
+                        const name = event.currentTarget.value.trim();
+                        if (name !== "" && name !== colour.name) props.onRename(colour.id, name);
+                        else event.currentTarget.value = colour.name;
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.currentTarget.blur();
+                      }}
+                    />
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={t("theme.studio.own.delete", { name: colour.name })}
+                      // Icon-only: named on pointing and on the keyboard's focus too (§8.4, #1743).
+                      tooltip={t("theme.studio.own.delete", { name: colour.name })}
+                      onClick={() => {
+                        const uses = props.usesOf(colour.id);
+                        // Not used anywhere: nothing to ask, and Undo brings it back.
+                        if (uses === 0) props.onDelete(colour.id, { kind: "oneOff" });
+                        else {
+                          setReplacement(undefined);
+                          setDeleting({ id: colour.id, uses });
+                        }
+                      }}
+                    >
+                      <Trash2Icon aria-hidden />
+                    </Button>
+                  </div>
+                  {warning === undefined ? null : (
+                    <p className="m-0 flex items-start gap-1 text-xs">
+                      <TriangleAlertIcon
+                        aria-hidden
+                        className="mt-0.5 size-3.5 shrink-0 text-warning"
+                      />
+                      {warning}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <LiveEmptyState empty={shown.length === 0}>
+            {t("theme.studio.own.noMatch")}
+          </LiveEmptyState>
+        </>
       )}
       <AlertDialog
         open={deleting !== null}

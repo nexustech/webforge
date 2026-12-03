@@ -49,6 +49,13 @@ function withHours(): SiteDoc {
   };
 }
 
+/**
+ * The panel's note of where a section goes, from the + button: the status that says something, as
+ * the empty search's status stays on the page, empty, while there are results.
+ */
+const placeNote = () =>
+  screen.queryAllByRole("status").find((each) => each.textContent !== "") ?? null;
+
 describe("AddPanel (F-ED-1)", () => {
   const setUp = (canAdd = (_type: string) => true) => {
     const onAdd = vi.fn();
@@ -233,14 +240,12 @@ describe("registerAddPanel", () => {
 
     act(() => addPanel.openAt({ index: 1 }));
     expect(shown).toHaveBeenCalledWith("add");
-    expect(screen.getByRole("status").textContent).toContain(
-      "Choose a section to add after Section.",
-    );
+    expect(placeNote()?.textContent).toContain("Choose a section to add after Section.");
     await userEvent.click(button("FAQ"));
 
     expect(flush).toHaveBeenCalled();
     expect(currentPage(session)?.doc.content.map((node) => node.type)).toEqual(["Section", "Faq"]);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(placeNote()).toBeNull();
     addPanel.remove();
     expect(panels.list()).toEqual([]);
   });
@@ -306,9 +311,9 @@ describe("registerAddPanel", () => {
     ]);
 
     act(() => addPanel.openAt({ index: 3 }));
-    expect(screen.getByRole("status").textContent).toContain("after FAQ");
+    expect(placeNote()?.textContent).toContain("after FAQ");
     act(() => session.history.undo());
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(placeNote()).toBeNull();
   });
 
   it("forgets the + button's place when cancelled or when another page is shown", async () => {
@@ -318,16 +323,16 @@ describe("registerAddPanel", () => {
     render(<Host panels={panels} />);
 
     act(() => addPanel.openAt({ index: 0 }));
-    expect(screen.getByRole("status").textContent).toContain("at the top of the page");
+    expect(placeNote()?.textContent).toContain("at the top of the page");
     await userEvent.click(button("Cancel"));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(placeNote()).toBeNull();
 
     act(() => addPanel.openAt({ index: 0 }));
     const other = session.history.document.getState().pageOrder[1];
     if (other === undefined) throw new Error("no second page");
     act(() => session.showPage(other));
 
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(placeNote()).toBeNull();
   });
 
   it("lists the site's shared sections first, and places a copy of one at the + button's place", async () => {
@@ -341,7 +346,7 @@ describe("registerAddPanel", () => {
 
     // The + after the copy names it after its shared section.
     act(() => addPanel.openAt({ index: 2 }));
-    expect(screen.getByRole("status").textContent).toContain("after “Opening hours”");
+    expect(placeNote()?.textContent).toContain("after “Opening hours”");
     await userEvent.click(button("Opening hours"));
 
     const content = currentPage(session)?.doc.content ?? [];
@@ -351,7 +356,7 @@ describe("registerAddPanel", () => {
       HOURS,
     ]);
     expect(session.ui.getState().nodeId).toBe(copiedNodeId(content[2]?.props.id ?? "", "s"));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(placeNote()).toBeNull();
   });
 
   it("lists a shared section once the site has one, and none once it is gone", () => {

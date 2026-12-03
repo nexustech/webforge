@@ -428,7 +428,7 @@ describe("empty states written by hand (#1741)", () => {
     expect(findEmptyStates(source, "a/A.tsx")).toEqual([]);
   });
 
-  it("lets one through with its reason, from a comment just above it", () => {
+  it("lets one through with its reason, from a comment on the line above it", () => {
     const source = [
       "export const A = () => (",
       "  <ul>",
@@ -442,17 +442,35 @@ describe("empty states written by hand (#1741)", () => {
     ]);
   });
 
+  it("lets none through from a comment further up, which belongs to a neighbour", () => {
+    const source = [
+      "export const A = () => (",
+      "  <ul>",
+      "    {/* empty state: a row in the tree, not a panel */}",
+      '    <li className="text-muted-foreground">{t("blog.noPosts")}</li>',
+      '    <li className="text-muted-foreground">{t("pages.none")}</li>',
+      "  </ul>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts", escaped: "a row in the tree, not a panel" },
+      { file: "a/A.tsx", line: 5, key: "pages.none" },
+    ]);
+  });
+
   it("finds none in the editor but the ones let through, each with its reason", () => {
     const found = checkEmptyStateFolders(
       [join(ROOT, "apps/desktop/src/renderer"), join(ROOT, "packages/editor-ui/src")],
       ROOT,
     );
     expect(found.filter((each) => each.escaped === undefined)).toEqual([]);
-    // Still looking: the five let through are found, so the check hasn't gone quiet.
+    // Still looking: the seven let through are found, so the check hasn't gone quiet.
     expect(found.map((each) => each.key).toSorted()).toEqual([
       "blog.noPosts",
       "pageSettings.preview.noDescription",
       "pageSettings.preview.noImage",
+      "quickStart.noType",
+      "site.start.noRecent",
       "theme.studio.oneOff.none",
       "theme.studio.own.none",
     ]);

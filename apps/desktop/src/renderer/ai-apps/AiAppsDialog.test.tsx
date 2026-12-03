@@ -141,6 +141,10 @@ describe("AI apps says where what an app reads goes (#1747, UR-7)", () => {
     const { dialog } = setUp({ enabled: false, address: null, apps: [] });
     await waitFor(() => expect(dialog().getByText(SENT)).toBeTruthy());
     expect(dialog().getByText(PEOPLE)).toBeTruthy();
+    // Add AI App… can't be used while it's off: the step that works now (UI rules §8.1).
+    expect(
+      dialog().getByText("No AI apps yet. Turn on “Let AI apps connect”, then add one."),
+    ).toBeTruthy();
   });
 
   it("and still once an app is added", async () => {

@@ -1,4 +1,4 @@
-import { Button, cn, EmptyState, fieldControlClass } from "@webforge/editor-ui";
+import { Button, cn, fieldControlClass, LiveEmptyState } from "@webforge/editor-ui";
 import { type HelpPage, searchHelp } from "@webforge/help";
 import { t } from "@webforge/i18n";
 import { ArrowLeftIcon, SearchIcon } from "lucide-react";
@@ -207,9 +207,8 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
               <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase">
                 {t("help.search.results")}
               </h2>
-              {results.length === 0 ? (
-                <EmptyState role="status">{t("help.search.none")}</EmptyState>
-              ) : (
+              <LiveEmptyState empty={results.length === 0}>{t("help.search.none")}</LiveEmptyState>
+              {results.length === 0 ? null : (
                 <ul>
                   {results.map((found) => (
                     <PageEntry
