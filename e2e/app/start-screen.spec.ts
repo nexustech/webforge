@@ -350,8 +350,37 @@ test("pins a site to the top of the Recent list, which it keeps after a restart 
     "true",
   );
   // Search finds a site by its name.
-  await page.getByRole("searchbox", { name: "Search sites" }).fill("newer");
+  const search = page.getByRole("searchbox", { name: "Search sites" });
+  await search.fill("newer");
   await expect(page.getByRole("listitem")).toHaveCount(1);
+
+  // In Chromium's own accessibility tree, not the DOM's roles (#1741): the search's status is
+  // there, empty, while it finds sites, and the same node holds the words once it finds none, so a
+  // screen reader hears them.
+  const cdp = await page.context().newCDPSession(page);
+  const statuses = async () => {
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+    const textOf = (id: string): string => {
+      const node = byId.get(id);
+      if (node === undefined) return "";
+      const own = node.role?.value === "StaticText" ? String(node.name?.value ?? "") : "";
+      return own + (node.childIds ?? []).map(textOf).join("");
+    };
+    return nodes
+      .filter((node) => !node.ignored && node.role?.value === "status")
+      .map((node) => ({ dom: node.backendDOMNodeId, text: textOf(node.nodeId) }));
+  };
+  const before = (await statuses()).filter((status) => status.text === "");
+  expect(before.length).toBeGreaterThan(0);
+  await search.fill("florist");
+  await expect(page.getByText(/^No site matches/)).toBeVisible();
+  await expect
+    .poll(async () => (await statuses()).find((status) => /^No site matches/.test(status.text)))
+    .toBeDefined();
+  const found = (await statuses()).find((status) => /^No site matches/.test(status.text));
+  expect(before.map((status) => status.dom)).toContain(found?.dom);
+  await cdp.detach();
 });
 
 test("opens a site from File › Open Recent, and Clear Recent keeps the pinned ones (3.18)", async () => {

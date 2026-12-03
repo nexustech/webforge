@@ -41,13 +41,14 @@ export type LiveEmptyStateProps = EmptyStateProps & {
 /**
  * An {@link EmptyState} a screen reader hears as it appears, as when a search finds nothing (UI
  * rules §8.1): its status region stays on the page while there are results, and the empty state is
- * put in it, as many screen readers announce only a change inside a region already there. The
- * region takes no room of its own (`display: contents`), so while it's empty it adds no gap to the
- * list or column it sits in.
+ * put in it, as many screen readers announce only a change inside a region already there. While
+ * it's empty the region is visually hidden (`sr-only`: out of the flow, still in the accessibility
+ * tree), so it adds no gap to the list or column it sits in; it's never `display: contents`, which
+ * Chromium has dropped live regions' roles for. The words are on the page once, in the region.
  */
 export function LiveEmptyState({ empty, ...props }: LiveEmptyStateProps) {
   return (
-    <div role="status" className="contents">
+    <div role="status" className="empty:sr-only">
       {empty ? <EmptyState {...props} /> : null}
     </div>
   );
