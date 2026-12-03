@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxValueOf, boxValueSchema, boxWithSides, responsiveBoxOf } from "./box.js";
+import { boxValueOf, boxValueSchema, boxWithSides, responsiveBoxOf, sidesFor } from "./box.js";
 
 describe("box values (1.32)", () => {
   it("accepts a token per side, and nothing else", () => {
@@ -30,6 +30,21 @@ describe("box values (1.32)", () => {
     expect(responsiveBoxOf({ $responsive: { desktop: {}, tablet: "small" } })).toEqual({
       $responsive: { desktop: {}, tablet: {} },
     });
+  });
+});
+
+describe("sidesFor (1.32, #1830)", () => {
+  const all = ["top", "right", "bottom", "left"] as const;
+
+  it("gives the side, it and the side across, or every side the field has", () => {
+    expect(sidesFor("side", "top", all)).toEqual(["top"]);
+    expect(sidesFor("pair", "right", all)).toEqual(["right", "left"]);
+    expect(sidesFor("every", "top", all)).toEqual(all);
+    expect(sidesFor("every", "top", ["top", "bottom"])).toEqual(["top", "bottom"]);
+  });
+
+  it("gives the side alone for a pair where the field hasn't the side across", () => {
+    expect(sidesFor("pair", "top", ["top"])).toEqual(["top"]);
   });
 });
 

@@ -6,7 +6,8 @@ import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import { currentPage } from "./editor-session.js";
-import { GripPicker, scopeOf, sidesOf } from "./GripPicker.js";
+import { changeField } from "./field-change.js";
+import { GripPicker } from "./GripPicker.js";
 
 afterEach(cleanup);
 
@@ -16,15 +17,27 @@ function setUp() {
   const flush = vi.fn();
   const focusGrip = vi.fn();
   render(<GripPicker engine={engine} session={session} flush={flush} />);
-  const labels = () => session.history.entries().map((entry) => entry.label);
   const section = () => currentPage(session)?.doc.content[0]?.props;
-  const open = (request: Partial<GripPickerRequest> = {}) =>
+  // The steps the picker made, after those that stored the value it shows.
+  let stored = 0;
+  const labels = () =>
+    session.history
+      .entries()
+      .slice(stored)
+      .map((entry) => entry.label);
+  /** Opens the picker on a grip of a field the document holds `value` in, as the canvas shows it. */
+  const open = (request: Partial<GripPickerRequest> = {}) => {
+    const { nodeId = "section-1", field = "padding" } = request;
+    if (request.value !== undefined) changeField(session, () => {}, nodeId, field, request.value);
+    stored = session.history.entries().length;
     act(() =>
       engine.pickAtGrip({
         nodeId: "section-1",
         field: "padding",
         side: "top",
-        chosen: ["top"],
+        label: "Space inside",
+        sides: ["top", "right", "bottom", "left"],
+        scope: "side",
         value: section()?.padding,
         x: 200,
         y: 120,
@@ -34,6 +47,7 @@ function setUp() {
         ...request,
       }),
     );
+  };
   return { session, flush, labels, section, open, focusGrip };
 }
 
@@ -61,7 +75,7 @@ describe("GripPicker (#1830)", () => {
 
   it("starts its sides at what the keys held chose, and sets those sides", async () => {
     const { labels, section, open } = setUp();
-    open({ side: "left", chosen: ["left", "right"], value: { top: "m", bottom: "m" } });
+    open({ side: "left", scope: "pair", value: { top: "m", bottom: "m" } });
     const shown = picker("Space inside Left");
 
     expect(checked("Space inside Left")).toEqual(["Default", "Left and right"]);
@@ -73,9 +87,19 @@ describe("GripPicker (#1830)", () => {
     expect(section()?.padding).toEqual({ top: "s", right: "s", bottom: "s", left: "s" });
   });
 
+  /** A Heading's margin, which has its top and bottom only, from its bottom grip. */
+  const headingMargin = {
+    nodeId: "heading-1",
+    field: "margin",
+    side: "bottom",
+    label: "Space outside",
+    sides: ["top", "bottom"],
+    value: { bottom: "l" },
+  } as const;
+
   it("offers a margin's two sides only, and Default unsets the side", async () => {
-    const { session, labels, open } = setUp();
-    open({ nodeId: "heading-1", field: "margin", side: "bottom", value: { bottom: "l" } });
+    const { labels, open } = setUp();
+    open(headingMargin);
     const shown = picker("Space outside Bottom");
 
     expect(
@@ -87,23 +111,24 @@ describe("GripPicker (#1830)", () => {
     await userEvent.click(shown.getByRole("menuitemradio", { name: "Default" }));
 
     expect(labels()).toEqual(["Changed Heading space outside"]);
-    session.history.undo();
   });
 
-  it("closes on Esc with nothing changed, the focus back on the canvas and its grip", async () => {
+  it("starts at the pair for every side of a field with two, its every side", () => {
+    const { open } = setUp();
+    open({ ...headingMargin, scope: "every" });
+
+    expect(checked("Space outside Bottom")).toEqual(["L", "Top and bottom"]);
+  });
+
+  it("closes on Esc with nothing changed, the focus back on the grip", async () => {
     const { labels, open, focusGrip } = setUp();
-    const canvas = document.createElement("button");
-    document.body.append(canvas);
-    canvas.focus();
     open({ value: { top: "m" } });
 
     await userEvent.keyboard("{Escape}");
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(labels()).toEqual([]);
-    expect(document.activeElement).toBe(canvas);
     expect(focusGrip).toHaveBeenCalledOnce();
-    canvas.remove();
   });
 
   it("makes no step for the size the side has already", async () => {
@@ -125,17 +150,5 @@ describe("GripPicker (#1830)", () => {
 
     expect(labels()).toEqual(["Changed Section space inside"]);
     expect(section()?.padding).toEqual({ top: "m", right: "m", bottom: "m", left: "m" });
-  });
-
-  it("reads its sides from the keys held, and the sides back from them", () => {
-    const all = ["top", "right", "bottom", "left"] as const;
-
-    expect(scopeOf(["top"], all)).toBe("side");
-    expect(scopeOf(["top", "bottom"], all)).toBe("pair");
-    expect(scopeOf(all, all)).toBe("every");
-    expect(scopeOf(["top", "bottom"], ["top", "bottom"])).toBe("pair");
-    expect(sidesOf("pair", "right", all)).toEqual(["right", "left"]);
-    expect(sidesOf("pair", "top", ["top"])).toEqual(["top"]);
-    expect(sidesOf("every", "top", ["top", "bottom"])).toEqual(["top", "bottom"]);
   });
 });

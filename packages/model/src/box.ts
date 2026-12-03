@@ -7,6 +7,32 @@ export const BOX_SIDES = ["top", "right", "bottom", "left"] as const;
 /** One side of a box. */
 export type BoxSide = (typeof BOX_SIDES)[number];
 
+/** The side across from each. */
+export const OPPOSITE_SIDE: Readonly<Record<BoxSide, BoxSide>> = {
+  top: "bottom",
+  bottom: "top",
+  left: "right",
+  right: "left",
+};
+
+/** Which of a field's sides a change sets: one side, that and the side across, or every side. */
+export type BoxScope = "side" | "pair" | "every";
+
+/**
+ * The sides `scope` sets of a field with `sides`, from `side`: the side alone; it and the side
+ * across, where the field has that; or every side it has. The canvas's grips (with Shift, or
+ * Ctrl/Cmd+Shift held) and their picker choose sides by it (1.32, #1830).
+ */
+export function sidesFor(
+  scope: BoxScope,
+  side: BoxSide,
+  sides: readonly BoxSide[],
+): readonly BoxSide[] {
+  if (scope === "every") return sides;
+  const across = OPPOSITE_SIDE[side];
+  return scope === "pair" && sides.includes(across) ? [side, across] : [side];
+}
+
 /** The spacing tokens a side can take, smallest first (C4): users choose a size, never a value. */
 export const SPACING_TOKENS = ["none", "s", "m", "l", "xl"] as const;
 

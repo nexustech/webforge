@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n/components";
 import {
   BOX_SIDES,
+  type BoxScope,
   type BoxSide,
   type BoxValue,
   type Breakpoint,
@@ -10,6 +11,7 @@ import {
   responsiveBoxOf,
   SPACING_TOKENS,
   type SpacingToken,
+  sidesFor,
 } from "@webforge/model";
 import {
   boxTokenPixels,
@@ -390,7 +392,16 @@ export function useAddPlace(
     resizes.observe(outline);
     outer?.addEventListener("resize", place);
     // The canvas scrolled sideways, at 100% or more: the part it shows moved (PR 1901's review).
-    const stopOuterScroll = onFrameScrolled(outer, view.frameElement, place);
+    // Once a frame, however many scrolls it brings.
+    let scrolled = 0;
+    const stopOuterScroll = onFrameScrolled(outer, view.frameElement, () => {
+      if (scrolled === 0) {
+        scrolled = view.requestAnimationFrame(() => {
+          scrolled = 0;
+          place();
+        });
+      }
+    });
     // Placed again, whatever its key: once the site's fonts load, which size its text and hints
     // afresh (a hint wraps one way in the fallback font and another in the site's).
     const fontsLoaded = () => {
@@ -418,6 +429,7 @@ export function useAddPlace(
       resizes.disconnect();
       outer?.removeEventListener("resize", place);
       stopOuterScroll();
+      if (scrolled !== 0) view.cancelAnimationFrame(scrolled);
       document.fonts?.removeEventListener("loadingdone", fontsLoaded);
       replace.current = null;
     };
@@ -449,14 +461,6 @@ const roomStyle = (places: GripPlaces) =>
 /** No inset: the padding grips on the outline's edges. */
 const NO_INSET: Readonly<Record<BoxSide, number>> = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** The side across from `side`. */
-const OPPOSITE: Readonly<Record<BoxSide, BoxSide>> = {
-  top: "bottom",
-  bottom: "top",
-  left: "right",
-  right: "left",
-};
-
 /**
  * Which way a drag makes a side larger: padding grows as its grip goes in, towards the content,
  * margin as its grip goes out, away from the element.
@@ -482,13 +486,12 @@ const sameBox = (a: BoxValue, b: BoxValue) => BOX_SIDES.every((side) => a[side] 
 type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
 
 /**
- * The sides a grip of `side` sets with `keys` held: the side alone; with Shift the side across too;
- * with Ctrl/Cmd+Shift every side `field` has. A drag and the picker choose them the same way.
+ * The sides a grip sets with `keys` held ({@link sidesFor}): its own; with Shift the side across
+ * too; with Ctrl/Cmd+Shift every side. A drag and the picker choose them the same way.
  */
-function sidesChosen(field: BoxHandleField, side: BoxSide, keys: HeldKeys): readonly BoxSide[] {
-  if (keys.shiftKey && (keys.ctrlKey || keys.metaKey)) return field.sides;
-  const across = OPPOSITE[side];
-  return keys.shiftKey && field.sides.includes(across) ? [side, across] : [side];
+function scopeOf(keys: HeldKeys): BoxScope {
+  if (!keys.shiftKey) return "side";
+  return keys.ctrlKey || keys.metaKey ? "every" : "pair";
 }
 
 /** The attribute giving each grip its place in the order Tab and the arrows meet them. */
@@ -694,8 +697,14 @@ export function SpacingHandles({
       }
       const delta = ((vertical ? moved.clientY : moved.clientX) - from) * direction;
       const token = nearestToken(field.property, startPixels + delta);
-      setReadout({ field, side, token: t(`field.spacing.${token}`) });
-      const next = boxWithSides(before, sidesChosen(field, side, moved), token);
+      const shown = t(`field.spacing.${token}`);
+      // Drawn again only when what it says changes, not on every move.
+      setReadout((last) =>
+        last?.field === field && last.side === side && last.token === shown
+          ? last
+          : { field, side, token: shown },
+      );
+      const next = boxWithSides(before, sidesFor(scopeOf(moved), side, field.sides), token);
       if (!sameBox(next, current)) {
         current = next;
         report("update", next);
@@ -740,12 +749,18 @@ export function SpacingHandles({
       nodeId,
       field: field.name,
       side,
-      chosen: sidesChosen(field, side, keys),
+      label: field.label,
+      sides: field.sides,
+      scope: scopeOf(keys),
       value: shownValue(field),
       ...from,
       width: to.x - from.x,
       height: to.y - from.y,
-      focusGrip: () => grip.focus(),
+      // Into the canvas's frame first: the picker had the focus in the editor's window.
+      focusGrip: () => {
+        (grip.ownerDocument.defaultView?.frameElement as HTMLElement | null | undefined)?.focus();
+        grip.focus();
+      },
     });
   };
 
@@ -768,11 +783,10 @@ export function SpacingHandles({
     event.preventDefault();
     event.stopPropagation();
     const next = (index + step + order.length) % order.length;
-    setTabStop({ nodeId, index: next });
-    const grips = event.currentTarget.ownerDocument.querySelectorAll<HTMLElement>(
-      `[${GRIP_INDEX}="${next}"]`,
-    );
-    grips[0]?.focus();
+    // Its focus makes it the Tab stop.
+    event.currentTarget.ownerDocument
+      .querySelector<HTMLElement>(`[${GRIP_INDEX}="${next}"]`)
+      ?.focus();
   };
 
   // The room each side's grip has on the page's edge, on every grip: the margin grips aren't in
@@ -805,7 +819,11 @@ export function SpacingHandles({
             })}
             onPointerDown={(event) => begin(event, field, side)}
             onClick={(event) => event.stopPropagation()}
-            onFocus={() => setTabStop({ nodeId, index })}
+            onFocus={() =>
+              setTabStop((last) =>
+                last.nodeId === nodeId && last.index === index ? last : { nodeId, index },
+              )
+            }
             onKeyDown={(event) => onGripKey(event, field, side, index)}
           />
         );

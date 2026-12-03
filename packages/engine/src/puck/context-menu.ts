@@ -1,4 +1,5 @@
 import type { CanvasContextMenu } from "../canvas-engine.js";
+import { frameZoom } from "./canvas-zoom.js";
 import { COMPONENT, COMPONENT_ATTRIBUTE, componentSelector, shownElementOf } from "./puck-dom.js";
 
 /** Editable text: where the browser's own menu has the spelling suggestions. */
@@ -30,7 +31,7 @@ export function inEditorWindow(
   const frame = document.defaultView?.frameElement as HTMLElement | null | undefined;
   if (frame === null || frame === undefined) return { x, y };
   const box = frame.getBoundingClientRect();
-  const scale = frame.offsetWidth > 0 ? box.width / frame.offsetWidth : 1;
+  const scale = frameZoom(frame);
   return { x: box.left + x * scale, y: box.top + y * scale };
 }
 

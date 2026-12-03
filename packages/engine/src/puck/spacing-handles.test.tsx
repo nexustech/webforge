@@ -502,7 +502,9 @@ describe("a spacing grip's picker (#1830)", () => {
         nodeId: "s",
         field: "padding",
         side: "top",
-        chosen: ["top"],
+        label: "Space inside",
+        sides: ["top", "right", "bottom", "left"],
+        scope: "side",
         value: { top: "m", bottom: "m" },
       }),
     ]);
@@ -531,10 +533,7 @@ describe("a spacing grip's picker (#1830)", () => {
     press(grip("padding", "left"), 0, { shiftKey: true, ctrlKey: true });
     release(grip("padding", "left"), 0);
 
-    expect(pickers.map((picker) => picker.chosen)).toEqual([
-      ["left", "right"],
-      ["top", "right", "bottom", "left"],
-    ]);
+    expect(pickers.map((picker) => picker.scope)).toEqual(["pair", "every"]);
   });
 
   it("asks for it on Enter or Space, and keeps those keys from the canvas's shortcuts", () => {
@@ -547,9 +546,9 @@ describe("a spacing grip's picker (#1830)", () => {
     const space = key(bottom, " ", { shiftKey: true });
     document.removeEventListener("keydown", heard);
 
-    expect(pickers.map((picker) => [picker.side, picker.chosen])).toEqual([
-      ["bottom", ["bottom"]],
-      ["bottom", ["bottom", "top"]],
+    expect(pickers.map((picker) => [picker.side, picker.scope])).toEqual([
+      ["bottom", "side"],
+      ["bottom", "pair"],
     ]);
     expect([enter.defaultPrevented, space.defaultPrevented]).toEqual([true, true]);
     expect(heard).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import type {
+  BoxScope,
   BoxSide,
   LayoutDoc,
   NodeDoc,
@@ -265,11 +266,14 @@ export type GripPicker = {
   /** The box field (its padding or its margin) and the side whose grip it is. */
   readonly field: string;
   readonly side: BoxSide;
+  /** The field's label ("Space inside") and the sides it has. */
+  readonly label: string;
+  readonly sides: readonly BoxSide[];
   /**
    * The sides the keys held chose, as for a drag: this side; with Shift the side across too; with
    * Ctrl/Cmd+Shift every side the field has.
    */
-  readonly chosen: readonly BoxSide[];
+  readonly scope: BoxScope;
   /** The field's value for the device the canvas shows, as the Edit panel sets it. */
   readonly value: unknown;
   /**
@@ -280,10 +284,7 @@ export type GripPicker = {
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  /**
-   * Puts the keyboard's focus back on the grip, inside the canvas's frame, as the picker closes:
-   * focusing the frame alone leaves it nowhere.
-   */
+  /** Puts the keyboard's focus back on the grip, in the canvas's frame, as the picker closes. */
   readonly focusGrip: () => void;
 };
 
