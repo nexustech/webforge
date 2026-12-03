@@ -17,45 +17,14 @@ export function connectFieldDrags(
   session: EditorSession,
   flush: () => void,
 ): Unsubscribe {
-  let open: {
-    readonly drag: FieldDrag;
-    readonly gesture: Gesture;
-    readonly set: (value: unknown) => void;
-    readonly commit: () => void;
-  } | null = null;
+  let open: (FieldWrite & { readonly drag: FieldDrag }) | null = null;
 
   const start = (drag: FieldDrag) => {
     // A drag that never ended (its grips went) is dropped, not kept half made.
     if (open?.gesture.active === true) open.gesture.cancel();
     open = null;
-    const { pageId, viewport } = session.ui.getState();
-    const target = fieldTarget(
-      session.history.document.getState(),
-      session.library,
-      pageId,
-      drag.nodeId,
-    );
-    const field = target?.component.fields[drag.field];
-    if (target === undefined || field === undefined) {
-      return;
-    }
-    flush();
-    const breakpoint = breakpointOf(viewport);
-    const gesture = session.begin("props", target.labelOf(drag.field, field, breakpoint));
-    open = {
-      drag,
-      gesture,
-      set: (value) => {
-        // Only a value the field takes, for the device shown (#667).
-        if (!acceptsFieldValue(field, value, { responsive: false })) return;
-        gesture.update(
-          target.recipe(drag.field, (stored) =>
-            field.responsive === true ? withValueAt(stored, breakpoint, value) : value,
-          ),
-        );
-      },
-      commit: () => gesture.commit({ selectionAfter: { pageId, viewport, nodeId: drag.nodeId } }),
-    };
+    const write = openFieldWrite(session, drag.nodeId, drag.field, flush);
+    if (write !== undefined) open = { drag, ...write };
   };
 
   return engine.onFieldDrag((drag) => {
@@ -87,4 +56,69 @@ export function connectFieldDrags(
       run.commit();
     }
   });
+}
+
+/** One change to one field of one element, as a step: its value as it goes, then its commit. */
+type FieldWrite = {
+  readonly gesture: Gesture;
+  readonly set: (value: unknown) => void;
+  readonly commit: () => void;
+};
+
+/**
+ * Begins a step that sets field `fieldName` of element `nodeId` for the device the canvas shows,
+ * where the Edit panel writes the same change and labelled as it labels it ("Changed Hero padding",
+ * "… on Mobile"). Nothing for an element or field that isn't there. `flush` ends a canvas text
+ * session first. A drag and the spacing grips' picker (#1830) both write through it.
+ */
+function openFieldWrite(
+  session: EditorSession,
+  nodeId: string,
+  fieldName: string,
+  flush: () => void,
+): FieldWrite | undefined {
+  const { pageId, viewport } = session.ui.getState();
+  const target = fieldTarget(session.history.document.getState(), session.library, pageId, nodeId);
+  const field = target?.component.fields[fieldName];
+  if (target === undefined || field === undefined) {
+    return undefined;
+  }
+  flush();
+  const breakpoint = breakpointOf(viewport);
+  const gesture = session.begin("props", target.labelOf(fieldName, field, breakpoint));
+  return {
+    gesture,
+    set: (value) => {
+      // Only a value the field takes, for the device shown (#667).
+      if (!acceptsFieldValue(field, value, { responsive: false })) return;
+      gesture.update(
+        target.recipe(fieldName, (stored) =>
+          field.responsive === true ? withValueAt(stored, breakpoint, value) : value,
+        ),
+      );
+    },
+    commit: () => gesture.commit({ selectionAfter: { pageId, viewport, nodeId } }),
+  };
+}
+
+/**
+ * Sets field `fieldName` of element `nodeId` to `value` for the device the canvas shows, as one
+ * step labelled as a drag's (the spacing grips' picker, #1830). Nothing when `value` is the one it
+ * replaces, `before`, or a value the field doesn't take.
+ */
+export function writeFieldValue(
+  session: EditorSession,
+  change: {
+    readonly nodeId: string;
+    readonly field: string;
+    readonly before: unknown;
+    readonly value: unknown;
+  },
+  flush: () => void,
+): void {
+  if (sameJson(change.before, change.value)) return;
+  const write = openFieldWrite(session, change.nodeId, change.field, flush);
+  if (write === undefined) return;
+  write.set(change.value);
+  write.commit();
 }

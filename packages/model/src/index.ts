@@ -14,6 +14,7 @@ export {
   BOX_SIDES,
   boxValueOf,
   boxValueSchema,
+  boxWithSides,
   responsiveBoxOf,
   SPACING_TOKENS,
 } from "./box.js";

@@ -18,6 +18,23 @@ export type ContextMenuOptions = {
 };
 
 /**
+ * `x`, `y` in the canvas document `document` as a point in the editor window, where the app draws
+ * its menus: the canvas's frame moved and scaled by its zoom. Unchanged without a frame.
+ */
+export function inEditorWindow(
+  document: Document,
+  x: number,
+  y: number,
+): { readonly x: number; readonly y: number } {
+  // The iframe element belongs to the editor window, so `instanceof` against this realm fails.
+  const frame = document.defaultView?.frameElement as HTMLElement | null | undefined;
+  if (frame === null || frame === undefined) return { x, y };
+  const box = frame.getBoundingClientRect();
+  const scale = frame.offsetWidth > 0 ? box.width / frame.offsetWidth : 1;
+  return { x: box.left + x * scale, y: box.top + y * scale };
+}
+
+/**
  * Reports requests for the element menu on the canvas document `document` (1.35), at their point
  * in the editor window: the canvas iframe is scaled by the canvas zoom, so its points are scaled
  * and moved by the iframe's place.
@@ -44,15 +61,7 @@ export function installContextMenu(
     }
   };
 
-  /** `x`, `y` in the canvas document as a point in the editor window. */
-  const inEditor = (x: number, y: number) => {
-    // The iframe element belongs to the editor window, so `instanceof` against this realm fails.
-    const frame = document.defaultView?.frameElement as HTMLElement | null | undefined;
-    if (frame === null || frame === undefined) return { x, y };
-    const box = frame.getBoundingClientRect();
-    const scale = frame.offsetWidth > 0 ? box.width / frame.offsetWidth : 1;
-    return { x: box.left + x * scale, y: box.top + y * scale };
-  };
+  const inEditor = (x: number, y: number) => inEditorWindow(document, x, y);
 
   const onContextMenu = (event: MouseEvent) => {
     const press = pressed;

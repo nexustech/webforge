@@ -12,7 +12,7 @@ import {
   PencilIcon,
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import type { FieldDrag, InsertPoint } from "../canvas-engine.js";
+import type { FieldDrag, GripPicker, InsertPoint } from "../canvas-engine.js";
 
 /** Marks the element outlined from outside the canvas (`CanvasEngine.outline`). */
 export const OUTLINED_ATTRIBUTE = "data-wf-outlined";
@@ -427,6 +427,8 @@ export type SpacingHandleOptions = {
   /** The device view the canvas shows, whose values the handles change. */
   readonly breakpoint: () => Breakpoint;
   readonly onFieldDrag: (drag: FieldDrag) => void;
+  /** A spacing grip asks for its picker (#1830). */
+  readonly onGripPicker: (picker: GripPicker) => void;
 };
 
 /**
@@ -513,6 +515,7 @@ export function createSelectionOutline(
             props={props}
             breakpoint={spacing.breakpoint}
             onFieldDrag={spacing.onFieldDrag}
+            onGripPicker={spacing.onGripPicker}
           />
         ) : null}
         {spacing !== undefined && widthField !== undefined ? (

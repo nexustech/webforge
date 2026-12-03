@@ -30,6 +30,24 @@ export const boxValueSchema = z.strictObject({
 export type BoxValue = z.infer<typeof boxValueSchema>;
 
 /**
+ * `box` with each of `sides` set to `token`, or unset (each side its element's own spacing, the
+ * Edit panel's _Default_) for `undefined`; its other sides as they were. The canvas's spacing grips
+ * and their picker set sides with it (1.32, #1830).
+ */
+export function boxWithSides(
+  box: BoxValue,
+  sides: readonly BoxSide[],
+  token: SpacingToken | undefined,
+): BoxValue {
+  const next: { -readonly [K in BoxSide]?: SpacingToken } = {};
+  for (const side of BOX_SIDES) {
+    const size = sides.includes(side) ? token : box[side];
+    if (size !== undefined) next[side] = size;
+  }
+  return next;
+}
+
+/**
  * The box a stored value holds; nothing set (every side its default) for anything else. A
  * Section's padding saved before 1.32 as one size is migrated by format 6 (`MIGRATIONS[5]`).
  */

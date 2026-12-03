@@ -11,6 +11,7 @@ export type {
   EngineEditKind,
   EnginePatch,
   FieldDrag,
+  GripPicker,
   HistoryCommand,
   HistoryCommandHandler,
   InsertPoint,

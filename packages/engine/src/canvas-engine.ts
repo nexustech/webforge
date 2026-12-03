@@ -1,4 +1,5 @@
 import type {
+  BoxSide,
   LayoutDoc,
   NodeDoc,
   PageDoc,
@@ -253,6 +254,29 @@ export type CanvasContextMenu = {
   readonly y: number;
 };
 
+/**
+ * A spacing grip asks for its picker (#1830): pressed and let go without a drag, or Enter or Space
+ * on it. The app shows the sizes at the point, in the editor window, and records what is chosen as
+ * one step, as a drag is.
+ */
+export type GripPicker = {
+  /** The element, as the canvas shows it. */
+  readonly nodeId: string;
+  /** The box field (its padding or its margin) and the side whose grip it is. */
+  readonly field: string;
+  readonly side: BoxSide;
+  /**
+   * The sides the keys held chose, as for a drag: this side; with Shift the side across too; with
+   * Ctrl/Cmd+Shift every side the field has.
+   */
+  readonly chosen: readonly BoxSide[];
+  /** The field's value for the device the canvas shows, as the Edit panel sets it. */
+  readonly value: unknown;
+  /** The grip's outer end, in the editor window: where the picker opens, away from the side. */
+  readonly x: number;
+  readonly y: number;
+};
+
 /** Where the floating + asks to add a section: a position in the page's top-level list. */
 export type InsertPoint = { readonly index: number };
 
@@ -454,6 +478,11 @@ export interface CanvasEngine {
    * step, and the canvas shows each value as the document changes.
    */
   onFieldDrag(cb: (drag: FieldDrag) => void): Unsubscribe;
+  /**
+   * A spacing grip asks for its picker (#1830): the app shows the sizes there, and sets the one
+   * chosen as one history step.
+   */
+  onGripPicker(cb: (picker: GripPicker) => void): Unsubscribe;
   /** The selected element's quick actions ask for something only the app can do (F-ED-25). */
   onElementRequest(cb: (request: ElementRequest) => void): Unsubscribe;
   /** Rich text being edited is split in two at the caret (Alt + Enter, F-ED-27). */

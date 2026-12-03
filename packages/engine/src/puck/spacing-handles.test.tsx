@@ -5,7 +5,7 @@ import { PADDED_COLUMN_CLASS, siteLibrary } from "@webforge/site-components";
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FieldDrag } from "../canvas-engine.js";
+import type { FieldDrag, GripPicker } from "../canvas-engine.js";
 import {
   ADD_ON_EDGE,
   boxHandleFields,
@@ -20,6 +20,8 @@ const sectionFields = boxHandleFields(siteLibrary, "Section");
 let root: Root;
 let host: HTMLDivElement;
 let drags: FieldDrag[];
+/** The pickers the grips asked for (#1830). */
+let pickers: GripPicker[];
 /** The view the canvas shows, as the app writes a drag at. */
 let breakpoint: Breakpoint = "desktop";
 
@@ -38,6 +40,7 @@ function show(padding: unknown, style = "padding: 64px 16px; margin: 0", inside 
         props={{ padding }}
         breakpoint={() => breakpoint}
         onFieldDrag={(drag) => drags.push(drag)}
+        onGripPicker={(picker) => pickers.push(picker)}
       />,
     ),
   );
@@ -71,6 +74,7 @@ function release(element: HTMLElement, y: number) {
 
 beforeEach(() => {
   drags = [];
+  pickers = [];
 });
 
 afterEach(() => {

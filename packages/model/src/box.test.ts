@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxValueOf, boxValueSchema, responsiveBoxOf } from "./box.js";
+import { boxValueOf, boxValueSchema, boxWithSides, responsiveBoxOf } from "./box.js";
 
 describe("box values (1.32)", () => {
   it("accepts a token per side, and nothing else", () => {
@@ -30,5 +30,19 @@ describe("box values (1.32)", () => {
     expect(responsiveBoxOf({ $responsive: { desktop: {}, tablet: "small" } })).toEqual({
       $responsive: { desktop: {}, tablet: {} },
     });
+  });
+});
+
+describe("boxWithSides (1.32, #1830)", () => {
+  it("sets the sides given, keeps the others, and unsets a side for Default", () => {
+    const box = { top: "s", bottom: "m", left: "l" } as const;
+
+    expect(boxWithSides(box, ["top", "bottom"], "xl")).toEqual({
+      top: "xl",
+      bottom: "xl",
+      left: "l",
+    });
+    expect(boxWithSides(box, ["left"], undefined)).toEqual({ top: "s", bottom: "m" });
+    expect(boxWithSides({}, ["right"], "none")).toEqual({ right: "none" });
   });
 });
