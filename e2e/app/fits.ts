@@ -68,8 +68,9 @@ export async function openBothColumns(page: Page): Promise<void> {
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // From the strip's 36 px to the default 300 px.
-  await page.mouse.move(x + 264, y, { steps: 10 });
+  // From the strip's 36 px to the default 300 px, 4 px at a time as a hand drags: a first step that
+  // leaves the edge's grip at once loses the drag, and the column stays folded.
+  await page.mouse.move(x + 264, y, { steps: 66 });
   await page.mouse.up();
   await expect(page.getByRole("region", { name: "Left panels" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Right panels" })).toBeVisible();
