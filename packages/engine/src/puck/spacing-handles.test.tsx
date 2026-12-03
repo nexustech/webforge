@@ -2,11 +2,18 @@
 
 import type { Breakpoint } from "@webforge/model";
 import { PADDED_COLUMN_CLASS, siteLibrary } from "@webforge/site-components";
-import { act } from "react";
+import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldDrag } from "../canvas-engine.js";
-import { boxHandleFields, placeGrips, SpacingHandles } from "./spacing-handles.js";
+import {
+  ADD_ON_EDGE,
+  boxHandleFields,
+  placeAdd,
+  placeGrips,
+  SpacingHandles,
+  useAddPlace,
+} from "./spacing-handles.js";
 
 const sectionFields = boxHandleFields(siteLibrary, "Section");
 
@@ -391,5 +398,122 @@ describe("spacing handles (1.32)", () => {
     } finally {
       breakpoint = "desktop";
     }
+  });
+});
+
+describe("placeAdd (#1826)", () => {
+  // A section 400 px wide and 40 tall at the top of the view; its bottom edge at 40, its middle 200.
+  const edge = { left: 0, right: 400, bottom: 40 };
+  const everywhere = { left: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY };
+  const line = (left: number, right: number, top = 26, bottom = 38) => ({
+    left,
+    top,
+    right,
+    bottom,
+  });
+
+  it("stays centred on the edge where the bottom padding holds its inner half, at the zoom", () => {
+    expect(placeAdd(edge, 12, 0, [line(0, 400)], everywhere, 1)).toEqual(ADD_ON_EDGE);
+    // 24 px of padding at 50% is 12 on screen: still enough.
+    expect(placeAdd(edge, 24, 0, [line(0, 400)], everywhere, 0.5)).toEqual(ADD_ON_EDGE);
+  });
+
+  it("leaves the middle of a deep enough padding where a hint drawn larger reaches it (#1789)", () => {
+    // 20 px of padding at 100%: enough, but a hint drawn from 20 to 36 px reaches the + (28 to 52).
+    const hint = { left: 0, top: 20, right: 330, bottom: 36 };
+    expect(placeAdd(edge, 20, 60, [hint], everywhere, 1)).toEqual({ outside: true, shift: 0 });
+    // No room below either: along the edge, past the hint.
+    expect(placeAdd(edge, 20, 0, [hint], everywhere, 1).shift).toBe(142);
+  });
+
+  it("goes below the edge on a short section where the page has room for it there", () => {
+    expect(placeAdd(edge, 4, 27, [line(150, 250)], everywhere, 1)).toEqual({
+      outside: true,
+      shift: 0,
+    });
+    // 40 px of room at 50% is 20 on screen: not enough for 24 and its gap.
+    expect(placeAdd(edge, 4, 40, [line(150, 250)], everywhere, 0.5).outside).toBe(false);
+  });
+
+  it("doesn't go below the edge onto a bar placed there, or the next section's text: it slides", () => {
+    // Below the edge, past the band the + covers on it (28 to 52).
+    const bar = { left: 150, top: 54, right: 300, bottom: 84 };
+    const placed = placeAdd(edge, 4, 60, [bar], everywhere, 1);
+    expect(placed.outside).toBe(false);
+    expect(placed.shift).toBe(0);
+    // A bar below and text along the edge's middle: past both.
+    expect(placeAdd(edge, 4, 60, [bar, line(150, 250)], everywhere, 1).shift).toBe(62);
+  });
+
+  it("slides right along the edge, clear of the text, where there's no room below", () => {
+    // Text from 150 to 250 near the edge: the + (12 either side) first clear centred at 262.
+    const placed = placeAdd(edge, 4, 0, [line(150, 250)], everywhere, 1);
+    expect(placed.outside).toBe(false);
+    expect(placed.shift).toBe(62);
+    // A line well above the edge doesn't count.
+    expect(placeAdd(edge, 4, 0, [line(150, 250, 0, 10)], everywhere, 1).shift).toBe(0);
+  });
+
+  it("stays inside the section and the part the canvas shows, or centred where nothing is clear", () => {
+    // Shown only up to 280: the + can't go past 268, and text reaches 270.
+    expect(placeAdd(edge, 4, 0, [line(150, 270)], { left: 0, right: 280 }, 1)).toEqual(ADD_ON_EDGE);
+    // Text along the whole edge: nowhere clear.
+    expect(placeAdd(edge, 4, 0, [line(0, 400)], everywhere, 1)).toEqual(ADD_ON_EDGE);
+    // Starts at the left of the part shown when the section's middle is scrolled out of it.
+    const scrolled = placeAdd(edge, 4, 0, [], { left: 300, right: 400 }, 1);
+    expect(scrolled.shift).toBe(112);
+  });
+
+  it("keeps clear of a bar along the edge as of text", () => {
+    const bar = { left: 180, top: 30, right: 330, bottom: 60 };
+    expect(placeAdd(edge, 4, 0, [bar], everywhere, 1).shift).toBe(142);
+  });
+});
+
+describe("useAddPlace (#1826)", () => {
+  /** A Section with a hint, and an outline holding its + placed by the hook. */
+  function AddOf({ shown }: { readonly shown: boolean }) {
+    const add = useRef<HTMLButtonElement>(null);
+    useAddPlace(add, "s", shown);
+    return (
+      <div className="wf-outline">
+        {shown ? <button ref={add} type="button" className="wf-add" /> : null}
+      </div>
+    );
+  }
+
+  let addRoot: Root;
+  afterEach(() => {
+    act(() => addRoot.unmount());
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it("places the + again once a hint's style changes, and never writes a hint's style", async () => {
+    document.body.innerHTML =
+      '<div data-puck-component="s"><section><span data-wf-hint="Turn on a button"></span></section></div>';
+    const hint = document.querySelector<HTMLElement>("[data-wf-hint]");
+    if (hint === null) throw new Error("no hint");
+    // Each placing measures the hint once, where it's drawn.
+    const measured = vi.spyOn(hint, "getBoundingClientRect");
+    const mutations: MutationRecord[] = [];
+    const watched = new MutationObserver((records) => mutations.push(...records));
+    watched.observe(hint, { attributes: true });
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    addRoot = createRoot(outer);
+    act(() => addRoot.render(<AddOf shown />));
+    await new Promise((done) => setTimeout(done, 0));
+    const first = measured.mock.calls.length;
+    expect(first).toBeGreaterThan(0);
+    // Placing it wrote nothing to the hint: the two can't set each other off.
+    expect(mutations).toEqual([]);
+
+    // `keepHintsOnPage` gives the hint its room: placed again, once.
+    hint.style.setProperty("--wf-hint-room", "300px");
+    await new Promise((done) => setTimeout(done, 0));
+    expect(measured.mock.calls.length).toBe(first + 1);
+    expect(mutations.map((record) => record.attributeName)).toEqual(["style"]);
+    watched.disconnect();
   });
 });
