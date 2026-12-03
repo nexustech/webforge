@@ -22,7 +22,7 @@ Select a section and open the Edit panel's **Style** tab. Its options come first
 - **Colours:** _Page colours_, or _Reversed_, which swaps the theme's light and dark colours to make a dark band on a light page (or a light band on a dark one).
 - **Content width:** _Narrow_, _Medium_, _Wide_ or _Full_. The background always fills the page's width; this sets how wide the content inside is. On a computer, the content of sections at the same width lines up, a Hero's text and image too, and so do the Header and Footer at that width. On a phone, a Hero keeps a little more space at its sides.
 - **Space inside** and **Space outside:** the room inside the section's edges (padding) and above and below it (margin).
-- **Background image** (in the Content tab, on every section but the Hero, which has _Image behind the text_ with the same Overlay settings), with an **Overlay** (_None_ to _Very strong_) and **Overlay colour** that darken or lighten the picture so text stays readable. {appName} warns you when the text would be hard to read. A gradient from **Style This…** is drawn over the picture and under the overlay; its **Gradient opacity** sets how much of the picture shows through (50% unless you change it).
+- **Background image** (in the Content tab, on every section but the Hero, which has _Image behind the text_ with the same Overlay settings), with an **Overlay** (_None_ to _Very strong_) and **Overlay colour** that darken or lighten the image so text stays readable. {appName} warns you when the text would be hard to read. A gradient from **Style This…** is drawn over the image and under the overlay; its **Gradient opacity** sets how much of the image shows through (50% unless you change it).
 - **Entrance animation:** _Fade in_, _Slide up_, _Slide in from the left_, _Slide in from the right_ or _Zoom in_, with a _Delay_. It plays once, when a visitor scrolls to the section, and never for visitors whose device asks for less motion.
 - **Appearance:** background colour, corners, border, shadow and opacity, then its text. See [Styling](styling.md).
 
@@ -33,12 +33,12 @@ Many sections hold a list of items, such as a Gallery's images or an FAQ's quest
 The large opening section of a page: a title, a short text, a button and an image.
 
 - **Layouts:** _Image beside the text_, _Centred, image below_, _Image behind the text_, _Text only_.
-- **Alignment:** _Centre_ or _Left_, for the title, text and buttons. _Centre_ puts them in the middle of the section, or beside the picture, in the middle of their half. _Left_ lines them up on the left: in _Image behind the text_ and _Text only_, at the left of the section's content, at either **Text width**; beside the picture, on the left of their half. _Centred, image below_ is always centred, so it doesn't offer it.
-- **Height:** _Fits its content_, _Tall_ or _Whole screen_. _Tall_ is most of the window's height; _Whole screen_ fills the window, below the Header when the Header has its own band, or with the Header on it when its **Background** is _The first section's_. An **Announcement bar** above the Header keeps its own room, and the Hero grows to fill it when a visitor closes the bar or after its last day. A Hero is never shorter than its content: on a small screen it grows to show all of it. The title, text and buttons stay in the middle, or at the bottom of the picture if you choose.
-- **Second button text** and **Second button link:** a second button beside the first, such as _Book a table_ beside _See the menu_. It shows once it has text, outlined so the first stands out, and on a phone it moves under the first when there isn't room. Over a picture it takes the text's colour. If your theme already outlines its buttons, the second is shown as a link instead, so the two never look alike. {appName} reminds you in Site Check if it has text but no link.
+- **Alignment:** _Centre_ or _Left_, for the title, text and buttons. _Centre_ puts them in the middle of the section, or beside the image, in the middle of their half. _Left_ lines them up on the left: in _Image behind the text_ and _Text only_, at the left of the section's content, at either **Text width**; beside the image, on the left of their half. _Centred, image below_ is always centred, so it doesn't offer it.
+- **Height:** _Fits its content_, _Tall_ or _Whole screen_. _Tall_ is most of the window's height; _Whole screen_ fills the window, below the Header when the Header has its own band, or with the Header on it when its **Background** is _The first section's_. An **Announcement bar** above the Header keeps its own room, and the Hero grows to fill it when a visitor closes the bar or after its last day. A Hero is never shorter than its content: on a small screen it grows to show all of it. The title, text and buttons stay in the middle, or at the bottom of the image if you choose.
+- **Second button text** and **Second button link:** a second button beside the first, such as _Book a table_ beside _See the menu_. It shows once it has text, outlined so the first stands out, and on a phone it moves under the first when there isn't room. Over an image it takes the text's colour. If your theme already outlines its buttons, the second is shown as a link instead, so the two never look alike. {appName} reminds you in Site Check if it has text but no link.
 - **Text on the image**, in _Image behind the text_: _Middle_ or _Bottom_, with the **Alignment** you chose. At the bottom, the image's subject stays in view above the title, text and button. It shows most with a **Height** of _Tall_ or _Whole screen_.
-- **Text width** (in the **Style** tab, beside **Content width**), in every layout but _Image beside the text_: _Narrow_ or _Wide_. _Narrow_, a new Hero's, keeps the title and text at a width that's easy to read. _Wide_: as wide as the section's **Content width**, so in _Centred, image below_ they're as wide as the picture. They're never wider than about **Content width**'s _Wide_, since much longer lines are hard to read: at _Full_, the picture is wider. It's one setting for every device: on a phone, both fill the screen.
-- **Overlay** and **Overlay colour**, in _Image behind the text_ once it has a picture: how strongly a layer of colour covers the picture (_None_ to _Very strong_), in the theme's _Neutral_ colour or the _Page background_, so the title and text stay readable. The text takes the colour that suits the overlay's. A new Hero starts at _Strong_, in _Neutral_. A Hero made before you could choose keeps the overlay it had, shown as _As before_; once you choose another, _As before_ isn't offered again. {appName} warns you when the text would be hard to read.
+- **Text width** (in the **Style** tab, beside **Content width**), in every layout but _Image beside the text_: _Narrow_ or _Wide_. _Narrow_, a new Hero's, keeps the title and text at a width that's easy to read. _Wide_: as wide as the section's **Content width**, so in _Centred, image below_ they're as wide as the image. They're never wider than about **Content width**'s _Wide_, since much longer lines are hard to read: at _Full_, the image is wider. It's one setting for every device: on a phone, both fill the screen.
+- **Overlay** and **Overlay colour**, in _Image behind the text_ once it has an image: how strongly a layer of colour covers the image (_None_ to _Very strong_), in the theme's _Neutral_ colour or the _Page background_, so the title and text stay readable. The text takes the colour that suits the overlay's. A new Hero starts at _Strong_, in _Neutral_. A Hero made before you could choose keeps the overlay it had, shown as _As before_; once you choose another, _As before_ isn't offered again. {appName} warns you when the text would be hard to read.
 - **Header** (at the top of the **Style** tab's Options, on a Hero that opens its page): says whether the Header sits on this Hero or has its own band. **Change in the Header** selects the Header, where its **Background** is set for every page. See [The Header on the first section](header-and-footer.md#the-header-on-the-first-section).
 
 ## Text
@@ -47,7 +47,7 @@ A title and formatted text: paragraphs, bold, links and lists.
 
 ## Text + Image
 
-Text beside a picture. **Layouts:** _Image on the right_ or _Image on the left_.
+Text beside an image. **Layouts:** _Image on the right_ or _Image on the left_.
 
 ## Call to action
 
@@ -63,10 +63,10 @@ What you offer, or the reasons to choose you. Each **Feature** has an icon, a ti
 
 ## Gallery
 
-A set of pictures, each with an optional caption.
+A set of images, each with an optional caption.
 
-- **Layouts:** _Grid_, _Natural shapes_ (each picture keeps its own shape) or _First image large_.
-- On your site, clicking a picture opens it larger, with previous and next buttons; visitors can also use the arrow keys or swipe.
+- **Layouts:** _Grid_, _Natural shapes_ (each image keeps its own shape) or _First image large_.
+- On your site, clicking an image opens it larger, with previous and next buttons; visitors can also use the arrow keys or swipe.
 
 ## Testimonials
 

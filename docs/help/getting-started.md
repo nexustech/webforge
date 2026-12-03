@@ -11,7 +11,7 @@ updated: 2026-12-03
 
 With {appName} you make a website on your own computer and then export it for your web host. Your site is kept in one file (ending `.wforge`) that you own. The website it makes is a set of plain files that work on any web host, with nothing loaded from anywhere else.
 
-A site is made of **pages**. Each page is a stack of **sections**, such as a Hero, a Gallery or a Contact form. Each section holds **elements**, such as headings, text, pictures and buttons.
+A site is made of **pages**. Each page is a stack of **sections**, such as a Hero, a Gallery or a Contact form. Each section holds **elements**, such as headings, text, images and buttons.
 
 ## Starting {appName}
 
@@ -96,7 +96,7 @@ See [Templates](templates.md) for the list.
 ## What next
 
 1. Click any text on the page and type. See [Editing on the page](editing-on-the-page.md).
-2. Change pictures in [Media](media.md), and colours and fonts in the [Theme](themes.md).
+2. Change images in [Media](media.md), and colours and fonts in the [Theme](themes.md).
 3. Add [pages](pages.md) and [sections](sections.md).
 4. [Preview](preview.md) your site in your browser and on your phone.
 5. Fix anything [Site Check](site-check.md) finds, then [export](export.md) your site for your web host.

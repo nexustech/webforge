@@ -5,7 +5,7 @@ title: Header, Footer, announcements and shared sections
 summary: The parts that are the same on every page, an announcement bar above them, and sections you share between pages.
 components: [Header, Footer, FooterColumn, MenuLinks, AnnouncementBar]
 related: [pages, layers, add-panel, site-check]
-updated: 2026-11-26
+updated: 2026-12-03
 ---
 
 # Header, Footer, announcements and shared sections
@@ -17,11 +17,11 @@ The **Header**, at the top, and the **Footer**, at the bottom, are the same on e
 **Header** options:
 
 - **Site name:** comes from [Site Settings](site-settings.md#general).
-- **Logo** (once you choose one in [Site Settings](site-settings.md#general)): _In place of the name_ or _Beside the name_. In place of the name, your site's name is the logo's description for people who can't see it. Without a logo the Header shows the name. On a dark colour or photo it shows your **Logo for dark backgrounds**, if you chose one in Site Settings.
+- **Logo** (once you choose one in [Site Settings](site-settings.md#general)): _In place of the name_ or _Beside the name_. In place of the name, your site's name is the logo's description for people who can't see it. Without a logo the Header shows the name. On a dark colour or image it shows your **Logo for dark backgrounds**, if you chose one in Site Settings.
 - **Logo size:** _Small_, _Medium_ or _Large_. On phones the logo stays no taller than the menu button, so the Header stays one line high.
 - **Layout:** _Name left, menu right_, _Centred_ or _Name left, menu centred_.
 - **Show a button:** a button such as "Book now" or "Get a quote", in any layout: on the right on a computer, and last in the menu on phones. Give it its **Button text** and **Button link**. If your menu also links to the same page, hide that link in the [Menu](pages.md#the-menu), so it isn't there twice.
-- **Background** (in the **Style** tab): _Its own_, a band above the page, or _The first section's_. With _The first section's_, the Header has no band of its own: on every page it sits on the picture, gradient or colour the page's first section opens with, and its menu takes that section's text colour. The section makes room for it, so its title is never under the menu. See [The Header on the first section](#the-header-on-the-first-section).
+- **Background** (in the **Style** tab): _Its own_, a band above the page, or _The first section's_. With _The first section's_, the Header has no band of its own: on every page it sits on the image, gradient or colour the page's first section opens with, and its menu takes that section's text colour. The section makes room for it, so its title is never under the menu. See [The Header on the first section](#the-header-on-the-first-section).
 - **Stay at the top when scrolling:** keeps the Header in view as visitors scroll.
 - **Change style when scrolling** (with _Stay at the top_ on): _Shadow_, _Shrink_, _Solid background_, _Hide when scrolling down_ or _None_. _Hide when scrolling down_ slides the Header out of view as visitors scroll down the page, leaving more of a phone's screen for your content, and brings it back as soon as they scroll up. It stays in view at the top of the page, while the menu on phones is open, and for visitors moving around with the keyboard. For visitors who ask their device for less motion it goes and comes back without sliding. With the Background at _The first section's_, only _Shadow_, _Shrink_ and _Hide when scrolling down_: the Header turns solid anyway as the page scrolls.
 - **Highlight the section in view** (when your menu links to a section): as visitors scroll, the menu lights up the section they're looking at. On unless you turn it off. See [Menu links to sections](links.md#menu-links-to-sections).
@@ -33,20 +33,20 @@ The Header's menu lists your pages. Change it in the [Site panel's Menu](pages.m
 
 With the Header's **Background** at _The first section's_, each page follows its own first section:
 
-| The page opens with                                | The Header shows                                   |
-| -------------------------------------------------- | -------------------------------------------------- |
-| A Hero with _Image behind the text_                | The menu on the picture, in the Hero's text colour |
-| A section in a colour of its own, or _Reversed_    | That colour, with no line between the two          |
-| A section in the page's own colour                 | The same as with its own background                |
-| No sections, or the Header hidden in Page Settings | Nothing changes                                    |
+| The page opens with                                | The Header shows                                 |
+| -------------------------------------------------- | ------------------------------------------------ |
+| A Hero with _Image behind the text_                | The menu on the image, in the Hero's text colour |
+| A section in a colour of its own, or _Reversed_    | That colour, with no line between the two        |
+| A section in the page's own colour                 | The same as with its own background              |
+| No sections, or the Header hidden in Page Settings | Nothing changes                                  |
 
 - It applies on every page, as every Header setting does. If you move another section to the top, or delete the Hero, the Header follows the new first section. It's one step to undo.
 - A Header that stays at the top turns solid, in the page's colours, once the page has scrolled a little. If you chose _Solid background_ or _None_ before, it shows as _Shadow_, and your choice comes back if you change the Background to _Its own_. A Header that doesn't stay at the top scrolls away with the section.
 - On phones the menu's button sits on the section, and the opened menu is solid. The [Announcement bar](#announcement-bar) stays a solid band above the Header.
-- On a dark colour, or a photo under a dark overlay, the Header shows your [Logo for dark backgrounds](site-settings.md#general), if you chose one. A Header that stays at the top changes to your logo as it turns solid in the page's colours, and back at the top of the page.
-- The menu is as easy to read as the section's own text: if the section's text is hard to read on its picture, {appName} warns you, and a stronger overlay helps both.
+- On a dark colour, or an image under a dark overlay, the Header shows your [Logo for dark backgrounds](site-settings.md#general), if you chose one. A Header that stays at the top changes to your logo as it turns solid in the page's colours, and back at the top of the page.
+- The menu is as easy to read as the section's own text: if the section's text is hard to read on its image, {appName} warns you, and a stronger overlay helps both.
 - A Hero that opens its page has a **Header** line at the top of its **Style** tab's Options: **Change in the Header** selects the Header.
-- A new site from the [Photographer / Portfolio template](templates.md), whose Hero has a picture behind its text, starts with _The first section's_. A new site from any other template starts with _Its own_.
+- A new site from the [Photographer / Portfolio template](templates.md), whose Hero has an image behind its text, starts with _The first section's_. A new site from any other template starts with _Its own_.
 - A site made before this setting keeps _Its own_, so nothing moves until you change it.
 
 On phones the menu folds into a button. To see and edit it open, view Mobile, select the Header and turn on **Show mobile menu**.

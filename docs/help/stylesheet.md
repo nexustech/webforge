@@ -4,7 +4,7 @@ id: stylesheet
 title: The Stylesheet panel
 summary: Write CSS of your own for your site, with suggestions, warnings and a live view on the page.
 related: [custom-code, edit-panel, styling, site-check]
-updated: 2026-11-29
+updated: 2026-12-03
 ---
 
 # The Stylesheet panel
@@ -27,7 +27,7 @@ It underlines:
 
 - what isn't valid CSS;
 - a variable your theme doesn't have, often a typing slip;
-- a file from another website, such as a font or picture: your site wouldn't work offline. [Site Check](site-check.md) can keep a copy with your site;
+- a file from another website, such as a font or image: your site wouldn't work offline. [Site Check](site-check.md) can keep a copy with your site;
 - a rule for a class or id nothing on your site has, faintly.
 
 Each pause in your typing is one step for **Undo** (Ctrl+Z, Cmd+Z on a Mac), named _Edited site CSS_.

@@ -4,7 +4,7 @@ id: site-settings
 title: Site Settings
 summary: Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.
 related: [settings, forms, pages, site-check, custom-code]
-updated: 2026-11-26
+updated: 2026-12-03
 ---
 
 # Site Settings
@@ -19,10 +19,10 @@ They're in the same **Settings** window as {appName}'s own preferences, under **
 - **Description:** a sentence or two about your business. Search engines show it for any page without a description of its own.
 - **Language:** the language your site is written in, chosen by name, such as _English (United Kingdom)_ or _German_. Spelling checks use it too. The words your site writes itself, such as _Menu_, _Back to top_, _Accept all_ and the days of the week, are in this language when it's French, German or Spanish, and in English for any other.
 - **Logo:** your business's logo, from Media. The Header shows it in place of the site's name or beside it; choose which, and its size, in the [Header's options](header-and-footer.md#header-and-footer). Search engines show it too, once your site has a web address. A logo with a transparent background looks best.
-- **Logo for dark backgrounds:** a light version of your logo, such as a white one, from Media. The Header shows it in place of your logo wherever it sits on a dark colour: on a dark theme, on a dark section or on a photo under a dark overlay, when its [Background](header-and-footer.md#the-header-on-the-first-section) is the first section's. Without one, your logo shows there too. While you drag a colour in Theme Studio, the Header changes to the other logo once you let go.
-- **Site icon:** the small picture in browser tabs and bookmarks. Choose a square picture from Media.
+- **Logo for dark backgrounds:** a light version of your logo, such as a white one, from Media. The Header shows it in place of your logo wherever it sits on a dark colour: on a dark theme, on a dark section or on an image under a dark overlay, when its [Background](header-and-footer.md#the-header-on-the-first-section) is the first section's. Without one, your logo shows there too. While you drag a colour in Theme Studio, the Header changes to the other logo once you let go.
+- **Site icon:** the small image in browser tabs and bookmarks. Choose a square image from Media.
 
-  An [AI app](ai-apps.md) can set or clear the **Logo**, the **Logo for dark backgrounds** and the **Site icon** too, choosing among your pictures in Media, but only once you allow it: its question shows the new picture, even while it works without asking. It can't add a picture itself.
+  An [AI app](ai-apps.md) can set or clear the **Logo**, the **Logo for dark backgrounds** and the **Site icon** too, choosing among your images in Media, but only once you allow it: its question shows the new image, even while it works without asking. It can't add an image itself.
 - **Show a back-to-top button:** a button that appears once visitors scroll down. It isn't shown in the editor.
 - **Business type** and **More precisely:** what kind of business this is, such as _Restaurant_, _Plumber_ or _Vehicle repair_. Search engines use it.
 - **Help AI tools read your site:** adds a plain-text copy of each page to your website, for AI tools that read them. Search engines don't read them. Off unless you turn it on.
@@ -31,12 +31,12 @@ They're in the same **Settings** window as {appName}'s own preferences, under **
 
 ## Web address
 
-- **Web address:** where your site will be, such as `https://www.example.com`. Search engines and sharing need it. Without it your site has no sitemap and no picture when it's shared.
+- **Web address:** where your site will be, such as `https://www.example.com`. Search engines and sharing need it. Without it your site has no sitemap and no image when it's shared.
 
 ## Social & sharing
 
 - **Social profiles:** your pages on Facebook, Instagram, X, LinkedIn, YouTube, TikTok, GitHub or elsewhere. The **Social links** element shows them.
-- **Share image:** the picture shown when someone shares a page from your site. Each page can choose its own.
+- **Share image:** the image shown when someone shares a page from your site. Each page can choose its own.
 - **X username**.
 
 ## Contact details and opening hours

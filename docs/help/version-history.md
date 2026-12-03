@@ -9,13 +9,13 @@ updated: 2026-12-03
 
 # Version History
 
-A **version** is a copy of your whole site as it was at one moment: every page, picture and setting. Save one before a big change, and you can always go back to it, even after closing {appName}. Versions are kept inside your site's file.
+A **version** is a copy of your whole site as it was at one moment: every page, image and setting. Save one before a big change, and you can always go back to it, even after closing {appName}. Versions are kept inside your site's file.
 
 [Undo](undo-and-history.md) takes back your last few steps since you opened the site. Version History goes back further, to any version you or {appName} saved.
 
 ## Opening Version History
 
-**Version History** is a tab in the left column, beside **Add** and **Undo History**: the box with an arrow. **Site › Version History** opens it too, and so does typing its name in the command search. It lists the site's versions, newest first, each with its name, when it was saved and a small picture of the page. A version that has been [published](publish.md) also says where and when it last was, such as "Published to My host, 7 Nov 2026, 09:15". A long name, or any of these lines, wraps onto the next line, so all of it shows.
+**Version History** is a tab in the left column, beside **Add** and **Undo History**: the box with an arrow. **Site › Version History** opens it too, and so does typing its name in the command search. It lists the site's versions, newest first, each with its name, when it was saved and a small image of the page. A version that has been [published](publish.md) also says where and when it last was, such as "Published to My host, 7 Nov 2026, 09:15". A long name, or any of these lines, wraps onto the next line, so all of it shows.
 
 ## Saving a version
 
