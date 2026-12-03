@@ -159,3 +159,30 @@ export const LongPageName: Story = {
   },
   args: { children: <HeadingLevelToolbar value="medium" onChange={() => undefined} /> },
 };
+
+/**
+ * Steps that start with a wide letter, squeezed at the narrow line beside the Columns toolbar
+ * (#1890): each still shows its "W" and the whole ellipsis.
+ */
+export const WideLetters: Story = {
+  parameters: {
+    lineWidth: 385,
+    crumbs: [
+      { id: null, label: "Weddings" },
+      { id: "section-1", label: "Section" },
+      { id: "columns-1", label: "Wedding menus" },
+    ],
+  },
+  args: {
+    children: (
+      <ColumnsTools
+        count={3}
+        canAdd
+        layout="wideMiddle"
+        device="desktop"
+        outlines
+        {...columnsActions}
+      />
+    ),
+  },
+};
