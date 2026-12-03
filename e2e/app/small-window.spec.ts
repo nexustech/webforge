@@ -311,6 +311,25 @@ test("opens the left column from its strip at its full width, folding the right 
     .getByRole("button", { name: "Add" })
     .click();
   await expectLeftOpen();
+  // The focus on the panel's tab, not left on the page as its button goes with the strip (#1742).
+  await expect(
+    page.getByRole("region", { name: "Left panels" }).getByRole("tab", { name: "Add" }),
+  ).toBeFocused();
+});
+
+test("opens a panel from the strip by keyboard, its tab taking the focus (#1742)", async () => {
+  const button = page
+    .getByRole("navigation", { name: "Left panels, collapsed" })
+    .getByRole("button", { name: "Undo History" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expectLeftOpen();
+  const tab = page
+    .getByRole("region", { name: "Left panels" })
+    .getByRole("tab", { name: "Undo History" });
+  await expect(tab).toBeFocused();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
 test("opens the left column from its strip's own button, folding the right (#1412)", async () => {

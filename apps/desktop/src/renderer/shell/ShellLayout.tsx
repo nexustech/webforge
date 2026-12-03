@@ -138,9 +138,20 @@ const AREA_BUTTONS = {
 /** What {@link AreaButton} names its element with: `left-hide`, `drawer-show`. */
 const AREA_BUTTON_ATTRIBUTE = "data-area-button";
 
+/** The area button `id` (`left-show`), as a selector. */
+const areaButton = (id: string) => `[${AREA_BUTTON_ATTRIBUTE}="${id}"]`;
+
+/** What a panel's tab is marked with: the panel's id. */
+const PANEL_TAB_ATTRIBUTE = "data-panel-tab";
+
+/** Panel `id`'s tab, as a selector. */
+export const panelTab = (id: string) => `[${PANEL_TAB_ATTRIBUTE}="${CSS.escape(id)}"]`;
+
 /**
- * The area button to focus once the window's parts have folded or opened: the one that undoes the
- * button just pressed, which was hidden with its part or removed with its strip (#1412).
+ * What to focus once the window's parts have folded or opened, as a selector: the area button that
+ * undoes the one just pressed, which was hidden with its part or removed with its strip (#1412), or
+ * the tab of the panel a strip's button opened, as that button goes with its strip (#1742; lost to
+ * the page since #1166).
  */
 const RefocusContext = createContext<(target: string) => void>(() => {});
 
@@ -170,7 +181,7 @@ function AreaButton({
       tooltip={withShortcut(name, command)}
       {...{ [AREA_BUTTON_ATTRIBUTE]: `${area}-${action}` }}
       onClick={() => {
-        refocusAfter(`${area}-${action === "hide" ? "show" : "hide"}`);
+        refocusAfter(areaButton(`${area}-${action === "hide" ? "show" : "hide"}`));
         registry.run(command);
       }}
     >
@@ -205,7 +216,12 @@ function IconTab({
     <Tooltip>
       {/* The tab outside, the tooltip's trigger inside: each sets `data-state`, and the tab's
           ("active") must win, as the tab's look follows it. */}
-      <TabsTrigger value={panel.id} asChild className="px-2 [&_svg]:size-4">
+      <TabsTrigger
+        value={panel.id}
+        asChild
+        className="px-2 [&_svg]:size-4"
+        {...{ [PANEL_TAB_ATTRIBUTE]: panel.id }}
+      >
         <TooltipTrigger aria-label={panel.title}>
           <Icon />
         </TooltipTrigger>
@@ -310,7 +326,7 @@ function PanelTabs({
             iconTabs && panel.icon !== undefined ? (
               <IconTab key={panel.id} panel={panel} icon={panel.icon} />
             ) : (
-              <TabsTrigger key={panel.id} value={panel.id}>
+              <TabsTrigger key={panel.id} value={panel.id} {...{ [PANEL_TAB_ATTRIBUTE]: panel.id }}>
                 {panel.title}
               </TabsTrigger>
             ),
@@ -364,6 +380,7 @@ function PanelStrip({
 }) {
   const registry = usePanelRegistry();
   const registered = usePanels();
+  const refocusAfter = useContext(RefocusContext);
   const panels = AREAS[side].flatMap((slot) => panelsInSlot(registered, slot, editorLevel));
   return (
     <nav
@@ -379,7 +396,11 @@ function PanelStrip({
             type="button"
             aria-label={panel.title}
             className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:focus-ring"
-            onClick={() => registry.show(panel.id)}
+            onClick={() => {
+              // The focus goes to the panel's tab as the column opens, not to the page.
+              refocusAfter(panelTab(panel.id));
+              registry.show(panel.id);
+            }}
           >
             {panel.icon === undefined ? (
               <span aria-hidden className="text-xs font-semibold">
@@ -556,12 +577,13 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
   const refocusAfter = (target: string) => {
     refocus.current = target;
   };
-  // The button that undoes the one just pressed, once its part has folded or opened (#1412).
+  // What {@link RefocusContext} names, once its part has folded or opened: the button that undoes
+  // the one just pressed (#1412), or the tab of the panel a strip's button opened (#1742).
   // biome-ignore lint/correctness/useExhaustiveDependencies: run when a part folds or opens.
   useEffect(() => {
     const target = refocus.current;
     if (target === null) return;
-    const button = document.querySelector<HTMLElement>(`[${AREA_BUTTON_ATTRIBUTE}="${target}"]`);
+    const button = document.querySelector<HTMLElement>(target);
     if (button === null || button.closest("[hidden]") !== null) return;
     refocus.current = null;
     button.focus();
@@ -606,7 +628,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         if (side === undefined || column === null) return;
         // The keyboard's focus in it goes to the strip's button that opens it, never to the page.
         if (sections[side].current?.contains(document.activeElement) === true) {
-          refocus.current = `${side}-show`;
+          refocus.current = areaButton(`${side}-show`);
         }
         folded.current[side] = `${column.getSize().inPixels}px`;
         column.collapse();

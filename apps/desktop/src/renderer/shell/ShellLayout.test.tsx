@@ -10,7 +10,7 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
-import { PANEL_GROUPS, ShellLayout } from "./ShellLayout.js";
+import { PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
 
 /** The window's width, as the layout reads it (`window.innerWidth`). */
 function windowWidth(width: number): void {
@@ -293,6 +293,21 @@ describe("ShellLayout", () => {
       );
       await userEvent.setup().click(strip.getByRole("button", { name: "Show Left Panels" }));
       expect(run).toHaveBeenLastCalledWith(COMMAND_IDS.toggleLeftPanels);
+    });
+
+    it("names each panel's tab for the strip's panel buttons to focus as they open a column (#1742)", () => {
+      // The opening itself, and the focus it moves, are in e2e/app/small-window.spec.ts: the panels'
+      // library opens no column here. The strip's button went with its strip, leaving the focus on
+      // the page (#1166); it asks for the tab this finds.
+      renderLayout();
+      const left = within(screen.getByRole("region", { name: "Left panels" }));
+      const right = within(screen.getByRole("region", { name: "Right panels" }));
+
+      // The left column's and the right's.
+      expect(document.querySelector(panelTab("add"))).toBe(left.getByRole("tab", { name: "Add" }));
+      expect(document.querySelector(panelTab("edit"))).toBe(
+        right.getByRole("tab", { name: "Edit" }),
+      );
     });
 
     it("leaves a collapsed bottom panel a bar that opens it, and folds an open one from its tabs", async () => {
