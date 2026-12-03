@@ -31,7 +31,9 @@ function setup(overrides: Partial<HandOffOptions> = {}) {
     }),
     failed: vi.fn(async (reason: string) => {
       calls.push(`failed ${reason}`);
+      return false;
     }),
+    chooseSite: vi.fn(async (): Promise<string | undefined> => "/sites/Other.wforge"),
     ...overrides,
   };
   return { handOff: createHandOff(options), options, calls };
@@ -104,8 +106,64 @@ describe("createHandOff", () => {
   });
 });
 
+describe("createHandOff after a site that can't open (#1733)", () => {
+  const missing: ProjectResult = { status: "failed", reason: "not-found" };
+
+  it("hands over another file when the person chooses one, after the failed one", async () => {
+    const { handOff, options, calls } = setup({
+      open: vi.fn(async (path: string) => {
+        calls.push(`open ${path}`);
+        return path.endsWith("Gone.wforge") ? missing : opened;
+      }),
+      failed: vi.fn(async (reason: string) => {
+        calls.push(`failed ${reason}`);
+        return true;
+      }),
+    });
+
+    await handOff.open("/sites/Gone.wforge");
+    await vi.waitFor(() => expect(calls).toContain("open /sites/Other.wforge"));
+
+    expect(options.chooseSite).toHaveBeenCalledOnce();
+    expect(calls.slice(-2)).toEqual(["open /sites/Other.wforge", "reload"]);
+  });
+
+  it("chooses nothing when the person closes the message, and opens nothing when canceled", async () => {
+    const closed = setup({ open: vi.fn(async () => missing) });
+    await closed.handOff.open("/sites/Gone.wforge");
+    expect(closed.options.chooseSite).not.toHaveBeenCalled();
+
+    const canceled = setup({
+      open: vi.fn(async () => missing),
+      failed: vi.fn(async () => true),
+      chooseSite: vi.fn(async () => undefined),
+    });
+    await canceled.handOff.open("/sites/Gone.wforge");
+    await vi.waitFor(() => expect(canceled.options.chooseSite).toHaveBeenCalledOnce());
+    expect(canceled.options.open).toHaveBeenCalledOnce();
+  });
+
+  it("says why a site handed over at launch didn't open once the window shows, never before", () => {
+    const { handOff, options } = setup();
+    const listeners = new Map<string, () => void>();
+    const window = {
+      isVisible: () => false,
+      once: (event: string, listener: () => void) => listeners.set(event, listener),
+    };
+
+    handOff.failedAtLaunch(window as never, "corrupt");
+    expect(options.failed).not.toHaveBeenCalled();
+    listeners.get("show")?.();
+    expect(options.failed).toHaveBeenCalledWith("corrupt");
+
+    const shown = setup();
+    shown.handOff.failedAtLaunch({ isVisible: () => true, once: vi.fn() } as never, "not-found");
+    expect(shown.options.failed).toHaveBeenCalledWith("not-found");
+  });
+});
+
 describe("handOffWindow (#985)", () => {
-  function window(lifecycle: { quitting?: boolean; open?: boolean } = {}) {
+  function window(lifecycle: { quitting?: boolean; open?: boolean } = {}, response = 0) {
     const reload = vi.fn();
     const editor = { webContents: { reload } };
     const preferences = {} as PreferencesStore;
@@ -117,7 +175,7 @@ describe("handOffWindow (#985)", () => {
         focusMainWindow: () => (lifecycle.open === false ? undefined : editor),
       },
       openWindow: vi.fn(),
-      dialog: { showMessageBox: vi.fn(async () => ({ response: 0, checkboxChecked: false })) },
+      dialog: { showMessageBox: vi.fn(async () => ({ response, checkboxChecked: false })) },
     } as unknown as Parameters<typeof handOffWindow>[0];
     return { parts: handOffWindow(deps), deps, reload, editor, preferences };
   }
@@ -149,6 +207,33 @@ describe("handOffWindow (#985)", () => {
     expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(
       editor,
       expect.objectContaining({ type: "warning" }),
+    );
+  });
+
+  it("names its buttons, never OK, and says when another file is wanted (#1733)", async () => {
+    const { parts, deps, editor } = window();
+
+    await expect(parts.failed("not-found")).resolves.toBe(true);
+
+    expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(editor, {
+      type: "warning",
+      message:
+        "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site\u2026 to open it.",
+      buttons: ["Choose Another File\u2026", "Close"],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    await expect(window({}, 1).parts.failed("corrupt")).resolves.toBe(false);
+  });
+
+  it("offers only Close for a site saved by a newer version, which no other file fixes (#1733)", async () => {
+    const { parts, deps } = window({ open: false });
+
+    await expect(parts.failed("newer-format")).resolves.toBe(false);
+
+    expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({ buttons: ["Close"], defaultId: 0, cancelId: 0 }),
     );
   });
 });

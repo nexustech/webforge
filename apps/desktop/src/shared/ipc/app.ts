@@ -168,6 +168,15 @@ export const appChannels = {
     response: z.null(),
   },
   /**
+   * Whether the app closed unexpectedly since the person was last told (#1733): true once, for the
+   * window's notice, then false. Only that it happened: nothing of the report.
+   */
+  takeCrashNotice: {
+    channel: "app:take-crash-notice",
+    request: z.tuple([]),
+    response: z.boolean(),
+  },
+  /**
    * Writes a local crash report of an error in the renderer (R3, F-SITE-7): how it surfaced, the
    * error's name and its stack frames, never its message.
    */
@@ -337,6 +346,8 @@ export interface AppApi {
   getInfo(): Promise<AppInfo>;
   /** Shows the local crash-reports folder. */
   openCrashReports(): Promise<null>;
+  /** Whether the app closed unexpectedly since the person was last told: true once. */
+  takeCrashNotice(): Promise<boolean>;
   /** Writes a local crash report of a renderer error: its name and frames only. */
   reportError(kind: RendererErrorKind, error: ErrorDetails): Promise<null>;
   /** Logs a handled failure: where (`clipboard.paste`) and the error's name and code only. */

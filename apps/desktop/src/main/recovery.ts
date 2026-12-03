@@ -14,8 +14,6 @@ export type RecoveryDialogs = {
   ask(backups: readonly BackupInfo[]): Promise<RecoveryChoice>;
   /** Lets the user pick one of the backups in `folder`; `undefined` if they cancel. */
   chooseBackup(folder: string): Promise<string | undefined>;
-  /** Says that there is no backup to restore. */
-  noBackups(): Promise<void>;
 };
 
 /** The message box texts for a damaged site, with the latest backup's time. */
@@ -60,9 +58,8 @@ export async function openOrRecover(
   const available = backups.list(path);
   const latest = available[0];
   if (latest === undefined) {
-    if (result.reason === "corrupt") {
-      await dialogs.noBackups();
-    }
+    // No box (#1733, UI rules §9.2): it decided nothing, and every caller says the file is
+    // damaged and what to do next (the start screen's message, the editor's, a hand-off's box).
     return result;
   }
   const choice = await dialogs.ask(available);

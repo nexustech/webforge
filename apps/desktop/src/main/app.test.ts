@@ -83,6 +83,7 @@ function fakeElectron(options: { primary?: boolean } = {}) {
     once(event: string, listener: Listener) {
       return this.on(event, listener);
     }
+    isVisible = () => false;
     isMinimized = () => false;
     isMaximized = () => false;
     isFullScreen = () => false;
@@ -168,14 +169,20 @@ function fakeElectron(options: { primary?: boolean } = {}) {
     utilityProcess: { fork: vi.fn() },
   };
   const crashReports = {
-    // The real ones (crash-wiring.ts) register Help → Open Crash Reports Folder and the
-    // renderer's error reports.
+    // The real ones (crash-wiring.ts) register Help → Open Crash Reports Folder, the window's
+    // crash notice and the renderer's error reports.
     registerHandlers: vi.fn((ipc: Parameters<typeof registerIpcHandler>[0]) => {
       registerIpcHandler(
         ipc,
         "openCrashReports",
         () => true,
         () => null,
+      );
+      registerIpcHandler(
+        ipc,
+        "takeCrashNotice",
+        () => true,
+        () => false,
       );
       registerIpcHandler(
         ipc,
@@ -186,7 +193,6 @@ function fakeElectron(options: { primary?: boolean } = {}) {
     }),
     watchWorker: <W>(worker: W) => worker,
     count: () => 0,
-    noticeAfterLaunch: vi.fn(async () => undefined),
   };
   const startCrashReports = vi.fn(() => crashReports);
   const parts: AppParts = {
@@ -309,7 +315,6 @@ describe("startApp", () => {
     expect(window?.maximize).toHaveBeenCalled();
     window?.events.emit("ready-to-show");
     expect(window?.show).toHaveBeenCalled();
-    expect(fake.crashReports.noticeAfterLaunch).toHaveBeenCalled();
   });
 
   it("doesn't update itself when run from its build folder: its update is always idle (0.5a)", async () => {
@@ -517,10 +522,22 @@ describe("startApp", () => {
     await started;
 
     expect(preventDefault).toHaveBeenCalled();
-    // Opened as the start-up site, before the window, not handed over afterwards: no warning.
+    // Opened as the start-up site, before the window, not handed over afterwards.
     expect(open).toHaveBeenCalledWith(path);
-    expect(fake.dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
     expect(fake.windows).toHaveLength(1);
+    // It's missing, which is said over the window once it shows, never before (#1733).
+    expect(fake.dialog.showMessageBox).not.toHaveBeenCalled();
+    fake.windows[0]?.events.emit("show");
+    await vi.waitFor(() =>
+      expect(fake.dialog.showMessageBox).toHaveBeenCalledWith(
+        fake.windows[0],
+        expect.objectContaining({
+          type: "warning",
+          buttons: ["Choose Another File\u2026", "Close"],
+        }),
+      ),
+    );
   });
 
   it("starts the canvas's styles worker as the window opens with a site, while the editor loads (#894)", async () => {

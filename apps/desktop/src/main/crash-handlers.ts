@@ -175,20 +175,14 @@ export function installCrashHandlers(
 }
 
 /**
- * The next-launch notice (F-SITE-7): if Webforge crashed since the user was last told, say so
- * (autosave means the work up to the last few seconds is in the file) and offer the folder.
- * `ask` shows the message box and resolves true for "Open Crash Reports Folder".
+ * The next-launch notice (F-SITE-7, #1733): whether Webforge crashed since the user was last told
+ * (autosave means the work up to the last few seconds is in the file). True once: the window's
+ * notice says so and offers the folder. A crash no window asked about stays unseen for the next.
  */
-export async function noticeAfterCrash(
-  reports: Pick<CrashReports, "hasUnseen" | "markSeen">,
-  ask: () => Promise<boolean>,
-  openFolder: () => Promise<void>,
-): Promise<void> {
+export function takeCrashNotice(reports: Pick<CrashReports, "hasUnseen" | "markSeen">): boolean {
   if (!reports.hasUnseen()) {
-    return;
+    return false;
   }
   reports.markSeen();
-  if (await ask()) {
-    await openFolder();
-  }
+  return true;
 }

@@ -1,9 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
-import { t } from "@webforge/i18n/main";
-import { app, BrowserWindow, crashReporter, dialog, type IpcMain, shell } from "electron";
-import { installCrashHandlers, noticeAfterCrash } from "./crash-handlers.js";
+import { app, crashReporter, type IpcMain, shell } from "electron";
+import { installCrashHandlers, takeCrashNotice } from "./crash-handlers.js";
 import { createCrashReports } from "./crash-reports.js";
 import { registerIpcHandler } from "./ipc.js";
 
@@ -46,14 +45,17 @@ export function startCrashReports(primary: boolean) {
 
   return {
     /**
-     * Registers Help → Open Crash Reports Folder's IPC call, and the renderer's reports of its
-     * errors (R3): the window went on, so they don't count as Webforge closing.
+     * Registers Help → Open Crash Reports Folder's IPC call, the window's crash notice (#1733),
+     * and the renderer's reports of its errors (R3): the window went on, so they don't count as
+     * Webforge closing.
      */
     registerHandlers(ipc: Pick<IpcMain, "handle">, isTrustedSender: (url: string) => boolean) {
       registerIpcHandler(ipc, "openCrashReports", isTrustedSender, async () => {
         await openFolder();
         return null;
       });
+      // Asked once by the window that opens (#1733): its notice says so, nothing must be closed.
+      registerIpcHandler(ipc, "takeCrashNotice", isTrustedSender, () => takeCrashNotice(reports));
       registerIpcHandler(ipc, "reportError", isTrustedSender, (kind, error) => {
         handlers.report({ process: "renderer", kind, error, fatal: false });
         return null;
@@ -67,29 +69,5 @@ export function startCrashReports(primary: boolean) {
     watchWorker: handlers.watchWorker,
     /** See `CrashReporting.reportThread`: a worker thread's crash becomes a local report (R3). */
     reportThread: handlers.reportThread,
-    /** Shows the next-launch notice if Webforge crashed since the user was last told. */
-    noticeAfterLaunch(): Promise<void> {
-      return noticeAfterCrash(
-        reports,
-        async () => {
-          const options = {
-            type: "info" as const,
-            title: t("storage.crash.title"),
-            message: t("storage.crash.message"),
-            detail: t("storage.crash.detail"),
-            buttons: [t("storage.crash.openFolder"), t("storage.crash.ok")],
-            defaultId: 1,
-            cancelId: 1,
-            noLink: true,
-          };
-          const parent = BrowserWindow.getFocusedWindow();
-          const result = await (parent === null
-            ? dialog.showMessageBox(options)
-            : dialog.showMessageBox(parent, options));
-          return result.response === 0;
-        },
-        openFolder,
-      );
-    },
   };
 }
