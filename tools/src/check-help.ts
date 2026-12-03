@@ -139,7 +139,9 @@ export function checkHelpWords(
     }
     prose.split("\n").forEach((line, index) => {
       for (const { match, use } of words) {
-        for (const found of line.matchAll(new RegExp(match.source, `${match.flags}g`))) {
+        for (const found of line.matchAll(
+          new RegExp(match.source, `${match.flags.replace("g", "")}g`),
+        )) {
           problems.push(
             `${name}:${index + 1}: "${found[0]}" is a word the glossary avoids: say ${use}, or list the phrase in HELP_WORD_EXCEPTIONS (tools/src/check-help.ts) with why`,
           );
