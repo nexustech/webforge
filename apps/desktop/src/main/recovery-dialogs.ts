@@ -43,11 +43,4 @@ export const recoveryDialogs: RecoveryDialogs = {
       : dialog.showOpenDialog(parent, options));
     return result.canceled ? undefined : result.filePaths[0];
   },
-  noBackups: async () => {
-    await showMessageBox({
-      type: "error",
-      title: t("storage.recovery.title"),
-      message: t("storage.recovery.noBackups"),
-    });
-  },
 };

@@ -179,6 +179,7 @@ export const main = {
   "site.settings.businessKind.Restaurant": "Restaurant",
   "site.settings.businessKind.RoofingContractor": "Roofer",
   "site.settings.businessKind.Store": "Shop",
+  "site.start.openAnother": "Choose Another File…",
   "site.untitledName": "My site",
   "site.zip.fileType": "ZIP file",
   "site.zip.open.tooLarge":
@@ -187,20 +188,12 @@ export const main = {
   "site.zip.saveDialogTitle": "Save a Copy of Your Site as a ZIP File",
   "spellcheck.addToDictionary": "Add to Dictionary",
   "spellcheck.noSuggestions": "No Suggestions",
-  "storage.crash.detail":
-    "A crash report was saved on this computer. It contains no site content or personal details, and nothing was sent anywhere.",
-  "storage.crash.message": "{appName} closed unexpectedly. Your work was saved.",
-  "storage.crash.ok": "OK",
-  "storage.crash.openFolder": "Open Crash Reports Folder",
-  "storage.crash.title": "{appName} Closed Unexpectedly",
   "storage.recovery.cancel": "Cancel",
   "storage.recovery.chooseBackup": "Choose a Backup…",
   "storage.recovery.chooseTitle": "Choose a Backup",
   "storage.recovery.detail":
     "{appName} keeps backups of your site. The latest is from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   "storage.recovery.message": "This site file is damaged and can't be opened.",
-  "storage.recovery.noBackups":
-    "This site file is damaged and can't be opened, and there is no backup of it yet.",
   "storage.recovery.restoreLatest": "Restore Latest Backup",
   "storage.recovery.title": "Site File Damaged",
   "template.blank.name": "Blank site",
@@ -218,4 +211,5 @@ export const main = {
   "template.salon.name": "Salon / Beauty",
   "template.shop.name": "Shop",
   "template.trades.name": "Trades",
+  "ui.close": "Close",
 } as const;

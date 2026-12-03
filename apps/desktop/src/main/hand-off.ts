@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n/main";
 import type { BrowserWindow, Dialog } from "electron";
 import type { ProjectFailureReason, ProjectResult } from "../shared/ipc-contract.js";
 import { openFailureMessage } from "../shared/open-failure.js";
@@ -20,8 +21,13 @@ export type HandOffOptions = {
    * window over with the newly opened site, as the renderer does after its own Open.
    */
   readonly show: (reload: boolean) => void;
-  /** Tells the user why the site didn't open; the site that was open stays open. */
-  readonly failed: (reason: ProjectFailureReason) => Promise<void>;
+  /**
+   * Tells the user why the site didn't open; the site that was open stays open. True when they
+   * asked to choose another file (#1733).
+   */
+  readonly failed: (reason: ProjectFailureReason) => Promise<boolean>;
+  /** The system's dialog to choose a site to open (#1733): its path, or undefined if canceled. */
+  readonly chooseSite: () => Promise<string | undefined>;
 };
 
 /**
@@ -47,16 +53,35 @@ export function createHandOff(options: HandOffOptions) {
     if (result.status === "opened") {
       options.show(true);
     } else if (result.status === "failed") {
-      await options.failed(result.reason);
+      await failed(result.reason);
     }
+  };
+  /** Opens `path` in the running window, or just shows the window when there is none. */
+  const open = (path: string | undefined): Promise<void> => {
+    // A failed hand-off never blocks the next one; `failed` has told the user what it could.
+    queue = queue.then(() => run(path)).catch(() => undefined);
+    return queue;
+  };
+  // Says why, and hands over another file if one is chosen, after this one (#1733).
+  const failed = async (reason: ProjectFailureReason) => {
+    if (!(await options.failed(reason))) return;
+    const chosen = await options.chooseSite();
+    if (chosen !== undefined) void open(chosen);
   };
 
   return {
-    /** Opens `path` in the running window, or just shows the window when there is none. */
-    open(path: string | undefined): Promise<void> {
-      // A failed hand-off never blocks the next one; `failed` has told the user what it could.
-      queue = queue.then(() => run(path)).catch(() => undefined);
-      return queue;
+    open,
+    /**
+     * A site the system handed over at launch that didn't open (#1733): said as a hand-off says
+     * it, once `window` shows, as the start screen it falls back to doesn't know of it.
+     */
+    failedAtLaunch(
+      window: Pick<BrowserWindow, "isVisible" | "once"> | undefined,
+      reason: ProjectFailureReason,
+    ): void {
+      const tell = () => void failed(reason).catch(() => undefined);
+      if (window === undefined || window.isVisible()) tell();
+      else window.once("show", tell);
     },
   };
 }
@@ -93,11 +118,24 @@ export function handOffWindow(
       }
     },
     failed: async (reason) => {
-      const options = { type: "warning" as const, message: openFailureMessage(reason) };
+      // Buttons named for what they do, never OK (#1733, UI rules §8.5): another file helps
+      // unless the site is newer than this copy of Webforge, which the message says to update.
+      const another = reason !== "newer-format";
+      const buttons = another ? [t("site.start.openAnother"), t("ui.close")] : [t("ui.close")];
+      const close = buttons.length - 1;
+      const options = {
+        type: "warning" as const,
+        message: openFailureMessage(reason),
+        buttons,
+        defaultId: close,
+        cancelId: close,
+        noLink: true,
+      };
       const parent = lifecycle.mainWindow();
-      await (parent === undefined
+      const { response } = await (parent === undefined
         ? deps.dialog.showMessageBox(options)
         : deps.dialog.showMessageBox(parent, options));
+      return another && response === 0;
     },
   };
 }

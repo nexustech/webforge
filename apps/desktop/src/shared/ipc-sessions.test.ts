@@ -74,6 +74,8 @@ const SITE_CHANNELS = [
 const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "app:get-info": "the app's name and version",
   "app:open-crash-reports": "the app's crash reports folder",
+  "app:has-crash-notice": "whether the app closed unexpectedly, whichever site is open",
+  "app:mark-crash-notice-seen": "that the person was told the app closed, whichever site is open",
   "app:report-error": "a renderer's error, kept locally without site content",
   "app:log-failure": "a failure's code, kept locally without site content",
   "app:record-usage": "what the editor did, by listed names, counted locally without site content",

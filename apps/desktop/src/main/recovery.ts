@@ -14,8 +14,6 @@ export type RecoveryDialogs = {
   ask(backups: readonly BackupInfo[]): Promise<RecoveryChoice>;
   /** Lets the user pick one of the backups in `folder`; `undefined` if they cancel. */
   chooseBackup(folder: string): Promise<string | undefined>;
-  /** Says that there is no backup to restore. */
-  noBackups(): Promise<void>;
 };
 
 /** The message box texts for a damaged site, with the latest backup's time. */
@@ -39,7 +37,8 @@ export function recoveryMessage(latest: BackupInfo, locale?: string) {
  * Opens the site at `path`, and if the file is damaged (ADR 0003: e.g. torn by a sync client,
  * reported as `corrupt`, or as `not-a-project` when the header is gone but backups exist) offers
  * its backups instead of failing: restore the latest, pick another, or leave it. The
- * damaged file is kept next to the restored one (see {@link Backups.restore}).
+ * damaged file is kept next to the restored one (see {@link Backups.restore}). Left, it's
+ * `canceled`: the person has been told, so no caller says it again (#1733).
  */
 export async function openOrRecover(
   session: Pick<ProjectSession, "open">,
@@ -60,22 +59,21 @@ export async function openOrRecover(
   const available = backups.list(path);
   const latest = available[0];
   if (latest === undefined) {
-    if (result.reason === "corrupt") {
-      await dialogs.noBackups();
-    }
+    // No box (#1733, UI rules §9.2): it decided nothing, and every caller says the file is
+    // damaged and what to do next (the start screen's message, the editor's, a hand-off's box).
     return result;
   }
   const choice = await dialogs.ask(available);
+  // Declined, having been told it's damaged: nothing more to say (#1733), so no caller repeats it.
+  if (choice === "cancel") return { status: "canceled" };
   let backup: string | undefined;
   if (choice === "latest") {
     backup = latest.path;
-  } else if (choice === "choose") {
+  } else {
     const chosen = await dialogs.chooseBackup(dirname(latest.path));
+    if (chosen === undefined) return { status: "canceled" };
     // Only one of this site's backups, never an arbitrary file, replaces the site.
-    backup =
-      chosen === undefined
-        ? undefined
-        : available.find((info) => samePath(info.path, chosen))?.path;
+    backup = available.find((info) => samePath(info.path, chosen))?.path;
   }
   if (backup === undefined) {
     return result;
