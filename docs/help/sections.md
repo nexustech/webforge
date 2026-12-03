@@ -5,14 +5,14 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # Sections
 
 A **section** is a full-width band of a page: a Hero at the top, a Gallery, a Contact form and so on. Sections stack one under another. Inside each one are **elements** such as headings, text, images and buttons (see [Elements](elements.md)).
 
-To add a section, open the **Add** panel's **Sections** tab and click one: it goes after the selected section. You can also drag it onto the page, or click the **+** between two sections on the page. See [The Add panel](add-panel.md).
+To add a section, open the **Add** panel's **Sections** tab and click one: it goes after the selected section. You can also drag it onto the page, or click the **+** between two sections on the page. It sits on the line between them, or, under a short section with little space at its foot, just below that line or along it, so it never covers the section's text. See [The Add panel](add-panel.md).
 
 ## What every section has
 

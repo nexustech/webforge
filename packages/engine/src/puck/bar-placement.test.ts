@@ -356,10 +356,14 @@ describe("followPlacement (#1177)", () => {
       const scroller = document.createElement("div");
       scroller.style.overflowX = "auto";
       const scrolled = { left: 0 };
-      Object.defineProperty(scroller, "clientWidth", { value: 400 });
+      // As a browser measures it: nothing once it's out of the page.
+      Object.defineProperty(scroller, "clientWidth", {
+        get: () => (scroller.isConnected ? 400 : 0),
+      });
       Object.defineProperty(scroller, "scrollWidth", { value: 848 });
       Object.defineProperty(scroller, "scrollLeft", { get: () => scrolled.left });
-      scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600);
+      scroller.getBoundingClientRect = () =>
+        scroller.isConnected ? new DOMRect(0, 0, 400, 600) : new DOMRect(0, 0, 0, 0);
       const frame = document.createElement("div");
       Object.defineProperty(frame, "offsetWidth", { value: 800 });
       frame.getBoundingClientRect = () => new DOMRect(24 - scrolled.left, 0, 800, 600);
@@ -373,7 +377,7 @@ describe("followPlacement (#1177)", () => {
         scroller.dispatchEvent(new Event("scroll"));
         await settled();
       };
-      return { ...parts, panel, scrollTo };
+      return { ...parts, panel, scrollTo, scroller, frame, scrolled };
     }
 
     afterEach(() => {
@@ -404,6 +408,30 @@ describe("followPlacement (#1177)", () => {
       // And back to the start.
       await scrollTo(0);
       expect(movedBy(bar)).toEqual({ x: -124, y: 0 });
+      expect(bar.style.maxWidth).toBe("368px");
+    });
+
+    it("finds the canvas again when Puck replaces it, and follows the new one's scroll", async () => {
+      const { overlay, bar, wrapper, scroller, frame, scrolled } = inCanvas(
+        new DOMRect(300, 200, 400, 100),
+      );
+      followPlacement(bar, overlay, wrapper);
+      await settled();
+      // Puck draws its canvas afresh around the same frame (a change of device and back),
+      // scrolled to the far right.
+      const replaced = document.createElement("div");
+      replaced.style.overflowX = "auto";
+      Object.defineProperty(replaced, "clientWidth", { value: 400 });
+      Object.defineProperty(replaced, "scrollWidth", { value: 848 });
+      Object.defineProperty(replaced, "scrollLeft", { get: () => scrolled.left });
+      replaced.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600);
+      replaced.append(frame);
+      scroller.replaceWith(replaced);
+      scrolled.left = 448;
+      replaced.dispatchEvent(new Event("scroll"));
+      await settled();
+      // As in the one it had: the part shown is the page's 424 to 800.
+      expect(movedBy(bar)).toEqual({ x: 124, y: 0 });
       expect(bar.style.maxWidth).toBe("368px");
     });
 

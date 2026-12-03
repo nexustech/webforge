@@ -218,6 +218,35 @@ export function formatNotices(notices: readonly Notice[]): string {
   ].join("\n");
 }
 
+/** {@link NOTICES_FILE} as {@link writeNotices} writes it. */
+const noticesFileSchema = z.object({
+  packages: z.array(
+    z.object({
+      name: z.string(),
+      version: z.string(),
+      licence: z.string(),
+      homepage: z.string().optional(),
+      text: z.string().optional(),
+    }),
+  ),
+});
+
+/**
+ * The packages the notices in `target` list, as {@link writeNotices} wrote them: every package the
+ * app ships (#1861 checks none of them is one whose advisories the audit ignores).
+ */
+export function readNotices(target: string): Notice[] {
+  const { packages } = noticesFileSchema.parse(
+    JSON.parse(readFileSync(join(target, NOTICES_FILE), "utf8")),
+  );
+  // A field the file leaves out stays out, as `Notice` has it.
+  return packages.map(({ homepage, text, ...notice }) => ({
+    ...notice,
+    ...(homepage === undefined ? {} : { homepage }),
+    ...(text === undefined ? {} : { text }),
+  }));
+}
+
 /** Writes the notices into `target`: {@link NOTICES_FILE} and {@link NOTICES_TEXT_FILE}. */
 export async function writeNotices(target: string, notices: readonly Notice[]): Promise<void> {
   await mkdir(target, { recursive: true });
