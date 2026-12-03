@@ -8,6 +8,7 @@ import { createSite, type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { timeForRun } from "./budget.js";
+import { selectSection } from "./canvas-click.js";
 import {
   type Fit,
   type FitFault,
@@ -27,6 +28,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
+import { settled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
@@ -754,6 +756,30 @@ const CASES: readonly FitCase[] = [
         expect.soft(top, "lifted to the title bar's foot").toBeGreaterThanOrEqual(39);
         expect.soft(top, "lifted to the title bar's foot").toBeLessThanOrEqual(60);
       }
+      return menu;
+    },
+  },
+
+  {
+    name: "a spacing grip's picker, opened on the canvas (#1830)",
+    kind: "menu",
+    open: async ({ page }) => {
+      await selectSection(page);
+      const grip = page
+        .frameLocator(".editor__canvas iframe")
+        .locator('.wf-grip[data-property="padding"][data-side="bottom"]');
+      const box = await settled(grip, "the grip");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      const menu = await shown(page.getByRole("menu", { name: "Space inside Bottom" }));
+      // Beside the grip, never over it (UI rules §1): the side it sets stays in sight.
+      const picker = await menu.boundingBox();
+      if (picker === null) throw new Error("The picker isn't shown");
+      const overlaps =
+        picker.x < box.x + box.width &&
+        box.x < picker.x + picker.width &&
+        picker.y < box.y + box.height &&
+        box.y < picker.y + picker.height;
+      expect.soft(overlaps, "the picker over its grip").toBe(false);
       return menu;
     },
   },

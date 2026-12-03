@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { ACTION_BAR } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
@@ -150,4 +151,45 @@ test("keeps clicks on a selected section's padding and its elements selecting th
   await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
   // Only the opened page: selecting is no step.
   await expect(steps()).toHaveCount(1);
+});
+
+test("clicks a grip to choose a size, one step; reaches the grips by keyboard; Esc changes nothing (#1830)", async () => {
+  const section = canvas().locator(".site-section").first();
+  await selectSection(page);
+  const top = grip("padding", "top");
+  const box = await settled(top, "the grip");
+
+  // A click without a drag opens the sizes beside the grip.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const picker = page.getByRole("menu", { name: "Space inside Top" });
+  await expect(picker.getByRole("menuitemradio", { name: "M", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await picker.getByRole("menuitemradio", { name: "L", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(section).toHaveCSS("padding-top", "96px");
+  await expect(steps().first()).toHaveText("Changed Section space inside");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(section).toHaveCSS("padding-top", "64px");
+
+  // The keyboard: Tab from the selected element's toolbar reaches its grips, the arrows move
+  // between them, and Enter opens one's sizes; Esc closes them, the focus back on the grip.
+  await expect(steps()).toHaveCount(2);
+  const bar = canvas().locator(`${ACTION_BAR} button`).last();
+  await bar.focus();
+  await page.keyboard.press("Tab");
+  const focused = canvas().locator(".wf-grip:focus");
+  await expect(focused).toHaveAttribute("data-side", "top");
+  await page.keyboard.press("ArrowRight");
+  await expect(focused).toHaveAttribute("data-side", "right");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Space inside Right" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(focused).toHaveAttribute("data-side", "right");
+  await expect(steps()).toHaveCount(2);
+  // Enter didn't start editing the section's text, and the section is still selected.
+  await expect(canvas().locator("[contenteditable='true']")).toHaveCount(0);
+  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
 });
