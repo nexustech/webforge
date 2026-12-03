@@ -1,5 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
+import { failureReport, machineTcp, watchFailedRequests } from "./failure-report.js";
 
 /** The exported site's tests' options (#1493). */
 type MotionOptions = {
@@ -16,12 +17,30 @@ type MotionOptions = {
  * Playwright's `test`, with motion off unless a test turns it on (#1493). The exported site's specs
  * import `test` from here, never from `@playwright/test` (biome.json says so).
  */
-export const test = base.extend<MotionOptions & { readonly noMotion: undefined }>({
+export const test = base.extend<
+  MotionOptions & { readonly noMotion: undefined; readonly failureReport: undefined }
+>({
   motion: [false, { option: true }],
   noMotion: [
     async ({ context, motion }, use) => {
       if (!motion) await context.addInitScript(addNoMotionSheet, NO_MOTION_SITE_SHEET);
       await use(undefined);
+    },
+    { auto: true },
+  ],
+  // A test that fails says which of the site's requests failed, and on Windows how the machine's
+  // TCP connections stood (#1892), attached and in its output: no one need open its trace.
+  failureReport: [
+    async ({ context }, use, testInfo) => {
+      const failed = watchFailedRequests(context);
+      await use(undefined);
+      if (testInfo.status === testInfo.expectedStatus) return;
+      const report = failureReport(failed, machineTcp());
+      await testInfo.attach("failed requests and connections", {
+        body: report,
+        contentType: "text/plain",
+      });
+      console.log(`${testInfo.title}:\n${report}`);
     },
     { auto: true },
   ],
