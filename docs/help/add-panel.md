@@ -4,7 +4,7 @@ id: add-panel
 title: The Add panel
 summary: Find sections and elements and add them to your page.
 related: [sections, elements, header-and-footer, editing-on-the-page]
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # The Add panel
@@ -22,7 +22,7 @@ The **Add** panel, the first tab of the left column (the square with a plus), li
 
 Items that can't go anywhere at the moment are greyed out, and the Elements tab says why. Elements go inside a **Section**: a Hero, an FAQ and the other ready-made sections hold none of their own. So on a page with no Section, the elements are greyed out until you add one from **Sections**. When some elements can go where you've selected and one can't, that one says so when you point at it or reach it with Tab.
 
-Hover over a section to see a larger preview of it, as it looks once filled in. Where a section shows your contact details or blog posts, the preview shows sample ones, and a Gallery shows where its pictures go. A **Section** starts empty, so its preview shows a sample heading and line of text in it, to show where yours will go. A preview shows a section made smaller to fit, except the **Contact buttons**, which stay in the screen's corner at their own size on your website, and are shown at that size. A [shared section](header-and-footer.md) made from Contact buttons is shown made smaller, as every shared section is.
+Hover over a section to see a larger preview of it, as it looks once filled in. Where a section shows your contact details or blog posts, the preview shows sample ones, and a Gallery shows where its images go. A **Section** starts empty, so its preview shows a sample heading and line of text in it, to show where yours will go. A preview shows a section made smaller to fit, except the **Contact buttons**, which stay in the screen's corner at their own size on your website, and are shown at that size. A [shared section](header-and-footer.md) made from Contact buttons is shown made smaller, as every shared section is.
 
 ## Finding something
 
@@ -34,6 +34,6 @@ Hover over a section to see a larger preview of it, as it looks once filled in. 
 
 The Header and Footer aren't in the Add panel: every page already has them.
 
-The Add panel is hidden in Content mode, which is for changing words and pictures only. See [The editor](the-editor.md#design-and-content-mode).
+The Add panel is hidden in Content mode, which is for changing words and images only. See [The editor](the-editor.md#design-and-content-mode).
 
 You can also add anything from **Search Commands…** (Ctrl+P): type "Add" and its name.

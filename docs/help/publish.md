@@ -59,7 +59,7 @@ Once your site has a Netlify destination, [forms](forms.md) can send their messa
 
 ### When visitors have to sign in
 
-Netlify can show visitors its log-in page instead of your site. {appName} warns you when it does: for the site you choose, and on **Your Site Is Live** after publishing to Netlify. It's usually because the site is still **private**: Netlify may keep a new site private, and {appName} reminds you of this when you choose **A new site**. If your site is for everyone:
+Netlify can show visitors its sign-in page instead of your site. {appName} warns you when it does: for the site you choose, and on **Your Site Is Live** after publishing to Netlify. It's usually because the site is still **private**: Netlify may keep a new site private, and {appName} reminds you of this when you choose **A new site**. If your site is for everyone:
 
 - **A private site:** open it on Netlify and choose **Make public**. Netlify offers this once the site has been published.
 - **Visitor access or password protection:** turn it off in the site's settings on Netlify.

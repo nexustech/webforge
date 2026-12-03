@@ -162,6 +162,23 @@ describe("searchHelp", () => {
     expect(searchHelp(pages, "host pictures")).toEqual([]);
     expect(searchHelp(pages, "   ")).toEqual([]);
   });
+
+  it("finds the glossary's word for one it avoids, in any word of the query (#1933)", () => {
+    const glossary: HelpPage[] = [
+      parseHelpPage(page("media", "Images and files you add.").text),
+      parseHelpPage(page("forms", "Visitors sign in to send it.").text),
+      parseHelpPage(page("elements", "A Section or an Element.").text),
+    ];
+    const ids = (query: string) => searchHelp(glossary, query).map((found) => found.id);
+    expect(ids("picture")).toEqual(["media"]);
+    expect(ids("Photos files")).toEqual(["media"]);
+    expect(ids("documents")).toEqual(["media"]);
+    expect(ids("log in")).toEqual(["forms"]);
+    expect(ids("component")).toEqual(["elements"]);
+    // As typed, too: a page that still says picture is found by it.
+    expect(searchHelp(pages, "pictures").map((found) => found.id)).toEqual(["media"]);
+    expect(ids("built")).toEqual([]);
+  });
 });
 
 describe("checkHelpPages (HP-5)", () => {

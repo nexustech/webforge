@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Pages and the menu
@@ -55,7 +55,7 @@ The Home page and the Page not found page can't be deleted.
 
 A **draft** is a page you're still working on, or one for later, such as a seasonal menu. It stays in your site, and you edit it like any other page, but it isn't on your website:
 
-- **Export and Publish leave it out,** with its menu item and the pictures and documents only it uses. Search engines and AI tools never see it.
+- **Export and Publish leave it out,** with its menu item and the images and files only it uses. Search engines and AI tools never see it.
 - **Preview shows it,** so you can check it in your browser before it goes live. Open it from the page itself; your menu in Preview leaves it out, as your website's will.
 - **Links to it are left out too.** Site Check lists every link to a draft page, under _Links to draft pages_. Its **Fix** opens the draft's Page Settings, on **General**. Publishing waits until you fix them, so visitors never meet a button that goes nowhere.
 - **Site Check doesn't check a draft's own content** until it's published.
@@ -145,7 +145,7 @@ Open a page's **…** menu and choose **Page Settings…**. These settings decid
 - **Description:** a sentence or two shown under the title in search results. Leave it empty to use the site's description.
 - **Hide this page from search engines:** search engines won't list the page. It stays on your site, and anyone with its address can still open it. This is different from hiding it in the menu.
 
-**Social & sharing** has **Share image:** the picture shown when someone shares the page. _The site's image_ uses the one from Site Settings.
+**Social & sharing** has **Share image:** the image shown when someone shares the page. _The site's image_ uses the one from Site Settings.
 
 Site Check's **Fix** for a page without a description opens Page Settings on **Search engines**.
 

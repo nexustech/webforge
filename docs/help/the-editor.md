@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # The editor
@@ -62,7 +62,7 @@ Every key is listed in [Keyboard shortcuts](keyboard-shortcuts.md).
 The **Design | Content** switch in the title bar sets what you can change.
 
 - **Design** (the usual): change everything.
-- **Content:** change the words and pictures only. You can't add, move, delete or restyle anything, so nothing can be knocked out of place by accident. Handy when someone else updates prices or opening hours.
+- **Content:** change the words and images only. You can't add, move, delete or restyle anything, so nothing can be knocked out of place by accident. Handy when someone else updates prices or opening hours.
 
 {appName} remembers the mode with each site.
 

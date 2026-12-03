@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@webforge/help": "workspace:*",
+    "@webforge/i18n": "workspace:*",
     "@webforge/themes": "workspace:*",
     "zod": "catalog:"
   },

@@ -33,7 +33,7 @@ The items inside a section, such as a Feature, a Step, a Testimonial, a team mem
 
 ## Colours
 
-Colour pickers list your theme's colours one to a row, each with its whole name, by their role: Brand, Accent, Second accent, Surface and Text, and Neutral for backgrounds. Under them, **Your colours** lists the [colours you've added to your theme](themes.md#your-colours), by their names. Some have lighter and darker **shades**, as your colours do, and you can make any colour see-through with **Opacity**. If a colour would be hard to read against what's behind it, the picker warns you. Icons and social logos need less contrast than text. On a picture, such as a section's background picture or a Hero's picture behind its text, it can't tell, so check that yourself.
+Colour pickers list your theme's colours one to a row, each with its whole name, by their role: Brand, Accent, Second accent, Surface and Text, and Neutral for backgrounds. Under them, **Your colours** lists the [colours you've added to your theme](themes.md#your-colours), by their names. Some have lighter and darker **shades**, as your colours do, and you can make any colour see-through with **Opacity**. If a colour would be hard to read against what's behind it, the picker warns you. Icons and social logos need less contrast than text. On an image, such as a section's background image or a Hero's image behind its text, it can't tell, so check that yourself.
 
 Choose **Another colour…** for a colour that isn't in your theme, in the [colour picker](themes.md#the-colour-picker). The picker also offers the other colours like this your site already uses, so you can use one again without typing its code. Such a colour is marked _off the theme_: it stays the same when you change the theme. If it would be hard to read, **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of it that reads well. To go back to the theme, choose one of its colours.
 
@@ -66,7 +66,7 @@ Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when h
 It offers more than the Style tab: gradients, a border on each side, each corner's rounding, inner shadows, a background when hovered, and the look of a section's title.
 
 - **On the left**, the settings use the window's full height, in one column. Each group's name stays at the top while you scroll through its settings.
-- **On the right**, previews show the item on Desktop and Mobile as you go, one above the other. A section is shown as it looks on a page, made smaller to fit. An element, such as a button or a divider, is shown at its own size, as it would be in a column as wide as the preview; a tall one, such as a picture, is made smaller to fit. In a smaller window, one preview shows at a time: choose **Desktop** or **Mobile** above it.
+- **On the right**, previews show the item on Desktop and Mobile as you go, one above the other. A section is shown as it looks on a page, made smaller to fit. An element, such as a button or a divider, is shown at its own size, as it would be in a column as wide as the preview; a tall one, such as an image, is made smaller to fit. In a smaller window, one preview shows at a time: choose **Desktop** or **Mobile** above it.
 - **Your contact details** show in the previews as on the page, such as Contact buttons with your phone number. One you haven't added yet shows as a sample, and a line under the previews names it. An item with nothing to show yet, such as Social links before you add your profiles, has no preview: the line in its place says what to add, as the canvas does. Your site shows nothing in its place until you add yours in [Site Settings](site-settings.md) › **Contact & hours**.
 - **To give the previews more room**, drag the line between them and the settings, or select it and use the arrow keys.
 - **At the bottom**, where it applies, **Cancel** and **Apply** are always in view.
@@ -83,7 +83,7 @@ A gradient blends one colour into another across the background. To add one, cho
 
 Like the other choices here, a gradient can differ by device: choosing a direction while viewing Mobile adds it on Mobile only.
 
-On a section with a background picture, or a Hero with **Image behind the text**, the gradient is drawn over the picture. **Gradient opacity** (100%, 75%, 50% or 25%) sets how much of the picture shows through; it starts at 50%.
+On a section with a background image, or a Hero with **Image behind the text**, the gradient is drawn over the image. **Gradient opacity** (100%, 75%, 50% or 25%) sets how much of the image shows through; it starts at 50%.
 
 Text on a gradient has to be easy to read at both ends. If a text colour is too faint at one end, its colour row says so and suggests a theme colour that reads on both, and Site Check lists it under **Colour contrast**.
 
