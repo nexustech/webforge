@@ -43,7 +43,7 @@ It can't write HTML or CSS: Custom Code is off limits to it.
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The skill's guidance     | It assumes the AI writes the page's code, then looks at the page and corrects it. Most of its parts (motion, shaders, layout written by hand) have nothing to act on in Webforge                                     |
 | The detector, in the app | Most of what it finds in an exported page comes from a Webforge component or theme, which the AI can't change. It would also mean shipping another project's program for each system, one that calls its own website |
-| The detector, in CI      | About one finding in eight was real (section 5). A check that noisy needs a list of exceptions longer than its findings                                                                                              |
+| The detector, in CI      | About one finding in five was real (section 5). A check that noisy needs a list of exceptions longer than its findings                                                                                               |
 | Its taste                | It is tuned to the landing pages developers ask AI for. It calls Roboto, Open Sans and Montserrat overused, and a cream background a mark of AI; both are ordinary choices for a café or a consultant                |
 
 ## 5. The audit of the eight templates
