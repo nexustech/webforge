@@ -8,9 +8,10 @@
 export const NARROW_WINDOW_PX = 1100;
 
 /**
- * Whether the left column starts as its strip: in a narrow window, until the person first changes
- * the panels themselves. Their layout is the person's, not a site's: once they change it (dragging,
- * or a column's button), it's saved and kept from then on, at any width, for every site.
+ * Whether the left column starts as its strip on a first open: in a narrow window, until the person
+ * first changes the panels themselves. Their layout is the person's, not a site's: once they change
+ * it (dragging, or a column's button), it's saved. With a saved layout, {@link sideToFold} folds a
+ * column in a narrow window instead, never changing what's saved (#1742).
  */
 export function startsLeftCollapsed(windowWidth: number, hasSavedLayout: boolean): boolean {
   return !hasSavedLayout && windowWidth < NARROW_WINDOW_PX;
@@ -32,4 +33,28 @@ export function sideToClose(
 ): Side | undefined {
   if (windowWidth >= NARROW_WINDOW_PX || !otherOpen) return undefined;
   return opened === "left" ? "right" : "left";
+}
+
+/**
+ * The side column the window folds to its strip by itself, when it starts narrow or is made narrow
+ * with both open (#1742): the left, as on a first open (#1166), as the right holds the Edit panel
+ * for what's selected. The page then shows at half its size or more. It folds for the window, not
+ * the person: the layout they saved isn't changed, and comes back when the window is wide again.
+ */
+export function sideToFold(
+  windowWidth: number,
+  open: Readonly<Record<Side, boolean>>,
+): Side | undefined {
+  return windowWidth < NARROW_WINDOW_PX && open.left && open.right ? "left" : undefined;
+}
+
+/**
+ * How much wider than {@link NARROW_WINDOW_PX} a narrow window must be made to be wide again: a
+ * window dragged back and forth across the line doesn't fold and open a column at every pixel.
+ */
+export const NARROW_LEEWAY_PX = 24;
+
+/** Whether the window is narrow now, it having been narrow or not ({@link NARROW_LEEWAY_PX}). */
+export function nextNarrow(wasNarrow: boolean, windowWidth: number): boolean {
+  return windowWidth < NARROW_WINDOW_PX + (wasNarrow ? NARROW_LEEWAY_PX : 0);
 }

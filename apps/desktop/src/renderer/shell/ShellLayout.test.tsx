@@ -602,6 +602,26 @@ describe("ShellLayout", () => {
     expect(screen.queryByRole("navigation", { name: "Right panels, collapsed" })).toBeNull();
   });
 
+  describe("a saved layout in a narrow window (#1742)", () => {
+    const leftStrip = () => screen.queryByRole("navigation", { name: "Left panels, collapsed" });
+
+    it("starts with the left column as its strip when both were left open, saving nothing", () => {
+      windowWidth(960);
+      const onLayoutChange = vi.fn();
+      renderLayout({
+        layout: { [PANEL_GROUPS.columns]: { left: 30, center: 40, right: 30 } },
+        onLayoutChange,
+      });
+
+      expect(leftStrip()).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Right panels" })).toBeTruthy();
+      expect(onLayoutChange).not.toHaveBeenCalledWith(PANEL_GROUPS.columns, expect.anything());
+    });
+
+    // A resize folding and opening columns, a drag across the line and the keyboard's focus are in
+    // e2e/app/small-window.spec.ts: the panels' library lays nothing out here.
+  });
+
   it("starts from the remembered sizes and doesn't save them again unchanged", () => {
     const onLayoutChange = vi.fn();
     renderLayout({
