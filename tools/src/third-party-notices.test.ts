@@ -11,6 +11,7 @@ import {
   NOTICES_FILE,
   NOTICES_TEXT_FILE,
   packageDirOf,
+  readNotices,
   writeNotices,
 } from "./third-party-notices.js";
 
@@ -152,5 +153,18 @@ describe("writeNotices", () => {
     expect(formatNotices([{ name: "bare", version: "1.0.0", licence: "MIT" }])).toContain(
       "(The package includes no licence file.)",
     );
+  });
+
+  it("reads back what it wrote, for the audit's check of what ships (#1861)", async () => {
+    const notices = [
+      { name: "zod", version: "4.0.0", licence: "MIT", homepage: "https://zod.dev", text: "MIT" },
+      { name: "bare", version: "1.0.0", licence: "MIT" },
+    ];
+    const target = join(root, "out", "notices");
+    await writeNotices(target, notices);
+
+    expect(readNotices(target)).toEqual(notices);
+    writeFileSync(join(target, NOTICES_FILE), JSON.stringify({ packages: [{ name: "zod" }] }));
+    expect(() => readNotices(target)).toThrow();
   });
 });
