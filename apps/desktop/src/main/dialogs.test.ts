@@ -114,7 +114,7 @@ describe("createNativeDialogs", () => {
     expect(dialog.showSaveDialog.mock.calls[1]?.at(-1)).toMatchObject({
       title: "Save Page as PDF",
       defaultPath: "Page.pdf",
-      filters: [{ name: "PDF document", extensions: ["pdf"] }],
+      filters: [{ name: "PDF file", extensions: ["pdf"] }],
     });
   });
 

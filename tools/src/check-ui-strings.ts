@@ -448,7 +448,7 @@ export type AvoidedWord = {
 export const AVOIDED_WORDS: readonly AvoidedWord[] = [
   { match: /\b(?:pictures?|photos?)\b/i, use: "Image" },
   { match: /\bdocuments?\b/i, use: "File" },
-  { match: /\blog(?:ged|ging)? ?in\b|\blogins?\b/i, use: "sign in" },
+  { match: /\blog(?:ged|ging)?[ -]?in\b|\blogins?\b/i, use: "sign in" },
   // "Built-in", as in Built-in themes, is the glossary's own.
   { match: /\bbuil(?:d|ds|ding|t)\b(?!-in)/i, use: "get ready" },
   { match: /\bcomponents?\b/i, use: "Section, Element" },
