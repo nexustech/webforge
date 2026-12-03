@@ -49,9 +49,9 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   await expect(features).toBeVisible();
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
-  await studio().getByRole("tab", { name: "Components" }).click();
+  await studio().getByRole("tab", { name: "Sections and elements" }).click();
   await studio()
-    .getByRole("combobox", { name: "Sections and elements" })
+    .getByRole("combobox", { name: "Section or element to style" })
     .selectOption({ value: "Features" });
   const accent = studio()
     .locator('[data-field="lookBackground"]')
