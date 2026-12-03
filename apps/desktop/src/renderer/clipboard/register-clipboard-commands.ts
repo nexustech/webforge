@@ -1,3 +1,4 @@
+import type { EditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
 import type { SharedPlace } from "../editor/shared-confirmations.js";
@@ -21,7 +22,7 @@ export function registerClipboardCommands(
   /** Asks before Cut removes an element from the shared Header or Footer (D7). */
   confirmSharedCut?: (item: string, place: SharedPlace) => Promise<boolean>,
   /** Simple or Advanced mode (F-ED-11): a paste in Simple mode leaves out Custom Code (#649). */
-  level: () => "simple" | "advanced" = () => "simple",
+  level: () => EditorLevel = () => "simple",
 ): {
   readonly remove: () => void;
   readonly setHasSelection: (selected: boolean) => void;

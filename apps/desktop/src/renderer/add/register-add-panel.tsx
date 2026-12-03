@@ -1,3 +1,4 @@
+import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import type { SharedSectionsDoc } from "@webforge/model";
@@ -140,7 +141,7 @@ export function registerAddPanel(
     | {
         readonly shared: SharedSectionsDoc;
         readonly prefs: AddPreferences;
-        readonly level: "simple" | "advanced";
+        readonly level: EditorLevel;
         readonly sections: readonly AddItem[];
         readonly elements: readonly AddItem[];
       }
