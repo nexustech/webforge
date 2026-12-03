@@ -1,4 +1,4 @@
-import { FieldRenderersProvider, toast } from "@webforge/editor-ui";
+import { FieldRenderersProvider, toast, useEditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SlidersHorizontalIcon } from "lucide-react";
 import type { EditPanelPreferences } from "../../shared/ipc/prefs.js";
@@ -39,7 +39,6 @@ function PreferredEditPanel({
   ...props
 }: Omit<
   EditPanelHostProps,
-  | "advanced"
   | "contentOnly"
   | "closedGroups"
   | "onClosedGroupsChange"
@@ -51,10 +50,7 @@ function PreferredEditPanel({
   /** The CSS tab's worker and clipboard (#668), in Advanced mode. */
   readonly itemCss: Omit<ItemCssServices, "onOpenStylesheet">;
 }) {
-  const advanced = usePreferences(
-    preferences,
-    (state) => state.preferences.editorLevel === "advanced",
-  );
+  const advanced = useEditorLevel() === "advanced";
   const contentOnly = usePreferences(preferences, (state) => state.mode !== "design");
   const closedGroups = usePreferences(
     preferences,
@@ -89,7 +85,6 @@ function PreferredEditPanel({
           : { label: styleThis.label, onSelect: () => void registry.run(styleThis.id) }
       }
       headingAside={<HelpButton topic="editPanel" />}
-      advanced={advanced}
       contentOnly={contentOnly}
       itemCss={
         advanced

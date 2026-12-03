@@ -163,8 +163,17 @@ describe("what it writes", () => {
   it("comments with the short head and a marker found again by the full one", () => {
     const body = comment(HEAD);
     expect(body.startsWith(marker(HEAD))).toBe(true);
-    expect(body).toContain("CI passed on `aaaaaaa`");
+    expect(body).toContain("CI passed on `aaaaaaa`, with auto-merge off.");
     expect(body).toContain(LABEL);
+  });
+
+  it("says whose move it is now that a PR is sent for review while CI runs (#1921)", () => {
+    const body = comment(HEAD);
+    // Sent already, as a rule: its stream says it's green, or sends it if it hasn't yet.
+    expect(body).toContain(
+      "Its stream tells the coordinating session it's green, or sends it for its merge review if it hasn't yet.",
+    );
+    expect(body).not.toContain("waits for its merge review");
   });
 
   it("says how long in hours and minutes", () => {
@@ -188,7 +197,7 @@ describe("what it writes", () => {
       ],
       NOW,
     );
-    expect(text).toContain("### Waiting for their merge review");
+    expect(text).toContain("### Green, with auto-merge off");
     expect(text).toContain(
       "| [#12](https://github.com/o/r/pull/12) fix(a b): @​someone's   change | 10 min |",
     );
@@ -253,14 +262,14 @@ describe("flagging the pull requests on GitHub", () => {
     });
     const result = flagAwaitingReview({ dryRun: false, now: NOW }, gh);
     expect(writes).toEqual([
-      `label create ${LABEL} --color fbca04 --description CI passed: waits for the coordinating session's merge review --force`,
+      `label create ${LABEL} --color fbca04 --description CI passed, auto-merge off: its merge review, or auto-merge once reviewed --force`,
       `api -X POST repos/{owner}/{repo}/issues/1/labels -f labels[]=${LABEL}`,
       `api -X POST repos/{owner}/{repo}/issues/1/comments -f body=${marker(HEAD)}`,
       "api -X DELETE repos/{owner}/{repo}/issues/2/labels/awaiting%20merge%20review",
       "api -X DELETE repos/{owner}/{repo}/issues/9/labels/awaiting%20merge%20review",
     ]);
     expect(result.lines).toContain(`Done: label #1 "${LABEL}".`);
-    expect(result.lines).toContain("#1 waits for its merge review: CI passed 30 min ago.");
+    expect(result.lines).toContain("#1 is green with auto-merge off: CI passed 30 min ago.");
     expect(result.section).toContain("| [#1](https://github.com/o/r/pull/1) PR 1 | 30 min |");
   });
 
@@ -273,7 +282,7 @@ describe("flagging the pull requests on GitHub", () => {
       `Would label #1 "${LABEL}".`,
       "Would comment on #1: CI passed on aaaaaaa.",
       `Would take "${LABEL}" off #4.`,
-      "#1 waits for its merge review: CI passed 30 min ago.",
+      "#1 is green with auto-merge off: CI passed 30 min ago.",
     ]);
   });
 
@@ -284,13 +293,13 @@ describe("flagging the pull requests on GitHub", () => {
       comments: { 1: [HEAD] },
     });
     expect(flagAwaitingReview({ dryRun: false, now: NOW }, labelledGreen.gh).lines).toEqual([
-      "#1 waits for its merge review: CI passed 30 min ago.",
+      "#1 is green with auto-merge off: CI passed 30 min ago.",
     ]);
     expect(labelledGreen.writes).toEqual([]);
 
     const none = fakeGh({ open: [pr(1)] });
     expect(flagAwaitingReview({ dryRun: false, now: NOW }, none.gh).lines).toEqual([
-      "No pull request waits for its merge review.",
+      "No pull request is green with auto-merge off.",
     ]);
   });
 

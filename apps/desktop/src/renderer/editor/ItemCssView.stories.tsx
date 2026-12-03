@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { FieldRenderersProvider } from "@webforge/editor-ui";
+import { EditorLevelProvider, FieldRenderersProvider } from "@webforge/editor-ui";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
@@ -75,7 +75,9 @@ function Panel({
   return (
     <FieldRenderersProvider renderers={renderers}>
       <div className="h-[900px] w-80 bg-panel text-foreground">
-        <EditPanelHost session={session} flush={() => undefined} advanced itemCss={css} />
+        <EditorLevelProvider level="advanced">
+          <EditPanelHost session={session} flush={() => undefined} itemCss={css} />
+        </EditorLevelProvider>
       </div>
     </FieldRenderersProvider>
   );
