@@ -16,6 +16,7 @@ export {
   boxValueSchema,
   boxWithSides,
   OPPOSITE_SIDE,
+  PADDED_COLUMN_CLASS,
   responsiveBoxOf,
   SPACING_TOKENS,
   sidesFor,

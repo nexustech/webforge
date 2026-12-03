@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
-import { PADDED_COLUMN_CLASS } from "@webforge/site-components";
+import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
 import { settled } from "./settled.js";
 

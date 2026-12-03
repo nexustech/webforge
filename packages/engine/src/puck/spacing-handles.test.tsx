@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import type { Breakpoint } from "@webforge/model";
-import { PADDED_COLUMN_CLASS, siteLibrary } from "@webforge/site-components";
+import { type Breakpoint, PADDED_COLUMN_CLASS } from "@webforge/model";
+import { siteLibrary } from "@webforge/site-components";
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -7,17 +7,14 @@ import {
   type Breakpoint,
   boxValueOf,
   boxWithSides,
+  PADDED_COLUMN_CLASS,
   resolveResponsive,
   responsiveBoxOf,
   SPACING_TOKENS,
   type SpacingToken,
   sidesFor,
 } from "@webforge/model";
-import {
-  boxTokenPixels,
-  type ComponentLibrary,
-  PADDED_COLUMN_CLASS,
-} from "@webforge/site-components";
+import { boxTokenPixels, type ComponentLibrary } from "@webforge/site-components";
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,

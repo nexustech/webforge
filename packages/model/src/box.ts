@@ -7,6 +7,14 @@ export const BOX_SIDES = ["top", "right", "bottom", "left"] as const;
 /** One side of a box. */
 export type BoxSide = (typeof BOX_SIDES)[number];
 
+/**
+ * The class of the column that holds a section's padding when the section, a band across the
+ * page, holds none itself (#643): the site's markup gives it, and the editor's padding grips and
+ * the E2E tests measure it. Here, in the lowest package, so a test can read it without the site's
+ * components (#1830).
+ */
+export const PADDED_COLUMN_CLASS = "site-section-column";
+
 /** The side across from each. */
 export const OPPOSITE_SIDE: Readonly<Record<BoxSide, BoxSide>> = {
   top: "bottom",
