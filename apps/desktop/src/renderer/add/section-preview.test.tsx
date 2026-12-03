@@ -641,9 +641,7 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
       };
       const shown = await nothingShown(off);
       expect(shown.frame).toBeNull();
-      expect(shown.words).toBe(
-        "Turn on the Call, WhatsApp or Email button in the Edit panel's Style tab, under Options",
-      );
+      expect(shown.words).toBe("Turn on Call, WhatsApp or Email in Style › Options");
     });
 
     it("Contact buttons whose details are set but can't be linked to: no samples, the hint", async () => {
