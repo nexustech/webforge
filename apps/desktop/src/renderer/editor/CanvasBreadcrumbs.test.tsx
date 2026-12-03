@@ -190,9 +190,27 @@ describe("CanvasBreadcrumbs", () => {
     expect(screen.queryByRole("button", { name: "Section" })).toBeNull();
     expect(nav.textContent).toContain("Section");
 
+    // Still short of room with every step folded: squeezed, with less padding (#1890), and "…"
+    // still 24 px wide at least.
+    expect(screen.getByRole("button", { name: "Home" }).className).toContain("px-0.5");
+    expect(screen.getByRole("button", { name: "Intro" }).className).toContain("px-0.5");
+    expect(more.className).toContain("min-w-7");
+
     await userEvent.click(more);
     await userEvent.click(await screen.findByRole("menuitem", { name: "Section" }));
     expect(session.ui.getState().nodeId).toBe("s1");
+  });
+
+  it("keeps the steps whole, with their padding, while the line has room (#1890)", () => {
+    const session = sessionWith(site());
+    session.select("a");
+    render(<CanvasBreadcrumbs session={session} engine={null} />);
+
+    for (const name of ["Home", "Section", "Intro"]) {
+      const step = screen.getByRole("button", { name });
+      expect(step.className).toContain("px-1.5");
+      expect(step.closest("li")?.className).toContain("shrink-0");
+    }
   });
 
   it("takes the outline away when the step under the pointer goes, or the bar (#253 review)", async () => {
