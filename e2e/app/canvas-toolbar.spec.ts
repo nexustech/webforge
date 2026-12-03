@@ -154,8 +154,8 @@ test("zooms the canvas and shows the size and scale, back to Fit when the view c
 
 test("a device view fits a zoom the canvas showed already, and a zoom chosen just after it stays (#1905)", async () => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
-  // Room for Mobile at 100% at Fit, but not for Tablet.
-  await windowWidth(960);
+  // Room for Mobile at 100% at Fit, but not for Tablet (at 960 px, Fit shows Mobile at 94%).
+  await windowWidth(1366);
   await toolbar().getByRole("radio", { name: "Mobile" }).click();
   expect(await settledFit(page)).toMatch(/^375 × \d+ @ 100%$/);
 
