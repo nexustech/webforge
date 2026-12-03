@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TooltipProvider } from "@webforge/editor-ui";
+import { type ResizablePanelHandle, TooltipProvider } from "@webforge/editor-ui";
 import { ArchiveRestoreIcon, HistoryIcon, SquarePlusIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
-import { PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
+import { PANEL_GROUPS, panelTab, resizeOpen, ShellLayout } from "./ShellLayout.js";
 
 /** The window's width, as the layout reads it (`window.innerWidth`). */
 function windowWidth(width: number): void {
@@ -765,5 +765,41 @@ describe("ShellLayout", () => {
       const leftColumn = within(screen.getByRole("region", { name: "Left panels" }));
       expect(leftColumn.getByRole("tab", { name: "Add" }).textContent).toBe("Add");
     });
+  });
+});
+
+describe("resizeOpen", () => {
+  /** A side column as the library sizes one: under 118 px, halfway to its 200 px, it folds. */
+  const column = () => {
+    let px = 275;
+    const handle: ResizablePanelHandle = {
+      collapse: () => {
+        px = 36;
+      },
+      expand: () => {
+        px = 275;
+      },
+      getSize: () => ({ asPercentage: (px / 960) * 100, inPixels: px }),
+      isCollapsed: () => px === 36,
+      resize: (size) => {
+        const wanted = Number.parseFloat(String(size));
+        px = wanted < 118 ? 36 : Math.max(wanted, 200);
+      },
+    };
+    return handle;
+  };
+
+  it("opens a column at the width it's given", () => {
+    const open = column();
+    resizeOpen(open, "240px");
+    expect(open.getSize().inPixels).toBe(240);
+  });
+
+  it("opens a column at the default when the width it had would fold it again (#1742)", () => {
+    // Measured as the window shrank, while the interface text grew to 150%.
+    const open = column();
+    resizeOpen(open, "112px");
+    expect(open.isCollapsed()).toBe(false);
+    expect(open.getSize().inPixels).toBe(300);
   });
 });

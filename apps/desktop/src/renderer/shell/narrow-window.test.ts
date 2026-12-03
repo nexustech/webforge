@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  foldedWidth,
   NARROW_LEEWAY_PX,
   NARROW_WINDOW_PX,
   nextNarrow,
+  SIDE_MIN_PX,
   sideToClose,
   sideToFold,
   startsLeftCollapsed,
@@ -46,5 +48,14 @@ describe("the side columns in a narrow window (#1166)", () => {
     expect(nextNarrow(true, NARROW_WINDOW_PX + 1)).toBe(true);
     expect(nextNarrow(true, NARROW_WINDOW_PX + NARROW_LEEWAY_PX - 1)).toBe(true);
     expect(nextNarrow(true, NARROW_WINDOW_PX + NARROW_LEEWAY_PX)).toBe(false);
+  });
+
+  it("reopens a folded column at its own width, never one measured mid-change (#1742)", () => {
+    expect(foldedWidth(300, 300)).toBe(300);
+    expect(foldedWidth(SIDE_MIN_PX, 300)).toBe(SIDE_MIN_PX);
+    // Read as the window shrank while the interface text grew to 150%: its last width open.
+    expect(foldedWidth(112, 280)).toBe(280);
+    expect(foldedWidth(SIDE_MIN_PX - 1, 280)).toBe(280);
+    expect(foldedWidth(112, undefined)).toBeUndefined();
   });
 });

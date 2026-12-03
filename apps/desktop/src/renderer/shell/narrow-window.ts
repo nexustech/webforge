@@ -58,3 +58,17 @@ export const NARROW_LEEWAY_PX = 24;
 export function nextNarrow(wasNarrow: boolean, windowWidth: number): boolean {
   return windowWidth < NARROW_WINDOW_PX + (wasNarrow ? NARROW_LEEWAY_PX : 0);
 }
+
+/** The narrowest an open side column can be (ADR 0008). */
+export const SIDE_MIN_PX = 200;
+
+/**
+ * The width a side column the window folds by itself opens at again (#1742): its width as it
+ * folds, `measured`, or, where that's under {@link SIDE_MIN_PX}, the last it had open, `lastOpen`.
+ * A column read as the window shrinks can measure less than it was: 112 px, read while the
+ * interface text grew to 150%, and opened at that the library would fold it again. Undefined
+ * when it has had no such width.
+ */
+export function foldedWidth(measured: number, lastOpen: number | undefined): number | undefined {
+  return measured >= SIDE_MIN_PX ? measured : lastOpen;
+}

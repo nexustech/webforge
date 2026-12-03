@@ -35,7 +35,9 @@ import { useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { withShortcut } from "./commands.js";
 import {
+  foldedWidth,
   nextNarrow,
+  SIDE_MIN_PX,
   type Side,
   sideToClose,
   sideToFold,
@@ -59,9 +61,9 @@ const STRIP_PX = 36;
 
 /**
  * A remembered side column narrower than this was left collapsed: halfway between the strip and
- * the narrowest an open column can be (`DEFAULTS.sideMin`).
+ * the narrowest an open column can be.
  */
-const COLLAPSED_BELOW_PX = (STRIP_PX + 200) / 2;
+const COLLAPSED_BELOW_PX = (STRIP_PX + SIDE_MIN_PX) / 2;
 
 /** Whether a side column's remembered size (a percentage of the window's width) is its strip. */
 function savedCollapsed(size: number | undefined): boolean {
@@ -76,7 +78,7 @@ function savedCollapsed(size: number | undefined): boolean {
  */
 const DEFAULTS = {
   sideWidth: "300px",
-  sideMin: "200px",
+  sideMin: `${SIDE_MIN_PX}px`,
   sideMax: "360px",
   centerMin: "40%",
   // A third of the space under the canvas toolbar, and never less than READABLE_DRAWER_PX (#1164).
@@ -468,9 +470,20 @@ function openSide(
   const width = folded[side];
   column.expand();
   if (column.isCollapsed() || first || width !== undefined) {
-    column.resize(width ?? DEFAULTS.sideWidth);
+    resizeOpen(column, width ?? DEFAULTS.sideWidth);
   }
   neverOpened[side] = false;
+}
+
+/**
+ * Resizes open side column `column` to `width`, keeping it open (#1742). The library folds a
+ * column given less than about half its smallest width (118 px). The widths the window folds
+ * columns at are checked as they're read ({@link foldedWidth}), but a saved layout's percentage,
+ * taken of a narrower window, can still come to that. Such a width opens it at the default instead.
+ */
+export function resizeOpen(column: ResizablePanelHandle, width: string): void {
+  column.resize(width);
+  if (column.isCollapsed()) column.resize(DEFAULTS.sideWidth);
 }
 
 /** Shows side column `side`, or hides it, as {@link toggle} does, opening it as {@link openSide}. */
@@ -594,8 +607,11 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
   const folded = useRef<FoldedWidths>(
     startFold === undefined ? {} : { [startFold.side]: `${startFold.saved[startFold.side]}%` },
   );
+  // Each side column's last width open, for one the window folds ({@link foldedWidth}).
+  const lastOpen = useRef<Partial<Record<Side, number>>>({});
   const followCollapsed = (side: "left" | "right") => (size: { readonly inPixels: number }) => {
     const next = size.inPixels <= STRIP_PX + 1;
+    if (size.inPixels >= SIDE_MIN_PX) lastOpen.current[side] = size.inPixels;
     // Opened, however: dragged open too. Its later openings keep the width it's given, and the
     // window no longer opens it by itself.
     if (!next) {
@@ -630,7 +646,8 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         if (sections[side].current?.contains(document.activeElement) === true) {
           refocus.current = areaButton(`${side}-show`);
         }
-        folded.current[side] = `${column.getSize().inPixels}px`;
+        const width = foldedWidth(column.getSize().inPixels, lastOpen.current[side]);
+        folded.current[side] = width === undefined ? DEFAULTS.sideWidth : `${width}px`;
         column.collapse();
         return;
       }
@@ -640,7 +657,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         delete folded.current[side];
         if (width === undefined || column === null || !column.isCollapsed()) continue;
         column.expand();
-        column.resize(width);
+        resizeOpen(column, width);
       }
     };
     window.addEventListener("resize", onResize);
