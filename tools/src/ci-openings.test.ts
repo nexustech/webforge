@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  BUDGET,
+  BudgetSpent,
+  counted,
   cutShort,
+  type Gh,
   isE2eJob,
   linesOf,
+  main,
   parseSteps,
   parseWork,
+  RETRY_PAUSES_MS,
   RUN_LIMIT,
-  readJobs,
+  RUN_LIST_CALLS,
+  readJobsPage,
   report,
+  retryable,
   spread,
 } from "./ci-openings.js";
 
@@ -19,24 +27,164 @@ describe("cutShort", () => {
   });
 });
 
-describe("readJobs", () => {
-  it("reads every page's jobs, one object a line, with Windows' line ends", () => {
-    const paged = [
-      '{"conclusion":"success","id":143213688130,"name":"Changes"}',
-      '{"conclusion":"failure","id":143213731352,"name":"E2E (ubuntu-latest, app-1)"}',
-      "",
-      '{"conclusion":null,"id":143213731999,"name":"E2E (windows-latest, app-3)"}',
-    ].join("\r\n");
-    expect(readJobs(paged)).toEqual([
-      { id: 143213688130, name: "Changes", conclusion: "success" },
-      { id: 143213731352, name: "E2E (ubuntu-latest, app-1)", conclusion: "failure" },
-      { id: 143213731999, name: "E2E (windows-latest, app-3)", conclusion: null },
-    ]);
+describe("readJobsPage", () => {
+  it("reads a page of a run's jobs and how many there are in all", () => {
+    const page = JSON.stringify({
+      total: 2,
+      jobs: [
+        { conclusion: "success", id: 143213688130, name: "Changes" },
+        { conclusion: null, id: 143213731999, name: "E2E (windows-latest, app-3)" },
+      ],
+    });
+    expect(readJobsPage(page)).toEqual({
+      total: 2,
+      jobs: [
+        { id: 143213688130, name: "Changes", conclusion: "success" },
+        { id: 143213731999, name: "E2E (windows-latest, app-3)", conclusion: null },
+      ],
+    });
+    expect(() => readJobsPage('{"total":1,"jobs":[{"id":"one"}]}')).toThrow();
+  });
+});
+
+/** A failure as `gh` gives one: its message ends with what it printed. */
+const failure = (status: string) => new Error(`Command failed: gh api …\ngh: ${status}`);
+
+describe("retryable (#1903)", () => {
+  it("tries a server error or a dropped connection again, never a refusal", () => {
+    expect(retryable(failure("Server Error (HTTP 502)"))).toBe(true);
+    expect(retryable(new Error("read ECONNRESET"))).toBe(true);
+    expect(retryable(failure("Not Found (HTTP 404)"))).toBe(false);
+    expect(retryable(failure("API rate limit exceeded (HTTP 403)"))).toBe(false);
+    expect(retryable(failure("Gone (HTTP 410)"))).toBe(false);
+    expect(retryable(new Error("something else"))).toBe(false);
+  });
+});
+
+describe("counted (#1903)", () => {
+  const noPause = async () => undefined;
+
+  it("tries a 502 again after each pause, counting every try", async () => {
+    const answers = [failure("Server Error (HTTP 502)"), "the log"];
+    const pauses: number[] = [];
+    const gh: Gh = async () => {
+      const next = answers.shift();
+      if (next instanceof Error) throw next;
+      return next ?? "";
+    };
+    const spent = counted(gh, 10, async (ms) => pauses.push(ms));
+
+    await expect(spent.call(["api", "x"])).resolves.toBe("the log");
+    expect(pauses).toEqual([RETRY_PAUSES_MS[0]]);
+    expect(spent.used()).toBe(2);
   });
 
-  it("reads nothing from nothing, and fails on a line that isn't a job", () => {
-    expect(readJobs("")).toEqual([]);
-    expect(() => readJobs('{"id":"one"}')).toThrow();
+  it("gives up after its retries, and never retries a refusal", async () => {
+    let tries = 0;
+    const always502: Gh = async () => {
+      tries++;
+      throw failure("Server Error (HTTP 502)");
+    };
+    const spent = counted(always502, 10, noPause);
+    await expect(spent.call(["api", "x"])).rejects.toThrow("HTTP 502");
+    expect(tries).toBe(1 + RETRY_PAUSES_MS.length);
+
+    tries = 0;
+    const notFound: Gh = async () => {
+      tries++;
+      throw failure("Not Found (HTTP 404)");
+    };
+    await expect(counted(notFound, 10, noPause).call(["api", "x"])).rejects.toThrow("404");
+    expect(tries).toBe(1);
+  });
+
+  it("refuses a call past its budget, a weighted one and retries included", async () => {
+    const spent = counted(async () => "ok", 12, noPause);
+    await spent.call(["run", "list"], RUN_LIST_CALLS);
+    await spent.call(["api", "x"]);
+    await spent.call(["api", "x"]);
+    await expect(spent.call(["api", "x"])).rejects.toBeInstanceOf(BudgetSpent);
+    expect(spent.used()).toBe(12);
+  });
+});
+
+describe("main's budget (#1903)", () => {
+  const RUN = 46957789553;
+  const E2E = { conclusion: "success", name: "E2E (windows-latest, export)" };
+
+  /** A `gh` answering as GitHub would for `runs` runs of `jobs` E2E jobs each, counting calls. */
+  function fakeGh(runs: number, jobs: number, remaining = 5000) {
+    const asked: string[][] = [];
+    const gh: Gh = async (args) => {
+      asked.push([...args]);
+      const [command, path = ""] = args;
+      if (path === "rate_limit") return `${remaining}\n1796261837\n`;
+      if (command === "run") {
+        return JSON.stringify(
+          Array.from({ length: runs }, (_, at) => ({
+            databaseId: RUN + at,
+            conclusion: "success",
+          })),
+        );
+      }
+      if (path.includes("/jobs?")) {
+        return JSON.stringify({
+          total: jobs,
+          jobs: Array.from({ length: jobs }, (_, at) => ({ ...E2E, id: at + 1 })),
+        });
+      }
+      return "E2E (windows-latest, export)\tTests\t2026-12-02T10:00:00Z [work] Opening the example: 3.50 CPU-s of 9.4, 2100 ms of 30000\n";
+    };
+    return { gh, asked };
+  }
+
+  it("reads each log in one call, and says how many it made", async () => {
+    const { gh, asked } = fakeGh(2, 3);
+    const printed: string[] = [];
+    await main(["--since", "2026-12-02"], {
+      gh,
+      pause: async () => undefined,
+      print: (line) => printed.push(line),
+    });
+
+    const logs = asked.filter((args) => args.at(-1)?.endsWith("/logs"));
+    expect(logs).toHaveLength(6);
+    expect(logs[0]).toEqual([
+      "api",
+      "--allow-escape-sequences",
+      "repos/{owner}/{repo}/actions/jobs/1/logs",
+    ]);
+    // The run list's 10 pages, a job list a run and a call a log.
+    expect(printed[0]).toBe(
+      `From 2 runs of ci.yml and 6 E2E jobs, in ${RUN_LIST_CALLS + 2 + 6} GitHub API calls.`,
+    );
+  });
+
+  it("stops before reading a log when the logs would pass the budget, and runs with --max-calls", async () => {
+    const { gh, asked } = fakeGh(10, 80);
+    const run = (more: string[] = []) =>
+      main(["--since", "2026-12-02", ...more], {
+        gh,
+        pause: async () => undefined,
+        print: () => undefined,
+      });
+
+    await expect(run()).rejects.toThrow(
+      `Reading the logs of 800 E2E jobs would take 800 more GitHub API calls, ${RUN_LIST_CALLS + 10 + 800} in all, past the budget of ${BUDGET.calls}`,
+    );
+    expect(asked.filter((args) => args.at(-1)?.endsWith("/logs"))).toHaveLength(0);
+
+    await expect(run(["--max-calls", "900"])).resolves.toBeUndefined();
+  });
+
+  it("stops before its first call when the hour's calls left wouldn't keep the reserve", async () => {
+    const { gh, asked } = fakeGh(1, 1, BUDGET.calls + BUDGET.reserve - 1);
+    await expect(main(["--since", "2026-12-02"], { gh, print: () => undefined })).rejects.toThrow(
+      `${BUDGET.calls + BUDGET.reserve - 1} of the hour's GitHub API calls are left, shared by every session here`,
+    );
+    expect(asked).toEqual([
+      ["api", "rate_limit", "--jq", ".resources.core.remaining, .resources.core.reset"],
+    ]);
   });
 });
 
