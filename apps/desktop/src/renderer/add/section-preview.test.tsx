@@ -14,9 +14,11 @@ import {
   itemFit,
   ownItemContexts,
   previewContext,
+  SAMPLE_LIST,
   sampleNode,
   showsAnything,
   smallestText,
+  textOf,
 } from "./section-preview.js";
 
 afterEach(() => {
@@ -639,13 +641,15 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
       };
       const shown = await nothingShown(off);
       expect(shown.frame).toBeNull();
-      expect(shown.words).toBe("Turn on the Call, WhatsApp or Email button in the Edit panel");
+      expect(shown.words).toBe("Turn on Call, WhatsApp or Email in Style › Options");
     });
 
     it("Contact buttons whose details are set but can't be linked to: no samples, the hint", async () => {
       const shown = await nothingShown(buttons, withContact("call us", "rosa"));
       expect(shown.frame).toBeNull();
-      expect(shown.words).toMatch(/^Add a phone number or email address in Site Settings/);
+      expect(shown.words).toBe(
+        "Add a phone number or email address that visitors can use, in Site Settings › Contact & hours or in the Edit panel",
+      );
     });
 
     it("keeps its place, without words, on the devices after the first", async () => {
@@ -658,5 +662,20 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
       expect(shown.words).toBe("");
       expect(shown.height).toBe("80px");
     });
+  });
+});
+
+describe("the preview's words (#1736)", () => {
+  it("joins two hints' text with a space, not running them together", () => {
+    expect(textOf("<p><span>Add a phone number</span><span>Turn on a button</span></p>")).toBe(
+      "Add a phone number Turn on a button",
+    );
+    expect(textOf("<p> </p>")).toBeUndefined();
+  });
+
+  it("lists the sample details without a comma before and, as British English does", () => {
+    expect(SAMPLE_LIST.format(["phone number", "email address", "address"])).toBe(
+      "phone number, email address and address",
+    );
   });
 });

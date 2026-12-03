@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   type CiRun,
@@ -328,5 +329,35 @@ describe("flagging the pull requests on GitHub", () => {
   it("refuses what GitHub gives in a shape it doesn't expect", () => {
     const { gh } = fakeGh({ open: [{ ...pr(1), headRefOid: "not a sha" }] });
     expect(() => flagAwaitingReview({ dryRun: true, now: NOW }, gh)).toThrow();
+  });
+});
+
+describe("the workflows that run it (#1931)", () => {
+  const read = (name: string) =>
+    readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
+  const nameOf = (workflow: string) => /^name: (.+)$/m.exec(workflow)?.[1]?.trim();
+
+  it("wakes on CI and on a PR's state through workflow_run, never pull_request_target", () => {
+    const awaiting = read("awaiting-review.yml");
+    // GitHub blocks pull_request_target in public repositories by default since 2 Dec 2026.
+    expect(awaiting).not.toMatch(/^\s*pull_request_target:/m);
+    const listed = /^\s*workflows: \[(.+)\]$/m.exec(awaiting)?.[1];
+    const names = (listed ?? "").split(/",\s*"/).map((each) => each.replaceAll('"', ""));
+    // Each by its `name:`: a renamed workflow would wake nothing, with no error anywhere.
+    expect(names).toEqual([nameOf(read("ci.yml")), nameOf(read("pull-request-state.yml"))]);
+  });
+
+  it("signals from a workflow that has no permissions and runs nothing of the PR's", () => {
+    const state = read("pull-request-state.yml");
+    expect(state).toContain(
+      [
+        "on:",
+        "  pull_request:",
+        "    branches: [main]",
+        "    types: [auto_merge_enabled, converted_to_draft, closed]",
+      ].join("\n"),
+    );
+    expect(state).toMatch(/^permissions: \{\}$/m);
+    expect(state).not.toMatch(/uses:|checkout|\$\{\{/);
   });
 });

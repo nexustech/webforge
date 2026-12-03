@@ -40,7 +40,7 @@ export const layout = {
   // The Header on its page's first section (HH-1), on every page.
   "field.headerBackground": "Background",
   "field.headerBackground.help":
-    "On every page: its own band, or the picture or colour the page's first section opens with.",
+    "On every page: its own band, or the image or colour the page's first section opens with.",
   "field.headerBackground.own": "Its own",
   "field.headerBackground.section": "The first section's",
   // A sticky header (F-DS-6).

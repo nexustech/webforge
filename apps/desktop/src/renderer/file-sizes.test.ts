@@ -43,7 +43,7 @@ describe("file sizes (#1732)", () => {
       notFoundTitle: "Not found",
     });
 
-    expect(media).toBe("PDF document, 1.5 MB");
+    expect(media).toBe("PDF file, 1.5 MB");
     expect(describeDetail(finding)).toBe("1.5 MB");
     expect(exportReport(exported, site).summary).toContain("Size: 1.5 MB");
   });

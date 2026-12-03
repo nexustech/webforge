@@ -111,7 +111,7 @@ describe("importItems", () => {
     expect(added).toEqual([prices]);
     expect(notify.mock.calls).toEqual([
       [
-        "logo.gif isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+        "logo.gif isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
       ],
       [
         "poster.png is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",

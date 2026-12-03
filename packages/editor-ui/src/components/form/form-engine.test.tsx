@@ -860,7 +860,7 @@ describe("a form's list (2.21, PH2-13)", () => {
               label: "Social profiles",
               itemLabel: "Profile",
               addLabel: "Add a profile",
-              removeLabel: "Remove this profile",
+              removeLabel: (name) => `Remove ${name}`,
               itemFields: [{ kind: "text", name: "url", label: "Profile address" }],
               newItem: () => ({ url: "" }),
             },
@@ -901,10 +901,14 @@ describe("a form's list (2.21, PH2-13)", () => {
     await user.click(row);
     expect(screen.queryByRole("textbox", { name: "Profile address" })).toBeNull();
     expect(row.getAttribute("aria-describedby")).toBe(screen.getByText("Use a web address").id);
-    await user.click(
-      screen.getAllByRole("button", { name: "Remove this profile" })[1] as HTMLElement,
-    );
-    expect(screen.getAllByRole("button", { name: "Remove this profile" })).toHaveLength(1);
+    // Each row's remove button carries the row's name, so the two are told apart (#1736).
+    expect(
+      screen
+        .getAllByRole("button", { name: /^Remove / })
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent),
+    ).toEqual(["Remove https://instagram.com/rosas", "Remove rosas"]);
+    await user.click(screen.getByRole("button", { name: "Remove rosas" }));
+    expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(1);
     expect(screen.queryByText("Use a web address")).toBeNull();
   });
 });

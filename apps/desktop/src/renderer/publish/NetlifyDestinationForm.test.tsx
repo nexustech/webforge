@@ -310,12 +310,12 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     const { user, connect } = setUp();
     await connect("nfp_token");
     await user.selectOptions(await screen.findByLabelText("Netlify site"), SHOP.id);
-    expect(screen.queryByText("Visitors have to log in to see this site")).toBeNull();
+    expect(screen.queryByText("Visitors have to sign in to see this site")).toBeNull();
 
     await user.selectOptions(screen.getByLabelText("Netlify site"), STAGING.id);
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Visitors have to log in to see this site",
+      "Visitors have to sign in to see this site",
     );
   });
 

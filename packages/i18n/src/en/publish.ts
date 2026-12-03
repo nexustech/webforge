@@ -51,12 +51,14 @@ export const publish = {
   "publish.destinations.description":
     "Where {appName} publishes this site. Each destination's password is kept by this computer, never in your site's file.",
   "publish.destinations.loading": "Reading the destinations…",
-  "publish.unpublished.one": "1 item isn't published, so it won't be on your website.",
-  "publish.unpublished.other": "{count} items aren't published, so they won't be on your website.",
+  "publish.unpublished.one":
+    "1 section or element isn't published, so it won't be on your website.",
+  "publish.unpublished.other":
+    "{count} sections and elements aren't published, so they won't be on your website.",
   "publish.unpublished.version.one":
-    "1 item in this version isn't published, so it won't be on your website.",
+    "1 section or element in this version isn't published, so it won't be on your website.",
   "publish.unpublished.version.other":
-    "{count} items in this version aren't published, so they won't be on your website.",
+    "{count} sections and elements in this version aren't published, so they won't be on your website.",
   "publish.unpublished.show": "Show",
   "publish.destinations.unreadable":
     "The destinations couldn't be read. Close Publish and open it again.",
@@ -172,10 +174,10 @@ export const publish = {
   "publish.netlify.newSite.help":
     "Part of its address: name.netlify.app. Left empty, Netlify makes one up.",
   "publish.netlify.newSite.private":
-    "Netlify may keep a new site private, so visitors get its log-in page, until you make it public. After your first publish, open the site on Netlify and choose Make public.",
-  "publish.netlify.protected.title": "Visitors have to log in to see this site",
+    "Netlify may keep a new site private, so visitors get its sign-in page, until you make it public. After your first publish, open the site on Netlify and choose Make public.",
+  "publish.netlify.protected.title": "Visitors have to sign in to see this site",
   "publish.netlify.protected.body":
-    "Visitors get Netlify's log-in page instead of your site. If your site is for everyone, open it on Netlify and choose Make public (once it's been published), or turn off its visitor access or password protection.",
+    "Visitors get Netlify's sign-in page instead of your site. If your site is for everyone, open it on Netlify and choose Make public (once it's been published), or turn off its visitor access or password protection.",
   "publish.netlify.cancelSignIn": "Cancel Sign-In",
   "publish.netlify.failed.not-set-up":
     "This copy of {appName} can't sign in through Netlify's page yet. Paste a personal access token instead.",
@@ -227,8 +229,8 @@ export const publish = {
   "publish.run.cancel": "Cancel",
   "publish.run.cancelling": "Cancelling…",
   "publish.progress.images": "Preparing image {done} of {total}",
-  "publish.progress.pages": "Building page {done} of {total}",
-  "publish.progress.styles": "Building the styles",
+  "publish.progress.pages": "Getting page {done} of {total} ready",
+  "publish.progress.styles": "Getting the styles ready",
   "publish.progress.fonts": "Adding the fonts",
   "publish.progress.preparing": "Comparing with what's on your host",
   "publish.progress.uploading": "Sending file {done} of {total}",

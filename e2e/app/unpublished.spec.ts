@@ -75,12 +75,12 @@ test("the badge, Layers, Preview, Publish and Site Check name the same elements,
   await expect(unpublishedTip().getByRole("button", { name: /^Show / })).toHaveCount(2);
   const toast = await openPreview();
   await expect(toast).toContainText(
-    "2 items on this page aren't published, so the preview leaves them out",
+    "2 sections and elements on this page aren't published, so the preview leaves them out",
   );
   // It waits to be closed: left open here, the next Preview's replaces it.
   const publish = await openPublish();
   await expect(publish).toContainText(
-    "2 items aren't published, so they won't be on your website.",
+    "2 sections and elements aren't published, so they won't be on your website.",
   );
   await page.keyboard.press("Escape");
   await expect(publish).toHaveCount(0);
@@ -93,10 +93,10 @@ test("the badge, Layers, Preview, Publish and Site Check name the same elements,
   const findings = unpublishedTip().getByRole("button", { name: /^Show / });
   await expect(findings).toHaveCount(1);
   await expect(findings).toHaveAccessibleName(/^Show Section on /);
-  await expect(unpublishedTip()).toContainText("1 item isn't published");
+  await expect(unpublishedTip()).toContainText("1 section or element isn't published");
   const again = await openPreview();
   await expect(again).toContainText(
-    "1 item on this page isn't published, so the preview leaves it out",
+    "1 section or element on this page isn't published, so the preview leaves it out",
   );
   // One at a time, with today's count: the first one's 2 has gone.
   const counts = toasts().filter({ hasText: /published, so the preview/ });
@@ -112,7 +112,7 @@ test("the badge, Layers, Preview, Publish and Site Check name the same elements,
   await toolbar().getByRole("combobox", { name: "Page shown" }).selectOption({ index: 0 });
   const publishAgain = await openPublish();
   await expect(publishAgain).toContainText(
-    "1 item isn't published, so it won't be on your website.",
+    "1 section or element isn't published, so it won't be on your website.",
   );
 });
 
@@ -137,7 +137,7 @@ test("Show selects the element from another page, and in Content mode, without s
   await row("Section").click();
   await expect(editPanel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
   const toast = await openPreview();
-  await expect(toast).toContainText("1 item on this page isn't published");
+  await expect(toast).toContainText("1 section or element on this page isn't published");
   await toast.getByRole("button", { name: "Show", exact: true }).click();
   await expect(editPanel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   await expect(canvas().locator("h1[data-webforge-hidden]")).toHaveCount(1);

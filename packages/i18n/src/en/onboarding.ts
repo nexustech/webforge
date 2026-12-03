@@ -34,7 +34,7 @@ export const onboarding = {
     "Type to change its text, or press Enter or Edit on its bar. The bar also moves, hides, copies and deletes it.",
   "tip.contentMode.title": "Content mode",
   "tip.contentMode.text":
-    "Content mode locks the layout, so you can change the words and pictures without moving anything.",
+    "Content mode locks the layout, so you can change the words and images without moving anything.",
   "tip.mustFix.title": "Must fix",
   "tip.mustFix.text": "A Must fix stops Export and Publish until it's fixed. Click it to go there.",
   "tip.export.title": "Your website is a folder",

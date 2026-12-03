@@ -48,6 +48,7 @@ export const templates = {
   "termsPage.useTitle": "Using this site",
   "termsPage.use":
     "The information on this site is for general guidance. We keep it as accurate and up to date as we can, but it can change without notice.",
+  // words: the business's own photographs, in its site's terms
   "termsPage.useCopy":
     "The words and photos on this site are ours or used with permission. Please don't copy them without asking us first.",
   "termsPage.pricesTitle": "Prices and bookings",
@@ -170,9 +171,9 @@ export const templates = {
   "quickStart.colours.logo": "From My Logo…",
   "quickStart.colours.logoChosen": "From my logo",
   "quickStart.colours.logoHint":
-    "Colours are taken from the picture on this computer. The picture isn't added to the site.",
-  "quickStart.colours.unreadable": "That picture couldn't be read. Try a PNG, JPEG or WebP file.",
-  "quickStart.colours.noColours": "No colours could be found in that picture. Try another one.",
+    "Colours are taken from the image on this computer. The image isn't added to the site.",
+  "quickStart.colours.unreadable": "That image couldn't be read. Try a PNG, JPEG or WebP file.",
+  "quickStart.colours.noColours": "No colours could be found in that image. Try another one.",
   "quickStart.colours.colour": "My brand colour",
   "quickStart.details": "Contact details",
   "quickStart.detailsText":
@@ -215,7 +216,7 @@ export const templates = {
     "An adviser's site: what they help with, what clients say, services and prices with questions answered, their story and a contact form.",
   "template.photographer.name": "Photographer / Portfolio",
   "template.photographer.description":
-    "A photographer's site: a full-width photo, recent work, a portfolio gallery, sessions and prices, their story and a contact form.",
+    "A photographer's site: a full-width image, recent work, a portfolio gallery, sessions and prices, their story and a contact form.",
   "template.shop.name": "Shop",
   "template.shop.description":
     "A small shop's site: bestsellers with Buy buttons, why to buy, a page of products, the makers' story, opening hours and a contact form.",
@@ -224,7 +225,7 @@ export const templates = {
     "A freelancer's site: a portrait, what they do and what clients say, their experience, a gallery of work and a contact form.",
   "template.cafe.name": "Café / Restaurant",
   "template.cafe.description":
-    "A café's site: a photo, why people come back, food from the counter, what regulars say, the menu with prices, its story and how to find it.",
+    "A café's site: an image, why people come back, food from the counter, what regulars say, the menu with prices, its story and how to find it.",
   "template.salon.name": "Salon / Beauty",
   "template.salon.description":
     "A salon's site: what it does, recent work and kind words, treatments and prices with questions answered, the team and a booking form.",

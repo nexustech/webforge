@@ -4,7 +4,7 @@ export const canvas = {
   // The page's frame, as a screen reader names it (5.5).
   "canvas.frame": "Page you're editing: {site}",
   // The home page drawn for a moment as the site is left, for its picture in Recent sites (#1175).
-  "canvas.sitePicture": "Your home page, for its picture in Recent sites",
+  "canvas.sitePicture": "Your home page, for its card in Recent sites",
   // The canvas ran into an error (R3): it shows this instead, and the panels keep working.
   "canvas.error.message": "Something went wrong showing this page. Your work is saved.",
   "canvas.error.reload": "Reload Page",
@@ -298,6 +298,7 @@ export const canvas = {
   "editPanel.classes.unknown": "No style called {name}. Check the name: did you mean {suggestion}?",
   "editPanel.classes.unknownNoSuggestion":
     "No style called {name}: it does nothing unless your own code uses it.",
+  // words: daisyUI's own name for its classes, in Advanced mode
   "editPanel.classes.category.components": "daisyUI components",
   "editPanel.classes.category.colours": "Colours",
   "editPanel.classes.category.borders": "Borders and corners",
