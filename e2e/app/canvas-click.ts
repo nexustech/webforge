@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
+import { PADDED_COLUMN_CLASS } from "@webforge/site-components";
 import { timeForRun } from "./budget.js";
 import { settled } from "./settled.js";
 
@@ -150,4 +151,68 @@ export async function selectSection(
       exact: true,
     }),
   ).toBeVisible();
+}
+
+/** A box in the editor window's pixels. */
+type PageBox = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/**
+ * The band of the page `property`'s `side` of `element` takes, in the editor window: its padding
+ * inside that edge (of its padded column, where it has one), or its margin outside it. What a
+ * spacing grip's picker must never cover (#1830).
+ */
+export async function sideBandOnPage(
+  element: Locator,
+  property: "padding" | "margin",
+  side: "top" | "right" | "bottom" | "left",
+): Promise<PageBox> {
+  const measured =
+    property === "padding"
+      ? element.locator(`:scope > .${PADDED_COLUMN_CLASS}`).or(element).first()
+      : element;
+  const edge = await measured.boundingBox();
+  if (edge === null) throw new Error(`no box for the ${property}'s ${side}`);
+  const { depth, width } = await measured.evaluate(
+    (shown, { property, side }) => {
+      const style = getComputedStyle(shown);
+      const name = `${property}-${side}`;
+      return {
+        depth: Number.parseFloat(style.getPropertyValue(name)) || 0,
+        width: (shown as HTMLElement).offsetWidth,
+      };
+    },
+    { property, side },
+  );
+  // The canvas is drawn at its zoom: CSS pixels in the page, scaled in the window.
+  const deep = depth * (width > 0 ? edge.width / width : 1);
+  const inward = property === "padding";
+  switch (side) {
+    case "top":
+      return { ...edge, y: inward ? edge.y : edge.y - deep, height: deep };
+    case "bottom":
+      return {
+        ...edge,
+        y: inward ? edge.y + edge.height - deep : edge.y + edge.height,
+        height: deep,
+      };
+    case "left":
+      return { ...edge, x: inward ? edge.x : edge.x - deep, width: deep };
+    case "right":
+      return { ...edge, x: inward ? edge.x + edge.width - deep : edge.x + edge.width, width: deep };
+  }
+}
+
+/** Whether boxes `a` and `b` overlap, by more than a pixel's rounding. */
+export function overlapping(a: PageBox, b: PageBox): boolean {
+  return (
+    a.x < b.x + b.width - 1 &&
+    b.x < a.x + a.width - 1 &&
+    a.y < b.y + b.height - 1 &&
+    b.y < a.y + a.height - 1
+  );
 }

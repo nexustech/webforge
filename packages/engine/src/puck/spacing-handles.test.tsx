@@ -12,6 +12,7 @@ import {
   placeAdd,
   placeGrips,
   SpacingHandles,
+  sideBand,
   useAddPlace,
 } from "./spacing-handles.js";
 
@@ -405,6 +406,29 @@ describe("spacing handles (1.32)", () => {
   });
 });
 
+describe("sideBand (#1830)", () => {
+  it("is the padding inside an edge and the margin outside it", () => {
+    document.body.innerHTML = `<section style="padding: 64px 16px; margin: 24px 0"></section>`;
+    const element = document.querySelector("section");
+    if (element === null) throw new Error("no section");
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 100, y: 200, width: 400, height: 300 }),
+    );
+    const [padding, margin] = sectionFields;
+    if (padding === undefined || margin === undefined) throw new Error("no box fields");
+
+    expect(sideBand(element, padding, "top")).toEqual({
+      left: 100,
+      top: 200,
+      right: 500,
+      bottom: 264,
+    });
+    expect(sideBand(element, padding, "right")).toMatchObject({ left: 484, right: 500 });
+    expect(sideBand(element, margin, "bottom")).toMatchObject({ top: 500, bottom: 524 });
+    document.body.innerHTML = "";
+  });
+});
+
 describe("placeAdd (#1826)", () => {
   // A section 400 px wide and 40 tall at the top of the view; its bottom edge at 40, its middle 200.
   const edge = { left: 0, right: 400, bottom: 40 };
@@ -691,6 +715,29 @@ describe("useAddPlace (#1826)", () => {
     document.querySelector<HTMLElement>("section")?.style.setProperty("color", "red");
     await new Promise((done) => setTimeout(done, 0));
     expect(measured.mock.calls.length).toBe(before + 1);
+  });
+
+  it("places the + again for a hint that appears with no style written, never for text", async () => {
+    document.body.innerHTML = '<div data-puck-component="s"><section><p>Hello</p></section></div>';
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    addRoot = createRoot(outer);
+    act(() => addRoot.render(<AddOf shown />));
+    await new Promise((done) => setTimeout(done, 0));
+    // A hint that needs no room or shift: nothing writes its style.
+    const hint = document.createElement("span");
+    hint.setAttribute("data-wf-hint", "Turn on a button");
+    const measured = vi.spyOn(hint, "getBoundingClientRect");
+
+    document.querySelector("section")?.append(hint);
+    await new Promise((done) => setTimeout(done, 0));
+    const placed = measured.mock.calls.length;
+    expect(placed).toBeGreaterThan(0);
+    // Text typed, a paragraph added: passed over.
+    document.querySelector("p")?.append(" there");
+    document.querySelector("section")?.append(document.createElement("p"));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(measured.mock.calls.length).toBe(placed);
   });
 
   it("places the + again once a hint's style changes, and never writes a hint's style", async () => {

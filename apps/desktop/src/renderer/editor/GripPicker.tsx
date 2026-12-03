@@ -17,6 +17,7 @@ import {
   boxWithSides,
   OPPOSITE_SIDE,
   SPACING_TOKENS,
+  sameJson,
   sidesFor,
 } from "@webforge/model";
 import { useEffect, useState } from "react";
@@ -77,8 +78,10 @@ export function GripPicker({
 
   const choose = (choice: string) => {
     const token = SPACING_TOKENS.find((each) => each === choice);
-    const sides = sidesFor(scope, request.side, request.sides);
-    changeField(session, flush, request.nodeId, request.field, boxWithSides(box, sides, token));
+    const next = boxWithSides(box, sidesFor(scope, request.side, request.sides), token);
+    // The sizes it shows already, on Tablet or Mobile maybe the Desktop's: no step, and no
+    // override equal to what the device has anyway.
+    if (!sameJson(next, box)) changeField(session, flush, request.nodeId, request.field, next);
     setShown({ ...shown, open: false });
   };
 

@@ -312,6 +312,18 @@ export function placeAdd(
 const isHint = (node: Node): boolean =>
   (node as Partial<Element>).hasAttribute?.(CANVAS_HINT_ATTRIBUTE) === true;
 
+/** Whether a node added or taken away is a hint or holds one. */
+const holdsHint = (node: Node): boolean =>
+  isHint(node) ||
+  // Text has no `querySelector`: no hint in it.
+  ((node as Partial<Element>).querySelector?.(`[${CANVAS_HINT_ATTRIBUTE}]`) ?? null) !== null;
+
+/** Whether a change in a section moves a hint: a hint's style, or a hint come or gone. */
+const movesHint = (change: MutationRecord): boolean =>
+  change.type === "attributes"
+    ? isHint(change.target)
+    : [...change.addedNodes, ...change.removedNodes].some(holdsHint);
+
 /**
  * Places section `nodeId`'s floating + (`add`, in its outline) by {@link placeAdd} (#1826): its
  * texts, hints and the next section's, and the editor's bars, are what it keeps clear of. Placed
@@ -410,17 +422,18 @@ export function useAddPlace(
     };
     document.fonts?.addEventListener("loadingdone", fontsLoaded);
     // A hint drawn afresh: `keepHintsOnPage` gives it the room it wraps in, and moves it, after the
-    // + is first placed, and as the zoom and the window change (#1789). A hint's style only, so
-    // text typed in the section doesn't move the +; any hint in the section, those that appear
-    // later too, such as a button's once it's turned off (PR 1901's review).
+    // + is first placed, and as the zoom and the window change (#1789). A hint's style, or a hint
+    // come or gone, such as a button's once it's turned off, even with no style written for it
+    // (PR 1901's review); never text typed in the section.
     const hintsChanged = new view.MutationObserver((changes) => {
-      if (changes.some(({ target }) => isHint(target))) fontsLoaded();
+      if (changes.some(movesHint)) fontsLoaded();
     });
     const section = document.querySelector(componentSelector(nodeId));
     if (section !== null) {
       hintsChanged.observe(section, {
         attributes: true,
         attributeFilter: ["style"],
+        childList: true,
         subtree: true,
       });
     }
@@ -742,7 +755,13 @@ export function SpacingHandles({
     boxValueOf(resolveResponsive(responsiveBoxOf(props?.[field.name]), shownBreakpoint()));
 
   const openPicker = (grip: HTMLElement, field: BoxHandleField, side: BoxSide, keys: HeldKeys) => {
-    const box = grip.getBoundingClientRect();
+    // The grip and the band of the page its side takes: the picker opens past both, so it never
+    // covers the side it sets, flipped or not (#1830).
+    const element = elementOf(grip.ownerDocument, nodeId);
+    const box = unionOf(
+      grip.getBoundingClientRect(),
+      element === null || element === undefined ? null : sideBand(element, field, side),
+    );
     const from = inEditorWindow(grip.ownerDocument, box.left, box.top);
     const to = inEditorWindow(grip.ownerDocument, box.right, box.bottom);
     onGripPicker({
@@ -853,6 +872,68 @@ export function SpacingHandles({
       )}
     </>
   );
+}
+
+/** An edge-aligned box, in the canvas document's pixels. */
+type Edges = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+};
+
+/** The box holding `a` and `b`; `a` without a `b`. */
+function unionOf(a: Edges, b: Edges | null): Edges {
+  if (b === null) return a;
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom),
+  };
+}
+
+/**
+ * The band of the page `field`'s `side` of `element` takes, in the canvas document: its padding
+ * inside that edge, or its margin outside it. Zero deep for a side with none.
+ */
+export function sideBand(element: Element, field: BoxHandleField, side: BoxSide): Edges {
+  const measured = field.property === "padding" ? paddingBoxOf(element) : element;
+  const edge = measured.getBoundingClientRect();
+  const view = measured.ownerDocument.defaultView;
+  const size = Number.parseFloat(
+    view?.getComputedStyle(measured)[`${field.property}${capital(side)}`] ?? "",
+  );
+  const depth = Number.isNaN(size) ? 0 : size;
+  const whole = { left: edge.left, top: edge.top, right: edge.right, bottom: edge.bottom };
+  // Into the box for padding, out of it for margin.
+  const inward = field.property === "padding" ? 1 : -1;
+  switch (side) {
+    case "top": {
+      const far = edge.top + inward * depth;
+      return { ...whole, top: Math.min(edge.top, far), bottom: Math.max(edge.top, far) };
+    }
+    case "bottom": {
+      const far = edge.bottom - inward * depth;
+      return {
+        ...whole,
+        top: Math.min(edge.bottom, far),
+        bottom: Math.max(edge.bottom, far),
+      };
+    }
+    case "left": {
+      const far = edge.left + inward * depth;
+      return { ...whole, left: Math.min(edge.left, far), right: Math.max(edge.left, far) };
+    }
+    case "right": {
+      const far = edge.right - inward * depth;
+      return {
+        ...whole,
+        left: Math.min(edge.right, far),
+        right: Math.max(edge.right, far),
+      };
+    }
+  }
 }
 
 const capital = <T extends string>(side: T) =>

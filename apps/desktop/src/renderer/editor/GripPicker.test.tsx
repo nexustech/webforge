@@ -140,6 +140,19 @@ describe("GripPicker (#1830)", () => {
     expect(labels()).toEqual([]);
   });
 
+  it("makes no step, and no Mobile size, for the Desktop's size Mobile shows", async () => {
+    const { session, labels, section, open } = setUp();
+    // Desktop's M, which Mobile shows as its own.
+    open({ value: { top: "m" } });
+    const stored = JSON.stringify(section()?.padding);
+    session.setViewport("mobile");
+
+    await userEvent.click(picker("Space inside Top").getByRole("menuitemradio", { name: "M" }));
+
+    expect(labels()).toEqual([]);
+    expect(JSON.stringify(section()?.padding)).toBe(stored);
+  });
+
   it("sets the size a side has already on the sides added to it, as a step", async () => {
     const { labels, section, open } = setUp();
     open({ value: { top: "m" } });

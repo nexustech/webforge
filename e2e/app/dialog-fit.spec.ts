@@ -8,7 +8,7 @@ import { createSite, type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { timeForRun } from "./budget.js";
-import { selectSection } from "./canvas-click.js";
+import { overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
 import {
   type Fit,
   type FitFault,
@@ -769,7 +769,8 @@ const CASES: readonly FitCase[] = [
       await sideTab(page, "Right", "Edit");
       // The seeded page's one section is its Hero.
       const canvas = page.frameLocator(".editor__canvas iframe");
-      await selectSection(page, canvas.locator(".site-hero").first(), "Hero");
+      const hero = canvas.locator(".site-hero").first();
+      await selectSection(page, hero, "Hero");
       const grip = canvas.locator('.wf-grip[data-property="padding"][data-side="bottom"]');
       const box = await settled(grip, "the grip");
       // What's under the click, in the editor and in the canvas, when it isn't the grip.
@@ -790,15 +791,13 @@ const CASES: readonly FitCase[] = [
       );
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       const menu = await shown(page.getByRole("menu", { name: "Space inside Bottom" }));
-      // Beside the grip, never over it (UI rules §1): the side it sets stays in sight.
+      // Beside the grip and the band its side takes, never over them (UI rules §1): the side it
+      // sets stays in sight.
       const picker = await menu.boundingBox();
       if (picker === null) throw new Error("The picker isn't shown");
-      const overlaps =
-        picker.x < box.x + box.width &&
-        box.x < picker.x + picker.width &&
-        picker.y < box.y + box.height &&
-        box.y < picker.y + picker.height;
-      expect.soft(overlaps, "the picker over its grip").toBe(false);
+      const band = await sideBandOnPage(hero, "padding", "bottom");
+      expect.soft(overlapping(picker, box), "the picker over its grip").toBe(false);
+      expect.soft(overlapping(picker, band), "the picker over the side it sets").toBe(false);
       return menu;
     },
   },

@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { ACTION_BAR } from "@webforge/engine/puck-dom";
-import { clickOnCanvas, selectSection } from "./canvas-click.js";
+import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
 
@@ -166,6 +166,11 @@ test("clicks a grip to choose a size, one step; reaches the grips by keyboard; E
     "aria-checked",
     "true",
   );
+  // Beside the grip, past the band its side takes: never over what it sets (#1830).
+  const opened = await picker.boundingBox();
+  if (opened === null) throw new Error("no picker box");
+  expect(overlapping(opened, box)).toBe(false);
+  expect(overlapping(opened, await sideBandOnPage(section, "padding", "top"))).toBe(false);
   await picker.getByRole("menuitemradio", { name: "L", exact: true }).click();
   await expect(picker).toHaveCount(0);
   await expect(section).toHaveCSS("padding-top", "96px");
@@ -184,7 +189,14 @@ test("clicks a grip to choose a size, one step; reaches the grips by keyboard; E
   await page.keyboard.press("ArrowRight");
   await expect(focused).toHaveAttribute("data-side", "right");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu", { name: "Space inside Right" })).toBeVisible();
+  const right = page.getByRole("menu", { name: "Space inside Right" });
+  await expect(right).toBeVisible();
+  // Opened from the keyboard too, it covers neither the grip nor the side it sets (#1830).
+  const shown = await right.boundingBox();
+  const gripBox = await focused.boundingBox();
+  if (shown === null || gripBox === null) throw new Error("no picker or grip box");
+  expect(overlapping(shown, gripBox)).toBe(false);
+  expect(overlapping(shown, await sideBandOnPage(section, "padding", "right"))).toBe(false);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(focused).toHaveAttribute("data-side", "right");
