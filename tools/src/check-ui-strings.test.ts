@@ -7,6 +7,7 @@ import {
   checkEmptyStateFolders,
   checkFolders,
   checkTitleFolders,
+  failsWords,
   findAppNames,
   findAvoidedWords,
   findClassRuleViolations,
@@ -329,16 +330,47 @@ describe("the glossary's avoided words in the catalogue (#1736)", () => {
       "} as const;",
     ].join("\n");
 
-    // theme.a uses no avoided word; theme.b's line has no comment of its own above it.
+    // theme.a uses no avoided word, so its escape is unneeded; theme.b's line has no comment of
+    // its own above it.
     expect(
-      findAvoidedWords(source, "en/theme.ts").map(({ where, escaped }) => [where, escaped]),
-    ).toEqual([["theme.b", undefined]]);
+      findAvoidedWords(source, "en/theme.ts").map(({ where, use, escaped }) => [
+        where,
+        use,
+        escaped,
+      ]),
+    ).toEqual([
+      ["theme.a", "", "an Image's own picture"],
+      ["theme.b", "Image", undefined],
+    ]);
   });
 
   it("finds none left without a reason in the app's catalogue", () => {
-    expect(
-      checkCatalogueWords(CATALOGUE, CATALOGUE).filter((each) => each.escaped === undefined),
-    ).toEqual([]);
+    expect(checkCatalogueWords(CATALOGUE, CATALOGUE).filter(failsWords)).toEqual([]);
+  });
+
+  it("reports every avoided word in a message, once", () => {
+    const source = 'export const m = {\n  "media.drop": "Drop pictures or documents here.",\n};\n';
+    expect(findAvoidedWords(source, "en/media.ts").map(({ where, use }) => [where, use])).toEqual([
+      ["media.drop", "Image; File"],
+    ]);
+  });
+
+  it("fails an escape over a message with no avoided word left, once for its texts", () => {
+    const source = [
+      "export const m = {",
+      "  // words: a blog post's picture, as the glossary has it",
+      '  "blog.count": one ? "1 image" : "{count} images",',
+      "  // words: a blog post's picture, as the glossary has it",
+      '  "blog.picture": one ? "1 picture" : "{count} images",',
+      "};",
+    ].join("\n");
+    const found = findAvoidedWords(source, "en/blog.ts");
+    expect(found.filter(failsWords).map(({ where, use }) => [where, use])).toEqual([
+      ["blog.count", ""],
+    ]);
+    expect(formatAvoidedWords(found.filter(failsWords))).toContain(
+      '"1 image" (no avoided word: remove its // words: comment)',
+    );
   });
 
   it("formats one line per message, with the glossary's word", () => {
