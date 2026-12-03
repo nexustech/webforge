@@ -214,10 +214,11 @@ const faultKey = (fault: CutTextFault) =>
   fault.squeezed === false ? fault.text : `squeezed: ${fault.text}`;
 
 /** A fault as the check's failure names it: its text, how wide it is and its box. */
-const describeCut = ({ text, width, box, squeezed }: CutTextFault) =>
-  squeezed === false
+const describeCut = ({ text, width, box, squeezed, clippedBy }: CutTextFault) =>
+  (squeezed === false
     ? `"${text}" (${width} px in ${box})`
-    : `squeezed, "${text}" (${squeezed.room} px of room, its first letter and "…" need ${squeezed.needs})`;
+    : `squeezed, "${text}" (${squeezed.room} px of room, its first letter and "…" need ${squeezed.needs})`) +
+  (clippedBy === undefined ? "" : `, cut by ${clippedBy}`);
 
 /** Opens the story `id` of `build` in `theme`, once Storybook has drawn it and run its play. */
 async function showStory(page: Page, build: Build, id: string, theme: string): Promise<void> {
@@ -328,6 +329,11 @@ for (const build of BUILDS) {
         "Clipped Away": [],
         "Masked Away": [],
         "Partly Masked": [LONG],
+        "Clipped By Its List": [LONG],
+        "Clipped By Its List With Tooltip": [],
+        "Clipped To A Letter": [`squeezed: ${LONG}`],
+        "In A Scroll Area": [],
+        "Slid Out Of Sight": [],
       });
     });
 
