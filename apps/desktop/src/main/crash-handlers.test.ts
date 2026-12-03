@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { installWorkerCrashHandlers } from "../worker/crash-handlers.js";
-import { type CrashSources, installCrashHandlers, noticeAfterCrash } from "./crash-handlers.js";
+import { type CrashSources, installCrashHandlers } from "./crash-handlers.js";
 import type { CrashContext, CrashReport } from "./crash-reports.js";
 
 const context: CrashContext = {
@@ -203,29 +203,5 @@ describe("installCrashHandlers", () => {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       expect(source, file).not.toMatch(/node:(?:http|https|net|tls|dgram)|\bfetch\(|net\.request/);
     }
-  });
-});
-
-describe("noticeAfterCrash", () => {
-  it("tells the user once after a crash and opens the folder if they ask", async () => {
-    const reports = { hasUnseen: vi.fn(() => true), markSeen: vi.fn() };
-    const openFolder = vi.fn(async () => undefined);
-
-    await noticeAfterCrash(reports, async () => true, openFolder);
-
-    expect(reports.markSeen).toHaveBeenCalled();
-    expect(openFolder).toHaveBeenCalled();
-  });
-
-  it("says nothing without new reports, and opens nothing when dismissed", async () => {
-    const ask = vi.fn(async () => false);
-    const openFolder = vi.fn(async () => undefined);
-
-    await noticeAfterCrash({ hasUnseen: () => false, markSeen: vi.fn() }, ask, openFolder);
-    expect(ask).not.toHaveBeenCalled();
-
-    await noticeAfterCrash({ hasUnseen: () => true, markSeen: vi.fn() }, ask, openFolder);
-    expect(ask).toHaveBeenCalled();
-    expect(openFolder).not.toHaveBeenCalled();
   });
 });

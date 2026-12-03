@@ -96,14 +96,14 @@ test("Style This… and Theme Studio's previews are passed by the keyboard (#150
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
-  await studio.getByRole("tab", { name: "Components" }).click();
-  await expectTabPastTooltip(studio, "Theme Studio, Components");
+  await studio.getByRole("tab", { name: "Sections and elements" }).click();
+  await expectTabPastTooltip(studio, "Theme Studio, Sections and elements");
   await expectTabPastPreview(
     studio,
     studio.getByRole("tabpanel").first(),
-    "Theme Studio, Components",
+    "Theme Studio, Sections and elements",
   );
-  await expectNothingFocusableHidden("Theme Studio, Components");
+  await expectNothingFocusableHidden("Theme Studio, Sections and elements");
 });
 
 test("the Add panel's section previews are passed by the keyboard (#1507)", async () => {

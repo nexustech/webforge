@@ -279,7 +279,7 @@ test("a change to a built-in theme saves the person's own, which another site ca
     .toMatchObject({ own: { name: "Light (yours)" } });
 });
 
-/** What a Components preview shows, as drawn on screen (#1712). */
+/** What a Sections and elements preview shows, as drawn on screen (#1712). */
 type Drawn = {
   /** Its box's height. */
   readonly height: number;
@@ -363,15 +363,15 @@ for (const size of [
   { width: 960, height: 600 },
   { width: 1366, height: 768 },
 ]) {
-  test(`every kind's preview in Components is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async () => {
+  test(`every kind's preview in Sections and elements is big enough to see at ${size.width} × ${size.height}, at its own size for an element (#1712)`, async () => {
     // About forty kinds, on two devices, each drawn in turn.
     test.setTimeout(timeForRun(3 * 60_000));
     const page = await openTheme();
     await sizeWindow(running(), page, size);
     await chooseFromMenu(running(), page, "Site", "Theme Studio…");
     const studio = page.getByRole("dialog", { name: "Theme Studio" });
-    await studio.getByRole("tab", { name: "Components", exact: true }).click();
-    const kinds = studio.getByRole("combobox", { name: "Sections and elements" });
+    await studio.getByRole("tab", { name: "Sections and elements", exact: true }).click();
+    const kinds = studio.getByRole("combobox", { name: "Section or element to style" });
     // Each kind, with whether it's a section (drawn as a page, scaled) or an element.
     const all = await kinds.evaluate((select) =>
       [...(select as HTMLSelectElement).options].map((option) => ({
@@ -387,7 +387,7 @@ for (const size of [
       const toggle = studio.getByRole("radio", { name: device, exact: true });
       if ((await toggle.count()) > 0) await toggle.click();
       for (const { type, section } of all) {
-        // The kind shown when Components opens is drawn already.
+        // The kind shown when Sections and elements opens is drawn already.
         if ((await kinds.inputValue()) !== type) await markShown(page, device);
         await kinds.selectOption({ value: type });
         const where = `${type} on ${device} at ${size.width} × ${size.height}`;

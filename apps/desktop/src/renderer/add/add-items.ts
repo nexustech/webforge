@@ -1,3 +1,4 @@
+import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import {
@@ -94,7 +95,7 @@ export function addItems(library: ComponentLibrary, tab: AddTab): AddItem[] {
  * `items` as the Add panel offers them in `level`: in Simple mode, none offered in Advanced mode
  * only (Custom Code, F-ED-11). One already on a page stays there in either mode.
  */
-export function forLevel(items: readonly AddItem[], level: "simple" | "advanced"): AddItem[] {
+export function forLevel(items: readonly AddItem[], level: EditorLevel): AddItem[] {
   return level === "advanced" ? [...items] : items.filter((item) => item.advancedOnly !== true);
 }
 

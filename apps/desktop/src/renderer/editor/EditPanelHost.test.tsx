@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type FieldRenderers, FieldRenderersProvider } from "@webforge/editor-ui";
+import {
+  EditorLevelProvider,
+  type FieldRenderers,
+  FieldRenderersProvider,
+} from "@webforge/editor-ui";
 import { copiedNodeId, type MediaId, type PageDoc } from "@webforge/model";
 import {
   BACKGROUND_FIELDS,
@@ -925,7 +929,9 @@ describe("EditPanelHost", () => {
         <FieldRenderersProvider
           renderers={{ classes: classesFieldRenderer({ session, canvas: () => canvas }) }}
         >
-          <EditPanelHost session={session} flush={vi.fn()} advanced />
+          <EditorLevelProvider level="advanced">
+            <EditPanelHost session={session} flush={vi.fn()} />
+          </EditorLevelProvider>
         </FieldRenderersProvider>,
       );
       const labels = () => session.history.entries().map((entry) => entry.label);

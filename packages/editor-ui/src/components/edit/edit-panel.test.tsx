@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
+import { EditorLevelProvider } from "./editor-level.js";
 import { FieldRenderersProvider } from "./field-context.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { ListField } from "./list-field.js";
@@ -293,19 +294,42 @@ describe("EditPanel", () => {
     expect(header()?.className).toContain("sticky top-0");
   });
 
+  it("shows a single list, with no Advanced tab or fields, in Advanced mode too (3.13b)", () => {
+    // An element's Appearance alone, as the Style dialog shows it (#1832): the level stays Advanced.
+    render(
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="Heading"
+          single
+          fields={[
+            ...fields,
+            { name: "classes", kind: "text", label: "Classes", group: "advanced", value: "" },
+          ]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+        />
+      </EditorLevelProvider>,
+    );
+
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(screen.getByLabelText("Text")).toBeDefined();
+    expect(screen.queryByLabelText("Classes")).toBeNull();
+  });
+
   it("shows the Content tab only in Content mode, without Style or Advanced (M3)", () => {
     render(
-      <EditPanel
-        heading="Heading"
-        fields={[
-          ...fields,
-          { name: "classes", kind: "text", label: "Classes", group: "advanced", value: "" },
-        ]}
-        onChange={vi.fn()}
-        onCommit={vi.fn()}
-        advanced
-        contentOnly
-      />,
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="Heading"
+          fields={[
+            ...fields,
+            { name: "classes", kind: "text", label: "Classes", group: "advanced", value: "" },
+          ]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          contentOnly
+        />
+      </EditorLevelProvider>,
     );
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
@@ -326,14 +350,15 @@ describe("EditPanel", () => {
     expect(screen.getByLabelText("Text")).toBeDefined();
     // Advanced mode keeps its own tab, where the item's CSS is, but still no empty Style tab.
     rerender(
-      <EditPanel
-        heading="List item"
-        fields={text}
-        onChange={vi.fn()}
-        onCommit={vi.fn()}
-        advanced
-        advancedFooter={<p>Item CSS</p>}
-      />,
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="List item"
+          fields={text}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          advancedFooter={<p>Item CSS</p>}
+        />
+      </EditorLevelProvider>,
     );
     expect(tabs()).toEqual([t("editPanel.content"), t("editPanel.advanced")]);
     // *Style this ‹kind›…* alone is something to show on the Style tab.
@@ -624,13 +649,14 @@ describe("EditPanel", () => {
     const user = userEvent.setup();
     // An empty Style tab isn't shown (#1824); Advanced mode's tab is, with or without fields.
     render(
-      <EditPanel
-        heading="Heading"
-        fields={fields.filter((field) => field.group === "content")}
-        onChange={vi.fn()}
-        onCommit={vi.fn()}
-        advanced
-      />,
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="Heading"
+          fields={fields.filter((field) => field.group === "content")}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+        />
+      </EditorLevelProvider>,
     );
 
     await user.click(screen.getByRole("tab", { name: t("editPanel.advanced") }));
@@ -1563,13 +1589,14 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
     const onChange = vi.fn();
     const onCommit = vi.fn();
     render(
-      <EditPanel
-        heading="Heading"
-        fields={[...fields, anchor]}
-        onChange={onChange}
-        onCommit={onCommit}
-        advanced={advanced}
-      />,
+      <EditorLevelProvider level={advanced ? "advanced" : "simple"}>
+        <EditPanel
+          heading="Heading"
+          fields={[...fields, anchor]}
+          onChange={onChange}
+          onCommit={onCommit}
+        />
+      </EditorLevelProvider>,
     );
     return { onChange, onCommit, user: userEvent.setup() };
   }
@@ -1606,28 +1633,30 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
 
   it("starts afresh for another element, leaving nothing typed for the last one", async () => {
     const view = render(
-      <EditPanel
-        heading="Heading"
-        fields={[anchor]}
-        onChange={vi.fn()}
-        onCommit={vi.fn()}
-        advanced
-        itemKey="a"
-      />,
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="Heading"
+          fields={[anchor]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          itemKey="a"
+        />
+      </EditorLevelProvider>,
     );
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Anchor ID"), "Oops{Enter}");
     expect(screen.getByText("Not an anchor")).toBeDefined();
 
     view.rerender(
-      <EditPanel
-        heading="Heading"
-        fields={[anchor]}
-        onChange={vi.fn()}
-        onCommit={vi.fn()}
-        advanced
-        itemKey="b"
-      />,
+      <EditorLevelProvider level="advanced">
+        <EditPanel
+          heading="Heading"
+          fields={[anchor]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          itemKey="b"
+        />
+      </EditorLevelProvider>,
     );
 
     expect((screen.getByLabelText("Anchor ID") as HTMLInputElement).value).toBe("");

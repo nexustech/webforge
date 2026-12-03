@@ -1,6 +1,8 @@
-// Flags the ready pull requests whose CI has passed but which nobody has sent for their merge review
-// (CLAUDE.md, Workflow › CI and merging). Auto-fix wakes a stream only when its CI fails, so a green
-// PR can sit unseen until someone looks: on 28 Nov 2026 three sat for eight hours.
+// Flags the ready pull requests whose CI has passed while their auto-merge is off, so none sits
+// green unseen (CLAUDE.md, Workflow › CI and merging). A stream sends its PR for its merge review
+// while CI runs, and tells the coordinating session once it's green, which turns auto-merge on.
+// Auto-fix wakes a stream only when its CI fails, so a green PR can sit unseen until someone looks:
+// on 28 Nov 2026 three sat for eight hours.
 //
 // An open, ready PR into `main` from this repository, with auto-merge off, whose latest
 // pull-request CI run on its head has passed, gets the label `awaiting merge review` and, once per
@@ -24,11 +26,12 @@ import { writeFileSync } from "node:fs";
 import { parseArgs as parseNodeArgs } from "node:util";
 import { z } from "zod";
 
-/** The label on a pull request waiting for its merge review. */
+/** The label on a ready pull request whose CI has passed while its auto-merge is off. */
 export const LABEL = "awaiting merge review";
 
 const LABEL_COLOUR = "fbca04";
-const LABEL_DESCRIPTION = "CI passed: waits for the coordinating session's merge review";
+const LABEL_DESCRIPTION =
+  "CI passed, auto-merge off: its merge review, or auto-merge once reviewed";
 
 /** The release pull request's branch, which release-please names (docs/releasing.md). The merge
  * queue's `report` job leaves it out by the same name (keep the two in step). */
@@ -96,7 +99,7 @@ export function passedAt(runs: readonly CiRun[]): string | null {
   return latest.updatedAt;
 }
 
-/** A pull request waiting for its merge review, and since when its CI has been green. */
+/** A pull request green with auto-merge off, and since when its CI has been green. */
 export interface Waiting {
   readonly number: number;
   readonly title: string;
@@ -154,12 +157,13 @@ export function plan(input: {
 export function comment(head: string): string {
   return [
     marker(head),
-    `CI passed on \`${head.slice(0, 7)}\`, and this pull request waits for its merge review.`,
+    `CI passed on \`${head.slice(0, 7)}\`, with auto-merge off.`,
     "",
-    "Its stream sends it to the coordinating session, which reviews it and turns auto-merge on " +
-      `(CLAUDE.md, Workflow › CI and merging). Until then it carries the \`${LABEL}\` label and ` +
-      "is listed in the pinned issue **Stuck pull requests**. (A PR reviewed already, whose " +
-      "auto-merge is held while another is in flight, keeps it until auto-merge is on.)",
+    "Its stream tells the coordinating session it's green, or sends it for its merge review if " +
+      "it hasn't yet. The coordinating session turns auto-merge on once its review has passed on " +
+      `this head (CLAUDE.md, Workflow › CI and merging). Until then it carries the \`${LABEL}\` ` +
+      "label and is listed in the pinned issue **Stuck pull requests**. (A PR whose auto-merge is " +
+      "held while another is in flight keeps it until auto-merge is on.)",
   ].join("\n");
 }
 
@@ -181,11 +185,11 @@ function cell(title: string): string {
 /** The Stuck pull requests issue's section: every PR waiting, however briefly. */
 export function section(waiting: readonly Waiting[], now: Date): string {
   const lines = [
-    "### Waiting for their merge review",
+    "### Green, with auto-merge off",
     "",
-    `Ready pull requests into \`main\` whose CI has passed and whose auto-merge is off, labelled \`${LABEL}\`:`,
-    "each waits for the coordinating session's merge review, however long it has waited",
-    "(or, reviewed already, for its auto-merge while another PR is in flight).",
+    `Ready pull requests into \`main\` whose CI has passed and whose auto-merge is off, labelled \`${LABEL}\`,`,
+    "however briefly: each waits for its merge review, or, reviewed, for its auto-merge, or for",
+    "a PR in flight.",
     "",
   ];
   if (waiting.length === 0) {
@@ -307,10 +311,10 @@ export function flagAwaitingReview(
   }
   for (const pr of changes.waiting) {
     lines.push(
-      `#${pr.number} waits for its merge review: CI passed ${waited(pr.passedAt, options.now)} ago.`,
+      `#${pr.number} is green with auto-merge off: CI passed ${waited(pr.passedAt, options.now)} ago.`,
     );
   }
-  if (lines.length === 0) lines.push("No pull request waits for its merge review.");
+  if (lines.length === 0) lines.push("No pull request is green with auto-merge off.");
   return { lines, section: section(changes.waiting, options.now) };
 }
 

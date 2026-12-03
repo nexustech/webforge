@@ -79,6 +79,15 @@ describe("openSiteWith", () => {
     expect(restart).not.toHaveBeenCalled();
   });
 
+  it("says a damaged site with no backup is damaged, and what to do next, as main has no box for it (#1733)", async () => {
+    // The start screen shows this above its list, with Choose Another File…; the editor, a notice.
+    await expect(
+      openSiteWith(async () => ({ status: "failed", reason: "corrupt" }), vi.fn()),
+    ).resolves.toBe(
+      "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
+    );
+  });
+
   it("opens one site at a time, however it's asked for (#1745)", async () => {
     let answer: (result: { status: "canceled" }) => void = () => undefined;
     const first = vi.fn(() => new Promise<{ status: "canceled" }>((resolve) => (answer = resolve)));

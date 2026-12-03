@@ -4,7 +4,7 @@ id: glossary
 title: Glossary
 summary: The words {appName} uses, what each one means, and where to read more.
 related: [getting-started, the-editor, pages, publish]
-updated: 2026-11-16
+updated: 2026-12-03
 ---
 
 # Glossary
@@ -42,7 +42,7 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 
 ## How it looks
 
-- **Theme Studio:** your whole theme in a window that fills {appName}'s window, with tabs for **Themes**, **Colours**, **Text**, **Styles** and **Components**. See [Theme Studio](themes.md#theme-studio).
+- **Theme Studio:** your whole theme in a window that fills {appName}'s window, with tabs for **Themes**, **Colours**, **Text**, **Styles** and **Sections and elements**. See [Theme Studio](themes.md#theme-studio).
 - **My themes** and **Built-in themes:** your own themes, kept on this computer for all your sites, and the ones that come with {appName}. Changing a built-in theme saves your own version of it. See [Built-in themes and your own](themes.md#built-in-themes-and-your-own).
 - **Appearance:** the same look options on every section and element, in the Edit panel's **Style** tab: text, colour, corners, border, shadow and how it looks when hovered. See [Styling](styling.md).
 - **Style This…:** a window that fills {appName}'s window, for an item's look, with a preview, that can also change every item of its kind. See [Style This…](styling.md#style-this).

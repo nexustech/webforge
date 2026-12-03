@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import type { EditorLevel } from "@webforge/editor-ui";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
 import { setFailureLog } from "../log.js";
 import { createPreferencesStore, followLayoutLock } from "./preferences-store.js";
 
@@ -82,5 +83,11 @@ describe("followLayoutLock (2.20, B1)", () => {
     store.changeMode("content");
 
     expect(locked).toEqual([false, true, false]);
+  });
+});
+
+describe("the editor's level (#1832)", () => {
+  it("is the same choice in the preferences as in editor-ui's EditorLevelProvider", () => {
+    expectTypeOf<Preferences["editorLevel"]>().toEqualTypeOf<EditorLevel>();
   });
 });
