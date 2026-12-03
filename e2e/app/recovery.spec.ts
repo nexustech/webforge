@@ -99,17 +99,30 @@ test.describe("backups and recovery", () => {
     app = await launchDesktopApp({ userDataDir: userData });
     const page = await app.firstWindow();
     await stubFileDialogs(app, sitePath);
+    // Counts the system's message boxes: none, as the start screen says it all (#1733).
     await app.evaluate(({ dialog }) => {
+      const boxes = { shown: 0 };
+      Object.assign(globalThis, { boxes });
       Object.assign(dialog, {
-        showMessageBox: async () => ({ response: 0, checkboxChecked: false }),
+        showMessageBox: async () => {
+          boxes.shown += 1;
+          return { response: 0, checkboxChecked: false };
+        },
       });
     });
 
-    const opened = await page.evaluate(() =>
-      (window as unknown as RendererWindow).webforge.project.open(),
-    );
+    await page.getByRole("button", { name: "Open a Site\u2026" }).click();
 
-    expect(opened).toEqual({ status: "failed", reason: "corrupt" });
+    // One message, with what to do next and the button that does it.
+    await expect(
+      page.getByText(
+        "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Choose Another File\u2026" })).toBeVisible();
+    expect(
+      await app.evaluate(() => (globalThis as unknown as { boxes: { shown: number } }).boxes.shown),
+    ).toBe(0);
     expect(readdirSync(dir).filter((name) => name.includes("(damaged "))).toHaveLength(0);
   });
 });
