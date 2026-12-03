@@ -131,6 +131,26 @@ describe("an app working without asking, in AI apps (5.35, UA-2)", () => {
   });
 });
 
+describe("AI apps says where what an app reads goes (#1747, UR-7)", () => {
+  const SENT =
+    "An app you add reads your site's content to work on it, and may send what it reads to the company that makes it. What it reads goes from Webforge to the app on this computer, not to the makers of Webforge.";
+  const PEOPLE =
+    "If your site holds other people's details, such as names in testimonials, staff or contact details, an app may read them. Only add an app you trust with your site.";
+
+  it("before any app is added, with AI apps off", async () => {
+    const { dialog } = setUp({ enabled: false, address: null, apps: [] });
+    await waitFor(() => expect(dialog().getByText(SENT)).toBeTruthy());
+    expect(dialog().getByText(PEOPLE)).toBeTruthy();
+  });
+
+  it("and still once an app is added", async () => {
+    const { dialog } = setUp();
+    await waitFor(() => expect(dialog().getByText("Claude")).toBeTruthy());
+    expect(dialog().getByText(SENT)).toBeTruthy();
+    expect(dialog().getByText(PEOPLE)).toBeTruthy();
+  });
+});
+
 describe("AI apps (4.9)", () => {
   it("lists each paired app with whether it's connected, and shows it connecting live", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
