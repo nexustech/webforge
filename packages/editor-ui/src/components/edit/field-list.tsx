@@ -10,7 +10,7 @@ import {
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
 import { tipWithReason } from "../ui/disabled-reason.js";
-import { EmptyState } from "../ui/empty-state.js";
+import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
@@ -166,17 +166,18 @@ export function FieldList({
   onCopy,
   stickyHeadings,
 }: FieldListProps) {
-  if (fields.length === 0) {
-    return (
-      <EmptyState {...(query === "" ? {} : { role: "status" as const })}>
-        {query === "" ? t("editPanel.noFields") : t("editPanel.noMatches")}
-      </EmptyState>
-    );
+  const searching = query !== "";
+  if (fields.length === 0 && !searching) {
+    return <EmptyState>{t("editPanel.noFields")}</EmptyState>;
   }
   const groups = optionGroupsOf(tab, fields);
   const all = groups.map(({ key }) => key);
   return (
     <div className="flex flex-col pb-2">
+      {/* There while searching, so a screen reader hears when nothing matches (#1741). */}
+      {searching ? (
+        <LiveEmptyState empty={fields.length === 0}>{t("editPanel.noMatches")}</LiveEmptyState>
+      ) : null}
       {groups.map(({ key, id, label: name, fields: inGroup }, index) => {
         const actions = groupActions?.(id) ?? [];
         // Searching shows every group with a match open.

@@ -1127,11 +1127,18 @@ describe("style field renderers (1.14 part 2)", () => {
       "Ga",
     ]);
 
-    await user.clear(search);
-    await user.type(search, "nothing like it");
-    expect(
-      screen.getByText("No options match your search. Try other words, or clear the search."),
-    ).toBeDefined();
+    // While searching, the status is there before nothing matches, so a screen reader hears it.
+    const panel = screen.getByLabelText("Gap").closest<HTMLElement>('[role="tabpanel"]');
+    if (panel === null) throw new Error("Gap isn't in a tab");
+    // The list's own status, not a field's <output> (a status too).
+    const listStatus = () => panel.querySelector('[role="status"]');
+    const status = listStatus();
+    expect(status?.textContent).toBe("");
+    await user.type(search, " nothing like it");
+    expect(listStatus()).toBe(status);
+    expect(status?.textContent).toBe(
+      "No options match your search. Try other words, or clear the search.",
+    );
 
     await user.keyboard("{Escape}");
     expect((search as HTMLInputElement).value).toBe("");
