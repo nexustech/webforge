@@ -764,6 +764,9 @@ const CASES: readonly FitCase[] = [
     name: "a spacing grip's picker, opened on the canvas (#1830)",
     kind: "menu",
     open: async ({ page }) => {
+      // The Edit panel first, where selectSection looks for the selection: the case mustn't depend
+      // on the cases before it, and one of them (the Media dialog's) leaves the column on Media.
+      await sideTab(page, "Right", "Edit");
       await selectSection(page);
       const grip = page
         .frameLocator(".editor__canvas iframe")
