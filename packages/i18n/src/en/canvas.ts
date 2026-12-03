@@ -287,6 +287,7 @@ export const canvas = {
   "editPanel.classes.unknown": "No style called {name}. Check the name: did you mean {suggestion}?",
   "editPanel.classes.unknownNoSuggestion":
     "No style called {name}: it does nothing unless your own code uses it.",
+  // words: daisyUI's own name for its classes, in Advanced mode
   "editPanel.classes.category.components": "daisyUI components",
   "editPanel.classes.category.colours": "Colours",
   "editPanel.classes.category.borders": "Borders and corners",

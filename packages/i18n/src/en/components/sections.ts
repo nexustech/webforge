@@ -54,6 +54,7 @@ export const sections = {
   "starter.textTitle": "Our story",
   "starter.textBody": "Tell visitors who you are, what you do and why you do it.",
   "starter.textImageTitle": "What we do",
+  // words: a real photograph the person will supply, not the app's Image
   "starter.textImageBody": "Describe what you offer, and add a photo that shows it.",
   "starter.ctaTitle": "Ready to visit?",
   "starter.ctaText": "Tell visitors the one thing you would like them to do next.",

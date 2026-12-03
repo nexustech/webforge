@@ -48,6 +48,7 @@ export const templates = {
   "termsPage.useTitle": "Using this site",
   "termsPage.use":
     "The information on this site is for general guidance. We keep it as accurate and up to date as we can, but it can change without notice.",
+  // words: the business's own photographs, in its site's terms
   "termsPage.useCopy":
     "The words and photos on this site are ours or used with permission. Please don't copy them without asking us first.",
   "termsPage.pricesTitle": "Prices and bookings",

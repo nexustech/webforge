@@ -344,6 +344,7 @@ export const site = {
   "site.settings.businessKind.BeautySalon": "Beauty salon",
   "site.settings.businessKind.NailSalon": "Nail salon",
   "site.settings.businessKind.DaySpa": "Day spa",
+  // words: building trades, a kind of business
   "site.settings.businessKind.HomeAndConstructionBusiness": "Home and building trades",
   "site.settings.businessKind.Plumber": "Plumber",
   "site.settings.businessKind.Electrician": "Electrician",

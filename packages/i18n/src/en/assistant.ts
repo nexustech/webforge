@@ -171,6 +171,7 @@ export const assistant = {
   "assistant.examples.topic.images": "Images",
   "assistant.example.images.describe":
     "Describe each image on this page for people who can't see it.",
+  // words: a real photograph the person will supply, not the app's Image
   "assistant.example.images.place": "Put the photo of our shop from Media in the Hero.",
   "assistant.examples.topic.sections": "Sections",
   "assistant.example.sections.hours": "Add a section with our opening hours to the Contact page.",

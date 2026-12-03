@@ -181,10 +181,14 @@ export const siteCheck = {
     "A post has no summary, which Latest posts and the blog's feed show. Add one in its Page Settings",
   "siteCheck.rule.postSummary.fail.other":
     "{count} posts have no summary, which Latest posts and the blog's feed show. Add them in their Page Settings",
+  // words: a blog post's picture, as the glossary has it
   "siteCheck.rule.postPicture": "Post pictures",
+  // words: a blog post's picture, as the glossary has it
   "siteCheck.rule.postPicture.pass": "Every post has a picture",
+  // words: a blog post's picture, as the glossary has it
   "siteCheck.rule.postPicture.fail.one":
     "A post has no picture, which its page, Latest posts and shares show. Choose one in its Page Settings",
+  // words: a blog post's picture, as the glossary has it
   "siteCheck.rule.postPicture.fail.other":
     "{count} posts have no picture, which their pages, Latest posts and shares show. Choose them in their Page Settings",
   "siteCheck.rule.blogFeed": "Blog feed",
