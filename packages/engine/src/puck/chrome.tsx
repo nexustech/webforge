@@ -41,7 +41,12 @@ import {
   WRAPPING_ROW_ELEMENT,
 } from "./puck-dom.js";
 import { canPerform, performOnSelected } from "./selected-actions.js";
-import { type BoxHandleField, SPACING_HANDLES_CSS, SpacingHandles } from "./spacing-handles.js";
+import {
+  type BoxHandleField,
+  SPACING_HANDLES_CSS,
+  SpacingHandles,
+  useAddPlace,
+} from "./spacing-handles.js";
 import { ensureStyle } from "./styles.js";
 import { ROOT_ZONE } from "./tree.js";
 import { UNPUBLISHED_BADGE_CLASS } from "./unpublished-badge.js";
@@ -76,7 +81,11 @@ const CHROME_CSS = `
 .wf-outline[data-state="selected"] {
   outline: calc(2px / var(--wf-zoom, 1)) solid var(--wf-outline-color);
 }
-/* The floating + (UI1): the editor's primary colour, 24 px on screen. */
+/*
+ * The floating + (UI1): the editor's primary colour, 24 px on screen, centred on the section's
+ * bottom edge. Clear of the section's text and hints (#1826, \`useAddPlace\`): moved along the edge
+ * (\`--wf-add-shift\`), or just below it, past a grip's 3 px gap (\`data-outside\`).
+ */
 .wf-add {
   position: absolute;
   left: 50%;
@@ -93,7 +102,10 @@ const CHROME_CSS = `
   text-align: center;
   cursor: pointer;
   pointer-events: auto;
-  transform: translate(-50%, 50%) scale(calc(1 / var(--wf-zoom, 1)));
+  transform: translate(calc(-50% + var(--wf-add-shift, 0px)), 50%) scale(calc(1 / var(--wf-zoom, 1)));
+}
+.wf-add[data-outside] {
+  transform: translate(-50%, calc(12px + 15px / var(--wf-zoom, 1))) scale(calc(1 / var(--wf-zoom, 1)));
 }
 /* An element outlined from outside the canvas (a breadcrumb under the pointer): as on hover. */
 [${OUTLINED_ATTRIBUTE}] {
@@ -455,6 +467,9 @@ export function createSelectionOutline(
     );
     const state = isSelected ? "selected" : hover ? "hover" : "none";
     const showAdd = state !== "none" && topLevelIndex >= 0 && canInsert;
+    // Clear of the section's text and hints (#1826).
+    const add = useRef<HTMLButtonElement>(null);
+    useAddPlace(add, componentId, showAdd);
     const boxFields = isSelected && canInsert ? (spacing?.fieldsOf(componentType) ?? []) : [];
     // The element holding it, whose place can hide its width (an Image in a Footer column, HF-9).
     const parent = usePuck((state) => {
@@ -476,6 +491,7 @@ export function createSelectionOutline(
       <div ref={ref} className="wf-outline" data-state={state} data-wf-id={componentId}>
         {showAdd ? (
           <button
+            ref={add}
             type="button"
             className="wf-add"
             data-wf-tip={t("canvas.addSection")}

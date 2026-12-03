@@ -3,19 +3,21 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { CANVAS_INNER } from "@webforge/engine/puck-dom";
+import { CANVAS_INNER, drawnHintBox } from "@webforge/engine/puck-dom";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
 import { sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { settled } from "./settled.js";
 
 // The editor's marks on the canvas, at any zoom (#1789, UI rules §8.2 and §8.4): a hint is drawn at
 // 11 px on screen or more without moving the page, and the selection's spacing grips cover none of
 // the hint or of the section's text, all inside the page. A side too thin for its grip moves it
 // outside the edge, or, at the page's edge, onto the edge, where at Fit in a small window it may
-// cover 1 px of the text (coordinator, 1 Dec 2026), never more.
+// cover 1 px of the text (coordinator, 1 Dec 2026), never more. A section's floating + covers none of
+// its text or hint, nor the next section's (#1826).
 
 let app: ElectronApplication | undefined;
 let page: Page;
@@ -49,6 +51,8 @@ type Marks = {
   readonly grips: readonly { readonly name: string; readonly box: Box }[];
   /** The floating + on the section's bottom edge, where shown. */
   readonly add?: Box;
+  /** The boxes of the next section's text, line by line, which the + mustn't cover either (#1826). */
+  readonly below: readonly Box[];
   /** The page's width. */
   readonly width: number;
   /** The section's height: it grows if its hint lays the page out at its drawn size. */
@@ -62,7 +66,7 @@ async function marks(section: Locator): Promise<Marks> {
     .evaluate(
       (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
     );
-  return section.evaluate((element, zoom) => {
+  const seen = await section.evaluate((element, zoom) => {
     const document = element.ownerDocument;
     const view = document.defaultView;
     if (view === null) throw new Error("No canvas window");
@@ -82,43 +86,22 @@ async function marks(section: Locator): Promise<Marks> {
       }
     }
     const hint = element.querySelector<HTMLElement>("[data-wf-hint]");
-    let drawnHint: Marks["hint"];
-    if (hint !== null) {
-      // The hint's text is drawn by its ::after, which has no box of its own to read: measured as
-      // a copy of it, at its size and wrapping as it does, from the slot it is drawn over.
-      const drawn = view.getComputedStyle(hint, "::after");
-      const probe = document.createElement("span");
-      probe.textContent = hint.dataset["wfHint"] ?? "";
-      Object.assign(probe.style, {
-        position: "absolute",
-        font: drawn.font,
-        lineHeight: drawn.lineHeight,
-        width: "max-content",
-        maxWidth: drawn.maxWidth,
-        padding: drawn.padding,
-        whiteSpace: drawn.whiteSpace,
-      });
-      document.body.append(probe);
-      const size = probe.getBoundingClientRect();
-      probe.remove();
-      const slot = onPage(hint.getBoundingClientRect());
-      const middle = (slot.top + slot.bottom) / 2;
-      // Drawn further left where it would run past the page's edge (`keepHintsOnPage`).
-      const left = slot.left - px(hint.style.getPropertyValue("--wf-hint-shift"));
-      drawnHint = {
-        size: px(drawn.fontSize),
-        box: {
-          left,
-          right: left + size.width,
-          top: middle - size.height / 2,
-          bottom: middle + size.height / 2,
-        },
-      };
-    }
+    // Its drawn text's size; where it's drawn is measured below, as the + is placed (#1826).
+    const hintSize =
+      hint === null ? undefined : px(view.getComputedStyle(hint, "::after").fontSize);
     return {
       zoom,
-      ...(drawnHint === undefined ? {} : { hint: drawnHint }),
+      scroll: { x: view.scrollX, y: view.scrollY },
+      ...(hintSize === undefined ? {} : { hintSize }),
       text: [...texts(element)].flatMap((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return [...range.getClientRects()].map(onPage);
+      }),
+      // The next element on the page, past Puck's wrapper round this one.
+      below: [
+        ...texts(element.parentElement?.nextElementSibling ?? document.createElement("i")),
+      ].flatMap((node) => {
         const range = document.createRange();
         range.selectNodeContents(node);
         return [...range.getClientRects()].map(onPage);
@@ -135,6 +118,17 @@ async function marks(section: Locator): Promise<Marks> {
       height: outer.bottom - outer.top,
     };
   }, zoom);
+  const { scroll, hintSize, ...rest } = seen;
+  if (hintSize === undefined) return rest;
+  // Where the hint's text is drawn: the engine's own measure, which the + is placed by (#1826).
+  const drawn = await section.locator("[data-wf-hint]").first().evaluate(drawnHintBox);
+  const box = {
+    left: drawn.left + scroll.x,
+    right: drawn.right + scroll.x,
+    top: drawn.top + scroll.y,
+    bottom: drawn.bottom + scroll.y,
+  };
+  return { ...rest, hint: { size: hintSize, box } };
 }
 
 const meets = (a: Box, b: Box) =>
@@ -156,7 +150,8 @@ function reach(name: string, grip: Box, box: Box, zoom: number): number {
 /**
  * What's wrong with `seen`, as "what: why", so a failure names every fault at once. A grip's
  * target may reach `allowance` px on screen into the section's text or its hint, and no more; it
- * meets no other grip's target, nor the floating + (#1821).
+ * meets no other grip's target, nor the floating + (#1821). The + covers none of the section's text
+ * or hint, nor the next section's text (#1826).
  */
 function faults(seen: Marks, allowance: number): string[] {
   const found: string[] = [];
@@ -174,6 +169,15 @@ function faults(seen: Marks, allowance: number): string[] {
       found.push(`${name} grip: outside the page`);
     }
     if (seen.add !== undefined && meets(box, seen.add)) found.push(`${name} grip: over the +`);
+  }
+  // The + covers none of the section's text or hint, nor the next section's text, inside the page
+  // (#1826, UI rules §8.2).
+  if (seen.add !== undefined) {
+    const add = seen.add;
+    if (seen.text.some((text) => meets(add, text))) found.push("the +: over the section's text");
+    if (seen.hint !== undefined && meets(add, seen.hint.box)) found.push("the +: over the hint");
+    if (seen.below.some((text) => meets(add, text))) found.push("the +: over the next section");
+    if (add.left < 0 || add.right > seen.width) found.push("the +: outside the page");
   }
   seen.grips.forEach(({ name, box }, at) => {
     for (const other of seen.grips.slice(at + 1)) {
@@ -261,6 +265,16 @@ for (const size of [
     }
     // Zooming never lays the page out again (§8.2): the hint's slot stays its own size.
     expect(new Set(Object.values(heights)).size, JSON.stringify(heights)).toBe(1);
+
+    // The Contact buttons' +, moved clear of its hint, can be pressed where it is at Fit, and still
+    // says what it does (#1826).
+    await selectLayer(/^(On every page )?Contact buttons /);
+    await zoom.selectOption("fit");
+    await settledFit(page);
+    const add = canvas().locator(".wf-add").first();
+    await expect(add).toHaveAccessibleName("Add a section here");
+    await expect(add).toHaveAttribute("data-wf-tip", "Add a section here");
+    await settled(add, "the +", { scroll: false });
   });
 }
 

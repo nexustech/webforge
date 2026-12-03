@@ -18,15 +18,19 @@ import {
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import type { FieldDrag } from "../canvas-engine.js";
+import { type Box, textLines } from "./bar-placement.js";
+import { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
+import { visibleSideways } from "./canvas-scroll.js";
 import { canvasZoom } from "./canvas-zoom.js";
 import { startGripDrag } from "./grip-drag.js";
-import { componentSelector, elementOf } from "./puck-dom.js";
+import { ACTION_BAR, COMPONENT, componentSelector, elementOf, shownElementOf } from "./puck-dom.js";
 
 /**
  * The box that holds `element`'s padding: itself, or the column inside it of a section that is a
@@ -230,6 +234,177 @@ export function placeGrips(
       left: Math.floor(padding.left * zoom),
     },
   };
+}
+
+/** The floating +'s size on screen (UI1), and its gap from an edge it sits past, a grip's. */
+const ADD_SIZE = 24;
+const ADD_GAP = 3;
+
+/**
+ * Where a section's floating + goes (#1826): `outside` its bottom edge, or on it moved `shift`
+ * along it to the right, in the page's pixels.
+ */
+export type AddPlace = { readonly outside: boolean; readonly shift: number };
+
+/** The + as it was: centred on the section's bottom edge. */
+export const ADD_ON_EDGE: AddPlace = { outside: false, shift: 0 };
+
+/**
+ * Where a section's floating + goes (#1826, UI rules §8.2), so it covers none of the section's
+ * text or hint. Centred on the bottom edge, half of it inside, where the section's bottom padding
+ * holds that half ({@link ADD_SIZE} / 2 on screen) and none of `obstacles` reaches it; otherwise just below the edge, past
+ * {@link ADD_GAP}, where the page has room for all of it there before the next section's text
+ * (`roomBelow`) and none of `obstacles` is there (a bar placed below its element); otherwise on the edge, moved right along it to the first place clear of
+ * `obstacles` (the texts, hints and bars it mustn't cover), inside the section and the part of
+ * the page the canvas shows. The top and bottom grips sit left of the middle, so it never meets
+ * them. Where no place is clear, it stays centred. Boxes in the canvas's view, padding and room in
+ * the page's pixels, at `zoom`.
+ */
+export function placeAdd(
+  edge: { readonly left: number; readonly right: number; readonly bottom: number },
+  paddingBottom: number,
+  roomBelow: number,
+  obstacles: readonly Box[],
+  shown: { readonly left: number; readonly right: number },
+  zoom: number,
+): AddPlace {
+  const half = ADD_SIZE / 2 / zoom;
+  const centre = (edge.left + edge.right) / 2;
+  // Only what reaches the band the + covers on the edge, across it.
+  const near = obstacles.filter(
+    (box) => box.bottom > edge.bottom - half && box.top < edge.bottom + half,
+  );
+  const across = (x: number) => near.filter((box) => box.right > x - half && box.left < x + half);
+  // Centred on the edge where the padding holds its inner half and nothing reaches it there: a
+  // hint drawn larger than its slot at a low zoom can (#1789).
+  if (paddingBottom * zoom >= ADD_SIZE / 2 && across(centre).length === 0) return ADD_ON_EDGE;
+  // Below the edge, where nothing it mustn't cover is: not a bar placed below its element.
+  const below = {
+    left: centre - half,
+    right: centre + half,
+    top: edge.bottom + ADD_GAP / zoom,
+    bottom: edge.bottom + (ADD_GAP + ADD_SIZE) / zoom,
+  };
+  const free = !obstacles.some(
+    (box) =>
+      box.left < below.right &&
+      box.right > below.left &&
+      box.top < below.bottom &&
+      box.bottom > below.top,
+  );
+  if (roomBelow * zoom >= ADD_SIZE + ADD_GAP && free) return { outside: true, shift: 0 };
+  const to = Math.min(edge.right, shown.right) - half;
+  // From the middle, past whatever is in the way, until a place is clear or the edge runs out.
+  for (let x = Math.max(centre, edge.left + half, shown.left + half); x <= to; ) {
+    const inTheWay = across(x);
+    if (inTheWay.length === 0) return { outside: false, shift: Math.round((x - centre) * 10) / 10 };
+    x = Math.max(...inTheWay.map((box) => box.right)) + half;
+  }
+  return ADD_ON_EDGE;
+}
+
+/**
+ * Places section `nodeId`'s floating + (`add`, in its outline) by {@link placeAdd} (#1826): its
+ * texts, hints and the next section's, and the editor's bars, are what it keeps clear of. Placed
+ * again when the section's size, the zoom or the window changes, never for the text alone, so it
+ * keeps still under the pointer while the section's text is typed; and once the site's fonts load. Sets `data-outside` and
+ * `--wf-add-shift` on the +, while it's `shown`.
+ */
+export function useAddPlace(
+  add: RefObject<HTMLButtonElement | null>,
+  nodeId: string,
+  shown: boolean,
+): void {
+  const placed = useRef("");
+  const replace = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const button = add.current;
+    const outline = button?.parentElement;
+    const document = button?.ownerDocument;
+    const view = document?.defaultView;
+    if (!button || !outline || !document || !view) return;
+    const outer = view.frameElement?.ownerDocument.defaultView ?? null;
+    placed.current = "";
+    const place = () => {
+      const wrapper = document.querySelector(componentSelector(nodeId));
+      const element = wrapper === null ? null : shownElementOf(wrapper);
+      if (wrapper === null || element === null) return;
+      const zoom = canvasZoom(outline);
+      const edge = element.getBoundingClientRect();
+      // Only when its size, the zoom or the window changed: not as its text is typed.
+      const key = `${Math.round(edge.width)}×${Math.round(edge.height)}@${zoom}|${outer?.innerWidth}`;
+      if (key === placed.current) return;
+      placed.current = key;
+      const box = paddingBoxOf(element);
+      const paddingBottom = Number.parseFloat(view.getComputedStyle(box).paddingBottom) || 0;
+      // The next section's text starts below its top padding; with none, the page's end.
+      let next = wrapper.nextElementSibling;
+      while (next !== null && !next.matches(COMPONENT)) next = next.nextElementSibling;
+      const nextElement = next === null ? null : shownElementOf(next);
+      let roomBelow = document.documentElement.scrollHeight - (edge.bottom + view.scrollY);
+      if (nextElement !== null) {
+        const nextBox = paddingBoxOf(nextElement);
+        const nextTop = Number.parseFloat(view.getComputedStyle(nextBox).paddingTop) || 0;
+        roomBelow = nextBox.getBoundingClientRect().top + nextTop - edge.bottom;
+      }
+      const obstacles = [element, nextElement].flatMap((each) =>
+        each === null
+          ? []
+          : [
+              ...textLines(each),
+              ...[...each.querySelectorAll<HTMLElement>(`[${CANVAS_HINT_ATTRIBUTE}]`)].map(
+                drawnHintBox,
+              ),
+            ],
+      );
+      for (const bar of document.querySelectorAll(ACTION_BAR)) {
+        obstacles.push(bar.getBoundingClientRect());
+      }
+      const frame = (view.frameElement ?? null) as HTMLElement | null;
+      const sideways = frame === null ? null : visibleSideways(frame);
+      const shown =
+        sideways === null
+          ? { left: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY }
+          : { left: sideways.left - view.scrollX, right: sideways.right - view.scrollX };
+      const where = placeAdd(edge, paddingBottom, roomBelow, obstacles, shown, zoom);
+      button.toggleAttribute("data-outside", where.outside);
+      if (where.shift === 0) button.style.removeProperty("--wf-add-shift");
+      else button.style.setProperty("--wf-add-shift", `${where.shift}px`);
+    };
+    replace.current = place;
+    place();
+    // The section's size: the outline is drawn over it.
+    const resizes = new view.ResizeObserver(() => place());
+    resizes.observe(outline);
+    outer?.addEventListener("resize", place);
+    // Placed again, whatever its key: once the site's fonts load, which size its text and hints
+    // afresh (a hint wraps one way in the fallback font and another in the site's).
+    const fontsLoaded = () => {
+      placed.current = "";
+      place();
+    };
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
+    // A hint drawn afresh: `keepHintsOnPage` gives it the room it wraps in, and moves it, after the
+    // + is first placed, and as the zoom and the window change (#1789). Its style only, so text
+    // typed in the section doesn't move the +.
+    const hintsChanged = new view.MutationObserver(fontsLoaded);
+    const section = document.querySelector(componentSelector(nodeId));
+    if (section !== null) {
+      for (const hint of section.querySelectorAll(`[${CANVAS_HINT_ATTRIBUTE}]`)) {
+        hintsChanged.observe(hint, { attributes: true, attributeFilter: ["style"] });
+      }
+    }
+    return () => {
+      hintsChanged.disconnect();
+      resizes.disconnect();
+      outer?.removeEventListener("resize", place);
+      document.fonts?.removeEventListener("loadingdone", fontsLoaded);
+      replace.current = null;
+    };
+  }, [add, nodeId, shown]);
+  // A change of zoom draws the outline again, at the same size: placed again by its key.
+  useLayoutEffect(() => replace.current?.());
 }
 
 /** No grip moved: every side holds its padding grip inside. */
