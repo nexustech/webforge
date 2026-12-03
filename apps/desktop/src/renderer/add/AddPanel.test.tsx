@@ -126,7 +126,9 @@ describe("AddPanel (F-ED-1)", () => {
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Hero"]);
     await userEvent.type(screen.getByRole("searchbox"), "es and more");
 
-    expect(screen.getByText("Nothing matches “heroes and more”.")).toBeTruthy();
+    expect(
+      screen.getByText("Nothing matches “heroes and more”. Try other words, or clear the search."),
+    ).toBeTruthy();
   });
 
   it("says why one element can't go where others can, keeping it reachable (#1677)", async () => {

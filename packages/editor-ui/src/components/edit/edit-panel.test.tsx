@@ -1129,7 +1129,9 @@ describe("style field renderers (1.14 part 2)", () => {
 
     await user.clear(search);
     await user.type(search, "nothing like it");
-    expect(screen.getByText("No options match your search.")).toBeDefined();
+    expect(
+      screen.getByText("No options match your search. Try other words, or clear the search."),
+    ).toBeDefined();
 
     await user.keyboard("{Escape}");
     expect((search as HTMLInputElement).value).toBe("");

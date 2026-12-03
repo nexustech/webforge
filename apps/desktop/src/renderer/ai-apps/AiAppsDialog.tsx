@@ -17,6 +17,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   ErrorText,
   TextInput,
   ToggleGroup,
@@ -627,7 +628,7 @@ export function AiAppsDialog({
             ) : null}
             <section aria-label={t("aiApps.list")}>
               {status.apps.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("aiApps.none")}</p>
+                <EmptyState>{t("aiApps.none")}</EmptyState>
               ) : (
                 <ul className="flex flex-col gap-1">
                   {status.apps.map((app) => (

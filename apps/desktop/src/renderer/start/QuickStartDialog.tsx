@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   Form,
   type FormState,
   ScrollArea,
@@ -507,7 +508,7 @@ function PagesStep({
         </section>
         <section className="flex flex-col gap-2">
           {answers.category === null ? (
-            <p className="m-0 text-sm text-muted-foreground">{t("quickStart.noType")}</p>
+            <EmptyState>{t("quickStart.noType")}</EmptyState>
           ) : (
             <>
               <h3 className="m-0 text-sm font-semibold">

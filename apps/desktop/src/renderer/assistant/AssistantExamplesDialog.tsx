@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   fieldControlClass,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -71,9 +72,9 @@ export function AssistantExamplesDialog({
         {/* A plain scroller, as the licences': the dialog keeps its height on screen. */}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
           {topics.length === 0 ? (
-            <p role="status" className="m-0 text-sm text-muted-foreground">
+            <EmptyState role="status">
               {t("assistant.examples.none", { query: query.trim() })}
-            </p>
+            </EmptyState>
           ) : (
             topics.map(({ topic, title, examples }) => (
               <section key={topic} aria-labelledby={`${searchId}-${topic}`}>

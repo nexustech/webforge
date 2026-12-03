@@ -17,7 +17,7 @@ export const help = {
   "diagnostics.computerLabel": "This computer",
   "diagnostics.computer":
     "{appName} {version} ({channel}) on {platform} {osVersion}, {arch}, {memory} GB of memory, display at {scale}%, in {language}",
-  "diagnostics.none": "Nothing counted yet",
+  "diagnostics.none": "Nothing counted yet: it fills in as you use {appName}.",
   "diagnostics.counted": "What's counted",
   "diagnostics.row": "{words}: {count}",
   "diagnostics.byName": "{words} › {name}",

@@ -8,7 +8,7 @@ export const blog = {
   "blog.name": "Blog",
   "blog.newPost": "New Post",
   "blog.newPostTitle": "New post",
-  "blog.noPosts": "No posts yet",
+  "blog.noPosts": "No posts yet: add one with +",
   // The Blog's fields, beside each post's title.
   "blog.field.date": "Date",
   "blog.field.summary": "Summary",

@@ -1,9 +1,10 @@
 import { t } from "@webforge/i18n";
-import { PaletteIcon } from "lucide-react";
+import { MousePointerClickIcon, PaletteIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { ActionField } from "../form/form-fields.js";
 import { Button } from "../ui/button.js";
+import { EmptyState } from "../ui/empty-state.js";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
 import { BoxField } from "./box-field.js";
 import type { EditPanelField, EditPanelProps, FieldGroup } from "./edit-panel-types.js";
@@ -87,9 +88,9 @@ export function EditPanel({
   const renderers: FieldRenderers = { ...BUILT_IN, ...useFieldRenderers() };
   if (heading === undefined) {
     return (
-      <p className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
+      <EmptyState icon={MousePointerClickIcon} className="h-full justify-center">
         {t("editPanel.empty")}
-      </p>
+      </EmptyState>
     );
   }
   const wanted = query.trim().toLocaleLowerCase();

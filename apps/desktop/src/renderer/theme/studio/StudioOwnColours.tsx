@@ -9,6 +9,7 @@ import {
   Button,
   ColourPicker,
   cn,
+  EmptyState,
   fieldControlClass,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
@@ -104,6 +105,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
           {t("theme.studio.own.add")}
         </Button>
       </div>
+      {/* empty state: the section's hint, which reads differently once it has colours */}
       <p className="m-0 text-xs text-muted-foreground">
         {full
           ? t("theme.studio.own.full", { count: OWN_COLORS_MAX })
@@ -186,7 +188,9 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
             );
           })}
           {shown.length === 0 ? (
-            <li className="text-xs text-muted-foreground">{t("theme.studio.own.noMatch")}</li>
+            <li>
+              <EmptyState role="status">{t("theme.studio.own.noMatch")}</EmptyState>
+            </li>
           ) : null}
         </ul>
       )}

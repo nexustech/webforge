@@ -156,7 +156,7 @@ export const canvas = {
   "editPanel.tabs": "Edit panel sections",
   "editPanel.content": "Content",
   "editPanel.style": "Style",
-  "editPanel.empty": "Select an element to edit it",
+  "editPanel.empty": "Select an element on the page, or in Layers, to edit it.",
   // While several elements are selected (1.31).
   "editPanel.several": "{count} elements selected",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
@@ -174,11 +174,11 @@ export const canvas = {
   "bulk.overfull":
     "What you're copying holds a Columns with more than four columns. Remove one first, then copy it.",
   "bulk.last": "{item} is already last: nothing moved.",
-  "editPanel.noFields": "Nothing to change here",
+  "editPanel.noFields": "Nothing to change here. Select another element, or the section it's in.",
   // The Edit panel's search field (UX-13): the fields whose name has the text are shown.
   "editPanel.search": "Search options",
   "editPanel.searchPlaceholder": "Search options",
-  "editPanel.noMatches": "No options match your search.",
+  "editPanel.noMatches": "No options match your search. Try other words, or clear the search.",
   // Back to the element's defaults (UX-13, UX-18): a field's right-click menu, and Ctrl/Cmd + Esc.
   "editPanel.resetField": "Reset to Default",
   "editPanel.resetToLook": "Reset to Theme's Look",
@@ -261,11 +261,13 @@ export const canvas = {
   "itemCss.markup.hint":
     "As the export writes this item. One difference: a PNG image is shown with a .png fallback, which the export writes as a .jpg when the image has no transparency.",
   "itemCss.classes": "Classes by control",
-  "itemCss.classes.none": "No Appearance control sets a class on this item.",
+  "itemCss.classes.none":
+    "No Appearance control sets a class on this item. Set one in the Edit panel's Appearance.",
   "itemCss.classes.tokens": "Uses {tokens}",
   "itemCss.classes.fromLook": "(the theme's look)",
   "itemCss.rules": "Stylesheet rules",
-  "itemCss.rules.none": "This item's classes add no rules to the stylesheet.",
+  "itemCss.rules.none":
+    "This item's classes add no rules to the stylesheet. Add some for them in the Stylesheet.",
   "itemCss.copy": "Copy",
   "itemCss.copy.label": "Copy {part}",
   "itemCss.copied": "Copied",

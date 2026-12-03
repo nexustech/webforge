@@ -192,7 +192,9 @@ describe("EditPanelHost", () => {
   it("asks for a selection when nothing is selected", () => {
     setup(null);
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
   });
 
   it("says how many elements are selected while several are (1.31)", () => {
@@ -308,7 +310,9 @@ describe("EditPanelHost", () => {
     });
     fireEvent.blur(input);
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
     expect(labels()).toEqual(["Edited Heading text", "Deleted Heading"]);
     const section = currentPage(session)?.doc.content[0];
     expect(section?.props.content).toEqual([]);
@@ -324,7 +328,9 @@ describe("EditPanelHost", () => {
       }),
     );
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
   });
 
   it("edits an element of a linked copy in its shared section, which every copy shows (F-ED-23)", async () => {

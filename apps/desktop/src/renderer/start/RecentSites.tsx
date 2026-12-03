@@ -1,4 +1,12 @@
-import { Button, cn, FileName, fieldControlClass, Loading, WithTooltip } from "@webforge/editor-ui";
+import {
+  Button,
+  cn,
+  EmptyState,
+  FileName,
+  fieldControlClass,
+  Loading,
+  WithTooltip,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -91,9 +99,7 @@ export function RecentSites({
         />
       </div>
       {shown.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground" role="status">
-          {t("site.start.noMatch", { query: query.trim() })}
-        </p>
+        <EmptyState role="status">{t("site.start.noMatch", { query: query.trim() })}</EmptyState>
       ) : (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 p-0">
           {shown.map((site) => (

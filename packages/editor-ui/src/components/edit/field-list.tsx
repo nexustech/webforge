@@ -10,6 +10,7 @@ import {
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
 import { tipWithReason } from "../ui/disabled-reason.js";
+import { EmptyState } from "../ui/empty-state.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
@@ -167,9 +168,9 @@ export function FieldList({
 }: FieldListProps) {
   if (fields.length === 0) {
     return (
-      <p className="p-3 text-xs text-muted-foreground">
+      <EmptyState {...(query === "" ? {} : { role: "status" as const })}>
         {query === "" ? t("editPanel.noFields") : t("editPanel.noMatches")}
-      </p>
+      </EmptyState>
     );
   }
   const groups = optionGroupsOf(tab, fields);

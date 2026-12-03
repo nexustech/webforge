@@ -7,6 +7,7 @@ import {
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  EmptyState,
   fieldControlClass,
   HoverCard,
   HoverCardContent,
@@ -291,9 +292,7 @@ export function AddPanel({
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>
         {groups.length === 0 ? (
-          <p className="m-0 px-2 text-xs text-muted-foreground">
-            {t("add.noMatch", { query: query.trim() })}
-          </p>
+          <EmptyState role="status">{t("add.noMatch", { query: query.trim() })}</EmptyState>
         ) : (
           groups.map((group) => {
             const name = group.category || t("add.other");
