@@ -2,6 +2,7 @@ import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { z } from "zod";
 import type { StoreApi } from "zustand/vanilla";
+import type { AppApi } from "../../shared/ipc/app.js";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { TourShowing } from "../editor/window-services.js";
@@ -12,7 +13,8 @@ import { reportFailure } from "../log.js";
 // notice is asked for before, and shown after. Only which notice is kept, in the window's own
 // session storage, which ends with the window: never a name or a path, read from the open site
 // instead. It waits while the tour's offer, or a step of it, is showing, so the person is asked
-// one thing at a time. #1733's notice after a crash comes this way too.
+// one thing at a time. The notice after a crash (#1733) waits the same way: main says once
+// whether there was one, and the start screen shows it too.
 
 /** The notices the window can be asked to show once it has started over. */
 const STARTUP_NOTICES = ["siteCreated", "siteOpenedFromZip"] as const;
@@ -101,30 +103,75 @@ export function showStartupNotice(
 }
 
 /**
- * The notice asked for before the window started over, if any (#1740): shown once the tour isn't,
- * about the site the Recent list has open.
+ * The notice after a crash (#1733): {appName} closed unexpectedly, the work was saved, and a report
+ * was kept on this computer, with the folder's button. Nothing of the report is in it. It stays
+ * until it's closed, so a person who looked away doesn't miss it, and there is only ever one.
+ */
+export function showCrashNotice(app: Pick<AppApi, "openCrashReports">): void {
+  toast.info(t("storage.crash.message"), {
+    id: "crashNotice",
+    description: t("storage.crash.detail"),
+    duration: Number.POSITIVE_INFINITY,
+    closeButton: true,
+    action: {
+      label: t("storage.crash.openFolder"),
+      onClick: () => {
+        app
+          .openCrashReports()
+          .catch((error: unknown) => reportFailure("storage.crashNotice", error));
+      },
+    },
+  });
+}
+
+/**
+ * Asks main, once, whether {appName} closed unexpectedly since the person was told, and if so
+ * shows the notice through `when`: at once, or once the tour isn't showing.
+ */
+export function crashNoticeOnce(
+  app: Pick<AppApi, "takeCrashNotice" | "openCrashReports">,
+  when: (show: () => void) => void = (show) => show(),
+): void {
+  app
+    .takeCrashNotice()
+    .then((crashed) => {
+      if (crashed) when(() => showCrashNotice(app));
+    })
+    .catch((error: unknown) => reportFailure("storage.crashNotice", error));
+}
+
+/**
+ * The notices for when the window has started (#1740, #1733), each shown once the tour isn't: the
+ * one asked for before the window started over, about the site the Recent list has open, and the
+ * notice after a crash.
  */
 export const startupNoticesArea: Area<WindowContext> = {
   id: "startupNotices",
   uses: [TourShowing],
   register: ({ api, use }) => {
-    const notice = takeStartupNotice();
-    if (notice === undefined) return () => undefined;
+    const tour = use(TourShowing);
+    const cancels: (() => void)[] = [];
     let stopped = false;
-    const show = () => {
-      void api.project
-        .listRecent()
-        .then((sites) => {
-          const open = sites.find((site) => site.open);
-          if (stopped || open === undefined) return;
-          showStartupNotice(notice, open);
-        })
-        .catch((error: unknown) => reportFailure("site.startupNotice", error));
-    };
-    const cancel = whenNotBusy(use(TourShowing), show);
+    const notice = takeStartupNotice();
+    if (notice !== undefined) {
+      const show = () => {
+        void api.project
+          .listRecent()
+          .then((sites) => {
+            const open = sites.find((site) => site.open);
+            if (stopped || open === undefined) return;
+            showStartupNotice(notice, open);
+          })
+          .catch((error: unknown) => reportFailure("site.startupNotice", error));
+      };
+      cancels.push(whenNotBusy(tour, show));
+    }
+    crashNoticeOnce(api.app, (show) => {
+      if (!stopped) cancels.push(whenNotBusy(tour, show));
+    });
     return () => {
       stopped = true;
-      cancel();
+      for (const cancel of cancels) cancel();
     };
   },
 };

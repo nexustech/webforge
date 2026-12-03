@@ -2,16 +2,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Toaster, toast } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import { useEffect } from "react";
-import { type StartupNotice, showStartupNotice } from "./startup-notices.js";
+import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startup-notices.js";
 
 // The notices that end four tasks by saying they worked and what to do next (#1740): a new site
 // and a site opened from a ZIP, once the window has started over, a version saved, and posts
-// imported. Each as the app shows it, at the bottom of the window.
+// imported. Each as the app shows it, at the bottom of the window. And the notice after a crash
+// (#1733), which says what happened and where its report is, instead of a box to close.
 
 const SITE = { name: "Rosa's Bakery", fileName: "Rosa's Bakery.wforge", folder: "Documents" };
 
 /** Which notice the story shows. */
-type Shown = StartupNotice | "versionSaved" | "postsImported";
+type Shown = StartupNotice | "versionSaved" | "postsImported" | "crashed";
 
 /** Shows `shown`'s notice as the window does. */
 function Notice({ shown }: { readonly shown: Shown }) {
@@ -21,6 +22,8 @@ function Notice({ shown }: { readonly shown: Shown }) {
         description: t("versionHistory.savedNext"),
         action: { label: t("versionHistory.savedOpen"), onClick: () => undefined },
       });
+    } else if (shown === "crashed") {
+      showCrashNotice({ openCrashReports: async () => null });
     } else if (shown === "postsImported") {
       toast.success(plural("blog.import.done", 12), {
         description: t("blog.import.doneNext", { blog: "News" }),
@@ -59,3 +62,9 @@ export const VersionSaved: Story = { args: { shown: "versionSaved" } };
 
 /** Posts imported: where they are, by the blog's own name. */
 export const PostsImported: Story = { args: { shown: "postsImported" } };
+
+/**
+ * After a crash, on the next start (#1733): it happened, the work was saved, and the report's
+ * folder, until it's closed.
+ */
+export const Crashed: Story = { args: { shown: "crashed" } };
