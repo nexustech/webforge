@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # Styling
@@ -24,7 +24,7 @@ The **Appearance** group, at the top of the Style tab, is on every section and e
 - **Box:** **Corners**, **Border**, **Border colour** and **Shadow**, and **Space inside** (padding) on elements.
 - **Opacity**.
 
-_Same as theme_ means the item follows the theme. Every option except Font can be [different on each device](edit-panel.md#different-on-each-device).
+_Same as theme_ means the item follows the theme. In a colour list it shows as a swatch with a line through it, so it can't be taken for white; _Another colour…_ shows a plus until you choose a colour of your own. Every option except Font can be [different on each device](edit-panel.md#different-on-each-device).
 
 The items inside a section, such as a Feature, a Step, a Testimonial, a team member, a pricing plan or an FAQ question, have no Appearance group, and no **Style** on their bar. They take their look from their section and the theme, so every item in a section looks alike:
 

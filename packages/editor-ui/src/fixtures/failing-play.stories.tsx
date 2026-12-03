@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
 // Stories whose plays fail on purpose, for e2e/visual/stories.spec.ts's self-test (#1835): it
-// checks that the suite fails each with its message, as it must any story whose play fails.
+// checks that the suite fails each with its message, as it must any story whose play fails, and
+// one that turns throwing off by that setting (#1858).
 // `fails-on-purpose` keeps them out of the suite's other checks, and `!dev` out of the sidebar.
 // Each message starts with FAILS_ON_PURPOSE, which the self-test looks for.
 
@@ -21,6 +22,17 @@ type Story = StoryObj<typeof meta>;
 export const Throws: Story = {
   play: () => {
     throw new Error(`${FAILS_ON_PURPOSE}: a play that throws`);
+  },
+};
+
+/**
+ * A play that throws, in a story that turns throwing off (#1858): Storybook shows nothing, so the
+ * suite fails the setting itself, on every story.
+ */
+export const ThrowingOff: Story = {
+  parameters: { throwPlayFunctionExceptions: false },
+  play: () => {
+    throw new Error(`${FAILS_ON_PURPOSE}: a play that throws, with throwing turned off`);
   },
 };
 

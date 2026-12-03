@@ -13,6 +13,8 @@ export const RELEASES: readonly ({ readonly version: string } & StoredFormats)[]
   { version: "0.2.0", fileFormat: 2, siteFormat: 15 },
   { version: "0.3.0", fileFormat: 2, siteFormat: 17 },
   { version: "0.3.1", fileFormat: 2, siteFormat: 22 },
+  { version: "0.4.0", fileFormat: 2, siteFormat: 22 },
+  { version: "0.5.0", fileFormat: 2, siteFormat: 22 },
 ];
 
 /** `a` against `b` as versions, part by part: negative, zero or positive. */

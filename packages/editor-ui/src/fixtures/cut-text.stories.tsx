@@ -65,3 +65,119 @@ export const CutInAChild: Story = {
 export const Fits: Story = {
   render: () => <p className="w-[60rem] truncate">{LONG}</p>,
 };
+
+/**
+ * Squeezed to 1 px by its row, with a tooltip that shows it whole: it fails, as nothing of it can
+ * be read where it stands (#1880).
+ */
+export const SqueezedWithTooltip: Story = {
+  render: () => (
+    <div className="flex w-40">
+      <span className="w-[calc(100%-1px)] shrink-0" />
+      <WithTooltip tooltip={LONG} whenCut>
+        <button type="button" className="min-w-0 truncate">
+          {LONG}
+        </button>
+      </WithTooltip>
+    </div>
+  ),
+};
+
+/** For screen readers only (`sr-only`): left out. */
+export const VisuallyHidden: Story = {
+  render: () => <p className="sr-only">{LONG}</p>,
+};
+
+/** Clipped away as cmdk hides its label (`clip: rect(0, 0, 0, 0)`): left out. */
+export const ClippedAway: Story = {
+  render: () => (
+    <p
+      className="absolute -m-px size-px overflow-hidden border-0 p-0 whitespace-nowrap"
+      style={{ clip: "rect(0, 0, 0, 0)" }}
+    >
+      {LONG}
+    </p>
+  ),
+};
+
+/** Cut, and masked away whole by a `clip-path` that shows none of it: left out. */
+export const MaskedAway: Story = {
+  render: () => (
+    <p className="w-40 truncate" style={{ clipPath: "inset(50%)" }}>
+      {LONG}
+    </p>
+  ),
+};
+
+/** Cut, with a `clip-path` that shows part of it, and no tooltip: it fails, as part is shown. */
+export const PartlyMasked: Story = {
+  render: () => (
+    <p className="w-40 truncate" style={{ clipPath: "inset(0 25% 0 0)" }}>
+      {LONG}
+    </p>
+  ),
+};
+
+/**
+ * Cut with an ellipsis, and cut again by the list round it, which is narrower, with no tooltip: it
+ * fails (#1887), as a breadcrumb's step did.
+ */
+export const ClippedByItsList: Story = {
+  render: () => (
+    <ol className="flex w-20 overflow-x-clip">
+      <li className="shrink-0">
+        <button type="button" className="w-40 truncate">
+          {LONG}
+        </button>
+      </li>
+    </ol>
+  ),
+};
+
+/** The same, with a tooltip that shows it whole: it passes. */
+export const ClippedByItsListWithTooltip: Story = {
+  render: () => (
+    <ol className="flex w-20 overflow-x-clip">
+      <li className="shrink-0">
+        <WithTooltip tooltip={LONG} whenCut>
+          <button type="button" className="w-40 truncate">
+            {LONG}
+          </button>
+        </WithTooltip>
+      </li>
+    </ol>
+  ),
+};
+
+/** Cut by a list narrower than its first letter and the ellipsis: squeezed, so it fails. */
+export const ClippedToALetter: Story = {
+  render: () => (
+    <ol className="flex w-1 overflow-x-clip">
+      <li className="shrink-0">
+        <WithTooltip tooltip={LONG} whenCut>
+          <button type="button" className="w-40 truncate">
+            {LONG}
+          </button>
+        </WithTooltip>
+      </li>
+    </ol>
+  ),
+};
+
+/** On one line in a box that scrolls sideways: its overflow can be scrolled to, so it passes. */
+export const InAScrollArea: Story = {
+  render: () => (
+    <div className="w-20 overflow-x-auto">
+      <p className="whitespace-nowrap">{LONG}</p>
+    </div>
+  ),
+};
+
+/** Slid wholly out of the box that clips it, as a closed drawer's text is: left out. */
+export const SlidOutOfSight: Story = {
+  render: () => (
+    <div className="w-40 overflow-hidden">
+      <p className="translate-x-[200%] whitespace-nowrap">{LONG}</p>
+    </div>
+  ),
+};
