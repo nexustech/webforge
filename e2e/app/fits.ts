@@ -68,8 +68,8 @@ export async function openBothColumns(page: Page): Promise<void> {
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // From the strip's 36 px to the default 300 px, 4 px at a time as a hand drags: a first step that
-  // leaves the edge's grip at once loses the drag, and the column stays folded.
+  // From the strip's 36 px to the default 300 px, 4 px at a time, so the first move stays on the
+  // edge: one that lands on the canvas's iframe loses the drag, and the column stays folded (#1918).
   await page.mouse.move(x + 264, y, { steps: 66 });
   await page.mouse.up();
   await expect(page.getByRole("region", { name: "Left panels" })).toBeVisible();
