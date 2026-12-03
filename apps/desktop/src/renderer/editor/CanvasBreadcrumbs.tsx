@@ -78,14 +78,22 @@ export function BreadcrumbSteps(props: TrailProps) {
   );
 }
 
-/** The steps, the middle ones folded into "…" as far as the line needs ({@link useFitLevel}). */
+/**
+ * The steps, the middle ones folded into "…" as far as the line needs ({@link useFitLevel}); then,
+ * if even that doesn't fit, squeezed.
+ */
 function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
   const list = useRef<HTMLOListElement>(null);
   // Each level folds one more step, from the first after the page; the page and the selected
-  // element always show.
+  // element always show. The level after the last fold squeezes the steps that are left.
   const most = Math.max(0, crumbs.length - 2);
   // Fitted afresh for another trail, staying mounted so a focused step keeps the focus.
-  const folded = useFitLevel(list, most, crumbs.map((crumb) => crumb.id ?? "page").join(" "));
+  const level = useFitLevel(list, most + 1, crumbs.map((crumb) => crumb.id ?? "page").join(" "));
+  const folded = Math.min(level, most);
+  // Squeezed: the steps may cut off with an ellipsis, down to their least widths, with less padding
+  // and no gaps, so each keeps its first letter and the whole ellipsis in any system's fonts, and
+  // together they take no more than they did (#1890).
+  const squeezed = level > most;
   const hidden = crumbs.slice(1, 1 + folded);
   const names = hidden.map((crumb) => crumb.label).join(" › ");
   const step = (crumb: Crumb, index: number) => {
@@ -93,12 +101,16 @@ function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
     return (
       <li
         key={crumb.id ?? "page"}
-        // Whole until every step that can fold has; then the rest may cut off with an ellipsis. The
-        // page's step gives way first, so a long page name never squeezes the selected element's
-        // to nothing; each keeps its first letter (#1731).
+        // Whole until every step that can fold has; then, squeezed, the rest may cut off with an
+        // ellipsis. The page's step gives way first, so a long page name never squeezes the
+        // selected element's to nothing (#1731).
         className={cn(
-          "flex items-center gap-0.5",
-          folded < most ? "shrink-0" : index === 0 && !last ? "min-w-7 shrink-100" : "min-w-10",
+          "flex items-center",
+          !squeezed
+            ? "shrink-0 gap-0.5"
+            : index === 0 && !last
+              ? "min-w-7.5 shrink-100"
+              : "min-w-10.5",
         )}
       >
         {index === 0 ? null : (
@@ -110,7 +122,8 @@ function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
             type="button"
             aria-current={last ? "location" : undefined}
             className={cn(
-              "h-7 max-w-48 truncate rounded-sm px-1.5 outline-none",
+              "h-7 max-w-48 truncate rounded-sm outline-none",
+              squeezed ? "px-0.5" : "px-1.5",
               "hover:bg-hover focus-visible:focus-ring",
               last ? "font-medium text-foreground" : "text-muted-foreground",
             )}
@@ -130,11 +143,14 @@ function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
     <ol
       ref={list}
       // Clipped sideways only, so a focused step's ring shows above and below it.
-      className="m-0 flex min-w-0 flex-1 list-none items-center gap-0.5 overflow-x-clip p-0 text-xs"
+      className={cn(
+        "m-0 flex min-w-0 flex-1 list-none items-center overflow-x-clip p-0 text-xs",
+        !squeezed && "gap-0.5",
+      )}
     >
       {crumbs[0] === undefined ? null : step(crumbs[0], 0)}
       {hidden.length === 0 ? null : (
-        <li className="flex shrink-0 items-center gap-0.5">
+        <li className={cn("flex shrink-0 items-center", !squeezed && "gap-0.5")}>
           <ChevronRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
           {/* The folded steps stay in the list for a screen reader, unseen. */}
           {hidden.map((crumb) => (
@@ -145,8 +161,9 @@ function Trail({ crumbs, onSelect, onOutline }: TrailProps) {
           <DropdownMenu>
             <WithTooltip tooltip={names}>
               <DropdownMenuTrigger
+                // 24 px wide at least, as every control is.
                 className={cn(
-                  "h-7 rounded-sm px-1.5 text-muted-foreground outline-none",
+                  "h-7 min-w-7 rounded-sm px-1.5 text-muted-foreground outline-none",
                   "hover:bg-hover focus-visible:focus-ring",
                 )}
                 // The steps it holds are in the list for a screen reader already.
