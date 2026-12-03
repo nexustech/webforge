@@ -26,6 +26,11 @@ function appPart(
   return { part, preferences };
 }
 
+/** A part's fields as its form draws them first: its spec's, for its initial values. */
+function fieldsOf({ form }: ReturnType<typeof appPart>["part"]) {
+  return typeof form.spec.fields === "function" ? form.spec.fields(form.initial) : form.spec.fields;
+}
+
 /** Settings › App › Updates as the window opens it, for an app at `version`. */
 const updatesPart = (version: string, preferences = createPreferencesStore()) =>
   appPart("updates", version, preferences);
@@ -43,11 +48,7 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
     preferences.change({ interfaceZoom: 1.25 });
     const { part } = appPart("interface", "1.0.0", preferences);
     expect(part.form.initial).toMatchObject({ textSize: "1.25" });
-    const field = (
-      typeof part.form.spec.fields === "function"
-        ? part.form.spec.fields(part.form.initial)
-        : part.form.spec.fields
-    ).find((each) => each.name === "textSize");
+    const field = fieldsOf(part).find((each) => each.name === "textSize");
     expect(field).toMatchObject({
       kind: "select",
       label: "Text size",
@@ -85,12 +86,7 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
 describe("Settings › App › Updates says whether it looks for them itself (#1746)", () => {
   /** The channel's help, in a build that looks for updates by itself or not, or not said yet. */
   const help = (automatic: boolean | undefined) => {
-    const [field] = appPart(
-      "updates",
-      "1.0.0",
-      createPreferencesStore(),
-      automatic,
-    ).part.form.spec.fields();
+    const [field] = fieldsOf(appPart("updates", "1.0.0", createPreferencesStore(), automatic).part);
     return field?.help;
   };
 
