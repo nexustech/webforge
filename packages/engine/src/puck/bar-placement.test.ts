@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Box, followPlacement, placeBar, textLines } from "./bar-placement.js";
+import {
+  type Box,
+  followPlacement,
+  onFrameScrolled,
+  placeBar,
+  textLines,
+} from "./bar-placement.js";
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({
   left,
@@ -495,5 +501,25 @@ describe("followPlacement (#1177)", () => {
     await settled();
     await settled();
     expect(vi.mocked(Range.prototype.getClientRects).mock.calls.length).toBeGreaterThan(reads);
+  });
+});
+
+describe("onFrameScrolled (#1850, PR 1901's review)", () => {
+  it("hears a scroll of what holds the canvas's frame, and passes over every other", () => {
+    document.body.innerHTML =
+      '<div id="canvas"><iframe title="page"></iframe></div><div id="panel"></div>';
+    const frame = document.querySelector("iframe");
+    const heard = vi.fn();
+    const stop = onFrameScrolled(window, frame, heard);
+    const scroll = (id: string) =>
+      document.getElementById(id)?.dispatchEvent(new Event("scroll", { bubbles: false }));
+
+    scroll("canvas");
+    scroll("panel");
+    stop();
+    scroll("canvas");
+
+    expect(heard).toHaveBeenCalledOnce();
+    expect(onFrameScrolled(window, null, heard)()).toBeUndefined();
   });
 });

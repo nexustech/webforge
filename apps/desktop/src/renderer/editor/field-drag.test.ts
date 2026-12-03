@@ -3,7 +3,7 @@ import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import { currentPage, runHistoryCommand } from "./editor-session.js";
-import { connectFieldDrags } from "./field-drag.js";
+import { connectFieldDrags, writeFieldValue } from "./field-drag.js";
 import { saveAsSharedSection } from "./shared-sections.js";
 
 function setup() {
@@ -173,6 +173,44 @@ describe("connectFieldDrags (1.32)", () => {
 
     drag("section-1", "padding", [{ top: "s" }]);
 
+    expect(labels()).toEqual([]);
+  });
+});
+
+describe("writeFieldValue (#1830)", () => {
+  it("sets a field for the device shown as one step, labelled as a drag is", () => {
+    const { session, flush, labels, section } = setup();
+    session.setViewport("mobile");
+    const before = section()?.padding;
+
+    writeFieldValue(
+      session,
+      { nodeId: "section-1", field: "padding", before: {}, value: { top: "xl" } },
+      flush,
+    );
+
+    expect(labels()).toEqual(["Changed Section space inside on Mobile"]);
+    expect(flush).toHaveBeenCalled();
+    session.history.undo();
+    expect(section()?.padding).toEqual(before);
+  });
+
+  it("makes no step for the value it replaces, a value the field doesn't take, or no element", () => {
+    const { session, labels } = setup();
+
+    writeFieldValue(
+      session,
+      { nodeId: "section-1", field: "padding", before: { top: "m" }, value: { top: "m" } },
+      vi.fn(),
+    );
+    writeFieldValue(session, { nodeId: "gone", field: "padding", before: {}, value: {} }, vi.fn());
+    writeFieldValue(
+      session,
+      { nodeId: "section-1", field: "padding", before: {}, value: { top: "huge" } },
+      vi.fn(),
+    );
+
+    // The last opens a step that sets nothing, which the history drops as no change.
     expect(labels()).toEqual([]);
   });
 });

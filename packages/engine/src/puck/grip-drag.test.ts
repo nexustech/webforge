@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startGripDrag } from "./grip-drag.js";
+import { CLICK_SLOP, startGripDrag } from "./grip-drag.js";
 
 /** A grip on the page, and a drag started on it with each of its callbacks watched. */
 function dragging() {
@@ -106,5 +106,53 @@ describe("startGripDrag (#987)", () => {
     grip.dispatchEvent(new PointerEvent("pointerup", { pointerId: 7 }));
 
     expect(captured.size).toBe(0);
+  });
+});
+
+describe("a press let go without a drag (#1830)", () => {
+  /** A drag that is a click until the pointer leaves the slop round (100, 100). */
+  function pressed() {
+    const grip = document.createElement("button");
+    document.body.append(grip);
+    const onMove = vi.fn();
+    const onCommit = vi.fn();
+    const onClick = vi.fn();
+    startGripDrag({
+      grip,
+      pointerId: 1,
+      frame: window,
+      onMove,
+      onCommit,
+      onCancel: vi.fn(),
+      click: { at: { x: 100, y: 100 }, onClick },
+    });
+    const moveTo = (x: number, y: number) =>
+      grip.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: x, clientY: y }));
+    const letGo = () => grip.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+    return { onMove, onCommit, onClick, moveTo, letGo };
+  }
+
+  it("is a click while the pointer stays within the slop, at its edge too", () => {
+    const { onMove, onCommit, onClick, moveTo, letGo } = pressed();
+
+    moveTo(102, 101);
+    moveTo(100, 100 + CLICK_SLOP);
+    letGo();
+
+    expect(onMove).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("is a drag once the pointer leaves it, though it comes back", () => {
+    const { onMove, onCommit, onClick, moveTo, letGo } = pressed();
+
+    moveTo(100, 101 + CLICK_SLOP);
+    moveTo(100, 100);
+    letGo();
+
+    expect(onMove).toHaveBeenCalledTimes(2);
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(onClick).not.toHaveBeenCalled();
   });
 });

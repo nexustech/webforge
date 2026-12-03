@@ -474,6 +474,138 @@ describe("placeAdd (#1826)", () => {
   });
 });
 
+describe("a spacing grip's picker (#1830)", () => {
+  const key = (element: HTMLElement, name: string, keys: KeyboardEventInit = {}) => {
+    const pressed = new KeyboardEvent("keydown", {
+      key: name,
+      bubbles: true,
+      cancelable: true,
+      ...keys,
+    });
+    act(() => {
+      element.dispatchEvent(pressed);
+    });
+    return pressed;
+  };
+
+  it("asks for the picker on a press let go within the click's slop, at its edge too, with no step", () => {
+    show({ top: "m", bottom: "m" });
+    const top = grip("padding", "top");
+
+    press(top, 100, {}, 50);
+    move(top, 104, {}, 50);
+    release(top, 104);
+
+    expect(drags).toEqual([]);
+    expect(pickers).toEqual([
+      expect.objectContaining({
+        nodeId: "s",
+        field: "padding",
+        side: "top",
+        chosen: ["top"],
+        value: { top: "m", bottom: "m" },
+      }),
+    ]);
+  });
+
+  it("drags once the press leaves the slop, and asks for no picker", () => {
+    show({ top: "m", bottom: "m" });
+    const top = grip("padding", "top");
+
+    press(top, 100, {}, 50);
+    move(top, 105, {}, 50);
+    release(top, 105);
+
+    expect(pickers).toEqual([]);
+    expect(drags.map((drag) => drag.phase)).toEqual(["start", "commit"]);
+  });
+
+  it("chooses the sides as a drag does: Shift the side across, Ctrl+Shift every side", () => {
+    show({});
+
+    press(grip("padding", "left"), 0, { shiftKey: true });
+    release(grip("padding", "left"), 0);
+    press(grip("padding", "left"), 0, { shiftKey: true, ctrlKey: true });
+    release(grip("padding", "left"), 0);
+
+    expect(pickers.map((picker) => picker.chosen)).toEqual([
+      ["left", "right"],
+      ["top", "right", "bottom", "left"],
+    ]);
+  });
+
+  it("asks for it on Enter or Space, and keeps those keys from the canvas's shortcuts", () => {
+    show({ top: "m" }, "padding: 64px 16px; margin: 0", "");
+    const bottom = grip("padding", "bottom");
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard);
+
+    const enter = key(bottom, "Enter");
+    const space = key(bottom, " ", { shiftKey: true });
+    document.removeEventListener("keydown", heard);
+
+    expect(pickers.map((picker) => [picker.side, picker.chosen])).toEqual([
+      ["bottom", ["bottom"]],
+      ["bottom", ["bottom", "top"]],
+    ]);
+    expect([enter.defaultPrevented, space.defaultPrevented]).toEqual([true, true]);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("is one Tab stop, which the arrows move from grip to grip, kept from the canvas", () => {
+    show({ top: "m" });
+    const stops = () =>
+      [...host.querySelectorAll<HTMLElement>(".wf-grip")].map((each) => each.tabIndex);
+    expect(stops()).toEqual([0, -1, -1, -1, -1, -1]);
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard);
+
+    const right = key(grip("padding", "top"), "ArrowRight");
+    expect(document.activeElement).toBe(grip("padding", "right"));
+    key(grip("padding", "right"), "ArrowUp");
+    key(grip("padding", "top"), "ArrowLeft");
+    document.removeEventListener("keydown", heard);
+
+    // Round from the first to the last, the margin's bottom.
+    expect(document.activeElement).toBe(grip("margin", "bottom"));
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, 0]);
+    expect(right.defaultPrevented).toBe(true);
+    expect(heard).not.toHaveBeenCalled();
+    // Tab and other keys are the page's: a grip doesn't keep them.
+    expect(key(grip("margin", "bottom"), "Tab").defaultPrevented).toBe(false);
+  });
+
+  it("starts another element's grips at the first again", () => {
+    show({ top: "m" });
+    key(grip("padding", "top"), "ArrowLeft");
+    act(() =>
+      root.render(
+        <SpacingHandles
+          nodeId="t"
+          fields={sectionFields}
+          props={{ padding: {} }}
+          breakpoint={() => breakpoint}
+          onFieldDrag={(drag) => drags.push(drag)}
+          onGripPicker={(picker) => pickers.push(picker)}
+        />,
+      ),
+    );
+
+    expect(
+      [...host.querySelectorAll<HTMLElement>(".wf-grip")].map((each) => each.tabIndex),
+    ).toEqual([0, -1, -1, -1, -1, -1]);
+  });
+
+  it("names each grip by its side and size, and takes the canvas's focus style", () => {
+    show({ top: "m" });
+
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: M");
+    expect(grip("padding", "left").getAttribute("aria-label")).toBe("Space inside Left: Default");
+    expect(grip("padding", "top").classList.contains("wf-focus")).toBe(true);
+    expect(grip("padding", "top").hasAttribute("aria-hidden")).toBe(false);
+  });
+});
+
 describe("useAddPlace (#1826)", () => {
   /** A Section with a hint, and an outline holding its + placed by the hook. */
   function AddOf({ shown }: { readonly shown: boolean }) {
@@ -491,6 +623,30 @@ describe("useAddPlace (#1826)", () => {
     act(() => addRoot.unmount());
     document.body.replaceChildren();
     vi.restoreAllMocks();
+  });
+
+  it("places the + again for a hint that appears later, once its style changes (PR 1901's review)", async () => {
+    document.body.innerHTML = '<div data-puck-component="s"><section></section></div>';
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    addRoot = createRoot(outer);
+    act(() => addRoot.render(<AddOf shown />));
+    await new Promise((done) => setTimeout(done, 0));
+    // A Contact button turned off after the section was selected: its hint shows.
+    const hint = document.createElement("span");
+    hint.setAttribute("data-wf-hint", "Turn on a button");
+    document.querySelector("section")?.append(hint);
+    const measured = vi.spyOn(hint, "getBoundingClientRect");
+    await new Promise((done) => setTimeout(done, 0));
+    const before = measured.mock.calls.length;
+
+    hint.style.setProperty("--wf-hint-room", "300px");
+    await new Promise((done) => setTimeout(done, 0));
+    expect(measured.mock.calls.length).toBe(before + 1);
+    // Another element's style in the section is passed over.
+    document.querySelector<HTMLElement>("section")?.style.setProperty("color", "red");
+    await new Promise((done) => setTimeout(done, 0));
+    expect(measured.mock.calls.length).toBe(before + 1);
   });
 
   it("places the + again once a hint's style changes, and never writes a hint's style", async () => {
