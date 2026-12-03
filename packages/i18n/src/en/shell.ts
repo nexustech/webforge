@@ -209,6 +209,12 @@ export const shell = {
   "settings.updates.beta": "Beta",
   "settings.updates.channelHelp":
     "Beta gets each new version of {appName} first, before Stable, to try it out.",
+  // Whether this build looks for updates by itself, and what it contacts (#1746, UR-6, UI rules
+  // §9.2): only a Windows install does today.
+  "settings.updates.automatic":
+    "{appName} looks for a new version when it starts and every six hours, on GitHub, where its new versions are published. It sends nothing about your sites.",
+  "settings.updates.manual":
+    "This copy of {appName} doesn't look for new versions by itself. To update it, download the new version and install it over this one.",
   // A line that opens AI apps (#752), which act at once, so has its own dialog (F-AI-1).
   "settings.aiApps": "AI apps",
   "settings.aiApps.label": "AI apps on this computer",

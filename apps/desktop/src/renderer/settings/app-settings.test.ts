@@ -4,15 +4,31 @@ import { createPreferencesStore } from "../shell/preferences-store.js";
 import { registerAppSettings } from "./app-settings.js";
 
 /** The part `id` of Settings › App as the window opens it, for an app at `version`. */
-function appPart(id: string, version: string, preferences = createPreferencesStore()) {
+function appPart(
+  id: string,
+  version: string,
+  preferences = createPreferencesStore(),
+  automatic: boolean | undefined = undefined,
+) {
   const registry = createSettingsRegistry();
-  registerAppSettings(registry, preferences, () => undefined, version);
+  registerAppSettings(
+    registry,
+    preferences,
+    () => undefined,
+    version,
+    () => automatic,
+  );
   const part = registry
     .list()
     .flatMap((entry) => entry.open() ?? [])
     .find((each) => each.form.id === id);
   if (part === undefined) throw new Error(`no ${id} part`);
   return { part, preferences };
+}
+
+/** A part's fields as its form draws them first: its spec's, for its initial values. */
+function fieldsOf({ form }: ReturnType<typeof appPart>["part"]) {
+  return typeof form.spec.fields === "function" ? form.spec.fields(form.initial) : form.spec.fields;
 }
 
 /** Settings › App › Updates as the window opens it, for an app at `version`. */
@@ -32,11 +48,7 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
     preferences.change({ interfaceZoom: 1.25 });
     const { part } = appPart("interface", "1.0.0", preferences);
     expect(part.form.initial).toMatchObject({ textSize: "1.25" });
-    const field = (
-      typeof part.form.spec.fields === "function"
-        ? part.form.spec.fields(part.form.initial)
-        : part.form.spec.fields
-    ).find((each) => each.name === "textSize");
+    const field = fieldsOf(part).find((each) => each.name === "textSize");
     expect(field).toMatchObject({
       kind: "select",
       label: "Text size",
@@ -68,6 +80,29 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
     });
     part.save({ ...part.form.initial, showAgain: false, showTips: true, textSize: 1 });
     expect(changes).toBe(0);
+  });
+});
+
+describe("Settings › App › Updates says whether it looks for them itself (#1746)", () => {
+  /** The channel's help, in a build that looks for updates by itself or not, or not said yet. */
+  const help = (automatic: boolean | undefined) => {
+    const [field] = fieldsOf(appPart("updates", "1.0.0", createPreferencesStore(), automatic).part);
+    return field?.help;
+  };
+
+  it("says what it contacts and that nothing about the sites goes, where it checks", () => {
+    expect(help(true)).toBe(
+      "Webforge looks for a new version when it starts and every six hours, on GitHub, where its new versions are published. It sends nothing about your sites. Beta gets each new version of Webforge first, before Stable, to try it out.",
+    );
+  });
+
+  it("says how to update it instead where it doesn't, and nothing before main has said", () => {
+    expect(help(false)).toBe(
+      "This copy of Webforge doesn't look for new versions by itself. To update it, download the new version and install it over this one. Beta gets each new version of Webforge first, before Stable, to try it out.",
+    );
+    expect(help(undefined)).toBe(
+      "Beta gets each new version of Webforge first, before Stable, to try it out.",
+    );
   });
 });
 
