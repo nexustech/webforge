@@ -315,9 +315,9 @@ export const canvas = {
   "editPanel.advanced.attributeValueTooLong": "Use at most 1000 characters",
   // A repeating list in the Edit panel (F-ED-6); {item} is what one item is called.
   "editPanel.list.add": "Add {item}",
-  "editPanel.list.moveUp": "Move {item} up",
-  "editPanel.list.moveDown": "Move {item} down",
-  "editPanel.list.delete": "Delete {item}",
+  "editPanel.list.moveUp": "Move “{name}” up",
+  "editPanel.list.moveDown": "Move “{name}” down",
+  "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",
   "editPanel.list.empty": "Nothing in this list yet",
   // Device views of the canvas (glossary: Desktop · Tablet · Mobile).

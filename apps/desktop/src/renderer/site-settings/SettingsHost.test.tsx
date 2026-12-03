@@ -279,11 +279,9 @@ describe("SettingsHost (LF-12)", () => {
       await user.click(add);
       await user.click(screen.getByRole("checkbox", { name: day }));
     }
-    await user.click(
-      screen.getAllByRole("button", { name: "Move Opening hours down" })[0] as HTMLElement,
-    );
+    await user.click(screen.getByRole("button", { name: "Move “Mon · 09:00 · 17:00” down" }));
     // Each Remove button says which hours it removes (#1736).
-    await user.click(screen.getByRole("button", { name: "Remove Wed · 09:00 · 17:00" }));
+    await user.click(screen.getByRole("button", { name: "Remove “Wed · 09:00 · 17:00”" }));
     // Each row says its days and times.
     expect(
       screen.getAllByRole("button", { expanded: false }).map((row) => row.textContent),
