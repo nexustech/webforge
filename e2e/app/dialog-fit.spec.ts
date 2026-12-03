@@ -769,6 +769,22 @@ const CASES: readonly FitCase[] = [
         .frameLocator(".editor__canvas iframe")
         .locator('.wf-grip[data-property="padding"][data-side="bottom"]');
       const box = await settled(grip, "the grip");
+      // What's under the click, in the editor and in the canvas, when it isn't the grip.
+      const under = await grip.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const hit = element.ownerDocument.elementFromPoint(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+        );
+        return hit === element ? "the grip" : (hit?.outerHTML.slice(0, 160) ?? "nothing");
+      });
+      const outer = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160) ?? "nothing",
+        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      );
+      expect(`${under} | ${outer.startsWith("<iframe") ? "the canvas" : outer}`).toBe(
+        "the grip | the canvas",
+      );
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       const menu = await shown(page.getByRole("menu", { name: "Space inside Bottom" }));
       // Beside the grip, never over it (UI rules §1): the side it sets stays in sight.

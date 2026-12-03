@@ -190,6 +190,7 @@ test("clicks a grip to choose a size, one step; reaches the grips by keyboard; E
   await expect(focused).toHaveAttribute("data-side", "right");
   await expect(steps()).toHaveCount(2);
   // Enter didn't start editing the section's text, and the section is still selected.
-  await expect(canvas().locator("[contenteditable='true']")).toHaveCount(0);
+  // (Puck makes text under the pointer editable, so it's the focus that would show it.)
+  await expect(canvas().locator("[contenteditable]:focus")).toHaveCount(0);
   await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
 });
