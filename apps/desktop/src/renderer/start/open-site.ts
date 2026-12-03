@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import { openFailureMessage } from "../../shared/open-failure.js";
 import { reportFailure } from "../log.js";
+import { noticeAfterRestart, type StartupNotice } from "./startup-notices.js";
 
 /**
  * Whether a site is being opened or made, and what had the focus when it started (#1745). One for
@@ -90,12 +91,18 @@ export async function openSiteWith(
   restart: () => void = () => window.location.reload(),
   {
     choosing = false,
+    notice,
   }: {
     /**
      * Whether main shows a dialog first (New Site, Open, Open Site from ZIP): the window says
      * nothing until {@link siteChosen}, so a cancelled dialog shows nothing at all.
      */
     readonly choosing?: boolean;
+    /**
+     * The notice the window shows once it has started over with the site (#1740): a site made, or
+     * opened from a ZIP. None for a site the person chose to open: they know where it is.
+     */
+    readonly notice?: StartupNotice | undefined;
   } = {},
 ): Promise<string | undefined> {
   if (opening !== undefined) return undefined;
@@ -113,6 +120,7 @@ export async function openSiteWith(
     return t("site.openFailed.unknown");
   }
   if (result.status === "opened") {
+    if (notice !== undefined) noticeAfterRestart(notice);
     restart();
     return undefined;
   }

@@ -67,6 +67,7 @@ function setUp(listed: readonly VersionSummary[] = [BEFORE], listing: "ok" | "fa
     notify: { success: vi.fn(), error: vi.fn(), working: vi.fn(() => vi.fn()) },
     restart: vi.fn(),
     republish: vi.fn(),
+    showHistory: vi.fn(),
   });
   let Dialog: ComponentType = () => null;
   let back: () => void = () => undefined;

@@ -231,8 +231,18 @@ test("marks a template's sample reviews as examples: outlined, opened from their
   // A Testimonial is drawn by a view of its own: Puck's wrapper is outlined, by its hidden marker.
   const review = canvas.locator("[data-puck-component]:has(> [data-webforge-example])").first();
   await expect(review).toBeAttached({ timeout: OPEN_WAIT });
+  // The notice that says it worked waits while the tour is offered (#1740).
+  const ready = page.getByText("Your site is ready");
+  await expect(ready).toHaveCount(0);
   // The tour a new site offers, declined: its card sits over the canvas.
   await page.getByRole("button", { name: "Not Now" }).click();
+  // Then it says where the site is saved, and what to do next.
+  await expect(ready).toBeVisible();
+  await expect(
+    page.getByText(
+      /^Saved as Rosa's Cafe\.wforge in .+\. When it's ready to go online, choose Publish\.$/,
+    ),
+  ).toBeVisible();
   await review.scrollIntoViewIfNeeded();
   await clickOnCanvas(review);
   // Its bar's Example chip opens the text for editing.
