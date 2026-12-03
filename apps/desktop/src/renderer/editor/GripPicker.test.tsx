@@ -115,6 +115,18 @@ describe("GripPicker (#1830)", () => {
     expect(labels()).toEqual([]);
   });
 
+  it("sets the size a side has already on the sides added to it, as a step", async () => {
+    const { labels, section, open } = setUp();
+    open({ value: { top: "m" } });
+    const shown = picker("Space inside Top");
+
+    await userEvent.click(shown.getByRole("menuitemradio", { name: "Every side" }));
+    await userEvent.click(shown.getByRole("menuitemradio", { name: "M" }));
+
+    expect(labels()).toEqual(["Changed Section space inside"]);
+    expect(section()?.padding).toEqual({ top: "m", right: "m", bottom: "m", left: "m" });
+  });
+
   it("reads its sides from the keys held, and the sides back from them", () => {
     const all = ["top", "right", "bottom", "left"] as const;
 

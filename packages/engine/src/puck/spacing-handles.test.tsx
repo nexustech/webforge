@@ -578,6 +578,47 @@ describe("a spacing grip's picker (#1830)", () => {
     expect(key(grip("margin", "bottom"), "Tab").defaultPrevented).toBe(false);
   });
 
+  it("leaves an arrow with Ctrl, Cmd or Alt held to the app's shortcuts", () => {
+    show({ top: "m" });
+    const top = grip("padding", "top");
+    top.focus();
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard);
+
+    const pressed = [
+      key(top, "ArrowDown", { ctrlKey: true }),
+      key(top, "ArrowDown", { metaKey: true }),
+      key(top, "ArrowDown", { altKey: true }),
+    ];
+    document.removeEventListener("keydown", heard);
+
+    expect(pressed.map((each) => each.defaultPrevented)).toEqual([false, false, false]);
+    expect(heard).toHaveBeenCalledTimes(3);
+    expect(document.activeElement).toBe(top);
+  });
+
+  it("starts at the first grip when the one it kept has gone", () => {
+    show({ top: "m" });
+    key(grip("padding", "top"), "ArrowLeft");
+    // The same element, now with its padding's grips only.
+    act(() =>
+      root.render(
+        <SpacingHandles
+          nodeId="s"
+          fields={sectionFields.filter((field) => field.property === "padding")}
+          props={{ padding: {} }}
+          breakpoint={() => breakpoint}
+          onFieldDrag={(drag) => drags.push(drag)}
+          onGripPicker={(picker) => pickers.push(picker)}
+        />,
+      ),
+    );
+
+    expect(
+      [...host.querySelectorAll<HTMLElement>(".wf-grip")].map((each) => each.tabIndex),
+    ).toEqual([0, -1, -1, -1]);
+  });
+
   it("starts another element's grips at the first again", () => {
     show({ top: "m" });
     key(grip("padding", "top"), "ArrowLeft");

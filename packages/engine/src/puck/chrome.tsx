@@ -510,7 +510,8 @@ export function createSelectionOutline(
             onFieldDrag={spacing.onFieldDrag}
           />
         ) : null}
-        {/* After the handles, so Tab goes from the element's toolbar to its handles, then here (#1830). Its z-index keeps it drawn above them. */}
+        {/* After the handles, so Tab goes from the element's toolbar to its handles, then here
+            (#1830). Its z-index keeps it drawn above them. */}
         {showAdd ? (
           <button
             ref={add}

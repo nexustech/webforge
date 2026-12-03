@@ -540,10 +540,17 @@ export function SpacingHandles({
   onFieldDrag,
   onGripPicker,
 }: SpacingHandlesProps) {
+  // Every grip in the order Tab and the arrows meet them: padding, then margin, as drawn.
+  const order = (["padding", "margin"] as const).flatMap((property) =>
+    fields
+      .filter((field) => field.property === property)
+      .flatMap((field) => field.sides.map((side) => ({ field, side }))),
+  );
+
   // The grip the keyboard's Tab reaches, one for the whole selection (#1830): the last one used,
   // the first again for another element.
   const [tabStop, setTabStop] = useState({ nodeId, index: 0 });
-  const stopAt = tabStop.nodeId === nodeId ? tabStop.index : 0;
+  const stopAt = tabStop.nodeId === nodeId && tabStop.index < order.length ? tabStop.index : 0;
   const [readout, setReadout] = useState<Readout | null>(null);
   // Cancels the drag going on, if any: grips that go mid-drag (the selection or the mode changed)
   // leave no listeners behind, and no change half made.
@@ -742,13 +749,6 @@ export function SpacingHandles({
     });
   };
 
-  // Every grip in the order Tab and the arrows meet them: padding, then margin, as drawn.
-  const order = (["padding", "margin"] as const).flatMap((property) =>
-    fields
-      .filter((field) => field.property === property)
-      .flatMap((field) => field.sides.map((side) => ({ field, side }))),
-  );
-
   /** A grip's own keys (#1830), kept from the canvas's shortcuts: Enter edits text there. */
   const onGripKey = (
     event: ReactKeyboardEvent<HTMLButtonElement>,
@@ -762,7 +762,8 @@ export function SpacingHandles({
       openPicker(event.currentTarget, field, side, event);
       return;
     }
-    const step = GRIP_STEPS[event.key];
+    // A plain arrow only: with Ctrl, Cmd or Alt held it's the app's shortcut (select the child…).
+    const step = event.ctrlKey || event.metaKey || event.altKey ? undefined : GRIP_STEPS[event.key];
     if (step === undefined) return;
     event.preventDefault();
     event.stopPropagation();
