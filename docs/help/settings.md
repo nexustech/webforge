@@ -4,7 +4,7 @@ id: settings
 title: Settings
 summary: {appName}'s own preferences, such as its appearance, Simple or Advanced mode, your devices and where updates come from.
 related: [site-settings, the-editor, ai-apps, assistant]
-updated: 2026-11-29
+updated: 2026-12-03
 ---
 
 # Settings
@@ -41,7 +41,7 @@ Click **Save** to keep your changes. Once you've changed something, clicking out
 - Until {appName} 1.0, every new version is a Beta version, so {appName} gets its updates from Beta unless you choose Stable. From 1.0 it's Stable, unless you choose Beta.
 - Going back from Beta to Stable never puts an older version on: {appName} waits for a Stable version newer than the one you have.
 
-How updates arrive is in [Getting started](getting-started.md#updates). On a Mac, {appName} doesn't update itself yet, so this changes nothing there.
+How updates arrive is in [Getting started](getting-started.md#updates). A Windows install of {appName} looks for a new version when it starts and every six hours, on GitHub, where its new versions are published, and Settings says so above this choice. It sends nothing about your sites. On a Mac, {appName} doesn't look for new versions by itself yet: Settings says so, and to update it, download the new version and install it over this one.
 
 ## Assistant
 
