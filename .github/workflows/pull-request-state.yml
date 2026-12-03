@@ -1,0 +1,25 @@
+name: Pull request changed (wakes Awaiting merge review)
+
+# Does nothing itself: its run is the signal that wakes `awaiting-review.yml` when a pull request
+# into `main` gets auto-merge, goes back to draft or closes, through that file's `workflow_run`
+# trigger (#1931). `awaiting-review.yml` listened to `pull_request_target` for these until GitHub
+# began blocking that event by default in public repositories, on 2 Dec 2026.
+#
+# Security: `pull_request` runs this file as it is in the pull request, so it reads nothing, checks
+# nothing out, runs nothing of the pull request's and has no permissions. `awaiting-review.yml`
+# then runs as it is on `main`, and reads only numbers, SHAs and dates from GitHub's API.
+on:
+  pull_request:
+    branches: [main]
+    types: [auto_merge_enabled, converted_to_draft, closed]
+
+permissions: {}
+
+jobs:
+  signal:
+    name: Signal Awaiting merge review
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Nothing to do here
+        run: "true"
