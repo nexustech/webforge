@@ -472,7 +472,9 @@ describe("AI apps (4.9)", () => {
     await user.click(question.getByRole("button", { name: "Remove" }));
 
     expect(mcp.remove).toHaveBeenCalledWith(CLAUDE.id);
-    expect(await dialog().findByText(/^No AI apps yet\. Add one with Add AI App…/)).toBeTruthy();
+    expect(
+      await dialog().findByText(/^No AI apps yet\. Add one to let it work on your site\./),
+    ).toBeTruthy();
   });
 
   it("says when the address has moved and the apps must be added again", async () => {
