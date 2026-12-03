@@ -1,4 +1,4 @@
-import { CANVAS, CANVAS_LOADER, CANVAS_READY, LAYOUT } from "./puck-dom.js";
+import { CANVAS, CANVAS_LOADER, CANVAS_READY, CANVAS_ROOT, LAYOUT } from "./puck-dom.js";
 import { ensureStyle } from "./styles.js";
 
 /** Marks the element the canvas is mounted in, which {@link PUCK_LAYOUT_CSS} is scoped to. */
@@ -26,11 +26,22 @@ const PUCK_LAYOUT_CSS = `
   --puck-sidebar-left-width: 0px !important;
   --puck-sidebar-right-width: 0px !important;
 }
-/* LF-2: the page flush at the top of a flat backdrop (the editor's), with its own scrollbar. */
+/*
+ * LF-2: the page flush at the top of a flat backdrop (the editor's), with its own scrollbar, and
+ * nothing drawn round it (#1902). The canvas's padding shows what is behind it: Puck's layout box,
+ * whose own surface would draw a band round the page, so it is transparent too. Puck's outline round
+ * the page goes; the page's white stays, behind a site page that sets no background of its own.
+ */
+[${CANVAS_HOST_ATTRIBUTE}] ${LAYOUT.inner} {
+  background: transparent;
+}
 [${CANVAS_HOST_ATTRIBUTE}] ${CANVAS} {
   --puck-canvas-color-bg: transparent;
   background: transparent;
   padding-top: 0 !important;
+}
+[${CANVAS_HOST_ATTRIBUTE}] ${CANVAS_ROOT} {
+  outline: none;
 }
 /*
  * 5.5: once the page has loaded, Puck only fades its spinner out, which leaves it in the

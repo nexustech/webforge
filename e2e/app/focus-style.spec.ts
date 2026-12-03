@@ -1,5 +1,3 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
@@ -20,11 +18,7 @@ test.afterEach(async () => {
 /** Launches the app on the starter page, in `theme`. */
 async function launch(theme: "dark" | "light"): Promise<void> {
   userData = newUserDataDir();
-  writeFileSync(
-    join(userData, "preferences.json"),
-    JSON.stringify({ theme, onboarding: { tour: "new", tipsSeen: [], showTips: false } }),
-  );
-  app = await launchDesktopApp({ userDataDir: userData });
+  app = await launchDesktopApp({ userDataDir: userData, theme });
   page = await app.firstWindow();
   await waitForCanvas(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

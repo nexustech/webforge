@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -979,14 +979,11 @@ async function start(round: Round): Promise<Context> {
   const userData = newUserDataDir();
   const siteFolder = mkdtempSync(join(tmpdir(), "webforge-fit-"));
   folders.push(userData, siteFolder);
-  writeFileSync(
-    join(userData, "preferences.json"),
-    JSON.stringify({
-      theme: round.theme,
-      onboarding: { tour: "new", tipsSeen: [], showTips: false },
-    }),
-  );
-  const app = await launchDesktopApp({ userDataDir: userData, args: [seedSite(siteFolder)] });
+  const app = await launchDesktopApp({
+    userDataDir: userData,
+    args: [seedSite(siteFolder)],
+    theme: round.theme,
+  });
   try {
     const page = await app.firstWindow();
     // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
