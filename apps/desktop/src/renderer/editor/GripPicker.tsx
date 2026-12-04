@@ -37,6 +37,12 @@ import { changeField } from "./field-change.js";
 /** Gap between the grip and the picker, in CSS pixels. */
 const SIDE_OFFSET = 4;
 
+/**
+ * Room kept between the picker and the window's edges, in CSS pixels, as the colour picker keeps:
+ * flush with an edge, at 125% interface text, its rounded position put it past the edge (#1943).
+ */
+const EDGE_ROOM = 8;
+
 /** A sides choice keeps the picker open, for the size. */
 const keepOpen = (event: Event) => event.preventDefault();
 
@@ -133,6 +139,7 @@ export function GripPicker({
         side={request.side}
         align="center"
         sideOffset={SIDE_OFFSET}
+        collisionPadding={EDGE_ROOM}
         aria-label={t("canvas.gripPicker.label", {
           field: request.label,
           side: t(`field.side.${request.side}`),
