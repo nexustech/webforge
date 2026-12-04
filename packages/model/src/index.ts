@@ -17,6 +17,7 @@ export {
   BOX_SIDES,
   boxChoiceOf,
   boxPxOf,
+  boxSizeOfChoice,
   boxValueOf,
   boxValueSchema,
   boxWithSides,

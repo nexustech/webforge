@@ -568,8 +568,9 @@ function sideClass(
  * The classes for a `box` field (1.32): `pl-`, `pr-`, `pt-` and `pb-` (or `m…` for margin), as
  * `px-` or `py-` where the two sides are the same.
  * - `defaults` gives a side left unset its Tailwind units, e.g. `{ top: 16, bottom: 16 }` for
- *   `py-16`. A side set in px gets an arbitrary value, `pt-[13px]` (C4a). A side with no default gets no class, so it keeps the spacing around it: an
- *   element's margin is otherwise its section's space between elements.
+ *   `py-16`. A side set in px gets an arbitrary value, `pt-[13px]` (C4a). A side with no default
+ *   gets no class, so it keeps the spacing around it: an element's margin is otherwise its
+ *   section's space between elements.
  * - `sides` limits the sides read, e.g. top and bottom for a margin whose sides are `auto`.
  *
  * - `underHeader` adds the Header's height to the top padding, for the section a Header is joined

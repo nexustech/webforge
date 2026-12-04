@@ -21,6 +21,7 @@ import {
   type BoxScope,
   type BoxSize,
   boxChoiceOf,
+  boxSizeOfChoice,
   boxValueOf,
   boxWithSides,
   OPPOSITE_SIDE,
@@ -103,7 +104,7 @@ export function GripPicker({
   const choose = (choice: string) => {
     // Custom is checked already: it sets nothing.
     if (choice === BOX_CUSTOM) setShown({ ...shown, open: false });
-    else set(SPACING_TOKENS.find((each) => each === choice));
+    else set(boxSizeOfChoice(choice));
   };
 
   return (
@@ -149,10 +150,9 @@ export function GripPicker({
             </DropdownMenuRadioItem>
           )}
         </DropdownMenuRadioGroup>
-        {advanced && shown.typing ? (
+        {!advanced ? null : shown.typing ? (
           <BoxPxInput id={pxId} px={px} focusOnShow onSet={set} className="px-2 py-1.5" />
-        ) : null}
-        {advanced && !shown.typing ? (
+        ) : (
           <DropdownMenuItem
             onSelect={(event) => {
               event.preventDefault();
@@ -161,7 +161,7 @@ export function GripPicker({
           >
             {t("canvas.gripPicker.typePx")}
           </DropdownMenuItem>
-        ) : null}
+        )}
         {pairs ? (
           <>
             <DropdownMenuSeparator />

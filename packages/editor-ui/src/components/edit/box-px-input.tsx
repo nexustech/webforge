@@ -35,10 +35,11 @@ export function BoxPxInput({
   readonly className?: string;
 }) {
   const shown = px === undefined ? "" : String(px);
-  const [typed, setTyped] = useState({ text: shown, for: shown });
-  // Another value (Undo, another side) starts it afresh.
-  const text = typed.for === shown ? typed.text : shown;
-  const [wrong, setWrong] = useState(false);
+  const [typed, setTyped] = useState({ text: shown, wrong: false, for: shown });
+  // Another value (Undo, another side) starts it afresh, its message gone.
+  const fresh = typed.for === shown;
+  const text = fresh ? typed.text : shown;
+  const wrong = fresh && typed.wrong;
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (focusOnShow) input.current?.focus();
@@ -47,7 +48,7 @@ export function BoxPxInput({
 
   const set = () => {
     const next = boxPxOf(text);
-    setWrong(next === undefined);
+    setTyped({ text, wrong: next === undefined, for: shown });
     if (next !== undefined) onSet(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -75,8 +76,7 @@ export function BoxPxInput({
         aria-invalid={wrong || undefined}
         aria-describedby={describedBy(wrong ? errorId : undefined)}
         onChange={(event) => {
-          setTyped({ text: event.currentTarget.value, for: shown });
-          setWrong(false);
+          setTyped({ text: event.currentTarget.value, wrong: false, for: shown });
         }}
         onKeyDown={onKeyDown}
         onBlur={() => {

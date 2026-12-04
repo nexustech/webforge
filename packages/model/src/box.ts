@@ -83,6 +83,14 @@ export function boxChoiceOf(size: BoxSize | undefined): string {
 }
 
 /**
+ * The size a choice sets, {@link boxChoiceOf}'s other way: a size's token, or `undefined` (the side
+ * unset) for {@link BOX_DEFAULT}. Never px: Custom sets nothing, and px are typed.
+ */
+export function boxSizeOfChoice(choice: string): SpacingToken | undefined {
+  return SPACING_TOKENS.find((token) => token === choice);
+}
+
+/**
  * The px a person typed for a side (C4a): a whole number from 0 to {@link BOX_PX_MAX}, spaces
  * around it allowed; `undefined` for anything else, which the field says how to put right.
  */

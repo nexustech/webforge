@@ -122,6 +122,33 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
     expect(screen.queryByText("Use a whole number from 0 to 400.")).toBeNull();
   });
 
+  it("drops a wrong px and its message when the value changes, as Undo changes it", async () => {
+    const field = { kind: "box", label: "Space inside", options: tokens, sides } as const;
+    const drawn = (value: unknown) => (
+      <EditorLevelProvider level="advanced">
+        <span id="label">Space inside</span>
+        <BoxField
+          id="padding"
+          labelId="label"
+          field={field}
+          value={value}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+        />
+      </EditorLevelProvider>
+    );
+    const { rerender } = render(drawn({ top: 13, bottom: 13 }));
+    await userEvent.clear(screen.getByLabelText(/Size in px/));
+    await userEvent.type(screen.getByLabelText(/Size in px/), "401{Enter}");
+    expect(screen.getByText("Use a whole number from 0 to 400.")).toBeTruthy();
+
+    rerender(drawn({ top: 20, bottom: 20 }));
+
+    expect(screen.queryByText("Use a whole number from 0 to 400.")).toBeNull();
+    expect(screen.getByLabelText(/Size in px/)).toHaveProperty("value", "20");
+    expect(screen.getByLabelText(/Size in px/).getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("sets a px typed as the focus leaves it, and nothing for px it holds already", async () => {
     const { onChange } = setUp({ top: 13, bottom: 13 }, "advanced");
     const px = screen.getByLabelText(/Size in px/);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   boxChoiceOf,
   boxPxOf,
+  boxSizeOfChoice,
   boxValueOf,
   boxValueSchema,
   boxWithSides,
@@ -105,5 +106,11 @@ describe("boxChoiceOf (C4a, #1830)", () => {
     expect(boxChoiceOf(undefined)).toBe("default");
     expect(boxChoiceOf("m")).toBe("m");
     expect(boxChoiceOf(0)).toBe("custom");
+  });
+
+  it("goes back to the size a choice sets: none for Default or Custom", () => {
+    expect(boxSizeOfChoice("m")).toBe("m");
+    expect(boxSizeOfChoice("default")).toBeUndefined();
+    expect(boxSizeOfChoice("custom")).toBeUndefined();
   });
 });

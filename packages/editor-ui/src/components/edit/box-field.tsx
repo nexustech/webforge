@@ -7,9 +7,9 @@ import {
   type BoxSize,
   type BoxValue,
   boxChoiceOf,
+  boxSizeOfChoice,
   boxValueOf,
   boxWithSides,
-  SPACING_TOKENS,
   sameJson,
 } from "@webforge/model";
 import { useState } from "react";
@@ -21,10 +21,6 @@ import { describedBy } from "./text-field.js";
 import { ToggleField } from "./toggle-field.js";
 
 const isBoxSide = (side: string): side is BoxSide => BOX_SIDES.some((each) => each === side);
-
-/** The size a toggle's choice sets: a token, or `undefined` for {@link BOX_DEFAULT}. */
-const sizeOfChoice = (choice: string): BoxSize | undefined =>
-  SPACING_TOKENS.find((token) => token === choice);
 
 /**
  * Padding or margin per side (1.32): a size for each side, or one for every side at once. Each
@@ -101,7 +97,7 @@ export function BoxField({
         value={chosen}
         onValueChange={(next) => {
           // Custom is pressed already: it sets nothing.
-          if (next !== "" && next !== BOX_CUSTOM) setSides(of, sizeOfChoice(next));
+          if (next !== "" && next !== BOX_CUSTOM) setSides(of, boxSizeOfChoice(next));
         }}
       >
         {[
