@@ -68,6 +68,7 @@ export const NO_VIEW_OPTIONS: ViewOptions = {
   spacingOnHover: false,
   elementNames: false,
   extraBottomSpace: false,
+  advanced: false,
 };
 
 /** A page with nothing on it. */

@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { scrollingSideways } from "./fits.js";
+import { openBothColumns, scrollingSideways } from "./fits.js";
 import {
   APP_START_TIMEOUT_MS,
   launchDesktopApp,
@@ -56,6 +56,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
       width,
     );
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+    await openBothColumns(page);
     // Every element, not only the sections: their rows open.
     await page
       .getByRole("region", { name: "Left panels" })

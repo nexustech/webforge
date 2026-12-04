@@ -88,14 +88,17 @@ export type EditorMode = "design" | "content";
 
 /**
  * What the canvas shows besides the page (F-ED-25, the View menu): outlines around every element,
- * an element's margins and padding on hover, element names, and room below the page. They change
- * only what the canvas shows: never the page, its export or its history.
+ * an element's margins and padding on hover, element names, and room below the page; and whether
+ * the editor is in Advanced mode (F-ED-11), whose grips name a side's px where Simple mode says
+ * "Custom" (C4a, #1830). They change only what the canvas shows: never the page, its export or its
+ * history.
  */
 export type ViewOptions = {
   readonly outlines: boolean;
   readonly spacingOnHover: boolean;
   readonly elementNames: boolean;
   readonly extraBottomSpace: boolean;
+  readonly advanced: boolean;
 };
 
 /** Stops a subscription. */

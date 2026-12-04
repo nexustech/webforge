@@ -10,7 +10,7 @@ import {
 import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
-import { sizeWindow } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { colourDistance, screenColours } from "./screen-colour.js";
 import { clickSettled, settled } from "./settled.js";
@@ -624,6 +624,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
 
   test("goes below a text at the page's top, where there's no room above, clear of it", async () => {
     await sizeWindow(app, page, { width: 960, height: 600 });
+    await openBothColumns(page);
     await settledFit(page);
     // The Header left off this page and the Heading deleted: the Text is the page's first.
     await selectHeading();

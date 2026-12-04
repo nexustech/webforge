@@ -10,6 +10,7 @@ const NONE: ViewOptions = {
   spacingOnHover: false,
   elementNames: false,
   extraBottomSpace: false,
+  advanced: false,
 };
 
 /** Puck's wrapper around an element, at `top` on the page, holding the element's own markup. */

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { cutText } from "./cut-text.js";
-import { sizeWindow } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -79,6 +79,7 @@ async function tooltipOf(target: Locator): Promise<{ pointing: string; focus: st
 for (const round of ROUNDS) {
   test(`shows a long site's and page's names whole, at ${round.name}`, async () => {
     await sizeWindow(app, page, round);
+    await openBothColumns(page);
 
     // Pages and Menu wrap them: no word cut, none wider than its row.
     for (const list of [pages(), page.getByRole("list", { name: "Menu items" })]) {

@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,8 @@ import { stubFileDialogs } from "./sites.js";
 
 // The smallest window there is, 960 × 600 (#1166): a site opened there for the first time shows
 // its page at a size to read, with the left column as its strip, and a side column opened there
-// folds the other instead of squeezing the page.
+// folds the other instead of squeezing the page. A window made that small with both columns open
+// folds the left, and opens it again once wide (#1742).
 
 let app: ElectronApplication;
 let page: Page;
@@ -19,7 +20,7 @@ let dir: string;
 test.beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "webforge-small-"));
   // The start screen first, made small, so the site opens at that size: its first layout.
-  app = await launchDesktopApp({ site: false });
+  app = await launchDesktopApp({ site: false, userDataDir: userData() });
   page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
@@ -44,6 +45,34 @@ test.afterEach(async () => {
   await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
+/** The app's user data, kept across a restart. */
+const userData = () => join(dir, "user-data");
+
+/** The side columns' layout as saved, in percentages of the window's width; none yet, undefined. */
+function savedColumns(): Record<string, number> | undefined {
+  const file = join(userData(), "preferences.json");
+  try {
+    const preferences = existsSync(file)
+      ? (JSON.parse(readFileSync(file, "utf8")) as {
+          panelLayout?: Record<string, Record<string, number>>;
+        })
+      : {};
+    return preferences.panelLayout?.["shell.columns"];
+  } catch {
+    // Read while it's written.
+    return undefined;
+  }
+}
+
+/** The app closed and started again on the same site, its user data kept. */
+async function restart(): Promise<void> {
+  await app.close();
+  app = await launchDesktopApp({ userDataDir: userData(), args: [join(dir, "Bakery.wforge")] });
+  page = await app.firstWindow();
+  await waitForCanvas(page);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
+}
+
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
 
@@ -60,7 +89,7 @@ async function zoomPercent(): Promise<number> {
 }
 
 test("opens a site at a size to read, the left column a strip, Publish and Site Check named (#1166)", async () => {
-  await expect(page.getByRole("region", { name: "Left panels" })).toBeHidden();
+  await expect(leftPanels()).toBeHidden();
   // 58% at 960 × 600: the frame is 590 px against Desktop's 1024 px minimum (PH2-18). Reaching 60%
   // would narrow the Edit panel below #1007's width or take the canvas's padding (#1166's acceptance).
   await expect.poll(zoomPercent).toBeGreaterThanOrEqual(58);
@@ -290,12 +319,16 @@ async function expectTitleBarFits(count: string, width: number, spare = 4): Prom
   }).toPass({ timeout: 5_000 });
 }
 
+const leftStrip = () => page.getByRole("navigation", { name: "Left panels, collapsed" });
+const leftPanels = () => page.getByRole("region", { name: "Left panels" });
+const rightPanels = () => page.getByRole("region", { name: "Right panels" });
+
 /** The left column, open: at its 300 px default, not the 200 px a first opening gave (#1166). */
 async function expectLeftOpen(): Promise<void> {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = leftPanels();
   await expect(left).toBeVisible();
   await expect.poll(async () => (await left.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(299);
-  await expect(page.getByRole("region", { name: "Right panels" })).toBeHidden();
+  await expect(rightPanels()).toBeHidden();
   await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
 }
 
@@ -305,17 +338,106 @@ test("folds the right column when the left one opens there, the page at half or 
 });
 
 test("opens the left column from its strip at its full width, folding the right (#1166)", async () => {
-  await page
-    .getByRole("navigation", { name: "Left panels, collapsed" })
-    .getByRole("button", { name: "Add" })
-    .click();
+  await leftStrip().getByRole("button", { name: "Add" }).click();
   await expectLeftOpen();
+  // The focus on the panel's tab, not left on the page as its button goes with the strip (#1742).
+  await expect(leftPanels().getByRole("tab", { name: "Add" })).toBeFocused();
+});
+
+test("opens a panel from the strip by keyboard, its tab taking the focus (#1742)", async () => {
+  await leftStrip().getByRole("button", { name: "Undo History" }).focus();
+  await page.keyboard.press("Enter");
+  await expectLeftOpen();
+  const tab = leftPanels().getByRole("tab", { name: "Undo History" });
+  await expect(tab).toBeFocused();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
 test("opens the left column from its strip's own button, folding the right (#1412)", async () => {
-  await page
-    .getByRole("navigation", { name: "Left panels, collapsed" })
-    .getByRole("button", { name: "Show Left Panels" })
-    .click();
+  await leftStrip().getByRole("button", { name: "Show Left Panels" }).click();
   await expectLeftOpen();
+});
+
+/** The window's content made `width` × 600, as dragging its edge would. */
+const resizeTo = (width: number) => sizeWindow(width, 600, width);
+
+/** Both side columns open in a wide window, by the person: their layout, saved. */
+async function openBothWide(): Promise<number> {
+  await resizeTo(1440);
+  await chooseFromMenu(app, page, "View", "Show or Hide Left Panels");
+  await expect(leftPanels()).toBeVisible();
+  await expect(rightPanels()).toBeVisible();
+  return (await leftPanels().boundingBox())?.width ?? 0;
+}
+
+test("folds the left column as a window with both open is made small, and opens it again once wide (#1742)", async () => {
+  const width = await openBothWide();
+
+  await resizeTo(960);
+  await expect(leftStrip()).toBeVisible();
+  await expect(rightPanels()).toBeVisible();
+  await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
+
+  // The person's layout back, the left column at the width it had.
+  await resizeTo(1440);
+  await expect(leftPanels()).toBeVisible();
+  await expect(rightPanels()).toBeVisible();
+  await expect
+    .poll(async () => Math.round((await leftPanels().boundingBox())?.width ?? 0))
+    .toBe(Math.round(width));
+});
+
+// The right column the left's opening folds is folded for the window, not by the person: it opens
+// again once the window is wide, and the layout saved keeps it open, as the person left it.
+for (const [way, openLeft] of [
+  ["its strip's Add", () => leftStrip().getByRole("button", { name: "Add" }).click()],
+  ["Show or Hide Left Panels", () => chooseFromMenu(app, page, "View", "Show or Hide Left Panels")],
+] as const) {
+  test(`opens both columns again once wide, and after a restart, the left opened small with ${way} (#1742)`, async () => {
+    await openBothWide();
+    await expect.poll(() => savedColumns()?.["right"] ?? 0).toBeGreaterThan(10);
+    const wide = savedColumns();
+
+    await resizeTo(960);
+    await expect(leftStrip()).toBeVisible();
+    await openLeft();
+    await expectLeftOpen();
+    if (way === "Show or Hide Left Panels") {
+      // A command's change is saved: the left open as it is now, the right as the person left it.
+      await expect.poll(() => savedColumns()?.["left"]).not.toBe(wide?.["left"]);
+    }
+    expect(savedColumns()?.["right"]).toBe(wide?.["right"]);
+
+    await resizeTo(1440);
+    await expect(leftPanels()).toBeVisible();
+    await expect(rightPanels()).toBeVisible();
+
+    await restart();
+    await resizeTo(1440);
+    await expect(leftPanels()).toBeVisible();
+    await expect(rightPanels()).toBeVisible();
+  });
+}
+
+test("doesn't fold and open again as the window is dragged back and forth across 1100 px (#1742)", async () => {
+  await openBothWide();
+  await resizeTo(1090);
+  await expect(leftStrip()).toBeVisible();
+  // Back over the line, within the leeway, and below it again: folded throughout.
+  for (const width of [1110, 1095, 1120, 1090, 1115]) {
+    await resizeTo(width);
+    await expect(leftStrip()).toBeVisible();
+  }
+  await resizeTo(1440);
+  await expect(leftPanels()).toBeVisible();
+});
+
+test("moves the keyboard's focus from the column it folds to the button that opens it (#1742)", async () => {
+  await openBothWide();
+  await leftPanels().getByRole("button", { name: "Hide Left Panels" }).focus();
+
+  await resizeTo(960);
+
+  await expect(leftStrip().getByRole("button", { name: "Show Left Panels" })).toBeFocused();
 });

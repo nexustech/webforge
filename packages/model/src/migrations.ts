@@ -63,6 +63,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   19: footerColumns,
   20: heroOverlays,
   21: logoOnDark,
+  22: boxSidesInPixels,
 };
 
 type RawNode = { type: string; props: Record<string, unknown> };
@@ -538,6 +539,15 @@ function heroOverlays(site: RawSite): RawSite {
  */
 function logoOnDark(site: RawSite): RawSite {
   return { ...site, formatVersion: 22 };
+}
+
+/**
+ * Format 22 → 23 (C4a, #1830): a side of a padding or margin may hold px, typed in Advanced mode,
+ * as well as a size. No site has one, so nothing changes but the version: a build that reads
+ * format 22 refuses a site with one as a newer format, rather than dropping the side as it saves.
+ */
+function boxSidesInPixels(site: RawSite): RawSite {
+  return { ...site, formatVersion: 23 };
 }
 
 /**

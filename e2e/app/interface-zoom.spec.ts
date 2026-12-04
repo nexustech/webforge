@@ -26,6 +26,29 @@ const zoomFactor = () =>
 const canvasZoom = () =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("combobox", { name: "Zoom" });
 
+/** The title bar's height and the window controls', in the page's px, the controls' rounded. */
+const titleBarHeights = () =>
+  page.evaluate(() => {
+    const overlay = (
+      navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
+    ).windowControlsOverlay?.getTitlebarAreaRect();
+    return {
+      bar: document.querySelector("header")?.getBoundingClientRect().height,
+      controls: overlay === undefined ? undefined : Math.round(overlay.height),
+    };
+  });
+
+/**
+ * On Windows, checks the native window controls are as tall as the title bar at the zoom now
+ * (#484's check, zoomed). The page takes each zoom before it hears the controls' new height: on a
+ * Windows machine, 47 to 163 ms later, reading 34 px at 150% meanwhile (#1912). So it waits, for
+ * 2 s at most: controls that take longer to follow are out of step with the title bar.
+ */
+async function expectControlsAsTallAsBar(): Promise<void> {
+  if (process.platform !== "win32") return;
+  await expect.poll(titleBarHeights, { timeout: 2_000 }).toEqual({ bar: 40, controls: 40 });
+}
+
 async function launch(userDataDir: string): Promise<void> {
   app = await launchDesktopApp({ userDataDir });
   page = await app.firstWindow();
@@ -66,8 +89,6 @@ test("zooms the interface in, out and back to 100% from its keys and the View me
 });
 
 test("stops at its largest and smallest levels, the window kept within the screen", async () => {
-  // Read the window controls at 34 px, not 40, once at 150% on Windows: quarantined (#1912).
-  test.fixme(process.platform === "win32", "flaky on Windows: #1912");
   await launch(join(mkdtempSync(join(tmpdir(), "webforge-zoom-")), "user-data"));
   // A window smaller than 150% needs, which the zoom grows to 960 × 600 of the page's own pixels.
   const roomy = await (app as ElectronApplication).evaluate(({ BrowserWindow, screen }) => {
@@ -83,8 +104,13 @@ test("stops at its largest and smallest levels, the window kept within the scree
     return area.width >= 1440 && area.height >= 900;
   });
 
-  for (let step = 0; step < 8; step++) await page.keyboard.press("ControlOrMeta+Alt+Equal");
-  await expect.poll(zoomFactor).toBeCloseTo(1.5);
+  // Eight steps up, from 100%: past the largest level, which it stays at. The controls follow
+  // each level.
+  for (const level of [1.1, 1.25, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]) {
+    await page.keyboard.press("ControlOrMeta+Alt+Equal");
+    await expect.poll(zoomFactor).toBeCloseTo(level);
+    await expectControlsAsTallAsBar();
+  }
   if (roomy) {
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeGreaterThanOrEqual(960);
     await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeGreaterThanOrEqual(600);
@@ -100,22 +126,11 @@ test("stops at its largest and smallest levels, the window kept within the scree
   });
   expect(fits).toBe(true);
 
-  if (process.platform === "win32") {
-    // The native controls grow with the title bar, which the zoom scales (#484's check, zoomed).
-    const heights = await page.evaluate(() => {
-      const overlay = (
-        navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
-      ).windowControlsOverlay?.getTitlebarAreaRect();
-      return {
-        bar: document.querySelector("header")?.getBoundingClientRect().height,
-        controls: overlay?.height,
-      };
-    });
-    expect(heights.bar).toBe(40);
-    expect(heights.controls).toBeCloseTo(40, 0);
+  // Eight steps down, from 150%: past the smallest level, which it stays at.
+  for (const level of [1.25, 1.1, 1, 0.9, 0.8, 0.8, 0.8, 0.8]) {
+    await page.keyboard.press("ControlOrMeta+Alt+Minus");
+    await expect.poll(zoomFactor).toBeCloseTo(level);
+    await expectControlsAsTallAsBar();
   }
-
-  for (let step = 0; step < 8; step++) await page.keyboard.press("ControlOrMeta+Alt+Minus");
-  await expect.poll(zoomFactor).toBeCloseTo(0.8);
   await expect(page.getByRole("button", { name: "Undo" }).first()).toBeInViewport();
 });

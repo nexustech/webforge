@@ -7,10 +7,11 @@ import type { FormField, FormSpec, FormValues } from "./form-spec.js";
 import { swatch } from "./story-swatch.js";
 import { useForm } from "./use-form.js";
 
+/** The site's own sizes, as a box reads only those (C4). */
 const SIZES = [
-  { label: "S", value: "small" },
-  { label: "M", value: "medium" },
-  { label: "L", value: "large" },
+  { label: "S", value: "s" },
+  { label: "M", value: "m" },
+  { label: "L", value: "l" },
 ];
 
 /**
@@ -109,10 +110,10 @@ const VALUES: FormValues = {
   text: "Rosa's Bakery",
   select: "formspree",
   toggle: true,
-  slider: "medium",
+  slider: "m",
   color: "primary",
-  spacing: "small",
-  box: { top: "medium" },
+  spacing: "s",
+  box: { top: "m" },
   list: [{ id: "one", url: "https://instagram.com/rosas" }],
   number: "1280",
   time: "07:00",

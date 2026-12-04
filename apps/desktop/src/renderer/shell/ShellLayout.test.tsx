@@ -10,7 +10,7 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
-import { PANEL_GROUPS, ShellLayout } from "./ShellLayout.js";
+import { PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
 
 /** The window's width, as the layout reads it (`window.innerWidth`). */
 function windowWidth(width: number): void {
@@ -293,6 +293,21 @@ describe("ShellLayout", () => {
       );
       await userEvent.setup().click(strip.getByRole("button", { name: "Show Left Panels" }));
       expect(run).toHaveBeenLastCalledWith(COMMAND_IDS.toggleLeftPanels);
+    });
+
+    it("names each panel's tab for the strip's panel buttons to focus as they open a column (#1742)", () => {
+      // The opening itself, and the focus it moves, are in e2e/app/small-window.spec.ts: the panels'
+      // library opens no column here. The strip's button went with its strip, leaving the focus on
+      // the page (#1166); it asks for the tab this finds.
+      renderLayout();
+      const left = within(screen.getByRole("region", { name: "Left panels" }));
+      const right = within(screen.getByRole("region", { name: "Right panels" }));
+
+      // The left column's and the right's.
+      expect(document.querySelector(panelTab("add"))).toBe(left.getByRole("tab", { name: "Add" }));
+      expect(document.querySelector(panelTab("edit"))).toBe(
+        right.getByRole("tab", { name: "Edit" }),
+      );
     });
 
     it("leaves a collapsed bottom panel a bar that opens it, and folds an open one from its tabs", async () => {
@@ -600,6 +615,26 @@ describe("ShellLayout", () => {
     expect(screen.getByRole("navigation", { name: "Left panels, collapsed" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Left panels" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Right panels, collapsed" })).toBeNull();
+  });
+
+  describe("a saved layout in a narrow window (#1742)", () => {
+    const leftStrip = () => screen.queryByRole("navigation", { name: "Left panels, collapsed" });
+
+    it("starts with the left column as its strip when both were left open, saving nothing", () => {
+      windowWidth(960);
+      const onLayoutChange = vi.fn();
+      renderLayout({
+        layout: { [PANEL_GROUPS.columns]: { left: 30, center: 40, right: 30 } },
+        onLayoutChange,
+      });
+
+      expect(leftStrip()).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Right panels" })).toBeTruthy();
+      expect(onLayoutChange).not.toHaveBeenCalledWith(PANEL_GROUPS.columns, expect.anything());
+    });
+
+    // A resize folding and opening columns, a drag across the line and the keyboard's focus are in
+    // e2e/app/small-window.spec.ts: the panels' library lays nothing out here.
   });
 
   it("starts from the remembered sizes and doesn't save them again unchanged", () => {

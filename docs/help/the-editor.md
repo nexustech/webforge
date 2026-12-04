@@ -43,7 +43,7 @@ A button or menu item you can't use at the moment is greyed out, and most say wh
 - Collapse the left, right or bottom panels with the button at the end of their row of tabs, which points the way they fold. A side column leaves a strip of panel icons: the button at its top opens the column again on the panel it last showed, and a panel's icon opens it on that panel. The bottom panel leaves a slim bar with the button that opens it again.
 - The title bar's three panel buttons, and the **View** menu, collapse and open them too, as do the keys: **Ctrl+Alt+B** for the left panels, **Ctrl+Alt+Shift+B** for the right panels and **Ctrl+J** for the bottom panel (on a Mac, **Cmd+Option+B**, **Cmd+Option+Shift+B** and **Cmd+J**).
 - **View › Reset Panels** puts everything back as it was.
-- **In a small window** (narrower than about 1100 px), the side columns take turns, so your page stays big enough to read. Until you change the panels yourself, the editor opens in a small window with the left column as its strip, and opening one side column folds the other. Dragging a column wider still works, and once you've changed the panels, your layout is kept.
+- **In a small window** (narrower than about 1100 px), the side columns take turns, so your page stays big enough to read. Open the editor in a small window, or make the window small, with both side columns open, whatever your layout, and the left one folds to its strip; opening one side column folds the other. Your own layout is kept: make the window bigger and it comes back. To have both open in a small window anyway, drag the folded column's edge to widen it.
 
 ## Using the keyboard
 
@@ -73,6 +73,7 @@ The **Design | Content** switch in the title bar sets what you can change.
 - the Edit panel's **Advanced** tab (CSS classes, anchor IDs and attributes, and the item's CSS);
 - **Custom Code**, in the Add panel and in Settings;
 - a **CSS** tab in **Style This…**;
+- a size in px for **Space inside** and **Space outside**, a whole number from 0 to 400, typed under a side's sizes in the Edit panel or with **Size in px…** on a spacing handle. In Simple mode a side set in px shows as **Custom**, and choosing a size replaces it;
 - **Include developer files** when you export.
 
 Switch with **View › Use Advanced Mode**, or in [Settings](settings.md#interface). The mode is yours, not the site's: it doesn't change your site.

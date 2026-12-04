@@ -3,7 +3,7 @@ import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { cutText } from "./cut-text.js";
-import { scrollingSideways, sizeWindow } from "./fits.js";
+import { openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 
@@ -62,6 +62,7 @@ test.describe("Edit panel", () => {
   ]) {
     test(`cuts no field label short at ${size.name}, wrapping a long one between its words (#1719)`, async () => {
       await sizeWindow(app, page, size);
+      await openBothColumns(page);
       // The right column at its narrowest (ShellLayout's 200 px): the labels' least room.
       const column = page.getByRole("separator", { name: "Resize the right panels", exact: true });
       const width = async () => (await panel().boundingBox())?.width ?? 0;
@@ -158,6 +159,7 @@ test.describe("Edit panel", () => {
 
   test("fails a label cut short or split inside a word, so the check above can catch one (#1719)", async () => {
     await sizeWindow(app, page, { width: 960, height: 600 });
+    await openBothColumns(page);
     await page
       .getByRole("region", { name: "Left panels" })
       .getByRole("tree", { name: "Layers" })

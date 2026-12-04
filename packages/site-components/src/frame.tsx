@@ -47,9 +47,6 @@ export function sectionPadding(value: unknown, underHeader = false): string {
   return boxClasses(value, "padding", SECTION_PADDING, undefined, underHeader);
 }
 
-// The column that holds a section's padding (#643), named in the model for the editor and tests.
-export { PADDED_COLUMN_CLASS };
-
 /**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and
  * for the search (F23, #1180).

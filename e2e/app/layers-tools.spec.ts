@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { settledFit } from "./canvas-click.js";
-import { sizeWindow } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp } from "./launch.js";
 import { chooseFromSubmenu } from "./menus.js";
 import { settled } from "./settled.js";
@@ -401,6 +401,7 @@ test("shows every item from Layers' last row, where the room above it is a few p
   // menu's 4 px gap and its border, is just short of its items, which once made it scroll by 2 px.
   // Counted with both, it fits neither side and opens under the title bar instead.
   await sizeWindow(app, page, { width: 960, height: 600 });
+  await openBothColumns(page);
   const footerRow = tree()
     .getByRole("treeitem", { name: /Footer/ })
     .last();
@@ -476,6 +477,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   // At 200%, the starter page's Section runs below the window; Shift+F10 opens its menu from its
   // foot, so the point is moved into the window first.
   await sizeWindow(app, page, { width: 960, height: 600 });
+  await openBothColumns(page);
   const zoom = page
     .getByRole("toolbar", { name: "Canvas" })
     .getByRole("combobox", { name: "Zoom" });
