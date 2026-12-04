@@ -34,7 +34,16 @@ import { CanvasErrorBoundary } from "./CanvasErrorBoundary.js";
 import { useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { withShortcut } from "./commands.js";
-import { type Side, sideToClose, startsLeftCollapsed } from "./narrow-window.js";
+import {
+  COLLAPSED_BELOW_PX,
+  ColumnFolds,
+  SIDE_DEFAULT_WIDTH,
+  SIDE_MIN_PX,
+  type Side,
+  STRIP_PX,
+  sideToFold,
+  startsLeftCollapsed,
+} from "./narrow-window.js";
 import { PanelErrorBoundary } from "./PanelErrorBoundary.js";
 import { usePanelRegistry, usePanels } from "./panel-context.js";
 import { type Panel, type PanelSlot, panelsInSlot } from "./panels.js";
@@ -48,15 +57,6 @@ export const PANEL_GROUPS = {
   left: "shell.left",
 } as const;
 
-/** How wide a collapsed side column stays: a strip of its panels' icons (UX-13). */
-const STRIP_PX = 36;
-
-/**
- * A remembered side column narrower than this was left collapsed: halfway between the strip and
- * the narrowest an open column can be (`DEFAULTS.sideMin`).
- */
-const COLLAPSED_BELOW_PX = (STRIP_PX + 200) / 2;
-
 /** Whether a side column's remembered size (a percentage of the window's width) is its strip. */
 function savedCollapsed(size: number | undefined): boolean {
   return size !== undefined && (size / 100) * window.innerWidth < COLLAPSED_BELOW_PX;
@@ -69,8 +69,8 @@ function savedCollapsed(size: number | undefined): boolean {
  * is never squeezed to an unusable zoom (ADR 0008).
  */
 const DEFAULTS = {
-  sideWidth: "300px",
-  sideMin: "200px",
+  sideWidth: SIDE_DEFAULT_WIDTH,
+  sideMin: `${SIDE_MIN_PX}px`,
   sideMax: "360px",
   centerMin: "40%",
   // A third of the space under the canvas toolbar, and never less than READABLE_DRAWER_PX (#1164).
@@ -132,9 +132,20 @@ const AREA_BUTTONS = {
 /** What {@link AreaButton} names its element with: `left-hide`, `drawer-show`. */
 const AREA_BUTTON_ATTRIBUTE = "data-area-button";
 
+/** The area button `id` (`left-show`), as a selector. */
+const areaButton = (id: string) => `[${AREA_BUTTON_ATTRIBUTE}="${id}"]`;
+
+/** What a panel's tab is marked with: the panel's id. */
+const PANEL_TAB_ATTRIBUTE = "data-panel-tab";
+
+/** Panel `id`'s tab, as a selector. */
+export const panelTab = (id: string) => `[${PANEL_TAB_ATTRIBUTE}="${CSS.escape(id)}"]`;
+
 /**
- * The area button to focus once the window's parts have folded or opened: the one that undoes the
- * button just pressed, which was hidden with its part or removed with its strip (#1412).
+ * What to focus once the window's parts have folded or opened, as a selector: the area button that
+ * undoes the one just pressed, which was hidden with its part or removed with its strip (#1412), or
+ * the tab of the panel a strip's button opened, as that button goes with its strip (#1742; lost to
+ * the page since #1166).
  */
 const RefocusContext = createContext<(target: string) => void>(() => {});
 
@@ -164,7 +175,7 @@ function AreaButton({
       tooltip={withShortcut(name, command)}
       {...{ [AREA_BUTTON_ATTRIBUTE]: `${area}-${action}` }}
       onClick={() => {
-        refocusAfter(`${area}-${action === "hide" ? "show" : "hide"}`);
+        refocusAfter(areaButton(`${area}-${action === "hide" ? "show" : "hide"}`));
         registry.run(command);
       }}
     >
@@ -199,7 +210,12 @@ function IconTab({
     <Tooltip>
       {/* The tab outside, the tooltip's trigger inside: each sets `data-state`, and the tab's
           ("active") must win, as the tab's look follows it. */}
-      <TabsTrigger value={panel.id} asChild className="px-2 [&_svg]:size-4">
+      <TabsTrigger
+        value={panel.id}
+        asChild
+        className="px-2 [&_svg]:size-4"
+        {...{ [PANEL_TAB_ATTRIBUTE]: panel.id }}
+      >
         <TooltipTrigger aria-label={panel.title}>
           <Icon />
         </TooltipTrigger>
@@ -304,7 +320,7 @@ function PanelTabs({
             iconTabs && panel.icon !== undefined ? (
               <IconTab key={panel.id} panel={panel} icon={panel.icon} />
             ) : (
-              <TabsTrigger key={panel.id} value={panel.id}>
+              <TabsTrigger key={panel.id} value={panel.id} {...{ [PANEL_TAB_ATTRIBUTE]: panel.id }}>
                 {panel.title}
               </TabsTrigger>
             ),
@@ -358,6 +374,7 @@ function PanelStrip({
 }) {
   const registry = usePanelRegistry();
   const registered = usePanels();
+  const refocusAfter = useContext(RefocusContext);
   const panels = AREAS[side].flatMap((slot) => panelsInSlot(registered, slot, editorLevel));
   return (
     <nav
@@ -373,7 +390,11 @@ function PanelStrip({
             type="button"
             aria-label={panel.title}
             className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:focus-ring"
-            onClick={() => registry.show(panel.id)}
+            onClick={() => {
+              // The focus goes to the panel's tab as the column opens, not to the page.
+              refocusAfter(panelTab(panel.id));
+              registry.show(panel.id);
+            }}
           >
             {panel.icon === undefined ? (
               <span aria-hidden className="text-xs font-semibold">
@@ -402,40 +423,6 @@ function toggle(panel: ResizablePanelHandle | null, size: string): void {
   if (panel.isCollapsed()) {
     panel.resize(size);
   }
-}
-
-/** The side columns' handles, by side. */
-type SideColumns = Readonly<Record<Side, { readonly current: ResizablePanelHandle | null }>>;
-
-/**
- * The side columns that have never been open since the window started: the left one when it
- * started as its strip (#1166). The library opens a column it never collapsed at its smallest
- * width (200 px, its `expandToSize` unset), so its first opening is sized to the default.
- */
-type NeverOpened = Record<Side, boolean>;
-
-/**
- * Opens collapsed side column `side` (#1166). In a narrow window the other folds to its strip
- * first (`sideToClose`), so the column opens into the room it frees, and the page stays at half its
- * size or more. A column opening for the first time takes the default width, 300 px.
- */
-function openSide(columns: SideColumns, side: Side, neverOpened: NeverOpened): void {
-  const column = columns[side].current;
-  if (column === null || !column.isCollapsed()) return;
-  const other = columns[side === "left" ? "right" : "left"].current;
-  const close = sideToClose(window.innerWidth, side, other !== null && !other.isCollapsed());
-  if (close !== undefined) columns[close].current?.collapse();
-  const first = neverOpened[side];
-  column.expand();
-  if (column.isCollapsed() || first) column.resize(DEFAULTS.sideWidth);
-  neverOpened[side] = false;
-}
-
-/** Shows side column `side`, or hides it, as {@link toggle} does, opening it as {@link openSide}. */
-function toggleSide(columns: SideColumns, side: Side, neverOpened: NeverOpened): void {
-  const column = columns[side].current;
-  if (column !== null && !column.isCollapsed()) column.collapse();
-  else openSide(columns, side, neverOpened);
 }
 
 /**
@@ -472,8 +459,6 @@ function toggleDrawer(drawer: ResizablePanelHandle | null): void {
  */
 export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: ShellLayoutProps) {
   const registry = useCommandRegistry();
-  const left = useRef<ResizablePanelHandle | null>(null);
-  const right = useRef<ResizablePanelHandle | null>(null);
   const drawer = useRef<ResizablePanelHandle | null>(null);
   const leftSplit = useRef<ResizablePanelGroupHandle | null>(null);
   /**
@@ -492,9 +477,32 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
   const showLower = hasPanels(SLOTS.leftLower);
   // Which side columns are collapsed to their strip, from the sizes the library reports: at first
   // the remembered ones, so a column left collapsed starts as its strip.
-  // A first open in a narrow window starts with the left column as its strip (#1166).
-  const [leftStartsCollapsed] = useState(() =>
-    startsLeftCollapsed(window.innerWidth, layout[PANEL_GROUPS.columns] !== undefined),
+  // A first open in a narrow window starts with the left column as its strip (#1166), and so does
+  // one with a saved layout of both columns open, for the window only (#1742): the layout it
+  // starts with folds the left to its strip, giving its width to the canvas, and the saved one is
+  // left as it is.
+  // The window's width as it starts, which the start's fold and the resize listener both go by.
+  const [startWidth] = useState(() => window.innerWidth);
+  const [startFold] = useState(() => {
+    const saved = layout[PANEL_GROUPS.columns];
+    if (saved?.["left"] === undefined || saved["right"] === undefined) return undefined;
+    const side = sideToFold(startWidth, {
+      left: !savedCollapsed(saved["left"]),
+      right: !savedCollapsed(saved["right"]),
+    });
+    if (side === undefined) return undefined;
+    const strip = (STRIP_PX / startWidth) * 100;
+    const folded: ResizableLayout = {
+      ...saved,
+      [side]: strip,
+      center: (saved["center"] ?? 0) + (saved[side] ?? 0) - strip,
+    };
+    return { side, saved, folded };
+  });
+  const [leftStartsCollapsed] = useState(
+    () =>
+      startFold?.side === "left" ||
+      startsLeftCollapsed(startWidth, layout[PANEL_GROUPS.columns] !== undefined),
   );
   const [collapsed, setCollapsed] = useState(() => ({
     left: leftStartsCollapsed || savedCollapsed(layout[PANEL_GROUPS.columns]?.left),
@@ -509,24 +517,58 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
   const refocusAfter = (target: string) => {
     refocus.current = target;
   };
-  // The button that undoes the one just pressed, once its part has folded or opened (#1412).
+  // What {@link RefocusContext} names, once its part has folded or opened: the button that undoes
+  // the one just pressed (#1412), or the tab of the panel a strip's button opened (#1742).
   // biome-ignore lint/correctness/useExhaustiveDependencies: run when a part folds or opens.
   useEffect(() => {
     const target = refocus.current;
     if (target === null) return;
-    const button = document.querySelector<HTMLElement>(`[${AREA_BUTTON_ATTRIBUTE}="${target}"]`);
+    const button = document.querySelector<HTMLElement>(target);
     if (button === null || button.closest("[hidden]") !== null) return;
     refocus.current = null;
     button.focus();
   }, [collapsed.left, collapsed.right, drawerShown]);
-  // The columns not yet opened since the window started ({@link NeverOpened}).
-  const neverOpened = useRef<NeverOpened>({ left: leftStartsCollapsed, right: false });
-  const followCollapsed = (side: "left" | "right") => (size: { readonly inPixels: number }) => {
-    const next = size.inPixels <= STRIP_PX + 1;
-    // Opened, however: dragged open too. Its later openings keep the width it's given.
-    if (!next) neverOpened.current[side] = false;
+  // Which columns the app folded for the window, not the person, and how they open again (#1742).
+  const [folds] = useState(
+    () =>
+      new ColumnFolds({
+        windowWidth: startWidth,
+        leftStartsFolded: leftStartsCollapsed,
+        folded:
+          startFold === undefined
+            ? undefined
+            : { side: startFold.side, width: `${startFold.saved[startFold.side]}%` },
+      }),
+  );
+  const followCollapsed = (side: Side) => (size: { readonly inPixels: number }) => {
+    const next = folds.sized(side, size.inPixels);
     setCollapsed((current) => (current[side] === next ? current : { ...current, [side]: next }));
   };
+  const leftSection = useRef<HTMLElement>(null);
+  const rightSection = useRef<HTMLElement>(null);
+
+  // A window made narrow with both columns open folds one, and opens it again once wide (#1742).
+  // Only as it crosses the line, with some leeway ({@link ColumnFolds.resized}): a column the person
+  // opens in a narrow window stays open, and a window dragged across the line doesn't flap. What it
+  // does isn't saved ({@link ColumnFolds.toSave}). Checked once at once too, for a window resized
+  // between the first render, whose width the start went by, and this.
+  useEffect(() => {
+    const sections = { left: leftSection, right: rightSection };
+    const onResize = () => {
+      // What the window's resize does to the columns is the window's, not a command's just before
+      // it, so it isn't saved as the person's (#1742).
+      commandAt.current = Number.NEGATIVE_INFINITY;
+      folds.resized(window.innerWidth, (side) => {
+        // The keyboard's focus in it goes to the strip's button that opens it, never to the page.
+        if (sections[side].current?.contains(document.activeElement) === true) {
+          refocus.current = areaButton(`${side}-show`);
+        }
+      });
+    };
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [folds]);
 
   useEffect(() => {
     const byCommand =
@@ -540,13 +582,13 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         id: COMMAND_IDS.toggleLeftPanels,
         label: t("command.toggleLeftPanels"),
         menu: "view",
-        run: byCommand(() => toggleSide({ left, right }, "left", neverOpened.current)),
+        run: byCommand(() => folds.toggle("left", window.innerWidth)),
       }),
       registry.register({
         id: COMMAND_IDS.toggleRightPanels,
         label: t("command.toggleRightPanels"),
         menu: "view",
-        run: byCommand(() => toggleSide({ left, right }, "right", neverOpened.current)),
+        run: byCommand(() => folds.toggle("right", window.innerWidth)),
       }),
       registry.register({
         id: COMMAND_IDS.toggleDrawer,
@@ -565,7 +607,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         label: t("command.resetPanels"),
         menu: "view",
         run: byCommand(() => {
-          for (const column of [left.current, right.current]) {
+          for (const column of [folds.column("left"), folds.column("right")]) {
             column?.expand();
             column?.resize(DEFAULTS.sideWidth);
           }
@@ -577,7 +619,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
     return () => {
       for (const remove of removers) remove();
     };
-  }, [registry]);
+  }, [registry, folds]);
 
   // What the Panels menu ticks: each column and the bottom panel, shown or not (#1195).
   useEffect(() => {
@@ -591,8 +633,8 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
     () =>
       panelRegistry.onShow((id) => {
         for (const [side, column] of [
-          ["left", left.current],
-          ["right", right.current],
+          ["left", folds.column("left")],
+          ["right", folds.column("right")],
           ["drawer", drawer.current],
         ] as const) {
           const holds = AREAS[side].some((slot) =>
@@ -605,13 +647,15 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
               // Shown now, not when its size is next observed: a panel that takes the focus as
               // it's shown, as Find and Replace does, can't focus inside a `hidden` section.
               flushSync(() => setDrawerShown(true));
-            } else openSide({ left, right }, side, neverOpened.current);
+            } else {
+              folds.open(side, window.innerWidth);
+            }
           }
           // The drawer at a height to read at, however small it was left (#1164).
           if (holds && side === "drawer") readable(column);
         }
       }),
-    [panelRegistry, editorLevel],
+    [panelRegistry, editorLevel, folds],
   );
 
   useEffect(() => {
@@ -624,7 +668,11 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
   const columnIds = [showLeft && "left", "center", showRight && "right"].filter(
     (id): id is string => id !== false,
   );
-  const savedColumns = layout[PANEL_GROUPS.columns];
+  // The saved layout, or, while it's the one the window started with, the one it started with.
+  const savedColumns =
+    startFold !== undefined && layout[PANEL_GROUPS.columns] === startFold.saved
+      ? startFold.folded
+      : layout[PANEL_GROUPS.columns];
   const columnsLayout =
     savedColumns !== undefined &&
     Object.keys(savedColumns).length === columnIds.length &&
@@ -649,8 +697,11 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
       if (!byPerson) {
         return;
       }
-      const next = meta.requestedLayout ?? current;
       const saved = layout[groupId];
+      const asked = meta.requestedLayout ?? current;
+      // The columns the app folded for the window are saved as the person left them (#1742).
+      const next =
+        groupId === PANEL_GROUPS.columns ? folds.toSave(asked, saved, window.innerWidth) : asked;
       const same =
         saved !== undefined &&
         Object.keys(next).length === Object.keys(saved).length &&
@@ -673,7 +724,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
           <>
             <ResizablePanel
               id="left"
-              panelRef={left}
+              panelRef={folds.attach.left}
               defaultSize={leftStartsCollapsed ? `${STRIP_PX}px` : DEFAULTS.sideWidth}
               minSize={DEFAULTS.sideMin}
               maxSize={DEFAULTS.sideMax}
@@ -684,6 +735,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
             >
               {/* Kept while collapsed, so the panel chosen and the panels asked for are kept too. */}
               <section
+                ref={leftSection}
                 aria-label={t("panels.left")}
                 {...{ [REGION_ATTRIBUTE]: "" }}
                 className="h-full"
@@ -789,7 +841,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
             <ResizableHandle aria-label={t("panels.resizeRight")} />
             <ResizablePanel
               id="right"
-              panelRef={right}
+              panelRef={folds.attach.right}
               defaultSize={DEFAULTS.sideWidth}
               minSize={DEFAULTS.sideMin}
               maxSize={DEFAULTS.sideMax}
@@ -800,6 +852,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
             >
               {/* Kept while collapsed, so the panel chosen and the panels asked for are kept too. */}
               <section
+                ref={rightSection}
                 aria-label={t("panels.right")}
                 {...{ [REGION_ATTRIBUTE]: "" }}
                 className="h-full"

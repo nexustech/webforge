@@ -44,6 +44,45 @@ export async function sizeWindow(
 }
 
 /**
+ * Opens the left column again where the window folded it to its strip (#1742): a window narrower
+ * than 1100 px with both side columns open folds the left, whatever the layout. A spec that uses
+ * the left column, or measures the editor with both open, calls this once it has sized the window,
+ * and gets both open as a person has them who drags the left open: to the default 300 px, or as
+ * far as the canvas's least lets it. The window keeps a column the person opens. Does nothing
+ * where the window hasn't folded it.
+ */
+export async function openBothColumns(page: Page): Promise<void> {
+  // The window folds as it's resized, before the next frame is drawn: two frames on, it has.
+  // Frames, not a wait for the strip: a narrow window doesn't always fold. One the left was opened
+  // in stays as it is made narrower still, so the strip can't be waited for without knowing how
+  // the window got here.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const strip = page.getByRole("navigation", { name: "Left panels, collapsed" });
+  if (!(await strip.isVisible())) return;
+  const edge = page.getByRole("separator", { name: "Resize the left panels", exact: true });
+  const box = await edge.boundingBox();
+  if (box === null) throw new Error("The left column's edge isn't on the page.");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // From the strip's 36 px to the default 300 px. The first move is 2 px, inside the edge's 8 px
+  // grab area, where the panels' library takes the pointer: one that lands on the canvas's iframe
+  // loses the drag, and the column stays folded (#1918). At 200% the page's frame starts right at
+  // the edge, so even 4 px reached it. Then 4 px at a time.
+  await page.mouse.move(x + 2, y);
+  await page.mouse.move(x + 264, y, { steps: 66 });
+  await page.mouse.up();
+  await expect(page.getByRole("region", { name: "Left panels" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Right panels" })).toBeVisible();
+}
+
+/**
  * The scroll areas under the pointer at the middle of `target`, scrolled into view first, from the
  * innermost out: each element between it and the page that can scroll (its overflow lets it, and
  * what it holds is longer than it shows), named by its label or classes.
