@@ -360,15 +360,10 @@ export function connectSiteCss(
   /** Shows the rules of the px classes the canvas shows and its CSS lacks, or none (#1944). */
   const showUncompiled = () => {
     const site = session.history.document.getState();
-    let missing: string[];
-    try {
-      missing = shownLists(site, session.ui.getState().pageId)
-        .flatMap((nodes) => listPxClasses(nodes, session))
-        .filter((name) => !compiled.has(name));
-    } catch {
-      // A component the library lacks; the canvas reports it on its own.
-      return;
-    }
+    // A component the library lacks is left out (`walkNodes`); the canvas reports it on its own.
+    const missing = shownLists(site, session.ui.getState().pageId)
+      .flatMap((nodes) => listPxClasses(nodes, session))
+      .filter((name) => !compiled.has(name));
     const css = boxPxRules(missing);
     if (css === uncompiled) return;
     uncompiled = css;
