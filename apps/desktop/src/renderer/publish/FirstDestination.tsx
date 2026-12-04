@@ -54,7 +54,6 @@ export function FirstDestination({
       description={description}
       checked={shown === answer}
       onChoose={() => onChoose(answer)}
-      marks={answer === "none" ? {} : { "data-first-destination": answer }}
     />
   );
   return (
@@ -68,9 +67,7 @@ export function FirstDestination({
       }}
     >
       <fieldset className="m-0 grid gap-2 border-0 p-0">
-        <legend id={`${id}-question`} className="mb-2 p-0 text-sm font-medium">
-          {t("publish.first.question")}
-        </legend>
+        <legend className="mb-2 p-0 text-sm font-medium">{t("publish.first.question")}</legend>
         {card(
           "file-transfer",
           t("publish.first.fileTransfer"),

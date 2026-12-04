@@ -28,7 +28,6 @@ export function ChoiceCard({
   checked,
   onChoose,
   ref,
-  marks,
 }: {
   /** The group's name: the cards of one choice share it. */
   readonly name: string;
@@ -38,8 +37,6 @@ export function ChoiceCard({
   readonly checked: boolean;
   readonly onChoose: () => void;
   readonly ref?: Ref<HTMLInputElement>;
-  /** `data-` attributes for the radio, such as one a dialog finds it by to put the focus back. */
-  readonly marks?: Readonly<Record<`data-${string}`, string>>;
 }) {
   const id = useId();
   return (
@@ -61,7 +58,6 @@ export function ChoiceCard({
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-description`}
         className="sr-only"
-        {...marks}
       />
       <span id={`${id}-title`} className="font-medium">
         {title}

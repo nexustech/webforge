@@ -536,7 +536,8 @@ export function PublishDialog({
                   chosen={firstAnswer}
                   onChoose={setFirstAnswer}
                   onAdd={(kind) =>
-                    edit({ kind, listed: undefined }, `[data-first-destination="${kind}"]`)
+                    // Back to its card, found by its answer (#1456).
+                    edit({ kind, listed: undefined }, `input[type="radio"][value="${kind}"]`)
                   }
                 />
               ) : (
