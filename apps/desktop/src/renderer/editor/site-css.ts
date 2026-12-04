@@ -4,6 +4,7 @@ import {
   collectionOf,
   cssVariablesUsed,
   expandSharedCopies,
+  isSharedCopy,
   type NodeDoc,
   type PageId,
   type SiteDoc,
@@ -155,9 +156,36 @@ function listCollected(nodes: readonly NodeDoc[], looks: RenderContext["looks"])
   return classesOfList.get(nodes)?.looks === looks;
 }
 
+/** Each shared section's list of nodes: the section alone, the same list while it's unchanged. */
+const sharedListOf = new WeakMap<NodeDoc, readonly NodeDoc[]>();
+
+/**
+ * A shared section as a list of nodes whose classes are collected (6.8, #1956): a page holds its
+ * copies as references, which render nothing, so the section is collected on its own, once however
+ * many copies show it, as they draw it but for their ids. The document keeps an unchanged section
+ * between versions, and so does this its list, so its classes are collected again only once it
+ * changes.
+ */
+function sharedList(section: NodeDoc): readonly NodeDoc[] {
+  const kept = sharedListOf.get(section);
+  if (kept !== undefined) return kept;
+  const list = [section];
+  sharedListOf.set(section, list);
+  return list;
+}
+
+/** The lists of the shared sections `content` has copies of, each once, in the order shown. */
+function copiedLists(site: SiteDoc, content: readonly NodeDoc[]): readonly (readonly NodeDoc[])[] {
+  const ids = new Set(content.filter(isSharedCopy).map((copy) => copy.props.sharedSectionId));
+  return [...ids].flatMap((id) => {
+    const entry = Object.hasOwn(site.sharedSections, id) ? site.sharedSections[id] : undefined;
+    return entry === undefined ? [] : [sharedList(entry.section)];
+  });
+}
+
 /**
  * The site's lists of nodes whose classes are collected: the Header, the Footer, each Blog's design
- * (6.10a) and each page.
+ * (6.10a), each page and each shared section (#1956).
  */
 function siteLists(site: SiteDoc): readonly (readonly NodeDoc[])[] {
   return [
@@ -165,6 +193,7 @@ function siteLists(site: SiteDoc): readonly (readonly NodeDoc[])[] {
     site.layout.footer,
     ...Object.values(site.collections).flatMap((each) => [each.design.before, each.design.after]),
     ...Object.values(site.pages).map((page) => page.doc.content),
+    ...Object.values(site.sharedSections).map((entry) => sharedList(entry.section)),
   ];
 }
 
@@ -223,9 +252,7 @@ export function siteSelectors(
 ): UsedSelectors {
   const classes = new Set<string>(PAGE_SHELL.classes);
   const ids = new Set<string>(PAGE_SHELL.ids);
-  // Each shared section once, as its copies on the pages show it.
-  const shared = Object.values(site.sharedSections).map((entry) => [entry.section]);
-  for (const nodes of [...siteLists(site), ...shared]) {
+  for (const nodes of siteLists(site)) {
     const collected = listCollect(nodes, session, site.theme.looks);
     for (const name of collected.classes) classes.add(name);
     for (const id of collected.ids) ids.add(id);
@@ -237,7 +264,11 @@ export function siteSelectors(
   return { classes, ids };
 }
 
-/** The lists of nodes the canvas shows now: the Header, the Footer, a post's design and `pageId`. */
+/**
+ * The lists of nodes the canvas shows now: the Header, the Footer, a post's design, `pageId` and
+ * the shared sections it has copies of (#1956). Only a page holds copies, at its top level, never
+ * the Header, the Footer or a design (F-ED-23).
+ */
 function shownLists(site: SiteDoc, pageId: PageId): readonly (readonly NodeDoc[])[] {
   const page = site.pages[pageId];
   const design = page === undefined ? undefined : collectionOf(site, page)?.design;
@@ -245,7 +276,7 @@ function shownLists(site: SiteDoc, pageId: PageId): readonly (readonly NodeDoc[]
     site.layout.header,
     site.layout.footer,
     ...(design === undefined ? [] : [design.before, design.after]),
-    ...(page === undefined ? [] : [page.doc.content]),
+    ...(page === undefined ? [] : [page.doc.content, ...copiedLists(site, page.doc.content)]),
   ];
 }
 
