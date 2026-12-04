@@ -9,6 +9,8 @@ import {
   DropdownMenuSeparator,
   MenuPointTrigger,
   menuPointWithin,
+  POPOVER_EDGE_ROOM,
+  PointPopover,
   useEditorLevel,
   useMenuClearance,
 } from "@webforge/editor-ui";
@@ -30,34 +32,19 @@ import {
   sameJson,
   sidesFor,
 } from "@webforge/model";
-import { type PointerEvent, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { EditorSession } from "./editor-session.js";
 import { changeField } from "./field-change.js";
 
 /** Gap between the grip and the picker, in CSS pixels. */
 const SIDE_OFFSET = 4;
 
-/**
- * Room kept between the picker and the window's edges, in CSS pixels, as the colour picker keeps:
- * flush with an edge, at 125% interface text, its rounded position put it past the edge (#1943).
- */
-const EDGE_ROOM = 8;
-
 /** A sides choice keeps the picker open, for the size. */
 const keepOpen = (event: Event) => event.preventDefault();
 
 /**
- * While px are typed, the pointer passing over an item leaves the focus in the field: the menu
- * would otherwise move it to the item, and what's typed next, and Enter, would be the menu's.
- */
-const KEEP_FOCUS = {
-  onPointerMove: (event: PointerEvent<HTMLDivElement>) => event.preventDefault(),
-  onPointerLeave: (event: PointerEvent<HTMLDivElement>) => event.preventDefault(),
-};
-
-/**
  * The picker's request, the sides it sets, whether it shows (closing keeps the request), and
- * whether its px field is open (Advanced mode).
+ * whether it shows its px field (Advanced mode) in place of its menu.
  */
 type Shown = {
   readonly request: GripPickerRequest;
@@ -73,8 +60,10 @@ type Shown = {
  * held chose: this side, the side across too (Shift), or every side (Ctrl/Cmd+Shift). Esc closes it
  * with nothing changed, and the focus goes back to the grip.
  *
- * In Advanced mode it also takes px (C4a): "Size in px…" opens a field in it. A side that holds px
- * shows checked as "Custom (13 px)", or "Custom" with no px in Simple mode (UI rules §8.3).
+ * In Advanced mode it also takes px (C4a): "Size in px…" swaps the menu for a popover in its place
+ * with a px field, as a menu holds only its items (axe's aria-required-children, #1943's review).
+ * Enter sets the sides chosen in the menu; Esc closes it. A side that holds px shows checked as
+ * "Custom (13 px)", or "Custom" with no px in Simple mode (UI rules §8.3).
  */
 export function GripPicker({
   engine,
@@ -108,7 +97,17 @@ export function GripPicker({
   const pairs = request.sides.includes(OPPOSITE_SIDE[request.side]);
   const size = box[request.side];
   const px = boxSizePx(size);
-  const stay = shown.typing ? KEEP_FOCUS : {};
+  const at = menuPointWithin(request, clearance);
+  const label = t("canvas.gripPicker.label", {
+    field: request.label,
+    side: t(`field.side.${request.side}`),
+  });
+  /** Closes it, the focus back on the grip, nothing kept of the canvas. */
+  const closed = (event: Event) => {
+    event.preventDefault();
+    request.focusGrip();
+    setShown(null);
+  };
 
   /** Sets the sides chosen to `next`, a size, px or Default, and closes. */
   const set = (next: BoxSize | undefined) => {
@@ -124,89 +123,100 @@ export function GripPicker({
     else set(boxSizeOfChoice(choice));
   };
 
+  const onOpenChange = (open: boolean) => {
+    if (!open) setShown({ ...shown, open: false });
+  };
+
   return (
-    <DropdownMenu
-      open={shown.open}
-      onOpenChange={(open) => {
-        if (!open) setShown({ ...shown, open: false });
-      }}
-    >
-      {/* The grip's box, within the window and below the title bar: a grip at the canvas's edge
+    <>
+      <DropdownMenu open={shown.open && !shown.typing} onOpenChange={onOpenChange}>
+        {/* The grip's box, within the window and below the title bar: a grip at the canvas's edge
           can be past them. */}
-      <MenuPointTrigger at={menuPointWithin(request, clearance)} size={request} />
-      <DropdownMenuContent
-        // Beside the grip, on its side of the element; flipped past it where there's no room.
-        side={request.side}
-        align="center"
-        sideOffset={SIDE_OFFSET}
-        collisionPadding={EDGE_ROOM}
-        aria-label={t("canvas.gripPicker.label", {
-          field: request.label,
-          side: t(`field.side.${request.side}`),
-        })}
-        aria-labelledby={undefined}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          request.focusGrip();
-          // Nothing kept of the canvas once it's closed.
-          setShown(null);
-        }}
-      >
-        <DropdownMenuLabel>{t("canvas.gripPicker.size")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={boxChoiceOf(size)} onValueChange={choose}>
-          <DropdownMenuRadioItem value={BOX_DEFAULT} {...stay}>
-            {t("editPanel.box.default")}
-          </DropdownMenuRadioItem>
-          {SPACING_TOKENS.map((token) => (
-            <DropdownMenuRadioItem key={token} value={token} {...stay}>
-              {t(`field.spacing.${token}`)}
+        <MenuPointTrigger at={at} size={request} />
+        <DropdownMenuContent
+          // Beside the grip, on its side of the element; flipped past it where there's no room.
+          side={request.side}
+          align="center"
+          sideOffset={SIDE_OFFSET}
+          collisionPadding={POPOVER_EDGE_ROOM}
+          aria-label={label}
+          aria-labelledby={undefined}
+          onCloseAutoFocus={(event) => {
+            // For the px field: the popover has the focus.
+            if (shown.typing) event.preventDefault();
+            else closed(event);
+          }}
+        >
+          <DropdownMenuLabel>{t("canvas.gripPicker.size")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={boxChoiceOf(size)} onValueChange={choose}>
+            <DropdownMenuRadioItem value={BOX_DEFAULT}>
+              {t("editPanel.box.default")}
             </DropdownMenuRadioItem>
-          ))}
-          {px === undefined ? null : (
-            <DropdownMenuRadioItem value={BOX_CUSTOM} {...stay}>
-              {boxPxName(px, advanced)}
-            </DropdownMenuRadioItem>
-          )}
-        </DropdownMenuRadioGroup>
-        {!advanced ? null : shown.typing ? (
-          <BoxPxInput id={pxId} px={px} inMenu onSet={set} className="px-2 py-1.5" />
-        ) : (
-          <DropdownMenuItem
-            onSelect={(event) => {
-              event.preventDefault();
-              setShown({ ...shown, typing: true });
-            }}
-          >
-            {t("canvas.gripPicker.typePx")}
-          </DropdownMenuItem>
-        )}
-        {pairs ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{t("canvas.gripPicker.sides")}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={scope}
-              onValueChange={(next) => {
-                if (next === "side" || next === "pair" || next === "every") {
-                  setShown({ ...shown, scope: next });
-                }
+            {SPACING_TOKENS.map((token) => (
+              <DropdownMenuRadioItem key={token} value={token}>
+                {t(`field.spacing.${token}`)}
+              </DropdownMenuRadioItem>
+            ))}
+            {px === undefined ? null : (
+              <DropdownMenuRadioItem value={BOX_CUSTOM}>
+                {boxPxName(px, advanced)}
+              </DropdownMenuRadioItem>
+            )}
+          </DropdownMenuRadioGroup>
+          {advanced ? (
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                setShown({ ...shown, typing: true });
               }}
             >
-              <DropdownMenuRadioItem value="side" onSelect={keepOpen} {...stay}>
-                {t("canvas.gripPicker.thisSide")}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="pair" onSelect={keepOpen} {...stay}>
-                {t(vertical ? "canvas.gripPicker.topAndBottom" : "canvas.gripPicker.leftAndRight")}
-              </DropdownMenuRadioItem>
-              {request.sides.length > 2 ? (
-                <DropdownMenuRadioItem value="every" onSelect={keepOpen} {...stay}>
-                  {t("canvas.gripPicker.everySide")}
+              {t("canvas.gripPicker.typePx")}
+            </DropdownMenuItem>
+          ) : null}
+          {pairs ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("canvas.gripPicker.sides")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={scope}
+                onValueChange={(next) => {
+                  if (next === "side" || next === "pair" || next === "every") {
+                    setShown({ ...shown, scope: next });
+                  }
+                }}
+              >
+                <DropdownMenuRadioItem value="side" onSelect={keepOpen}>
+                  {t("canvas.gripPicker.thisSide")}
                 </DropdownMenuRadioItem>
-              ) : null}
-            </DropdownMenuRadioGroup>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+                <DropdownMenuRadioItem value="pair" onSelect={keepOpen}>
+                  {t(
+                    vertical ? "canvas.gripPicker.topAndBottom" : "canvas.gripPicker.leftAndRight",
+                  )}
+                </DropdownMenuRadioItem>
+                {request.sides.length > 2 ? (
+                  <DropdownMenuRadioItem value="every" onSelect={keepOpen}>
+                    {t("canvas.gripPicker.everySide")}
+                  </DropdownMenuRadioItem>
+                ) : null}
+              </DropdownMenuRadioGroup>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {advanced ? (
+        <PointPopover
+          at={at}
+          size={request}
+          open={shown.open && shown.typing}
+          onOpenChange={onOpenChange}
+          label={label}
+          side={request.side}
+          sideOffset={SIDE_OFFSET}
+          onCloseAutoFocus={closed}
+        >
+          <BoxPxInput id={pxId} px={px} onSet={set} />
+        </PointPopover>
+      ) : null}
+    </>
   );
 }

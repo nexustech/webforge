@@ -194,6 +194,7 @@ export {
 } from "./components/ui/menubar.js";
 export { Picker, type PickerItem, type PickerProps } from "./components/ui/picker.js";
 export type { ScreenBox } from "./components/ui/place-card.js";
+export { POPOVER_EDGE_ROOM, PointPopover } from "./components/ui/point-popover.js";
 export {
   ResizableHandle,
   type ResizableLayout,

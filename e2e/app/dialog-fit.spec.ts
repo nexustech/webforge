@@ -904,25 +904,27 @@ const CASES: readonly FitCase[] = [
       }
     },
   },
-  // Last of all, as it turns Advanced mode on, which no case before expects: the grip's picker
-  // with its field for a size in px (C4a, #1830), and that field's message.
+  // Last of all, as it turns Advanced mode on, which no case before expects: the popover a grip's
+  // picker gives way to for a size in px (C4a, #1830), and its field's message. Measured as a menu
+  // is: one field, with no scroll area or round of Tab stops of its own.
   {
-    name: "a spacing grip's picker with its px field, in Advanced mode (#1830)",
+    name: "a spacing grip's px popover, in Advanced mode (#1830)",
     kind: "menu",
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "View", "Use Advanced Mode");
       const menu = await openGripPicker(page);
       await menu.getByRole("menuitem", { name: "Size in px…" }).click();
-      await expect(menu.getByRole("textbox", { name: "Size in px" })).toBeFocused();
-      return menu;
+      const popover = page.getByRole("dialog", { name: "Space inside Top" });
+      await expect(popover.getByRole("textbox", { name: "Size in px" })).toBeFocused();
+      return shown(popover);
     },
     changes: [
       {
         name: "a px it doesn't take",
-        run: async (menu) => {
-          await menu.getByRole("textbox", { name: "Size in px" }).fill("401");
-          await menu.getByRole("textbox", { name: "Size in px" }).press("Enter");
-          await expect(menu.getByText("Use a whole number from 0 to 400.")).toBeVisible();
+        run: async (popover) => {
+          await popover.getByRole("textbox", { name: "Size in px" }).fill("401");
+          await popover.getByRole("textbox", { name: "Size in px" }).press("Enter");
+          await expect(popover.getByText("Use a whole number from 0 to 400.")).toBeVisible();
         },
       },
     ],

@@ -197,27 +197,18 @@ describe("GripPicker (#1830)", () => {
 
       expect(checked("Space inside Top")).toEqual(["Custom (13 px)", "Top and Bottom"]);
       await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
-      // Open still, the field focused, with the side's px.
+      // The menu gives way to a popover in its place, named as it was, its field focused with the
+      // side's px: a menu holds only its items.
+      expect(screen.queryByRole("menu")).toBeNull();
+      const popover = screen.getByRole("dialog", { name: "Space inside Top" });
       const px = screen.getByRole("textbox", { name: "Size in px" });
+      expect(popover.contains(px)).toBe(true);
       expect(document.activeElement).toBe(px);
       expect(px).toHaveProperty("value", "13");
-      // A group in the menu, named as the field is.
-      expect(screen.getByRole("group", { name: "Size in px" }).contains(px)).toBe(true);
-      // The menu's type-ahead takes nothing typed in it ("l" would go to L).
-      await userEvent.type(px, "l");
-      expect(document.activeElement).toBe(px);
-      // The arrows go on to the items next to it, and back.
-      await userEvent.keyboard("{ArrowDown}");
-      expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "This Side" }));
-      await userEvent.click(px);
-      await userEvent.keyboard("{ArrowUp}");
-      expect(document.activeElement).toBe(
-        screen.getByRole("menuitemradio", { name: "Custom (13 px)" }),
-      );
       await userEvent.clear(px);
       await userEvent.type(px, "20{Enter}");
 
-      expect(screen.queryByRole("menu")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(labels()).toEqual(["Changed Section space inside"]);
       expect(section()?.padding).toEqual({ top: 20, bottom: 20 });
     });
@@ -234,16 +225,17 @@ describe("GripPicker (#1830)", () => {
       expect(section()?.padding).toEqual({ top: 13, bottom: 13 });
     });
 
-    it("says how to put a wrong px right, sets nothing, and Esc still closes it", async () => {
+    it("says how to put a wrong px right, sets nothing, and Esc closes it, back on the grip", async () => {
       const { labels, open, focusGrip } = setUp("advanced");
       open({ value: { top: "m" } });
       await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
 
       await userEvent.type(screen.getByRole("textbox", { name: "Size in px" }), "401{Enter}");
       expect(screen.getByText("Use a whole number from 0 to 400.")).toBeTruthy();
+      expect(focusGrip).not.toHaveBeenCalled();
       await userEvent.keyboard("{Escape}");
 
-      expect(screen.queryByRole("menu")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(labels()).toEqual([]);
       expect(focusGrip).toHaveBeenCalledOnce();
     });

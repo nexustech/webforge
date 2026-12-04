@@ -219,24 +219,18 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   const top = grip("padding", "top");
   const box = await settled(top, "the grip");
 
-  // The grip's sizes, then a size in px typed in the menu.
+  // The grip's sizes, then Size in px…: a popover in the menu's place, its field focused (a
+  // menu holds only its items, #1943's review).
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const picker = page.getByRole("menu", { name: "Space inside Top" });
   await picker.getByRole("menuitem", { name: "Size in px…" }).click();
-  const px = picker.getByRole("textbox", { name: "Size in px" });
+  await expect(picker).toHaveCount(0);
+  const popover = page.getByRole("dialog", { name: "Space inside Top" });
+  const px = popover.getByRole("textbox", { name: "Size in px" });
   await expect(px).toBeFocused();
-  // The pointer crossing the sizes leaves the typing in the field: what's typed, and Enter, are
-  // the field's, not the menu's type-ahead or the size under the pointer (#1943's review).
-  await px.pressSequentially("1");
-  const large = await picker.getByRole("menuitemradio", { name: "L", exact: true }).boundingBox();
-  if (large === null) throw new Error("no L in the picker");
-  await page.mouse.move(large.x + large.width / 2, large.y + large.height / 2, { steps: 4 });
-  await page.mouse.move(large.x + large.width / 2, large.y - 40, { steps: 4 });
-  await page.mouse.move(large.x + large.width / 2, large.y + large.height / 2, { steps: 4 });
-  await expect(px).toBeFocused();
-  await px.pressSequentially("3");
+  await px.pressSequentially("13");
   await expect(px).toHaveValue("13");
-  // The picker with its field open passes axe, as the window does (#1943's review).
+  // The popover with its field passes axe, as the window does (#1943's review).
   expect(await windowAxe(page)).toEqual([]);
   // The section's top padding, each frame from Enter until the new class is compiled.
   await section.evaluate((element) => {
@@ -253,7 +247,8 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   });
   await px.press("Enter");
   const typed = Date.now();
-  await expect(picker).toHaveCount(0);
+  await expect(popover).toHaveCount(0);
+  await expect(top).toBeFocused();
   await expect(section).toHaveCSS("padding-top", "13px");
   // How long the canvas took to compile the new class, and what the side was meanwhile: measured,
   // for the critique's question of whether it shows (#1830). A size from the safelist shows at once.
