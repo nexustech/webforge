@@ -283,14 +283,15 @@ test("Publish's controls are 24 px or more, its first destination's cards whole 
   await waitForCanvas(page);
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("dialog", { name: "Publish", exact: true });
-  // With no destination yet, the kinds are cards, each one a button (#1014).
-  const host = publish.getByRole("button", {
+  // With no destination yet, the kinds are cards, each a radio whose card is its target, a web
+  // host chosen, and Next (#1014, #1750).
+  const host = publish.getByRole("radio", {
     name: "A web host with a control panel",
     exact: true,
   });
-  await expect(host).toBeVisible();
+  await expect(host).toBeChecked();
   const found = (await smallTargets(page)).map((small) => `Publish: ${small}`);
-  await host.click();
+  await publish.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Publish to your web host" })).toBeVisible();
   found.push(...(await smallTargets(page)).map((small) => `web host: ${small}`));
   expect(found).toEqual([]);

@@ -1,6 +1,7 @@
 import {
   Button,
   Check,
+  ChoiceCard,
   ColourPicker,
   cn,
   Dialog,
@@ -468,15 +469,17 @@ function PagesStep({
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-2 p-0 text-sm font-semibold">{t("quickStart.layout")}</legend>
           <div className="grid grid-cols-2 gap-2">
-            <LayoutOption
-              label={t("quickStart.layout.pages")}
-              hint={t("quickStart.layout.pagesHint")}
+            <ChoiceCard
+              name="quick-start-layout"
+              title={t("quickStart.layout.pages")}
+              description={t("quickStart.layout.pagesHint")}
               checked={!answers.onePage}
               onChoose={() => onChange({ onePage: false })}
             />
-            <LayoutOption
-              label={t("quickStart.layout.onePage")}
-              hint={t("quickStart.layout.onePageHint")}
+            <ChoiceCard
+              name="quick-start-layout"
+              title={t("quickStart.layout.onePage")}
+              description={t("quickStart.layout.onePageHint")}
               checked={answers.onePage}
               onChoose={() => onChange({ onePage: true })}
             />
@@ -668,39 +671,6 @@ function DetailsStep({
         </div>
       </ScrollArea>
     </div>
-  );
-}
-
-/** Separate pages or one page: a radio, with a line saying what it makes. */
-function LayoutOption({
-  label,
-  hint,
-  checked,
-  onChoose,
-}: {
-  readonly label: string;
-  readonly hint: string;
-  readonly checked: boolean;
-  readonly onChoose: () => void;
-}) {
-  return (
-    <label
-      className={cn(
-        "flex cursor-pointer flex-col gap-0.5 rounded-sm border border-border px-3 py-2 text-sm",
-        "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
-        "has-[:focus-visible]:focus-ring",
-      )}
-    >
-      <input
-        type="radio"
-        name="quick-start-layout"
-        checked={checked}
-        onChange={onChoose}
-        className="sr-only"
-      />
-      <span className="font-medium">{label}</span>
-      <span className="text-xs text-muted-foreground">{hint}</span>
-    </label>
   );
 }
 

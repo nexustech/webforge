@@ -7,6 +7,7 @@ import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../shared/ipc/versions.js";
+import { createOpenQueue } from "./open-queue.js";
 import { ProjectSession } from "./project-session.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
@@ -294,6 +295,34 @@ describe("the versions IPC calls (4.6)", () => {
     expect(await invoke("versions:open-as-new-site", other, crypto.randomUUID(), "Copy")).toEqual({
       status: "canceled",
     });
+  });
+
+  it("opens a version as a new site only once a switch of site already running has ended (#1778)", async () => {
+    const queue = createOpenQueue();
+    const { invoke, sessionId, beforeSwitch } = setUp({ queue });
+    const saved = (await invoke("versions:save", sessionId, {
+      name: "First",
+      reason: "manual",
+    })) as { version: VersionSummary };
+    let release: () => void = () => undefined;
+    // A site handed over, say, opening as the person asks for the version.
+    const running = queue.run(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      () => undefined,
+    );
+
+    const opening = invoke("versions:open-as-new-site", sessionId, saved.version.id, "Copy");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(beforeSwitch).not.toHaveBeenCalled();
+
+    release();
+    await running;
+    expect(await opening).toMatchObject({ status: "opened", project: { name: "Copy" } });
+    expect(beforeSwitch).toHaveBeenCalledOnce();
+    await session.close();
   });
 
   it("refuses a renderer it doesn't trust", async () => {

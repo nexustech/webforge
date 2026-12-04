@@ -38,10 +38,8 @@ test.afterEach(async () => {
  */
 async function addTestHost(page: Page, sftp: Awaited<ReturnType<typeof startSftpServer>>) {
   const publish = page.getByRole("dialog", { name: "Publish" });
-  // The site's first: where it's hosted, from the cards (#1014).
-  await publish
-    .getByRole("button", { name: "A web host with a control panel", exact: true })
-    .click();
+  // The site's first: where it's hosted, a web host already chosen, then Next (#1014, #1750).
+  await publish.getByRole("button", { name: "Next", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
   await form.getByLabel("Host", { exact: true }).fill("127.0.0.1");
   await form.getByLabel("User name", { exact: true }).fill("baker");
@@ -88,7 +86,7 @@ test("starts the host form at the site's web address, and tests only a filled-in
   const page = await openPublish(path);
   await page
     .getByRole("dialog", { name: "Publish" })
-    .getByRole("button", { name: "A web host with a control panel", exact: true })
+    .getByRole("button", { name: "Next", exact: true })
     .click();
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
   // The address from Site Settings, not asked for again: folded under More Options (#1172).
@@ -127,7 +125,7 @@ test("keeps the host form's Test Connection, Back and Save in view in the smalle
   await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeLessThanOrEqual(600);
   await page
     .getByRole("dialog", { name: "Publish" })
-    .getByRole("button", { name: "A web host with a control panel", exact: true })
+    .getByRole("button", { name: "Next", exact: true })
     .click();
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
   const buttons = ["Test Connection", "Back", "Save"].map((name) =>
@@ -152,17 +150,13 @@ test("adds an SFTP destination and keeps its password in the keychain, never the
 
   const page = await openPublish(path);
   const publish = page.getByRole("dialog", { name: "Publish" });
-  // None yet: where it's hosted, as cards, the protocol left to the form (#1014).
+  // None yet: where it's hosted, as cards, a web host chosen, the protocol left to the form (#1014, #1750).
+  await expect(publish.getByRole("group", { name: "Where is your website hosted?" })).toBeVisible();
   await expect(
-    publish.getByRole("heading", { name: "Where is your website hosted?" }),
-  ).toBeVisible();
-  await expect(
-    publish.getByRole("button", { name: "I don't have a host yet", exact: true }),
+    publish.getByRole("radio", { name: "I don't have a host yet", exact: true }),
   ).toBeVisible();
   await expect(publish.getByRole("button", { name: "Add Destination" })).toHaveCount(0);
-  await publish
-    .getByRole("button", { name: "A web host with a control panel", exact: true })
-    .click();
+  await publish.getByRole("button", { name: "Next", exact: true }).click();
 
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
   await form.getByLabel("Host", { exact: true }).fill("127.0.0.1");

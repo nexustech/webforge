@@ -1,3 +1,4 @@
+import { createOpenQueue } from "./open-queue.js";
 import type { RecentSites } from "./recent-sites.js";
 
 /**
@@ -36,22 +37,29 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       clearTimeout(timer);
     }
   };
+  /** Saves the open site and captures its thumbnail; does nothing without an open site. */
+  const leaveSite = async (): Promise<void> => {
+    const path = options.currentPath();
+    if (path === undefined) {
+      return;
+    }
+    await options.requestFlush();
+    try {
+      const jpeg = await captureInTime();
+      if (jpeg !== undefined) {
+        await options.recent.saveThumbnail(path, jpeg);
+      }
+    } catch {
+      // The thumbnail is a nicety; the Recent list shows the site without one.
+    }
+  };
   return {
-    /** Saves the open site and captures its thumbnail; does nothing without an open site. */
-    async leaveSite(): Promise<void> {
-      const path = options.currentPath();
-      if (path === undefined) {
-        return;
-      }
-      await options.requestFlush();
-      try {
-        const jpeg = await captureInTime();
-        if (jpeg !== undefined) {
-          await options.recent.saveThumbnail(path, jpeg);
-        }
-      } catch {
-        // The thumbnail is a nicety; the Recent list shows the site without one.
-      }
-    },
+    leaveSite,
+    /**
+     * What every switch of site in main takes (#1778): the open site saved first, and one queue,
+     * so a site handed over, the renderer's opens and a version's open as a new site never open
+     * over each other.
+     */
+    switches: { beforeSwitch: leaveSite, queue: createOpenQueue() },
   };
 }

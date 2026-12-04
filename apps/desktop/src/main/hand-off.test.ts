@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectResult } from "../shared/ipc-contract.js";
 import { createHandOff, type HandOffOptions, handOffWindow } from "./hand-off.js";
+import { createOpenQueue } from "./open-queue.js";
 import type { PreferencesStore } from "./preferences.js";
 
 const project = {
@@ -34,6 +35,7 @@ function setup(overrides: Partial<HandOffOptions> = {}) {
       return false;
     }),
     chooseSite: vi.fn(async (): Promise<string | undefined> => "/sites/Other.wforge"),
+    queue: createOpenQueue(),
     ...overrides,
   };
   return { handOff: createHandOff(options), options, calls };
@@ -103,6 +105,55 @@ describe("createHandOff", () => {
 
     expect(options.open).toHaveBeenCalledTimes(1);
     expect(options.open).toHaveBeenCalledWith("/sites/Two.wforge");
+  });
+
+  it("opens the first and the last of several hand-offs during one open, never those between (#1778)", async () => {
+    let release: () => void = () => undefined;
+    const saved = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const leaveSite = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(() => saved)
+      .mockResolvedValue(undefined);
+    const open = vi.fn(async (_path: string): Promise<ProjectResult> => opened);
+    const { handOff } = setup({ leaveSite, open });
+
+    const all = ["One", "Two", "Three", "Four"].map((site) =>
+      handOff.open(`/sites/${site}.wforge`),
+    );
+    release();
+    await Promise.all(all);
+
+    expect(open.mock.calls).toEqual([["/sites/One.wforge"], ["/sites/Four.wforge"]]);
+  });
+
+  it("says why a site didn't open outside the queue, so the next switch needn't wait for the person (#1778)", async () => {
+    let answer: (another: boolean) => void = () => undefined;
+    const failed = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const queue = createOpenQueue();
+    const { handOff } = setup({
+      queue,
+      failed,
+      open: async () => ({ status: "failed", reason: "corrupt" }),
+    });
+
+    const handedOver = handOff.open("/sites/Damaged.wforge");
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    // The message is still up, and another switch runs at once.
+    expect(
+      await queue.run(
+        async () => "opened",
+        () => "superseded",
+      ),
+    ).toBe("opened");
+    answer(false);
+    await handedOver;
   });
 });
 
