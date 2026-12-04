@@ -1379,7 +1379,8 @@ for (const round of ROUNDS) {
       const ready = context;
 
       // The title bar with its optional controls showing: the phone preview's cue (left on by its
-      // case), Site Check's longest count, Undo with steps, and the connected AI apps' status. That
+      // case), the Advanced mark (#1749), Site Check's longest count, Undo with steps, and the
+      // connected AI apps' status. That
       // needs an app's key in the system's keychain, which Linux's runners haven't got, so Linux
       // checks the title bar without it; Windows and macOS with it.
       if (ready !== undefined && failed < GIVE_UP_AFTER) {
@@ -1405,6 +1406,11 @@ for (const round of ROUNDS) {
             await expect(
               page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }),
             ).toBeEnabled();
+            // Advanced mode's mark, at every width (UR-9): turned off again below.
+            await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+            await expect(
+              page.getByRole("banner").getByRole("button", { name: "Advanced", exact: true }),
+            ).toBeVisible();
             const connected = keychain ? await connectAiApp(ready) : undefined;
             try {
               let faults: FitFault[] = [];
@@ -1418,6 +1424,7 @@ for (const round of ROUNDS) {
               expectFaults("the title bar", round, faults);
             } finally {
               await connected?.remove();
+              await chooseFromMenu(app, page, "View", "Use Simple Mode");
             }
           })
           .catch((error: unknown) => {

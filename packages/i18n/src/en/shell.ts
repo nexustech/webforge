@@ -160,6 +160,13 @@ export const shell = {
   "preview.phone.stop": "Stop",
   "preview.phone.onDescription":
     "Anyone on this Wi-Fi who has the address can see the preview. Stop it when you're done.",
+  // The title bar's mark while Advanced mode is on (UR-9, #1749): its word, what it means, and
+  // what the status beside it says as the mode changes either way.
+  "shell.advancedMark": "Advanced",
+  "shell.advancedMark.description":
+    "Advanced mode is on: it adds the Edit panel's Advanced tab and Custom Code.",
+  "shell.advancedMark.on": "Advanced mode on",
+  "shell.advancedMark.off": "Simple mode on",
   // Main stopped the phone's preview by itself (S9): unused for 10 minutes, or off the Wi-Fi.
   "preview.phone.stopped":
     "Phone preview stopped: no phone used it for 10 minutes, or this computer left its Wi-Fi. Choose Preview on Phone again for a new address.",

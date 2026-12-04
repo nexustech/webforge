@@ -18,6 +18,7 @@ When a site is open, the editor fills the window, and the window's title names t
   - **Undo** and **Redo**;
   - the command search;
   - the **Design | Content** switch;
+  - in [Advanced mode](#simple-and-advanced-mode), **Advanced**, or in a window narrower than about 1280 px its icon, angle brackets: click it to choose **Use Simple Mode**;
   - buttons to show or hide the side panels and the bottom panel;
   - while your phone can open the preview, **Phone preview on** with **Stop**, or, in a window narrower than about 1440 px, a phone with a green dot: click it to see the [phone preview](preview.md#on-your-phone)'s code again and to stop it;
   - [Site Check](site-check.md)'s button, showing what it found, such as _5 to fix · 13 tips_ or _No problems_. In a window narrower than about 1200 px it shows only what most needs doing, such as _5 to fix_, or _13 tips_ when there's nothing to fix; hover over it for the whole count. Click it to open Site Check;
@@ -77,6 +78,8 @@ The **Design | Content** switch in the title bar sets what you can change.
 - **Include developer files** when you export.
 
 Switch with **View › Use Advanced Mode**, or in [Settings](settings.md#interface). The mode is yours, not the site's: it doesn't change your site.
+
+While Advanced mode is on, the title bar shows **Advanced** beside **Design** and **Content** (in a window narrower than about 1280 px, its icon, angle brackets). To go back, press it and choose **Use Simple Mode**, or use **View › Use Simple Mode**. In Simple mode the title bar shows nothing.
 
 ## Devices and zoom
 

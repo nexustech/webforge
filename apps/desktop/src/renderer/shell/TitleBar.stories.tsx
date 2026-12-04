@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { type EditorLevel, EditorLevelProvider } from "@webforge/editor-ui";
 import type { HistoryState } from "@webforge/history";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandSpec, createCommandRegistry } from "./commands.js";
+import { ModeToggle } from "./ModeToggle.js";
 import { TitleBar } from "./TitleBar.js";
 import { UndoStepsMenu } from "./UndoStepsMenu.js";
 
@@ -54,6 +57,8 @@ function WithCommands({
   width,
   siteName = "Bloom Bakery",
   searchHelp,
+  level = "simple",
+  tools,
 }: {
   readonly commands: readonly CommandSpec[];
   readonly undoSteps?: ReactNode;
@@ -63,6 +68,10 @@ function WithCommands({
   readonly siteName?: string;
   /** Opens Help searching a query, offered when no command matches (#1938). */
   readonly searchHelp?: (query: string) => void;
+  /** The editor's level, Simple unless given (#1749). */
+  readonly level?: EditorLevel;
+  /** Design | Content and what App puts beside it: nothing unless given. */
+  readonly tools?: ReactNode;
 }) {
   const [registry] = useState(() => {
     const created = createCommandRegistry();
@@ -71,19 +80,22 @@ function WithCommands({
   });
   return (
     <CommandRegistryProvider registry={registry}>
-      <div style={width === undefined ? undefined : { width }}>
-        <TitleBar
-          siteName={siteName}
-          undoSteps={undoSteps}
-          searchHelp={searchHelp}
-          saveStatus={
-            <span className="flex items-center gap-1 px-1 text-xs text-save-status">
-              <CheckIcon className="size-3.5" />
-              Saved
-            </span>
-          }
-        />
-      </div>
+      <EditorLevelProvider level={level}>
+        <div style={width === undefined ? undefined : { width }}>
+          <TitleBar
+            siteName={siteName}
+            undoSteps={undoSteps}
+            searchHelp={searchHelp}
+            tools={tools}
+            saveStatus={
+              <span className="flex items-center gap-1 px-1 text-xs text-save-status">
+                <CheckIcon className="size-3.5" />
+                Saved
+              </span>
+            }
+          />
+        </div>
+      </EditorLevelProvider>
     </CommandRegistryProvider>
   );
 }
@@ -178,6 +190,71 @@ export const PhonePreviewOnAt1366: Story = {
 export const PhonePreviewOnAt960: Story = {
   tags: ["wide-window"],
   render: () => <WithCommands commands={PHONE_ON} width={960} />,
+};
+
+/** The View menu's command while Advanced mode is on: it offers Simple mode. */
+const USE_SIMPLE: CommandSpec = {
+  id: COMMAND_IDS.editorLevel,
+  label: "Use Simple Mode",
+  menu: "view",
+  run: noop,
+};
+
+/** Every area's commands, in Advanced mode. */
+const ADVANCED_ON: readonly CommandSpec[] = [...COMMANDS, USE_SIMPLE];
+
+/** Design | Content with Advanced mode's mark beside it, as App gives them (#1749). */
+const MODES = (
+  <>
+    <ModeToggle mode="design" onModeChange={noop} />
+    <AdvancedModeMark />
+    <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+  </>
+);
+
+/** Advanced mode on in a wide window: the mark says "Advanced" (UR-9, #1749). */
+export const AdvancedOn: Story = {
+  tags: ["wide-window"],
+  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={1366} />,
+};
+
+/** Advanced mode on in a 960 px window: the mark is its icon, still shown (UR-9, #1749). */
+export const AdvancedOnAt960: Story = {
+  tags: ["wide-window"],
+  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={960} />,
+};
+
+/** The mark pressed: its menu offers Use Simple Mode (#1749). */
+export const AdvancedMenu: Story = {
+  tags: ["wide-window"],
+  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={1366} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Advanced", exact: true }),
+    );
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
+        name: "Use Simple Mode",
+      }),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * A 960 px window with every mark and optional control on: Advanced, the phone preview, and Undo
+ * with steps, each whole, none over another (#1749, #1438).
+ */
+export const EveryMarkAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={[...PHONE_ON, USE_SIMPLE]}
+      level="advanced"
+      tools={MODES}
+      width={960}
+      undoSteps={<UndoStepsMenu state={STEPS} undoTo={() => true} />}
+    />
+  ),
 };
 
 /** The title bar with Export as a split button: a command that goes with it. */
