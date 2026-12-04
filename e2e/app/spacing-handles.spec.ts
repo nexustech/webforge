@@ -193,7 +193,10 @@ test("clicks a grip to choose a size, one step; reaches the grips by keyboard; E
   await expect(right).toBeVisible();
   // Opened from the keyboard too, it covers neither the grip nor the side it sets (#1830).
   const shown = await right.boundingBox();
-  const gripBox = await focused.boundingBox();
+  // The menu has the focus now: the grip by its side.
+  const gripBox = await canvas()
+    .locator('.wf-grip[data-property="padding"][data-side="right"]')
+    .boundingBox();
   if (shown === null || gripBox === null) throw new Error("no picker or grip box");
   expect(overlapping(shown, gripBox)).toBe(false);
   expect(overlapping(shown, await sideBandOnPage(section, "padding", "right"))).toBe(false);
