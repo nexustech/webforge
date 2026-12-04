@@ -914,7 +914,8 @@ const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "View", "Use Advanced Mode");
       const menu = await openGripPicker(page);
       await menu.getByRole("menuitem", { name: "Size in px…" }).click();
-      const popover = page.getByRole("dialog", { name: "Space inside Top" });
+      // The bottom grip's, as openGripPicker opens.
+      const popover = page.getByRole("dialog", { name: "Space inside Bottom" });
       await expect(popover.getByRole("textbox", { name: "Size in px" })).toBeFocused();
       return shown(popover);
     },

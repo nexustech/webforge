@@ -10,6 +10,7 @@ import type { MenuPoint } from "./row-actions.js";
  */
 export const POPOVER_SURFACE_CLASSES = cn(
   "z-50 rounded-md border border-border-strong bg-popover text-popover-foreground shadow-lg",
+  // focus: shown by the control inside it, which takes the focus when it opens
   "outline-none animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
 );
 
