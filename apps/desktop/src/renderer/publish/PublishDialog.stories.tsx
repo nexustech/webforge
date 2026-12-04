@@ -98,8 +98,9 @@ export const RepublishWithUnpublished: Story = {
 };
 
 /**
- * A site with none yet (#1014): "Where is your website hosted?", a card for each answer, Netlify
- * offered and Help able to open, and Close alone.
+ * A site with none yet (#1014): "Where is your website hosted?", a card for each answer, the usual
+ * one (a web host) chosen with no label saying so (#1750, UR-10), Netlify offered and Help able to
+ * open, and Close and Next.
  */
 export const None: Story = {
   args: { publish: publishWith([]), netlify: NETLIFY },

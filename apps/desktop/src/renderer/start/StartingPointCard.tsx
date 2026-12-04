@@ -1,4 +1,4 @@
-import { Button, cn } from "@webforge/editor-ui";
+import { Button, cn, submitOnEnter } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { ReactNode } from "react";
 
@@ -30,7 +30,15 @@ export function StartingPointCard({
       )}
     >
       <label className="flex cursor-pointer flex-col">
-        <input type="radio" name={name} checked={checked} onChange={onChoose} className="sr-only" />
+        <input
+          type="radio"
+          name={name}
+          checked={checked}
+          onChange={onChoose}
+          // Enter goes on with the chosen one, as Create does (#1750).
+          onKeyDown={submitOnEnter}
+          className="sr-only"
+        />
         <span className="flex aspect-video w-full items-center justify-center bg-muted">
           {preview}
         </span>

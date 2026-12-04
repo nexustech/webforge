@@ -64,6 +64,8 @@ export const publish = {
     "The destinations couldn't be read. Close Publish and open it again.",
   // A site with no destinations yet: where it's hosted, as cards (#1014, product owner).
   "publish.first.question": "Where is your website hosted?",
+  // Goes on with the chosen answer, which opens chosen as the usual one (#1750, UR-10).
+  "publish.first.next": "Next",
   "publish.first.fileTransfer": "A web host with a control panel",
   "publish.first.fileTransfer.description":
     "cPanel, Plesk or another. You'll need its address, your user name and your password.",
