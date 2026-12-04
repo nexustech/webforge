@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { changedDocuments, createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { themePreset } from "@webforge/themes";
+import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
@@ -105,5 +106,5 @@ test("a Heading set to the Accent font takes the theme's, exported with it, and 
   const accent = themePreset("bistro")?.fonts.accent.family ?? "";
   expect(accent).not.toBe("");
   await expect(heading).toHaveClass(/font-accent!/);
-  await expect(heading).toHaveCSS("font-family", new RegExp(accent));
+  await expect(heading).toHaveCSS("font-family", new RegExp(accent), UNTIL_SAVED);
 });
