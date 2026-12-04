@@ -132,7 +132,7 @@ export const shell = {
   "preview.save.imageType": "PNG image",
   "preview.save.pdfType": "PDF file",
   "preview.save.untitled": "Page",
-  "preview.save.saved": "Saved {name}",
+  "preview.save.saved": "Saved “{name}”",
   "preview.save.savedDescription": "The page as Preview shows it, {width} pixels wide.",
   "preview.save.cut":
     "The page is longer than one image can hold, so it stops short of the end. Save it as a PDF to have all of it.",
@@ -169,6 +169,7 @@ export const shell = {
   "shell.publish": "Publish",
   "shell.actions": "Site actions",
   // A title-bar button's caret (LF-13), named by the button: "More Export options".
+  // names: a command's label, the app's own words
   "shell.moreOptions": "More {name} options",
   // A title-bar button that shows how things stand, named for a screen reader (#1009).
   "shell.withStatus": "{name}: {status}",

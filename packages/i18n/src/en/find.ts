@@ -8,7 +8,9 @@ export const find = {
   "findReplace.wholeWords": "Whole words",
   "findReplace.replaceAll": "Replace All",
   "findReplace.replaceOne": "Replace",
-  "findReplace.replaceOneLabel": "Replace in “{text}” on {page}",
+  // A match's own Replace button: on a page, or in another group by its heading ("Footer").
+  "findReplace.replaceOneLabel": "Replace in “{text}” on “{page}”",
+  "findReplace.replaceOneLabelIn": "Replace in “{text}” ({group})",
   "findReplace.inField": "{element} · {field}",
   "findReplace.menuItem": "Menu {kind}",
   "findReplace.status.empty":
@@ -28,7 +30,7 @@ export const find = {
   "findReplace.group.menu": "Menu",
   "findReplace.group.settings": "Site Settings",
   "findReplace.group.shared": "Shared section “{name}”",
-  "findReplace.group.design": "The design of {name}",
+  "findReplace.group.design": "The design of “{name}”",
   "findReplace.confirm.action": "Replace “{find}” with “{replace}” Everywhere?",
   "findReplace.history.replacedOne": "Replaced “{find}” with “{replace}”",
   "findReplace.history.replacedAll.one": "Replaced “{find}” with “{replace}” in 1 place",

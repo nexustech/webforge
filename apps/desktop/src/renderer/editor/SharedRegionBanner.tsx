@@ -9,7 +9,7 @@ import { useDocument, useUi } from "./use-document.js";
 function copyBanner(site: SiteDoc, pageId: PageId, nodeId: string | null): string | undefined {
   const selected = copySelection(site, pageId, nodeId);
   if (selected === undefined) return undefined;
-  const name = t("history.namedItem", { name: selected.shared.name });
+  const { name } = selected.shared;
   const { copies, pages } = reachOf(site, selected.shared.id);
   const key = copies === 1 ? "one" : pages === 1 ? "onePage" : "pages";
   return t(`canvas.sharedSectionBanner.${key}`, { name, copies, pages });
@@ -29,9 +29,7 @@ function copyBanner(site: SiteDoc, pageId: PageId, nodeId: string | null): strin
 function designBanner(site: SiteDoc, pageId: PageId, nodeId: string | null): string | undefined {
   const home = nodeId === null ? undefined : sharedHomeOf(site, pageId, nodeId);
   if (home === undefined || typeof home === "string") return undefined;
-  const name = t("history.namedItem", {
-    name: collectionById(site, home.collection)?.name ?? "",
-  });
+  const name = collectionById(site, home.collection)?.name ?? "";
   const count = collectionItems(site, home.collection).length;
   return t(count === 1 ? "blog.banner.one" : "blog.banner.many", { name, count });
 }

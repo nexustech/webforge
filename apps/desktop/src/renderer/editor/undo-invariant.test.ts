@@ -656,7 +656,7 @@ const commands: fc.Arbitrary<Command>[] = [
     run: (ctx) => {
       // As the Edit panel does for an element of a copy: in the shared section itself.
       const site = ctx.session.history.document.getState();
-      ctx.session.edit("text", "Edited shared section 'Opening hours'", (draft) => {
+      ctx.session.edit("text", "Edited shared section “Opening hours”", (draft) => {
         updateSectionField(
           draft,
           site,

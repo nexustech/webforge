@@ -77,7 +77,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
 

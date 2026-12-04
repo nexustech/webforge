@@ -487,9 +487,9 @@ function PagesStep({
         </p>
         <section className="flex flex-col gap-2">
           <h3 className="m-0 text-sm font-semibold">
-            {t("quickStart.templatePages", {
-              name: template === undefined ? t("newSite.blank") : templateName(template.id),
-            })}
+            {template === undefined
+              ? t("quickStart.blankTemplatePages")
+              : t("quickStart.templatePages", { name: templateName(template.id) })}
           </h3>
           {template === undefined ? (
             <p className="m-0 text-sm text-muted-foreground">{t("quickStart.blankPages")}</p>

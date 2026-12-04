@@ -22,7 +22,7 @@ export const stylesheet = {
   "stylesheet.move.kept.other":
     "{count} settings style a part inside the element, so they stay in its Style tab.",
   "stylesheet.lint.invalid": "This isn't valid CSS. Check the line marked.",
-  "stylesheet.lint.variable": "The theme has no variable {name}.",
+  "stylesheet.lint.variable": "The theme has no variable “{name}”.",
   "stylesheet.lint.external":
     "A file from another website: your site won't work offline. Site Check can keep a copy with your site.",
   "stylesheet.lint.unused": "Nothing on your site has this class or id.",

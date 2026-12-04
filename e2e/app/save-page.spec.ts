@@ -39,7 +39,7 @@ test.afterEach(async () => {
  * says so within its 3 minutes.
  */
 async function savedOrFailed(name: string): Promise<void> {
-  const saved = page.getByText(`Saved ${name}`);
+  const saved = page.getByText(`Saved “${name}”`);
   const failed = page.getByText(/couldn't (draw the page|make the PDF)/);
   await expect(saved.or(failed)).toBeVisible({ timeout: 150_000 });
   if (await saved.isVisible()) return;

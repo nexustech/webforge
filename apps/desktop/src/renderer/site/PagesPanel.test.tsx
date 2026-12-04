@@ -87,7 +87,7 @@ function setUp({ backToTop = false, analytics = false, published = false } = {})
 }
 
 const openMenu = (name: string) =>
-  userEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+  userEvent.click(screen.getByRole("button", { name: `Actions for “${name}”` }));
 
 describe("PagesPanel (F-ED-13)", () => {
   it("lists the pages in order, with the Home page, hidden pages, drafts and folders marked", async () => {
@@ -235,7 +235,7 @@ describe("PagesPanel (F-ED-13)", () => {
 
   it("shows a page's actions at rest, and the same on a right-click or Shift+F10 on its row (#1446)", async () => {
     setUp();
-    const button = screen.getByRole("button", { name: "Actions for About" });
+    const button = screen.getByRole("button", { name: "Actions for “About”" });
     // Shown quietly at rest, not hidden until the row is hovered.
     expect(button.className).not.toMatch(/opacity-0/);
     expect(button.className).toContain("text-muted-foreground");

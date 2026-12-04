@@ -60,7 +60,7 @@ test("a version saved before a page is deleted brings it back, as one undo step"
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
@@ -91,7 +91,7 @@ test("Clean Up gives free space back, and Undo still brings back what it changed
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
@@ -128,7 +128,7 @@ test("previews a version in the browser as it was, the site as it is untouched (
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();

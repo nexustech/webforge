@@ -31,7 +31,7 @@ export const versions = {
   "versionHistory.reason.onPublish": "Published",
   "versionHistory.automatic": "Saved by {appName}",
   // Where and when a version was last published (4.6b): its destination's name, unless removed.
-  "versionHistory.publishedTo": "Published to {destination}, {date}",
+  "versionHistory.publishedTo": "Published to “{destination}”, {date}",
   "versionHistory.publishedOn": "Published {date}",
   "versionHistory.beforeAction": "Before: {action}",
   "versionHistory.beforeThemeChanges": "Before theme changes",

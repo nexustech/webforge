@@ -211,7 +211,7 @@ test("opens another page at its top, from the bottom of a long page", async () =
   // A copy of the long page, shown in its place: as long, so a scroll left over would stay.
   await scrollTo("bottom");
   await pages.getByRole("button", { name: /^My site/ }).hover();
-  await pages.getByRole("button", { name: "Actions for My site", exact: true }).click();
+  await pages.getByRole("button", { name: "Actions for “My site”", exact: true }).click();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(pages.getByRole("button", { name: /^My site \(copy\)/ })).toBeVisible();
   await expect.poll(scrolled).toBe(0);

@@ -44,9 +44,7 @@ function question(
   }
   if ("collection" in place) {
     // A Blog's design (6.10a): every post of the Blog.
-    const name = t("history.namedItem", {
-      name: collectionById(site, place.collection)?.name ?? "",
-    });
+    const name = collectionById(site, place.collection)?.name ?? "";
     return {
       action: t(how === "delete" ? "blog.designDelete.title" : "blog.designCut.title", {
         item,
@@ -62,7 +60,7 @@ function question(
   const shared = Object.hasOwn(site.sharedSections, place.sharedSection)
     ? site.sharedSections[place.sharedSection]
     : undefined;
-  const name = t("history.namedItem", { name: shared?.name ?? "" });
+  const name = shared?.name ?? "";
   const { copies, pages } = reachOf(site, place.sharedSection);
   return {
     action: t(

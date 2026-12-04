@@ -185,7 +185,7 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
   await page.keyboard.press("Enter");
 
   // The canvas could read the thumbnail (Media's scheme allows CORS): a proposal, not a problem.
-  await expect(studio.getByRole("list", { name: "Colours from Shop front.jpg" })).toBeVisible();
+  await expect(studio.getByRole("list", { name: "Colours from “Shop front.jpg”" })).toBeVisible();
   const before = (await themeOf(page)).colors.primary;
   await studio.getByRole("button", { name: "Use These Colours" }).click();
   // At once, nothing asked (LF-15). The change waits for a version of the site saved before it

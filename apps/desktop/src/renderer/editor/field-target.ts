@@ -158,7 +158,7 @@ export function fieldTarget(
   const copyLabel =
     inCopy !== undefined
       ? t("history.editedSharedSection", {
-          name: t("history.namedItem", { name: inCopy.shared.name }),
+          name: inCopy.shared.name,
         })
       : design === undefined
         ? undefined

@@ -425,7 +425,6 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
         sharedOf === undefined
           ? undefined
           : history.document.getState().sharedSections[sharedOf]?.name;
-      const named = sharedName === undefined ? "" : t("history.namedItem", { name: sharedName });
       // An edit inside a Blog's design (6.10a): named by the Blog, as every post shows it.
       const design =
         edit.shared === true
@@ -438,8 +437,8 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
           : sharedName === undefined
             ? labelFor(edit, library, page, history.document.getState().sharedSections)
             : copyOf === undefined
-              ? t("history.editedSharedSection", { name: named })
-              : t("history.addedSharedCopy", { name: named }),
+              ? t("history.editedSharedSection", { name: sharedName })
+              : t("history.addedSharedCopy", { name: sharedName }),
         (draft) => {
           const write = () => {
             if (sharedSection !== undefined) {

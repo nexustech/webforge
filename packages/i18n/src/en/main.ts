@@ -45,7 +45,7 @@ export const main = {
     "In Claude Desktop, paste the key into Key, and install the extension.",
   "aiApps.client.claude.steps": "To connect Claude Desktop",
   "aiApps.client.claude.unknown":
-    "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again, then install its new extension.",
+    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again, then install its new extension.",
   "aiApps.client.claudeCode.copyCommand": "Copy the add command",
   "aiApps.client.claudeCode.copyKeyCommand": "Copy the key command",
   "aiApps.client.claudeCode.enterKey": "Enter",
@@ -88,7 +88,7 @@ export const main = {
     "When VS Code starts the server and asks for {appName}'s key, paste the key. VS Code keeps it safe.",
   "aiApps.client.vscode.steps": "To connect VS Code",
   "aiApps.client.vscode.unknown":
-    "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again.",
+    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again.",
   "aiApps.extension.description": "Lets Claude work on the site you have open in {appName}.",
   "aiApps.extension.key": "Key",
   "aiApps.extension.keyHint": "The key {appName} showed when you added Claude Desktop in AI apps.",

@@ -211,7 +211,7 @@ async function pageActions(page: Page, title: string): Promise<Locator> {
   const panel = await sideTab(page, "Right", "Site");
   await panel
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: `Actions for ${title}` })
+    .getByRole("button", { name: `Actions for “${title}”` })
     .click();
   return page.getByRole("menu");
 }
@@ -953,13 +953,13 @@ async function connectAiApp({ app, page }: Context): Promise<{ remove(): Promise
     } finally {
       await closeAll(page);
       await chooseFromMenu(app, page, "File", "AI Apps…");
-      await dialog.getByRole("button", { name: "Remove Test client" }).click();
+      await dialog.getByRole("button", { name: "Remove “Test client”" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
       await expect(dialog.getByText("No AI apps yet.")).toBeVisible();
     }
   };
   try {
-    const added = dialog.getByRole("region", { name: "Test client is added" });
+    const added = dialog.getByRole("region", { name: "“Test client” is added" });
     await expect(added.getByText(/You won't see it again/)).toBeVisible();
     const [address, key] = await added.locator("dd code").allTextContents();
     if (address === undefined || key === undefined) throw new Error("no address or key shown");

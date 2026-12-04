@@ -25,6 +25,8 @@ export type FindRow = {
 export type FindGroup = {
   readonly key: string;
   readonly name: string;
+  /** The page's title, or its file while it has none, when the group is a page's (T7). */
+  readonly page?: string;
   readonly rows: readonly FindRow[];
 };
 
@@ -175,10 +177,14 @@ export function FindReplacePanel({
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label={t("findReplace.replaceOneLabel", {
-                        text: shown(row),
-                        page: group.name,
-                      })}
+                      aria-label={
+                        group.page === undefined
+                          ? t("findReplace.replaceOneLabelIn", {
+                              text: shown(row),
+                              group: group.name,
+                            })
+                          : t("findReplace.replaceOneLabel", { text: shown(row), page: group.page })
+                      }
                       onClick={() => onReplace(row)}
                     >
                       {t("findReplace.replaceOne")}

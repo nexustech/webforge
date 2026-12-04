@@ -690,7 +690,7 @@ export function copyLayer(
   if (linked && isSharedCopy(node) && shared !== undefined) {
     copy = newSharedCopy(content, node.props.sharedSectionId, site.sharedSections, layout);
     shown = copiedNodeId(copy.props.id, shared.section.props.id);
-    label = t("history.addedSharedCopy", { name: t("history.namedItem", { name: shared.name }) });
+    label = t("history.addedSharedCopy", { name: shared.name });
   } else {
     // A linked copy without Shift: its section, as the page's own (the canvas does the same).
     const original = shared === undefined ? node : shared.section;

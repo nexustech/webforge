@@ -240,7 +240,7 @@ test("marks a template's sample reviews as examples: outlined, opened from their
   await expect(ready).toBeVisible();
   await expect(
     page.getByText(
-      /^Saved as Rosa's Cafe\.wforge in .+\. When it's ready to go online, choose Publish\.$/,
+      /^Saved as “Rosa's Cafe\.wforge” in .+\. When it's ready to go online, choose Publish\.$/,
     ),
   ).toBeVisible();
   await review.scrollIntoViewIfNeeded();
