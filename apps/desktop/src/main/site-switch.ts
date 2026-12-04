@@ -1,3 +1,4 @@
+import { type ProjectEventChannel, projectEvents } from "../shared/ipc/project.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { RecentSites } from "./recent-sites.js";
 
@@ -17,6 +18,11 @@ export type SiteSwitchOptions = {
   readonly capture: () => Promise<Uint8Array | undefined>;
   readonly recent: Pick<RecentSites, "saveThumbnail">;
   readonly captureTimeoutMs?: number;
+  /**
+   * Tells the editor's window of an open's progress (#1745, #1788): only the project's events.
+   * Does nothing when there's no window.
+   */
+  readonly tellWindow?: (channel: ProjectEventChannel) => void;
 };
 
 /**
@@ -58,8 +64,13 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
     /**
      * What every switch of site in main takes (#1778): the open site saved first, and one queue,
      * so a site handed over, the renderer's opens and a version's open as a new site never open
-     * over each other.
+     * over each other; and what tells the window a file is chosen, or that main asks again (#1788).
      */
-    switches: { beforeSwitch: leaveSite, queue: createOpenQueue() },
+    switches: {
+      beforeSwitch: leaveSite,
+      queue: createOpenQueue(),
+      chosen: () => options.tellWindow?.(projectEvents.chosen.channel),
+      asking: () => options.tellWindow?.(projectEvents.asking.channel),
+    },
   };
 }

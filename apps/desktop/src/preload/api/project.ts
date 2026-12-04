@@ -13,6 +13,10 @@ export const projectApi = (call: Call, subscribe: Subscribe): ProjectApi => ({
     subscribe(projectEvents.chosen.channel, (...args) => {
       if (projectEvents.chosen.args.safeParse(args).success) listener();
     }),
+  onAsking: (listener) =>
+    subscribe(projectEvents.asking.channel, (...args) => {
+      if (projectEvents.asking.args.safeParse(args).success) listener();
+    }),
   takeBusinessAbout: (sessionId) => call("takeBusinessAbout", sessionId),
   getCurrent: () => call("getCurrentProject"),
   readSite: () => call("readSite"),

@@ -1,11 +1,12 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type NodeDoc, newId, type SiteDoc } from "@webforge/model";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
 import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { endSiteOpening } from "../start/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createVersionActions } from "./version-actions.js";
 
@@ -102,6 +103,8 @@ function siteAndVersion() {
   return { site, version, about };
 }
 
+// An open that worked would start the window over, ending the wait; tests end it by hand (#1788).
+afterEach(endSiteOpening);
 describe("Version History's actions (4.6)", () => {
   it("saves the person's version by its name, once the canvas's edit has ended", async () => {
     const { actions, versions, flush, list, notify, showHistory } = setUp();

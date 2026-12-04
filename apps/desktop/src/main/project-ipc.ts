@@ -143,6 +143,11 @@ export function registerProjectHandlers(
      */
     readonly chosen?: () => void;
     /**
+     * Tells the window main asks the person something again before the site opens: Open Site from
+     * ZIP's Save dialog, or a damaged site's backups. It hides its notice until `chosen` (#1788).
+     */
+    readonly asking?: () => void;
+    /**
      * Main's one switch of site at a time (#1778), shared with a site the system hands over, so
      * neither opens over the other. Each switch runs in it from `beforeSwitch` on; the dialogs
      * before it don't.
@@ -167,15 +172,38 @@ export function registerProjectHandlers(
   let about: { readonly sessionId: string; readonly text: string } | undefined;
   /** A switch's result when a later one took its place while it waited (#1778). */
   const superseded = (): ProjectResult => ({ status: "canceled" });
+  /** A question main asks during an open, with the window's notice hidden while it's up (#1788). */
+  const asked =
+    <A extends unknown[], R>(question: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      options.asking?.();
+      try {
+        return await question(...args);
+      } finally {
+        options.chosen?.();
+      }
+    };
+  const recoveryAsked =
+    recovery === undefined
+      ? undefined
+      : {
+          backups: recovery.backups,
+          dialogs: {
+            ask: asked((backups: Parameters<RecoveryDialogs["ask"]>[0]) =>
+              recovery.dialogs.ask(backups),
+            ),
+            chooseBackup: asked((folder: string) => recovery.dialogs.chooseBackup(folder)),
+          },
+        };
   const open = (path: string) =>
     queue.run(async () => {
       about = undefined;
       await beforeSwitch?.();
       const began = performance.now();
       const result =
-        recovery === undefined
+        recoveryAsked === undefined
           ? await session.open(path)
-          : await openOrRecover(session, path, recovery.backups, recovery.dialogs);
+          : await openOrRecover(session, path, recoveryAsked.backups, recoveryAsked.dialogs);
       if (result.status === "opened") {
         recordUsage({ kind: "siteOpened", ms: performance.now() - began });
       }
@@ -289,8 +317,12 @@ export function registerProjectHandlers(
   registerIpcHandler(ipc, "openSiteZip", isTrustedSender, async () => {
     const zipPath = await dialogs.chooseSiteZipToOpen();
     if (zipPath === undefined) return { status: "canceled" };
+    // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
+    options.chosen?.();
     const site = await readSiteZipFile(zipPath);
     if ("reason" in site) return { status: "failed", reason: site.reason };
+    // Where to save it is the person's to choose: nothing shows under that dialog.
+    options.asking?.();
     const path = await dialogs.chooseNewProjectPath(site.name);
     if (path === undefined) return { status: "canceled" };
     options.chosen?.();

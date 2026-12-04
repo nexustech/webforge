@@ -5,6 +5,7 @@ import {
   endSiteOpening,
   isSiteOpening,
   openSiteWith,
+  siteAsking,
   siteChosen,
   takeFocusBack,
   useSiteOpeningShown,
@@ -151,5 +152,87 @@ describe("openSiteWith", () => {
     // Said with nothing opening, it changes nothing.
     act(() => siteChosen());
     expect(isSiteOpening()).toBe(false);
+  });
+
+  describe("hides its notice whenever main asks the person something again (#1788)", () => {
+    /** An open whose answer is given by hand, and whether its notice shows, after each step. */
+    function opening(choosing: boolean) {
+      const { result } = renderHook(() => useSiteOpeningShown());
+      let answer: (result: { status: "opened" | "canceled"; project?: typeof project }) => void =
+        () => undefined;
+      const restart = vi.fn();
+      let done: Promise<string | undefined> = Promise.resolve(undefined);
+      // Begun inside act, so the window has drawn its first state before each check.
+      act(() => {
+        done = openSiteWith(
+          () => new Promise((resolve) => (answer = resolve as typeof answer)),
+          restart,
+          { choosing },
+        );
+      });
+      return {
+        shown: () => result.current,
+        answer: (value: Parameters<typeof answer>[0]) => answer(value),
+        done,
+        restart,
+      };
+    }
+
+    it("Open as New Site: nothing under its Save dialog, then the notice once it's chosen", async () => {
+      const open = opening(true);
+      expect(open.shown()).toBe(false);
+      act(() => siteChosen());
+      expect(open.shown()).toBe(true);
+      open.answer({ status: "opened", project });
+      await act(async () => void (await open.done));
+      expect(open.restart).toHaveBeenCalledOnce();
+    });
+
+    it("Open Site from ZIP: the notice while it reads, none under the Save dialog, then back", async () => {
+      const open = opening(true);
+      // The ZIP's dialog, then its reading.
+      expect(open.shown()).toBe(false);
+      act(() => siteChosen());
+      expect(open.shown()).toBe(true);
+      // Where to save it.
+      act(() => siteAsking());
+      expect(open.shown()).toBe(false);
+      expect(isSiteOpening()).toBe(true);
+      act(() => siteChosen());
+      expect(open.shown()).toBe(true);
+      open.answer({ status: "opened", project });
+      await act(async () => void (await open.done));
+      expect(open.restart).toHaveBeenCalledOnce();
+    });
+
+    it("Open Site from ZIP, its Save dialog canceled: the wait ends, with nothing shown", async () => {
+      const open = opening(true);
+      act(() => siteChosen());
+      act(() => siteAsking());
+      open.answer({ status: "canceled" });
+      await act(async () => void (await open.done));
+      expect(isSiteOpening()).toBe(false);
+      expect(open.shown()).toBe(false);
+      expect(open.restart).not.toHaveBeenCalled();
+    });
+
+    it("a damaged site from Recent: the notice at once, none under the backups' question, then back", async () => {
+      const open = opening(false);
+      // No dialog first: shown at once.
+      expect(open.shown()).toBe(true);
+      act(() => siteAsking());
+      expect(open.shown()).toBe(false);
+      act(() => siteChosen());
+      expect(open.shown()).toBe(true);
+      open.answer({ status: "opened", project });
+      await act(async () => void (await open.done));
+    });
+
+    it("changes nothing when nothing is opening", () => {
+      const { result } = renderHook(() => useSiteOpeningShown());
+      act(() => siteAsking());
+      expect(isSiteOpening()).toBe(false);
+      expect(result.current).toBe(false);
+    });
   });
 });

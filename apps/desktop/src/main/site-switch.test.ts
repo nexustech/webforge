@@ -71,4 +71,24 @@ describe("createSiteSwitch", () => {
     await switches.beforeSwitch();
     expect(order).toEqual(["flush"]);
   });
+
+  it("tells the window a file is chosen, or that main asks again, and nothing without one (#1788)", () => {
+    const told: string[] = [];
+    const withWindow = createSiteSwitch({
+      currentPath: () => undefined,
+      requestFlush: async () => undefined,
+      capture: async () => undefined,
+      recent: { saveThumbnail: async () => undefined },
+      tellWindow: (channel) => told.push(channel),
+    });
+    withWindow.switches.chosen();
+    withWindow.switches.asking();
+    expect(told).toEqual(["project:chosen", "project:asking"]);
+
+    const { siteSwitch } = setUp(undefined, async () => undefined);
+    expect(() => {
+      siteSwitch.switches.chosen();
+      siteSwitch.switches.asking();
+    }).not.toThrow();
+  });
 });

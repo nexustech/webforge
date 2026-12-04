@@ -273,13 +273,20 @@ const newSiteRequestSchema = z.strictObject({
 export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
 
 /**
- * What main tells the window of the `project` domain: that the person has chosen a file in the
- * dialog New Site, Open or Open Site from ZIP showed, and the site is being made or opened (#1745).
- * Until then the window says nothing is opening: the dialog is the person's.
+ * What main tells the window of the `project` domain while a site is made or opened (#1745,
+ * #1788). Until `chosen` the window says nothing is opening: the dialog is the person's.
+ * - `chosen`: the person has chosen a file in the dialog New Site, Open, Open Site from ZIP or Open
+ *   as New Site showed, and the site is being read, made or opened.
+ * - `asking`: main asks the person something again (Open Site from ZIP's Save dialog, a damaged
+ *   site's backups), so the window hides its notice until the next `chosen`.
  */
 export const projectEvents = {
   chosen: { channel: "project:chosen", args: z.tuple([]) },
+  asking: { channel: "project:asking", args: z.tuple([]) },
 } as const;
+
+/** The channel of one of {@link projectEvents}: all main may tell the window of an open (#1788). */
+export type ProjectEventChannel = (typeof projectEvents)[keyof typeof projectEvents]["channel"];
 
 /** IPC channels of the `project` domain (`project:*`). */
 export const projectChannels = {
@@ -444,6 +451,11 @@ export interface ProjectApi {
    * `openZip`'s dialog, before the site is made or opened (#1745); returns how to stop.
    */
   onChosen(listener: () => void): () => void;
+  /**
+   * Calls `listener` each time main asks the person something again before the site is made or
+   * opened (#1788): the window hides its notice until the next `onChosen`. Returns how to stop.
+   */
+  onAsking(listener: () => void): () => void;
   /**
    * The quick start's *Tell us about your business* for the site opened as `sessionId`, once
    * (QS-7): `null` for another opening, or once taken.

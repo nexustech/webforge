@@ -19,6 +19,11 @@ export type VersionsOptions = {
   readonly beforeSwitch?: () => Promise<void>;
   /** Main's one switch of site at a time (#1778), which Open as New Site takes its turn in. */
   readonly queue: OpenQueue;
+  /**
+   * Tells the window the person has chosen where Open as New Site saves the new site, so it says
+   * the site is opening only from then (#1745, #1788).
+   */
+  readonly chosen?: () => void;
   /** Asks the renderer to save its last changes, before a version is saved. */
   readonly flush?: () => Promise<void>;
   /** The time, in milliseconds: `Date.now` unless a test sets it. */
@@ -116,6 +121,7 @@ export function registerVersionsHandlers(
     }
     const path = await dialogs.chooseNewProjectPath(name);
     if (path === undefined) return { status: "canceled" };
+    options.chosen?.();
     return queue.run(
       async () => {
         await beforeSwitch?.();

@@ -327,6 +327,27 @@ describe("the versions IPC calls (4.6)", () => {
     await session.close();
   });
 
+  it("tells the window once the new site's file is chosen, never when its dialog is canceled (#1788)", async () => {
+    const chosen = vi.fn();
+    const { invoke, sessionId } = setUp({ chosen });
+    const saved = (await invoke("versions:save", sessionId, {
+      name: "First",
+      reason: "manual",
+    })) as { version: VersionSummary };
+
+    const canceled = setUp({ chosen, dialogs: { chooseNewProjectPath: async () => undefined } });
+    expect(
+      await canceled.invoke("versions:open-as-new-site", sessionId, saved.version.id, "Copy"),
+    ).toEqual({ status: "canceled" });
+    expect(chosen).not.toHaveBeenCalled();
+
+    expect(
+      await invoke("versions:open-as-new-site", sessionId, saved.version.id, "Copy"),
+    ).toMatchObject({ status: "opened" });
+    expect(chosen).toHaveBeenCalledOnce();
+    await session.close();
+  });
+
   it("refuses a renderer it doesn't trust", async () => {
     const handlers = new Map<string, Handler>();
     registerVersionsHandlers(
