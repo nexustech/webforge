@@ -4,14 +4,14 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # The Edit panel
 
 The **Edit** panel, the first tab of the right column, shows the options of whatever you've selected. It has up to three tabs:
 
-- **Content:** words, pictures, links, icons and lists of items.
+- **Content:** words, images, links, icons and lists of items.
 - **Style:** layout, colours, sizes, spacing and animation. See [Styling](styling.md).
 - **Advanced:** only in Advanced mode. See [Advanced options](#advanced-options).
 

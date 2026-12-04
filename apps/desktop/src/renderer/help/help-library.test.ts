@@ -85,6 +85,16 @@ describe("bundledHelpLibrary (HP-6)", () => {
       ).toContain("glossary");
     }
   });
+
+  it("finds the Media and Image pages by picture or photo, which now say image (#1933)", () => {
+    const pages = [...bundledHelpLibrary().pages.values()];
+    for (const word of ["picture", "photos", "Picture"]) {
+      const found = searchHelp(pages, word).map((page) => page.id);
+      expect(found, word).toContain("media");
+      expect(found, word).toContain("elements");
+    }
+    expect(searchHelp(pages, "document").map((page) => page.id)).toContain("links");
+  });
 });
 
 describe("helpLinkDestination", () => {

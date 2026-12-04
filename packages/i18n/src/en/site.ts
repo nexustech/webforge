@@ -256,7 +256,7 @@ export const site = {
   "site.settings.labelKey": "Which label",
   "site.settings.labelText": "Your wording",
   "site.settings.addLabel": "Change a Label",
-  "site.settings.removeLabel": "Remove {name}, going back to the standard label",
+  "site.settings.removeLabel": "Remove “{name}”, going back to the standard label",
   // A label as the list of labels offers it: where it shows, then its words now ("Forms: Name").
   "site.settings.labelOption": "{place}: {label}",
   "site.settings.labelPlace.announcement": "Announcement bar",

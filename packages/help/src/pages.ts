@@ -4,6 +4,7 @@
 // This file has no relative imports, so Node can run `tools/src/check-help.ts` on it directly
 // with type stripping, as the other repository scripts run.
 
+import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
 import { Lexer, type Token, type Tokens } from "marked";
 import { z } from "zod";
 
@@ -216,30 +217,50 @@ export function parseHelpContents(readme: string): readonly HelpContentsGroup[] 
 }
 
 /**
+ * `query` as typed, and with each word the glossary avoids put as the glossary's word (#1933):
+ * "picture frames" is also "image frames", so a page that now says image is still found.
+ */
+function queriesFor(query: string): readonly string[] {
+  let queries = [query];
+  for (const { match, finds } of AVOIDED_WORDS) {
+    if (!match.test(query)) continue;
+    const every = new RegExp(match.source, `${match.flags.replace("g", "")}g`);
+    queries = [
+      ...queries,
+      ...finds.flatMap((word) => queries.map((each) => each.replace(every, word))),
+    ];
+  }
+  return queries;
+}
+
+/**
  * The pages whose title, summary or text has every word of `query`, best first: a word in the title
  * counts most, then in the summary. Pages that rank alike keep `pages`' order. Nothing for a query
- * with no words.
+ * with no words. A word the glossary avoids finds the glossary's word too ({@link queriesFor}).
  */
 export function searchHelp(pages: readonly HelpPage[], query: string): readonly HelpPage[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
+  const queries = queriesFor(query)
+    .map((each) => each.toLowerCase().split(/\s+/).filter(Boolean))
+    .filter((words) => words.length > 0);
+  if (queries.length === 0) return [];
   return pages
     .map((page, order) => {
       const title = page.title.toLowerCase();
       const summary = page.summary.toLowerCase();
       const text = page.text.toLowerCase();
-      if (
-        !words.every(
-          (word) => title.includes(word) || summary.includes(word) || text.includes(word),
+      const scores = queries
+        .filter((words) =>
+          words.every(
+            (word) => title.includes(word) || summary.includes(word) || text.includes(word),
+          ),
         )
-      ) {
-        return undefined;
-      }
-      const score = words.reduce(
-        (sum, word) => sum + (title.includes(word) ? 4 : 0) + (summary.includes(word) ? 2 : 0),
-        0,
-      );
-      return { page, order, score };
+        .map((words) =>
+          words.reduce(
+            (sum, word) => sum + (title.includes(word) ? 4 : 0) + (summary.includes(word) ? 2 : 0),
+            0,
+          ),
+        );
+      return scores.length === 0 ? undefined : { page, order, score: Math.max(...scores) };
     })
     .filter((found) => found !== undefined)
     .sort((a, b) => b.score - a.score || a.order - b.order)

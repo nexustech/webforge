@@ -4,12 +4,12 @@ id: templates
 title: Templates and example sites
 summary: The ready-made starting sites, their pages and their themes.
 related: [getting-started, themes, pages]
-updated: 2026-11-17
+updated: 2026-12-03
 ---
 
 # Templates and example sites
 
-A **template** is a ready-made starting site: its pages, sections, sample text, pictures and a theme. You choose one when you make a site, and from then on the site is yours to change. A **theme** is something else: the site's colours, fonts and corners, which you can switch at any time (see [Themes](themes.md)).
+A **template** is a ready-made starting site: its pages, sections, sample text, images and a theme. You choose one when you make a site, and from then on the site is yours to change. A **theme** is something else: the site's colours, fonts and corners, which you can switch at any time (see [Themes](themes.md)).
 
 | Template                 | Business type  | Theme    | Pages                                       |
 | ------------------------ | -------------- | -------- | ------------------------------------------- |
@@ -24,7 +24,7 @@ A **template** is a ready-made starting site: its pages, sections, sample text, 
 
 Every site also has a **Page not found** page, which visitors see when they follow a broken link.
 
-The templates' photos are free to use, and they're copied into your site's [Media](media.md) when you make it. Replace them with your own whenever you like.
+The templates' images are free to use, and they're copied into your site's [Media](media.md) when you make it. Replace them with your own whenever you like.
 
 ## Example sites
 

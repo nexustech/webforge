@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appNameIn, checkHelp, HELP_PATHS, main } from "./check-help.js";
+import {
+  appNameIn,
+  checkHelp,
+  checkHelpWords,
+  HELP_PATHS,
+  HELP_WORD_EXCEPTIONS,
+  main,
+  proseOf,
+} from "./check-help.js";
 
 const made: string[] = [];
 afterEach(() => {
@@ -54,7 +62,7 @@ describe("check-help (5.4b, HP-5)", () => {
       },
       ["Hero"],
     );
-    expect(checkHelp(root)).toEqual([]);
+    expect(checkHelp(root, [])).toEqual([]);
   });
 
   it("checks the app's ? links against the pages", () => {
@@ -63,7 +71,7 @@ describe("check-help (5.4b, HP-5)", () => {
       options: { page: "export", anchor: "options" },
       gone: { page: "export", anchor: "gone" },
     });
-    expect(checkHelp(root)).toEqual(["? links: no heading export#gone"]);
+    expect(checkHelp(root, [])).toEqual(["? links: no heading export#gone"]);
   });
 
   it("finds what's wrong in the pages, against the catalogue and the app's name", () => {
@@ -71,7 +79,7 @@ describe("check-help (5.4b, HP-5)", () => {
       { "export.md": `${front("export")}# Export\n\nWebforge sends it to [Publish](publish.md).` },
       ["Hero"],
     );
-    expect(checkHelp(root)).toEqual([
+    expect(checkHelp(root, [])).toEqual([
       "export.md: spells out Webforge; write {appName}",
       "export.md: links to a page that isn't there: publish.md",
       "components: Hero is on no page",
@@ -81,11 +89,11 @@ describe("check-help (5.4b, HP-5)", () => {
   it("says the pages are in order, or lists each problem and fails", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    main(repository({ "export.md": `${front("export")}# Export` }));
+    main(repository({ "export.md": `${front("export")}# Export` }), []);
     expect(log).toHaveBeenCalledWith("The help pages in docs/help are all in order.");
     expect(process.exitCode).toBeUndefined();
 
-    main(repository({ "export.md": `${front("export")}# Export\n\n[Gone](gone.md)` }));
+    main(repository({ "export.md": `${front("export")}# Export\n\n[Gone](gone.md)` }), []);
     expect(error).toHaveBeenCalledWith("  export.md: links to a page that isn't there: gone.md");
     expect(process.exitCode).toBe(1);
   });
@@ -98,5 +106,75 @@ describe("check-help (5.4b, HP-5)", () => {
     writeFileSync(join(strings, "README.md"), '"app.name": "Readforge"');
     expect(appNameIn(strings)).toBe("Webforge");
     expect(() => appNameIn(join(root, HELP_PATHS.pages))).toThrow(/No "app.name"/);
+  });
+});
+
+describe("the glossary's avoided words in the help's prose (#1933)", () => {
+  const page = (name: string, body: string) => ({ name, text: `${front("x")}${body}\n` });
+
+  it("fails a picture or photo that names the app's Image, by page and line", () => {
+    const problems = checkHelpWords(
+      [page("media.md", "# Media\n\nChoose a picture from Media.")],
+      [],
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(
+      /^media\.md:11: "picture" is a word the glossary avoids: say Image/,
+    );
+  });
+
+  it("checks document, log in and component too, but leaves build out", () => {
+    const words = checkHelpWords(
+      [
+        page(
+          "a.md",
+          "Link a document. Visitors log in. A component. How a page is built, and building it.",
+        ),
+      ],
+      [],
+    ).map((problem) => /"([^"]+)"/.exec(problem)?.[1]);
+    expect(words).toEqual(["document", "log in", "component"]);
+  });
+
+  it("lets an exception's phrase through, with its reason", () => {
+    const files = [page("blog.md", "# Blog\n\nEach post's picture shows at the top.")];
+    const exceptions = [{ page: "blog.md", phrase: "post's picture", why: "a blog post's" }];
+    expect(checkHelpWords(files, exceptions)).toEqual([]);
+  });
+
+  it("fails an exception found nowhere, found twice, holding no avoided word or for no page", () => {
+    const files = [
+      page("blog.md", "# Blog\n\nA post's picture. Another post's picture. An image."),
+    ];
+    expect(
+      checkHelpWords(files, [
+        { page: "blog.md", phrase: "the cover picture", why: "gone" },
+        { page: "blog.md", phrase: "post's picture", why: "twice" },
+        { page: "blog.md", phrase: "An image", why: "nothing to let through" },
+        { page: "gone.md", phrase: "a picture", why: "no page" },
+      ]).map((problem) =>
+        problem.replace(/:.*?(is on the page|has no word|is for a page)/, ": $1"),
+      ),
+    ).toEqual([
+      expect.stringMatching(/^blog\.md: is on the page 0 times/),
+      expect.stringMatching(/^blog\.md: is on the page 2 times.*make its phrase longer/),
+      expect.stringMatching(/^blog\.md: has no word the glossary avoids/),
+      expect.stringMatching(/^blog\.md:11: "picture"/),
+      expect.stringMatching(/^blog\.md:11: "picture"/),
+      expect.stringMatching(/^gone\.md: is for a page that isn't there/),
+    ]);
+  });
+
+  it("reads only the prose: not the front matter, code or a link's target", () => {
+    const text = `${front("x", "components: [Gallery]\n")}See \`pictures.md\` and [Media](media.md#pictures).\n\n\`\`\`\nphoto\n\`\`\`\n`;
+    expect(checkHelpWords([{ name: "x.md", text }], [])).toEqual([]);
+    expect(proseOf("a `b` c").length).toBe("a `b` c".length);
+  });
+
+  it("finds none left in docs/help, and every exception used once", () => {
+    const root = new URL("../../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+    expect(
+      checkHelp(root, HELP_WORD_EXCEPTIONS).filter((problem) => /glossary|exception/.test(problem)),
+    ).toEqual([]);
   });
 });

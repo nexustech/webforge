@@ -84,9 +84,13 @@ test("adds, moves and deletes a FAQ's questions in the Edit panel, one step each
 
   await list.getByRole("button", { name: "Add Question" }).click();
   await expect(questions()).toHaveCount(3);
-  await list.getByRole("button", { name: "Move Question down" }).first().click();
+  await list.getByRole("button", { name: "Move “Open on Sunday?” down" }).click();
   await expect(questions().first()).toHaveText("Parking?");
-  await list.getByRole("button", { name: "Delete Question" }).last().click();
+  // Each row's buttons carry its name (#1934): the new question's are the last.
+  await list
+    .getByRole("button", { name: /^Delete “/ })
+    .last()
+    .click();
 
   await expect(questions()).toHaveText(["Parking?", "Open on Sunday?"]);
   await expect(steps()).toHaveText([

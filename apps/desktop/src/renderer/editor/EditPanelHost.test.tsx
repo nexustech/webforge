@@ -832,8 +832,8 @@ describe("EditPanelHost", () => {
       expect(questions()).toHaveLength(3);
       // The new question is open, ready to be written.
       expect((screen.getByLabelText("Question") as HTMLInputElement).value).toBe(questions()?.[2]);
-      await user.click(screen.getAllByRole("button", { name: "Move Question down" })[0] as Element);
-      await user.click(screen.getAllByRole("button", { name: "Delete Question" })[2] as Element);
+      await user.click(screen.getByRole("button", { name: "Move “Open on Sunday?” down" }));
+      await user.click(screen.getByRole("button", { name: `Delete “${questions()?.[2]}”` }));
 
       expect(questions()).toEqual(["Parking?", "Open on Sunday?"]);
       expect(labels()).toEqual(["Added Question", "Moved Question", "Deleted Question"]);

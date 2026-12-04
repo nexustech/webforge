@@ -30,7 +30,7 @@ Hover over a button on the bar, the + beside a section, a handle or a button on 
 | Select the surrounding element | Selects what contains this item                                                                                         |
 | Drag to reorder                | Drag it somewhere else on the page                                                                                      |
 | Move up · Move down            | Moves it before or after its neighbour                                                                                  |
-| Edit                           | Starts typing in its text, or chooses a new picture for an image                                                        |
+| Edit                           | Starts typing in its text, or chooses another image for an Image                                                        |
 | Style                          | Opens [Style this…](styling.md#style-this)                                                                              |
 | Don't publish · Show           | Keeps it off your website without deleting it, dimmed here. To hide it only while you edit, use [Layers](layers.md)     |
 | Duplicate                      | Places a copy just after it                                                                                             |
@@ -66,7 +66,7 @@ Right-click while typing to see spelling suggestions.
 
 - **Drag** an item to move it. Hold **Ctrl** (Cmd on a Mac) while you drag to drop a copy instead.
 - **Move up** and **Move down** are on the bar, and on Ctrl+Alt+↑ and Ctrl+Alt+↓. On Windows, Alt+↑ and Alt+↓ work too.
-- **Cut**, **Copy** and **Paste** (Ctrl+X, Ctrl+C, Ctrl+V) work on whole sections and elements, even between two of your sites. Pasted in another site, they bring the pictures they show and the documents they link to, which join that site's [Media](media.md).
+- **Cut**, **Copy** and **Paste** (Ctrl+X, Ctrl+C, Ctrl+V) work on whole sections and elements, even between two of your sites. Pasted in another site, they bring the images they show and the files they link to, which join that site's [Media](media.md).
 - **Duplicate** (Ctrl+D) places a copy just after the item.
 
 ## Spacing and sizes
@@ -96,7 +96,7 @@ On the keyboard, Shift+F10 or the menu key opens the same menu.
 
 ## Not published
 
-An item set to **Don't publish** stays in your site's file but isn't on your website. On the page it's dimmed, with a **Not published** badge in its top right corner, so it doesn't look like something your visitors will see. The badge is only in the editor: Preview, your website and the pictures you save of a page don't have it.
+An item set to **Don't publish** stays in your site's file but isn't on your website. On the page it's dimmed, with a **Not published** badge in its top right corner, so it doesn't look like something your visitors will see. The badge is only in the editor: Preview, your website and the images you save of a page don't have it.
 
 - **Put it back:** click the badge to select the item, then click **Show** beside it. It's one step you can undo. In Content mode, which locks the layout, the badge has no **Show**.
 - **Items inside it:** they aren't published either, so only the outermost item has a badge. [Layers](layers.md) dims their rows.

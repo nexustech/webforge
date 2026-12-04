@@ -13,10 +13,10 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 
 ## Your site
 
-- **Site:** everything you make for your business: its pages, pictures, theme and settings. Each site is one file ending `.wforge`. See [Saving, copies and backups](saving-and-backups.md).
+- **Site:** everything you make for your business: its pages, images, theme and settings. Each site is one file ending `.wforge`. See [Saving, copies and backups](saving-and-backups.md).
 - **Page:** one page of your website, such as Home, About or Contact. See [Pages and the menu](pages.md).
 - **Section:** a band across the page, such as a Hero, Features or a Contact form. Pages are built from sections, one above another. See [Sections](sections.md).
-- **Element:** anything inside a section: a heading, text, a picture, a button, a form. See [Elements](elements.md).
+- **Element:** anything inside a section: a heading, text, an image, a button, a form. See [Elements](elements.md).
 - **Header and Footer:** the top and bottom of every page. Change them once and every page changes. See [Header, Footer and shared sections](header-and-footer.md).
 - **Announcement bar:** a thin strip of news above the Header on every page, such as "Closed 24–26 December", with a close button for visitors. See [Announcement bar](header-and-footer.md#announcement-bar).
 - **Shared section:** a section kept once and placed on several pages, so a change to it shows everywhere. **Detach from Shared Section** turns one copy back into a section of its own. See [Shared sections](header-and-footer.md#shared-sections).
@@ -38,7 +38,7 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 - **Select Parent:** selects the section or element around the one you've selected. See [Editing on the page](editing-on-the-page.md).
 - **Columns:** an element that puts things side by side. See [Elements](elements.md).
 - **Form** and **Contact form:** let visitors send you messages, through the form service you choose in Site Settings. See [Forms](forms.md).
-- **Buy button:** sells one thing: its price, a picture and a button to your payment page on Stripe, PayPal or your shop. See [Elements](elements.md).
+- **Buy button:** sells one thing: its price, an image and a button to your payment page on Stripe, PayPal or your shop. See [Elements](elements.md).
 - **Booking button:** a button to your booking page, on whichever booking service you use. See [Elements](elements.md).
 
 ## How it looks
@@ -47,19 +47,19 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 - **My themes** and **Built-in themes:** your own themes, kept on this computer for all your sites, and the ones that come with {appName}. Changing a built-in theme saves your own version of it. See [Built-in themes and your own](themes.md#built-in-themes-and-your-own).
 - **Appearance:** the same look options on every section and element, in the Edit panel's **Style** tab: text, colour, corners, border, shadow and how it looks when hovered. See [Styling](styling.md).
 - **Style This…:** a window that fills {appName}'s window, for an item's look, with a preview, that can also change every item of its kind. See [Style This…](styling.md#style-this).
-- **Gradient:** a background that blends one colour into another, added in **Style This…**. On a background picture, **Gradient opacity** sets how much of the picture shows through. See [Gradients](styling.md#gradients).
-- **Hover effect:** what a button, picture or card does when the pointer is over it, such as lifting or growing. See [Hover effects](styling.md#hover-effects).
+- **Gradient:** a background that blends one colour into another, added in **Style This…**. On a background image, **Gradient opacity** sets how much of the image shows through. See [Gradients](styling.md#gradients).
+- **Hover effect:** what a button, image or card does when the pointer is over it, such as lifting or growing. See [Hover effects](styling.md#hover-effects).
 - **Entrance animation:** how a section or element moves in as visitors scroll to it. It plays once, and never for visitors who prefer less movement. See [Entrance animation](styling.md#entrance-animation).
 - **Page colours** and **Reversed:** a section's colours: the page's own, or the theme's light and dark colours swapped, for a dark band on a light page. See [Sections](sections.md).
 
 ## The editor
 
-- **Design** and **Content mode:** Design changes the layout; Content changes only words and pictures, so nothing moves by accident. See [Design and Content mode](the-editor.md#design-and-content-mode).
+- **Design** and **Content mode:** Design changes the layout; Content changes only words and images, so nothing moves by accident. See [Design and Content mode](the-editor.md#design-and-content-mode).
 - **Simple** and **Advanced mode:** Advanced shows the options for people who know HTML and CSS. See [Simple and Advanced mode](the-editor.md#simple-and-advanced-mode).
 - **Desktop**, **Tablet** and **Mobile:** how your page looks on a computer, a tablet and a phone. See [Devices and zoom](the-editor.md#devices-and-zoom).
 - **Settings:** the one window for {appName}'s own choices (**App**) and the open site's Site Settings (**This site**). See [Settings](settings.md).
 - **Site Settings:** your site's name, web address, contact details, social links, forms and search engines. See [Site Settings](site-settings.md).
-- **Page Settings:** one page's title, description, share picture and what it hides. See [Page Settings](pages.md#page-settings).
+- **Page Settings:** one page's title, description, share image and what it hides. See [Page Settings](pages.md#page-settings).
 - **Custom Code:** your own HTML, CSS or JavaScript, in Advanced mode. See [Custom Code](custom-code.md).
 - **Stylesheet:** your site's own CSS, for a look the Style options don't give, in Advanced mode. See [The Stylesheet panel](stylesheet.md).
 - **Undo History:** the list of your changes, to go back several steps at once. See [Undo and Undo History](undo-and-history.md).

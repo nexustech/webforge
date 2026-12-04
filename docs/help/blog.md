@@ -32,7 +32,7 @@ Open the post's **…** menu and choose **Page Settings…**. On its **General**
 
 - **Date:** the day of the post. Posts are listed newest first.
 - **Summary:** a sentence or two about the post.
-- **Picture:** a picture from **Media**, which the design shows at the top of the post. It's also the picture shown when someone shares the post, unless you choose another **Share image**.
+- **Picture:** an image from **Media**, which the design shows at the top of the post. It's also the image shown when someone shares the post, unless you choose another **Share image**.
 - **Tags:** words that group your posts, separated by commas: _Opening times, News_. Each tag gets a page listing its posts, and **Post tags** in the design links to them.
 
 Click **Save** to keep them, as one step you can undo.

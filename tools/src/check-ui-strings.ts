@@ -26,6 +26,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseSync } from "@swc/core";
+import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
 
 /**
  * Last words of attribute or prop names whose value is shown to (or read out for) people: `title`,
@@ -435,28 +436,6 @@ export function checkCatalogueQuotes(folder: string, root: string): UiStringViol
       findQuotedNames(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
     );
 }
-
-/** A word the glossary avoids (#1736, UI rules §8.3), and the app's word for the thing. */
-export type AvoidedWord = {
-  readonly match: RegExp;
-  /** What the glossary says instead. */
-  readonly use: string;
-};
-
-/**
- * The glossary's avoided words that reviews found in the catalogue (#1736;
- * `research/product/01-terminology.md`). A message may still use one where it isn't naming the
- * app's thing, such as a blog post's picture or a real photograph in a sentence, with a comment
- * just above it that says why: `// words: <reason>`.
- */
-export const AVOIDED_WORDS: readonly AvoidedWord[] = [
-  { match: /\b(?:pictures?|photos?)\b/i, use: "Image" },
-  { match: /\bdocuments?\b/i, use: "File" },
-  { match: /\blog(?:ged|ging)?[ -]?in\b|\blogins?\b/i, use: "sign in" },
-  // "Built-in", as in Built-in themes, is the glossary's own.
-  { match: /\bbuil(?:d|ds|ding|t)\b(?!-in)/i, use: "get ready" },
-  { match: /\bcomponents?\b/i, use: "Section, Element" },
-];
 
 /** A comment that lets the message under it through, with its reason. */
 const WORDS_ESCAPE = /^\s*\/\/\s*words:\s*(\S.*)$/;
