@@ -470,7 +470,7 @@ export const NAME_PLACEHOLDERS: readonly string[] = [
   "section",
 ];
 
-/** A name's placeholder, with what's around it. */
+/** A name's placeholder, such as {name} or {page}. */
 const NAME_PLACEHOLDER = new RegExp(`\\{(?:${NAME_PLACEHOLDERS.join("|")})\\}`, "g");
 
 /** A word just before a placeholder: a letter or digit, then spaces at most. */

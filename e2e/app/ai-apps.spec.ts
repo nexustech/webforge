@@ -248,7 +248,7 @@ test("Claude Desktop connects through the extension AI apps… writes, with its 
 
   // Removed, its extension goes with it.
   await shown.getByRole("button", { name: "Done" }).click();
-  await dialog().getByRole("button", { name: "Remove Claude Desktop" }).click();
+  await dialog().getByRole("button", { name: "Remove “Claude Desktop”…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(dialog().getByText("No AI apps yet.")).toBeVisible();
   expect(existsSync(file)).toBe(false);

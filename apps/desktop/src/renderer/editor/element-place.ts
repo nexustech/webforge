@@ -54,11 +54,11 @@ function missingElement(nodeId: string, library: ComponentLibrary): string {
 
 /** A page as Site Check names it: its title, or its file while it has none. */
 export function pageName(site: SiteDoc, pageId: string): string {
+  const name = quotablePageName(site, pageId);
   const page = pageEntryOf(site.pages, pageId);
-  if (page === undefined) return pageId;
-  return page.title.trim() === ""
-    ? t("siteCheck.place.untitled", { file: `${pagePath(page, site.homePageId)}.html` })
-    : page.title;
+  return page === undefined || page.title.trim() !== ""
+    ? name
+    : t("siteCheck.place.untitled", { file: name });
 }
 
 /**
