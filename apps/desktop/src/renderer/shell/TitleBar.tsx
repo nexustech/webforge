@@ -47,7 +47,7 @@ const NO_DRAG = "[-webkit-app-region:no-drag]";
 /**
  * The 40 px custom title bar (UI1, LF-13, {@link TITLE_BAR_HEIGHT}): app menu (one Menu button
  * below 1280 px, #1166), New and Open (in that menu only, below 1024 px, #1195, #1749), save
- * status, Undo (with its latest steps) and Redo, the command box with the site name, then panel
+ * status, Undo (with its latest steps, from 900 px, #1749) and Redo, the command box with the site name, then panel
  * tools, Site Check, and Preview, Export and Publish, which get a caret once there is more to
  * choose. Its buttons are icons, each named by its command and with a tooltip that gives the
  * shortcut. Site Check shows what it found and Publish its name at every width (#1166); while the
@@ -103,7 +103,10 @@ export function TitleBar({
             <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
           )}
           <CommandButton commandId={COMMAND_IDS.undo} icon={<Undo2Icon />} />
-          {undoSteps}
+          {/* Only in Undo History below 900 px, so an 819 px bar (a 1024 px screen at 125%) has
+              room for Advanced mode's mark and the phone preview's (#1749). Hidden as a whole,
+              its tooltip's wrapper too. */}
+          <div className="hidden @min-[900px]/title-bar:contents">{undoSteps}</div>
           <CommandButton commandId={COMMAND_IDS.redo} icon={<Redo2Icon />} />
         </div>
         {/* No narrower than the search box's least, which would otherwise spill over the buttons

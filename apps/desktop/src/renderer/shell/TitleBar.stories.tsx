@@ -230,11 +230,10 @@ export const AdvancedMenu: Story = {
   render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={1366} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Advanced" }));
-    await expect(
-      await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
-        name: "Use Simple Mode",
-      }),
-    ).toBeVisible();
+    // In a portal on the body. Found, not checked as visible: it fades in (as Open Recent's).
+    await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
+      name: "Use Simple Mode",
+    });
   },
 };
 

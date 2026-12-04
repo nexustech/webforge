@@ -223,7 +223,7 @@ for (const [width, height, zoom] of [
   [1366, 768, 1.25],
   [1024, 700, 1.25],
 ] as const) {
-  test(`fits the title bar with the phone preview on, ${width} × ${height} at ${zoom * 100}% text (#1438)`, async () => {
+  test(`fits the title bar with the phone preview and Advanced mode on, ${width} × ${height} at ${zoom * 100}% text (#1438, #1749)`, async () => {
     if (zoom !== 1) {
       await page.evaluate(
         (interfaceZoom) =>
@@ -249,6 +249,9 @@ for (const [width, height, zoom] of [
     await expect(dialog).toHaveCount(0);
 
     const banner = page.getByRole("banner");
+    // Advanced mode's mark beside Design | Content, at every width (UR-9).
+    await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+    await expect(banner.getByRole("button", { name: "Advanced", exact: true })).toBeVisible();
     const words = banner.getByRole("button", { name: "Stop Phone Preview" });
     const icon = banner.getByRole("button", { name: "Phone preview on" });
     if (css >= PHONE_CUE_WORDS) {
