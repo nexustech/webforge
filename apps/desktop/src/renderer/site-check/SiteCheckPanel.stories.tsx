@@ -60,11 +60,11 @@ const REPORT: CheckReport = {
 /** Where each story finding is, as the panel names it. */
 const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
   con: { place: "Con (con.html)" },
-  "old-prices": { place: "Button on Prices" },
-  hero: { place: "Hero on Home" },
-  faq: { place: "Questions on Contact us" },
+  "old-prices": { place: "Button on “Prices”" },
+  hero: { place: "Hero on “Home”" },
+  faq: { place: "Questions on “Contact us”" },
   address: { place: "Site Settings › Web address" },
-  accent: { place: "Text on About us", detail: "2.8:1, needs 4.5:1" },
+  accent: { place: "Text on “About us”", detail: "2.8:1, needs 4.5:1" },
   note: { place: "Text in the Footer" },
   prices: { place: "Prices" },
   cakes: { place: "Cakes", detail: "The same as “birthday-cakes.html”" },
@@ -73,16 +73,16 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
   businessProfile: { place: "Open Google Business Profile" },
   searchConsole: { place: "Open Google Search Console" },
   hours: {
-    place: "Text “Open Mon–Fri, 9am to 5pm” on Contact us",
+    place: "Text “Open Mon–Fri, 9am to 5pm” on “Contact us”",
     detail: "9am looks like an example",
   },
   // Named by their text, each saying why (#1449).
-  review: { place: "Testimonial “Margaret” on Home", detail: "Saturday looks like an example" },
+  review: { place: "Testimonial “Margaret” on “Home”", detail: "Saturday looks like an example" },
   "review-2": {
-    place: "Testimonial “Owen” on Home",
+    place: "Testimonial “Owen” on “Home”",
     detail: "Marked as an example until you check it",
   },
-  phone: { place: "Button on Home" },
+  phone: { place: "Button on “Home”" },
 };
 
 /** The rules with a *Fix* in these stories. */

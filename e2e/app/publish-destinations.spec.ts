@@ -347,7 +347,7 @@ test("republishes an earlier version, the site as it is left be, and says where 
   await expect(pages.getByRole("button", { name: /^About/ })).toHaveCount(0);
   // The version says where it went; republishing saved no version of its own.
   const withAbout = versions.getByRole("listitem").filter({ hasText: "With About" });
-  await expect(withAbout).toContainText("Published to Test host");
+  await expect(withAbout).toContainText("Published to “Test host”");
   await app?.close();
   app = undefined;
 

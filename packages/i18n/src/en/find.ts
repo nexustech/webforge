@@ -8,8 +8,9 @@ export const find = {
   "findReplace.wholeWords": "Whole words",
   "findReplace.replaceAll": "Replace All",
   "findReplace.replaceOne": "Replace",
-  // names: {page} is a group's heading: a page's title, the Header, or a design or shared section already in quotes
-  "findReplace.replaceOneLabel": "Replace in “{text}” on {page}",
+  // A match's own Replace button: on a page, or in another group by its heading ("Footer").
+  "findReplace.replaceOneLabel": "Replace in “{text}” on “{page}”",
+  "findReplace.replaceOneLabelIn": "Replace in “{text}” ({group})",
   "findReplace.inField": "{element} · {field}",
   "findReplace.menuItem": "Menu {kind}",
   "findReplace.status.empty":

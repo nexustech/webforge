@@ -96,7 +96,7 @@ describe("the CSS classes field (#276)", () => {
     expect(
       await screen.findByText("No style called “pading-4”. Check the name: did you mean “p-4”?"),
     ).toBeTruthy();
-    expect(screen.queryByText(/No style called shadow-lg/)).toBeNull();
+    expect(screen.queryByText(/No style called “shadow-lg”/)).toBeNull();
   });
 
   it("browses the classes by category, each previewed with its CSS, and adds one", async () => {

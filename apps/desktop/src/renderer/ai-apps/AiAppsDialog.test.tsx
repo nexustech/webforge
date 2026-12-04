@@ -250,7 +250,7 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Install in Claude Desktop" }));
     expect(
       await dialog().findByText(
-        "Claude Desktop's key wasn't used within 5 minutes, so Claude Desktop was removed. Add it again, then install its new extension.",
+        "Its key wasn't used within 5 minutes, so “Claude Desktop” was removed. Add it again, then install its new extension.",
       ),
     ).toBeTruthy();
   });
@@ -402,7 +402,7 @@ describe("AI apps (4.9)", () => {
     });
     expect(
       dialog().getByText(
-        "Claude Code's key wasn't used within 5 minutes, so Claude Code was removed. Add it again.",
+        "Its key wasn't used within 5 minutes, so “Claude Code” was removed. Add it again.",
       ),
     ).toBeTruthy();
   });
@@ -434,7 +434,7 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Install in VS Code" }));
     expect(
       await dialog().findByText(
-        "VS Code's key wasn't used within 5 minutes, so VS Code was removed. Add it again.",
+        "Its key wasn't used within 5 minutes, so “VS Code” was removed. Add it again.",
       ),
     ).toBeTruthy();
   });

@@ -118,7 +118,7 @@ Under your colours, **Colours outside your theme** lists every colour your site 
 
 - Click a place under a colour, such as _Heading on “Home”_, to close Theme Studio and select that element on the page. A place marked _(not on any page)_ is in a shared section that isn't on any page yet, or in a blog design with no posts, so there's nothing to show.
 - **Add to Your Colours…** adds the colour to [your colours](#your-colours), named as you like, and everything that uses it uses your colour from then on, each at its own opacity.
-- **Use ‹name› Instead** gives everything that uses it the nearest of your colours, each at its own opacity, and a message says how many pages it changed, with **Undo**. It's offered once you have colours of your own.
+- **Use “‹name›” Instead** gives everything that uses it the nearest of your colours, each at its own opacity, and a message says how many pages it changed, with **Undo**. It's offered once you have colours of your own.
 
 Each is one step you can undo. If your site uses only your theme's colours, the list says so.
 

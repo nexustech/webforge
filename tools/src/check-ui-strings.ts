@@ -453,9 +453,13 @@ function reasonAbove(lines: readonly string[], line: number, comment: RegExp): s
 
 /**
  * The placeholders that hold a name a person chose, or a page's, site's or file's own (T7, #1941):
- * “{name}” in running text. Not on it: `{item}`, which is either a kind word ("Heading") or a
- * name already in quotes (`quotedName`, D2), so its quotes come with it; `{app}`, the AI app doing
- * something, which T7 leaves bare; `{kind}` and `{group}`, the app's own words; and `{folder}`,
+ * “{name}” in running text. `{subject}` is a page's title or an image's file name, `{destination}`
+ * a Publish destination's name and `{image}` an image's file name. Not on it: `{item}`, which is
+ * either a kind word ("Heading") or a name already in quotes (`quotedName`, D2), so its quotes come
+ * with it; `{app}`, the AI app doing something, which T7 leaves bare, as it does `{model}`,
+ * `{maker}` and `{provider}`, the products and companies doing it; `{kind}`, `{group}`, `{preset}`,
+ * `{style}` and `{setting}`, the app's own words; `{from}` and `{to}`, a field's values before and
+ * after, or addresses; `{business}`, in a page's own text for visitors; and `{folder}`, `{host}`,
  * `{url}` and the like, which are addresses, not names.
  */
 export const NAME_PLACEHOLDERS: readonly string[] = [
@@ -468,6 +472,9 @@ export const NAME_PLACEHOLDERS: readonly string[] = [
   "blog",
   "file",
   "section",
+  "subject",
+  "destination",
+  "image",
 ];
 
 /** A name's placeholder, such as {name} or {page}. */

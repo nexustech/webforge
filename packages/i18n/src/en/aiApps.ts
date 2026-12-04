@@ -87,9 +87,9 @@ export const aiApps = {
   "aiApps.shown.connected": "{name} is connected.",
   // names: the AI app doing it (T7)
   "aiApps.shown.used": "{name} has used its key.",
-  // names: the AI app doing it (T7)
+  // The app's removed, so it's in quotes (T7).
   "aiApps.shown.expired":
-    "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again.",
+    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again.",
   "aiApps.client.claude.steps": "To connect Claude Desktop",
   "aiApps.client.claude.step1": "Copy the key.",
   "aiApps.client.claude.step2":
@@ -102,9 +102,9 @@ export const aiApps = {
   "aiApps.client.claude.shown":
     "Nothing opened the extension. If Claude Desktop is installed, open the file shown in its folder with it.",
   "aiApps.client.claude.failed": "{appName} couldn't make the extension. Try again.",
-  // names: the AI app doing it (T7)
+  // The app's removed, so it's in quotes (T7).
   "aiApps.client.claude.unknown":
-    "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again, then install its new extension.",
+    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again, then install its new extension.",
   "aiApps.client.claudeCode.steps": "To connect Claude Code",
   // Three steps, each with what it copies (#1245).
   "aiApps.client.claudeCode.step1":
@@ -139,9 +139,9 @@ export const aiApps = {
     "VS Code is opening {appName}'s server. Install it there, and paste the key when VS Code asks for it.",
   "aiApps.client.vscode.failed":
     "VS Code didn't open. If it isn't installed, install it, then choose Install in VS Code again.",
-  // names: the AI app doing it (T7)
+  // The app's removed, so it's in quotes (T7).
   "aiApps.client.vscode.unknown":
-    "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again.",
+    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again.",
   // What VS Code asks for the key with, in its own window.
   "aiApps.client.vscode.prompt": "The key {appName} showed when you added VS Code in AI apps",
   "aiApps.extension.description": "Lets Claude work on the site you have open in {appName}.",

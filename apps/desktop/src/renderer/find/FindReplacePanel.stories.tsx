@@ -7,6 +7,7 @@ const GROUPS: readonly FindGroup[] = [
   {
     key: "home",
     name: "Home",
+    page: "Home",
     rows: [
       {
         key: "home-title",

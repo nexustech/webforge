@@ -1,8 +1,10 @@
 import { t } from "@webforge/i18n";
+import { isPageIn } from "@webforge/model";
 import { ReplaceIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { quotablePageName } from "../editor/element-place.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
@@ -59,12 +61,18 @@ export function registerFindReplacePanel(options: FindReplaceOptions): () => voi
     // Each row knows its spot and which of the spot's matches it is.
     const { groups, rows } = useMemo(() => {
       const byKey = new Map<string, { spot: TextSpot; occurrence: number }>();
-      const list: { key: string; name: string; rows: FindRow[] }[] = [];
+      const list: { key: string; name: string; page?: string; rows: FindRow[] }[] = [];
       for (const { spot, matches } of found) {
         const group = groupOf(spot);
         let entry = list.at(-1);
         if (entry?.key !== group) {
-          entry = { key: group, name: groupName(site, group), rows: [] };
+          const page = isPageIn(site.pages, group) ? quotablePageName(site, group) : undefined;
+          entry = {
+            key: group,
+            name: groupName(site, group),
+            ...(page === undefined ? {} : { page }),
+            rows: [],
+          };
           list.push(entry);
         }
         const where = spotName(site, session.library, spot);

@@ -16,11 +16,11 @@ function shown(props: Partial<StudioOneOffColoursProps> = {}) {
       {
         hex: "#1f6feb",
         uses: [
-          { key: "a", where: "Heading on Home", canShow: true },
+          { key: "a", where: "Heading on “Home”", canShow: true },
           { key: "b", where: "Button in the Header", canShow: true },
         ],
       },
-      { hex: "#c0392b", uses: [{ key: "c", where: "Text on About", canShow: true }] },
+      { hex: "#c0392b", uses: [{ key: "c", where: "Text on “About”", canShow: true }] },
     ],
     own: [SKY],
     nearest: () => SKY,
@@ -46,7 +46,7 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
       within(where)
         .getAllByRole("button")
         .map((each) => each.textContent),
-    ).toEqual(["Heading on Home", "Button in the Header"]);
+    ).toEqual(["Heading on “Home”", "Button in the Header"]);
 
     await user.click(
       within(where).getByRole("button", { name: "Show Button in the Header on the page" }),
@@ -60,8 +60,8 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
         {
           hex: "#1f6feb",
           uses: [
-            { key: "a", where: "Heading on Home", canShow: true },
-            { key: "b", where: "Text in the shared section Hours", canShow: false },
+            { key: "a", where: "Heading on “Home”", canShow: true },
+            { key: "b", where: "Text in the shared section “Hours”", canShow: false },
           ],
         },
       ],
@@ -71,9 +71,9 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
       within(where)
         .getAllByRole("button")
         .map((each) => each.textContent),
-    ).toEqual(["Heading on Home"]);
+    ).toEqual(["Heading on “Home”"]);
     expect(within(where).getAllByRole("listitem")[1]?.textContent).toBe(
-      "Text in the shared section Hours (not on any page)",
+      "Text in the shared section “Hours” (not on any page)",
     );
   });
 

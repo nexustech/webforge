@@ -85,7 +85,7 @@ const knownBy = (kind: string, text: string | undefined) =>
  * Where element `nodeId`, kept `on`, is: its name, and its page, the Header or Footer, a shared
  * section or a collection's design. `onPage` words an element on a page, for a caller with words
  * of its own (the code trust prompt). With no name given in Layers, `text` tells it apart from
- * others of its kind (#1449): "Testimonial “Margaret” on Home".
+ * others of its kind (#1449): "Testimonial “Margaret” on “Home”".
  */
 export function elementPlaceName(
   site: SiteDoc,

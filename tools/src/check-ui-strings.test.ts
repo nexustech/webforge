@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -374,16 +374,34 @@ describe("names in running text, in T7's quotes (#1941)", () => {
   it("quotes a name in t() only for {item} and {names}, so no message shows it quoted twice", () => {
     // A message quotes its own name's placeholders, so a caller passes the name itself. Only
     // these quote one before passing it, for a placeholder the check doesn't cover.
+    // Through history.namedItem, or by hand in a template literal (`“${title}”`).
     const allowed: Readonly<Record<string, string>> = {
-      "renderer/editor/labels.ts": "quotedName: {item}, a kind word or a name in quotes (D2)",
-      "renderer/clipboard/element-clipboard.ts": "the {item} of cantPaste and of a cut copy",
-      "renderer/media/MediaPanel.tsx": "{names}, a list of names each in quotes",
+      "apps/desktop/src/renderer/editor/labels.ts":
+        "quotedName: {item}, a kind word or a name in quotes (D2)",
+      "apps/desktop/src/renderer/clipboard/element-clipboard.ts":
+        "the {item} of cantPaste and of a cut copy",
+      "apps/desktop/src/renderer/media/MediaPanel.tsx": "{names}, a list of names each in quotes",
+      "packages/commands/src/plan-command.ts": "{pages}, a list of names each in quotes",
     };
-    const source = join(import.meta.dirname, "../../apps/desktop/src");
-    const quoting = readdirSync(source, { recursive: true, encoding: "utf8" })
-      .map((path) => path.replaceAll("\\", "/"))
+    const root = join(import.meta.dirname, "../..");
+    const sources = [
+      "apps/desktop/src",
+      ...readdirSync(join(root, "packages"))
+        .filter((name) => name !== "i18n")
+        .map((name) => `packages/${name}/src`),
+    ];
+    const quoting = sources
+      .filter((folder) => existsSync(join(root, folder)))
+      .flatMap((folder) =>
+        readdirSync(join(root, folder), { recursive: true, encoding: "utf8" }).map(
+          (path) => `${folder}/${path.replaceAll("\\", "/")}`,
+        ),
+      )
       .filter((path) => /\.tsx?$/.test(path) && !/\.(test|stories)\.tsx?$/.test(path))
-      .filter((path) => readFileSync(join(source, path), "utf8").includes('"history.namedItem"'))
+      .filter((path) => {
+        const text = readFileSync(join(root, path), "utf8");
+        return text.includes('"history.namedItem"') || text.includes("“${");
+      })
       .toSorted();
     expect(quoting).toEqual(Object.keys(allowed).toSorted());
   });
