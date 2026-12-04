@@ -1,4 +1,4 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, EmptyState } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -216,7 +216,7 @@ export function ItemCssView({
             copyText={copyText}
           >
             {groups.length === 0 ? (
-              <p className="text-muted-foreground">{t("itemCss.classes.none")}</p>
+              <EmptyState>{t("itemCss.classes.none")}</EmptyState>
             ) : (
               <dl className="flex flex-col gap-1.5">
                 {groups.map((group) => {
@@ -252,7 +252,7 @@ export function ItemCssView({
             copyText={copyText}
           >
             {rules.length === 0 ? (
-              <p className="text-muted-foreground">{t("itemCss.rules.none")}</p>
+              <EmptyState>{t("itemCss.rules.none")}</EmptyState>
             ) : (
               <Code>{rules.map((rule) => rule.css).join("\n\n")}</Code>
             )}

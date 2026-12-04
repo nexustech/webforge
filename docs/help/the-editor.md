@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # The editor
@@ -62,7 +62,7 @@ Every key is listed in [Keyboard shortcuts](keyboard-shortcuts.md).
 The **Design | Content** switch in the title bar sets what you can change.
 
 - **Design** (the usual): change everything.
-- **Content:** change the words and pictures only. You can't add, move, delete or restyle anything, so nothing can be knocked out of place by accident. Handy when someone else updates prices or opening hours.
+- **Content:** change the words and images only. You can't add, move, delete or restyle anything, so nothing can be knocked out of place by accident. Handy when someone else updates prices or opening hours.
 
 {appName} remembers the mode with each site.
 
@@ -114,11 +114,11 @@ At 100%, every button, row and menu item is at least 24 pixels each way, so it's
 
 ## Finding a command
 
-**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
+**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. It knows the everyday words for {appName}'s own, too: _deploy_ finds **Publish…**, and _preferences_ finds **Settings…**. When nothing matches, it offers **Search Help for** what you typed. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
 
 ## Help
 
-**Help › {appName} Help**, or F1, opens these help pages in a window of their own, beside the editor, so you can read and work at once. Choose a page from the contents on the left, or search them all. Links between pages stay in the Help window, and **Back** returns to the page before; a link to a website opens in your web browser. The pages come with {appName}, so they work without an internet connection.
+**Help › {appName} Help**, or F1, opens these help pages in a window of their own, beside the editor, so you can read and work at once. Choose a page from the contents on the left, or search them all. The search takes a word with a letter or two wrong, and an everyday word for {appName}'s own, such as _upload_ or _colour scheme_. When no page has all your words, it lists those that have some; when none has any, **Show Contents** takes you back to the list. Links between pages stay in the Help window, and **Back** returns to the page before; a link to a website opens in your web browser. The pages come with {appName}, so they work without an internet connection.
 
 Help is also where you need it:
 

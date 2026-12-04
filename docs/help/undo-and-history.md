@@ -9,7 +9,7 @@ updated: 2026-12-03
 
 # Undo and Undo History
 
-Every change you make to your site can be undone: text, pictures, pages, the theme, Site Settings. Each step has a name that says what changed, such as "Changed Heading size" or "Deleted page 'Events'". A change to a picture's alt text is named for it, such as "Changed Image alt text", and a new picture in an Image as "Changed Image picture".
+Every change you make to your site can be undone: text, images, pages, the theme, Site Settings. Each step has a name that says what changed, such as "Changed Heading size" or "Deleted page 'Events'". A change to an image's alt text is named for it, such as "Changed Image alt text", and a new image in an Image as "Changed Image picture".
 
 - **Undo:** the **Undo** button in the title bar, or Ctrl+Z (Cmd+Z on a Mac). Hover over the button to see which step it will undo, such as "Undo Changed Heading size".
 - **Redo:** the **Redo** button, or Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z or Cmd+Y on a Mac). It names its step too.

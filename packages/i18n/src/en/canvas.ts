@@ -4,7 +4,7 @@ export const canvas = {
   // The page's frame, as a screen reader names it (5.5).
   "canvas.frame": "Page you're editing: {site}",
   // The home page drawn for a moment as the site is left, for its picture in Recent sites (#1175).
-  "canvas.sitePicture": "Your home page, for its picture in Recent sites",
+  "canvas.sitePicture": "Your home page, for its card in Recent sites",
   // The canvas ran into an error (R3): it shows this instead, and the panels keep working.
   "canvas.error.message": "Something went wrong showing this page. Your work is saved.",
   "canvas.error.reload": "Reload Page",
@@ -48,8 +48,17 @@ export const canvas = {
   "canvas.putBack": "Put Back on the Website",
   // The floating + between sections (1.12).
   "canvas.addSection": "Add a section here",
-  "canvas.spacing.handle": "Drag to change the {field} ({side})",
+  "canvas.spacing.handle": "Drag or click to change the {field} ({side})",
   "canvas.spacing.readout": "{field} {side}: {size}",
+  // A spacing grip's picker (#1830): its name ("Space inside top"), then its two groups, the size
+  // and the sides it sets.
+  "canvas.gripPicker.label": "{field} {side}",
+  "canvas.gripPicker.size": "Size",
+  "canvas.gripPicker.sides": "Sides",
+  "canvas.gripPicker.thisSide": "This Side",
+  "canvas.gripPicker.topAndBottom": "Top and Bottom",
+  "canvas.gripPicker.leftAndRight": "Left and Right",
+  "canvas.gripPicker.everySide": "Every Side",
   // The width handles on a selected Image's edges (2.17): their tooltip, and the readout while one
   // is dragged ("Width: Medium").
   "canvas.width.handle": "Drag to change the {field}",
@@ -156,7 +165,7 @@ export const canvas = {
   "editPanel.tabs": "Edit panel sections",
   "editPanel.content": "Content",
   "editPanel.style": "Style",
-  "editPanel.empty": "Select an element to edit it",
+  "editPanel.empty": "Select an element on the page, or in Layers, to edit it.",
   // While several elements are selected (1.31).
   "editPanel.several": "{count} elements selected",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
@@ -174,11 +183,11 @@ export const canvas = {
   "bulk.overfull":
     "What you're copying holds a Columns with more than four columns. Remove one first, then copy it.",
   "bulk.last": "{item} is already last: nothing moved.",
-  "editPanel.noFields": "Nothing to change here",
+  "editPanel.noFields": "Nothing to change here. Select another item on the page or in Layers.",
   // The Edit panel's search field (UX-13): the fields whose name has the text are shown.
   "editPanel.search": "Search options",
   "editPanel.searchPlaceholder": "Search options",
-  "editPanel.noMatches": "No options match your search.",
+  "editPanel.noMatches": "No options match your search. Try other words, or clear the search.",
   // Back to the element's defaults (UX-13, UX-18): a field's right-click menu, and Ctrl/Cmd + Esc.
   "editPanel.resetField": "Reset to Default",
   "editPanel.resetToLook": "Reset to Theme's Look",
@@ -261,11 +270,13 @@ export const canvas = {
   "itemCss.markup.hint":
     "As the export writes this item. One difference: a PNG image is shown with a .png fallback, which the export writes as a .jpg when the image has no transparency.",
   "itemCss.classes": "Classes by control",
-  "itemCss.classes.none": "No Appearance control sets a class on this item.",
+  "itemCss.classes.none":
+    "No Appearance control sets a class on this item. Set one in the Edit panel's Appearance.",
   "itemCss.classes.tokens": "Uses {tokens}",
   "itemCss.classes.fromLook": "(the theme's look)",
   "itemCss.rules": "Stylesheet rules",
-  "itemCss.rules.none": "This item's classes add no rules to the stylesheet.",
+  "itemCss.rules.none":
+    "This item's classes add no rules to the stylesheet. Add some for them in the Stylesheet.",
   "itemCss.copy": "Copy",
   "itemCss.copy.label": "Copy {part}",
   "itemCss.copied": "Copied",
@@ -287,6 +298,7 @@ export const canvas = {
   "editPanel.classes.unknown": "No style called {name}. Check the name: did you mean {suggestion}?",
   "editPanel.classes.unknownNoSuggestion":
     "No style called {name}: it does nothing unless your own code uses it.",
+  // words: daisyUI's own name for its classes, in Advanced mode
   "editPanel.classes.category.components": "daisyUI components",
   "editPanel.classes.category.colours": "Colours",
   "editPanel.classes.category.borders": "Borders and corners",
@@ -310,11 +322,12 @@ export const canvas = {
   "editPanel.advanced.attributeNameReserved":
     "{appName} writes this attribute itself in the exported site",
   "editPanel.advanced.attributeValueTooLong": "Use at most 1000 characters",
-  // A repeating list in the Edit panel (F-ED-6); {item} is what one item is called.
+  // A repeating list in the Edit panel (F-ED-6); {item} is what one item is called, and {name} is
+  // one row's name, as its row shows it, so each row's buttons are told apart (#1934).
   "editPanel.list.add": "Add {item}",
-  "editPanel.list.moveUp": "Move {item} up",
-  "editPanel.list.moveDown": "Move {item} down",
-  "editPanel.list.delete": "Delete {item}",
+  "editPanel.list.moveUp": "Move “{name}” up",
+  "editPanel.list.moveDown": "Move “{name}” down",
+  "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",
   "editPanel.list.empty": "Nothing in this list yet",
   // Device views of the canvas (glossary: Desktop · Tablet · Mobile).

@@ -51,7 +51,7 @@ The Theme panel lists the theme's settings:
 - **Buttons:** shape (_Square_, _Rounded_ or _Pill_), size and style.
 - **Links:** underlined always, or only when pointed at.
 - **Corners** of boxes, buttons and fields, from _Square_ to _Round_.
-- **Photo corners**, **Card style**, **Section backgrounds** (all the same, or alternating), **Room around things**, **Shadows**, **Border width** and **Effects**.
+- **Image corners**, **Card style**, **Section backgrounds** (all the same, or alternating), **Room around things**, **Shadows**, **Border width** and **Effects**.
 
 ### The colour picker
 
@@ -84,7 +84,7 @@ Built-in themes never change. The first time you change one, {appName} saves **y
 **Open Theme Studio**, at the top of the Theme panel (or **Site › Theme Studio…**), shows the whole theme in a window that fills {appName}'s window. Its parts are tabs at the top:
 
 - **Themes:** every theme drawn in its own colours and fonts, to compare. Create a **New Theme…** from any theme, and rename or delete your own.
-- **Colours:** every colour and its shades, for the page and for reversed sections side by side, and [your colours](#your-colours). **Colours from an Image…** suggests brand colours from your logo or a photo in Media.
+- **Colours:** every colour and its shades, for the page and for reversed sections side by side, and [your colours](#your-colours). **Colours from an Image…** suggests brand colours from your logo or an image in Media.
 - **Text:** size, weight and line spacing for each kind of text.
 - **Styles:** corners, shadows and the other settings, drawn as examples.
 - **Sections and elements:** the look of every kind of section and element across the site, such as every Button or every card. Choose which kind from the list beside the tabs; a kind whose look you've changed says **(changed)** there. Beside the list, **Reset Button to Default** (named for the kind you chose) takes every Button back to the theme's colours, text and styles. It leaves the button settings above the look as they are, and an element you styled with **Style This…** keeps its style. While nothing is changed it's greyed out; point at it, or move to it with Tab, to see why. In the settings, a dot beside a setting's name, and beside its group's name, shows what you've changed. A gradient is added as in **Style This…**: choose its direction, and it starts as Brand to Accent ([Gradients](styling.md#gradients)).

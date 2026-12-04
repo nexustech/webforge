@@ -8,6 +8,7 @@ import { createSite, type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { timeForRun } from "./budget.js";
+import { overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
 import {
   type Fit,
   type FitFault,
@@ -27,6 +28,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
+import { settled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
@@ -343,7 +345,7 @@ const CASES: readonly FitCase[] = [
       await panel.getByRole("button", { name: "Style This Contact buttons…" }).click();
       const dialog = await shown(page.getByRole("dialog", { name: "Style this Contact buttons" }));
       await expect(
-        dialog.getByText("Turn on the Call, WhatsApp or Email button in the Edit panel"),
+        dialog.getByText("Turn on Call, WhatsApp or Email in Style › Options"),
       ).toBeVisible();
       return dialog;
     },
@@ -754,6 +756,48 @@ const CASES: readonly FitCase[] = [
         expect.soft(top, "lifted to the title bar's foot").toBeGreaterThanOrEqual(39);
         expect.soft(top, "lifted to the title bar's foot").toBeLessThanOrEqual(60);
       }
+      return menu;
+    },
+  },
+
+  {
+    name: "a spacing grip's picker, opened on the canvas (#1830)",
+    kind: "menu",
+    open: async ({ page }) => {
+      // The Edit panel first, where selectSection looks for the selection: the case mustn't depend
+      // on the cases before it, and one of them (the Media dialog's) leaves the column on Media.
+      await sideTab(page, "Right", "Edit");
+      // The seeded page's one section is its Hero.
+      const canvas = page.frameLocator(".editor__canvas iframe");
+      const hero = canvas.locator(".site-hero").first();
+      await selectSection(page, hero, "Hero");
+      const grip = canvas.locator('.wf-grip[data-property="padding"][data-side="bottom"]');
+      const box = await settled(grip, "the grip");
+      // What's under the click, in the editor and in the canvas, when it isn't the grip.
+      const under = await grip.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const hit = element.ownerDocument.elementFromPoint(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+        );
+        return hit === element ? "the grip" : (hit?.outerHTML.slice(0, 160) ?? "nothing");
+      });
+      const outer = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160) ?? "nothing",
+        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      );
+      expect(`${under} | ${outer.startsWith("<iframe") ? "the canvas" : outer}`).toBe(
+        "the grip | the canvas",
+      );
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      const menu = await shown(page.getByRole("menu", { name: "Space inside Bottom" }));
+      // Beside the grip and the band its side takes, never over them (UI rules §1): the side it
+      // sets stays in sight.
+      const picker = await menu.boundingBox();
+      if (picker === null) throw new Error("The picker isn't shown");
+      const band = await sideBandOnPage(hero, "padding", "bottom");
+      expect.soft(overlapping(picker, box), "the picker over its grip").toBe(false);
+      expect.soft(overlapping(picker, band), "the picker over the side it sets").toBe(false);
       return menu;
     },
   },

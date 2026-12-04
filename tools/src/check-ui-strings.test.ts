@@ -3,15 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   checkCatalogue,
   checkCatalogueQuotes,
+  checkCatalogueWords,
+  checkEmptyStateFolders,
   checkFolders,
   checkTitleFolders,
+  failsWords,
   findAppNames,
+  findAvoidedWords,
   findClassRuleViolations,
+  findEmptyStates,
   findQuotedNames,
   findTitleAttributes,
   findUiStrings,
   formatAppNameViolations,
+  formatAvoidedWords,
   formatClassRuleViolations,
+  formatEmptyStateViolations,
   formatQuotedNameViolations,
   formatTitleViolations,
   formatUiStringViolations,
@@ -268,6 +275,113 @@ describe("names in quotation marks (#1445)", () => {
   });
 });
 
+describe("the glossary's avoided words in the catalogue (#1736)", () => {
+  const CATALOGUE = join(import.meta.dirname, "../../packages/i18n/src/en");
+
+  it("fails a button that names the app's Image with another word, so the check can fail", () => {
+    const source = [
+      "export const media = {",
+      '  "media.upload": "Upload a photo",',
+      '  "media.attach": "Attach a document",',
+      '  "media.login": "Log in to see it",',
+      '  "media.progress": "Building page 2 of 5",',
+      '  "media.kinds": "Components",',
+      "} as const;",
+    ].join("\n");
+
+    const found = findAvoidedWords(source, "en/media.ts");
+    expect(found.map(({ where, use }) => [where, use])).toEqual([
+      ["media.upload", "Image"],
+      ["media.attach", "File"],
+      ["media.login", "sign in"],
+      ["media.progress", "get ready"],
+      ["media.kinds", "Section, Element"],
+    ]);
+    expect(found.every((each) => each.escaped === undefined)).toBe(true);
+  });
+
+  it("lets a blog post's picture and a real photograph in a sentence through, with their reason", () => {
+    const source = [
+      "export const blog = {",
+      "  // A post's own picture (6.10).",
+      "  // words: a blog post's picture, as the glossary has it",
+      '  "blog.field.picture": "Picture",',
+      "  // words: a real photograph the person will supply, not the app's Image",
+      '  "notes.placeholder": "Swap this photo before launch",',
+      "} as const;",
+    ].join("\n");
+
+    expect(
+      findAvoidedWords(source, "en/blog.ts").map(({ where, escaped }) => [where, escaped]),
+    ).toEqual([
+      ["blog.field.picture", "a blog post's picture, as the glossary has it"],
+      ["notes.placeholder", "a real photograph the person will supply, not the app's Image"],
+    ]);
+  });
+
+  it("takes a reason only from the comments just above, and passes the glossary's own words", () => {
+    const source = [
+      "export const theme = {",
+      "  // words: an Image's own picture",
+      '  "theme.a": "Images",',
+      '  "theme.b": "A photo of the shop",',
+      '  "theme.c": "Built-in themes",',
+      '  "theme.d": "Images and files",',
+      "} as const;",
+    ].join("\n");
+
+    // theme.a uses no avoided word, so its escape is unneeded; theme.b's line has no comment of
+    // its own above it.
+    expect(
+      findAvoidedWords(source, "en/theme.ts").map(({ where, use, escaped }) => [
+        where,
+        use,
+        escaped,
+      ]),
+    ).toEqual([
+      ["theme.a", "", "an Image's own picture"],
+      ["theme.b", "Image", undefined],
+    ]);
+  });
+
+  it("finds none left without a reason in the app's catalogue", () => {
+    expect(checkCatalogueWords(CATALOGUE, CATALOGUE).filter(failsWords)).toEqual([]);
+  });
+
+  it("reports every avoided word in a message, once", () => {
+    const source = 'export const m = {\n  "media.drop": "Drop pictures or documents here.",\n};\n';
+    expect(findAvoidedWords(source, "en/media.ts").map(({ where, use }) => [where, use])).toEqual([
+      ["media.drop", "Image; File"],
+    ]);
+  });
+
+  it("fails an escape over a message with no avoided word left, once for its texts", () => {
+    const source = [
+      "export const m = {",
+      "  // words: a blog post's picture, as the glossary has it",
+      '  "blog.count": one ? "1 image" : "{count} images",',
+      "  // words: a blog post's picture, as the glossary has it",
+      '  "blog.picture": one ? "1 picture" : "{count} images",',
+      "};",
+    ].join("\n");
+    const found = findAvoidedWords(source, "en/blog.ts");
+    expect(found.filter(failsWords).map(({ where, use }) => [where, use])).toEqual([
+      ["blog.count", ""],
+    ]);
+    expect(formatAvoidedWords(found.filter(failsWords))).toContain(
+      '"1 image" (no avoided word: remove its // words: comment)',
+    );
+  });
+
+  it("formats one line per message, with the glossary's word", () => {
+    const message = formatAvoidedWords([
+      { file: "en/media.ts", line: 2, where: "media.upload", text: "Upload a photo", use: "Image" },
+    ]);
+    expect(message).toContain('en/media.ts:2  media.upload: "Upload a photo" (say Image)');
+    expect(message).toContain("// words: <reason>");
+  });
+});
+
 describe("class names: one focus style, never hidden (#1734)", () => {
   /** Each finding as [line, class, rule, reason when let through]. */
   const found = (source: string, file = "a/Panel.tsx") =>
@@ -377,5 +491,105 @@ describe("class names: one focus style, never hidden (#1734)", () => {
     ]);
     expect(message).toContain("Found 1 class name(s)");
     expect(message).toContain("a/Panel.tsx:3  outline-none hides the keyboard's focus");
+  });
+});
+
+describe("empty states written by hand (#1741)", () => {
+  const ROOT = join(import.meta.dirname, "../..");
+
+  it("reports muted text holding only a message of what's missing, in a <p> or a <li>", () => {
+    const source = [
+      "export const A = () => (",
+      "  <div>",
+      '    <p className="m-0 text-xs text-muted-foreground">{t("aiApps.none")}</p>',
+      '    <ul><li className="text-muted-foreground">{t("blog.noPosts")}</li></ul>',
+      "  </div>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 3, key: "aiApps.none" },
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts" },
+    ]);
+  });
+
+  it("reports one shown by either branch of a ?:", () => {
+    const source = [
+      "export const A = ({ query }) => (",
+      '  <p className="text-muted-foreground">',
+      '    {query === "" ? t("editPanel.noFields") : t("editPanel.noMatches")}',
+      "  </p>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx").map((each) => each.key)).toEqual([
+      "editPanel.noFields",
+    ]);
+  });
+
+  it("passes EmptyState, an error message and muted text that says something else", () => {
+    const source = [
+      "export const A = () => (",
+      "  <div>",
+      '    <EmptyState>{t("aiApps.none")}</EmptyState>',
+      '    <p className="text-destructive">{t("form.error.empty")}</p>',
+      '    <p className="text-muted-foreground">{t("aiApps.about")}</p>',
+      '    <p className="text-muted-foreground">{t("aiApps.none")} {t("aiApps.about")}</p>',
+      "  </div>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([]);
+  });
+
+  it("lets one through with its reason, from a comment on the line above it", () => {
+    const source = [
+      "export const A = () => (",
+      "  <ul>",
+      "    {/* empty state: a row in the tree, not a panel */}",
+      '    <li className="text-muted-foreground">{t("blog.noPosts")}</li>',
+      "  </ul>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts", escaped: "a row in the tree, not a panel" },
+    ]);
+  });
+
+  it("lets none through from a comment further up, which belongs to a neighbour", () => {
+    const source = [
+      "export const A = () => (",
+      "  <ul>",
+      "    {/* empty state: a row in the tree, not a panel */}",
+      '    <li className="text-muted-foreground">{t("blog.noPosts")}</li>',
+      '    <li className="text-muted-foreground">{t("pages.none")}</li>',
+      "  </ul>",
+      ");",
+    ].join("\n");
+    expect(findEmptyStates(source, "a/A.tsx")).toEqual([
+      { file: "a/A.tsx", line: 4, key: "blog.noPosts", escaped: "a row in the tree, not a panel" },
+      { file: "a/A.tsx", line: 5, key: "pages.none" },
+    ]);
+  });
+
+  it("finds none in the editor but the ones let through, each with its reason", () => {
+    const found = checkEmptyStateFolders(
+      [join(ROOT, "apps/desktop/src/renderer"), join(ROOT, "packages/editor-ui/src")],
+      ROOT,
+    );
+    expect(found.filter((each) => each.escaped === undefined)).toEqual([]);
+    // Still looking: the seven let through are found, so the check hasn't gone quiet.
+    expect(found.map((each) => each.key).toSorted()).toEqual([
+      "blog.noPosts",
+      "pageSettings.preview.noDescription",
+      "pageSettings.preview.noImage",
+      "quickStart.noType",
+      "site.start.noRecent",
+      "theme.studio.oneOff.none",
+      "theme.studio.own.none",
+    ]);
+  });
+
+  it("formats one line per empty state", () => {
+    const message = formatEmptyStateViolations([{ file: "a/A.tsx", line: 3, key: "aiApps.none" }]);
+    expect(message).toContain("Found 1 empty state(s) written by hand. Use EmptyState");
+    expect(message).toContain("a/A.tsx:3  aiApps.none");
   });
 });

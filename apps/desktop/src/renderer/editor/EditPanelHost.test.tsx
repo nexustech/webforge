@@ -196,7 +196,9 @@ describe("EditPanelHost", () => {
   it("asks for a selection when nothing is selected", () => {
     setup(null);
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
   });
 
   it("says how many elements are selected while several are (1.31)", () => {
@@ -312,7 +314,9 @@ describe("EditPanelHost", () => {
     });
     fireEvent.blur(input);
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
     expect(labels()).toEqual(["Edited Heading text", "Deleted Heading"]);
     const section = currentPage(session)?.doc.content[0];
     expect(section?.props.content).toEqual([]);
@@ -328,7 +332,9 @@ describe("EditPanelHost", () => {
       }),
     );
 
-    expect(screen.getByText("Select an element to edit it")).toBeDefined();
+    expect(
+      screen.getByText("Select an element on the page, or in Layers, to edit it."),
+    ).toBeDefined();
   });
 
   it("edits an element of a linked copy in its shared section, which every copy shows (F-ED-23)", async () => {
@@ -826,8 +832,8 @@ describe("EditPanelHost", () => {
       expect(questions()).toHaveLength(3);
       // The new question is open, ready to be written.
       expect((screen.getByLabelText("Question") as HTMLInputElement).value).toBe(questions()?.[2]);
-      await user.click(screen.getAllByRole("button", { name: "Move Question down" })[0] as Element);
-      await user.click(screen.getAllByRole("button", { name: "Delete Question" })[2] as Element);
+      await user.click(screen.getByRole("button", { name: "Move “Open on Sunday?” down" }));
+      await user.click(screen.getByRole("button", { name: `Delete “${questions()?.[2]}”` }));
 
       expect(questions()).toEqual(["Parking?", "Open on Sunday?"]);
       expect(labels()).toEqual(["Added Question", "Moved Question", "Deleted Question"]);
@@ -1102,7 +1108,7 @@ describe("EditPanelHost", () => {
       }));
       act(() => addMedia(session, [shop, door]));
       const hero = () => currentPage(session)?.doc.content[1]?.props;
-      const cleared = /The old picture's alt text was cleared/;
+      const cleared = /The old image's alt text was cleared/;
 
       await user.click(screen.getByRole("tab", { name: "Content" }));
       await user.click(screen.getByRole("button", { name: "Image Choose an Image…" }));

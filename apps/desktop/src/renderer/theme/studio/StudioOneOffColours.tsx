@@ -46,6 +46,7 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
       <h3 id={`${id}-title`} className="m-0 text-xs font-semibold">
         {t("theme.studio.oneOff.title")}
       </h3>
+      {/* empty state: the section's hint, which reads differently once it has colours */}
       <p className="m-0 text-xs text-muted-foreground">
         {colours.length === 0 ? t("theme.studio.oneOff.none") : t("theme.studio.oneOff.about")}
       </p>

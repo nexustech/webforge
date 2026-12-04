@@ -109,7 +109,49 @@ describe("HelpWindow (5.4b, HP-6)", () => {
     expect((search as HTMLInputElement).value).toBe("");
 
     await userEvent.type(search, "messages volcano");
-    expect(screen.getByText(/No page has all of those words/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      "No page has all of those words. These have some of them:",
+    );
+    // The pages with some of the words, to open, under a heading of their own (UI rules §9.5, #1938).
+    const some = within(screen.getByRole("region", { name: "Pages with some of those words" }));
+    expect(some.getByRole("heading", { name: "Pages with some of those words" })).toBeTruthy();
+    await userEvent.click(some.getByRole("button", { name: "Forms" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Forms" })).toBeTruthy();
+  });
+
+  it("forgives a misspelt word, and suggests the contents when no page has any (#1938)", async () => {
+    setUp();
+    const search = screen.getByRole("searchbox", { name: "Search help" });
+    await userEvent.type(search, "mesages");
+    const results = within(screen.getByRole("region", { name: "Pages with those words" }));
+    expect(results.getAllByRole("button").map((button) => button.textContent)).toEqual(["Forms"]);
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "volcano");
+    expect(screen.getByRole("status").textContent).toContain("No page has any of those words.");
+    // The search was cleared between, so its region is drawn again.
+    const none = within(screen.getByRole("region", { name: "Pages with those words" }));
+    expect(none.queryByRole("listitem")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show Contents" }));
+    expect((search as HTMLInputElement).value).toBe("");
+    expect(document.activeElement).toBe(search);
+    expect(screen.getByRole("button", { name: "All help pages" })).toBeTruthy();
+  });
+
+  it("opens searching what Search Commands was given, and again with a new search (#1938)", () => {
+    const { show } = setUp({ search: "messages" });
+    const search = screen.getByRole("searchbox", { name: "Search help" }) as HTMLInputElement;
+    expect(search.value).toBe("messages");
+    const results = () =>
+      within(screen.getByRole("region", { name: "Pages with those words" }))
+        .getAllByRole("button")
+        .map((button) => button.textContent);
+    expect(results()).toEqual(["Forms"]);
+    show({ search: "fix" });
+    expect(search.value).toBe("fix");
+    expect(results()).toEqual(["Site Check"]);
+    show({ page: "forms" });
+    expect(search.value).toBe("");
   });
 
   it("moves where it's opened again, and stops listening when it goes", () => {

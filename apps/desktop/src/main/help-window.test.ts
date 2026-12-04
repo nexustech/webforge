@@ -212,5 +212,9 @@ describe("isHelpPageUrl", () => {
 
   it("gives the page's address with where to start and the look", () => {
     expect(helpPageAddress(PAGE, {}, "dark")).toBe(`${PAGE}?theme=dark`);
+    // Search Commands' *Search Help for “…”* (#1938).
+    const searching = new URL(helpPageAddress(PAGE, { search: "deploy & go" }, "light"));
+    expect(searching.searchParams.get("search")).toBe("deploy & go");
+    expect(searching.searchParams.get("theme")).toBe("light");
   });
 });

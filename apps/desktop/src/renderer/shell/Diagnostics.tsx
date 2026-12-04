@@ -15,6 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
 } from "@webforge/editor-ui";
 import { languageName, t } from "@webforge/i18n";
 import { useEffect, useId, useState } from "react";
@@ -159,7 +160,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
                         {t(`diagnostics.section.${section}`)}
                       </h3>
                       {rows.length === 0 ? (
-                        <p className="m-0 text-muted-foreground">{t("diagnostics.none")}</p>
+                        <EmptyState>{t("diagnostics.none")}</EmptyState>
                       ) : (
                         <ul className="m-0 list-none p-0">
                           {rows.map(({ field, name, count }) => (

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { HistoryState } from "@webforge/history";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { LONG_NAMES } from "../testing/fixtures.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -53,6 +53,7 @@ function WithCommands({
   undoSteps,
   width,
   siteName = "Bloom Bakery",
+  searchHelp,
 }: {
   readonly commands: readonly CommandSpec[];
   readonly undoSteps?: ReactNode;
@@ -60,6 +61,8 @@ function WithCommands({
   readonly width?: number;
   /** The site's name in the command box. */
   readonly siteName?: string;
+  /** Opens Help searching a query, offered when no command matches (#1938). */
+  readonly searchHelp?: (query: string) => void;
 }) {
   const [registry] = useState(() => {
     const created = createCommandRegistry();
@@ -72,6 +75,7 @@ function WithCommands({
         <TitleBar
           siteName={siteName}
           undoSteps={undoSteps}
+          searchHelp={searchHelp}
           saveStatus={
             <span className="flex items-center gap-1 px-1 text-xs text-save-status">
               <CheckIcon className="size-3.5" />
@@ -333,6 +337,29 @@ export const Palette: Story = {
   ),
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: /^Search commands/ }));
+  },
+};
+
+/**
+ * The palette when no command matches (UI rules §9.5, #1938): it says so, and offers to search Help
+ * for what was typed.
+ */
+export const PaletteNothingMatches: Story = {
+  render: () => <WithCommands commands={COMMANDS} searchHelp={noop} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: /^Search commands/ }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.type(body.getByRole("combobox"), "volcano");
+    await expect(body.getByRole("option", { name: "Search Help for “volcano”" })).toBeVisible();
+  },
+};
+
+/** The palette finding a command by an everyday word: "deploy" for Publish (#1938). */
+export const PaletteEverydayWord: Story = {
+  render: () => <WithCommands commands={COMMANDS} searchHelp={noop} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: /^Search commands/ }));
+    await userEvent.type(within(canvasElement.ownerDocument.body).getByRole("combobox"), "deploy");
   },
 };
 

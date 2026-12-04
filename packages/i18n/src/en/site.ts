@@ -5,10 +5,10 @@ export const site = {
   "site.openDialogTitle": "Open Site",
   "site.untitledName": "My site",
   "site.media.chooseTitle": "Add Images or Files",
-  "site.media.fileType": "Images and documents",
+  "site.media.fileType": "Images and files",
   "site.media.title": "Media",
   "site.media.add": "Add Images or Files…",
-  "site.media.dropHint": "Drop images or documents here.",
+  "site.media.dropHint": "Drop images or files here.",
   // A drop's import, once it takes over a second (#1745): its count, one string a line, and Cancel.
   "site.media.adding": "Adding to Media…",
   "site.media.adding.count": "{done} of {total} added",
@@ -61,8 +61,8 @@ export const site = {
   "site.media.pastedImage": "Pasted image",
   "site.media.fileSize": "{width} × {height} px",
   "site.media.documentFacts": "{type}, {size}",
-  "site.media.type.pdf": "PDF document",
-  "site.media.type.word": "Word document",
+  "site.media.type.pdf": "PDF file",
+  "site.media.type.word": "Word file",
   "site.media.type.excel": "Excel spreadsheet",
   "site.media.type.powerPoint": "PowerPoint presentation",
   "site.media.type.odt": "OpenDocument text",
@@ -83,7 +83,7 @@ export const site = {
   "site.media.rejected.notText":
     "{name} isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
   "site.media.rejected.unsupported":
-    "{name} isn't an image or document Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+    "{name} isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":
     "{name} is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
   "site.media.failed.readOnly":
@@ -109,7 +109,7 @@ export const site = {
   "site.media.field.altHint": "Leave empty to use the image's own alt text from Media.",
   // A new picture cleared the alt text that described the old one (#1371).
   "site.media.field.altCleared":
-    "The old picture's alt text was cleared, as it doesn't describe this one. Describe the new picture here.",
+    "The old image's alt text was cleared, as it doesn't describe this one. Describe the new image here.",
   "site.media.field.altFrom": "From Media: {alt}",
   "site.media.field.altNone": "The image has no alt text in Media yet",
   "site.clipboard.history.pasted": "Pasted {item}",
@@ -141,10 +141,10 @@ export const site = {
     "{count} Custom Code elements weren't pasted. They're for Advanced mode.",
   // Links to documents in Media (1.28), beside the link dialog's own `link.*` strings.
   "link.kind.file": "File",
-  "link.document": "Document",
+  "link.document": "File",
   "link.download": "Download the file instead of opening it",
   "link.missingFile": "A file deleted from Media",
-  "link.error.file": "Add a document to Media first, then link to it.",
+  "link.error.file": "Add a file to Media first, then link to it.",
   "site.settings.command": "Site Settings…",
   "site.binding.shows": "{field} shows",
   "site.binding.ownText": "Text typed here",
@@ -177,11 +177,12 @@ export const site = {
   "site.binding.elementHint.mapAddress": "Add an address or a map link in the Edit panel",
   "site.binding.elementHint.blog":
     "Add a blog (Site panel › Add Page › Blog) to list its posts here",
+  // Missing, or set but no use as a link (a phone with no digits). {section} is Site Settings' tab.
   "site.binding.elementHint.contactButtons":
-    "Add a phone number or email address in Site Settings › Contact, or in the Edit panel",
+    "Add a phone number or email address that visitors can use, in Site Settings › {section} or in the Edit panel",
   // Contact buttons with none of their buttons turned on (#1785).
   "site.binding.elementHint.contactButtonsOff":
-    "Turn on the Call, WhatsApp or Email button in the Edit panel",
+    "Turn on Call, WhatsApp or Email in Style › Options",
   "site.binding.elementHint.whatsappNumber":
     "Give the WhatsApp number with its country code (+44 …) in the Edit panel",
   "site.binding.elementHint.paymentLink":
@@ -213,7 +214,6 @@ export const site = {
     "Your site works from any folder or host because it loads nothing from elsewhere. Add an address here only if your code must load a file from it.",
   "site.code.allowedAddress": "Address",
   "site.code.allowedAdd": "Add an Address",
-  "site.code.allowedRemove": "Remove this address",
   "site.code.error.address": "Enter a web address that starts with https://.",
   "site.code.history": "Changed Custom Code",
   // The code trust step (#649), approved by the product owner (31 Oct 2026).
@@ -256,7 +256,7 @@ export const site = {
   "site.settings.labelKey": "Which label",
   "site.settings.labelText": "Your wording",
   "site.settings.addLabel": "Change a Label",
-  "site.settings.removeLabel": "Remove this label, going back to the standard one",
+  "site.settings.removeLabel": "Remove “{name}”, going back to the standard label",
   // A label as the list of labels offers it: where it shows, then its words now ("Forms: Name").
   "site.settings.labelOption": "{place}: {label}",
   "site.settings.labelPlace.announcement": "Announcement bar",
@@ -270,7 +270,7 @@ export const site = {
   "site.settings.labelPlace.logos": "Logos",
   "site.settings.labelPlace.menu": "Header and Footer",
   "site.settings.labelPlace.moved": "Moved pages",
-  "site.settings.labelPlace.pictures": "Pictures and galleries",
+  "site.settings.labelPlace.pictures": "Images and galleries",
   "site.settings.error.labelEmpty":
     "Type your wording, or remove this label to keep the standard one.",
   "site.settings.error.labelTwice": "This label is changed above already. Remove one of them.",
@@ -281,7 +281,7 @@ export const site = {
   "site.settings.logoHint": "Shown in the Header, in place of the site's name or beside it.",
   "site.settings.logoOnDark": "Logo for dark backgrounds",
   "site.settings.logoOnDarkHint":
-    "A light version of your logo, shown in its place where the Header is on a dark colour or photo. Without one, your logo shows there too.",
+    "A light version of your logo, shown in its place where the Header is on a dark colour or image. Without one, your logo shows there too.",
   "site.settings.icon": "Site icon",
   "site.settings.iconHint": "Shown in browser tabs and bookmarks.",
   "site.settings.backToTop": "Show a back-to-top button",
@@ -296,7 +296,6 @@ export const site = {
   "site.settings.network": "Network",
   "site.settings.profileUrl": "Profile address",
   "site.settings.addProfile": "Add a Profile",
-  "site.settings.removeProfile": "Remove this profile",
   "site.settings.profilesHint":
     "Social links show each network's logo, linking to your page there. The logos belong to their brands: follow each brand's guidelines when you use them.",
   "site.settings.network.facebook": "Facebook",
@@ -316,7 +315,6 @@ export const site = {
   "site.settings.address": "Address",
   "site.settings.openingHours": "Opening hours",
   "site.settings.addHours": "Add Opening Hours",
-  "site.settings.removeHours": "Remove these hours",
   "site.settings.days": "Days",
   "site.settings.opens": "Opens",
   "site.settings.closes": "Closes",
@@ -346,6 +344,7 @@ export const site = {
   "site.settings.businessKind.BeautySalon": "Beauty salon",
   "site.settings.businessKind.NailSalon": "Nail salon",
   "site.settings.businessKind.DaySpa": "Day spa",
+  // words: building trades, a kind of business
   "site.settings.businessKind.HomeAndConstructionBusiness": "Home and building trades",
   "site.settings.businessKind.Plumber": "Plumber",
   "site.settings.businessKind.Electrician": "Electrician",
@@ -392,7 +391,6 @@ export const site = {
     "Each old address sends visitors and search engines on to its page. They're added when you rename or move a page after publishing, and you can add an address from an older website.",
   "site.settings.keptAddress": "Old address",
   "site.settings.addKeptAddress": "Add an Old Address",
-  "site.settings.removeKeptAddress": "Remove this old address",
   "site.settings.keptAddressFrom": "Old address",
   "site.settings.keptAddressPage": "Goes to",
   "site.settings.keptAddressPageOption": "{name} ({file})",
@@ -458,7 +456,8 @@ export const site = {
   // reader, or shown over the screen when it was opened another way.
   "site.start.openingNamed": "Opening “{name}”…",
   "site.start.openingSite": "Opening your site…",
-  "site.start.noRecent": "Sites you open or create appear here.",
+  "site.start.noRecent":
+    "Sites you open or create appear here. Start one from a template, or open one you have.",
   "site.start.edited": "Edited {when}",
   "site.start.opened": "Opened {when}",
   "site.start.missing": "The file has been moved or deleted",
@@ -467,7 +466,7 @@ export const site = {
   "site.start.version": "Version {version}",
   "site.start.tryExample": "Try an Example",
   "site.start.search": "Search sites",
-  "site.start.noMatch": "No site matches “{query}”.",
+  "site.start.noMatch": "No site matches “{query}”. Try other words, or find it with Open a Site…",
   // The pin is a toggle: its name stays "Pin …" whether pressed or not; its tooltip says what a
   // click does.
   "site.start.pin": "Pin {name}",

@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps]
-updated: 2026-11-30
+updated: 2026-12-03
 status: partial
 ---
 
@@ -53,10 +53,10 @@ Only the selected text is sent. The suggestion is plain text: bold, italic, colo
 
 ## Writing descriptions and alt text
 
-While the assistant is on, [Site Check](site-check.md) offers **Write One…** beside a page without a description and a picture without alt text.
+While the assistant is on, [Site Check](site-check.md) offers **Write One…** beside a page without a description and an image without alt text.
 
 - **A page's description:** the assistant writes one from the page's title and text, and {appName} shows it as a search result would.
-- **A picture's alt text:** the assistant writes it from the picture's file name and the text near it. It can't see the picture itself, so check it says what the picture shows. What you use becomes the picture's alt text in [Media](media.md), wherever it's placed.
+- **An image's alt text:** the assistant writes it from the image's file name and the text near it. It can't see the image itself, so check it says what the image shows. What you use becomes the image's alt text in [Media](media.md), wherever it's placed.
 
 Change the text as you like, then click **Use This**, **Try Again** for another, or **Cancel**. What you use is one step in Undo History, named _AI (Assistant): …_. Once you've changed the text, **Esc** asks before throwing your changes away; a draft you haven't touched closes at once, and **Try Again** writes another.
 
@@ -113,7 +113,7 @@ A link in a reply shows its address beside it. Clicking it opens it in your brow
 
 ## Checking what it changed
 
-Before the assistant says it's done, it checks its work. Once it has changed your site, {appName} runs [Site Check](site-check.md) on the pages it changed, on your computer, and gives the assistant what it found. The assistant's last message says what it changed and names any problem the check found there, such as a picture with no description. It doesn't say a change worked unless the check or the site showed it. A reply that only answers a question, or changes nothing, runs no check.
+Before the assistant says it's done, it checks its work. Once it has changed your site, {appName} runs [Site Check](site-check.md) on the pages it changed, on your computer, and gives the assistant what it found. The assistant's last message says what it changed and names any problem the check found there, such as an image with no description. It doesn't say a change worked unless the check or the site showed it. A reply that only answers a question, or changes nothing, runs no check.
 
 After a reply that changed your site, a card says how many changes it made:
 

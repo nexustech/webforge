@@ -1,4 +1,5 @@
-import { searchHelp } from "@webforge/help";
+import { helpWithSomeWords, searchHelp } from "@webforge/help";
+import { EVERYDAY_WORDS } from "@webforge/i18n/avoided-words";
 import { describe, expect, it } from "vitest";
 import { bundledHelpLibrary, helpLibraryOf } from "./help-library.js";
 import { helpLinkDestination } from "./help-navigation.js";
@@ -84,6 +85,86 @@ describe("bundledHelpLibrary (HP-6)", () => {
         term,
       ).toContain("glossary");
     }
+  });
+
+  it("finds the Media and Image pages by picture or photo, which now say image (#1933)", () => {
+    const pages = [...bundledHelpLibrary().pages.values()];
+    for (const word of ["picture", "photos", "Picture"]) {
+      const found = searchHelp(pages, word).map((page) => page.id);
+      expect(found, word).toContain("media");
+      expect(found, word).toContain("elements");
+    }
+    expect(searchHelp(pages, "document").map((page) => page.id)).toContain("links");
+  });
+
+  it("finds each everyday word's term's page, and a misspelt title's (#1938)", () => {
+    const pages = [...bundledHelpLibrary().pages.values()];
+    const ids = (query: string) => searchHelp(pages, query).map((page) => page.id);
+    // One word people type for each of the list's entries.
+    const examples = [
+      "website address",
+      "colour scheme",
+      "remove page",
+      "search and replace",
+      "dark mode",
+      "custom CSS",
+      "embed HTML",
+      "checkout",
+      "master page",
+      "fade in",
+      "color",
+      "favorites",
+      "website",
+      "upload",
+      "deploy",
+      "snapshots",
+      "preferences",
+      "typeface",
+      "comment",
+      "padding",
+      "margin",
+      "breakpoints",
+      "appointments",
+      "collapsible",
+      "spreadsheet",
+      "validation",
+      "assets",
+      "unpublished",
+      "starter",
+      "symbol",
+      "inspector",
+      "navigator",
+      "chatbot",
+      "integrations",
+    ];
+    for (const { match } of EVERYDAY_WORDS) {
+      expect(
+        examples.some((example) => match.test(example)),
+        `${match} has an example`,
+      ).toBe(true);
+    }
+    for (const example of examples) {
+      const entry = EVERYDAY_WORDS.find(({ match }) => match.test(example));
+      const term = entry?.finds[0] ?? "";
+      const termPage = ids(term)[0];
+      expect(termPage, `${term} has a page`).toBeDefined();
+      expect(ids(example), example).toContain(termPage);
+    }
+
+    expect(ids("deploy")[0]).toBe("publish");
+    // A misspelling finds what the word spelt right does, and maybe a near word's pages too
+    // ("testimonals" is a letter from testimonial as well).
+    expect(ids("gallery")).not.toEqual([]);
+    expect(ids("Galery")).toEqual(ids("gallery"));
+    expect(ids("testimonals")).toEqual(expect.arrayContaining(ids("testimonials")));
+    expect(ids("pgae settings")).toContain("pages");
+  });
+
+  it("finds nothing, and suggests nothing, for words no page has (#1938)", () => {
+    const pages = [...bundledHelpLibrary().pages.values()];
+    expect(searchHelp(pages, "volcano")).toEqual([]);
+    expect(helpWithSomeWords(pages, "volcano")).toEqual([]);
+    expect(helpWithSomeWords(pages, "publish volcano").map((page) => page.id)[0]).toBe("publish");
   });
 });
 

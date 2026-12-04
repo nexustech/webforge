@@ -17,7 +17,7 @@ export const help = {
   "diagnostics.computerLabel": "This computer",
   "diagnostics.computer":
     "{appName} {version} ({channel}) on {platform} {osVersion}, {arch}, {memory} GB of memory, display at {scale}%, in {language}",
-  "diagnostics.none": "Nothing counted yet",
+  "diagnostics.none": "Nothing counted yet: it fills in as you use {appName}.",
   "diagnostics.counted": "What's counted",
   "diagnostics.row": "{words}: {count}",
   "diagnostics.byName": "{words} › {name}",
@@ -87,11 +87,11 @@ export const help = {
   "diagnostics.name.commandArea.theme": "A Theme command",
   "diagnostics.name.commandArea.add": "An Add command",
   "diagnostics.name.failure.folder-not-empty": "The folder wasn't empty",
-  "diagnostics.name.failure.build-failed": "The site couldn't be built",
+  "diagnostics.name.failure.build-failed": "Getting the site ready failed",
   "diagnostics.name.failure.write-failed": "Its files couldn't be written",
   "diagnostics.name.failure.reserved-name": "A name the computer can't use",
   "diagnostics.name.failure.too-large": "Too large",
-  "diagnostics.name.failure.unreadable-image": "A picture couldn't be read",
+  "diagnostics.name.failure.unreadable-image": "An image couldn't be read",
   "diagnostics.name.failure.unauthorized": "The sign-in was refused",
   "diagnostics.name.failure.not-found": "Not found at the host",
   "diagnostics.name.failure.rate-limited": "Too many tries",
@@ -162,7 +162,7 @@ export const help = {
   "diagnostics.timing.startup": "Starting {appName}",
   "diagnostics.timing.openSite": "Opening a site",
   "diagnostics.timing.export": "Exporting",
-  "diagnostics.timing.preview": "Building the Preview",
+  "diagnostics.timing.preview": "Getting the Preview ready",
   "diagnostics.timing": "{words}: {seconds} s in the middle of {samples} times",
   "diagnostics.timing.none": "{words}: not timed yet",
   "diagnostics.save": "Save Report…",
@@ -230,7 +230,14 @@ export const help = {
   "help.search.label": "Search help",
   "help.search.placeholder": "Search help",
   "help.search.results": "Pages with those words",
-  "help.search.none": "No page has all of those words. Try fewer, or other words.",
+  // The heading over the pages a search that found nothing suggests (#1938).
+  "help.search.someResults": "Pages with some of those words",
+  // A search that finds nothing (UI rules §9.5, #1938): the pages with some of the words, or, with
+  // none, the contents.
+  "help.search.some": "No page has all of those words. These have some of them:",
+  "help.search.none":
+    "No page has any of those words. Try other words, or look through the contents.",
+  "help.search.showContents": "Show Contents",
   "help.back": "Back",
   "help.back.label": "Back to the page before",
   "help.home": "All help pages",

@@ -82,7 +82,7 @@ export const panels = {
   "pages.folderDialog.description": "Move “{name}” into a new folder.",
   "pages.folderDialog.confirm": "Move",
   "pages.deleteDialog.title": "Delete Page “{name}”?",
-  "pages.deleteDialog.description": "This removes the page and its content.",
+  "pages.deleteDialog.description": "This deletes the page and its content.",
   "pages.deleteDialog.confirm": "Delete Page",
   // Add panel (F-ED-1): sections and elements to add to the page.
   "add.title": "Add",
@@ -106,7 +106,7 @@ export const panels = {
   "add.noHolder.selected":
     "The selected section, {section}, holds no elements of its own. Elements go inside a Section: add one from Sections, or select one.",
   "add.noHolder": "Elements go inside a Section, and this page has none. Add one from Sections.",
-  "add.noMatch": "Nothing matches “{query}”.",
+  "add.noMatch": "Nothing matches “{query}”. Try other words, or clear the search.",
   // What a section's larger preview shows of what the site gives it (#1175): sample contact
   // details and posts, never the site's own.
   "add.sample.businessName": "Your business",
@@ -304,7 +304,7 @@ export const panels = {
   "pageSettings.hideFromNavigation": "Hide in menu",
   "pageSettings.draft": "Draft: don't publish this page yet",
   "pageSettings.draftHint":
-    "A draft stays in your site to work on, but isn't on your website: it's left out when you export or publish, with its menu item and pictures only it uses. Preview shows it, out of the menu. Site Check lists links to it.",
+    "A draft stays in your site to work on, but isn't on your website: it's left out when you export or publish, with its menu item and images only it uses. Preview shows it, out of the menu. Site Check lists links to it.",
   "pageSettings.hideFromSearch": "Hide this page from search engines",
   "pageSettings.hideFromSearchHint":
     "Search engines won't show it, but it stays on your site: anyone with its address can open it, and its links still work. When you publish by FTP or SFTP, {appName} also lists it in a file it keeps with your site, so it sends only what changed. Hide in menu is for your menu; this is for search.",
@@ -327,7 +327,7 @@ export const panels = {
     "The 'Page not found' page isn't shown in search results.",
   "pageSettings.preview.share": "When shared",
   "pageSettings.preview.noAddress":
-    "Add your site's web address in Site Settings, so shared links show its picture and address.",
+    "Add your site's web address in Site Settings, so shared links show its image and address.",
   "pageSettings.preview.noImage": "No share image",
   "pageSettings.save": "Save",
   // Undo steps; "Added {item}", "Moved {item}"… use pages.item.

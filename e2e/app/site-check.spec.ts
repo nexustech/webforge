@@ -30,7 +30,9 @@ test("lists the new site's placeholder text, and selects it from there", async (
   await expect(rule("deviceNames")).toHaveAttribute("data-status", "pass");
 
   const panel = page.getByRole("region", { name: "Right panels" });
-  await expect(panel.getByText("Select an element to edit it")).toBeVisible();
+  await expect(
+    panel.getByText("Select an element on the page, or in Layers, to edit it."),
+  ).toBeVisible();
   await rule("placeholders")
     .getByRole("button", { name: /^Show Text on / })
     .click();

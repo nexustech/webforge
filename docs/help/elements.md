@@ -5,12 +5,12 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # Elements
 
-An **element** is anything inside a section: a heading, some text, a picture, a button. Open the **Add** panel's **Elements** tab and click one to add it to the selected section, or drag it into a section. A page needs a section before it can hold elements.
+An **element** is anything inside a section: a heading, some text, an image, a button. Open the **Add** panel's **Elements** tab and click one to add it to the selected section, or drag it into a section. A page needs a section before it can hold elements.
 
 The Elements tab groups them as below. Every element but the Spacer has a **Space outside** (margin), most have an **Entrance animation**, and all of them have the **Appearance** group in the Style tab (see [Styling](styling.md)).
 
@@ -32,14 +32,14 @@ A list of short items. **Style** is _Bullets_, _Numbers_ or _No markers_. Choose
 
 ### Image
 
-A picture from [Media](media.md).
+An image from [Media](media.md).
 
 - **Width:** _Small_, _Medium_, _Large_ or _Full width_. In a [Footer column](header-and-footer.md), **Size** takes its place, and Shape's: _Small_, _Medium_ or _Large_, as high as the Header's logo.
-- **Shape:** _Original_, _Square_, _Landscape (4:3)_, _Wide (16:9)_, _Portrait (3:4)_ or _Set height_. Every shape but Original cuts the picture to fit, keeping its focal point in view. It never stretches the picture.
+- **Shape:** _Original_, _Square_, _Landscape (4:3)_, _Wide (16:9)_, _Portrait (3:4)_ or _Set height_. Every shape but Original cuts the image to fit, keeping its focal point in view. It never stretches the image.
 - **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**.
-- **Picture link:** where a click on the picture goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The picture is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked picture has none. A picture in a Blog's design can't have one, as it would be every post's.
-- **Open larger when clicked:** on your site, a click shows the whole picture larger. A picture with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.
-- **Alt text here:** a description for this one place. Leave it empty to use the image's own alt text from Media. Choosing or pasting another picture clears it, as it described the old picture, and {appName} says so and asks you to describe the new one.
+- **Image link:** where a click on the image goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The image is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked image has none. An image in a Blog's design can't have one, as it would be every post's.
+- **Open larger when clicked:** on your site, a click shows the whole image larger. An image with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.
+- **Alt text here:** a description for this one place. Leave it empty to use the image's own alt text from Media. Choosing or pasting another image clears it, as it described the old image, and {appName} says so and asks you to describe the new one.
 
 ### Carousel
 
@@ -93,9 +93,9 @@ Places elements side by side, in 1 to 4 **Columns**. Select it to see the **Add 
 
 - **Column widths:** _Equal_, _First one wider_, _Last one wider_, _Middle one wider_ or _One under another_. Set it per device: _One under another_ on Mobile is usually what you want.
 - **Space between columns:** _Small_, _Medium_ or _Large_.
-- **Line up:** where the columns sit when one is taller than another: _Top_, _Middle_ or _Bottom_. Short text beside a tall picture, lined up in the _Middle_, sits level with the middle of the picture. With **Show column outlines** on, the outlines follow each column's own height.
-- **Last column first:** draws the columns in the opposite order, on the devices you turn it on for. For two or three columns. Turned on for Mobile, a picture in the right-hand column shows above its text on a phone. With _First one wider_, the wider column is still the one drawn first.
-  - The order changes only on screen. Someone moving through the page with the Tab key, or listening with a screen reader, still meets the columns in the order they're in here, on every device: a web page has one order underneath for every screen size. Use it where the order makes no difference to the meaning, such as a picture and its text. For steps that must be read in order, move the columns instead.
+- **Line up:** where the columns sit when one is taller than another: _Top_, _Middle_ or _Bottom_. Short text beside a tall image, lined up in the _Middle_, sits level with the middle of the image. With **Show column outlines** on, the outlines follow each column's own height.
+- **Last column first:** draws the columns in the opposite order, on the devices you turn it on for. For two or three columns. Turned on for Mobile, an image in the right-hand column shows above its text on a phone. With _First one wider_, the wider column is still the one drawn first.
+  - The order changes only on screen. Someone moving through the page with the Tab key, or listening with a screen reader, still meets the columns in the order they're in here, on every device: a web page has one order underneath for every screen size. Use it where the order makes no difference to the meaning, such as an image and its text. For steps that must be read in order, move the columns instead.
   - **Remove last column** removes the last column here, which on a device where it's turned on is the one drawn first.
 
 ### Tabs
@@ -147,7 +147,7 @@ The form sends to the form service in Site Settings, like the Contact form. See 
 
 ### Buy button
 
-Sells one thing: a picture, a price and a button to a payment page you've set up elsewhere.
+Sells one thing: an image, a price and a button to a payment page you've set up elsewhere.
 
 - **Price:** type it as visitors should read it, with its currency: "£12" or "From €40".
 - **Payment link:** the `https://` link from Stripe Payment Links, PayPal or your online shop. The payment happens there; {appName} never handles money.

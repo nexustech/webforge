@@ -2,10 +2,11 @@
 import { cleanup, render } from "@testing-library/react";
 import { toast } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { helpTargetSchema } from "../../shared/ipc/help.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import { HelpCommands } from "./HelpCommands.js";
+import { HelpCommands, openHelpWith } from "./HelpCommands.js";
 import { helpLibraryOf } from "./help-library.js";
 
 afterEach(() => {
@@ -67,5 +68,29 @@ describe("HelpCommands (5.4b)", () => {
     const failing = setUp(vi.fn(async () => Promise.reject(new Error("ipc-failed"))));
     await failing.registry.run(COMMAND_IDS.help);
     await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("openHelpWith (#1938)", () => {
+  it("opens Help searching a long query, cut to what a Help target holds", () => {
+    const open = vi.fn(async (_target: unknown) => true);
+    const long = "a".repeat(201);
+    openHelpWith({ open }, { search: long });
+    const target = open.mock.calls[0]?.[0];
+    // What main checks the request against: a whole target, not refused.
+    expect(helpTargetSchema.parse(target)).toEqual({ search: "a".repeat(200) });
+  });
+
+  it("cuts between characters, never inside an emoji, and leaves a short query whole", () => {
+    const open = vi.fn(async (_target: unknown) => true);
+    // 199 letters and a two-unit emoji: the emoji doesn't fit whole, so it's left off.
+    openHelpWith({ open }, { search: `${"a".repeat(199)}👍👍` });
+    openHelpWith({ open }, { page: "publish", search: "deploy" });
+    openHelpWith({ open }, { page: "publish" });
+    expect(open.mock.calls.map(([target]) => target)).toEqual([
+      { search: "a".repeat(199) },
+      { page: "publish", search: "deploy" },
+      { page: "publish" },
+    ]);
   });
 });

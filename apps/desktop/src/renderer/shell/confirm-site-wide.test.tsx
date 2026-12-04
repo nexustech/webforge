@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 const deletePage = (affectedPages: number) => ({
   action: "Delete page 'About'?",
-  description: "This removes the page and its content.",
+  description: "This deletes the page and its content.",
   confirm: "Delete Page",
   destructive: false,
   affectedPages,
@@ -143,7 +143,7 @@ describe("confirmSiteWide (D7)", () => {
       answer = confirm.confirmSiteWide(deletePage(6));
     });
     expect(screen.getByRole("alertdialog", { name: "Delete page 'About'?" }).textContent).toContain(
-      "This removes the page and its content. 6 pages of your site will change. You can undo it afterwards.",
+      "This deletes the page and its content. 6 pages of your site will change. You can undo it afterwards.",
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete Page" }));
 
@@ -159,7 +159,7 @@ describe("confirmSiteWide (D7)", () => {
     act(() => {
       void confirm.confirmSiteWide({
         action: "Allow Claude to Change Site Settings: General?",
-        description: "Logo: from none to the picture “logo.png”.",
+        description: "Logo: from none to the image “logo.png”.",
         confirm: "Allow",
         destructive: false,
         affectedPages: 6,

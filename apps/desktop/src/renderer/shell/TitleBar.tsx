@@ -37,6 +37,8 @@ export type TitleBarProps = {
    * bar's own when left out.
    */
   readonly menuBar?: Pick<AppApi, "setNativeMenus" | "onRunCommand"> | undefined;
+  /** Opens Help searching a query: Search Commands' suggestion when nothing matches (#1938). */
+  readonly searchHelp?: ((query: string) => void) | undefined;
 };
 
 /** Areas the window controls cover; buttons and fields there must stay clickable. */
@@ -62,6 +64,7 @@ export function TitleBar({
   aiStatus,
   tools,
   menuBar,
+  searchHelp,
 }: TitleBarProps) {
   const registry = useCommandRegistry();
   // Nothing to set apart on the start screen, where there's no Undo or Redo (#1009).
@@ -106,7 +109,7 @@ export function TitleBar({
             either side of it (#1166). */}
         <div className="flex min-w-40 flex-1 justify-center">
           <div className={`flex w-full max-w-md justify-center ${NO_DRAG}`}>
-            <CommandBox siteName={siteName} />
+            <CommandBox siteName={siteName} searchHelp={searchHelp} />
           </div>
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: a toolbar of buttons, not a form group. */}

@@ -32,7 +32,7 @@ import type { UpdatesApi } from "../../shared/ipc/updates.js";
 import type { AppInfo, RecentSite } from "../../shared/ipc-contract.js";
 import { AiAppsCommand } from "../ai-apps/index.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { HelpCommands } from "../help/index.js";
+import { HelpCommands, openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { registerAppSettings, SettingsHost } from "../settings/index.js";
 import { AboutDialog } from "../shell/AboutDialog.js";
@@ -313,6 +313,7 @@ export function StartScreen({
             siteName={t("app.name")}
             // On macOS the menus are the menu bar's (LF-13).
             menuBar={isMac() ? window.webforge.app : undefined}
+            searchHelp={(search) => openHelpWith(help ?? window.webforge.help, { search })}
           />
           {/* Not an editing surface: a reading size, larger than the editor's panels (SC-1). */}
           <div className="relative flex min-h-0 flex-1">
@@ -586,6 +587,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       >
         {t("site.start.new")}
       </Button>
+      {/* empty state: a hint in the page's flow, not an empty list */}
       <p className="m-0 text-sm text-muted-foreground">{t("site.start.noRecent")}</p>
     </div>
   );

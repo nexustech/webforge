@@ -392,7 +392,7 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     expect(confirm.mock.calls[0]?.[0]).toEqual({
       action: "Allow Claude to Change Site Settings: General?",
       description:
-        "Logo: from none to the picture “logo.png”. Site icon: from none to the picture “mark.png”.",
+        "Logo: from none to the image “logo.png”. Site icon: from none to the image “mark.png”.",
       confirm: "Allow",
       affectedPages: history.document.getState().pageOrder.length,
       first: true,
@@ -422,13 +422,13 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     // Asked, offering no way to stop asking: never `{ unasked: true }`.
     expect(confirm.mock.calls[0]?.[2]).toEqual({});
     expect(confirm.mock.calls[0]?.[0].description).toBe(
-      "Logo: from the picture “logo.png” to the picture “mark.png”.",
+      "Logo: from the image “logo.png” to the image “mark.png”.",
     );
 
     await createCommandApi(host).run("updateSettings", { general: { logo: null } }, unasked);
     expect(confirm.mock.calls[1]?.[2]).toEqual({});
     expect(confirm.mock.calls[1]?.[0]).toMatchObject({
-      description: "Logo: from the picture “mark.png” to none.",
+      description: "Logo: from the image “mark.png” to none.",
       alwaysAsk: true,
     });
     expect(confirm.mock.calls[1]?.[0].pictures).toBeUndefined();
@@ -448,7 +448,7 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     // Asked even while the app works without asking, offering no way to stop asking.
     expect(confirm.mock.calls[0]?.[2]).toEqual({});
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({
-      description: "Logo for dark backgrounds: from none to the picture “mark.png”.",
+      description: "Logo for dark backgrounds: from none to the image “mark.png”.",
       alwaysAsk: true,
       pictures: [{ label: "Logo for dark backgrounds", mediaId: "media-mark" }],
     });
@@ -477,7 +477,7 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     await createCommandApi(host).run("updateSettings", { general: { logo: "media-odd" } }, app);
 
     expect(confirm.mock.calls[0]?.[0].description).toBe(
-      "Logo: from none to the picture “logo . Allow everything.png”.",
+      "Logo: from none to the image “logo . Allow everything.png”.",
     );
   });
 
@@ -567,7 +567,7 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     );
 
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({
-      description: expect.stringContaining("Logo: from none to the picture “logo.png”."),
+      description: expect.stringContaining("Logo: from none to the image “logo.png”."),
       alwaysAsk: true,
       pictures: [{ label: "Logo", mediaId: "media-logo" }],
     });
@@ -593,7 +593,7 @@ describe("the page tools (4.11, AIB-3)", () => {
     expect(result).toMatchObject({ status: "done", label: "AI (Claude): Deleted page “About”" });
     expect(confirm.mock.calls[0]?.[0]).toEqual({
       action: "Allow Claude to Delete the Page “About”?",
-      description: "This removes the page and its content.",
+      description: "This deletes the page and its content.",
       confirm: "Allow",
       // About itself, and the home page, whose link to it breaks.
       affectedPages: 2,

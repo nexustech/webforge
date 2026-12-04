@@ -9,13 +9,17 @@ export {
   settingValues,
   validBindings,
 } from "./bindings.js";
-export type { BoxSide, BoxValue, SpacingToken } from "./box.js";
+export type { BoxScope, BoxSide, BoxValue, SpacingToken } from "./box.js";
 export {
   BOX_SIDES,
   boxValueOf,
   boxValueSchema,
+  boxWithSides,
+  OPPOSITE_SIDE,
+  PADDED_COLUMN_CLASS,
   responsiveBoxOf,
   SPACING_TOKENS,
+  sidesFor,
 } from "./box.js";
 export type { BrokenLink, SiteTarget } from "./broken-links.js";
 export { eachLink, findBrokenLinks } from "./broken-links.js";
@@ -282,7 +286,13 @@ export {
   slugsInFolder,
   swapPages,
 } from "./pages.js";
-export { graphemes, plainText, shortened } from "./plain-text.js";
+export {
+  type EditDistanceOptions,
+  editDistance,
+  graphemes,
+  plainText,
+  shortened,
+} from "./plain-text.js";
 export type { PublishDestination } from "./publish-destinations.js";
 export {
   DESTINATION_NAME_MAX,

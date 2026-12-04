@@ -6,6 +6,7 @@ import {
   type HelpPage,
   HelpPageError,
   helpComponentsOf,
+  helpWithSomeWords,
   parseHelpContents,
   parseHelpPage,
   searchHelp,
@@ -161,6 +162,107 @@ describe("searchHelp", () => {
     expect(searchHelp(pages, "WEB host").map((found) => found.id)).toEqual(["publish", "export"]);
     expect(searchHelp(pages, "host pictures")).toEqual([]);
     expect(searchHelp(pages, "   ")).toEqual([]);
+  });
+
+  it("finds the glossary's word for one it avoids, in any word of the query (#1933)", () => {
+    const glossary: HelpPage[] = [
+      parseHelpPage(page("media", "Images and files you add.").text),
+      parseHelpPage(page("forms", "Visitors sign in to send it.").text),
+      parseHelpPage(page("elements", "A Section or an Element.").text),
+    ];
+    const ids = (query: string) => searchHelp(glossary, query).map((found) => found.id);
+    expect(ids("picture")).toEqual(["media"]);
+    expect(ids("Photos files")).toEqual(["media"]);
+    expect(ids("documents")).toEqual(["media"]);
+    expect(ids("log in")).toEqual(["forms"]);
+    expect(ids("component")).toEqual(["elements"]);
+    // As typed, too: a page that still says picture is found by it.
+    expect(searchHelp(pages, "pictures").map((found) => found.id)).toEqual(["media"]);
+    expect(ids("built")).toEqual([]);
+  });
+
+  describe("forgives (UI rules §9.5, #1938)", () => {
+    const forgiving: HelpPage[] = [
+      parseHelpPage(page("gallery", "Images in a grid.").text),
+      parseHelpPage(page("forms", "A form visitors fill in.").text),
+      parseHelpPage(page("letters", "A note from the team.").text),
+      parseHelpPage(page("publish", "Send your site to your web host.").text),
+      parseHelpPage(page("styling", "Space inside and Space outside.").text),
+      parseHelpPage(page("testimonials", "What customers say.").text),
+    ];
+    const ids = (query: string) => searchHelp(forgiving, query).map((found) => found.id);
+
+    it("finds the app's word for an everyday one", () => {
+      expect(ids("deploy")).toEqual(["publish"]);
+      expect(ids("go live")).toEqual(["publish"]);
+      expect(ids("padding")).toEqual(["styling"]);
+      expect(ids("margin")).toEqual(["styling"]);
+    });
+
+    it("finds a page by a word with a letter wrong, missing, added or two swapped", () => {
+      expect(ids("Galery")).toEqual(["gallery"]);
+      expect(ids("gallary")).toEqual(["gallery"]);
+      expect(ids("testimonals")).toEqual(["testimonials"]);
+      expect(ids("publsih")).toEqual(["publish"]);
+      expect(ids("grdi")).toEqual(["gallery"]);
+      // Two wrong in a long word, with every other word as typed.
+      expect(ids("customers testimoniels")).toEqual(["testimonials"]);
+    });
+
+    it("never lets a misspelling find more when the words as typed find something", () => {
+      // "form" is one swap from "from", but the forms page has form itself.
+      expect(ids("form")).toEqual(["forms"]);
+      // A page that has the misspelling itself is found by it, and only it.
+      const typo: HelpPage[] = [
+        ...forgiving,
+        parseHelpPage(page("notes", "Our galery of work.").text),
+      ];
+      expect(searchHelp(typo, "galery").map((found) => found.id)).toEqual(["notes"]);
+    });
+
+    it("forgives no letter in a word of three or fewer", () => {
+      expect(ids("gird")).toEqual(["gallery"]);
+      expect(ids("tem")).toEqual([]);
+      expect(ids("wbe")).toEqual([]);
+    });
+
+    it("forgives one letter in a word of up to seven, two in a longer one", () => {
+      expect(ids("gllry")).toEqual([]);
+      expect(ids("tstimonals")).toEqual(["testimonials"]);
+      expect(ids("tstmonals")).toEqual([]);
+    });
+  });
+});
+
+describe("helpWithSomeWords (#1938)", () => {
+  const pages: HelpPage[] = [
+    parseHelpPage(page("gallery", "Images in a grid.").text),
+    parseHelpPage(page("media", "Images and files you add.").text),
+    parseHelpPage(page("publish", "Send your site to your web host.").text),
+    parseHelpPage(page("export", "Files for your web host.").text),
+    parseHelpPage(page("forms", "Files visitors send.").text),
+  ];
+  const ids = (query: string, most?: number) =>
+    helpWithSomeWords(pages, query, most).map((found) => found.id);
+
+  it("suggests the pages with the most of the words, best first, at most three", () => {
+    expect(ids("web host volcano")).toEqual(["publish", "export"]);
+    expect(ids("files volcano")).toEqual(["media", "export", "forms"]);
+    expect(ids("files volcano", 2)).toEqual(["media", "export"]);
+    // The title's word first.
+    expect(ids("gallery images volcano")).toEqual(["gallery", "media"]);
+  });
+
+  it("takes a misspelt word, and an everyday one, as the search does", () => {
+    expect(ids("galery volcano")).toEqual(["gallery"]);
+    expect(ids("deploy volcano")).toEqual(["publish"]);
+    // Upload is publish or adding images: the title's word first.
+    expect(ids("upload volcano")).toEqual(["publish", "gallery", "media"]);
+  });
+
+  it("suggests nothing when no page has any of the words", () => {
+    expect(ids("volcano")).toEqual([]);
+    expect(ids("   ")).toEqual([]);
   });
 });
 

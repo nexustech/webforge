@@ -10,22 +10,23 @@ name: Awaiting merge review
 # - It loses the label once auto-merge is on, it goes back to draft or closes, or a new push starts
 #   CI again.
 # `tools/src/awaiting-review.ts` decides and acts. This runs it when a CI run starts or finishes and
-# when a PR into `main` gets auto-merge, goes back to draft or closes. merge-queue.yml's hourly
-# `report` job runs it too, as the backstop, and lists the waiting PRs in the pinned issue "Stuck
-# pull requests".
+# when a PR into `main` gets auto-merge, goes back to draft or closes: `pull-request-state.yml`
+# runs on those, and its run starting wakes this one (#1931; GitHub blocks `pull_request_target`
+# in public repositories by default since 2 Dec 2026). merge-queue.yml's hourly `report` job runs
+# it too, as the backstop, and lists the waiting PRs in the pinned issue "Stuck pull requests".
 #
-# Security: `workflow_run` and `pull_request_target` run this file as it is on `main`, with a token
-# that can write. So it checks out `main` (the branch chosen, on "Run workflow"), never the pull
-# request's code; the script reads numbers, SHAs and dates from GitHub's API and passes them to `gh`
-# as arguments, never through a shell; the token can do no more than label and comment.
+# Security: `workflow_run` runs this file as it is on `main`, with a token that can write, even
+# when the run that woke it was started by a fork's pull request. That is why it checks out `main`
+# (the branch chosen, on "Run workflow"), never the pull request's code, and reads nothing from the
+# run that woke it: the script reads numbers, SHAs and dates from GitHub's API and passes them to
+# `gh` as arguments, never through a shell; the token can do no more than label and comment.
 on:
   workflow_run:
-    workflows: [CI]
-    # `requested`: a new push has started CI, so a label on its PR comes off at once.
+    # Each by its `name:`, which must match.
+    workflows: ["CI", "Pull request changed (wakes Awaiting merge review)"]
+    # `requested`: as a run starts, so a label comes off at once: a new push has started CI, or a PR
+    # has got auto-merge, gone back to draft or closed.
     types: [requested, completed]
-  pull_request_target:
-    branches: [main]
-    types: [auto_merge_enabled, converted_to_draft, closed]
   workflow_dispatch:
     inputs:
       dry-run:
@@ -45,7 +46,7 @@ jobs:
   flag:
     name: Flag the green pull requests with auto-merge off
     runs-on: ubuntu-latest
-    # Only a pull request's own CI runs can change its label: not the nightly run on `main` or a
+    # Only a pull request's own runs can change its label: not the nightly run on `main` or a
     # "Run workflow" run.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     timeout-minutes: 5

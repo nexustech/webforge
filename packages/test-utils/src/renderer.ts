@@ -10,6 +10,7 @@ import type {
   ElementRequest,
   EngineEdit,
   FieldDrag,
+  GripPicker,
   HistoryCommand,
   HistoryCommandHandler,
   InsertPoint,
@@ -35,6 +36,8 @@ export type FakeEngine = CanvasEngine & {
   rightClick(menu: CanvasContextMenu): void;
   /** Drags a field's value with a handle on the canvas (1.32). */
   dragField(drag: FieldDrag): void;
+  /** Clicks a spacing grip on the canvas, or presses Enter on it: its picker (#1830). */
+  pickAtGrip(picker: GripPicker): void;
   /** A request from the selected element's quick actions (F-ED-25). */
   requestFromElement(request: ElementRequest): void;
   /** Alt + Enter in rich text on the canvas: split it. */
@@ -73,6 +76,7 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
   const frames = listeners<Window | null>();
   const views = listeners<Viewport>();
   const drags = listeners<FieldDrag>();
+  const gripPickers = listeners<GripPicker>();
   const elementRequests = listeners<ElementRequest>();
   const textSplits = listeners<TextSplit>();
   const menus = listeners<CanvasContextMenu>();
@@ -110,6 +114,7 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     perform: vi.fn(() => true),
     onAddRequest: adds.add,
     onFieldDrag: drags.add,
+    onGripPicker: gripPickers.add,
     onElementRequest: elementRequests.add,
     onTextSplit: textSplits.add,
     onContextMenu: menus.add,
@@ -137,6 +142,7 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     showFrame: frames.emit,
     switchView: views.emit,
     dragField: drags.emit,
+    pickAtGrip: gripPickers.emit,
     requestFromElement: elementRequests.emit,
     splitText: textSplits.emit,
     rightClick: menus.emit,

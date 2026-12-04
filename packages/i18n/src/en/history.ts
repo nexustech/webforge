@@ -18,6 +18,7 @@ export const history = {
   // What a change to an image field set (#1370): "Changed Hero alt text", and for a field named
   // like its element, "Changed Image picture" rather than "Changed Image image".
   "history.part.alt": "alt text",
+  // words: an Image's own picture: "Changed Image picture", not "Changed Image image"
   "history.part.picture": "picture",
   "history.pastedStyle": "Pasted style on {item}",
   // An option group's values, copied from another element (SP-7): "Pasted Spacing on Heading".

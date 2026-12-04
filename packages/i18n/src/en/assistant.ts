@@ -158,7 +158,8 @@ export const assistant = {
   "assistant.examples.description":
     "Examples of what you can ask the assistant. Try one to put it in the assistant's box, where you can change it before you send it.",
   "assistant.examples.search": "Search the examples",
-  "assistant.examples.none": "No examples have “{query}” in them.",
+  "assistant.examples.none":
+    "No examples have “{query}” in them. Try other words, or clear the search.",
   "assistant.examples.try": "Try It",
   "assistant.examples.tryLabel": "Try “{example}”",
   "assistant.examples.close": "Close",
@@ -171,6 +172,7 @@ export const assistant = {
   "assistant.examples.topic.images": "Images",
   "assistant.example.images.describe":
     "Describe each image on this page for people who can't see it.",
+  // words: a real photograph the person will supply, not the app's Image
   "assistant.example.images.place": "Put the photo of our shop from Media in the Hero.",
   "assistant.examples.topic.sections": "Sections",
   "assistant.example.sections.hours": "Add a section with our opening hours to the Contact page.",
@@ -330,7 +332,7 @@ export const assistant = {
   "assistant.write.description.label": "Description",
   "assistant.write.alt.title": "Write Alt Text",
   "assistant.write.alt.about":
-    "The assistant's alt text for {subject}, from its file's name and the text near it. It can't see the picture, so check it says what the picture shows: nothing changes until you use it.",
+    "The assistant's alt text for {subject}, from its file's name and the text near it. It can't see the image, so check it says what the image shows: nothing changes until you use it.",
   "assistant.write.alt.label": "Alt text",
   "assistant.write.history.description": "Wrote the description of {page}",
   // The quick start's business step (QS-7, #873): the home and About pages' words.

@@ -4,25 +4,25 @@ id: links
 title: Links
 summary: Link to a page, a section, an email address, a phone number, a website or a file.
 related: [editing-on-the-page, elements, media, pages]
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # Links
 
-Buttons, pictures, menu items and text can link somewhere. To add a link:
+Buttons, images, menu items and text can link somewhere. To add a link:
 
-- **Buttons, pictures and other items:** click **Add Link…** in the Edit panel. A picture's is its **Picture link**, beside **Open larger when clicked**, which it takes the place of.
+- **Buttons, images and other items:** click **Add Link…** in the Edit panel. An image's is its **Image link**, beside **Open larger when clicked**, which it takes the place of.
 - **Text:** select some words while typing and press Ctrl+K (Cmd+K on a Mac), or click **Link…** on the text toolbar.
 
 **Link to** offers five kinds of link:
 
-| Link to         | What it does                                                                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Page**        | Opens one of your pages. Choose a **Section** too, to go straight to that part of the page, such as the opening hours                                                |
-| **Email**       | Starts an email to the address, with an optional subject                                                                                                             |
-| **Phone**       | Rings the number on a phone                                                                                                                                          |
-| **Web address** | Opens another website. Type its address, such as `example.com`; {appName} adds `https://`                                                                            |
-| **File**        | Opens or downloads a document from [Media](media.md), such as a PDF menu or price list. Turn on **Download the file instead of opening it** to have visitors save it |
+| Link to         | What it does                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Page**        | Opens one of your pages. Choose a **Section** too, to go straight to that part of the page, such as the opening hours                                            |
+| **Email**       | Starts an email to the address, with an optional subject                                                                                                         |
+| **Phone**       | Rings the number on a phone                                                                                                                                      |
+| **Web address** | Opens another website. Type its address, such as `example.com`; {appName} adds `https://`                                                                        |
+| **File**        | Opens or downloads a file from [Media](media.md), such as a PDF menu or price list. Turn on **Download the file instead of opening it** to have visitors save it |
 
 **Open in a new tab** keeps your site open behind the link. It's offered for a page, a web address or a file, and a file opens in a new tab unless you turn it off. Click **Save** to add the link.
 

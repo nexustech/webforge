@@ -15,13 +15,18 @@
 // itself; elsewhere `.title` is mostly a page's. TypeScript 7 has no JavaScript compiler API, so
 // the files are parsed with swc, as dependency-cruiser does (ADR 0001). `--class-rules <folder>`
 // (repeatable) also checks the class names its .ts and .tsx files give elements against
-// `CLASS_RULES` (#1734): one focus style, and no focus hidden with nothing in its place.
+// `CLASS_RULES` (#1734): one focus style, and no focus hidden with nothing in its place. In the
+// .tsx files under the folders it checks, it also fails on an empty state written by hand (#1741):
+// an element of muted text (`text-muted-foreground`) that holds only a message whose key says
+// what's missing (`….empty`, `….none`, `….noMatch`, `….noPosts`…), where the shared `EmptyState`
+// should be. `// empty state: <reason>` just above lets one through, listed on every run.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseSync } from "@swc/core";
+import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
 
 /**
  * Last words of attribute or prop names whose value is shown to (or read out for) people: `title`,
@@ -432,6 +437,106 @@ export function checkCatalogueQuotes(folder: string, root: string): UiStringViol
     );
 }
 
+/** A comment that lets the message under it through, with its reason. */
+const WORDS_ESCAPE = /^\s*\/\/\s*words:\s*(\S.*)$/;
+
+/**
+ * A message that uses an avoided word, or (with `escaped`) one let through by its comment; or (with
+ * `use` empty) a comment that lets through a message with no avoided word left in it.
+ */
+export type AvoidedWordViolation = UiStringViolation & {
+  /** The glossary's words for those it avoids, "Image; File"; empty for an unneeded escape. */
+  readonly use: string;
+  readonly escaped?: string;
+};
+
+/**
+ * Finds the messages in one file of the string catalogue that use a word the glossary avoids
+ * ({@link AVOIDED_WORDS}). A message with `// words: <reason>` in the comments just above its key
+ * comes back with `escaped` set. A message with that comment and no avoided word comes back too,
+ * with `use` empty, so an escape doesn't outlive its word. `file` is used for reporting only.
+ */
+export function findAvoidedWords(source: string, file: string): AvoidedWordViolation[] {
+  const lines = source.split("\n");
+  /** The reason in the comments just above line `line` (1-based), if one says so. */
+  const reasonAbove = (line: number): string | undefined => {
+    for (let index = line - 2; index >= 0; index -= 1) {
+      const text = lines[index] ?? "";
+      if (!/^\s*\/\//.test(text)) return undefined;
+      const reason = WORDS_ESCAPE.exec(text)?.[1];
+      if (reason !== undefined) return reason.trim();
+    }
+    return undefined;
+  };
+  const messages = messagesIn(source);
+  /** Whether any text of the message at `line` (its plural forms, a list's lines) has one. */
+  const hasAvoided = (line: number) =>
+    messages.some(
+      (message) =>
+        message.line === line && AVOIDED_WORDS.some(({ match }) => match.test(message.text)),
+    );
+  return messages.flatMap(({ key, text, line }, index) => {
+    const reason = reasonAbove(line);
+    const avoided = AVOIDED_WORDS.filter(({ match }) => match.test(text));
+    if (avoided.length === 0) {
+      // An escape over a message that no longer needs it, reported once for its key.
+      const first = messages.findIndex((message) => message.line === line) === index;
+      return reason === undefined || !first || hasAvoided(line)
+        ? []
+        : [{ file, line, where: key, text, use: "", escaped: reason }];
+    }
+    return [
+      {
+        file,
+        line,
+        where: key,
+        text,
+        use: avoided.map(({ use }) => use).join("; "),
+        ...(reason === undefined ? {} : { escaped: reason }),
+      },
+    ];
+  });
+}
+
+/**
+ * Checks every file of the string catalogue under `folder` with {@link findAvoidedWords}, but
+ * `main.ts`, which `pnpm main-strings` copies from the others. Paths are relative to `root`.
+ */
+export function checkCatalogueWords(folder: string, root: string): AvoidedWordViolation[] {
+  return readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.endsWith(".ts") &&
+        !entry.name.endsWith(".test.ts") &&
+        !(entry.name === "main.ts" && resolve(entry.parentPath) === resolve(folder)),
+    )
+    .map((entry) => join(entry.parentPath, entry.name))
+    .toSorted()
+    .flatMap((path) =>
+      findAvoidedWords(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
+    );
+}
+
+/** Whether `violation` fails the check: an avoided word with no reason, or an unneeded escape. */
+export function failsWords(violation: AvoidedWordViolation): boolean {
+  return violation.escaped === undefined || violation.use === "";
+}
+
+/** The report of messages that use an avoided word, and of escapes with nothing to let through. */
+export function formatAvoidedWords(violations: readonly AvoidedWordViolation[]): string {
+  return [
+    `${violations.length} message(s) use a word the glossary avoids, or keep an escape they no longer need (UI rules §8.3; research/product/01-terminology.md):`,
+    ...violations.map(({ file, line, where, text, use }) =>
+      use === ""
+        ? `  ${file}:${line}  ${where}: "${text}" (no avoided word: remove its // words: comment)`
+        : `  ${file}:${line}  ${where}: "${text}" (say ${use})`,
+    ),
+    "Use the glossary's word, or, where the message isn't naming the app's thing, say why in a",
+    "comment just above it: // words: <reason>",
+  ].join("\n");
+}
+
 /**
  * A rule on the class names one element takes (#1734): a class it may have only with another
  * beside it, or not at all. The classes of one element are those of one `cn(…)`, `cva(…)` or
@@ -613,6 +718,107 @@ export function findClassRuleViolations(
   return violations.toSorted((a, b) => a.line - b.line);
 }
 
+/**
+ * The last part of a message's key that says what's missing, the words of an empty state:
+ * `layers.empty`, `aiApps.none`, `add.noMatch`, `blog.noPosts` (#1741).
+ */
+const EMPTY_KEY = /\.(?:empty|none|no[A-Z][A-Za-z]*)$/;
+
+/** The comment that lets one hand-written empty state through, with its reason. */
+const EMPTY_STATE_ESCAPE = /(?:\/\/|\/\*|\{\/\*)[ \t]*empty state:[ \t]+([^*\n]+)/;
+
+/** An empty state written by hand, or (with `escaped`) one let through by its comment. */
+export type EmptyStateViolation = {
+  readonly file: string;
+  readonly line: number;
+  /** The key of the message it shows. */
+  readonly key: string;
+  /** The reason its comment gives, when it was let through. */
+  readonly escaped?: string;
+};
+
+/** The keys of the `t()` messages `node` shows: a call, or either branch of a `?:`. */
+function shownKeys(node: unknown): string[] {
+  if (!isNode(node)) return [];
+  if (node.type === "ParenthesisExpression") return shownKeys(node.expression);
+  if (node.type === "ConditionalExpression") {
+    return [...shownKeys(node.consequent), ...shownKeys(node.alternate)];
+  }
+  if (
+    node.type !== "CallExpression" ||
+    !isNode(node.callee) ||
+    node.callee.type !== "Identifier" ||
+    node.callee.value !== "t" ||
+    !Array.isArray(node.arguments)
+  ) {
+    return [];
+  }
+  const first: unknown = node.arguments[0];
+  const key =
+    typeof first === "object" && first !== null && "expression" in first ? first.expression : null;
+  return isNode(key) && key.type === "StringLiteral" && typeof key.value === "string"
+    ? [key.value]
+    : [];
+}
+
+/**
+ * Empty states written by hand in one .tsx source file (#1741): an element of muted text that
+ * holds nothing but a message whose key says what's missing, where `EmptyState` should be. Those
+ * let through by `// empty state: <reason>` come back with `escaped` set.
+ */
+export function findEmptyStates(source: string, file: string): EmptyStateViolation[] {
+  const { ast, lineAt } = parsed(source, true);
+  const lines = source.split("\n");
+  const found: EmptyStateViolation[] = [];
+  for (const node of walkAll(ast)) {
+    if (node.type !== "JSXElement" || !isNode(node.opening)) continue;
+    const attributes = Array.isArray(node.opening.attributes) ? node.opening.attributes : [];
+    const muted = attributes.some(
+      (attribute: unknown) =>
+        isNode(attribute) &&
+        attribute.type === "JSXAttribute" &&
+        attributeName(attribute.name) === "className" &&
+        stringsIn(attribute.value).some((each) =>
+          (classText(each) ?? "").split(/\s+/).includes("text-muted-foreground"),
+        ),
+    );
+    if (!muted || !Array.isArray(node.children)) continue;
+    const content = node.children.filter(
+      (child: unknown) =>
+        !(isNode(child) && child.type === "JSXText" && String(child.value).trim() === ""),
+    );
+    const only: unknown = content.length === 1 ? content[0] : null;
+    if (!isNode(only) || only.type !== "JSXExpressionContainer") continue;
+    const key = shownKeys(only.expression).find((each) => EMPTY_KEY.test(each));
+    if (key === undefined) continue;
+    const line = lineAt(node.span);
+    // On the line directly above, so it can't let a neighbour through too.
+    const reason = EMPTY_STATE_ESCAPE.exec(lines[line - 2] ?? "")?.[1]?.trim();
+    found.push({ file, line, key, ...(reason === undefined ? {} : { escaped: reason }) });
+  }
+  return found.toSorted((a, b) => a.line - b.line);
+}
+
+/** Checks every .tsx file under `folders` for hand-written empty states. Paths relative to `root`. */
+export function checkEmptyStateFolders(
+  folders: readonly string[],
+  root: string,
+): EmptyStateViolation[] {
+  return folders.flatMap((folder) =>
+    listCheckedFiles(folder).flatMap((path) =>
+      findEmptyStates(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
+    ),
+  );
+}
+
+/** One line per hand-written empty state, for the terminal. */
+export function formatEmptyStateViolations(violations: readonly EmptyStateViolation[]): string {
+  return [
+    `Found ${violations.length} empty state(s) written by hand. Use EmptyState from @webforge/editor-ui, with the next step in its words (UI rules §8.1, #1741), or say why not with \`// empty state: <reason>\`:`,
+    ...violations.map((violation) => `  ${violation.file}:${violation.line}  ${violation.key}`),
+  ].join("\n");
+}
+
 /** Whether a file's class names are checked: sources, not their tests or stories. */
 export function isClassCheckedFile(path: string): boolean {
   return /\.tsx?$/.test(path) && !/\.(test|stories)\.tsx?$/.test(path) && !path.endsWith(".d.ts");
@@ -708,6 +914,7 @@ function main(): void {
   const titled: string[] = [];
   const titledProperties: string[] = [];
   const classChecked: string[] = [];
+  const emptyChecked: string[] = [];
   let catalogue: string | undefined;
   let missing = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -716,7 +923,8 @@ function main(): void {
       arg === "--catalogue" ||
       arg === "--no-title" ||
       arg === "--no-title-property" ||
-      arg === "--class-rules"
+      arg === "--class-rules" ||
+      arg === "--empty-states"
     ) {
       const value = args[index + 1];
       index += 1;
@@ -724,6 +932,7 @@ function main(): void {
       else if (arg === "--catalogue") catalogue = value;
       else if (arg === "--no-title") titled.push(value);
       else if (arg === "--class-rules") classChecked.push(value);
+      else if (arg === "--empty-states") emptyChecked.push(value);
       else titledProperties.push(value);
     } else {
       folders.push(arg);
@@ -731,7 +940,7 @@ function main(): void {
   }
   if (folders.length === 0 || missing) {
     console.error(
-      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... <folder>...",
+      "Usage: node tools/src/check-ui-strings.ts [--catalogue <folder>] [--no-title <folder>]... [--no-title-property <folder>]... [--class-rules <folder>]... [--empty-states <folder>]... <folder>...",
     );
     process.exitCode = 2;
     return;
@@ -745,6 +954,14 @@ function main(): void {
   const titles = checkTitleFolders(titled, process.cwd(), titledProperties);
   if (titles.length > 0) {
     console.error(formatTitleViolations(titles));
+    process.exitCode = 1;
+    return;
+  }
+  // The editor's own folders only: the site's components and the engine can't use EmptyState.
+  const empty = checkEmptyStateFolders(emptyChecked, process.cwd());
+  const handWritten = empty.filter((violation) => violation.escaped === undefined);
+  if (handWritten.length > 0) {
+    console.error(formatEmptyStateViolations(handWritten));
     process.exitCode = 1;
     return;
   }
@@ -767,9 +984,20 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  const words = catalogue === undefined ? [] : checkCatalogueWords(catalogue, process.cwd());
+  const avoided = words.filter(failsWords);
+  if (avoided.length > 0) {
+    console.error(formatAvoidedWords(avoided));
+    process.exitCode = 1;
+    return;
+  }
   console.log(`No hard-coded UI strings in ${folders.join(", ")}.`);
   const noTitles = [...new Set([...titled, ...titledProperties])];
   if (noTitles.length > 0) console.log(`No title attributes in ${noTitles.join(", ")}.`);
+  console.log(`Every empty state in ${emptyChecked.join(", ")} is an EmptyState. Let through:`);
+  for (const violation of empty) {
+    console.log(`  ${violation.file}:${violation.line}  ${violation.key}: ${violation.escaped}`);
+  }
   if (classChecked.length > 0) {
     console.log(`Every class name in ${classChecked.join(", ")} keeps to the rules. Let through:`);
     for (const violation of classes) {
@@ -781,6 +1009,12 @@ function main(): void {
   if (catalogue !== undefined) {
     console.log(`No message in ${catalogue} spells out the app's name.`);
     console.log(`Every name in ${catalogue} is in curly double quotation marks.`);
+    console.log(`No message in ${catalogue} uses a word the glossary avoids. Let through:`);
+    for (const violation of words) {
+      console.log(
+        `  ${violation.file}:${violation.line}  ${violation.where}: ${violation.escaped}`,
+      );
+    }
   }
 }
 

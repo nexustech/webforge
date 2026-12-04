@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { selectSection } from "./canvas-click.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
 // The keyboard's focus, one way (UI rules §8.4, #1734): every control reached by keyboard shows the
@@ -106,6 +107,25 @@ for (const theme of ["dark", "light"] as const) {
     const result = drawer.getByRole("button", { name: /Welcome to our business/ }).first();
     await keyboardFocus(result);
     expect(await focusShown(result)).toEqual(SHOWN);
+
+    // A spacing grip on the canvas, a keyboard control since #1830: the canvas's own rule, its
+    // outline with a white edge inside, which keeps 3:1 on any site.
+    await selectSection(page);
+    const grip = page
+      .frameLocator(".editor__canvas iframe")
+      .locator('.wf-grip[data-property="padding"][data-side="top"]');
+    await keyboardFocus(grip);
+    expect(
+      await grip.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          focusVisible: element.matches(":focus-visible"),
+          outline: style.outlineStyle,
+          drawn: Number.parseFloat(style.outlineWidth) > 0,
+          edge: style.boxShadow.includes("255, 255, 255"),
+        };
+      }),
+    ).toEqual({ focusVisible: true, outline: "solid", drawn: true, edge: true });
 
     // The canvas's width handles, beside a device narrower than the canvas.
     await page

@@ -8,10 +8,11 @@ export const blog = {
   "blog.name": "Blog",
   "blog.newPost": "New Post",
   "blog.newPostTitle": "New post",
-  "blog.noPosts": "No posts yet",
+  "blog.noPosts": "No posts yet: add one with New Post.",
   // The Blog's fields, beside each post's title.
   "blog.field.date": "Date",
   "blog.field.summary": "Summary",
+  // words: a blog post's picture, as the glossary has it
   "blog.field.picture": "Picture",
   "blog.field.tags": "Tags",
   // What a new Blog starts with: its design, and a first post to show it.
@@ -20,6 +21,7 @@ export const blog = {
   "blog.design.home": "Back to Home",
   "blog.firstPost.title": "Our first post",
   "blog.firstPost.summary": "What's new, in a sentence or two.",
+  // words: a blog post's picture, as the glossary has it
   "blog.firstPost.text": "<p>Write your post here. Its title, date and picture are above.</p>",
   // The banner over the canvas while an element of the design is selected.
   "blog.banner.one": "Editing the design of {name}: changes show on its 1 post",
@@ -33,8 +35,10 @@ export const blog = {
   // The Edit panel's "shows" choice, in the design.
   "blog.binding.field": "The post's {field}",
   "blog.binding.title": "Title",
+  // words: a blog post's picture, as the glossary has it
   "blog.binding.ownPicture": "Its own picture",
   // Page Settings for a post.
+  // words: a blog post's picture, as the glossary has it
   "blog.settings.noPicture": "No picture",
   "blog.settings.dateHint": "Posts are listed newest first.",
   "blog.settings.summaryHint": "A sentence or two, shown where the design shows the summary.",

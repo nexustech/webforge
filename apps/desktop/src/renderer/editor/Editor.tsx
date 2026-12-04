@@ -62,6 +62,7 @@ import {
   runHistoryCommand,
 } from "./editor-session.js";
 import { createEngineHost } from "./engine-host.js";
+import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
 import type { Layer } from "./layers.js";
 import type { OwnThemes } from "./own-themes.js";
@@ -477,6 +478,8 @@ export function Editor({
         renaming={renaming}
         onRenamingChange={setRenaming}
       />
+      {/* A spacing grip's sizes, from a click or Enter on it (#1830). */}
+      <GripPicker engine={engine} session={session} flush={() => host.flush()} />
       <div className="editor__stage">
         <section
           className="editor__canvas"
