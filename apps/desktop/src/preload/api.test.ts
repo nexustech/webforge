@@ -303,6 +303,18 @@ describe("createWebforgeApi app events", () => {
     expect(listeners.has("project:chosen")).toBe(false);
   });
 
+  it("says when main asks the person something again, and nothing malformed (#1788)", () => {
+    const { api, listeners } = withEvents();
+    const asking = vi.fn();
+    const stop = api.project.onAsking(asking);
+
+    listeners.get("project:asking")?.();
+    listeners.get("project:asking")?.("a path");
+    expect(asking).toHaveBeenCalledOnce();
+    stop();
+    expect(listeners.has("project:asking")).toBe(false);
+  });
+
   it("answers even when saving fails, and ignores malformed requests", async () => {
     const { api, invoke, listeners } = withEvents();
     const save = vi.fn(async () => {

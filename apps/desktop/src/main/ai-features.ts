@@ -12,7 +12,7 @@ export type AiFeaturesDeps = Pick<
   Required<
     Pick<
       VersionsOptions,
-      "session" | "dialogs" | "captureCanvas" | "beforeSwitch" | "queue" | "flush"
+      "session" | "dialogs" | "captureCanvas" | "beforeSwitch" | "queue" | "chosen" | "flush"
     >
   > & {
     readonly site: AiAppsFeatureDeps["site"] & AssistantFeatureDeps["site"];
@@ -41,6 +41,7 @@ export function aiFeatures(deps: AiFeaturesDeps) {
     versionsKept: async () => deps.versionsKept(),
     beforeSwitch: deps.beforeSwitch,
     queue: deps.queue,
+    chosen: deps.chosen,
     // Before main saves a version itself (`saveVersionBefore`, which 4.9's AI apps use).
     flush: deps.flush,
   });

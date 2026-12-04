@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createSiteSwitch } from "./site-switch.js";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
   path: string | undefined,
@@ -70,5 +70,33 @@ describe("createSiteSwitch", () => {
     expect(siteSwitch.switches.queue).toBe(switches.queue);
     await switches.beforeSwitch();
     expect(order).toEqual(["flush"]);
+  });
+
+  it("tells the window a file is chosen, or that main asks again, and nothing without one (#1788)", () => {
+    const told: string[] = [];
+    const withWindow = createSiteSwitch({
+      currentPath: () => undefined,
+      requestFlush: async () => undefined,
+      capture: async () => undefined,
+      recent: { saveThumbnail: async () => undefined },
+      tellWindow: (channel) => told.push(channel),
+    });
+    withWindow.switches.chosen();
+    withWindow.switches.asking();
+    expect(told).toEqual(["project:chosen", "project:asking"]);
+
+    const { siteSwitch } = setUp(undefined, async () => undefined);
+    expect(() => {
+      siteSwitch.switches.chosen();
+      siteSwitch.switches.asking();
+    }).not.toThrow();
+  });
+
+  it("tells the window only the project's events, never another channel (#1788)", () => {
+    type Channel = Parameters<NonNullable<SiteSwitchOptions["tellWindow"]>>[0];
+    expectTypeOf<Channel>().toEqualTypeOf<"project:chosen" | "project:asking">();
+    const tellWindow: NonNullable<SiteSwitchOptions["tellWindow"]> = () => undefined;
+    // @ts-expect-error: another domain's channel isn't the window's to be told here.
+    tellWindow("app:flush");
   });
 });

@@ -336,6 +336,53 @@ describe("importDroppedFiles, stopped (#1745)", () => {
     expect(media.import).toHaveBeenCalledOnce();
     expect(result).toMatchObject({ status: "imported", items: [{ id: "a.jpg" }], rejected: [] });
   });
+
+  it("knows where it stopped by each file's place, not its name, when two share one (#1788)", async () => {
+    const stop = new AbortController();
+    // The first photo.jpg goes, then it stops: the large file after it was never reached, even
+    // though a later file has the same name as the one that went.
+    const files = [
+      file("photo.jpg", 1),
+      file("huge.jpg", MAX_MEDIA_BYTES + 1),
+      file("photo.jpg", 1),
+    ];
+    const media = {
+      import: vi.fn(async (_session: string, sent: readonly { fileName: string }[]) => {
+        stop.abort();
+        return imported(
+          sent.map((one) => ({ ...prices, id: one.fileName as MediaId, fileName: one.fileName })),
+        );
+      }),
+    };
+
+    const result = await importDroppedFiles(files, media, { signal: stop.signal });
+
+    expect(media.import).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ status: "imported", rejected: [] });
+  });
+});
+
+describe("importDroppedFiles, two files with one name (#1788)", () => {
+  it("says each too-large file on its own, though they share a name", async () => {
+    const files = [
+      file("video.mp4", MAX_MEDIA_BYTES + 1),
+      file("notes.txt", 1),
+      file("video.mp4", MAX_MEDIA_BYTES + 2),
+    ];
+    const media = { import: vi.fn(async () => imported()) };
+
+    const result = await importDroppedFiles(files, media);
+
+    expect(result).toMatchObject({
+      status: "imported",
+      rejected: [
+        { fileName: "video.mp4", reason: "too-large" },
+        { fileName: "video.mp4", reason: "too-large" },
+      ],
+    });
+    expect(files[0]?.read).not.toHaveBeenCalled();
+    expect(files[2]?.read).not.toHaveBeenCalled();
+  });
 });
 
 describe("quarterly (#1745)", () => {
