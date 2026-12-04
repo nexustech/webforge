@@ -3,6 +3,7 @@ import type { BrowserWindow, Dialog } from "electron";
 import type { ProjectFailureReason, ProjectResult } from "../shared/ipc-contract.js";
 import { openFailureMessage } from "../shared/open-failure.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
+import type { OpenQueue } from "./open-queue.js";
 import type { PreferencesStore } from "./preferences.js";
 import { samePath } from "./site-paths.js";
 
@@ -28,39 +29,45 @@ export type HandOffOptions = {
   readonly failed: (reason: ProjectFailureReason) => Promise<boolean>;
   /** The system's dialog to choose a site to open (#1733): its path, or undefined if canceled. */
   readonly chooseSite: () => Promise<string | undefined>;
+  /** Main's one switch of site at a time, shared with the renderer's opens (#1778). */
+  readonly queue: OpenQueue;
 };
 
 /**
  * Sites handed to the running app (1.8, P1): a `.wforge` double-clicked while Webforge is open
  * starts a second instance, which passes its command line here and exits; macOS sends
  * `open-file` instead. The open site is saved first, then the new one replaces it in the same
- * window. Hand-offs run one at a time, in the order they arrive, so two quick double-clicks
- * never open sites over each other.
+ * window. A hand-off takes its turn in main's queue of switches (#1778), with the renderer's own
+ * opens, so it never opens a site over one being opened; of several waiting, the last wins.
  */
 export function createHandOff(options: HandOffOptions) {
-  let queue = Promise.resolve();
-
-  const run = async (path: string | undefined) => {
+  /** The switch itself, in the queue: a failed open's reason, said after it, outside the queue. */
+  const run = async (path: string | undefined): Promise<ProjectFailureReason | undefined> => {
     const current = options.currentPath();
     if (path === undefined || (current !== undefined && samePath(current, path))) {
       options.show(false);
-      return;
+      return undefined;
     }
     // Only focus here: a window opened now would load the old site and need a reload at once.
     options.focus();
     await options.leaveSite();
     const result = await options.open(path);
-    if (result.status === "opened") {
-      options.show(true);
-    } else if (result.status === "failed") {
-      await failed(result.reason);
-    }
+    if (result.status === "opened") options.show(true);
+    return result.status === "failed" ? result.reason : undefined;
   };
   /** Opens `path` in the running window, or just shows the window when there is none. */
-  const open = (path: string | undefined): Promise<void> => {
-    // A failed hand-off never blocks the next one; `failed` has told the user what it could.
-    queue = queue.then(() => run(path)).catch(() => undefined);
-    return queue;
+  const open = async (path: string | undefined): Promise<void> => {
+    try {
+      // Superseded by a later hand-off or open while it waited: nothing to do.
+      const reason = await options.queue.run(
+        () => run(path),
+        () => undefined,
+      );
+      // Its message and the choice of another file wait for the person, so never in the queue.
+      if (reason !== undefined) await failed(reason);
+    } catch {
+      // A failed hand-off never blocks the next one; `failed` has told the user what it could.
+    }
   };
   // Says why, and hands over another file if one is chosen, after this one (#1733).
   const failed = async (reason: ProjectFailureReason) => {

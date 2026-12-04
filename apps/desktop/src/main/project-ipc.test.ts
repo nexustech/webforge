@@ -6,6 +6,8 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectResult } from "../shared/ipc-contract.js";
+import { createHandOff } from "./hand-off.js";
+import { createOpenQueue } from "./open-queue.js";
 import { type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { setUsageSink, type UsageEvent } from "./usage.js";
@@ -657,5 +659,93 @@ describe("the copy from before an update (#1525)", () => {
     await expect(
       over.invoke("project:save-kept-copy", APP_URL, project.sessionId),
     ).resolves.toEqual({ status: "failed", reason: "open-site" });
+  });
+});
+
+describe("one switch of site at a time, with a site handed over (#1778)", () => {
+  it("opens a site handed over during an open from Recent only once that open has ended", async () => {
+    const queue = createOpenQueue();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const steps: string[] = [];
+    const { invoke, session } = setUp(
+      {},
+      {
+        queue,
+        recent: {
+          list: async () => [],
+          pathOf: async () => "/sites/Older.wforge",
+          remove: async () => undefined,
+          setPinned: async () => undefined,
+          clearUnpinned: async () => undefined,
+        },
+      },
+    );
+    session.open.mockImplementationOnce(() => {
+      steps.push("open Older");
+      return held.then(() => {
+        steps.push("opened Older");
+        return opened;
+      }) as unknown as typeof opened;
+    });
+    const handOff = createHandOff({
+      queue,
+      currentPath: () => "/sites/Older.wforge",
+      leaveSite: async () => {
+        steps.push("save before the hand-off");
+      },
+      open: async (path) => {
+        steps.push(`open ${basename(path, ".wforge")}`);
+        return opened;
+      },
+      focus: () => undefined,
+      show: () => undefined,
+      failed: async () => false,
+      chooseSite: async () => undefined,
+    });
+
+    const fromRecent = invoke("project:open-recent", APP_URL, "a".repeat(32));
+    await vi.waitFor(() => expect(steps).toEqual(["open Older"]));
+    const handedOver = handOff.open("/sites/Handed.wforge");
+    // While the open from Recent runs, the hand-off neither saves nor opens.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(steps).toEqual(["open Older"]);
+
+    release();
+    await expect(fromRecent).resolves.toEqual(opened);
+    await handedOver;
+    expect(steps).toEqual([
+      "open Older",
+      "opened Older",
+      "save before the hand-off",
+      "open Handed",
+    ]);
+  });
+
+  it("gives an open from Recent that a later hand-off replaced while it waited as canceled, never an error", async () => {
+    const queue = createOpenQueue();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { invoke } = setUp({}, { queue });
+    // A switch runs: a close, say.
+    const running = queue.run(
+      () => held,
+      () => undefined,
+    );
+    const fromDialog = invoke("project:open");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const later = queue.run(
+      async () => "handed over",
+      () => "superseded",
+    );
+
+    await expect(fromDialog).resolves.toEqual({ status: "canceled" });
+    release();
+    await running;
+    await expect(later).resolves.toBe("handed over");
   });
 });
