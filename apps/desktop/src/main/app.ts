@@ -128,6 +128,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     requestFlush,
     capture: async () => lifecycle.sitePicture?.capture(lifecycle.mainWindow()),
     recent: recentSites,
+    tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
   });
   const openSite = (path: string) =>
     openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
@@ -296,7 +297,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       writeText: (text) => electron.clipboard.writeText(text),
       copySecret: (secret) => secretClipboard.copy(secret),
       choosePostFiles: dialogs.posts.choosePostFiles,
-      tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
     }),
     output.publishCalls,
     output.netlify,

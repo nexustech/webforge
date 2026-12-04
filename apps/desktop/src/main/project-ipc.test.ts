@@ -28,7 +28,7 @@ const bakery = { name: "Rosa's Bakery", theme: "bistro", template: "cafe" };
 
 function setUp(
   dialogs: Partial<ProjectDialogs> = {},
-  options: Parameters<typeof registerProjectHandlers>[4] = {},
+  options: Partial<Parameters<typeof registerProjectHandlers>[4]> = {},
 ) {
   const handlers = new Map<string, Handler>();
   const ipc = {
@@ -70,7 +70,8 @@ function setUp(
       chooseKeptCopyToSave: async () => undefined,
       ...dialogs,
     },
-    options,
+    // A queue of its own unless the test shares one (#1778, #1788).
+    { queue: createOpenQueue(), ...options },
   );
   const invoke = (channel: string, senderUrl = APP_URL, ...args: unknown[]) => {
     const handler = handlers.get(channel);
@@ -252,6 +253,45 @@ describe("registerProjectHandlers", () => {
     expect(recovery.dialogs.ask).not.toHaveBeenCalled();
   });
 
+  describe("tells the window when main asks the person again (#1788)", () => {
+    it("a damaged site: asking before each of its backups' questions, chosen after each", async () => {
+      const steps: string[] = [];
+      const recovery = {
+        backups: {
+          list: vi.fn(() => [{ path: "/backups/a/1.wforge", takenAt: new Date(0) }]),
+          restore: vi.fn(() => ""),
+        },
+        dialogs: {
+          ask: vi.fn(async () => {
+            steps.push("restore a backup?");
+            return "choose" as const;
+          }),
+          chooseBackup: vi.fn(async () => {
+            steps.push("which backup?");
+            return undefined;
+          }),
+        },
+      };
+      const { invoke, session } = setUp(
+        {},
+        { recovery, chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
+      );
+      session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
+
+      // Canceled at the second question: the window's wait ends.
+      await expect(invoke("project:open")).resolves.toEqual({ status: "canceled" });
+      expect(steps).toEqual([
+        "chosen",
+        "asking",
+        "restore a backup?",
+        "chosen",
+        "asking",
+        "which backup?",
+        "chosen",
+      ]);
+    });
+  });
+
   it("saves the open site before another replaces it", async () => {
     const order: string[] = [];
     const beforeSwitch = vi.fn(async () => {
@@ -388,6 +428,51 @@ describe("a site's ZIP (4.7)", () => {
     return path;
   }
 
+  it("tells the window chosen once the ZIP is chosen, asking before where to save it, chosen after (#1788)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const steps: string[] = [];
+    const { invoke, session } = setUp(
+      {
+        chooseSiteZipToOpen: async () => {
+          steps.push("the ZIP's dialog");
+          return zip;
+        },
+        chooseNewProjectPath: async () => {
+          steps.push("the Save dialog");
+          return "/sites/Rosa.wforge";
+        },
+      },
+      { chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
+    );
+    session.create.mockImplementation(() => {
+      steps.push("make the site");
+      return opened;
+    });
+
+    await expect(invoke("project:open-zip")).resolves.toEqual(opened);
+    expect(steps).toEqual([
+      "the ZIP's dialog",
+      "chosen",
+      "asking",
+      "the Save dialog",
+      "chosen",
+      "make the site",
+    ]);
+  });
+
+  it("is canceled when its Save dialog is, so the window's wait ends (#1788)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const steps: string[] = [];
+    const { invoke, session } = setUp(
+      { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath: async () => undefined },
+      { chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
+    );
+
+    await expect(invoke("project:open-zip")).resolves.toEqual({ status: "canceled" });
+    expect(steps).toEqual(["chosen", "asking"]);
+    expect(session.create).not.toHaveBeenCalled();
+  });
+
   it("saves a copy of the open site where the person chooses, its last changes first", async () => {
     const order: string[] = [];
     const chooseSiteZipToSave = vi.fn(async (_name: string) => {
@@ -454,8 +539,8 @@ describe("a site's ZIP (4.7)", () => {
 
     await expect(invoke("project:open-zip")).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
-    // Once, after the last dialog: the window says it's opening only from then (#1745).
-    expect(chosen).toHaveBeenCalledOnce();
+    // After each dialog: the window says it's opening from then (#1745, #1788).
+    expect(chosen).toHaveBeenCalledTimes(2);
     expect(beforeSwitch).toHaveBeenCalled();
     expect(session.create).toHaveBeenCalledWith("/sites/Rosa.wforge", {
       name: "Rosa's Bakery",

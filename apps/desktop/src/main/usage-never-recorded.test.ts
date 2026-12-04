@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
 import { registerExportHandlers } from "./export-ipc.js";
 import { registerMediaHandlers } from "./media-ipc.js";
+import { createOpenQueue } from "./open-queue.js";
 import { registerProjectHandlers } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { registerPublishRun } from "./publish-run.js";
@@ -90,13 +91,19 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       commit: vi.fn(async () => ({ status: "failed", reason: "read-only" })),
       forSession: () => ({}),
     };
-    registerProjectHandlers(ipc, trusted, session as unknown as ProjectSession, {
-      chooseNewProjectPath: async () => `/sites/${MARKER}.wforge`,
-      chooseProjectToOpen: async () => undefined,
-      chooseKeptCopyToSave: async () => undefined,
-      chooseSiteZipToSave: async () => undefined,
-      chooseSiteZipToOpen: async () => undefined,
-    });
+    registerProjectHandlers(
+      ipc,
+      trusted,
+      session as unknown as ProjectSession,
+      {
+        chooseNewProjectPath: async () => `/sites/${MARKER}.wforge`,
+        chooseProjectToOpen: async () => undefined,
+        chooseKeptCopyToSave: async () => undefined,
+        chooseSiteZipToSave: async () => undefined,
+        chooseSiteZipToOpen: async () => undefined,
+      },
+      { queue: createOpenQueue() },
+    );
     await invoke("project:create", {
       name: snapshot.name,
       theme: "bistro",
