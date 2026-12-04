@@ -58,7 +58,11 @@ export const BOX_PX_MAX = 400;
  */
 export type BoxSize = SpacingToken | number;
 
-const boxSizeSchema = z.union([spacingTokenSchema, z.number().int().min(0).max(BOX_PX_MAX)]);
+// Its `id` makes JSON Schema define it once, in `$defs`, where a box's four sides on each device
+// would otherwise repeat it: the AI apps read a padding or margin field at half the size (#1250).
+const boxSizeSchema = z
+  .union([spacingTokenSchema, z.number().int().min(0).max(BOX_PX_MAX)])
+  .meta({ id: "boxSide" });
 
 /**
  * The choice that leaves a side unset, so it takes its element's own spacing: the Edit panel's and
