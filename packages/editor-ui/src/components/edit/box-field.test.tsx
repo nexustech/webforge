@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoxField } from "./box-field.js";
@@ -45,7 +45,7 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
 
     expect(pressed()).toEqual(["Custom"]);
     expect(document.body.textContent).not.toContain("px");
-    expect(screen.queryByLabelText("Size in px")).toBeNull();
+    expect(screen.queryByLabelText(/Size in px/)).toBeNull();
   });
 
   it("replaces px with a size chosen, as one change", async () => {
@@ -75,7 +75,7 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
     const { onChange, onCommit } = setUp({ top: 13, bottom: 13 }, "advanced");
 
     expect(pressed()).toEqual(["Custom (13 px)"]);
-    const px = screen.getByLabelText("Size in px");
+    const px = screen.getByLabelText(/Size in px/);
     expect(px).toHaveProperty("value", "13");
     await userEvent.clear(px);
     await userEvent.type(px, "20{Enter}");
@@ -84,18 +84,28 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
     expect(onCommit).toHaveBeenCalledOnce();
   });
 
-  it("takes px for one side of sides that differ", async () => {
+  it("takes px for one side of sides that differ, each field named by its side", async () => {
     const { onChange } = setUp({ top: "l", bottom: "s" }, "advanced");
-    const top = within(screen.getByText("Top").parentElement ?? document.body);
+    const top = screen.getByRole("textbox", { name: "Space inside Top Size in px" });
+    expect(screen.getByRole("textbox", { name: "Space inside Bottom Size in px" })).toBeTruthy();
 
-    await userEvent.type(top.getByLabelText("Size in px"), "7{Enter}");
+    await userEvent.type(top, "7{Enter}");
 
     expect(onChange).toHaveBeenLastCalledWith({ top: 7, bottom: "s" });
   });
 
+  it("makes no change for px the sides hold already", async () => {
+    const { onChange, onCommit } = setUp({ top: 13, bottom: 13 }, "advanced");
+
+    await userEvent.type(screen.getByLabelText(/Size in px/), "{Enter}");
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it("says how to put a wrong px right, and sets nothing (UI rules §8.1)", async () => {
     const { onChange } = setUp({ top: "m", bottom: "m" }, "advanced");
-    const px = screen.getByLabelText("Size in px");
+    const px = screen.getByLabelText(/Size in px/);
 
     for (const typed of ["401", "1.5", "-1"]) {
       await userEvent.clear(px);
@@ -114,7 +124,7 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
 
   it("sets a px typed as the focus leaves it, and nothing for px it holds already", async () => {
     const { onChange } = setUp({ top: 13, bottom: 13 }, "advanced");
-    const px = screen.getByLabelText("Size in px");
+    const px = screen.getByLabelText(/Size in px/);
 
     await userEvent.click(px);
     await userEvent.tab();

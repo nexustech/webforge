@@ -10,6 +10,7 @@ import {
   boxValueOf,
   boxWithSides,
   SPACING_TOKENS,
+  sameJson,
 } from "@webforge/model";
 import { useState } from "react";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
@@ -69,9 +70,11 @@ export function BoxField({
     setMode({ same, shown: shownOf(next) });
     onChange(next);
   };
-  /** Sets `of` to `size`, as one change. */
+  /** Sets `of` to `size`, as one change; none for the sizes they hold already. */
   const setSides = (of: readonly BoxSide[], size: BoxSize | undefined) => {
-    change(boxWithSides(box, of, size));
+    const next = boxWithSides(box, of, size);
+    if (sameJson(next, box)) return;
+    change(next);
     onCommit();
   };
 
@@ -117,7 +120,13 @@ export function BoxField({
         ))}
       </ToggleGroup>
       {advanced && !disabled ? (
-        <BoxPxInput id={`${choiceId}-px`} px={px} setOnBlur onSet={(next) => setSides(of, next)} />
+        <BoxPxInput
+          id={`${choiceId}-px`}
+          labelledBy={labelledBy}
+          px={px}
+          setOnBlur
+          onSet={(next) => setSides(of, next)}
+        />
       ) : null}
     </>
   );

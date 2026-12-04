@@ -11,10 +11,12 @@ import { describedBy, fieldControlClass } from "./field-control.js";
  * anything else sets nothing and says how to put it right. The Edit panel's Space fields and the
  * canvas's grip picker both use it.
  *
- * Its keys stay in it, but for Esc and Tab, so a menu holding it doesn't take them for its own.
+ * Its keys stay in it, but for Esc and Tab, so a menu holding it doesn't take them for its own. A
+ * px it sets may be the one it shows: the sides it sets may hold others, so its caller compares.
  */
 export function BoxPxInput({
   id,
+  labelledBy,
   px,
   onSet,
   setOnBlur = false,
@@ -22,6 +24,8 @@ export function BoxPxInput({
   className,
 }: {
   readonly id: string;
+  /** What it's for, read before its label: the field and side ("Space inside Top"). */
+  readonly labelledBy?: string;
   /** The px the sides hold now, if they all hold the same px. */
   readonly px: number | undefined;
   readonly onSet: (px: number) => void;
@@ -44,7 +48,7 @@ export function BoxPxInput({
   const set = () => {
     const next = boxPxOf(text);
     setWrong(next === undefined);
-    if (next !== undefined && next !== px) onSet(next);
+    if (next !== undefined) onSet(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape" || event.key === "Tab") return;
@@ -57,7 +61,7 @@ export function BoxPxInput({
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-2xs text-muted-foreground">
+      <label id={`${id}-label`} htmlFor={id} className="text-2xs text-muted-foreground">
         {t("editPanel.box.pxLabel")}
       </label>
       <input
@@ -67,6 +71,7 @@ export function BoxPxInput({
         inputMode="numeric"
         className={cn(fieldControlClass, "w-20")}
         value={text}
+        aria-labelledby={labelledBy === undefined ? undefined : `${labelledBy} ${id}-label`}
         aria-invalid={wrong || undefined}
         aria-describedby={describedBy(wrong ? errorId : undefined)}
         onChange={(event) => {

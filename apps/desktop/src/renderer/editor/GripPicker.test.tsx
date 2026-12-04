@@ -212,6 +212,18 @@ describe("GripPicker (#1830)", () => {
       expect(section()?.padding).toEqual({ top: 20, bottom: 20 });
     });
 
+    it("sets the side across to the px this side has, as a step", async () => {
+      const { labels, section, open } = setUp("advanced");
+      open({ value: { top: 13, bottom: "m" }, scope: "pair" });
+      await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
+
+      await userEvent.clear(screen.getByLabelText("Size in px"));
+      await userEvent.type(screen.getByLabelText("Size in px"), "13{Enter}");
+
+      expect(labels()).toEqual(["Changed Section space inside"]);
+      expect(section()?.padding).toEqual({ top: 13, bottom: 13 });
+    });
+
     it("says how to put a wrong px right, sets nothing, and Esc still closes it", async () => {
       const { labels, open, focusGrip } = setUp("advanced");
       open({ value: { top: "m" } });
