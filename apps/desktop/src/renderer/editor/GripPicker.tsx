@@ -214,7 +214,7 @@ export function GripPicker({
           sideOffset={SIDE_OFFSET}
           onCloseAutoFocus={closed}
         >
-          <BoxPxInput id={pxId} px={px} onSet={set} />
+          <BoxPxInput id={pxId} px={px} onSet={set} reserveError />
         </PointPopover>
       ) : null}
     </>

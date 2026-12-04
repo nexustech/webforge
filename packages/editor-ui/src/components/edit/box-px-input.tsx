@@ -20,6 +20,7 @@ export function BoxPxInput({
   px,
   onSet,
   setOnBlur = false,
+  reserveError = false,
   className,
 }: {
   readonly id: string;
@@ -29,6 +30,11 @@ export function BoxPxInput({
   readonly px: number | undefined;
   readonly onSet: (px: number) => void;
   readonly setOnBlur?: boolean;
+  /**
+   * Keeps a line for its message while there's none, so a popover holding it keeps its height,
+   * and its place, as the message comes and goes.
+   */
+  readonly reserveError?: boolean;
   readonly className?: string;
 }) {
   const draft = useDraft(px === undefined ? "" : String(px));
@@ -73,7 +79,12 @@ export function BoxPxInput({
           if (setOnBlur && draft.typed) set();
         }}
       />
-      <ErrorText id={errorId} className="text-2xs" message={draft.problem ?? undefined} />
+      <ErrorText
+        id={errorId}
+        className="text-2xs"
+        message={draft.problem ?? undefined}
+        reserve={reserveError}
+      />
     </div>
   );
 }
