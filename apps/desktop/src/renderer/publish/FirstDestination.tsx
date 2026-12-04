@@ -68,7 +68,7 @@ export function FirstDestination({
       }}
     >
       <fieldset className="m-0 grid gap-2 border-0 p-0">
-        <legend id={`${id}-question`} className="mb-0 p-0 text-sm font-medium">
+        <legend id={`${id}-question`} className="mb-2 p-0 text-sm font-medium">
           {t("publish.first.question")}
         </legend>
         {card(
