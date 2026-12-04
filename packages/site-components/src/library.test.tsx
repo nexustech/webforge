@@ -1,3 +1,4 @@
+import { BOX_SIDES } from "@webforge/model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
@@ -159,6 +160,29 @@ describe("library helpers", () => {
     expect(
       boxClasses({ $responsive: { desktop: { left: "s" }, tablet: {} } }, "padding", SECTION),
     ).toBe("px-4 lg:pl-8 lg:pr-4 py-16");
+  });
+
+  it("boxClasses gives a side in px an arbitrary value, beside sizes, on each device (C4a)", () => {
+    expect(boxClasses({ top: 13 }, "padding", SECTION)).toBe("px-4 pt-[13px] pb-16");
+    expect(boxClasses({ top: 13, bottom: 13 }, "padding", SECTION)).toBe("px-4 py-[13px]");
+    expect(boxClasses({ top: 0, bottom: "s" }, "margin")).toBe("mt-[0px] mb-4");
+    // A size and px that come to the same pixels are still two classes: never compared as length.
+    expect(boxClasses({ left: 64, right: "m" }, "padding", SECTION)).toBe("pl-[64px] pr-16 py-16");
+    expect(
+      boxClasses({ $responsive: { desktop: { top: 40 }, mobile: { top: "s" } } }, "margin", {}, [
+        "top",
+        "bottom",
+      ]),
+    ).toBe("max-md:mt-4 md:mt-[40px]");
+  });
+
+  it("boxClasses adds px to the Header's height for the section a Header is joined to (HH-1)", () => {
+    expect(boxClasses({ top: 13 }, "padding", SECTION, BOX_SIDES, true)).toBe(
+      "px-4 pt-[calc(var(--wf-header-h)+13px)] pb-16",
+    );
+    expect(boxClasses({ top: "s" }, "padding", SECTION, BOX_SIDES, true)).toBe(
+      "px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16",
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 // Editor UI: the editor's theme tokens and compact shadcn/ui components (UI1). The theme's CSS is
 // imported separately as "@webforge/editor-ui/theme.css".
 
+export { BoxPxInput } from "./components/edit/box-px-input.js";
 export { ChoiceField } from "./components/edit/choice-field.js";
 export { ClassesInput, type ClassesInputProps } from "./components/edit/classes-input.js";
 export { EditPanel, hasBuiltInRenderer } from "./components/edit/edit-panel.js";

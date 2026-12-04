@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { boxValueOf, boxValueSchema, boxWithSides, responsiveBoxOf, sidesFor } from "./box.js";
+import {
+  boxChoiceOf,
+  boxPxOf,
+  boxValueOf,
+  boxValueSchema,
+  boxWithSides,
+  responsiveBoxOf,
+  sidesFor,
+} from "./box.js";
 
 describe("box values (1.32)", () => {
   it("accepts a token per side, and nothing else", () => {
@@ -11,6 +19,16 @@ describe("box values (1.32)", () => {
     expect(boxValueSchema.safeParse("medium").success).toBe(false);
   });
 
+  it("accepts a side in whole px from 0 to 400, the one value C4 allows (C4a)", () => {
+    expect(boxValueSchema.safeParse({ top: 0, bottom: 400, left: "m" }).success).toBe(true);
+    for (const px of [401, 1.5, -1, Number.NaN]) {
+      expect(boxValueSchema.safeParse({ top: px }).success).toBe(false);
+    }
+    // A number written as text is a token that isn't one.
+    expect(boxValueSchema.safeParse({ top: "13" }).success).toBe(false);
+    expect(boxValueOf({ top: 13, bottom: "l" })).toEqual({ top: 13, bottom: "l" });
+  });
+
   it("reads a box as it is", () => {
     expect(boxValueOf({ right: "none" })).toEqual({ right: "none" });
   });
@@ -19,7 +37,8 @@ describe("box values (1.32)", () => {
     expect(boxValueOf(undefined)).toEqual({});
     expect(boxValueOf("medium")).toEqual({});
     expect(boxValueOf("huge")).toEqual({});
-    expect(boxValueOf({ top: 3 })).toEqual({});
+    // px past what a side takes (C4a).
+    expect(boxValueOf({ top: 401 })).toEqual({});
   });
 
   it("reads each device's value of a box set per device", () => {
@@ -59,5 +78,32 @@ describe("boxWithSides (1.32, #1830)", () => {
     });
     expect(boxWithSides(box, ["left"], undefined)).toEqual({ top: "s", bottom: "m" });
     expect(boxWithSides({}, ["right"], "none")).toEqual({ right: "none" });
+  });
+
+  it("sets px as it sets a size, and a size over px (C4a)", () => {
+    expect(boxWithSides({ top: "s" }, ["top", "bottom"], 13)).toEqual({ top: 13, bottom: 13 });
+    expect(boxWithSides({ top: 13, left: 0 }, ["top"], "m")).toEqual({ top: "m", left: 0 });
+  });
+});
+
+describe("boxPxOf (C4a, #1830)", () => {
+  it("reads a whole number from 0 to 400, with spaces round it", () => {
+    expect(boxPxOf("13")).toBe(13);
+    expect(boxPxOf(" 0 ")).toBe(0);
+    expect(boxPxOf("400")).toBe(400);
+  });
+
+  it("reads nothing else", () => {
+    for (const typed of ["", " ", "401", "1.5", "-1", "13px", "1e2", "0x10", "١٣"]) {
+      expect(boxPxOf(typed)).toBeUndefined();
+    }
+  });
+});
+
+describe("boxChoiceOf (C4a, #1830)", () => {
+  it("shows Default, a size, or Custom for px", () => {
+    expect(boxChoiceOf(undefined)).toBe("default");
+    expect(boxChoiceOf("m")).toBe("m");
+    expect(boxChoiceOf(0)).toBe("custom");
   });
 });

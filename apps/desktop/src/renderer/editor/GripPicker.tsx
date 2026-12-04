@@ -1,18 +1,26 @@
 import {
+  BoxPxInput,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   MenuPointTrigger,
   menuPointWithin,
+  useEditorLevel,
   useMenuClearance,
 } from "@webforge/editor-ui";
 import type { CanvasEngine, GripPicker as GripPickerRequest } from "@webforge/engine";
+import { boxPxName } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import {
+  BOX_CUSTOM,
+  BOX_DEFAULT,
   type BoxScope,
+  type BoxSize,
+  boxChoiceOf,
   boxValueOf,
   boxWithSides,
   OPPOSITE_SIDE,
@@ -20,12 +28,9 @@ import {
   sameJson,
   sidesFor,
 } from "@webforge/model";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { EditorSession } from "./editor-session.js";
 import { changeField } from "./field-change.js";
-
-/** The size choice that leaves a side unset: the element's own spacing, the Edit panel's Default. */
-const DEFAULT = "default";
 
 /** Gap between the grip and the picker, in CSS pixels. */
 const SIDE_OFFSET = 4;
@@ -33,11 +38,15 @@ const SIDE_OFFSET = 4;
 /** A sides choice keeps the picker open, for the size. */
 const keepOpen = (event: Event) => event.preventDefault();
 
-/** The picker's request, the sides it sets, and whether it shows: closing keeps the request. */
+/**
+ * The picker's request, the sides it sets, whether it shows (closing keeps the request), and
+ * whether its px field is open (Advanced mode).
+ */
 type Shown = {
   readonly request: GripPickerRequest;
   readonly scope: BoxScope;
   readonly open: boolean;
+  readonly typing: boolean;
 };
 
 /**
@@ -46,6 +55,9 @@ type Shown = {
  * chosen as one step, labelled as the Edit panel labels it. Its sides group starts at what the keys
  * held chose: this side, the side across too (Shift), or every side (Ctrl/Cmd+Shift). Esc closes it
  * with nothing changed, and the focus goes back to the grip.
+ *
+ * In Advanced mode it also takes px (C4a): "Size in px…" opens a field in it. A side that holds px
+ * shows checked as "Custom (13 px)", or "Custom" with no px in Simple mode (UI rules §8.3).
  */
 export function GripPicker({
   engine,
@@ -59,13 +71,15 @@ export function GripPicker({
 }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const clearance = useMenuClearance();
+  const advanced = useEditorLevel() === "advanced";
+  const pxId = useId();
 
   useEffect(
     () =>
       engine?.onGripPicker((request) => {
         // Every side, of a field with two, is the pair: the picker offers no third choice there.
         const every = request.scope === "every" && request.sides.length <= 2;
-        setShown({ request, scope: every ? "pair" : request.scope, open: true });
+        setShown({ request, scope: every ? "pair" : request.scope, open: true, typing: false });
       }),
     [engine],
   );
@@ -75,14 +89,21 @@ export function GripPicker({
   const box = boxValueOf(request.value);
   const vertical = request.side === "top" || request.side === "bottom";
   const pairs = request.sides.includes(OPPOSITE_SIDE[request.side]);
+  const size = box[request.side];
+  const px = typeof size === "number" ? size : undefined;
 
-  const choose = (choice: string) => {
-    const token = SPACING_TOKENS.find((each) => each === choice);
-    const next = boxWithSides(box, sidesFor(scope, request.side, request.sides), token);
+  /** Sets the sides chosen to `next`, a size, px or Default, and closes. */
+  const set = (next: BoxSize | undefined) => {
+    const value = boxWithSides(box, sidesFor(scope, request.side, request.sides), next);
     // The sizes it shows already, on Tablet or Mobile maybe the Desktop's: no step, and no
     // override equal to what the device has anyway.
-    if (!sameJson(next, box)) changeField(session, flush, request.nodeId, request.field, next);
+    if (!sameJson(value, box)) changeField(session, flush, request.nodeId, request.field, value);
     setShown({ ...shown, open: false });
+  };
+  const choose = (choice: string) => {
+    // Custom is checked already: it sets nothing.
+    if (choice === BOX_CUSTOM) setShown({ ...shown, open: false });
+    else set(SPACING_TOKENS.find((each) => each === choice));
   };
 
   return (
@@ -113,8 +134,8 @@ export function GripPicker({
         }}
       >
         <DropdownMenuLabel>{t("canvas.gripPicker.size")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={box[request.side] ?? DEFAULT} onValueChange={choose}>
-          <DropdownMenuRadioItem value={DEFAULT}>
+        <DropdownMenuRadioGroup value={boxChoiceOf(size)} onValueChange={choose}>
+          <DropdownMenuRadioItem value={BOX_DEFAULT}>
             {t("editPanel.box.default")}
           </DropdownMenuRadioItem>
           {SPACING_TOKENS.map((token) => (
@@ -122,7 +143,25 @@ export function GripPicker({
               {t(`field.spacing.${token}`)}
             </DropdownMenuRadioItem>
           ))}
+          {px === undefined ? null : (
+            <DropdownMenuRadioItem value={BOX_CUSTOM}>
+              {boxPxName(px, advanced)}
+            </DropdownMenuRadioItem>
+          )}
         </DropdownMenuRadioGroup>
+        {advanced && shown.typing ? (
+          <BoxPxInput id={pxId} px={px} focusOnShow onSet={set} className="px-2 py-1.5" />
+        ) : null}
+        {advanced && !shown.typing ? (
+          <DropdownMenuItem
+            onSelect={(event) => {
+              event.preventDefault();
+              setShown({ ...shown, typing: true });
+            }}
+          >
+            {t("canvas.gripPicker.typePx")}
+          </DropdownMenuItem>
+        ) : null}
         {pairs ? (
           <>
             <DropdownMenuSeparator />

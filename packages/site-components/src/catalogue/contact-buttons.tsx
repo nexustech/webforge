@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n/components";
-import { contentWidthClass, defineSection, PADDED_COLUMN_CLASS, sectionPadding } from "../frame.js";
+import { PADDED_COLUMN_CLASS } from "@webforge/model";
+import { contentWidthClass, defineSection, sectionPadding } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import type { RenderContext } from "../schema.js";

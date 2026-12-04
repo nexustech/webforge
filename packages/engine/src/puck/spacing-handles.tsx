@@ -1,8 +1,10 @@
+import { boxPxName } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import {
   BOX_SIDES,
   type BoxScope,
   type BoxSide,
+  type BoxSize,
   type BoxValue,
   type Breakpoint,
   boxValueOf,
@@ -33,6 +35,7 @@ import { canvasZoom } from "./canvas-zoom.js";
 import { inEditorWindow } from "./context-menu.js";
 import { startGripDrag } from "./grip-drag.js";
 import { ACTION_BAR, COMPONENT, componentSelector, elementOf, shownElementOf } from "./puck-dom.js";
+import { useViewOption } from "./view-attributes.js";
 
 /**
  * The box that holds `element`'s padding: itself, or the column inside it of a section that is a
@@ -480,6 +483,15 @@ function growth(property: BoxHandleField["property"], side: BoxSide): number {
   return property === "padding" ? inward : -inward;
 }
 
+/**
+ * A side's size as the grip's name says it: the Edit panel's Default or size, or px, which Simple
+ * mode calls "Custom" and Advanced names, as the picker and the Edit panel do (C4a, #1830).
+ */
+function sizeName(size: BoxSize | undefined, advanced: boolean): string {
+  if (size === undefined) return t("editPanel.box.default");
+  return typeof size === "number" ? boxPxName(size, advanced, "alone") : t(`field.spacing.${size}`);
+}
+
 /** The token whose size is nearest `pixels`. */
 function nearestToken(property: BoxHandleField["property"], pixels: number): SpacingToken {
   const sizes = boxTokenPixels(property);
@@ -575,6 +587,7 @@ export function SpacingHandles({
   // The sides too thin to hold their padding grip inside, and where those grips go.
   const [places, setPlaces] = useState(IN_PLACE);
   const remeasure = useRef<(() => void) | null>(null);
+  const advanced = useViewOption(paddingGrips, "advanced");
   useLayoutEffect(() => {
     const grips = paddingGrips.current;
     const outline = grips?.parentElement;
@@ -822,7 +835,7 @@ export function SpacingHandles({
             aria-label={t("canvas.spacing.readout", {
               field: field.label,
               side: t(`field.side.${side}`),
-              size: t(size === undefined ? "editPanel.box.default" : `field.spacing.${size}`),
+              size: sizeName(size, advanced),
             })}
             className="wf-grip wf-focus"
             data-property={field.property}

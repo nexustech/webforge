@@ -15,6 +15,7 @@ import {
   sideBand,
   useAddPlace,
 } from "./spacing-handles.js";
+import { OPTION_ATTRIBUTES } from "./view-attributes.js";
 
 const sectionFields = boxHandleFields(siteLibrary, "Section");
 
@@ -671,6 +672,21 @@ describe("a spacing grip's picker (#1830)", () => {
     expect(grip("padding", "left").getAttribute("aria-label")).toBe("Space inside Left: Default");
     expect(grip("padding", "top").classList.contains("wf-focus")).toBe(true);
     expect(grip("padding", "top").hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("names a side in px Custom in Simple mode, its px in Advanced, as the level changes (C4a)", async () => {
+    const advanced = OPTION_ATTRIBUTES.advanced;
+    const root = document.documentElement;
+    show({ top: 13 });
+    act(() => grip("padding", "top").focus());
+
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: Custom");
+    // The app turns Advanced mode on with the grip focused: its name follows, its focus stays.
+    await act(async () => root.toggleAttribute(advanced, true));
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: 13 px");
+    expect(document.activeElement).toBe(grip("padding", "top"));
+    await act(async () => root.removeAttribute(advanced));
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: Custom");
   });
 });
 

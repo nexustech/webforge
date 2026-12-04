@@ -1,0 +1,88 @@
+import { t } from "@webforge/i18n";
+import { BOX_PX_MAX, boxPxOf } from "@webforge/model";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { cn } from "../../lib/cn.js";
+import { ErrorText } from "../form/form.js";
+import { describedBy, fieldControlClass } from "./field-control.js";
+
+/**
+ * A padding or margin side typed in px, in Advanced mode (C4a, #1830): labelled "Size in px", set on
+ * Enter (and, where `setOnBlur`, as the focus leaves it). A whole number from 0 to 400 sets it;
+ * anything else sets nothing and says how to put it right. The Edit panel's Space fields and the
+ * canvas's grip picker both use it.
+ *
+ * Its keys stay in it, but for Esc and Tab, so a menu holding it doesn't take them for its own.
+ */
+export function BoxPxInput({
+  id,
+  px,
+  onSet,
+  setOnBlur = false,
+  focusOnShow = false,
+  className,
+}: {
+  readonly id: string;
+  /** The px the sides hold now, if they all hold the same px. */
+  readonly px: number | undefined;
+  readonly onSet: (px: number) => void;
+  readonly setOnBlur?: boolean;
+  /** Takes the focus as it shows: opened from a menu item, for the keyboard. */
+  readonly focusOnShow?: boolean;
+  readonly className?: string;
+}) {
+  const shown = px === undefined ? "" : String(px);
+  const [typed, setTyped] = useState({ text: shown, for: shown });
+  // Another value (Undo, another side) starts it afresh.
+  const text = typed.for === shown ? typed.text : shown;
+  const [wrong, setWrong] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusOnShow) input.current?.focus();
+  }, [focusOnShow]);
+  const errorId = `${id}-error`;
+
+  const set = () => {
+    const next = boxPxOf(text);
+    setWrong(next === undefined);
+    if (next !== undefined && next !== px) onSet(next);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape" || event.key === "Tab") return;
+    event.stopPropagation();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      set();
+    }
+  };
+
+  return (
+    <div className={cn("flex flex-col gap-1", className)}>
+      <label htmlFor={id} className="text-2xs text-muted-foreground">
+        {t("editPanel.box.pxLabel")}
+      </label>
+      <input
+        ref={input}
+        id={id}
+        type="text"
+        inputMode="numeric"
+        className={cn(fieldControlClass, "w-20")}
+        value={text}
+        aria-invalid={wrong || undefined}
+        aria-describedby={describedBy(wrong ? errorId : undefined)}
+        onChange={(event) => {
+          setTyped({ text: event.currentTarget.value, for: shown });
+          setWrong(false);
+        }}
+        onKeyDown={onKeyDown}
+        onBlur={() => {
+          if (setOnBlur && text !== shown) set();
+        }}
+      />
+      <ErrorText
+        id={errorId}
+        className="text-2xs"
+        message={wrong ? t("editPanel.box.pxError", { max: String(BOX_PX_MAX) }) : undefined}
+      />
+    </div>
+  );
+}
