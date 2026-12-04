@@ -293,7 +293,13 @@ export {
   slugsInFolder,
   swapPages,
 } from "./pages.js";
-export { graphemes, plainText, shortened } from "./plain-text.js";
+export {
+  type EditDistanceOptions,
+  editDistance,
+  graphemes,
+  plainText,
+  shortened,
+} from "./plain-text.js";
 export type { PublishDestination } from "./publish-destinations.js";
 export {
   DESTINATION_NAME_MAX,

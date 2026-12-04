@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { settledFit, sizeReadout } from "./canvas-click.js";
-import { sizeWindow } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -379,6 +379,7 @@ test("the canvas's grips are 24 px or more, a section's and an image's, at Fit, 
   const page = await app.firstWindow();
   await waitForCanvas(page);
   await sizeWindow(app, page, { width: 960, height: 600 });
+  await openBothColumns(page);
   const left = page.getByRole("region", { name: "Left panels" });
   const canvas = page.frameLocator(".editor__canvas iframe");
   const zoom = page

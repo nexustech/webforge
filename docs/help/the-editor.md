@@ -43,7 +43,7 @@ A button or menu item you can't use at the moment is greyed out, and most say wh
 - Collapse the left, right or bottom panels with the button at the end of their row of tabs, which points the way they fold. A side column leaves a strip of panel icons: the button at its top opens the column again on the panel it last showed, and a panel's icon opens it on that panel. The bottom panel leaves a slim bar with the button that opens it again.
 - The title bar's three panel buttons, and the **View** menu, collapse and open them too, as do the keys: **Ctrl+Alt+B** for the left panels, **Ctrl+Alt+Shift+B** for the right panels and **Ctrl+J** for the bottom panel (on a Mac, **Cmd+Option+B**, **Cmd+Option+Shift+B** and **Cmd+J**).
 - **View › Reset Panels** puts everything back as it was.
-- **In a small window** (narrower than about 1100 px), the side columns take turns, so your page stays big enough to read. Until you change the panels yourself, the editor opens in a small window with the left column as its strip, and opening one side column folds the other. Dragging a column wider still works, and once you've changed the panels, your layout is kept.
+- **In a small window** (narrower than about 1100 px), the side columns take turns, so your page stays big enough to read. Open the editor in a small window, or make the window small, with both side columns open, whatever your layout, and the left one folds to its strip; opening one side column folds the other. Your own layout is kept: make the window bigger and it comes back. To have both open in a small window anyway, drag the folded column's edge to widen it.
 
 ## Using the keyboard
 
@@ -115,11 +115,11 @@ At 100%, every button, row and menu item is at least 24 pixels each way, so it's
 
 ## Finding a command
 
-**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
+**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. It knows the everyday words for {appName}'s own, too: _deploy_ finds **Publish…**, and _preferences_ finds **Settings…**. When nothing matches, it offers **Search Help for** what you typed. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
 
 ## Help
 
-**Help › {appName} Help**, or F1, opens these help pages in a window of their own, beside the editor, so you can read and work at once. Choose a page from the contents on the left, or search them all. Links between pages stay in the Help window, and **Back** returns to the page before; a link to a website opens in your web browser. The pages come with {appName}, so they work without an internet connection.
+**Help › {appName} Help**, or F1, opens these help pages in a window of their own, beside the editor, so you can read and work at once. Choose a page from the contents on the left, or search them all. The search takes a word with a letter or two wrong, and an everyday word for {appName}'s own, such as _upload_ or _colour scheme_. When no page has all your words, it lists those that have some; when none has any, **Show Contents** takes you back to the list. Links between pages stay in the Help window, and **Back** returns to the page before; a link to a website opens in your web browser. The pages come with {appName}, so they work without an internet connection.
 
 Help is also where you need it:
 

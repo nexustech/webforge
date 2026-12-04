@@ -8,7 +8,7 @@ import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
-import { sizeWindow } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
 
@@ -203,6 +203,7 @@ for (const size of [
     page = await app.firstWindow();
     await waitForCanvas(page);
     await sizeWindow(app, page, size);
+    await openBothColumns(page);
 
     // Contact buttons with none turned on: a section whose only content is its hint (#1785).
     await left().getByRole("tab", { name: "Add", exact: true }).click();
@@ -376,6 +377,7 @@ for (const scale of ["fit", "100%"] as const) {
     page = await app.firstWindow();
     await waitForCanvas(page);
     await sizeWindow(app, page, { width: 960, height: 600 });
+    await openBothColumns(page);
     const zoom = page
       .getByRole("toolbar", { name: "Canvas" })
       .getByRole("combobox", { name: "Zoom" });

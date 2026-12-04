@@ -99,6 +99,7 @@ export { ColourPicker, type ColourPickerProps } from "./components/ui/colour-pic
 export {
   Command,
   CommandEmpty,
+  CommandFallback,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -106,6 +107,7 @@ export {
   CommandSeparator,
   CommandShortcut,
   filterByKeywords,
+  filterForgiving,
 } from "./components/ui/command.js";
 export {
   ContextMenu,

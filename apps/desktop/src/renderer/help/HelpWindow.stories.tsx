@@ -62,11 +62,25 @@ export const Search: Story = {
   },
 };
 
-/** A search no page answers. */
+/** A search no page has a word of: it offers the contents (#1938). */
 export const NothingFound: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole("searchbox", { name: "Search help" }), "volcano");
     await expect(canvas.getByRole("status")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Show Contents" })).toBeVisible();
+  },
+};
+
+/** A search no page has all the words of: the pages with some, to try (#1938). */
+export const SomeWordsFound: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Search help" }), "site volcano");
+    await expect(
+      canvas.getByText("No page has all of those words. These have some of them:"),
+    ).toBeVisible();
+    const results = within(canvas.getByRole("region", { name: "Pages with some of those words" }));
+    await expect(results.getAllByRole("listitem").length).toBeGreaterThan(0);
   },
 };

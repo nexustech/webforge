@@ -1,5 +1,5 @@
 import { Button, cn, fieldControlClass, LiveEmptyState } from "@webforge/editor-ui";
-import { type HelpPage, searchHelp } from "@webforge/help";
+import { type HelpPage, helpWithSomeWords, searchHelp } from "@webforge/help";
 import { t } from "@webforge/i18n";
 import { ArrowLeftIcon, SearchIcon } from "lucide-react";
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -109,9 +109,10 @@ function HelpHome({
  */
 export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowProps) {
   const [place, go] = useReducer(move, { at: start, before: [], moves: 0 });
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(start.search ?? "");
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const main = useRef<HTMLElement>(null);
+  const search = useRef<HTMLInputElement>(null);
 
   const open = (to: HelpTarget) => {
     setQuery("");
@@ -122,7 +123,7 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
   useEffect(
     () =>
       onShow((to) => {
-        setQuery("");
+        setQuery(to.search ?? "");
         go({ kind: "go", to });
       }),
     [onShow],
@@ -144,6 +145,10 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
 
   const page = place.at.page === undefined ? undefined : library.pages.get(place.at.page);
   const results = query.trim() === "" ? undefined : searchHelp(library.ordered, query);
+  // Nothing found: the pages with some of the words, to suggest (UI rules §9.5, #1938).
+  const some =
+    results === undefined || results.length > 0 ? [] : helpWithSomeWords(library.ordered, query);
+  const heading = some.length > 0 ? "help.search.someResults" : "help.search.results";
 
   return (
     <div className="flex h-screen bg-background text-foreground">
@@ -157,6 +162,7 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
             className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
           <input
+            ref={search}
             type="search"
             aria-label={t("help.search.label")}
             placeholder={t("help.search.placeholder")}
@@ -203,14 +209,32 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
               ))}
             </>
           ) : (
-            <section aria-label={t("help.search.results")}>
+            <section aria-label={t(heading)}>
               <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase">
-                {t("help.search.results")}
+                {t(heading)}
               </h2>
-              <LiveEmptyState empty={results.length === 0}>{t("help.search.none")}</LiveEmptyState>
-              {results.length === 0 ? null : (
+              <LiveEmptyState
+                empty={results.length === 0}
+                action={
+                  some.length > 0 ? undefined : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setQuery("");
+                        search.current?.focus();
+                      }}
+                    >
+                      {t("help.search.showContents")}
+                    </Button>
+                  )
+                }
+              >
+                {t(some.length > 0 ? "help.search.some" : "help.search.none")}
+              </LiveEmptyState>
+              {results.length === 0 && some.length === 0 ? null : (
                 <ul>
-                  {results.map((found) => (
+                  {(results.length > 0 ? results : some).map((found) => (
                     <PageEntry
                       key={found.id}
                       page={found}

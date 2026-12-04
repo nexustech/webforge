@@ -20,6 +20,7 @@ const query = new URLSearchParams(window.location.search);
 const start = helpTargetSchema.safeParse({
   page: query.get("page") ?? undefined,
   anchor: query.get("anchor") ?? undefined,
+  search: query.get("search") ?? undefined,
 });
 const theme = helpThemeSchema.safeParse(query.get("theme"));
 document.documentElement.dataset.theme = theme.success ? theme.data : "dark";
