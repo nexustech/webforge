@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -43,7 +44,7 @@ test("a kind's look set in Theme Studio shows on an item without its own, once i
     .click();
   // Applied at once, unasked, with a notice (M1). A built-in theme is changed as the person's own
   // copy of it, saved unasked (2.23, LF-15).
-  await expect(features).toHaveClass(/bg-secondary!/);
+  await expect(features).toHaveClass(/bg-secondary!/, UNTIL_SAVED);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
   await studio.getByRole("button", { name: "Close", exact: true }).click();

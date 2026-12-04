@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { clickSettled } from "./settled.js";
@@ -60,7 +61,7 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   // Chosen from the keyboard.
   await accent.focus();
   await page.keyboard.press("Space");
-  await expect(features).toHaveClass(/bg-secondary!/);
+  await expect(features).toHaveClass(/bg-secondary!/, UNTIL_SAVED);
   const notice = page.locator("[data-sonner-toast]", {
     hasText: "Changed every Features on your site (1)",
   });

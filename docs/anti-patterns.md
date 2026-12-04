@@ -192,6 +192,13 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** pass `drag()` the zone the drop is aimed at as `into`. It then lets go only once the preview is inside that zone. Give the point as a function, such as `() => lowerHalf(links)`, so it's measured again at every try. To check a drag is robust, run it with the renderer slowed: `WEBFORGE_E2E_CPU_SLOWDOWN=3` with `--repeat-each 20` (`e2e/README.md`). A miss says where the preview was and which zones were under the pointer, which is how #1393 found a place on the canvas where nothing dropped.
 - **Found by:** #1336's review (PR 1360).
 
+### 27. Checking a change at once that's made only after a version is saved
+
+- **Looks like:** a test makes the first change of an opening that asks nothing, then checks its result with Playwright's 5 s default. That change might be a theme colour, a font, Theme Studio's Use These Colours, or Add to Your Colours. It is made only after Version History has saved a version before it (4.6, `beforeUnaskedChange`), through main. A change confirmed at a site-wide question waits for one too, every time. On a busy runner that save takes over 5 s. `theme.spec.ts` failed this way twice (#1147, #1694). Then `edit-panel.spec.ts`'s TC-3 did on Windows (#1928): its "Brick" radio never showed, **Add to Your Colours** was still disabled, and the title bar still said **Saving…**.
+- **Why it hurts:** the test fails at random on a busy runner, usually Windows. Its failure points at the control, not at the save it was waiting for, so it looks like a bug in the change.
+- **Instead:** give the first check after such a change `UNTIL_SAVED` from `e2e/app/budget.ts`, the generous wait ADR 0014 gives what main does. The checks after it find the change made, and keep their usual wait. How long the save takes is a budget's question, not the test's (#1949).
+- **Found by:** #1147, #1694 and #1928, from CI.
+
 ## Planning
 
 ### 23. A shared piece left to "whichever lands first"

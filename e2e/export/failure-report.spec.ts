@@ -76,6 +76,8 @@ test("names only the site's own failed requests: the tests block every other add
 });
 
 test("reads the machine's connections on Windows only", () => {
+  // `netstat` or `netsh` ran past its 10 s limit while a Windows runner stalled (#1953).
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #1953");
   const tcp = machineTcp();
   if (process.platform !== "win32") {
     expect(tcp).toBeUndefined();

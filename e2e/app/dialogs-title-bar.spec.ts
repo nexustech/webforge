@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -40,7 +41,7 @@ test("Theme Studio's X closes Theme Studio, not the app, with nothing to ask (#1
   // it, stay open.
   await cornerClose(studio()).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(studio()).toHaveCount(0);
+  await expect(studio()).toHaveCount(0, UNTIL_SAVED);
   await expect(page.getByRole("banner")).toBeVisible();
   expect(page.isClosed()).toBe(false);
 });
