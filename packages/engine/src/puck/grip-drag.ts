@@ -15,7 +15,20 @@ export type GripDragOptions = {
    * the value goes back. Called once its listeners are gone.
    */
   readonly onCancel: () => void;
+  /**
+   * A press let go without a drag, for a grip that does something else on a click (the spacing
+   * grips' picker, #1830): moves within {@link CLICK_SLOP} of `at`, where the press was, are a
+   * click's, not the drag's, and a release before the pointer leaves them calls `onClick` in place
+   * of `onCommit`. Without it, every move is the drag's.
+   */
+  readonly click?: {
+    readonly at: { readonly x: number; readonly y: number };
+    readonly onClick: () => void;
+  };
 };
+
+/** How far a press may move, in CSS pixels, and still be a click: a hand's tremor, not a drag. */
+export const CLICK_SLOP = 4;
 
 /**
  * Starts dragging a grip on the canvas (2.16, 2.17): a spacing or width handle. The grip takes the
@@ -25,7 +38,17 @@ export type GripDragOptions = {
  * that goes away mid-drag: it leaves no listeners behind.
  */
 export function startGripDrag(options: GripDragOptions): () => void {
-  const { grip, pointerId, frame, onMove, onCommit, onCancel } = options;
+  const { grip, pointerId, frame, onMove, onCommit, onCancel, click } = options;
+  // Whether the pointer has left the click's slop: until then, a release is a click.
+  let dragging = click === undefined;
+  const move = (moved: PointerEvent) => {
+    if (!dragging && click !== undefined) {
+      const away = Math.hypot(moved.clientX - click.at.x, moved.clientY - click.at.y);
+      if (away <= CLICK_SLOP) return;
+      dragging = true;
+    }
+    onMove(moved);
+  };
   const windows = [frame, frame.parent].filter(
     (each, index, all): each is Window => each !== null && all.indexOf(each) === index,
   );
@@ -33,7 +56,7 @@ export function startGripDrag(options: GripDragOptions): () => void {
   const stop = (): boolean => {
     if (done) return false;
     done = true;
-    grip.removeEventListener("pointermove", onMove);
+    grip.removeEventListener("pointermove", move);
     grip.removeEventListener("pointerup", end);
     grip.removeEventListener("pointercancel", cancel);
     for (const each of windows) each.removeEventListener("keydown", onKey, true);
@@ -41,7 +64,9 @@ export function startGripDrag(options: GripDragOptions): () => void {
     return true;
   };
   function end() {
-    if (stop()) onCommit();
+    if (!stop()) return;
+    if (dragging || click === undefined) onCommit();
+    else click.onClick();
   }
   function cancel() {
     if (stop()) onCancel();
@@ -53,7 +78,7 @@ export function startGripDrag(options: GripDragOptions): () => void {
     cancel();
   }
   grip.setPointerCapture(pointerId);
-  grip.addEventListener("pointermove", onMove);
+  grip.addEventListener("pointermove", move);
   grip.addEventListener("pointerup", end);
   grip.addEventListener("pointercancel", cancel);
   for (const each of windows) each.addEventListener("keydown", onKey, true);

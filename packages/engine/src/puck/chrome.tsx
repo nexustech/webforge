@@ -12,7 +12,7 @@ import {
   PencilIcon,
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import type { FieldDrag, InsertPoint } from "../canvas-engine.js";
+import type { FieldDrag, GripPicker, InsertPoint } from "../canvas-engine.js";
 
 /** Marks the element outlined from outside the canvas (`CanvasEngine.outline`). */
 export const OUTLINED_ATTRIBUTE = "data-wf-outlined";
@@ -427,6 +427,8 @@ export type SpacingHandleOptions = {
   /** The device view the canvas shows, whose values the handles change. */
   readonly breakpoint: () => Breakpoint;
   readonly onFieldDrag: (drag: FieldDrag) => void;
+  /** A spacing grip asks for its picker (#1830). */
+  readonly onGripPicker: (picker: GripPicker) => void;
 };
 
 /**
@@ -489,6 +491,27 @@ export function createSelectionOutline(
         : undefined;
     return (
       <div ref={ref} className="wf-outline" data-state={state} data-wf-id={componentId}>
+        {spacing !== undefined && boxFields.length > 0 ? (
+          <SpacingHandles
+            nodeId={componentId}
+            fields={boxFields}
+            props={props}
+            breakpoint={spacing.breakpoint}
+            onFieldDrag={spacing.onFieldDrag}
+            onGripPicker={spacing.onGripPicker}
+          />
+        ) : null}
+        {spacing !== undefined && widthField !== undefined ? (
+          <WidthHandles
+            nodeId={componentId}
+            field={widthField}
+            props={props}
+            breakpoint={spacing.breakpoint}
+            onFieldDrag={spacing.onFieldDrag}
+          />
+        ) : null}
+        {/* After the handles, so Tab goes from the element's toolbar to its handles, then here
+            (#1830). Its z-index keeps it drawn above them. */}
         {showAdd ? (
           <button
             ref={add}
@@ -505,24 +528,6 @@ export function createSelectionOutline(
           >
             +
           </button>
-        ) : null}
-        {spacing !== undefined && boxFields.length > 0 ? (
-          <SpacingHandles
-            nodeId={componentId}
-            fields={boxFields}
-            props={props}
-            breakpoint={spacing.breakpoint}
-            onFieldDrag={spacing.onFieldDrag}
-          />
-        ) : null}
-        {spacing !== undefined && widthField !== undefined ? (
-          <WidthHandles
-            nodeId={componentId}
-            field={widthField}
-            props={props}
-            breakpoint={spacing.breakpoint}
-            onFieldDrag={spacing.onFieldDrag}
-          />
         ) : null}
       </div>
     );

@@ -169,6 +169,27 @@ function moved(lines: readonly Box[], x: number, y: number): Box[] {
 const BAR_GAP = 4;
 
 /**
+ * Calls `listener` on each scroll in the editor's window `outer` of something holding the canvas's
+ * `frame`: the canvas's own scroll around the frame, which moves the part of the page that shows
+ * (#1850). Every panel's and list's scroll comes here too, and is passed over before anything is
+ * measured. A scroll of an element doesn't bubble, so it is heard on the way down. Returns what
+ * stops it; nothing without a frame.
+ */
+export function onFrameScrolled(
+  outer: Window | null,
+  frame: Element | null,
+  listener: () => void,
+): () => void {
+  if (outer === null || frame === null) return () => undefined;
+  const scrolled = (event: Event) => {
+    const target = event.target as Node | null;
+    if (typeof target?.contains === "function" && target.contains(frame)) listener();
+  };
+  outer.document.addEventListener("scroll", scrolled, { capture: true, passive: true });
+  return () => outer.document.removeEventListener("scroll", scrolled, { capture: true });
+}
+
+/**
  * Places the selected element's `bar` with {@link placeBar} and keeps it there: as the canvas
  * scrolls or changes size, as Puck measures the element again (its `overlay`'s style), as the
  * element's text changes (`wrapper`, Puck's wrapper around it) and as the bar changes size (the
@@ -307,17 +328,6 @@ export function followPlacement(
     own = undefined;
     schedule();
   };
-  /**
-   * A scroll in the editor's window: the canvas's around the frame moves the part that shows
-   * (#1850). Every panel's and list's scroll comes here too, and is passed over before anything is
-   * measured. Several in a task place once, as the frame's own do.
-   */
-  const outerScrolled = (event: Event) => {
-    const target = event.target as Node | null;
-    if (frame !== null && typeof target?.contains === "function" && target.contains(frame)) {
-      schedule();
-    }
-  };
 
   schedule();
   view.addEventListener("scroll", schedule, { passive: true });
@@ -332,8 +342,9 @@ export function followPlacement(
     retyped.observe(wrapper, { characterData: true, childList: true, subtree: true });
     observers.push(retyped);
   }
-  // A scroll of an element doesn't bubble: heard on the way down.
-  outer?.document.addEventListener("scroll", outerScrolled, { capture: true, passive: true });
+  // The canvas's scroll around the frame moves the part that shows (#1850). Several in a task
+  // place once, as the frame's own do.
+  const stopOuterScroll = onFrameScrolled(outer, frame, schedule);
   // The canvas changes width with the window and as panels open and close.
   if (canvas !== null && typeof outer?.ResizeObserver === "function") {
     canvasResized = new outer.ResizeObserver(schedule);
@@ -354,7 +365,7 @@ export function followPlacement(
     stopped = true;
     view.removeEventListener("scroll", schedule);
     view.removeEventListener("resize", changed);
-    outer?.document.removeEventListener("scroll", outerScrolled, { capture: true });
+    stopOuterScroll();
     for (const observer of observers) observer.disconnect();
     bar.style.transform = "";
     bar.style.width = "";

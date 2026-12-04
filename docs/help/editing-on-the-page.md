@@ -73,6 +73,10 @@ Right-click while typing to see spelling suggestions.
 
 When a section or element is selected, drag the handles on its edges to change its **Space inside** (padding) and **Space outside** (margin). On an image, the side handles change its width. Each drag is one step you can undo.
 
+To choose a size instead, click a spacing handle without dragging it. A list of sizes opens beside it: _Default_ (the element's own spacing), None, S, M, L and XL. Under them, choose whether the size goes on **This Side**, on the side across from it too (**Top and Bottom** or **Left and Right**), or on **Every Side**. Holding Shift as you click starts it at the side across too; Ctrl+Shift (Cmd+Shift on a Mac) starts it at every side. Esc closes the list and changes nothing.
+
+From the keyboard, press Tab from the selected element's toolbar to reach its handles, the arrow keys to move between them, and Enter or Space to open a handle's list of sizes.
+
 Where a side's space inside is too thin to hold its handle at the zoom you're using, the handle sits just outside the edge, or on the edge at the side of the page, so it never covers what you've written.
 
 ## The right-click menu

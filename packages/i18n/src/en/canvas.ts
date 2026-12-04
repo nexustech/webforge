@@ -48,8 +48,17 @@ export const canvas = {
   "canvas.putBack": "Put Back on the Website",
   // The floating + between sections (1.12).
   "canvas.addSection": "Add a section here",
-  "canvas.spacing.handle": "Drag to change the {field} ({side})",
+  "canvas.spacing.handle": "Drag or click to change the {field} ({side})",
   "canvas.spacing.readout": "{field} {side}: {size}",
+  // A spacing grip's picker (#1830): its name ("Space inside top"), then its two groups, the size
+  // and the sides it sets.
+  "canvas.gripPicker.label": "{field} {side}",
+  "canvas.gripPicker.size": "Size",
+  "canvas.gripPicker.sides": "Sides",
+  "canvas.gripPicker.thisSide": "This Side",
+  "canvas.gripPicker.topAndBottom": "Top and Bottom",
+  "canvas.gripPicker.leftAndRight": "Left and Right",
+  "canvas.gripPicker.everySide": "Every Side",
   // The width handles on a selected Image's edges (2.17): their tooltip, and the readout while one
   // is dragged ("Width: Medium").
   "canvas.width.handle": "Drag to change the {field}",

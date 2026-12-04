@@ -2,7 +2,7 @@ import { createUsePuck, type Overrides, useGetPuck } from "@puckeditor/core";
 import { breakpointForWidth } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { type ReactNode, useEffect } from "react";
-import type { ElementRequest, FieldDrag, InsertPoint } from "../canvas-engine.js";
+import type { ElementRequest, FieldDrag, GripPicker, InsertPoint } from "../canvas-engine.js";
 import { createActionBar } from "./action-bar.js";
 import type { CanvasFrame } from "./canvas-frame.js";
 import { keepHintsOnPage } from "./canvas-hint.js";
@@ -49,6 +49,8 @@ export type PuckOverridesOptions = {
   readonly elementRequest: (request: ElementRequest) => void;
   /** A spacing handle is dragged (1.32). */
   readonly fieldDrag: (drag: FieldDrag) => void;
+  /** A spacing grip asks for its picker (#1830). */
+  readonly gripPicker: (picker: GripPicker) => void;
 };
 
 /**
@@ -217,6 +219,7 @@ export function createPuckOverrides(options: PuckOverridesOptions): Partial<Over
         // The width the app asked for: its view's breakpoint, as the app writes the drag at.
         breakpoint: () => breakpointForWidth(view.width()),
         onFieldDrag: options.fieldDrag,
+        onGripPicker: options.gripPicker,
       },
     ),
     // The quick actions, for the page as it is now (see `action-bar.tsx`).
