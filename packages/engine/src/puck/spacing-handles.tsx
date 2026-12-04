@@ -1,22 +1,23 @@
 import { t } from "@webforge/i18n/components";
 import {
   BOX_SIDES,
+  type BoxScope,
   type BoxSide,
   type BoxValue,
   type Breakpoint,
   boxValueOf,
+  boxWithSides,
+  PADDED_COLUMN_CLASS,
   resolveResponsive,
   responsiveBoxOf,
   SPACING_TOKENS,
   type SpacingToken,
+  sidesFor,
 } from "@webforge/model";
-import {
-  boxTokenPixels,
-  type ComponentLibrary,
-  PADDED_COLUMN_CLASS,
-} from "@webforge/site-components";
+import { boxTokenPixels, type ComponentLibrary } from "@webforge/site-components";
 import {
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
@@ -24,11 +25,12 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FieldDrag } from "../canvas-engine.js";
-import { type Box, textLines } from "./bar-placement.js";
+import type { FieldDrag, GripPicker } from "../canvas-engine.js";
+import { type Box, onFrameScrolled, textLines } from "./bar-placement.js";
 import { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
 import { visibleSideways } from "./canvas-scroll.js";
 import { canvasZoom } from "./canvas-zoom.js";
+import { inEditorWindow } from "./context-menu.js";
 import { startGripDrag } from "./grip-drag.js";
 import { ACTION_BAR, COMPONENT, componentSelector, elementOf, shownElementOf } from "./puck-dom.js";
 
@@ -303,11 +305,28 @@ export function placeAdd(
   return ADD_ON_EDGE;
 }
 
+/** Whether a changed node is a hint the canvas draws (`keepHintsOnPage`, #1789). */
+const isHint = (node: Node): boolean =>
+  (node as Partial<Element>).hasAttribute?.(CANVAS_HINT_ATTRIBUTE) === true;
+
+/** Whether a node added or taken away is a hint or holds one. */
+const holdsHint = (node: Node): boolean =>
+  isHint(node) ||
+  // Text has no `querySelector`: no hint in it.
+  ((node as Partial<Element>).querySelector?.(`[${CANVAS_HINT_ATTRIBUTE}]`) ?? null) !== null;
+
+/** Whether a change in a section moves a hint: a hint's style, or a hint come or gone. */
+const movesHint = (change: MutationRecord): boolean =>
+  change.type === "attributes"
+    ? isHint(change.target)
+    : [...change.addedNodes, ...change.removedNodes].some(holdsHint);
+
 /**
  * Places section `nodeId`'s floating + (`add`, in its outline) by {@link placeAdd} (#1826): its
  * texts, hints and the next section's, and the editor's bars, are what it keeps clear of. Placed
  * again when the section's size, the zoom or the window changes, never for the text alone, so it
- * keeps still under the pointer while the section's text is typed; and once the site's fonts load. Sets `data-outside` and
+ * keeps still under the pointer while the section's text is typed; once the site's fonts load; and
+ * as the canvas scrolls sideways. Sets `data-outside` and
  * `--wf-add-shift` on the +, while it's `shown`.
  */
 export function useAddPlace(
@@ -332,8 +351,13 @@ export function useAddPlace(
       if (wrapper === null || element === null) return;
       const zoom = canvasZoom(outline);
       const edge = element.getBoundingClientRect();
-      // Only when its size, the zoom or the window changed: not as its text is typed.
-      const key = `${Math.round(edge.width)}×${Math.round(edge.height)}@${zoom}|${outer?.innerWidth}`;
+      const frame = (view.frameElement ?? null) as HTMLElement | null;
+      const sideways = frame === null ? null : visibleSideways(frame);
+      // Only when its size, the zoom, the window or the part the canvas shows sideways changed:
+      // not as its text is typed.
+      const seen =
+        sideways === null ? "" : `${Math.round(sideways.left)}-${Math.round(sideways.right)}`;
+      const key = `${Math.round(edge.width)}×${Math.round(edge.height)}@${zoom}|${outer?.innerWidth}|${seen}`;
       if (key === placed.current) return;
       placed.current = key;
       const box = paddingBoxOf(element);
@@ -361,8 +385,6 @@ export function useAddPlace(
       for (const bar of document.querySelectorAll(ACTION_BAR)) {
         obstacles.push(bar.getBoundingClientRect());
       }
-      const frame = (view.frameElement ?? null) as HTMLElement | null;
-      const sideways = frame === null ? null : visibleSideways(frame);
       const shown =
         sideways === null
           ? { left: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY }
@@ -378,6 +400,17 @@ export function useAddPlace(
     const resizes = new view.ResizeObserver(() => place());
     resizes.observe(outline);
     outer?.addEventListener("resize", place);
+    // The canvas scrolled sideways, at 100% or more: the part it shows moved (PR 1901's review).
+    // Once a frame, however many scrolls it brings.
+    let scrolled = 0;
+    const stopOuterScroll = onFrameScrolled(outer, view.frameElement, () => {
+      if (scrolled === 0) {
+        scrolled = view.requestAnimationFrame(() => {
+          scrolled = 0;
+          place();
+        });
+      }
+    });
     // Placed again, whatever its key: once the site's fonts load, which size its text and hints
     // afresh (a hint wraps one way in the fallback font and another in the site's).
     const fontsLoaded = () => {
@@ -386,19 +419,27 @@ export function useAddPlace(
     };
     document.fonts?.addEventListener("loadingdone", fontsLoaded);
     // A hint drawn afresh: `keepHintsOnPage` gives it the room it wraps in, and moves it, after the
-    // + is first placed, and as the zoom and the window change (#1789). Its style only, so text
-    // typed in the section doesn't move the +.
-    const hintsChanged = new view.MutationObserver(fontsLoaded);
+    // + is first placed, and as the zoom and the window change (#1789). A hint's style, or a hint
+    // come or gone, such as a button's once it's turned off, even with no style written for it
+    // (PR 1901's review); never text typed in the section.
+    const hintsChanged = new view.MutationObserver((changes) => {
+      if (changes.some(movesHint)) fontsLoaded();
+    });
     const section = document.querySelector(componentSelector(nodeId));
     if (section !== null) {
-      for (const hint of section.querySelectorAll(`[${CANVAS_HINT_ATTRIBUTE}]`)) {
-        hintsChanged.observe(hint, { attributes: true, attributeFilter: ["style"] });
-      }
+      hintsChanged.observe(section, {
+        attributes: true,
+        attributeFilter: ["style"],
+        childList: true,
+        subtree: true,
+      });
     }
     return () => {
       hintsChanged.disconnect();
       resizes.disconnect();
       outer?.removeEventListener("resize", place);
+      stopOuterScroll();
+      if (scrolled !== 0) view.cancelAnimationFrame(scrolled);
       document.fonts?.removeEventListener("loadingdone", fontsLoaded);
       replace.current = null;
     };
@@ -430,14 +471,6 @@ const roomStyle = (places: GripPlaces) =>
 /** No inset: the padding grips on the outline's edges. */
 const NO_INSET: Readonly<Record<BoxSide, number>> = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** The side across from `side`. */
-const OPPOSITE: Readonly<Record<BoxSide, BoxSide>> = {
-  top: "bottom",
-  bottom: "top",
-  left: "right",
-  right: "left",
-};
-
 /**
  * Which way a drag makes a side larger: padding grows as its grip goes in, towards the content,
  * margin as its grip goes out, away from the element.
@@ -457,21 +490,30 @@ function nearestToken(property: BoxHandleField["property"], pixels: number): Spa
   return best;
 }
 
-/** `box` with `sides` set to `token`, or unset (each side's own spacing) for `undefined`. */
-function withSides(
-  box: BoxValue,
-  sides: readonly BoxSide[],
-  token: SpacingToken | undefined,
-): BoxValue {
-  const next: { -readonly [K in BoxSide]?: SpacingToken } = {};
-  for (const side of BOX_SIDES) {
-    const size = sides.includes(side) ? token : box[side];
-    if (size !== undefined) next[side] = size;
-  }
-  return next;
+const sameBox = (a: BoxValue, b: BoxValue) => BOX_SIDES.every((side) => a[side] === b[side]);
+
+/** The modifier keys a press or a key held. */
+type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
+
+/**
+ * The sides a grip sets with `keys` held ({@link sidesFor}): its own; with Shift the side across
+ * too; with Ctrl/Cmd+Shift every side. A drag and the picker choose them the same way.
+ */
+function scopeOf(keys: HeldKeys): BoxScope {
+  if (!keys.shiftKey) return "side";
+  return keys.ctrlKey || keys.metaKey ? "every" : "pair";
 }
 
-const sameBox = (a: BoxValue, b: BoxValue) => BOX_SIDES.every((side) => a[side] === b[side]);
+/** The attribute giving each grip its place in the order Tab and the arrows meet them. */
+const GRIP_INDEX = "data-wf-grip";
+
+/** The keys that move between a selection's grips (#1830), and which way. */
+const GRIP_STEPS: Readonly<Record<string, -1 | 1>> = {
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+};
 
 /** What the readout shows while a grip is dragged. */
 type Readout = { readonly field: BoxHandleField; readonly side: BoxSide; readonly token: string };
@@ -489,14 +531,19 @@ export type SpacingHandlesProps = {
    */
   readonly breakpoint: () => Breakpoint;
   readonly onFieldDrag: (drag: FieldDrag) => void;
+  /** A grip pressed without a drag, or Enter or Space on it: its picker (#1830). */
+  readonly onGripPicker: (picker: GripPicker) => void;
 };
 
 /**
  * Grips on the selected element's edges for its padding and margin (1.32, F-ED-25). Dragging one
  * sets that side to the token nearest where it is let go, shown live and as one undo step. With
  * Shift the side across changes too, with Ctrl/Cmd+Shift every side. Alt-click sets the side back
- * to the element's own spacing ("Default"). Esc cancels a drag. The grips are for the mouse; the
- * Edit panel sets the same values from the keyboard.
+ * to the element's own spacing ("Default"). Esc cancels a drag.
+ *
+ * A press let go without a drag, or Enter or Space on a grip, asks for its picker instead (#1830),
+ * with the sides the keys held chose. The grips are one Tab stop, the last one used, and the arrow
+ * keys move between them; their keys go no further, so Enter never starts editing text.
  */
 export function SpacingHandles({
   nodeId,
@@ -504,7 +551,19 @@ export function SpacingHandles({
   props,
   breakpoint: shownBreakpoint,
   onFieldDrag,
+  onGripPicker,
 }: SpacingHandlesProps) {
+  // Every grip in the order Tab and the arrows meet them: padding, then margin, as drawn.
+  const order = (["padding", "margin"] as const).flatMap((property) =>
+    fields
+      .filter((field) => field.property === property)
+      .flatMap((field) => field.sides.map((side) => ({ field, side }))),
+  );
+
+  // The grip the keyboard's Tab reaches, one for the whole selection (#1830): the last one used,
+  // the first again for another element.
+  const [tabStop, setTabStop] = useState({ nodeId, index: 0 });
+  const stopAt = tabStop.nodeId === nodeId && tabStop.index < order.length ? tabStop.index : 0;
   const [readout, setReadout] = useState<Readout | null>(null);
   // Cancels the drag going on, if any: grips that go mid-drag (the selection or the mode changed)
   // leave no listeners behind, and no change half made.
@@ -614,15 +673,13 @@ export function SpacingHandles({
     if (!frame || element === null || element === undefined) {
       return;
     }
-    // The value for the device the canvas shows.
-    const breakpoint = shownBreakpoint();
-    const before = boxValueOf(resolveResponsive(responsiveBoxOf(props?.[field.name]), breakpoint));
+    const before = shownValue(field);
     const report = (phase: FieldDrag["phase"], value: BoxValue) =>
       onFieldDrag({ phase, nodeId, field: field.name, value });
 
     if (event.altKey) {
       report("start", before);
-      report("commit", withSides(before, [side], undefined));
+      report("commit", boxWithSides(before, [side], undefined));
       return;
     }
 
@@ -635,18 +692,29 @@ export function SpacingHandles({
     const direction = growth(field.property, side);
     const from = vertical ? event.clientY : event.clientX;
     let current = before;
-    report("start", before);
-
-    const sidesFor = (moved: PointerEvent): readonly BoxSide[] => {
-      if (moved.shiftKey && (moved.ctrlKey || moved.metaKey)) return field.sides;
-      const across = OPPOSITE[side];
-      return moved.shiftKey && field.sides.includes(across) ? [side, across] : [side];
+    // A drag starts once the pointer leaves the click's slop: a press let go before that opens
+    // the picker instead, and changes nothing (#1830).
+    let started = false;
+    const held: HeldKeys = {
+      shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
     };
     const move = (moved: PointerEvent) => {
+      if (!started) {
+        started = true;
+        report("start", before);
+      }
       const delta = ((vertical ? moved.clientY : moved.clientX) - from) * direction;
       const token = nearestToken(field.property, startPixels + delta);
-      setReadout({ field, side, token: t(`field.spacing.${token}`) });
-      const next = withSides(before, sidesFor(moved), token);
+      const shown = t(`field.spacing.${token}`);
+      // Drawn again only when what it says changes, not on every move.
+      setReadout((last) =>
+        last?.field === field && last.side === side && last.token === shown
+          ? last
+          : { field, side, token: shown },
+      );
+      const next = boxWithSides(before, sidesFor(scopeOf(moved), side, field.sides), token);
       if (!sameBox(next, current)) {
         current = next;
         report("update", next);
@@ -667,27 +735,99 @@ export function SpacingHandles({
       },
       onCancel: () => {
         finished();
-        report("cancel", before);
+        if (started) report("cancel", before);
+      },
+      click: {
+        at: { x: event.clientX, y: event.clientY },
+        onClick: () => {
+          finished();
+          openPicker(grip, field, side, held);
+        },
       },
     });
+  };
+
+  /** The field's value for the device the canvas shows, as a drag and the picker start from. */
+  const shownValue = (field: BoxHandleField): BoxValue =>
+    boxValueOf(resolveResponsive(responsiveBoxOf(props?.[field.name]), shownBreakpoint()));
+
+  const openPicker = (grip: HTMLElement, field: BoxHandleField, side: BoxSide, keys: HeldKeys) => {
+    // The grip and the band of the page its side takes: the picker opens past both, so it never
+    // covers the side it sets, flipped or not (#1830).
+    const element = elementOf(grip.ownerDocument, nodeId);
+    const box = unionOf(
+      grip.getBoundingClientRect(),
+      element === null || element === undefined ? null : sideBand(element, field, side),
+    );
+    const from = inEditorWindow(grip.ownerDocument, box.left, box.top);
+    const to = inEditorWindow(grip.ownerDocument, box.right, box.bottom);
+    onGripPicker({
+      nodeId,
+      field: field.name,
+      side,
+      label: field.label,
+      sides: field.sides,
+      scope: scopeOf(keys),
+      value: shownValue(field),
+      ...from,
+      width: to.x - from.x,
+      height: to.y - from.y,
+      // Into the canvas's frame first: the picker had the focus in the editor's window.
+      focusGrip: () => {
+        (grip.ownerDocument.defaultView?.frameElement as HTMLElement | null | undefined)?.focus();
+        grip.focus();
+      },
+    });
+  };
+
+  /** A grip's own keys (#1830), kept from the canvas's shortcuts: Enter edits text there. */
+  const onGripKey = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    field: BoxHandleField,
+    side: BoxSide,
+    index: number,
+  ) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      openPicker(event.currentTarget, field, side, event);
+      return;
+    }
+    // A plain arrow only: with Ctrl, Cmd or Alt held it's the app's shortcut (select the child…).
+    const step = event.ctrlKey || event.metaKey || event.altKey ? undefined : GRIP_STEPS[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = (index + step + order.length) % order.length;
+    // Its focus makes it the Tab stop.
+    event.currentTarget.ownerDocument
+      .querySelector<HTMLElement>(`[${GRIP_INDEX}="${next}"]`)
+      ?.focus();
   };
 
   // The room each side's grip has on the page's edge, on every grip: the margin grips aren't in
   // the padding grips' box.
   const rooms = roomStyle(places);
   const grips = (property: BoxHandleField["property"]) =>
-    fields
-      .filter((field) => field.property === property)
-      .flatMap((field) =>
-        field.sides.map((side) => (
+    order
+      .map((grip, index) => ({ ...grip, index }))
+      .filter(({ field }) => field.property === property)
+      .map(({ field, side, index }) => {
+        const size = shownValue(field)[side];
+        return (
           <button
             key={`${field.name}-${side}`}
             type="button"
-            tabIndex={-1}
-            aria-hidden
-            className="wf-grip"
+            tabIndex={index === stopAt ? 0 : -1}
+            aria-label={t("canvas.spacing.readout", {
+              field: field.label,
+              side: t(`field.side.${side}`),
+              size: t(size === undefined ? "editPanel.box.default" : `field.spacing.${size}`),
+            })}
+            className="wf-grip wf-focus"
             data-property={field.property}
             data-side={side}
+            {...{ [GRIP_INDEX]: index }}
             style={rooms}
             data-wf-tip={t("canvas.spacing.handle", {
               field: field.label,
@@ -695,9 +835,15 @@ export function SpacingHandles({
             })}
             onPointerDown={(event) => begin(event, field, side)}
             onClick={(event) => event.stopPropagation()}
+            onFocus={() =>
+              setTabStop((last) =>
+                last.nodeId === nodeId && last.index === index ? last : { nodeId, index },
+              )
+            }
+            onKeyDown={(event) => onGripKey(event, field, side, index)}
           />
-        )),
-      );
+        );
+      });
 
   return (
     <>
@@ -723,6 +869,68 @@ export function SpacingHandles({
       )}
     </>
   );
+}
+
+/** An edge-aligned box, in the canvas document's pixels. */
+type Edges = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+};
+
+/** The box holding `a` and `b`; `a` without a `b`. */
+function unionOf(a: Edges, b: Edges | null): Edges {
+  if (b === null) return a;
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom),
+  };
+}
+
+/**
+ * The band of the page `field`'s `side` of `element` takes, in the canvas document: its padding
+ * inside that edge, or its margin outside it. Zero deep for a side with none.
+ */
+export function sideBand(element: Element, field: BoxHandleField, side: BoxSide): Edges {
+  const measured = field.property === "padding" ? paddingBoxOf(element) : element;
+  const edge = measured.getBoundingClientRect();
+  const view = measured.ownerDocument.defaultView;
+  const size = Number.parseFloat(
+    view?.getComputedStyle(measured)[`${field.property}${capital(side)}`] ?? "",
+  );
+  const depth = Number.isNaN(size) ? 0 : size;
+  const whole = { left: edge.left, top: edge.top, right: edge.right, bottom: edge.bottom };
+  // Into the box for padding, out of it for margin.
+  const inward = field.property === "padding" ? 1 : -1;
+  switch (side) {
+    case "top": {
+      const far = edge.top + inward * depth;
+      return { ...whole, top: Math.min(edge.top, far), bottom: Math.max(edge.top, far) };
+    }
+    case "bottom": {
+      const far = edge.bottom - inward * depth;
+      return {
+        ...whole,
+        top: Math.min(edge.bottom, far),
+        bottom: Math.max(edge.bottom, far),
+      };
+    }
+    case "left": {
+      const far = edge.left + inward * depth;
+      return { ...whole, left: Math.min(edge.left, far), right: Math.max(edge.left, far) };
+    }
+    case "right": {
+      const far = edge.right - inward * depth;
+      return {
+        ...whole,
+        left: Math.min(edge.right, far),
+        right: Math.max(edge.right, far),
+      };
+    }
+  }
 }
 
 const capital = <T extends string>(side: T) =>

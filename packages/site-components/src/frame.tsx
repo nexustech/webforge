@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { INVERSE_THEME } from "@webforge/model";
+import { INVERSE_THEME, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { createContext, type ReactNode } from "react";
 import {
   APPEARANCE_FIELD_NAMES,
@@ -47,11 +47,8 @@ export function sectionPadding(value: unknown, underHeader = false): string {
   return boxClasses(value, "padding", SECTION_PADDING, undefined, underHeader);
 }
 
-/**
- * The column that holds a section's padding when the section, a band across the page, holds none
- * itself (#643): the editor's padding grips measure it.
- */
-export const PADDED_COLUMN_CLASS = "site-section-column";
+// The column that holds a section's padding (#643), named in the model for the editor and tests.
+export { PADDED_COLUMN_CLASS };
 
 /**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and

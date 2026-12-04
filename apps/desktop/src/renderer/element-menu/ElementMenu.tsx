@@ -8,6 +8,7 @@ import {
   LabelWithReason,
   type MenuPoint,
   MenuPointTrigger,
+  menuPointWithin,
   reasonRow,
   useMenuClearance,
   useMenuDialog,
@@ -147,8 +148,7 @@ export function ElementMenu({
     }
     // The point in the window: the keyboard's (Shift+F10) is the element's foot and 16 px in from
     // its left edge, outside the window for a tall, wide or scrolled element (#1771).
-    const x = Math.min(Math.max(at.x, 0), window.innerWidth);
-    const y = Math.min(Math.max(at.y, clearance), window.innerHeight);
+    const { x, y } = menuPointWithin(at, clearance);
     // Its items' height, with its border, against the room Radix gives it on each side. Whole
     // pixels, so a side fits only with one to spare: at 125% one short by a fraction scrolled.
     const needed = element.scrollHeight + element.offsetHeight - element.clientHeight + 1;

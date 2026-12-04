@@ -26,6 +26,7 @@ import type {
   CanvasEngine,
   ElementRequest,
   FieldDrag,
+  GripPicker,
   HistoryCommandHandler,
   InsertPoint,
   TextSplit,
@@ -162,6 +163,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   const addRequests = emitter<InsertPoint>();
   const fieldDrags = emitter<FieldDrag>();
+  const gripPickers = emitter<GripPicker>();
   const elementRequests = emitter<ElementRequest>();
   const textSplits = emitter<TextSplit>();
   const contextMenus = emitter<CanvasContextMenu>();
@@ -351,6 +353,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     addRequest: addRequests.emit,
     elementRequest: elementRequests.emit,
     fieldDrag: fieldDrags.emit,
+    gripPicker: gripPickers.emit,
   });
 
   const dictionary = puckDictionary();
@@ -562,6 +565,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     onTextSplit: textSplits.add,
 
     onFieldDrag: fieldDrags.add,
+    onGripPicker: gripPickers.add,
 
     onContextMenu: contextMenus.add,
 

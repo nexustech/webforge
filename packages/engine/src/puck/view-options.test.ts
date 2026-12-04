@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { PADDED_COLUMN_CLASS } from "@webforge/site-components";
+import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViewOptions } from "../canvas-engine.js";
 import { applyViewOptions } from "./view-options.js";

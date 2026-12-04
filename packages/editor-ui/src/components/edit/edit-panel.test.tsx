@@ -570,7 +570,7 @@ describe("EditPanel", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Hi/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Hi" }));
     expect(screen.getByRole("textbox", { name: "Words" })).toHaveProperty("value", "Hi");
   });
 
@@ -774,7 +774,7 @@ describe("disabled fields and fields with an error (R11)", () => {
   it("opens a disabled list's item to show its fields, disabled too", async () => {
     draw({ disabled: true });
 
-    await userEvent.click(screen.getByRole("button", { name: /Hi/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Hi" }));
     expect(screen.getByRole("textbox", { name: "Words" }).matches(":disabled")).toBe(true);
   });
 
@@ -1487,11 +1487,11 @@ describe("list renderer (F-ED-6)", () => {
     expect(screen.getByRole("group", { name: "Testimonials" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Lovely bread" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Testimonial 2" })).toBeDefined();
-    expect(screen.getAllByRole("button", { name: "Move Testimonial up" })[0]).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Move “Lovely bread” up" })).toHaveProperty(
       "disabled",
       true,
     );
-    expect(screen.getAllByRole("button", { name: "Move Testimonial down" })[1]).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Move “Testimonial 2” down" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -1500,10 +1500,9 @@ describe("list renderer (F-ED-6)", () => {
   it("reports moves, deletes and adds as list changes", async () => {
     const { onChange, user } = renderList();
 
-    await user.click(
-      screen.getAllByRole("button", { name: "Move Testimonial down" })[0] as Element,
-    );
-    await user.click(screen.getAllByRole("button", { name: "Delete Testimonial" })[1] as Element);
+    // Each row's buttons carry its name (#1934).
+    await user.click(screen.getByRole("button", { name: "Move “Lovely bread” down" }));
+    await user.click(screen.getByRole("button", { name: "Delete “Testimonial 2”" }));
     await user.click(screen.getByRole("button", { name: "Add Testimonial" }));
 
     expect(onChange.mock.calls).toEqual([
@@ -1534,7 +1533,7 @@ describe("list renderer (F-ED-6)", () => {
   it("moves focus to the next row when an item is deleted, or to Add when none is left", async () => {
     const { view, user } = renderList();
 
-    await user.click(screen.getAllByRole("button", { name: "Delete Testimonial" })[0] as Element);
+    await user.click(screen.getByRole("button", { name: "Delete “Lovely bread”" }));
     view.rerender(
       <EditPanel
         heading="Testimonials"
@@ -1545,7 +1544,7 @@ describe("list renderer (F-ED-6)", () => {
     );
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Testimonial 1" }));
 
-    await user.click(screen.getByRole("button", { name: "Delete Testimonial" }));
+    await user.click(screen.getByRole("button", { name: "Delete “Testimonial 1”" }));
     view.rerender(
       <EditPanel
         heading="Testimonials"
@@ -1687,8 +1686,9 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: "Move Attribute up" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Delete Attribute" })).toHaveLength(2);
+    expect(screen.queryAllByRole("button", { name: /^Move / })).toEqual([]);
+    expect(screen.getByRole("button", { name: "Delete “role”" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Delete “title”" })).toBeDefined();
   });
 
   it("goes back to the stored text with Esc", async () => {

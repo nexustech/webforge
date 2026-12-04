@@ -1,4 +1,5 @@
 import type { CanvasContextMenu } from "../canvas-engine.js";
+import { frameZoom } from "./canvas-zoom.js";
 import { COMPONENT, COMPONENT_ATTRIBUTE, componentSelector, shownElementOf } from "./puck-dom.js";
 
 /** Editable text: where the browser's own menu has the spelling suggestions. */
@@ -16,6 +17,23 @@ export type ContextMenuOptions = {
   /** The selected element, which the keyboard's menu key opens the menu for. */
   readonly selected: () => string | null;
 };
+
+/**
+ * `x`, `y` in the canvas document `document` as a point in the editor window, where the app draws
+ * its menus: the canvas's frame moved and scaled by its zoom. Unchanged without a frame.
+ */
+export function inEditorWindow(
+  document: Document,
+  x: number,
+  y: number,
+): { readonly x: number; readonly y: number } {
+  // The iframe element belongs to the editor window, so `instanceof` against this realm fails.
+  const frame = document.defaultView?.frameElement as HTMLElement | null | undefined;
+  if (frame === null || frame === undefined) return { x, y };
+  const box = frame.getBoundingClientRect();
+  const scale = frameZoom(frame);
+  return { x: box.left + x * scale, y: box.top + y * scale };
+}
 
 /**
  * Reports requests for the element menu on the canvas document `document` (1.35), at their point
@@ -44,15 +62,7 @@ export function installContextMenu(
     }
   };
 
-  /** `x`, `y` in the canvas document as a point in the editor window. */
-  const inEditor = (x: number, y: number) => {
-    // The iframe element belongs to the editor window, so `instanceof` against this realm fails.
-    const frame = document.defaultView?.frameElement as HTMLElement | null | undefined;
-    if (frame === null || frame === undefined) return { x, y };
-    const box = frame.getBoundingClientRect();
-    const scale = frame.offsetWidth > 0 ? box.width / frame.offsetWidth : 1;
-    return { x: box.left + x * scale, y: box.top + y * scale };
-  };
+  const inEditor = (x: number, y: number) => inEditorWindow(document, x, y);
 
   const onContextMenu = (event: MouseEvent) => {
     const press = pressed;

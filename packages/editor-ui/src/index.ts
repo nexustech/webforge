@@ -207,6 +207,7 @@ export {
   type MenuPoint,
   MenuPointTrigger,
   menuPointOf,
+  menuPointWithin,
   QUIET_CONTROL_CLASSES,
   RowActions,
   type RowActionsProps,

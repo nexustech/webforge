@@ -342,7 +342,10 @@ test("keeps a Table with no rows open on the canvas, and lays a row added again 
   await expect(list.getByRole("listitem")).toHaveCount(3);
 
   for (let rows = 3; rows > 0; rows -= 1) {
-    await list.getByRole("button", { name: "Delete Table row" }).first().click();
+    await list
+      .getByRole("button", { name: /^Delete “/ })
+      .first()
+      .click();
     await expect(canvas().locator("tr.site-table-row")).toHaveCount(rows - 1);
   }
 
