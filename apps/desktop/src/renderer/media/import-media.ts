@@ -88,12 +88,12 @@ const filesPerRequest = (total: number) =>
  * Groups files into requests the main process takes: at most 100 MB and `most` files each (50 at
  * most).
  */
-function batches(
-  files: readonly DroppedFileLike[],
+function batches<F extends { readonly size: number }>(
+  files: readonly F[],
   most: number = MAX_MEDIA_FILES,
-): DroppedFileLike[][] {
-  const groups: DroppedFileLike[][] = [];
-  let current: DroppedFileLike[] = [];
+): F[][] {
+  const groups: F[][] = [];
+  let current: F[] = [];
   let bytes = 0;
   for (const file of files) {
     if (
@@ -125,25 +125,33 @@ export async function importDroppedFiles(
 ): Promise<DropImportResult> {
   const items: MediaMeta[] = [];
   const rejected: Rejected[] = [];
+  // Each file by its place in the drop, never its name: two of the same name are two files, and
+  // main may name one it adds differently (#1788).
+  const placed = files.map((file, index) => ({ file, index, size: file.size }));
   // Files over 50 MB aren't read; each is said once the import reaches it (#1745).
   const tooLarge = (file: DroppedFileLike) => file.size > MAX_MEDIA_BYTES;
+  const said = new Set<number>();
   const reached = (upTo: number) => {
-    for (const file of files.slice(0, upTo)) {
-      if (tooLarge(file) && !rejected.some((each) => each.fileName === file.name)) {
+    for (const { file, index } of placed.slice(0, upTo)) {
+      if (tooLarge(file) && !said.has(index)) {
+        said.add(index);
         rejected.push({ fileName: file.name, reason: "too-large" });
       }
     }
   };
+  // Past the last file sent: where a stopped import reached.
+  let sentUpTo = 0;
   let done = count.done;
   const most = filesPerRequest(count.total);
   for (const group of batches(
-    files.filter((file) => !tooLarge(file)),
+    placed.filter(({ file }) => !tooLarge(file)),
     most,
   )) {
     if (signal?.aborted === true) break;
-    reached(files.indexOf(group[0] as DroppedFileLike));
+    reached(group[0]?.index ?? 0);
+    sentUpTo = (group.at(-1)?.index ?? 0) + 1;
     const read = await Promise.all(
-      group.map(async (file) => {
+      group.map(async ({ file }) => {
         try {
           return { fileName: file.name, data: new Uint8Array(await file.arrayBuffer()) };
         } catch {
@@ -167,25 +175,8 @@ export async function importDroppedFiles(
     }
   }
   // Stopped, those it never reached aren't said; otherwise every one is.
-  reached(signal?.aborted === true ? lastSentIndex(files, items, rejected) : files.length);
+  reached(signal?.aborted === true ? sentUpTo : files.length);
   return { status: "imported", items, rejected };
-}
-
-/** Past the last of `files` that was sent or said, for what a stopped import reached. */
-function lastSentIndex(
-  files: readonly DroppedFileLike[],
-  items: readonly MediaMeta[],
-  rejected: readonly Rejected[],
-): number {
-  const names = new Set([
-    ...items.map((item) => item.fileName),
-    ...rejected.map((each) => each.fileName),
-  ]);
-  let last = 0;
-  files.forEach((file, index) => {
-    if (names.has(file.name)) last = index + 1;
-  });
-  return last;
 }
 
 /**
