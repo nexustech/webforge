@@ -217,18 +217,23 @@ export function parseHelpContents(readme: string): readonly HelpContentsGroup[] 
   return groups.filter((group) => group.pages.length > 0);
 }
 
-/** A page's words, each once, in lower case: its title's, its summary's and all of them. */
+/**
+ * A page's words, each once, in lower case: its title's, its summary's and all of them; and its
+ * title, summary and text in lower case, to find a word in as typed.
+ */
 type PageWords = {
   readonly title: ReadonlySet<string>;
   readonly summary: ReadonlySet<string>;
   readonly all: ReadonlySet<string>;
+  readonly lower: { readonly title: string; readonly summary: string; readonly text: string };
 };
 
 /** A run of letters or digits: a word, as the search compares them. */
 const WORD = /[\p{L}\p{N}]+/gu;
 
-function wordsOf(text: string): Set<string> {
-  return new Set(text.toLowerCase().match(WORD) ?? []);
+/** `lower`'s words, each once: it's in lower case already. */
+function wordsOf(lower: string): Set<string> {
+  return new Set(lower.match(WORD) ?? []);
 }
 
 /** Each page's words, worked out once per page. */
@@ -237,9 +242,19 @@ const PAGE_WORDS = new WeakMap<HelpPage, PageWords>();
 function pageWordsOf(page: HelpPage): PageWords {
   const known = PAGE_WORDS.get(page);
   if (known !== undefined) return known;
-  const title = wordsOf(page.title);
-  const summary = wordsOf(page.summary);
-  const words = { title, summary, all: new Set([...title, ...summary, ...wordsOf(page.text)]) };
+  const lower = {
+    title: page.title.toLowerCase(),
+    summary: page.summary.toLowerCase(),
+    text: page.text.toLowerCase(),
+  };
+  const title = wordsOf(lower.title);
+  const summary = wordsOf(lower.summary);
+  const words = {
+    title,
+    summary,
+    all: new Set([...title, ...summary, ...wordsOf(lower.text)]),
+    lower,
+  };
   PAGE_WORDS.set(page, words);
   return words;
 }
@@ -257,11 +272,10 @@ type Where = { readonly title: boolean; readonly summary: boolean };
 
 /** Where `word` is in `page`, as typed: anywhere in a word, as the search always has. */
 function foundAsTyped(page: HelpPage, word: string): Where | undefined {
-  const title = page.title.toLowerCase().includes(word);
-  const summary = page.summary.toLowerCase().includes(word);
-  return title || summary || page.text.toLowerCase().includes(word)
-    ? { title, summary }
-    : undefined;
+  const { lower } = pageWordsOf(page);
+  const title = lower.title.includes(word);
+  const summary = lower.summary.includes(word);
+  return title || summary || lower.text.includes(word) ? { title, summary } : undefined;
 }
 
 /** Every page's words together, worked out once per list of pages. */
