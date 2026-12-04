@@ -15,7 +15,7 @@ import { useDraft } from "./use-draft.js";
  * sides it sets may hold others, so its caller compares.
  *
  * Under it, the range it takes, before anything is typed (#1945), in the line a problem then takes,
- * so the popover keeps its size and place. The Edit panel says the range in the field's help line
+ * sized for the problem's words, so the popover keeps its size and place. The Edit panel says the range in the field's help line
  * instead, once for every side (`hint={false}`), and shows only a problem there.
  */
 export function BoxPxInput({
@@ -46,11 +46,12 @@ export function BoxPxInput({
   const hintId = `${id}-hint`;
   const labelId = `${id}-label`;
   const max = String(BOX_PX_MAX);
+  const pxError = t("editPanel.box.pxError", { max });
 
   const set = () => {
     const next = boxPxOf(draft.text);
     if (next === undefined) {
-      draft.refuse(t("editPanel.box.pxError", { max }));
+      draft.refuse(pxError);
     } else {
       draft.drop();
       onSet(next);
@@ -88,10 +89,22 @@ export function BoxPxInput({
           if (setOnBlur && draft.typed) set();
         }}
       />
-      {draft.problem === null && hint ? (
-        <p id={hintId} className="m-0 text-2xs text-muted-foreground">
-          {t("editPanel.box.pxRange", { max })}
-        </p>
+      {hint ? (
+        // The range, or a problem in its place, in one cell as wide and tall as the problem's words
+        // (a hidden ::before of them, which isn't read): the popover holding it keeps its size and
+        // place, the field still under the pointer, as they swap (#1945).
+        <div
+          data-room={pxError}
+          className="grid text-2xs before:invisible before:[grid-area:1/1] before:content-[attr(data-room)]"
+        >
+          {draft.problem === null ? (
+            <p id={hintId} className="m-0 text-muted-foreground [grid-area:1/1]">
+              {t("editPanel.box.pxRange", { max })}
+            </p>
+          ) : (
+            <ErrorText id={errorId} className="text-2xs [grid-area:1/1]" message={draft.problem} />
+          )}
+        </div>
       ) : (
         <ErrorText id={errorId} className="text-2xs" message={draft.problem ?? undefined} />
       )}
