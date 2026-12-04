@@ -6,7 +6,7 @@ import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
 import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
 import { starterSite } from "../../shared/starter-site.js";
-import { endSiteOpening } from "../start/index.js";
+import { endSiteOpening, openSiteWith } from "../start/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createVersionActions } from "./version-actions.js";
 
@@ -322,6 +322,22 @@ describe("Version History's actions (4.6)", () => {
       t("versionHistory.newSiteName", { site, version: "Before the menu" }),
     );
     expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it("opens a version as a new site only when no other open is going, as every open (#1788)", async () => {
+    const versions = fakeVersions();
+    const { actions } = setUp(versions);
+    // Another open, from the start screen or a menu, still going.
+    let answer: (result: ProjectResult) => void = () => undefined;
+    const other = openSiteWith(() => new Promise((resolve) => (answer = resolve)), vi.fn());
+
+    await actions.openAsNewSite(summary());
+    expect(versions.openAsNewSite).not.toHaveBeenCalled();
+
+    answer({ status: "canceled" });
+    await other;
+    await actions.openAsNewSite(summary());
+    expect(versions.openAsNewSite).toHaveBeenCalledOnce();
   });
 
   it("opens nothing when the person cancels, and says why when it fails", async () => {
