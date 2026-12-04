@@ -53,6 +53,9 @@ export async function sizeWindow(
  */
 export async function openBothColumns(page: Page): Promise<void> {
   // The window folds as it's resized, before the next frame is drawn: two frames on, it has.
+  // Frames, not a wait for the strip: a narrow window doesn't always fold. One the left was opened
+  // in stays as it is made narrower still, so the strip can't be waited for without knowing how
+  // the window got here.
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>

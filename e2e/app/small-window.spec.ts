@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ let dir: string;
 test.beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "webforge-small-"));
   // The start screen first, made small, so the site opens at that size: its first layout.
-  app = await launchDesktopApp({ site: false });
+  app = await launchDesktopApp({ site: false, userDataDir: userData() });
   page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
@@ -44,6 +44,34 @@ test.afterEach(async () => {
   await app.close();
   await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
+
+/** The app's user data, kept across a restart. */
+const userData = () => join(dir, "user-data");
+
+/** The side columns' layout as saved, in percentages of the window's width; none yet, undefined. */
+function savedColumns(): Record<string, number> | undefined {
+  const file = join(userData(), "preferences.json");
+  try {
+    const preferences = existsSync(file)
+      ? (JSON.parse(readFileSync(file, "utf8")) as {
+          panelLayout?: Record<string, Record<string, number>>;
+        })
+      : {};
+    return preferences.panelLayout?.["shell.columns"];
+  } catch {
+    // Read while it's written.
+    return undefined;
+  }
+}
+
+/** The app closed and started again on the same site, its user data kept. */
+async function restart(): Promise<void> {
+  await app.close();
+  app = await launchDesktopApp({ userDataDir: userData(), args: [join(dir, "Bakery.wforge")] });
+  page = await app.firstWindow();
+  await waitForCanvas(page);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
+}
 
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
@@ -359,6 +387,38 @@ test("folds the left column as a window with both open is made small, and opens 
     .poll(async () => Math.round((await leftPanels().boundingBox())?.width ?? 0))
     .toBe(Math.round(width));
 });
+
+// The right column the left's opening folds is folded for the window, not by the person: it opens
+// again once the window is wide, and the layout saved keeps it open, as the person left it.
+for (const [way, openLeft] of [
+  ["its strip's Add", () => leftStrip().getByRole("button", { name: "Add" }).click()],
+  ["Show or Hide Left Panels", () => chooseFromMenu(app, page, "View", "Show or Hide Left Panels")],
+] as const) {
+  test(`opens both columns again once wide, and after a restart, the left opened small with ${way} (#1742)`, async () => {
+    await openBothWide();
+    await expect.poll(() => savedColumns()?.["right"] ?? 0).toBeGreaterThan(10);
+    const wide = savedColumns();
+
+    await resizeTo(960);
+    await expect(leftStrip()).toBeVisible();
+    await openLeft();
+    await expectLeftOpen();
+    if (way === "Show or Hide Left Panels") {
+      // A command's change is saved: the left open as it is now, the right as the person left it.
+      await expect.poll(() => savedColumns()?.["left"]).not.toBe(wide?.["left"]);
+    }
+    expect(savedColumns()?.["right"]).toBe(wide?.["right"]);
+
+    await resizeTo(1440);
+    await expect(leftPanels()).toBeVisible();
+    await expect(rightPanels()).toBeVisible();
+
+    await restart();
+    await resizeTo(1440);
+    await expect(leftPanels()).toBeVisible();
+    await expect(rightPanels()).toBeVisible();
+  });
+}
 
 test("doesn't fold and open again as the window is dragged back and forth across 1100 px (#1742)", async () => {
   await openBothWide();

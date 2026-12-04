@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ResizablePanelHandle, TooltipProvider } from "@webforge/editor-ui";
+import { TooltipProvider } from "@webforge/editor-ui";
 import { ArchiveRestoreIcon, HistoryIcon, SquarePlusIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
-import { expandTo, PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
+import { PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
 
 /** The window's width, as the layout reads it (`window.innerWidth`). */
 function windowWidth(width: number): void {
@@ -765,51 +765,5 @@ describe("ShellLayout", () => {
       const leftColumn = within(screen.getByRole("region", { name: "Left panels" }));
       expect(leftColumn.getByRole("tab", { name: "Add" }).textContent).toBe("Add");
     });
-  });
-});
-
-describe("expandTo", () => {
-  /**
-   * A side column as the library sizes one: under 118 px, halfway to its 200 px, it folds. It opens
-   * at `opensAt`, the strip's 36 px where the library leaves it folded.
-   */
-  const column = (opensAt = 275) => {
-    let px = 36;
-    const handle: ResizablePanelHandle = {
-      collapse: () => {
-        px = 36;
-      },
-      expand: () => {
-        px = opensAt;
-      },
-      getSize: () => ({ asPercentage: (px / 960) * 100, inPixels: px }),
-      isCollapsed: () => px === 36,
-      resize: (size) => {
-        const wanted = Number.parseFloat(String(size));
-        px = wanted < 118 ? 36 : Math.max(wanted, 200);
-      },
-    };
-    return handle;
-  };
-
-  it("opens a column at the width it's given, or where the library opens it", () => {
-    const given = column();
-    expandTo(given, "240px");
-    expect(given.getSize().inPixels).toBe(240);
-    const own = column();
-    expandTo(own);
-    expect(own.getSize().inPixels).toBe(275);
-  });
-
-  it("opens a column at the default when the width it had would fold it again (#1742)", () => {
-    // A width under 118 px, as one read while the window shrank and the interface text grew was.
-    const open = column();
-    expandTo(open, "112px");
-    expect(open.isCollapsed()).toBe(false);
-    expect(open.getSize().inPixels).toBe(300);
-    // Left folded by the library itself.
-    const folded = column(36);
-    expandTo(folded);
-    expect(folded.getSize().inPixels).toBe(300);
   });
 });
