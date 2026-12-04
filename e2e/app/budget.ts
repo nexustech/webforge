@@ -200,7 +200,7 @@ const CI_HOT_SWAP_MS = 100;
 
 /** The stylesheet swap's budget in this run: CI's, or CI's times the local factor. */
 export function hotSwapBudgetMs(): number {
-  return process.env.CI === "true" ? CI_HOT_SWAP_MS : CI_HOT_SWAP_MS * localCpuScale();
+  return timeForRun(CI_HOT_SWAP_MS);
 }
 
 /**
