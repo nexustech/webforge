@@ -345,7 +345,7 @@ describe("StartScreen", () => {
     expect(restart).toHaveBeenCalled();
 
     const remove = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Remove Florist from the list"]',
+      '[aria-label="Remove “Florist” from the list"]',
     );
     // Main's list without it, which the screen reads again.
     project.listRecent.mockResolvedValue([bakery]);
@@ -489,7 +489,7 @@ describe("StartScreen", () => {
     project.pinRecent.mockRejectedValueOnce(new Error("disk full"));
     await render(project);
 
-    const pin = container.querySelector<HTMLButtonElement>('[aria-label="Pin Florist"]');
+    const pin = container.querySelector<HTMLButtonElement>('[aria-label="Pin “Florist”"]');
     await act(async () => pin?.click());
 
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
@@ -518,7 +518,7 @@ describe("StartScreen", () => {
 
     // A toggle (APG): the same name pinned or not, pressed while pinned; the tooltip says what a
     // click does.
-    const pin = () => container.querySelector<HTMLButtonElement>('[aria-label="Pin Florist"]');
+    const pin = () => container.querySelector<HTMLButtonElement>('[aria-label="Pin “Florist”"]');
     // Its tooltip, shown on the keyboard's focus (#1011).
     const tip = async () => {
       await act(async () => pin()?.focus());
@@ -528,14 +528,14 @@ describe("StartScreen", () => {
     };
     expect(pin()?.getAttribute("aria-pressed")).toBe("false");
     expect(pin()?.hasAttribute("title")).toBe(false);
-    expect(await tip()).toBe("Pin Florist to the top");
+    expect(await tip()).toBe("Pin “Florist” to the top");
     await act(async () => pin()?.click());
 
     expect(project.pinRecent).toHaveBeenCalledWith(florist.id, true);
     const names = [...container.querySelectorAll("li")].map((item) => item.textContent);
     expect(names[0]).toContain("Florist");
     expect(pin()?.getAttribute("aria-pressed")).toBe("true");
-    expect(await tip()).toBe("Unpin Florist");
+    expect(await tip()).toBe("Unpin “Florist”");
     await act(async () => pin()?.click());
     expect(project.pinRecent).toHaveBeenLastCalledWith(florist.id, false);
   });

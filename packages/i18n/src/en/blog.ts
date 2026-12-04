@@ -24,11 +24,11 @@ export const blog = {
   // words: a blog post's picture, as the glossary has it
   "blog.firstPost.text": "<p>Write your post here. Its title, date and picture are above.</p>",
   // The banner over the canvas while an element of the design is selected.
-  "blog.banner.one": "Editing the design of {name}: changes show on its 1 post",
-  "blog.banner.many": "Editing the design of {name}: changes show on all {count} posts",
+  "blog.banner.one": "Editing the design of “{name}”: changes show on its 1 post",
+  "blog.banner.many": "Editing the design of “{name}”: changes show on all {count} posts",
   // Asked before an element leaves the design, and so every post (D7).
-  "blog.designDelete.title": "Delete {item} from the Design of {name}?",
-  "blog.designCut.title": "Cut {item} from the Design of {name}?",
+  "blog.designDelete.title": "Delete {item} from the Design of “{name}”?",
+  "blog.designCut.title": "Cut {item} from the Design of “{name}”?",
   "blog.designChange": "Every post shows the change.",
   // What an element of the design shows while the post's field is empty, on the canvas only.
   "blog.empty": "The post's {field}: add it in Page Settings",
@@ -51,17 +51,17 @@ export const blog = {
   "blog.import.done.one": "Imported 1 post",
   "blog.import.done.other": "Imported {count} posts",
   // Where the posts are, by the blog's own name (#1740).
-  "blog.import.doneNext": "They're in Pages, under {blog}.",
+  "blog.import.doneNext": "They're in Pages, under “{blog}”.",
   "blog.import.none": "No posts found in the files: see Help for what they need",
-  "blog.import.tooLarge": "{name} is too large to import: split it into smaller files",
+  "blog.import.tooLarge": "“{name}” is too large to import: split it into smaller files",
   "blog.import.tooMany": "Choose at most 200 files at once",
   // Undo steps.
   "blog.history.imported.one": "Imported 1 post",
   "blog.history.imported.other": "Imported {count} posts",
   "blog.item": "post “{name}”",
   "blog.history.addedBlog": "Added a blog",
-  "blog.history.editedDesign": "Edited the design of {name}",
-  "blog.history.inDesign": " in the design of {name}",
+  "blog.history.editedDesign": "Edited the design of “{name}”",
+  "blog.history.inDesign": " in the design of “{name}”",
   "blog.history.changedPost": "Changed post settings",
   "blog.history.binding": "{item} shows the post's {field}",
   // Renaming a blog, its folder with it, and deleting it while it has no posts (#937).

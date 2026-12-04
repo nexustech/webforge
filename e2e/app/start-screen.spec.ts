@@ -339,13 +339,13 @@ test("pins a site to the top of the Recent list, which it keeps after a restart 
   let page = await startWithoutSite();
   const cards = page.getByRole("listitem");
   await expect(cards.first()).toContainText("Newer");
-  await page.getByRole("button", { name: "Pin Older" }).click();
+  await page.getByRole("button", { name: "Pin “Older”" }).click();
   await expect(cards.first()).toContainText("Older");
   await closeWindow();
 
   page = await startWithoutSite();
   await expect(page.getByRole("listitem").first()).toContainText("Older");
-  await expect(page.getByRole("button", { name: "Pin Older" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "Pin “Older”" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -404,7 +404,7 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
 
   // Newer pinned, and open in the editor from the start screen.
   let page = await startWithoutSite();
-  await page.getByRole("button", { name: "Pin Newer" }).click();
+  await page.getByRole("button", { name: "Pin “Newer”" }).click();
   await page
     .getByRole("button", { name: /^Newer/ })
     .first()

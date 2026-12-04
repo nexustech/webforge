@@ -87,7 +87,9 @@ export const Default: Story = {};
 /** A page's menu. */
 export const PageMenu: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Actions for Cakes" }));
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Actions for “Cakes”" }),
+    );
   },
 };
 
@@ -129,7 +131,7 @@ export const AddPageMenu: Story = {
 export const PageSettings: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Actions for About us" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Actions for “About us”" }));
     await userEvent.click(within(document.body).getByRole("menuitem", { name: "Page Settings…" }));
   },
 };
@@ -174,7 +176,7 @@ export const RenameBlog: Story = {
   args: withBlog,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Actions for Blog" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Actions for “Blog”" }));
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await body.findByRole("menuitem", { name: "Rename…" }));
     // The dialog opens once the menu has closed, then puts focus in its field.
@@ -208,7 +210,9 @@ export const DeleteBlog: Story = {
     })(),
   },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Actions for Blog" }));
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Actions for “Blog”" }),
+    );
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await body.findByRole("menuitem", { name: "Delete…" }));
     await body.findByRole("alertdialog");

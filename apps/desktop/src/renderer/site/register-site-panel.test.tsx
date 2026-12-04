@@ -90,7 +90,7 @@ describe("Site panel", () => {
 
     // The rename dialog starts with it on.
     const pages = within(screen.getByRole("list", { name: "Pages" }));
-    await userEvent.click(pages.getByRole("button", { name: "Actions for About" }));
+    await userEvent.click(pages.getByRole("button", { name: "Actions for “About”" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
     await screen.findByRole("textbox", { name: "Page name" });
     await userEvent.keyboard("Our story");

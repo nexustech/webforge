@@ -32,7 +32,7 @@ export const aiApps = {
   "aiApps.status.connected": "Connected",
   "aiApps.status.idle": "Not connected",
   "aiApps.status.waiting": "Waiting for its key",
-  "aiApps.remove": "Remove {name}…",
+  "aiApps.remove": "Remove “{name}”…",
   "aiApps.removeTitle": "Remove “{name}”?",
   "aiApps.removeDescription":
     "“{name}” can't reach your sites any more. To use it again, add it again with a new key.",
@@ -65,7 +65,8 @@ export const aiApps = {
   "aiApps.add.failed.off": "Turn on Let AI apps connect first.",
   "aiApps.add.failed.failed":
     "{appName} couldn't keep the app's key safe on this computer, so the app wasn't added. Unlock your system's keyring (Keychain on a Mac; GNOME Keyring or KWallet on Linux), then add the app again.",
-  "aiApps.key.title": "{name} is added",
+  "aiApps.key.title": "“{name}” is added",
+  // names: the AI app doing it (T7)
   "aiApps.key.once":
     "Copy its key into {name} now. You won't see it again, and it stops working if {name} doesn't use it within 5 minutes.",
   "aiApps.key.address": "Address",
@@ -80,9 +81,13 @@ export const aiApps = {
     "While {appName} is closed, another program on this computer could answer at this address and get the key. Turn this server off in the app while {appName} is closed.",
   "aiApps.key.done": "Done",
   // While the dialog shows a new app's key (#1245): waiting for it, then connected, or run out.
+  // names: the AI app doing it (T7)
   "aiApps.shown.waiting": "Waiting for {name} to connect. The key works for {time} more.",
+  // names: the AI app doing it (T7)
   "aiApps.shown.connected": "{name} is connected.",
+  // names: the AI app doing it (T7)
   "aiApps.shown.used": "{name} has used its key.",
+  // names: the AI app doing it (T7)
   "aiApps.shown.expired":
     "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again.",
   "aiApps.client.claude.steps": "To connect Claude Desktop",
@@ -97,6 +102,7 @@ export const aiApps = {
   "aiApps.client.claude.shown":
     "Nothing opened the extension. If Claude Desktop is installed, open the file shown in its folder with it.",
   "aiApps.client.claude.failed": "{appName} couldn't make the extension. Try again.",
+  // names: the AI app doing it (T7)
   "aiApps.client.claude.unknown":
     "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again, then install its new extension.",
   "aiApps.client.claudeCode.steps": "To connect Claude Code",
@@ -133,6 +139,7 @@ export const aiApps = {
     "VS Code is opening {appName}'s server. Install it there, and paste the key when VS Code asks for it.",
   "aiApps.client.vscode.failed":
     "VS Code didn't open. If it isn't installed, install it, then choose Install in VS Code again.",
+  // names: the AI app doing it (T7)
   "aiApps.client.vscode.unknown":
     "{name}'s key wasn't used within 5 minutes, so {name} was removed. Add it again.",
   // What VS Code asks for the key with, in its own window.

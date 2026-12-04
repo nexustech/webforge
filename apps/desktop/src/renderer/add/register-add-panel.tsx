@@ -350,7 +350,7 @@ export function registerAddPanel(
         const label =
           item.sharedSectionId === undefined
             ? t("add.palette.add", { item: item.label })
-            : t("add.palette.addCopy", { name: t("history.namedItem", { name: item.label }) });
+            : t("add.palette.addCopy", { name: item.label });
         if (entry === undefined) {
           const removeCommand = registry.register({
             id,

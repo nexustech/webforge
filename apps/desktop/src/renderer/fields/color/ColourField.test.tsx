@@ -466,7 +466,7 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
 
     expect(add).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe(
-      "You already have a colour called brick. Choose another name.",
+      "You already have a colour called “brick”. Choose another name.",
     );
     expect(name.getAttribute("aria-invalid")).toBe("true");
   });

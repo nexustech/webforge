@@ -75,7 +75,7 @@ describe("Site Check's Write One… (#873)", () => {
     const site = session.history.document.getState();
     expect(site.pages[home]?.settings.description).toBe("Sourdough and rye, baked daily.");
     expect(session.history.entries().map((entry) => entry.label)).toEqual([
-      "AI (Assistant): Wrote the description of Rise Bakery",
+      "AI (Assistant): Wrote the description of “Rise Bakery”",
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

@@ -146,9 +146,7 @@ export function nameProblem(
   except?: SharedSectionId,
 ): string | undefined {
   const taken = sharedSectionNamed(site.sharedSections, name, except);
-  return taken === undefined
-    ? undefined
-    : t("canvas.sharedSectionNameTaken", { name: t("history.namedItem", { name: taken.name }) });
+  return taken === undefined ? undefined : t("canvas.sharedSectionNameTaken", { name: taken.name });
 }
 
 /**
@@ -193,7 +191,7 @@ export function saveAsSharedSection(session: SharedSectionSession, name: string)
   const selected = copiedNodeId(copy.props.id, section.props.id);
   session.edit(
     "props",
-    t("history.savedSharedSection", { name: t("history.namedItem", { name }) }),
+    t("history.savedSharedSection", { name }),
     (draft) => {
       const content = draft.pages[ui.pageId]?.doc.content;
       const index = content?.findIndex((node) => node.props.id === section.props.id) ?? -1;
@@ -222,7 +220,7 @@ export function detachCopy(session: SharedSectionSession): boolean {
   if (section === undefined) return false;
   session.edit(
     "props",
-    t("history.detachedSharedSection", { name: t("history.namedItem", { name: shared.name }) }),
+    t("history.detachedSharedSection", { name: shared.name }),
     (draft) => {
       const content = draft.pages[ui.pageId]?.doc.content;
       const index = content?.findIndex((node) => node.props.id === copy.props.id) ?? -1;
@@ -253,8 +251,8 @@ export function renameSharedSection(
   session.edit(
     "props",
     t("history.renamedSharedSection", {
-      name: t("history.namedItem", { name: shared.name }),
-      newName: t("history.namedItem", { name: trimmed }),
+      name: shared.name,
+      newName: trimmed,
     }),
     (draft) => {
       const entry = draft.sharedSections[id];
@@ -301,7 +299,7 @@ export function deleteSharedSection(session: SharedSectionSession, id: SharedSec
       : ui.nodeId;
   session.edit(
     "remove",
-    t("history.deletedSharedSection", { name: t("history.namedItem", { name: shared.name }) }),
+    t("history.deletedSharedSection", { name: shared.name }),
     (draft) => {
       for (const [pageId, byCopy] of sections) {
         const content = draft.pages[pageId]?.doc.content;

@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n/components";
 import type { ColorRole, MenuItem, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import type { ComponentLibrary } from "@webforge/site-components";
-import { elementPlaceName, ON_PAGE, pageName } from "../editor/element-place.js";
+import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
 import { colourRefName } from "../fields/index.js";
 import { ROLE_NAMES } from "../theme/index.js";
 
@@ -48,7 +48,7 @@ export function describePlace(
         item === undefined
           ? place.itemId
           : item.kind === "page"
-            ? (item.label ?? pageName(site, item.pageId))
+            ? (item.label ?? quotablePageName(site, item.pageId))
             : item.label;
       return t("siteCheck.place.menu", { name: label });
     }

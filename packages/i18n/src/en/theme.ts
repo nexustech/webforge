@@ -33,9 +33,13 @@ export const theme = {
 
   // Colours (the glossary's names are `colour.role.*`) and what their contrast lacks (WCAG AA).
   // A change applies at once, its toast saying how far it reached, with Undo (LF-15).
+  // names: a colour's role, the app's own word (Accent)
   "theme.changed.color.one": "{name} colour changed on 1 page",
+  // names: a colour's role, the app's own word (Accent)
   "theme.changed.color.other": "{name} colour changed on {count} pages",
+  // names: a colour's role, the app's own word (Accent)
   "theme.changed.colorReversed.one": "{name} colour changed in reversed sections on 1 page",
+  // names: a colour's role, the app's own word (Accent)
   "theme.changed.colorReversed.other":
     "{name} colour changed in reversed sections on {count} pages",
   "theme.role.surface2": "Second surface",
@@ -192,7 +196,7 @@ export const theme = {
   "theme.studio.own.noMatch": "No colour has that name. Try another, or clear the search.",
   "theme.studio.own.colour": "{name}: its colour",
   "theme.studio.own.name": "{name}: its name",
-  "theme.studio.own.delete": "Delete {name}",
+  "theme.studio.own.delete": "Delete “{name}”",
   "theme.studio.own.deleteTitle": "Delete “{name}”?",
   "theme.studio.own.used.one": "It's used once on your site. What should it become?",
   "theme.studio.own.used.other": "It's used {count} times on your site. What should it become?",
@@ -216,9 +220,9 @@ export const theme = {
   // A use that can't be shown: in a shared section placed on no page, or a design with no posts.
   "theme.studio.oneOff.notShown": "(not on any page)",
   "theme.studio.oneOff.add": "Add to Your Colours…",
-  "theme.studio.oneOff.nearest": "Use {name} Instead",
+  "theme.studio.oneOff.nearest": "Use “{name}” Instead",
   "theme.studio.oneOff.nearestLabel":
-    "Use {name} Instead, the nearest of your colours, everywhere {hex} is used",
+    "Use “{name}” Instead, the nearest of your colours, everywhere {hex} is used",
   "theme.studio.own.hardToReadReversed":
     "As text, hard to read on {background} in reversed sections: {ratio}:1, needs {needed}:1",
   "theme.studio.section.text": "Text",
@@ -259,6 +263,7 @@ export const theme = {
   "theme.studio.cardReversed": "Reversed section",
   "theme.studio.page": "Page",
   "theme.studio.reversed": "Reversed sections",
+  // names: a colour's role, the app's own word (Accent)
   "theme.studio.shades": "Shades of {name}",
   "theme.studio.shade": "{name} {step}",
   "theme.studio.size": "Size",
@@ -285,7 +290,7 @@ export const theme = {
   "theme.image.pickerDescription":
     "Double-click an image, or press Enter, to see the colours it suggests. It stays on this computer.",
   "theme.image.noImages": "Add your logo or an image to Media first.",
-  "theme.image.proposal": "Colours from {name}",
+  "theme.image.proposal": "Colours from “{name}”",
   "theme.image.noColours": "That image has no colours to suggest: it's all clear.",
   "theme.image.unreadable": "That image couldn't be read. Try another.",
   "theme.image.use": "Use These Colours",
@@ -307,7 +312,9 @@ export const theme = {
   "theme.history.textSize": "Changed text size for {style}",
   "theme.history.textScale": "Changed text size",
   "theme.history.textStyle": "Changed text style for {style}",
+  // names: a colour's role, the app's own word (Accent)
   "theme.history.color": "Changed {name} colour",
+  // names: a colour's role, the app's own word (Accent)
   "theme.history.colorReversed": "Changed {name} colour in reversed sections",
   // Your colours (TC-1b, #1218): each add, rename, change and delete one step.
   "theme.history.ownAdded": "Added colour “{name}”",
@@ -350,12 +357,13 @@ export const theme = {
     "Start from a built-in theme or the site's theme, then change it as you like.",
   "theme.own.startFrom": "Start from",
   "theme.own.siteTheme": "The site's theme ({name})",
+  // names: is the new name, which the person then edits
   "theme.own.newName": "{name} copy",
   "theme.own.create": "Create Theme",
-  "theme.own.rename": "Rename {name}…",
+  "theme.own.rename": "Rename “{name}”…",
   "theme.own.renameTitle": "Rename Theme",
   "theme.own.renameButton": "Rename",
-  "theme.own.delete": "Delete {name}…",
+  "theme.own.delete": "Delete “{name}”…",
   "theme.own.deleteTitle": "Delete the Theme “{name}”?",
   "theme.own.deleteDescription": "It's deleted from My themes on this computer.",
   "theme.own.deleteInUse":

@@ -109,7 +109,7 @@ test("an AI app paired in AI apps… changes the site, as undo steps named after
   await dialog().getByRole("radio", { name: "Another app" }).click();
   await dialog().getByRole("textbox", { name: "Name" }).fill("Test client");
   await dialog().getByRole("button", { name: "Add", exact: true }).click();
-  const shown = dialog().getByRole("region", { name: "Test client is added" });
+  const shown = dialog().getByRole("region", { name: "“Test client” is added" });
   await expect(shown.getByText(/You won't see it again/)).toBeVisible();
   const [address, key] = await shown.locator("dd code").allTextContents();
   if (address === undefined || key === undefined) throw new Error("no address or key shown");
@@ -152,7 +152,7 @@ test("an AI app paired in AI apps… changes the site, as undo steps named after
 
   // Removed, it's cut off: its connection and its key.
   await chooseFromMenu(app, page, "File", "AI Apps…");
-  await dialog().getByRole("button", { name: "Remove Test client" }).click();
+  await dialog().getByRole("button", { name: "Remove “Test client”" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(dialog().getByText("No AI apps yet.")).toBeVisible();
   await expect(client.callTool({ name: "outline", arguments: {} })).rejects.toThrow();
@@ -181,7 +181,7 @@ test("Claude Desktop connects through the extension AI apps… writes, with its 
   // Claude Desktop is the first choice, named so.
   await expect(dialog().getByRole("textbox", { name: "Name" })).toHaveValue("Claude Desktop");
   await dialog().getByRole("button", { name: "Add", exact: true }).click();
-  const shown = dialog().getByRole("region", { name: "Claude Desktop is added" });
+  const shown = dialog().getByRole("region", { name: "“Claude Desktop” is added" });
   // Shown once the key is in the keychain, which can take a moment.
   await expect(shown.locator("dd code").first()).toBeVisible();
   const [key] = await shown.locator("dd code").allTextContents();
@@ -264,7 +264,7 @@ async function addFromChoice(choice: string, name: string) {
   await dialog().getByRole("radio", { name: choice }).click();
   await expect(dialog().getByRole("textbox", { name: "Name" })).toHaveValue(name);
   await dialog().getByRole("button", { name: "Add", exact: true }).click();
-  const shown = dialog().getByRole("region", { name: `${name} is added` });
+  const shown = dialog().getByRole("region", { name: `“${name}” is added` });
   await expect(shown.getByText(/You won't see it again/)).toBeVisible();
   return shown;
 }
@@ -342,7 +342,7 @@ async function pairAnotherApp(name: string): Promise<{ address: string; key: str
   await dialog().getByRole("radio", { name: "Another app" }).click();
   await dialog().getByRole("textbox", { name: "Name" }).fill(name);
   await dialog().getByRole("button", { name: "Add", exact: true }).click();
-  const shown = dialog().getByRole("region", { name: `${name} is added` });
+  const shown = dialog().getByRole("region", { name: `“${name}” is added` });
   // Shown once the key is in the keychain, which can take a moment (macOS's especially).
   await expect(shown.getByText(/You won't see it again/)).toBeVisible();
   const [address, key] = await shown.locator("dd code").allTextContents();

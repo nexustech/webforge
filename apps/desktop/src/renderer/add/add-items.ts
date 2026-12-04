@@ -587,7 +587,7 @@ export function addSharedCopy(
   const nodeId = copiedNodeId(copy.props.id, shared.section.props.id);
   session.edit(
     "insert",
-    t("history.addedSharedCopy", { name: t("history.namedItem", { name: shared.name }) }),
+    t("history.addedSharedCopy", { name: shared.name }),
     (draft) => {
       const content = draft.pages[pageId]?.doc.content;
       if (content !== undefined) insertAt(content, target, [copy]);

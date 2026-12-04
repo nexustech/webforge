@@ -124,7 +124,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
   // Listed, named after its site, and tested with the sign-in main keeps.
   const row = publish.getByRole("listitem").filter({ hasText: "rosas-bakery" });
   await expect(row.getByText("Netlify", { exact: true })).toBeVisible();
-  await publish.getByRole("button", { name: "Test the connection to rosas-bakery" }).click();
+  await publish.getByRole("button", { name: "Test the connection to “rosas-bakery”" }).click();
   await expect(row.getByText(/Connected/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(publish).toHaveCount(0);
@@ -137,7 +137,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
 
   // Published through 4.5's flow: Netlify finds the form by its name.
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
-  await publish.getByRole("button", { name: "Publish to rosas-bakery" }).click();
+  await publish.getByRole("button", { name: "Publish to “rosas-bakery”" }).click();
   const live = page.getByRole("dialog", { name: "Your site is live" });
   await expect(live).toBeVisible({ timeout: 60_000 });
   await expect(live.getByText(/^Sent: \d+ · Unchanged: 0 · Removed: 0$/)).toBeVisible();
@@ -150,7 +150,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
   // Made private on Netlify since: published again, Your site is live says visitors can't see it.
   netlify.protect(siteId);
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
-  await publish.getByRole("button", { name: "Publish to rosas-bakery" }).click();
+  await publish.getByRole("button", { name: "Publish to “rosas-bakery”" }).click();
   await expect(live.getByRole("alert")).toContainText("Visitors have to sign in to see this site", {
     timeout: 60_000,
   });
@@ -187,7 +187,7 @@ test("makes a new Netlify site for the destination, named as asked (4.4b)", asyn
   await expect(form).toBeHidden();
 
   // Made on Netlify, as named, and the destination's site.
-  await expect(publish.getByRole("button", { name: "Publish to Rosa's shop" })).toBeEnabled();
+  await expect(publish.getByRole("button", { name: "Publish to “Rosa's shop”" })).toBeEnabled();
   const made = netlify.siteNamed("rosas-new");
   expect(made).toBeDefined();
   await app?.close();

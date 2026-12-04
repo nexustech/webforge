@@ -176,7 +176,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
     .click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for Home" })
+    .getByRole("button", { name: "Actions for “Home”" })
     .click();
   await page.getByRole("menuitem", { name: "Page Settings…" }).click();
   const settings = page.getByRole("dialog", { name: "Settings for “Home”" });
@@ -300,7 +300,7 @@ test("keeps a renamed page's old address working on Netlify, as one undo step wi
     .click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About us" })
+    .getByRole("button", { name: "Actions for “About us”" })
     .click();
   await page.getByRole("menuitem", { name: "Rename…" }).click();
   const rename = page.getByRole("dialog", { name: "Rename Page" });

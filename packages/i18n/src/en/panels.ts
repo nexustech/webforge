@@ -57,7 +57,7 @@ export const panels = {
   // A draft page (G37, #864): its badge in the Pages panel, and the switch in its menu.
   "pages.draftBadge": "Draft",
   "pages.draft": "Draft",
-  "pages.actions": "Actions for {name}",
+  "pages.actions": "Actions for “{name}”",
   "pages.rename": "Rename…",
   "pages.duplicate": "Duplicate",
   "pages.moveUp": "Move Up",
@@ -133,9 +133,9 @@ export const panels = {
   "add.favourite.remove": "Remove from Favourites",
   // The command palette's Add group (1.34, F-ED-26).
   "add.palette.add": "Add {item}",
-  "add.palette.addCopy": "Add a copy of {name}",
+  "add.palette.addCopy": "Add a copy of “{name}”",
   // A shared section's "…" menu in the Add panel (1.29).
-  "add.sharedActions": "Actions for {name}",
+  "add.sharedActions": "Actions for “{name}”",
   "add.sharedRename": "Rename…",
   "add.sharedDelete": "Delete",
   "add.point.start": "Choose a section to add at the top of the page.",
@@ -165,7 +165,7 @@ export const panels = {
   "layers.rename": "Rename",
   "layers.nameField": "Name for this {item}",
   // A linked copy of a shared section, marked in Layers (1.29, F-ED-23).
-  "layers.linkedCopy": "Linked copy of {name}",
+  "layers.linkedCopy": "Linked copy of “{name}”",
   "layers.history.renamed": "Renamed {item} to “{name}”",
   "layers.history.unnamed": "Removed the name of {item}",
   "layers.history.hid": "Kept {item} off your website",
@@ -253,7 +253,7 @@ export const panels = {
   "menu.rowInGroupHidden": "{name}, {kind} in “{group}”, hidden",
   "menu.rowPageHidden": "{name}, {kind}, hidden in Page Settings",
   "menu.rowInGroupPageHidden": "{name}, {kind} in “{group}”, hidden in Page Settings",
-  "menu.actions": "Actions for {name}",
+  "menu.actions": "Actions for “{name}”",
   "menu.rename": "Rename…",
   "menu.usePageName": "Use Page Name",
   "menu.changeLink": "Change Link…",

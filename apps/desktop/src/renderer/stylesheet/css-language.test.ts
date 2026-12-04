@@ -89,7 +89,7 @@ describe("cssDiagnostics (CT-8)", () => {
       {
         text: "--colour-primary",
         severity: "warning",
-        message: "The theme has no variable --colour-primary.",
+        message: "The theme has no variable “--colour-primary”.",
       },
       { text: ".heor", severity: "info", message: "Nothing on your site has this class or id." },
       {

@@ -18,7 +18,7 @@ export const site = {
   "site.media.addedSome": "Added {done} of {total} to Media",
   "site.media.empty": "No images or files yet.",
   "site.media.list": "Images and files",
-  "site.media.details": "{name} details",
+  "site.media.details": "“{name}” details",
   "site.media.alt": "Alt text",
   "site.media.altHint":
     "Describe the image for people who can't see it. Used wherever it's placed.",
@@ -44,14 +44,14 @@ export const site = {
     "{count} pages link to it. Those links will go nowhere until you choose another file. You can undo this.",
   "site.media.deleteDialog.usedOnMany":
     "It's used on {count} pages. Those places will show no image until you choose another. You can undo this.",
-  // Used only by shared sections no page shows yet (1.29, F-ED-23): {name} is quoted, {names} a
-  // list of quoted names.
+  // Used only by shared sections no page shows yet (1.29, F-ED-23): {names} is a list of names,
+  // each in quotes.
   "site.media.deleteDialog.usedInShared":
-    "It's used in the shared section {name}, which isn't on any page yet. Placed, it will show no image until you choose another. You can undo this.",
+    "It's used in the shared section “{name}”, which isn't on any page yet. Placed, it will show no image until you choose another. You can undo this.",
   "site.media.deleteDialog.usedInSharedMany":
     "It's used in the shared sections {names}, which aren't on any page yet. Placed, they will show no image until you choose another. You can undo this.",
   "site.media.deleteDialog.linkedFromShared":
-    "The shared section {name} links to it, and isn't on any page yet. Placed, that link will go nowhere until you choose another file. You can undo this.",
+    "The shared section “{name}” links to it, and isn't on any page yet. Placed, that link will go nowhere until you choose another file. You can undo this.",
   "site.media.deleteDialog.linkedFromSharedMany":
     "The shared sections {names} link to it, and aren't on any page yet. Placed, those links will go nowhere until you choose another file. You can undo this.",
   "site.media.deleteDialog.cancel": "Cancel",
@@ -70,22 +70,22 @@ export const site = {
   "site.media.type.odp": "OpenDocument presentation",
   "site.media.type.text": "Text file",
   "site.media.type.csv": "CSV file",
-  "site.media.history.addedImage": "Added image {name}",
-  "site.media.history.addedFile": "Added file {name}",
+  "site.media.history.addedImage": "Added image “{name}”",
+  "site.media.history.addedFile": "Added file “{name}”",
   "site.media.history.addedMany": "Added {count} images and files",
-  "site.media.history.replacedImage": "Replaced image {name}",
-  "site.media.history.replacedFile": "Replaced file {name}",
-  "site.media.history.deletedImage": "Deleted image {name}",
-  "site.media.history.deletedFile": "Deleted file {name}",
-  "site.media.history.cropped": "Cropped image {name}",
-  "site.media.history.focal": "Changed focal point of {name}",
-  "site.media.history.alt": "Edited alt text of {name}",
+  "site.media.history.replacedImage": "Replaced image “{name}”",
+  "site.media.history.replacedFile": "Replaced file “{name}”",
+  "site.media.history.deletedImage": "Deleted image “{name}”",
+  "site.media.history.deletedFile": "Deleted file “{name}”",
+  "site.media.history.cropped": "Cropped image “{name}”",
+  "site.media.history.focal": "Changed focal point of “{name}”",
+  "site.media.history.alt": "Edited alt text of “{name}”",
   "site.media.rejected.notText":
-    "{name} isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
+    "“{name}” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
   "site.media.rejected.unsupported":
-    "{name} isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+    "“{name}” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":
-    "{name} is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
+    "“{name}” is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
   "site.media.failed.readOnly":
     "This site is read-only, so nothing can be added to it. Update {appName}, then open the site again.",
   "site.media.failed.unknown":
@@ -115,9 +115,9 @@ export const site = {
   "site.clipboard.history.pasted": "Pasted {item}",
   "site.clipboard.history.pastedMany": "Pasted {count} elements",
   "site.clipboard.history.cut": "Cut {item}",
-  "site.clipboard.history.pastedImage": "Pasted image {name}",
-  "site.clipboard.history.pastedSharedImage": "Pasted image {name} into {item}",
-  "site.clipboard.addedToMedia": "Added {name} to Media",
+  "site.clipboard.history.pastedImage": "Pasted image “{name}”",
+  "site.clipboard.history.pastedSharedImage": "Pasted image “{name}” into {item}",
+  "site.clipboard.addedToMedia": "Added “{name}” to Media",
   "site.clipboard.addedManyToMedia": "Added {count} images and files to Media",
   "site.clipboard.nothing": "There's nothing to paste. Copy a section or element first.",
   "site.clipboard.onlySharedLinked": "Only a shared section can be pasted as a linked copy.",
@@ -178,6 +178,7 @@ export const site = {
   "site.binding.elementHint.blog":
     "Add a blog (Site panel › Add Page › Blog) to list its posts here",
   // Missing, or set but no use as a link (a phone with no digits). {section} is Site Settings' tab.
+  // names: a tab of Site Settings, the app's own word
   "site.binding.elementHint.contactButtons":
     "Add a phone number or email address that visitors can use, in Site Settings › {section} or in the Edit panel",
   // Contact buttons with none of their buttons turned on (#1785).
@@ -228,7 +229,7 @@ export const site = {
   "site.code.trust.allowList": "Addresses allowed in Custom Code",
   // A Custom Code element on a page, in the prompt's list: "Custom Code element on Home"
   // (product owner, 1 Nov 2026). Site Check keeps its "{element} on {page}".
-  "site.code.trust.place.page": "{element} element on {page}",
+  "site.code.trust.place.page": "{element} element on “{page}”",
   "site.code.trust.review": "Review",
   "site.code.trust.leave": "Leave It Out",
   "site.code.trust.keep": "Keep the Code",
@@ -461,7 +462,7 @@ export const site = {
   "site.start.edited": "Edited {when}",
   "site.start.opened": "Opened {when}",
   "site.start.missing": "The file has been moved or deleted",
-  "site.start.remove": "Remove {name} from the list",
+  "site.start.remove": "Remove “{name}” from the list",
   // The start screen (2.14b, LF-10): its actions, the Recent list's search and pins, and Help.
   "site.start.version": "Version {version}",
   "site.start.tryExample": "Try an Example",
@@ -469,9 +470,9 @@ export const site = {
   "site.start.noMatch": "No site matches “{query}”. Try other words, or find it with Open a Site…",
   // The pin is a toggle: its name stays "Pin …" whether pressed or not; its tooltip says what a
   // click does.
-  "site.start.pin": "Pin {name}",
-  "site.start.pinTip": "Pin {name} to the top",
-  "site.start.unpin": "Unpin {name}",
+  "site.start.pin": "Pin “{name}”",
+  "site.start.pinTip": "Pin “{name}” to the top",
+  "site.start.unpin": "Unpin “{name}”",
   "site.start.listFailed": "The list of recent sites couldn't be changed. Try again.",
   // File › Open Recent › Clear Recent (3.18): pinned sites stay.
   "site.clearRecent.title": "Clear the List of Recent Sites?",
@@ -480,6 +481,7 @@ export const site = {
   "site.clearRecent.confirm": "Clear Recent",
   "site.clearRecent.cancel": "Cancel",
   // The first start, with no recent sites yet (2.14b, SC-3): what to do next.
+  // names: the app's own name, which T7 leaves bare
   "site.start.welcome": "Welcome to {name}",
   "site.start.welcomeText": "Start your website in a few clicks.",
   "site.start.quickStart.description":
@@ -516,19 +518,19 @@ export const site = {
   "site.keptCopy.keptDescription":
     "This version saves the site in a newer way. Save the copy to open the site in the older version. It's in the File menu too.",
   "site.keptCopy.save": "Save…",
-  "site.keptCopy.saved": "Saved {name}",
+  "site.keptCopy.saved": "Saved “{name}”",
   // Once the window has started over with a site just made, or opened from a ZIP (#1740): what it
   // is, where it's saved, and what to do next. {folder} is the folder's name, never its path.
   "site.notice.created.title": "Your site is ready",
   "site.notice.created.description":
-    "Saved as {file} in {folder}. When it's ready to go online, choose Publish.",
+    "Saved as “{file}” in {folder}. When it's ready to go online, choose Publish.",
   "site.notice.created.descriptionNoFolder":
-    "Saved as {file}. When it's ready to go online, choose Publish.",
-  "site.notice.openedFromZip.title": "Opened {name} from the ZIP",
+    "Saved as “{file}”. When it's ready to go online, choose Publish.",
+  "site.notice.openedFromZip.title": "Opened “{name}” from the ZIP",
   "site.notice.openedFromZip.description":
-    "Saved as {file} in {folder}, apart from the ZIP. Change it here, then Publish or Export it.",
+    "Saved as “{file}” in {folder}, apart from the ZIP. Change it here, then Publish or Export it.",
   "site.notice.openedFromZip.descriptionNoFolder":
-    "Saved as {file}, apart from the ZIP. Change it here, then Publish or Export it.",
+    "Saved as “{file}”, apart from the ZIP. Change it here, then Publish or Export it.",
   "site.keptCopy.savedDescription": "Open it in the older version of {appName}.",
   "site.keptCopy.saveFailed": "The copy couldn't be saved. Try another folder.",
   "site.keptCopy.saveOverOpenSite":

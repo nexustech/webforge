@@ -334,7 +334,7 @@ export const assistant = {
   "assistant.write.alt.about":
     "The assistant's alt text for {subject}, from its file's name and the text near it. It can't see the image, so check it says what the image shows: nothing changes until you use it.",
   "assistant.write.alt.label": "Alt text",
-  "assistant.write.history.description": "Wrote the description of {page}",
+  "assistant.write.history.description": "Wrote the description of “{page}”",
   // The quick start's business step (QS-7, #873): the home and About pages' words.
   "assistant.business.title": "Words for Your Pages",
   "assistant.business.about":

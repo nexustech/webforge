@@ -373,7 +373,7 @@ function sharedReach(change: LookChange): string[] {
     if (place.kind === "layout") {
       return [t("look.confirm.reach.region", { region: t(`canvas.sharedRegion.${place.region}`) })];
     }
-    const name = t("history.namedItem", { name: place.name });
+    const { name } = place;
     return [
       place.kind === "design"
         ? t("look.confirm.reach.design", { name })

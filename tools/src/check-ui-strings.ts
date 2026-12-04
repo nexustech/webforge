@@ -437,6 +437,146 @@ export function checkCatalogueQuotes(folder: string, root: string): UiStringViol
     );
 }
 
+/**
+ * The reason in the comments just above line `line` (1-based) of `lines` that `comment` matches
+ * (its first group), if one of them does: `// words: <reason>`, `// names: <reason>`.
+ */
+function reasonAbove(lines: readonly string[], line: number, comment: RegExp): string | undefined {
+  for (let index = line - 2; index >= 0; index -= 1) {
+    const text = lines[index] ?? "";
+    if (!/^\s*\/\//.test(text)) return undefined;
+    const reason = comment.exec(text)?.[1];
+    if (reason !== undefined) return reason.trim();
+  }
+  return undefined;
+}
+
+/**
+ * The placeholders that hold a name a person chose, or a page's, site's or file's own (T7, #1941):
+ * “{name}” in running text. Not on it: `{item}`, which is either a kind word ("Heading") or a
+ * name already in quotes (`quotedName`, D2), so its quotes come with it; `{app}`, the AI app doing
+ * something, which T7 leaves bare; `{kind}` and `{group}`, the app's own words; and `{folder}`,
+ * `{url}` and the like, which are addresses, not names.
+ */
+export const NAME_PLACEHOLDERS: readonly string[] = [
+  "name",
+  "newName",
+  "oldName",
+  "page",
+  "site",
+  "title",
+  "blog",
+  "file",
+  "section",
+];
+
+/** A name's placeholder, with what's around it. */
+const NAME_PLACEHOLDER = new RegExp(`\\{(?:${NAME_PLACEHOLDERS.join("|")})\\}`, "g");
+
+/** A word just before a placeholder: a letter or digit, then spaces at most. */
+const WORD_BEFORE = /[\p{L}\p{N}]\s*$/u;
+
+/** A word just after a placeholder: spaces at most, then a letter or digit, or "'s". */
+const WORD_AFTER = /^(?:\s*[\p{L}\p{N}]|['’][\p{L}])/u;
+
+/**
+ * Whether `text` puts a name's placeholder in running text without T7's quotes: a word just
+ * before it or just after it ("Remove {name}…", "{name} is connected"), and not directly inside
+ * “ and ”. A placeholder with only punctuation, brackets or other placeholders beside it
+ * ("{name}", "{name}, {kind}", "{name} ({url})", "Help: {title}") is a label, not running text.
+ */
+export function hasUnquotedName(text: string): boolean {
+  return [...text.matchAll(NAME_PLACEHOLDER)].some(({ 0: placeholder, index }) => {
+    const before = text.slice(0, index);
+    const after = text.slice(index + placeholder.length);
+    if (before.endsWith("“") && after.startsWith("”")) return false;
+    return WORD_BEFORE.test(before) || WORD_AFTER.test(after);
+  });
+}
+
+/** A comment that lets a name in running text under it go without quotes, with its reason. */
+const NAMES_ESCAPE = /^\s*\/\/\s*names:\s*(\S.*)$/;
+
+/**
+ * A message with a name in running text and no quotes around it, or (with `escaped`) one let
+ * through by its comment; or (with `unneeded`) a comment over a message with no such name.
+ */
+export type UnquotedNameViolation = UiStringViolation & {
+  readonly escaped?: string;
+  readonly unneeded?: true;
+};
+
+/**
+ * Finds the messages in one file of the app's string catalogue that put a name in running text
+ * without curly double quotation marks (T7, #1941): {@link hasUnquotedName}. A message with
+ * `// names: <reason>` in the comments just above its key comes back with `escaped` set, and one
+ * with that comment and no such name comes back with `unneeded`, so an escape doesn't outlive its
+ * reason. Visitors' text is left alone. Each message is reported once. `file` is for reporting.
+ */
+export function findUnquotedNames(source: string, file: string): UnquotedNameViolation[] {
+  const lines = source.split("\n");
+  const messages = messagesIn(source).filter(({ key }) => !key.startsWith(VISITOR_TEXT));
+  const lineNumbers = [...new Set(messages.map(({ line }) => line))];
+  return lineNumbers.flatMap((line) => {
+    const texts = messages.filter((message) => message.line === line);
+    const first = texts[0];
+    if (first === undefined) return [];
+    const reason = reasonAbove(lines, line, NAMES_ESCAPE);
+    const unquoted = texts.find(({ text }) => hasUnquotedName(text));
+    if (unquoted === undefined) {
+      return reason === undefined
+        ? []
+        : [{ file, line, where: first.key, text: first.text, escaped: reason, unneeded: true }];
+    }
+    return [
+      {
+        file,
+        line,
+        where: unquoted.key,
+        text: unquoted.text,
+        ...(reason === undefined ? {} : { escaped: reason }),
+      },
+    ];
+  });
+}
+
+/** Checks every file of the string catalogue under `folder` with {@link findUnquotedNames}. */
+export function checkCatalogueNames(folder: string, root: string): UnquotedNameViolation[] {
+  return readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.endsWith(".ts") &&
+        !entry.name.endsWith(".test.ts") &&
+        !(entry.name === "main.ts" && resolve(entry.parentPath) === resolve(folder)),
+    )
+    .map((entry) => join(entry.parentPath, entry.name))
+    .toSorted()
+    .flatMap((path) =>
+      findUnquotedNames(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
+    );
+}
+
+/** Whether `violation` fails the check: a name with no quotes or reason, or an unneeded escape. */
+export function failsNames(violation: UnquotedNameViolation): boolean {
+  return violation.escaped === undefined || violation.unneeded === true;
+}
+
+/** The report of names in running text without quotes, and of escapes with nothing to let by. */
+export function formatUnquotedNames(violations: readonly UnquotedNameViolation[]): string {
+  return [
+    `${violations.length} message(s) put a name in running text without quotation marks, or keep an escape they no longer need (T7, research/product/01-terminology.md):`,
+    ...violations.map(({ file, line, where, text, unneeded }) =>
+      unneeded === true
+        ? `  ${file}:${line}  ${where}: "${text}" (no unquoted name: remove its // names: comment)`
+        : `  ${file}:${line}  ${where}: "${text}"`,
+    ),
+    "Write “{name}”, and pass the name itself: never one t() has quoted already. Where the name",
+    "isn't the thing the message is about (the AI app doing it, T7), or isn't running text, say",
+    "why in a comment just above it: // names: <reason>",
+  ].join("\n");
+}
+
 /** A comment that lets the message under it through, with its reason. */
 const WORDS_ESCAPE = /^\s*\/\/\s*words:\s*(\S.*)$/;
 
@@ -458,16 +598,6 @@ export type AvoidedWordViolation = UiStringViolation & {
  */
 export function findAvoidedWords(source: string, file: string): AvoidedWordViolation[] {
   const lines = source.split("\n");
-  /** The reason in the comments just above line `line` (1-based), if one says so. */
-  const reasonAbove = (line: number): string | undefined => {
-    for (let index = line - 2; index >= 0; index -= 1) {
-      const text = lines[index] ?? "";
-      if (!/^\s*\/\//.test(text)) return undefined;
-      const reason = WORDS_ESCAPE.exec(text)?.[1];
-      if (reason !== undefined) return reason.trim();
-    }
-    return undefined;
-  };
   const messages = messagesIn(source);
   /** Whether any text of the message at `line` (its plural forms, a list's lines) has one. */
   const hasAvoided = (line: number) =>
@@ -476,7 +606,7 @@ export function findAvoidedWords(source: string, file: string): AvoidedWordViola
         message.line === line && AVOIDED_WORDS.some(({ match }) => match.test(message.text)),
     );
   return messages.flatMap(({ key, text, line }, index) => {
-    const reason = reasonAbove(line);
+    const reason = reasonAbove(lines, line, WORDS_ESCAPE);
     const avoided = AVOIDED_WORDS.filter(({ match }) => match.test(text));
     if (avoided.length === 0) {
       // An escape over a message that no longer needs it, reported once for its key.
@@ -984,6 +1114,13 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  const names = catalogue === undefined ? [] : checkCatalogueNames(catalogue, process.cwd());
+  const unquoted = names.filter(failsNames);
+  if (unquoted.length > 0) {
+    console.error(formatUnquotedNames(unquoted));
+    process.exitCode = 1;
+    return;
+  }
   const words = catalogue === undefined ? [] : checkCatalogueWords(catalogue, process.cwd());
   const avoided = words.filter(failsWords);
   if (avoided.length > 0) {
@@ -1009,6 +1146,12 @@ function main(): void {
   if (catalogue !== undefined) {
     console.log(`No message in ${catalogue} spells out the app's name.`);
     console.log(`Every name in ${catalogue} is in curly double quotation marks.`);
+    console.log(`Every name in running text in ${catalogue} is quoted. Let through:`);
+    for (const violation of names) {
+      console.log(
+        `  ${violation.file}:${violation.line}  ${violation.where}: ${violation.escaped}`,
+      );
+    }
     console.log(`No message in ${catalogue} uses a word the glossary avoids. Let through:`);
     for (const violation of words) {
       console.log(

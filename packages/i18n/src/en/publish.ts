@@ -86,12 +86,12 @@ export const publish = {
   "publish.destinations.signIn.changed":
     "Its host changed since the password was saved here. Edit the destination to type the password again.",
   "publish.destinations.test": "Test Connection",
-  "publish.destinations.test.label": "Test the connection to {name}",
+  "publish.destinations.test.label": "Test the connection to “{name}”",
   "publish.destinations.testing": "Testing…",
   "publish.destinations.edit": "Edit…",
-  "publish.destinations.edit.label": "Edit {name}…",
+  "publish.destinations.edit.label": "Edit “{name}”…",
   "publish.destinations.remove": "Remove…",
-  "publish.destinations.remove.label": "Remove {name}…",
+  "publish.destinations.remove.label": "Remove “{name}”…",
   "publish.destinations.removeTitle": "Remove “{name}”?",
   "publish.destinations.removeBody":
     "{appName} stops publishing there, and this computer forgets its password. Nothing on your host changes.",
@@ -127,7 +127,7 @@ export const publish = {
   // The private key file (SFTP).
   "publish.keyFile.chooseTitle": "Choose Your Private Key File",
   "publish.keyFile.choose": "Choose Key File…",
-  "publish.keyFile.chosen": "Using {name}",
+  "publish.keyFile.chosen": "Using “{name}”",
   "publish.keyFile.none": "No key file chosen.",
   "publish.keyFile.saved": "Using your saved key.",
   "publish.keyFile.unreadable": "That file couldn't be read. Choose another key file.",
@@ -224,7 +224,7 @@ export const publish = {
     "The host's key couldn't be read. Check the host, then test the connection again.",
   // Publishing the site to a destination (4.5, F-PB-2): its progress, in a toast with Cancel.
   "publish.run.publish": "Publish",
-  "publish.run.publish.label": "Publish to {name}",
+  "publish.run.publish.label": "Publish to “{name}”",
   "publish.run.working": "Publishing…",
   "publish.run.cancel": "Cancel",
   "publish.run.cancelling": "Cancelling…",
@@ -240,7 +240,7 @@ export const publish = {
   "publish.republish.description":
     "Choose where to publish this version. The site you're editing stays as it is.",
   "publish.republish.button": "Republish",
-  "publish.republish.button.label": "Republish to {name}",
+  "publish.republish.button.label": "Republish to “{name}”",
   "publish.republish.mustFix.one":
     "This version has 1 thing to fix before it's published. Restore it, fix it in Site Check, then publish.",
   "publish.republish.mustFix.other":
@@ -269,7 +269,7 @@ export const publish = {
   // A folder another site was published to with {appName} (A8): replace it only when asked.
   "publish.replace.title": "Replace the Site in This Folder?",
   "publish.replace.body":
-    "The folder on {name} has another site that {appName} published. Publishing this one replaces it.",
+    "The folder on “{name}” has another site that {appName} published. Publishing this one replaces it.",
   "publish.replace.cancel": "Cancel",
   "publish.replace.confirm": "Replace It",
   // Why a publish didn't happen, and what to do; nothing on the host changed unless it says so.

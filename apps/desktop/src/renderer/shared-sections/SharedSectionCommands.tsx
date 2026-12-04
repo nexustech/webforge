@@ -74,7 +74,7 @@ export function removeSharedSection(
   void siteWide
     .confirmSiteWide({
       action: t("canvas.deleteSharedSection.title", {
-        name: t("history.namedItem", { name: shared.name }),
+        name: shared.name,
       }),
       description: t("canvas.deleteSharedSection.description"),
       confirm: t("canvas.deleteSharedSection.confirm"),

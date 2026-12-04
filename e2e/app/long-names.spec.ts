@@ -40,7 +40,7 @@ test.beforeAll(async () => {
     .getByRole("region", { name: "Right panels" })
     .getByRole("tab", { name: "Site" })
     .click();
-  await pages().getByRole("button", { name: "Actions for My site" }).click();
+  await pages().getByRole("button", { name: "Actions for “My site”" }).click();
   await page.getByRole("menuitem", { name: "Rename…" }).click();
   // Typed once the field has the focus: the menu takes it back as it closes.
   await expect(page.getByRole("dialog").getByRole("textbox", { name: "Page name" })).toBeFocused();

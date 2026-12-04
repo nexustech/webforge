@@ -82,7 +82,7 @@ describe("File › Save the Copy from Before the Update… (#1525)", () => {
     await vi.waitFor(() => expect(api.project.saveKeptCopy).toHaveBeenCalledWith("opening-1"));
     await vi.waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Saved Bakery (for Webforge 0.1.0 to 0.3.1).wforge",
+        "Saved “Bakery (for Webforge 0.1.0 to 0.3.1).wforge”",
         expect.anything(),
       ),
     );

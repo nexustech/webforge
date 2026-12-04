@@ -81,7 +81,7 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
     const { onUseNearest, user } = shown();
     await user.click(
       screen.getByRole("button", {
-        name: "Use Sky Instead, the nearest of your colours, everywhere #c0392b is used",
+        name: "Use “Sky” Instead, the nearest of your colours, everywhere #c0392b is used",
       }),
     );
     expect(onUseNearest).toHaveBeenCalledWith("#c0392b");

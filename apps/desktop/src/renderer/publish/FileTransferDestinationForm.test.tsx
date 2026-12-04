@@ -418,7 +418,7 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     expect(onSave).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Choose Key File…" }));
-    expect(await screen.findByText("Using id_ed25519")).toBeTruthy();
+    expect(await screen.findByText("Using “id_ed25519”")).toBeTruthy();
     await fill("Key passphrase", "test-only-passphrase");
     await save();
 

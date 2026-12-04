@@ -34,8 +34,8 @@ function shown(colors: readonly OwnColor[], uses: (id: string) => number = () =>
 describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
   it("names a colour's delete in a tooltip, as an icon-only control (UI rules §8.4, #1743)", async () => {
     const { user } = shown([SKY]);
-    await user.hover(screen.getByRole("button", { name: "Delete Sky" }));
-    expect((await screen.findByRole("tooltip")).textContent).toBe("Delete Sky");
+    await user.hover(screen.getByRole("button", { name: "Delete “Sky”" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Delete “Sky”");
   });
 
   it("adds a colour named for its place, and renames one when its name is left", async () => {
@@ -52,10 +52,10 @@ describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
 
   it("deletes a colour nobody uses at once, and asks about one in use", async () => {
     const { props, user } = shown([SKY, SEA], (id) => (id === "csky" ? 3 : 0));
-    await user.click(screen.getByRole("button", { name: "Delete Sea" }));
+    await user.click(screen.getByRole("button", { name: "Delete “Sea”" }));
     expect(props.onDelete).toHaveBeenCalledWith("csea", { kind: "oneOff" });
 
-    await user.click(screen.getByRole("button", { name: "Delete Sky" }));
+    await user.click(screen.getByRole("button", { name: "Delete “Sky”" }));
     const ask = within(await screen.findByRole("alertdialog", { name: "Delete “Sky”?" }));
     expect(ask.getByText(/used 3 times/)).toBeDefined();
     await user.click(ask.getByRole("button", { name: "Use That Colour" }));
@@ -64,7 +64,7 @@ describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
 
   it("keeps each use as a one-off when asked, and offers only that with no other colour", async () => {
     const { props, user } = shown([SKY], () => 1);
-    await user.click(screen.getByRole("button", { name: "Delete Sky" }));
+    await user.click(screen.getByRole("button", { name: "Delete “Sky”" }));
     const ask = within(await screen.findByRole("alertdialog", { name: "Delete “Sky”?" }));
     expect(ask.queryByRole("button", { name: "Use That Colour" })).toBeNull();
     await user.click(ask.getByRole("button", { name: "Keep Each as It Looks" }));

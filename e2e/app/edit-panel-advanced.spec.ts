@@ -100,7 +100,7 @@ test("suggests the site's classes as one is typed, and warns about one that make
   if (await panel().getByRole("listbox").isVisible()) await page.keyboard.press("Escape");
   await page.keyboard.press("Enter");
   await expect(
-    panel().getByText("No style called pading-4. Check the name: did you mean p-4?"),
+    panel().getByText("No style called “pading-4”. Check the name: did you mean “p-4”?"),
   ).toBeVisible();
   await expect(heading).toHaveClass(/(^| )pading-4$/);
 });

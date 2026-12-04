@@ -292,7 +292,7 @@ describe("registerPreviewCommands (3.2)", () => {
     await runSettled(registry, COMMAND_IDS.savePageImage);
     await vi.waitFor(() =>
       expect(saved).toHaveBeenCalledWith(
-        "Saved About.png",
+        "Saved “About.png”",
         "The page as Preview shows it, 375 pixels wide.",
       ),
     );
@@ -336,7 +336,7 @@ describe("registerPreviewCommands (3.2)", () => {
     expect(api.savePage.mock.calls[0]?.[2].width).toBe(2560);
     await vi.waitFor(() =>
       expect(saved).toHaveBeenCalledWith(
-        "Saved About.png",
+        "Saved “About.png”",
         "The page as Preview shows it, 2560 pixels wide.",
       ),
     );
@@ -350,7 +350,10 @@ describe("registerPreviewCommands (3.2)", () => {
     api.savePage.mockResolvedValueOnce({ status: "saved", fileName: "Home.png", cut: true });
     await runSettled(registry, COMMAND_IDS.savePageImage);
     await vi.waitFor(() =>
-      expect(saved).toHaveBeenCalledWith("Saved Home.png", expect.stringContaining("stops short")),
+      expect(saved).toHaveBeenCalledWith(
+        "Saved “Home.png”",
+        expect.stringContaining("stops short"),
+      ),
     );
 
     for (const [reason, words] of [

@@ -150,7 +150,7 @@ async function publishToRosas(registries: ReturnType<typeof registriesForTest>) 
   act(() => {
     registries.commands.run(COMMAND_IDS.publish);
   });
-  await user.click(await screen.findByRole("button", { name: "Publish to Rosa's Bakery" }));
+  await user.click(await screen.findByRole("button", { name: "Publish to “Rosa's Bakery”" }));
   return user;
 }
 
@@ -283,7 +283,7 @@ describe("publishArea (4.4a)", () => {
     const question = within(
       await screen.findByRole("alertdialog", { name: "Replace the Site in This Folder?" }),
     );
-    expect(question.getByText(/The folder on Rosa's Bakery has another site/)).toBeTruthy();
+    expect(question.getByText(/The folder on “Rosa's Bakery” has another site/)).toBeTruthy();
     await user.click(question.getByRole("button", { name: "Replace It" }));
 
     expect(await screen.findByRole("dialog", { name: "Your Site Is Live" })).toBeTruthy();
@@ -341,7 +341,7 @@ describe("what won't be on the website (#1512)", () => {
       registries.commands.run(COMMAND_IDS.publish);
     });
     const dialog = within(await screen.findByRole("dialog", { name: "Publish" }));
-    await dialog.findByRole("button", { name: "Publish to Rosa's Bakery" });
+    await dialog.findByRole("button", { name: "Publish to “Rosa's Bakery”" });
     expect(dialog.queryByText(/isn't published|aren't published/)).toBeNull();
   });
 
@@ -373,7 +373,7 @@ describe("Republish from Version History (4.6b)", () => {
       await screen.findByRole("dialog", { name: "Republish “Before the menu”" }),
     );
     expect(dialog.getByText(/The site you're editing stays as it is/)).toBeTruthy();
-    await user.click(dialog.getByRole("button", { name: "Republish to Rosa's Bakery" }));
+    await user.click(dialog.getByRole("button", { name: "Republish to “Rosa's Bakery”" }));
     return user;
   }
 

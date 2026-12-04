@@ -191,7 +191,7 @@ function LayerName({ row }: { readonly row: TreeRow }) {
         // A linked copy of a shared section (F-ED-23): its section changes everywhere.
         <Mark
           label={t("layers.linkedCopy", {
-            name: t("history.namedItem", { name: layer.sharedSection }),
+            name: layer.sharedSection,
           })}
         >
           <Link2Icon aria-hidden className={MARK_ICON} />

@@ -61,6 +61,6 @@ export const Proposed: Story = {
       name: t("theme.image.pickerTitle"),
     });
     await userEvent.dblClick(within(picker).getByRole("option", { name: /Logo\.png/ }));
-    await within(canvasElement).findByRole("list", { name: "Colours from Logo.png" });
+    await within(canvasElement).findByRole("list", { name: "Colours from “Logo.png”" });
   },
 };

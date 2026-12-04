@@ -163,8 +163,7 @@ export async function copySelected(
   if (cut) {
     // What goes: the copy node for a whole copy; else the element where it really is.
     const id = whole ? copy.copy.props.id : node.props.id;
-    const shared =
-      copy === undefined ? undefined : t("history.namedItem", { name: copy.shared.name });
+    const shared = copy?.shared.name;
     const inSection = copy !== undefined && !whole;
     session.edit(
       "remove",
@@ -173,11 +172,13 @@ export async function copySelected(
           t("history.editedSharedSection", { name: shared })
         : t("site.clipboard.history.cut", {
             // "Cut shared Heading", as the other steps in the Header or Footer name it (F-ED-7).
+            // {item} comes quoted when it's a name: "Cut “Hours”".
             item:
-              shared ??
-              (region === undefined
-                ? itemName(session, node)
-                : t("history.sharedItem", { item: itemName(session, node) })),
+              shared !== undefined
+                ? t("history.namedItem", { name: shared })
+                : region === undefined
+                  ? itemName(session, node)
+                  : t("history.sharedItem", { item: itemName(session, node) }),
           }),
       (draft) => {
         // From the shared Header or Footer, or a shared section, it goes from every page.
@@ -416,7 +417,7 @@ export async function pasteElements(
     const selected = copiedNodeId(copy.props.id, shared.section.props.id);
     session.edit(
       "insert",
-      t("history.addedSharedCopy", { name: t("history.namedItem", { name: shared.name }) }),
+      t("history.addedSharedCopy", { name: shared.name }),
       (draft) => {
         const content = draft.pages[ui.pageId]?.doc.content;
         if (content !== undefined) insertAt(content, target, [copy]);
@@ -547,7 +548,7 @@ function pasteAsImage(session: ClipboardSession, items: readonly MediaMeta[]): b
   session.edit(
     "insert",
     t("site.clipboard.history.pastedImage", {
-      name: t("history.namedItem", { name: item.fileName }),
+      name: item.fileName,
     }),
     (draft) => {
       const content =
@@ -600,7 +601,7 @@ function pasteMedia(
     notify(
       items.length === 1
         ? t("site.clipboard.addedToMedia", {
-            name: t("history.namedItem", { name: item.fileName }),
+            name: item.fileName,
           })
         : t("site.clipboard.addedManyToMedia", { count: items.length }),
     );
@@ -613,14 +614,14 @@ function pasteMedia(
   const label =
     copy !== undefined
       ? t("history.editedSharedSection", {
-          name: t("history.namedItem", { name: copy.shared.name }),
+          name: copy.shared.name,
         })
       : region === undefined
         ? t("site.clipboard.history.pastedImage", {
-            name: t("history.namedItem", { name: item.fileName }),
+            name: item.fileName,
           })
         : t("site.clipboard.history.pastedSharedImage", {
-            name: t("history.namedItem", { name: item.fileName }),
+            name: item.fileName,
             item: t("history.sharedItem", { item: itemName(session, node) }),
           });
   session.edit(

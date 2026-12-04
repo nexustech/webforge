@@ -79,7 +79,7 @@ export const ai = {
   "ai.away.description":
     "An AI app worked without asking while you were away. Each change is a step in Undo History.",
   "ai.away.app": "What {app} changed",
-  "ai.away.showPage": "Show {page}",
+  "ai.away.showPage": "Show “{page}”",
   "ai.away.everyPage": "Every page",
   "ai.away.undoAll": "Undo All of {app}'s Changes",
   "ai.away.noVersion": "No version from before {app}'s changes was found. Open Version History.",

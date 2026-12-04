@@ -182,7 +182,7 @@ test("adds an SFTP destination and keeps its password in the keychain, never the
 
   // Listed, and tested from the list with the password main keeps.
   await expect(publish.getByText("127.0.0.1 · /site")).toBeVisible();
-  await publish.getByRole("button", { name: "Test the connection to Test host" }).click();
+  await publish.getByRole("button", { name: "Test the connection to “Test host”" }).click();
   await expect(publish.getByText(/Connected/)).toBeVisible();
   await app?.close();
   app = undefined;
@@ -204,7 +204,7 @@ test("adds an SFTP destination and keeps its password in the keychain, never the
   // The next run reads the password back from the keychain (DPAPI, Keychain).
   const again = await openPublish(path);
   const reopened = again.getByRole("dialog", { name: "Publish" });
-  await reopened.getByRole("button", { name: "Test the connection to Test host" }).click();
+  await reopened.getByRole("button", { name: "Test the connection to “Test host”" }).click();
   await expect(reopened.getByText(/Connected/)).toBeVisible();
 });
 
@@ -232,7 +232,7 @@ test("publishes the site to an SFTP host, then keeps the version it went live wi
   const publish = page.getByRole("dialog", { name: "Publish" });
   await addTestHost(page, server);
 
-  await publish.getByRole("button", { name: "Publish to Test host" }).click();
+  await publish.getByRole("button", { name: "Publish to “Test host”" }).click();
   const live = page.getByRole("dialog", { name: "Your site is live" });
   await expect(live).toBeVisible({ timeout: 60_000 });
   await expect(live.getByText(/Edit the destination to add its web address/)).toBeVisible();
@@ -247,7 +247,7 @@ test("publishes the site to an SFTP host, then keeps the version it went live wi
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Publish" })
-    .getByRole("button", { name: "Publish to Test host" })
+    .getByRole("button", { name: "Publish to “Test host”" })
     .click();
   await expect(live.getByText(/^Sent: 0 · Unchanged: \d+ · Removed: 0$/)).toBeVisible({
     timeout: 60_000,
@@ -310,7 +310,7 @@ test("republishes an earlier version, the site as it is left be, and says where 
     .getByRole("tab", { name: "Site" })
     .click();
   const pages = page.getByRole("list", { name: "Pages" });
-  await pages.getByRole("button", { name: "Actions for About" }).click();
+  await pages.getByRole("button", { name: "Actions for “About”" }).click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
   await expect(pages.getByRole("button", { name: /^About/ })).toHaveCount(0);
@@ -320,7 +320,7 @@ test("republishes an earlier version, the site as it is left be, and says where 
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Publish" })
-    .getByRole("button", { name: "Publish to Test host" })
+    .getByRole("button", { name: "Publish to “Test host”" })
     .click();
   await expect(live).toBeVisible({ timeout: 60_000 });
   await live.getByRole("button", { name: "Done" }).click();
@@ -337,7 +337,7 @@ test("republishes an earlier version, the site as it is left be, and says where 
   await page.getByRole("menuitem", { name: "Republish…" }).click();
   await page
     .getByRole("dialog", { name: "Republish “With About”" })
-    .getByRole("button", { name: "Republish to Test host" })
+    .getByRole("button", { name: "Republish to “Test host”" })
     .click();
   await expect(live).toBeVisible({ timeout: 60_000 });
   await live.getByRole("button", { name: "Done" }).click();

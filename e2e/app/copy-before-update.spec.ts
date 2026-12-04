@@ -48,7 +48,7 @@ test("keeps a site from an older Webforge as it was at its first change, and sav
   const saved = join(dir, "For the older version.wforge");
   await stubFileDialogs(app, saved);
   await kept.getByRole("button", { name: "Save…" }).click();
-  await expect(toasts.filter({ hasText: "Saved For the older version.wforge" })).toBeVisible();
+  await expect(toasts.filter({ hasText: "Saved “For the older version.wforge”" })).toBeVisible();
   expect(readFileSync(saved).equals(original)).toBe(true);
   // The site itself was brought up to date with the change.
   expect(readFileSync(sitePath).equals(original)).toBe(false);

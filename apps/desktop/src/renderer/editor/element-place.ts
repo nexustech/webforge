@@ -14,7 +14,7 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { elementKind, givenElementName } from "./labels.js";
 
 // Where an element is, in a few words (Site Check's places, #1170; Theme Studio's colours outside
-// the theme, TC-4): "Heading on About", "Logo in the Header", "Image in the design of “Blog”".
+// the theme, TC-4): "Heading on “About”", "Logo in the Header", "Image in the design of “Blog”".
 
 /** `"header"` or `"footer"` when that is where `on` is. */
 const layoutRegion = (on: ElementPlace): "header" | "footer" | undefined =>
@@ -61,7 +61,17 @@ export function pageName(site: SiteDoc, pageId: string): string {
     : page.title;
 }
 
-/** How an element on a page is named: Site Check's "Heading on About". */
+/**
+ * A page as a message names it in quotes (T7): its title, or its file while it has none, so
+ * "Heading on “about.html”", never "on “Untitled page (about.html)”".
+ */
+export function quotablePageName(site: SiteDoc, pageId: string): string {
+  const page = pageEntryOf(site.pages, pageId);
+  if (page === undefined) return pageId;
+  return page.title.trim() === "" ? `${pagePath(page, site.homePageId)}.html` : page.title;
+}
+
+/** How an element on a page is named: Site Check's "Heading on “About”". */
 export const ON_PAGE = (element: string, page: string) =>
   t("siteCheck.place.page", { element, page });
 
@@ -93,13 +103,13 @@ export function elementPlaceName(
         knownBy(elementKind(node, library, site.sharedSections), text));
   const region = layoutRegion(on);
   if (region !== undefined) return t(`siteCheck.place.${region}`, { element });
-  if (isPageIn(site.pages, on)) return onPage(element, pageName(site, on));
+  if (isPageIn(site.pages, on)) return onPage(element, quotablePageName(site, on));
   // A Blog's design (#936), on every post: "Image in the design of “Blog”".
   const design = designAt(site, on);
   if (design !== undefined) {
     return t("siteCheck.place.design", {
       element,
-      name: t("history.namedItem", { name: design.name }),
+      name: design.name,
     });
   }
   // A shared section without a name, or not in `site`, by what it is, never its id (#1170).

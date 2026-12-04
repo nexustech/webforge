@@ -42,11 +42,11 @@ export const fonts = {
   "fonts.browse.failed": "The fonts to download couldn't be listed. Try again later.",
   "fonts.picker.notDownloaded":
     "Downloads when you choose it, then works offline. It can't be previewed until then.",
-  "fonts.download.progress": "Downloading {name}…",
+  "fonts.download.progress": "Downloading “{name}”…",
   "fonts.download.offline":
-    "You're offline, so {name} can't be downloaded. Nothing changed. Connect to the internet, then try again.",
+    "You're offline, so “{name}” can't be downloaded. Nothing changed. Connect to the internet, then try again.",
   "fonts.download.notAllowed":
-    "{name} can't be used: its licence doesn't allow it in your sites. Nothing changed.",
-  "fonts.download.damaged": "{name} didn't download properly. Try again. Nothing changed.",
-  "fonts.download.unknown": "{name} couldn't be downloaded. Nothing changed. Try again later.",
+    "“{name}” can't be used: its licence doesn't allow it in your sites. Nothing changed.",
+  "fonts.download.damaged": "“{name}” didn't download properly. Try again. Nothing changed.",
+  "fonts.download.unknown": "“{name}” couldn't be downloaded. Nothing changed. Try again later.",
 } as const;
