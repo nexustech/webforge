@@ -542,6 +542,21 @@ function underHeaderPadding(length: string): string {
   return `pt-[calc(var(--wf-header-h)+${length})]`;
 }
 
+/**
+ * The joined-Header top padding (HH-1) of each px top padding among `classes` (C4a): what the section
+ * a Header is joined to has where `classes` were drawn with no section joined, as the canvas collects
+ * them. A top in px has no class in {@link BOX_CLASS_SAFELIST}, so the canvas compiles these with
+ * the site's own; a section's device prefixes are the same joined or not.
+ */
+export function underHeaderPxClasses(classes: Iterable<string>): string[] {
+  const found = new Set<string>();
+  for (const name of classes) {
+    const top = /^((?:[a-z-]+:)*)p[ty]-\[(\d+)px\]$/.exec(name);
+    if (top !== null) found.add(`${top[1]}${underHeaderPadding(`${top[2]}px`)}`);
+  }
+  return [...found];
+}
+
 /** `units` Tailwind spacing units as a CSS length. A declaration: the safelist above uses it. */
 function unitsLength(units: number): string {
   return `var(--spacing)*${units}`;

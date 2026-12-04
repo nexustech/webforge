@@ -122,6 +122,36 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
     expect(screen.queryByText("Use a whole number from 0 to 400.")).toBeNull();
   });
 
+  it("drops what was typed on Esc, its message too, so leaving then sets nothing", async () => {
+    const { onChange, onCommit } = setUp({ top: 13, bottom: 13 }, "advanced");
+    const px = screen.getByLabelText(/Size in px/);
+
+    await userEvent.clear(px);
+    await userEvent.type(px, "401{Enter}");
+    await userEvent.type(px, "{Escape}");
+    expect(px).toHaveProperty("value", "13");
+    expect(screen.queryByText("Use a whole number from 0 to 400.")).toBeNull();
+    await userEvent.clear(px);
+    await userEvent.type(px, "50{Escape}");
+    await userEvent.tab();
+
+    expect(px).toHaveProperty("value", "13");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("lets the app's shortcuts have their keys, as any field in the panel does", async () => {
+    setUp({ top: 13, bottom: 13 }, "advanced");
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => heard.push(event.key);
+    window.addEventListener("keydown", listen);
+
+    await userEvent.type(screen.getByLabelText(/Size in px/), "{Control>}s{/Control}");
+    window.removeEventListener("keydown", listen);
+
+    expect(heard).toContain("s");
+  });
+
   it("drops a wrong px and its message when the value changes, as Undo changes it", async () => {
     const field = { kind: "box", label: "Space inside", options: tokens, sides } as const;
     const drawn = (value: unknown) => (

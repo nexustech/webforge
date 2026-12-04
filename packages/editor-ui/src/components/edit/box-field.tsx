@@ -8,6 +8,7 @@ import {
   type BoxValue,
   boxChoiceOf,
   boxSizeOfChoice,
+  boxSizePx,
   boxValueOf,
   boxWithSides,
   sameJson,
@@ -128,7 +129,6 @@ export function BoxField({
   );
 
   const sameId = `${id}-same`;
-  const pxOf = (size: BoxSize | undefined) => (typeof size === "number" ? size : undefined);
   const first = sizes[0];
   return (
     <div id={id} className="flex flex-col gap-2">
@@ -153,7 +153,7 @@ export function BoxField({
             `${id}-all`,
             labelId,
             allSame ? boxChoiceOf(first) : "",
-            allSame ? pxOf(first) : undefined,
+            allSame ? boxSizePx(first) : undefined,
             sides.map(({ side }) => side),
           )
         : sides.map(({ side, label }, index) => {
@@ -164,7 +164,7 @@ export function BoxField({
                 <span id={`${sideId}-label`} className="text-2xs text-muted-foreground">
                   {label}
                 </span>
-                {choices(sideId, `${labelId} ${sideId}-label`, boxChoiceOf(size), pxOf(size), [
+                {choices(sideId, `${labelId} ${sideId}-label`, boxChoiceOf(size), boxSizePx(size), [
                   side,
                 ])}
               </div>

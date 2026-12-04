@@ -82,6 +82,11 @@ export function boxChoiceOf(size: BoxSize | undefined): string {
   return typeof size === "number" ? BOX_CUSTOM : size;
 }
 
+/** The px a side holds, if it holds px rather than a size or nothing (C4a). */
+export function boxSizePx(size: BoxSize | undefined): number | undefined {
+  return typeof size === "number" ? size : undefined;
+}
+
 /**
  * The size a choice sets, {@link boxChoiceOf}'s other way: a size's token, or `undefined` (the side
  * unset) for {@link BOX_DEFAULT}. Never px: Custom sets nothing, and px are typed.

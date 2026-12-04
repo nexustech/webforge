@@ -3,6 +3,7 @@ import {
   boxChoiceOf,
   boxPxOf,
   boxSizeOfChoice,
+  boxSizePx,
   boxValueOf,
   boxValueSchema,
   boxWithSides,
@@ -112,5 +113,12 @@ describe("boxChoiceOf (C4a, #1830)", () => {
     expect(boxSizeOfChoice("m")).toBe("m");
     expect(boxSizeOfChoice("default")).toBeUndefined();
     expect(boxSizeOfChoice("custom")).toBeUndefined();
+  });
+
+  it("reads the px a side holds, none for a size or nothing", () => {
+    expect(boxSizePx(13)).toBe(13);
+    expect(boxSizePx(0)).toBe(0);
+    expect(boxSizePx("m")).toBeUndefined();
+    expect(boxSizePx(undefined)).toBeUndefined();
   });
 });

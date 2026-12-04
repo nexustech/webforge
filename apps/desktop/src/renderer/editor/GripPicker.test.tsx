@@ -198,12 +198,22 @@ describe("GripPicker (#1830)", () => {
       expect(checked("Space inside Top")).toEqual(["Custom (13 px)", "Top and Bottom"]);
       await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
       // Open still, the field focused, with the side's px.
-      const px = screen.getByLabelText("Size in px");
+      const px = screen.getByRole("textbox", { name: "Size in px" });
       expect(document.activeElement).toBe(px);
       expect(px).toHaveProperty("value", "13");
-      // The menu's arrows and typeahead stay out of it.
-      await userEvent.keyboard("{ArrowDown}");
+      // A group in the menu, named as the field is.
+      expect(screen.getByRole("group", { name: "Size in px" }).contains(px)).toBe(true);
+      // The menu's type-ahead takes nothing typed in it ("l" would go to L).
+      await userEvent.type(px, "l");
       expect(document.activeElement).toBe(px);
+      // The arrows go on to the items next to it, and back.
+      await userEvent.keyboard("{ArrowDown}");
+      expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "This Side" }));
+      await userEvent.click(px);
+      await userEvent.keyboard("{ArrowUp}");
+      expect(document.activeElement).toBe(
+        screen.getByRole("menuitemradio", { name: "Custom (13 px)" }),
+      );
       await userEvent.clear(px);
       await userEvent.type(px, "20{Enter}");
 
@@ -217,8 +227,8 @@ describe("GripPicker (#1830)", () => {
       open({ value: { top: 13, bottom: "m" }, scope: "pair" });
       await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
 
-      await userEvent.clear(screen.getByLabelText("Size in px"));
-      await userEvent.type(screen.getByLabelText("Size in px"), "13{Enter}");
+      await userEvent.clear(screen.getByRole("textbox", { name: "Size in px" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Size in px" }), "13{Enter}");
 
       expect(labels()).toEqual(["Changed Section space inside"]);
       expect(section()?.padding).toEqual({ top: 13, bottom: 13 });
@@ -229,7 +239,7 @@ describe("GripPicker (#1830)", () => {
       open({ value: { top: "m" } });
       await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
 
-      await userEvent.type(screen.getByLabelText("Size in px"), "401{Enter}");
+      await userEvent.type(screen.getByRole("textbox", { name: "Size in px" }), "401{Enter}");
       expect(screen.getByText("Use a whole number from 0 to 400.")).toBeTruthy();
       await userEvent.keyboard("{Escape}");
 

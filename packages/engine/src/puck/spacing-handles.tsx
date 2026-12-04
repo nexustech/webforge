@@ -7,6 +7,7 @@ import {
   type BoxSize,
   type BoxValue,
   type Breakpoint,
+  boxSizePx,
   boxValueOf,
   boxWithSides,
   PADDED_COLUMN_CLASS,
@@ -502,6 +503,20 @@ function nearestToken(property: BoxHandleField["property"], pixels: number): Spa
   return best;
 }
 
+/**
+ * Whether a drag from a side's `px` to `pixels` has reached a size: up to there it keeps the px, so
+ * a small drag doesn't turn 13 px into a size at once (C4a, #1943's review); from there it snaps.
+ */
+function reachesSize(property: BoxHandleField["property"], px: number, pixels: number): boolean {
+  const moved = pixels - px;
+  return Object.values(boxTokenPixels(property)).some(
+    (size) =>
+      size !== px &&
+      Math.sign(size - px) === Math.sign(moved) &&
+      Math.abs(moved) >= Math.abs(size - px),
+  );
+}
+
 const sameBox = (a: BoxValue, b: BoxValue) => BOX_SIDES.every((side) => a[side] === b[side]);
 
 /** The modifier keys a press or a key held. */
@@ -700,7 +715,9 @@ export function SpacingHandles({
     const start = Number.parseFloat(
       frame.getComputedStyle(measured)[`${field.property}${capital(side)}`],
     );
-    const startPixels = Number.isNaN(start) ? 0 : start;
+    // A side in px starts from its px, which it keeps until the drag reaches a size.
+    const px = boxSizePx(before[side]);
+    const startPixels = px ?? (Number.isNaN(start) ? 0 : start);
     const vertical = side === "top" || side === "bottom";
     const direction = growth(field.property, side);
     const from = vertical ? event.clientY : event.clientX;
@@ -719,15 +736,17 @@ export function SpacingHandles({
         report("start", before);
       }
       const delta = ((vertical ? moved.clientY : moved.clientX) - from) * direction;
-      const token = nearestToken(field.property, startPixels + delta);
-      const shown = t(`field.spacing.${token}`);
+      const pixels = startPixels + delta;
+      const kept = px !== undefined && !reachesSize(field.property, px, pixels) ? px : undefined;
+      const token = kept === undefined ? nearestToken(field.property, pixels) : undefined;
+      const shown = token === undefined ? sizeName(kept, advanced) : t(`field.spacing.${token}`);
       // Drawn again only when what it says changes, not on every move.
       setReadout((last) =>
         last?.field === field && last.side === side && last.token === shown
           ? last
           : { field, side, token: shown },
       );
-      const next = boxWithSides(before, sidesFor(scopeOf(moved), side, field.sides), token);
+      const next = boxWithSides(before, sidesFor(scopeOf(moved), side, field.sides), token ?? kept);
       if (!sameBox(next, current)) {
         current = next;
         report("update", next);

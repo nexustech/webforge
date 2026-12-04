@@ -18,6 +18,7 @@ export {
   boxChoiceOf,
   boxPxOf,
   boxSizeOfChoice,
+  boxSizePx,
   boxValueOf,
   boxValueSchema,
   boxWithSides,

@@ -22,6 +22,7 @@ import {
   type BoxSize,
   boxChoiceOf,
   boxSizeOfChoice,
+  boxSizePx,
   boxValueOf,
   boxWithSides,
   OPPOSITE_SIDE,
@@ -29,7 +30,7 @@ import {
   sameJson,
   sidesFor,
 } from "@webforge/model";
-import { useEffect, useId, useState } from "react";
+import { type PointerEvent, useEffect, useId, useState } from "react";
 import type { EditorSession } from "./editor-session.js";
 import { changeField } from "./field-change.js";
 
@@ -38,6 +39,15 @@ const SIDE_OFFSET = 4;
 
 /** A sides choice keeps the picker open, for the size. */
 const keepOpen = (event: Event) => event.preventDefault();
+
+/**
+ * While px are typed, the pointer passing over an item leaves the focus in the field: the menu
+ * would otherwise move it to the item, and what's typed next, and Enter, would be the menu's.
+ */
+const KEEP_FOCUS = {
+  onPointerMove: (event: PointerEvent<HTMLDivElement>) => event.preventDefault(),
+  onPointerLeave: (event: PointerEvent<HTMLDivElement>) => event.preventDefault(),
+};
 
 /**
  * The picker's request, the sides it sets, whether it shows (closing keeps the request), and
@@ -91,7 +101,8 @@ export function GripPicker({
   const vertical = request.side === "top" || request.side === "bottom";
   const pairs = request.sides.includes(OPPOSITE_SIDE[request.side]);
   const size = box[request.side];
-  const px = typeof size === "number" ? size : undefined;
+  const px = boxSizePx(size);
+  const stay = shown.typing ? KEEP_FOCUS : {};
 
   /** Sets the sides chosen to `next`, a size, px or Default, and closes. */
   const set = (next: BoxSize | undefined) => {
@@ -136,22 +147,22 @@ export function GripPicker({
       >
         <DropdownMenuLabel>{t("canvas.gripPicker.size")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={boxChoiceOf(size)} onValueChange={choose}>
-          <DropdownMenuRadioItem value={BOX_DEFAULT}>
+          <DropdownMenuRadioItem value={BOX_DEFAULT} {...stay}>
             {t("editPanel.box.default")}
           </DropdownMenuRadioItem>
           {SPACING_TOKENS.map((token) => (
-            <DropdownMenuRadioItem key={token} value={token}>
+            <DropdownMenuRadioItem key={token} value={token} {...stay}>
               {t(`field.spacing.${token}`)}
             </DropdownMenuRadioItem>
           ))}
           {px === undefined ? null : (
-            <DropdownMenuRadioItem value={BOX_CUSTOM}>
+            <DropdownMenuRadioItem value={BOX_CUSTOM} {...stay}>
               {boxPxName(px, advanced)}
             </DropdownMenuRadioItem>
           )}
         </DropdownMenuRadioGroup>
         {!advanced ? null : shown.typing ? (
-          <BoxPxInput id={pxId} px={px} focusOnShow onSet={set} className="px-2 py-1.5" />
+          <BoxPxInput id={pxId} px={px} inMenu onSet={set} className="px-2 py-1.5" />
         ) : (
           <DropdownMenuItem
             onSelect={(event) => {
@@ -174,14 +185,14 @@ export function GripPicker({
                 }
               }}
             >
-              <DropdownMenuRadioItem value="side" onSelect={keepOpen}>
+              <DropdownMenuRadioItem value="side" onSelect={keepOpen} {...stay}>
                 {t("canvas.gripPicker.thisSide")}
               </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="pair" onSelect={keepOpen}>
+              <DropdownMenuRadioItem value="pair" onSelect={keepOpen} {...stay}>
                 {t(vertical ? "canvas.gripPicker.topAndBottom" : "canvas.gripPicker.leftAndRight")}
               </DropdownMenuRadioItem>
               {request.sides.length > 2 ? (
-                <DropdownMenuRadioItem value="every" onSelect={keepOpen}>
+                <DropdownMenuRadioItem value="every" onSelect={keepOpen} {...stay}>
                   {t("canvas.gripPicker.everySide")}
                 </DropdownMenuRadioItem>
               ) : null}

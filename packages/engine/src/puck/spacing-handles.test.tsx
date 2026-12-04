@@ -124,6 +124,31 @@ describe("spacing handles (1.32)", () => {
     expect(host.querySelector(".wf-grip-readout")).toBeNull();
   });
 
+  it("keeps a side's px until a drag reaches a size, then snaps (C4a, #1943's review)", () => {
+    show({ top: 13, bottom: "m" }, "padding: 13px 16px 64px; margin: 0");
+    const top = grip("padding", "top");
+
+    press(top, 100);
+    // 10 px in: 23 px, short of Small (32 px). The px stay.
+    move(top, 110);
+    expect(host.querySelector(".wf-grip-readout")?.textContent).toBe("Space inside Top: Custom");
+    // 19 px in: 32 px, Small's.
+    move(top, 119);
+    expect(host.querySelector(".wf-grip-readout")?.textContent).toBe("Space inside Top: S");
+    // Back short of it: the px again. Then out to None's 0 px.
+    move(top, 105);
+    move(top, 87);
+    release(top, 87);
+
+    expect(drags).toEqual([
+      { phase: "start", nodeId: "s", field: "padding", value: { top: 13, bottom: "m" } },
+      { phase: "update", nodeId: "s", field: "padding", value: { top: "s", bottom: "m" } },
+      { phase: "update", nodeId: "s", field: "padding", value: { top: 13, bottom: "m" } },
+      { phase: "update", nodeId: "s", field: "padding", value: { top: "none", bottom: "m" } },
+      { phase: "commit", nodeId: "s", field: "padding", value: { top: "none", bottom: "m" } },
+    ]);
+  });
+
   it("grows padding inwards and margin outwards", () => {
     show({}, "padding: 64px 16px; margin: 0");
     const bottom = grip("padding", "bottom");

@@ -913,15 +913,15 @@ const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "View", "Use Advanced Mode");
       const menu = await openGripPicker(page);
       await menu.getByRole("menuitem", { name: "Size in px…" }).click();
-      await expect(menu.getByLabel("Size in px")).toBeFocused();
+      await expect(menu.getByRole("textbox", { name: "Size in px" })).toBeFocused();
       return menu;
     },
     changes: [
       {
         name: "a px it doesn't take",
         run: async (menu) => {
-          await menu.getByLabel("Size in px").fill("401");
-          await menu.getByLabel("Size in px").press("Enter");
+          await menu.getByRole("textbox", { name: "Size in px" }).fill("401");
+          await menu.getByRole("textbox", { name: "Size in px" }).press("Enter");
           await expect(menu.getByText("Use a whole number from 0 to 400.")).toBeVisible();
         },
       },

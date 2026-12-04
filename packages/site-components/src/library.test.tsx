@@ -15,6 +15,7 @@ import {
   stringValue,
   textStylesOf,
   textValue,
+  underHeaderPxClasses,
   withAdvanced,
 } from "./library.js";
 
@@ -183,6 +184,28 @@ describe("library helpers", () => {
     expect(boxClasses({ top: "s" }, "padding", SECTION, BOX_SIDES, true)).toBe(
       "px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16",
     );
+  });
+});
+
+describe("underHeaderPxClasses (C4a, #1830)", () => {
+  const SECTION = { top: 16, right: 4, bottom: 16, left: 4 };
+
+  it("gives the joined-Header class of every px top, as the section drawn unjoined has it", () => {
+    const values = [
+      { top: 13 },
+      { top: 40, bottom: 40 },
+      { $responsive: { desktop: { top: 13 }, mobile: { top: 20, bottom: 20 } } },
+      { $responsive: { desktop: { top: "s" }, tablet: { top: 24 } } },
+    ];
+    for (const value of values) {
+      const joined = boxClasses(value, "padding", SECTION, BOX_SIDES, true).split(" ");
+      const drawn = boxClasses(value, "padding", SECTION).split(" ");
+      const needed = joined.filter((name) => name.includes("px)]"));
+
+      expect(needed.length).toBeGreaterThan(0);
+      expect(underHeaderPxClasses(drawn)).toEqual(expect.arrayContaining(needed));
+    }
+    expect(underHeaderPxClasses(["pt-16", "mt-[13px]", "pb-[13px]", "px-[13px]"])).toEqual([]);
   });
 });
 

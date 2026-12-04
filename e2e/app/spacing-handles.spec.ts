@@ -222,16 +222,47 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const picker = page.getByRole("menu", { name: "Space inside Top" });
   await picker.getByRole("menuitem", { name: "Size in px…" }).click();
-  const px = picker.getByLabel("Size in px");
+  const px = picker.getByRole("textbox", { name: "Size in px" });
   await expect(px).toBeFocused();
-  await px.fill("13");
+  // The pointer crossing the sizes leaves the typing in the field: what's typed, and Enter, are
+  // the field's, not the menu's type-ahead or the size under the pointer (#1943's review).
+  await px.pressSequentially("1");
+  const large = await picker.getByRole("menuitemradio", { name: "L", exact: true }).boundingBox();
+  if (large === null) throw new Error("no L in the picker");
+  await page.mouse.move(large.x + large.width / 2, large.y + large.height / 2, { steps: 4 });
+  await page.mouse.move(large.x + large.width / 2, large.y - 40, { steps: 4 });
+  await page.mouse.move(large.x + large.width / 2, large.y + large.height / 2, { steps: 4 });
+  await expect(px).toBeFocused();
+  await px.pressSequentially("3");
+  await expect(px).toHaveValue("13");
+  // The section's top padding, each frame from Enter until the new class is compiled.
+  await section.evaluate((element) => {
+    const view = element.ownerDocument.defaultView;
+    if (view === null) return;
+    const seen: string[] = [];
+    Object.assign(view, { wfPaddingSeen: seen });
+    const sample = () => {
+      const now = element.ownerDocument.querySelector(".site-section");
+      if (now !== null) seen.push(view.getComputedStyle(now).paddingTop);
+      if (seen.at(-1) !== "13px" && seen.length < 600) view.requestAnimationFrame(sample);
+    };
+    sample();
+  });
   await px.press("Enter");
   const typed = Date.now();
   await expect(picker).toHaveCount(0);
   await expect(section).toHaveCSS("padding-top", "13px");
-  // How long the canvas took to compile the new class: measured, for the critique's question
-  // of whether it shows (#1830). A size from the safelist shows at once.
+  // How long the canvas took to compile the new class, and what the side was meanwhile: measured,
+  // for the critique's question of whether it shows (#1830). A size from the safelist shows at once.
   test.info().annotations.push({ type: "px shown after", description: `${Date.now() - typed} ms` });
+  const seen = await section.evaluate(
+    (element) =>
+      (element.ownerDocument.defaultView as unknown as { wfPaddingSeen: string[] }).wfPaddingSeen,
+  );
+  test.info().annotations.push({
+    type: "padding-top until the px showed",
+    description: [...new Set(seen)].join(" → "),
+  });
   await expect(section).toHaveClass(/(^| )pt-\[13px\]( |$)/);
   await expect(steps().first()).toHaveText("Changed Section space inside");
   await expect(top).toHaveAttribute("aria-label", "Space inside Top: 13 px");
