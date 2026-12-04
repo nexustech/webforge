@@ -261,6 +261,14 @@ test.describe("window layout", () => {
     const left = await leftWidth();
     await dragOntoCanvas("Resize the left panels", "right", 60);
     await expect.poll(leftWidth).toBeGreaterThan(left + 40);
+    // A press that doesn't move still leaves the column as it is, and a double-click still gives
+    // it its default width back: holding the pointer from the press changes neither.
+    const widened = await leftWidth();
+    const edge = page.getByRole("separator", { name: "Resize the left panels", exact: true });
+    await edge.click();
+    expect(Math.abs((await leftWidth()) - widened)).toBeLessThan(2);
+    await edge.dblclick();
+    await expect.poll(leftWidth).toBeLessThan(widened - 30);
 
     const right = await regionSize("Right panels", "width");
     await dragOntoCanvas("Resize the right panels", "left", 60);
