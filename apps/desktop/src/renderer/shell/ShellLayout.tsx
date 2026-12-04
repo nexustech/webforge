@@ -466,23 +466,20 @@ function openSide(
   const other = columns[side === "left" ? "right" : "left"].current;
   const close = sideToClose(window.innerWidth, side, other !== null && !other.isCollapsed());
   if (close !== undefined) columns[close].current?.collapse();
-  const first = neverOpened[side];
-  const width = folded[side];
-  column.expand();
-  if (column.isCollapsed() || first || width !== undefined) {
-    resizeOpen(column, width ?? DEFAULTS.sideWidth);
-  }
+  expandTo(column, folded[side] ?? (neverOpened[side] ? DEFAULTS.sideWidth : undefined));
   neverOpened[side] = false;
 }
 
 /**
- * Resizes open side column `column` to `width`, keeping it open (#1742). The library folds a
- * column given less than about half its smallest width (118 px). The widths the window folds
- * columns at are checked as they're read ({@link foldedWidth}), but a saved layout's percentage,
- * taken of a narrower window, can still come to that. Such a width opens it at the default instead.
+ * Opens collapsed side column `column`, at `width` if given, and keeps it open (#1742): where the
+ * library leaves it folded, at the default width. The library folds a column given less than about
+ * half its smallest width (118 px). The widths the window folds columns at are checked as they're
+ * read ({@link foldedWidth}), but a saved layout's percentage, taken of a narrower window, can still
+ * come to that.
  */
-export function resizeOpen(column: ResizablePanelHandle, width: string): void {
-  column.resize(width);
+export function expandTo(column: ResizablePanelHandle, width?: string): void {
+  column.expand();
+  if (width !== undefined) column.resize(width);
   if (column.isCollapsed()) column.resize(DEFAULTS.sideWidth);
 }
 
@@ -656,8 +653,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         const column = columns[side].current;
         delete folded.current[side];
         if (width === undefined || column === null || !column.isCollapsed()) continue;
-        column.expand();
-        resizeOpen(column, width);
+        expandTo(column, width);
       }
     };
     window.addEventListener("resize", onResize);

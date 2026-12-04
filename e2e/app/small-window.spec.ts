@@ -61,7 +61,7 @@ async function zoomPercent(): Promise<number> {
 }
 
 test("opens a site at a size to read, the left column a strip, Publish and Site Check named (#1166)", async () => {
-  await expect(page.getByRole("region", { name: "Left panels" })).toBeHidden();
+  await expect(leftPanels()).toBeHidden();
   // 58% at 960 × 600: the frame is 590 px against Desktop's 1024 px minimum (PH2-18). Reaching 60%
   // would narrow the Edit panel below #1007's width or take the canvas's padding (#1166's acceptance).
   await expect.poll(zoomPercent).toBeGreaterThanOrEqual(58);
@@ -291,12 +291,16 @@ async function expectTitleBarFits(count: string, width: number, spare = 4): Prom
   }).toPass({ timeout: 5_000 });
 }
 
+const leftStrip = () => page.getByRole("navigation", { name: "Left panels, collapsed" });
+const leftPanels = () => page.getByRole("region", { name: "Left panels" });
+const rightPanels = () => page.getByRole("region", { name: "Right panels" });
+
 /** The left column, open: at its 300 px default, not the 200 px a first opening gave (#1166). */
 async function expectLeftOpen(): Promise<void> {
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = leftPanels();
   await expect(left).toBeVisible();
   await expect.poll(async () => (await left.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(299);
-  await expect(page.getByRole("region", { name: "Right panels" })).toBeHidden();
+  await expect(rightPanels()).toBeHidden();
   await expect.poll(zoomPercent).toBeGreaterThanOrEqual(50);
 }
 
@@ -306,52 +310,29 @@ test("folds the right column when the left one opens there, the page at half or 
 });
 
 test("opens the left column from its strip at its full width, folding the right (#1166)", async () => {
-  await page
-    .getByRole("navigation", { name: "Left panels, collapsed" })
-    .getByRole("button", { name: "Add" })
-    .click();
+  await leftStrip().getByRole("button", { name: "Add" }).click();
   await expectLeftOpen();
   // The focus on the panel's tab, not left on the page as its button goes with the strip (#1742).
-  await expect(
-    page.getByRole("region", { name: "Left panels" }).getByRole("tab", { name: "Add" }),
-  ).toBeFocused();
+  await expect(leftPanels().getByRole("tab", { name: "Add" })).toBeFocused();
 });
 
 test("opens a panel from the strip by keyboard, its tab taking the focus (#1742)", async () => {
-  const button = page
-    .getByRole("navigation", { name: "Left panels, collapsed" })
-    .getByRole("button", { name: "Undo History" });
-  await button.focus();
+  await leftStrip().getByRole("button", { name: "Undo History" }).focus();
   await page.keyboard.press("Enter");
   await expectLeftOpen();
-  const tab = page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" });
+  const tab = leftPanels().getByRole("tab", { name: "Undo History" });
   await expect(tab).toBeFocused();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
 test("opens the left column from its strip's own button, folding the right (#1412)", async () => {
-  await page
-    .getByRole("navigation", { name: "Left panels, collapsed" })
-    .getByRole("button", { name: "Show Left Panels" })
-    .click();
+  await leftStrip().getByRole("button", { name: "Show Left Panels" }).click();
   await expectLeftOpen();
 });
 
 /** The window's content made `width` × 600, as dragging its edge would. */
-async function resizeTo(width: number): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size, 600),
-    width,
-  );
-  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
-}
-
-const leftStrip = () => page.getByRole("navigation", { name: "Left panels, collapsed" });
-const leftPanels = () => page.getByRole("region", { name: "Left panels" });
-const rightPanels = () => page.getByRole("region", { name: "Right panels" });
+const resizeTo = (width: number) => sizeWindow(width, 600, width);
 
 /** Both side columns open in a wide window, by the person: their layout, saved. */
 async function openBothWide(): Promise<number> {

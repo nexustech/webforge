@@ -10,7 +10,7 @@ import { COMMAND_IDS } from "./command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "./panels.js";
-import { PANEL_GROUPS, panelTab, resizeOpen, ShellLayout } from "./ShellLayout.js";
+import { expandTo, PANEL_GROUPS, panelTab, ShellLayout } from "./ShellLayout.js";
 
 /** The window's width, as the layout reads it (`window.innerWidth`). */
 function windowWidth(width: number): void {
@@ -768,16 +768,19 @@ describe("ShellLayout", () => {
   });
 });
 
-describe("resizeOpen", () => {
-  /** A side column as the library sizes one: under 118 px, halfway to its 200 px, it folds. */
-  const column = () => {
-    let px = 275;
+describe("expandTo", () => {
+  /**
+   * A side column as the library sizes one: under 118 px, halfway to its 200 px, it folds. It opens
+   * at `opensAt`, the strip's 36 px where the library leaves it folded.
+   */
+  const column = (opensAt = 275) => {
+    let px = 36;
     const handle: ResizablePanelHandle = {
       collapse: () => {
         px = 36;
       },
       expand: () => {
-        px = 275;
+        px = opensAt;
       },
       getSize: () => ({ asPercentage: (px / 960) * 100, inPixels: px }),
       isCollapsed: () => px === 36,
@@ -789,17 +792,24 @@ describe("resizeOpen", () => {
     return handle;
   };
 
-  it("opens a column at the width it's given", () => {
-    const open = column();
-    resizeOpen(open, "240px");
-    expect(open.getSize().inPixels).toBe(240);
+  it("opens a column at the width it's given, or where the library opens it", () => {
+    const given = column();
+    expandTo(given, "240px");
+    expect(given.getSize().inPixels).toBe(240);
+    const own = column();
+    expandTo(own);
+    expect(own.getSize().inPixels).toBe(275);
   });
 
   it("opens a column at the default when the width it had would fold it again (#1742)", () => {
-    // Measured as the window shrank, while the interface text grew to 150%.
+    // A width under 118 px, as one read while the window shrank and the interface text grew was.
     const open = column();
-    resizeOpen(open, "112px");
+    expandTo(open, "112px");
     expect(open.isCollapsed()).toBe(false);
     expect(open.getSize().inPixels).toBe(300);
+    // Left folded by the library itself.
+    const folded = column(36);
+    expandTo(folded);
+    expect(folded.getSize().inPixels).toBe(300);
   });
 });
