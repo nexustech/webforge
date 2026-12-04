@@ -8,6 +8,7 @@ import { ProjectStore } from "@webforge/storage";
 import { placeCaret } from "./caret.js";
 import { largeSiteEdits } from "./large-site.js";
 import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
 
 // Periodic autosave (P2, F-SITE-3): the site is saved about 2 s after editing pauses and when the
@@ -70,7 +71,6 @@ async function openSite(): Promise<Page> {
 }
 
 const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
-const saveStatus = (page: Page) => page.getByRole("banner").getByRole("status");
 
 /** Types `text` at the end of the starter heading, as a user editing it on the canvas. */
 async function typeIntoHeading(page: Page, text: string): Promise<void> {

@@ -26,7 +26,7 @@ const MODE_TOGGLE = "[data-slot='title-bar'] [data-slot='toggle-group-item'][dat
  * In Simple mode nothing shows.
  *
  * A status beside it says the mode as it changes, from the mark, the View menu or Settings alike:
- * "Advanced mode on", then "Simple mode on". It says nothing in Simple until Advanced has been on.
+ * "Advanced mode on", then "Simple mode on". It's empty in Simple until Advanced has been on.
  */
 export function AdvancedModeMark() {
   const level = useEditorLevel();
@@ -79,8 +79,12 @@ export function AdvancedModeMark() {
     );
 
   return (
-    <div className="flex shrink-0">
-      <span role="status" className="sr-only">
+    // Apart from Design | Content while it shows, so it doesn't read as a third choice there.
+    <div className={`flex shrink-0 ${level === "advanced" ? "ml-1.5" : ""}`}>
+      {/* Always there, empty in Simple until Advanced has been on: a screen reader watches a
+          region that's already there, and may not say one that appears with its words, as
+          LiveEmptyState's (#1741). Named, to be told from the bar's other statuses. */}
+      <span role="status" aria-label={t("shell.advancedMark.region")} className="sr-only">
         {status}
       </span>
       {level === "advanced" && command !== undefined ? (

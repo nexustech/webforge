@@ -52,12 +52,15 @@ function renderMark(start: EditorLevel) {
 }
 
 const marks = () => screen.queryAllByRole("button", { name: "Advanced" });
+/** The mark's status, by its name. */
+const region = () => screen.getByRole("status", { name: "Editor mode" });
 
 describe("AdvancedModeMark (UR-9, #1749)", () => {
   it("shows nothing in Simple mode, and says nothing until Advanced has been on", () => {
     renderMark("simple");
     expect(marks()).toEqual([]);
-    expect(screen.getByRole("status").textContent).toBe("");
+    // There already, so a screen reader hears what's put in it, and empty.
+    expect(region().textContent).toBe("");
   });
 
   it("shows Advanced in both forms while it's on, described by what it adds", () => {
@@ -73,7 +76,7 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
       expect(described?.textContent).toContain("Advanced tab and Custom Code");
       expect(each?.getAttribute("aria-haspopup")).toBe("menu");
     }
-    expect(screen.getByRole("status").textContent).toBe("Advanced mode on");
+    expect(region().textContent).toBe("Advanced mode on");
   });
 
   it("offers Use Simple Mode in a menu, which turns it off and leaves focus beside it", async () => {
@@ -86,17 +89,21 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Use Simple Mode" }));
 
     expect(marks()).toEqual([]);
-    expect(screen.getByRole("status").textContent).toBe("Simple mode on");
+    expect(region().textContent).toBe("Simple mode on");
     await expect.poll(() => document.activeElement?.textContent).toBe("Design");
   });
 
   it("says the mode as it changes from the View menu or Settings, too", () => {
     const { change } = renderMark("simple");
+    // The same region before and after each change: one a screen reader was already watching.
+    const before = region();
     change("advanced");
-    expect(screen.getByRole("status").textContent).toBe("Advanced mode on");
+    expect(region()).toBe(before);
+    expect(region().textContent).toBe("Advanced mode on");
     expect(marks()).toHaveLength(2);
     change("simple");
-    expect(screen.getByRole("status").textContent).toBe("Simple mode on");
+    expect(region()).toBe(before);
+    expect(region().textContent).toBe("Simple mode on");
     expect(marks()).toEqual([]);
   });
 
@@ -108,6 +115,6 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(marks()).toHaveLength(2);
-    expect(screen.getByRole("status").textContent).toBe("Advanced mode on");
+    expect(region().textContent).toBe("Advanced mode on");
   });
 });

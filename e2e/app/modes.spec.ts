@@ -223,9 +223,10 @@ test.describe("editor modes", () => {
     const page = await openSite();
     const bar = page.getByRole("banner");
     const mark = bar.getByRole("button", { name: "Advanced", exact: true });
-    const status = bar.getByRole("status").filter({ hasText: /mode on/ });
-    // Simple shows nothing (#1749).
+    const status = bar.getByRole("status", { name: "Editor mode" });
+    // Simple shows nothing (#1749), and its status is there, empty, for a screen reader to watch.
     await expect(mark).toHaveCount(0);
+    await expect(status).toHaveText("");
 
     await chooseFromMenu(app as ElectronApplication, page, "View", "Use Advanced Mode");
     await expect(page.getByRole("menu")).toHaveCount(0);

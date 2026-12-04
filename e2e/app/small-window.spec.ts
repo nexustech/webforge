@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { titleBarFaults, titleBarLayout } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { saveStatus } from "./save-status.js";
 import { stubFileDialogs } from "./sites.js";
 
 // The smallest window there is, 960 × 600 (#1166): a site opened there for the first time shows
@@ -282,8 +283,8 @@ test("folds the panel buttons into one Panels menu in a narrow title bar, ticked
   const banner = page.getByRole("banner");
   // New and Open are in the Menu's File only, and the save status is its tick.
   await expect(banner.getByRole("button", { name: /^New Site/ })).toBeHidden();
-  await expect(banner.getByRole("status")).toHaveAttribute("data-status", "saved");
-  await expect(banner.getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
+  await expect(saveStatus(page)).toHaveText("Saved");
 
   await expect(banner.getByRole("button", { name: "Show or Hide Left Panels" })).toBeHidden();
   await banner.getByRole("button", { name: "Show or hide panels" }).click();

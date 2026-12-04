@@ -46,7 +46,7 @@ const NO_DRAG = "[-webkit-app-region:no-drag]";
 
 /**
  * The 40 px custom title bar (UI1, LF-13, {@link TITLE_BAR_HEIGHT}): app menu (one Menu button
- * below 1280 px, #1166), New and Open (in that menu only, below 960 px, #1195), save
+ * below 1280 px, #1166), New and Open (in that menu only, below 1024 px, #1195, #1749), save
  * status, Undo (with its latest steps) and Redo, the command box with the site name, then panel
  * tools, Site Check, and Preview, Export and Publish, which get a caret once there is more to
  * choose. Its buttons are icons, each named by its command and with a tooltip that gives the
@@ -88,8 +88,9 @@ export function TitleBar({
         <h1 className="sr-only">{t("app.name")}</h1>
         <div className={`flex items-center gap-0.5 ${NO_DRAG}`}>
           {menuBar === undefined ? <AppMenu /> : null}
-          {/* In the Menu's File while the title bar is narrow (#1195), as they always are. */}
-          <div className="hidden @min-[960px]/title-bar:contents">
+          {/* In the Menu's File while the title bar is narrow (#1195), as they always are: below
+              1024 px, so a 960 px bar has room for Advanced mode's mark with the rest (#1749). */}
+          <div className="hidden @min-[1024px]/title-bar:contents">
             <CommandButton commandId={COMMAND_IDS.newSite} icon={<FilePlusIcon />} />
             <CommandButton
               commandId={COMMAND_IDS.openSite}

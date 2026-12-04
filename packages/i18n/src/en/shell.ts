@@ -167,6 +167,8 @@ export const shell = {
     "Advanced mode is on: it adds the Edit panel's Advanced tab and Custom Code.",
   "shell.advancedMark.on": "Advanced mode on",
   "shell.advancedMark.off": "Simple mode on",
+  // The status's own name, beside the bar's others (Saved, the phone preview's).
+  "shell.advancedMark.region": "Editor mode",
   // Main stopped the phone's preview by itself (S9): unused for 10 minutes, or off the Wi-Fi.
   "preview.phone.stopped":
     "Phone preview stopped: no phone used it for 10 minutes, or this computer left its Wi-Fi. Choose Preview on Phone again for a new address.",

@@ -1406,11 +1406,15 @@ for (const round of ROUNDS) {
             await expect(
               page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }),
             ).toBeEnabled();
-            // Advanced mode's mark, at every width (UR-9): turned off again below.
-            await chooseFromMenu(app, page, "View", "Use Advanced Mode");
-            await expect(
-              page.getByRole("banner").getByRole("button", { name: "Advanced", exact: true }),
-            ).toBeVisible();
+            // Advanced mode's mark, at every width (UR-9). The px popover's case, last, leaves
+            // Advanced on; a round that skips it turns it on here.
+            const mark = page
+              .getByRole("banner")
+              .getByRole("button", { name: "Advanced", exact: true });
+            if ((await mark.count()) === 0) {
+              await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+            }
+            await expect(mark).toBeVisible();
             const connected = keychain ? await connectAiApp(ready) : undefined;
             try {
               let faults: FitFault[] = [];
@@ -1424,7 +1428,6 @@ for (const round of ROUNDS) {
               expectFaults("the title bar", round, faults);
             } finally {
               await connected?.remove();
-              await chooseFromMenu(app, page, "View", "Use Simple Mode");
             }
           })
           .catch((error: unknown) => {
