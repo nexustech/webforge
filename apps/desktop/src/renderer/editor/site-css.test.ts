@@ -147,6 +147,19 @@ describe("siteClasses", () => {
     expect(classes).toEqual(expect.arrayContaining(["pt-32", "md:max-lg:mb-24", "lg:pl-0"]));
   });
 
+  it("adds a px top's room for a joined Header, which no safelist has (C4a, #1830)", () => {
+    const session = sessionWith(starterSite());
+    session.history.run("Changed Section space inside", (draft) => {
+      const section = draft.pages[draft.homePageId]?.doc.content[0];
+      if (section !== undefined) section.props.padding = { top: 40, bottom: 40 };
+    });
+
+    const classes = siteClasses(session.history.document.getState(), session);
+
+    expect(classes).toContain("py-[40px]");
+    expect(classes).toContain("pt-[calc(var(--wf-header-h)+40px)]");
+  });
+
   it("adds a Whole screen Hero's height first on its page, which a page drawn alone lacks (#1489)", () => {
     const session = sessionWith(starterSite());
     const classes = siteClasses(session.history.document.getState(), session);

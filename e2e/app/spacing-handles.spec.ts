@@ -2,7 +2,9 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { ACTION_BAR } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
+import { windowAxe } from "./window-axe.js";
 
 // Spacing handles on the canvas (1.32, F-ED-25): grips on the selected element's edges set its
 // padding and margin, each drag one labelled undo step; Esc cancels a drag.
@@ -208,4 +210,82 @@ test("clicks a grip to choose a size, one step; reaches the grips by keyboard; E
   // (Puck makes text under the pointer editable, so it's the focus that would show it.)
   await expect(canvas().locator("[contenteditable]:focus")).toHaveCount(0);
   await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+});
+
+test("takes a side in px in Advanced mode, from the grip and the Edit panel; Custom in Simple (C4a, #1830)", async () => {
+  const section = canvas().locator(".site-section").first();
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await selectSection(page);
+  const top = grip("padding", "top");
+  const box = await settled(top, "the grip");
+
+  // The grip's sizes, then Size in px…: a popover in the menu's place, its field focused (a
+  // menu holds only its items, #1943's review).
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const picker = page.getByRole("menu", { name: "Space inside Top" });
+  await picker.getByRole("menuitem", { name: "Size in px…" }).click();
+  await expect(picker).toHaveCount(0);
+  const popover = page.getByRole("dialog", { name: "Space inside Top" });
+  const px = popover.getByRole("textbox", { name: "Size in px" });
+  await expect(px).toBeFocused();
+  await px.pressSequentially("13");
+  await expect(px).toHaveValue("13");
+  // The popover with its field passes axe, as the window does (#1943's review).
+  expect(await windowAxe(page)).toEqual([]);
+  // The section's top padding, each frame from Enter until the new class is compiled.
+  await section.evaluate((element) => {
+    const view = element.ownerDocument.defaultView;
+    if (view === null) return;
+    const seen: string[] = [];
+    Object.assign(view, { wfPaddingSeen: seen });
+    const sample = () => {
+      const now = element.ownerDocument.querySelector(".site-section");
+      if (now !== null) seen.push(view.getComputedStyle(now).paddingTop);
+      if (seen.at(-1) !== "13px" && seen.length < 600) view.requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  await px.press("Enter");
+  const typed = Date.now();
+  await expect(popover).toHaveCount(0);
+  await expect(top).toBeFocused();
+  await expect(section).toHaveCSS("padding-top", "13px");
+  // How long the canvas took to compile the new class, and what the side was meanwhile: measured,
+  // for the critique's question of whether it shows (#1830). A size from the safelist shows at once.
+  test.info().annotations.push({ type: "px shown after", description: `${Date.now() - typed} ms` });
+  const seen = await section.evaluate(
+    (element) =>
+      (element.ownerDocument.defaultView as unknown as { wfPaddingSeen: string[] }).wfPaddingSeen,
+  );
+  test.info().annotations.push({
+    type: "padding-top until the px showed",
+    description: [...new Set(seen)].join(" → "),
+  });
+  await expect(section).toHaveClass(/(^| )pt-\[13px\]( |$)/);
+  await expect(steps().first()).toHaveText("Changed Section space inside");
+  await expect(top).toHaveAttribute("aria-label", "Space inside Top: 13 px");
+
+  // The Edit panel shows it, and takes px for a side of its own.
+  await panel().getByRole("tab", { name: "Style" }).click();
+  const topSizes = panel().getByRole("radiogroup", { name: "Space inside Top" });
+  await expect(topSizes.getByRole("radio", { name: "Custom (13 px)" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  // Top, right, bottom, left: the bottom's own px.
+  const bottomPx = panel().getByLabel("Size in px").nth(2);
+  await bottomPx.fill("21");
+  await bottomPx.press("Enter");
+  await expect(section).toHaveCSS("padding-bottom", "21px");
+  await expect(steps().first()).toHaveText("Changed Section space inside");
+
+  // Simple mode names no px: Custom, on the grip and in the panel, and no px field.
+  await chooseFromMenu(app, page, "View", "Use Simple Mode");
+  await expect(top).toHaveAttribute("aria-label", "Space inside Top: Custom");
+  await expect(topSizes.getByRole("radio", { name: "Custom", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(panel().getByLabel("Size in px")).toHaveCount(0);
+  await expect(section).toHaveCSS("padding-top", "13px");
 });

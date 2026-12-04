@@ -155,6 +155,15 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
     expect(JSON.stringify(own).length).toBeLessThan(HERO_ANSWER_MAX);
     expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(own).length * 2);
   });
+
+  it("defines a box's side once in a padding field's schema, a size or a px (#1830)", () => {
+    const api = createCommandApi(setup().host);
+    const hero = (api.query("components", { type: "Hero" }) as { data: ComponentDetail }).data;
+    const schema = JSON.stringify(hero.fields.padding?.schema);
+
+    expect(schema.match(/"maximum":400/g)).toHaveLength(1);
+    expect(schema).toContain('"$ref":"#/$defs/boxSide"');
+  });
 });
 
 /** The site's pages by title, as AI apps name them by id. */

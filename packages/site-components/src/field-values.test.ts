@@ -39,6 +39,21 @@ describe("acceptsFieldValue (#667)", () => {
     expect(acceptsFieldValue(color, "#ff0000", one)).toBe(false);
   });
 
+  it("takes a number for a box side only: C4's one exception, px typed in Advanced mode (C4a)", () => {
+    const padding = field("Section", "padding");
+    expect(acceptsFieldValue(padding, { top: 13, bottom: "m" }, one)).toBe(true);
+    expect(acceptsFieldValue(padding, { top: 401 }, one)).toBe(false);
+    expect(acceptsFieldValue(padding, { top: 1.5 }, one)).toBe(false);
+    // Every other design token kind still takes its choices only, never a free number.
+    expect(acceptsFieldValue(field("Columns", "gap"), 13, one)).toBe(false);
+    expect(acceptsFieldValue({ kind: "spacing", options: [{ value: "m" }] }, 13, one)).toBe(false);
+    expect(acceptsFieldValue({ kind: "select", options: [{ value: "a" }] }, 13, one)).toBe(false);
+    expect(acceptsFieldValue({ kind: "color", options: [{ value: "default" }] }, 13, one)).toBe(
+      false,
+    );
+    expect(acceptsFieldValue({ kind: "toggle" }, 1, one)).toBe(false);
+  });
+
   it("takes none for an image or an icon, to take it away, and for nothing else", () => {
     expect(acceptsFieldValue({ kind: "media" }, undefined, one)).toBe(true);
     expect(acceptsFieldValue({ kind: "icon" }, undefined, one)).toBe(true);

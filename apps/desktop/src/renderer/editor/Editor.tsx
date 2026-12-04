@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, useEditorLevel } from "@webforge/editor-ui";
 import {
   type CanvasEngine,
   createPuckEngine,
@@ -130,8 +130,10 @@ export type EditorProps = {
   readonly ownThemes?: OwnThemes | undefined;
 };
 
-/** The View menu's options as the canvas takes them (F-ED-25). */
-const viewOptionsOf = ({ preferences: { canvas } }: EditorPreferences): ViewOptions => ({
+/** The View menu's options as the canvas takes them (F-ED-25), but for the editor's level. */
+const viewOptionsOf = ({
+  preferences: { canvas },
+}: EditorPreferences): Omit<ViewOptions, "advanced"> => ({
   outlines: canvas.showOutlines,
   spacingOnHover: canvas.spacingOnHover,
   elementNames: canvas.elementNames,
@@ -210,6 +212,8 @@ export function Editor({
   const mode = usePreferences(preferences, (state) => state.mode);
   const devices = usePreferences(preferences, (state) => state.preferences.canvas.devices);
   const viewOptions = usePreferences(preferences, viewOptionsOf, shallow);
+  // The grips name a side's px in Advanced mode, "Custom" in Simple (C4a, #1830).
+  const advanced = useEditorLevel() === "advanced";
   /** The edit-only previews the user turned on (UX-26), for this window. */
   const [editPreviews] = useState(() => createPreviewStore());
   // The sections' larger previews in the Add panel (UX-10), drawn with the site's theme. Made once
@@ -362,8 +366,8 @@ export function Editor({
 
   // The View menu's options (F-ED-25): view state, never an undo step (U6).
   useEffect(() => {
-    engine?.setViewOptions(viewOptions);
-  }, [engine, viewOptions]);
+    engine?.setViewOptions({ ...viewOptions, advanced });
+  }, [engine, viewOptions, advanced]);
 
   // The edit-only previews (UX-26), at the canvas's width: view state too, never in the export.
   // Followed outside React, so a view change doesn't draw the editor again; the engine draws the

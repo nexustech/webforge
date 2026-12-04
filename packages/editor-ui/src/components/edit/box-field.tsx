@@ -1,37 +1,34 @@
-import { t } from "@webforge/i18n";
+import { boxPxName, t } from "@webforge/i18n";
+import {
+  BOX_CUSTOM,
+  BOX_DEFAULT,
+  BOX_SIDES,
+  type BoxSide,
+  type BoxSize,
+  type BoxValue,
+  boxChoiceOf,
+  boxSizeOfChoice,
+  boxSizePx,
+  boxValueOf,
+  boxWithSides,
+  sameJson,
+} from "@webforge/model";
 import { useState } from "react";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
+import { BoxPxInput } from "./box-px-input.js";
+import { useEditorLevel } from "./editor-level.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { describedBy } from "./text-field.js";
 import { ToggleField } from "./toggle-field.js";
 
-/** The choice that leaves a side unset, so it takes the element's own spacing. */
-const DEFAULT = "default";
-
-type Box = Readonly<Record<string, string>>;
-
-function boxOf(value: unknown): Box {
-  if (typeof value !== "object" || value === null) return {};
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, string] => typeof entry[1] === "string",
-    ),
-  );
-}
-
-/** `box` with each of `sides` set to `token`, or unset for {@link DEFAULT}. */
-function withSides(box: Box, sides: readonly string[], token: string): Box {
-  const next: Record<string, string> = { ...box };
-  for (const side of sides) {
-    if (token === DEFAULT) delete next[side];
-    else next[side] = token;
-  }
-  return next;
-}
+const isBoxSide = (side: string): side is BoxSide => BOX_SIDES.some((each) => each === side);
 
 /**
  * Padding or margin per side (1.32): a size for each side, or one for every side at once. Each
  * choice is one change. Turning "Same on every side" on or off changes nothing by itself.
+ *
+ * In Advanced mode each also takes px (C4a, #1830). A side that holds px shows a pressed "Custom",
+ * with its px in Advanced mode and none in Simple (UI rules §8.3); a size replaces it.
  */
 export function BoxField({
   id,
@@ -44,12 +41,19 @@ export function BoxField({
   onChange,
   onCommit,
 }: FieldRendererProps<"box">) {
-  const box = boxOf(value);
-  const { sides } = field;
-  const sizesOf = (of: Box) => sides.map((side) => of[side.value] ?? DEFAULT);
+  const advanced = useEditorLevel() === "advanced";
+  const box = boxValueOf(value);
+  const sides = field.sides.flatMap((side) =>
+    isBoxSide(side.value) ? [{ ...side, side: side.value }] : [],
+  );
+  const sizesOf = (of: BoxValue) => sides.map(({ side }) => of[side]);
   const sizes = sizesOf(box);
   const allSame = sizes.every((size) => size === sizes[0]);
-  const shown = sizes.join(" ");
+  const shownOf = (of: BoxValue) =>
+    sizesOf(of)
+      .map((size) => String(size ?? BOX_DEFAULT))
+      .join(" ");
+  const shown = shownOf(box);
   // The mode goes with the sizes it was chosen for, or the sizes this field last changed them to.
   // Other sizes (another element or device, Undo) start it afresh: every side at once if they are
   // all the same. Worked out while drawing, never stored then (R2).
@@ -59,48 +63,73 @@ export function BoxField({
   });
   const same = mode.shown === shown ? mode.same : allSame;
   /** Reports `next`, keeping the mode for it. */
-  const change = (next: Box) => {
-    setMode({ same, shown: sizesOf(next).join(" ") });
+  const change = (next: BoxValue) => {
+    setMode({ same, shown: shownOf(next) });
     onChange(next);
   };
-  const options = [{ label: t("editPanel.box.default"), value: DEFAULT }, ...field.options];
+  /** Sets `of` to `size`, as one change; none for the sizes they hold already. */
+  const setSides = (of: readonly BoxSide[], size: BoxSize | undefined) => {
+    const next = boxWithSides(box, of, size);
+    if (sameJson(next, box)) return;
+    change(next);
+    onCommit();
+  };
 
+  /**
+   * The sizes for `of`, `chosen` pressed (none for sides that differ), then "Custom" while they
+   * hold `px`; in Advanced mode, the px field under them.
+   */
   const choices = (
     choiceId: string,
     labelledBy: string,
     chosen: string,
-    choose: (token: string) => void,
+    px: number | undefined,
+    of: readonly BoxSide[],
   ) => (
-    <ToggleGroup
-      id={choiceId}
-      type="single"
-      aria-labelledby={labelledBy}
-      aria-invalid={errorId !== undefined}
-      aria-describedby={describedBy(errorId, helpId)}
-      disabled={disabled}
-      className="flex w-full flex-wrap"
-      value={chosen}
-      onValueChange={(next) => {
-        if (next !== "") {
-          choose(next);
-          onCommit();
-        }
-      }}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option.value}
-          value={option.value}
-          // Never narrower than its label: in a narrow column (LF-7) the options wrap instead.
-          className="min-w-fit flex-1"
-        >
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    <>
+      <ToggleGroup
+        id={choiceId}
+        type="single"
+        aria-labelledby={labelledBy}
+        aria-invalid={errorId !== undefined}
+        aria-describedby={describedBy(errorId, helpId)}
+        disabled={disabled}
+        className="flex w-full flex-wrap"
+        value={chosen}
+        onValueChange={(next) => {
+          // Custom is pressed already: it sets nothing.
+          if (next !== "" && next !== BOX_CUSTOM) setSides(of, boxSizeOfChoice(next));
+        }}
+      >
+        {[
+          { label: t("editPanel.box.default"), value: BOX_DEFAULT },
+          ...field.options,
+          ...(px === undefined ? [] : [{ label: boxPxName(px, advanced), value: BOX_CUSTOM }]),
+        ].map((option) => (
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            // Never narrower than its label: in a narrow column (LF-7) the options wrap instead.
+            className="min-w-fit flex-1"
+          >
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {advanced && !disabled ? (
+        <BoxPxInput
+          id={`${choiceId}-px`}
+          labelledBy={labelledBy}
+          px={px}
+          setOnBlur
+          onSet={(next) => setSides(of, next)}
+        />
+      ) : null}
+    </>
   );
 
   const sameId = `${id}-same`;
+  const first = sizes[0];
   return (
     <div id={id} className="flex flex-col gap-2">
       {sides.length > 1 ? (
@@ -120,25 +149,24 @@ export function BoxField({
         </div>
       ) : null}
       {same || sides.length === 1
-        ? choices(`${id}-all`, labelId, allSame ? (sizes[0] ?? DEFAULT) : "", (token) =>
-            change(
-              withSides(
-                box,
-                sides.map((side) => side.value),
-                token,
-              ),
-            ),
+        ? choices(
+            `${id}-all`,
+            labelId,
+            allSame ? boxChoiceOf(first) : "",
+            allSame ? boxSizePx(first) : undefined,
+            sides.map(({ side }) => side),
           )
-        : sides.map((side, index) => {
-            const sideId = `${id}-${side.value}`;
+        : sides.map(({ side, label }, index) => {
+            const sideId = `${id}-${side}`;
+            const size = sizes[index];
             return (
-              <div key={side.value} className="flex flex-col gap-1">
+              <div key={side} className="flex flex-col gap-1">
                 <span id={`${sideId}-label`} className="text-2xs text-muted-foreground">
-                  {side.label}
+                  {label}
                 </span>
-                {choices(sideId, `${labelId} ${sideId}-label`, sizes[index] ?? DEFAULT, (token) =>
-                  change(withSides(box, [side.value], token)),
-                )}
+                {choices(sideId, `${labelId} ${sideId}-label`, boxChoiceOf(size), boxSizePx(size), [
+                  side,
+                ])}
               </div>
             );
           })}

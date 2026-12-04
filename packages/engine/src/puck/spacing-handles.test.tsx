@@ -15,6 +15,7 @@ import {
   sideBand,
   useAddPlace,
 } from "./spacing-handles.js";
+import { OPTION_ATTRIBUTES } from "./view-attributes.js";
 
 const sectionFields = boxHandleFields(siteLibrary, "Section");
 
@@ -121,6 +122,31 @@ describe("spacing handles (1.32)", () => {
       { phase: "commit", nodeId: "s", field: "padding", value: { top: "l", bottom: "m" } },
     ]);
     expect(host.querySelector(".wf-grip-readout")).toBeNull();
+  });
+
+  it("keeps a side's px until a drag reaches a size, then snaps (C4a, #1943's review)", () => {
+    show({ top: 13, bottom: "m" }, "padding: 13px 16px 64px; margin: 0");
+    const top = grip("padding", "top");
+
+    press(top, 100);
+    // 10 px in: 23 px, short of Small (32 px). The px stay.
+    move(top, 110);
+    expect(host.querySelector(".wf-grip-readout")?.textContent).toBe("Space inside Top: Custom");
+    // 19 px in: 32 px, Small's.
+    move(top, 119);
+    expect(host.querySelector(".wf-grip-readout")?.textContent).toBe("Space inside Top: S");
+    // Back short of it: the px again. Then out to None's 0 px.
+    move(top, 105);
+    move(top, 87);
+    release(top, 87);
+
+    expect(drags).toEqual([
+      { phase: "start", nodeId: "s", field: "padding", value: { top: 13, bottom: "m" } },
+      { phase: "update", nodeId: "s", field: "padding", value: { top: "s", bottom: "m" } },
+      { phase: "update", nodeId: "s", field: "padding", value: { top: 13, bottom: "m" } },
+      { phase: "update", nodeId: "s", field: "padding", value: { top: "none", bottom: "m" } },
+      { phase: "commit", nodeId: "s", field: "padding", value: { top: "none", bottom: "m" } },
+    ]);
   });
 
   it("grows padding inwards and margin outwards", () => {
@@ -671,6 +697,21 @@ describe("a spacing grip's picker (#1830)", () => {
     expect(grip("padding", "left").getAttribute("aria-label")).toBe("Space inside Left: Default");
     expect(grip("padding", "top").classList.contains("wf-focus")).toBe(true);
     expect(grip("padding", "top").hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("names a side in px Custom in Simple mode, its px in Advanced, as the level changes (C4a)", async () => {
+    const advanced = OPTION_ATTRIBUTES.advanced;
+    const root = document.documentElement;
+    show({ top: 13 });
+    act(() => grip("padding", "top").focus());
+
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: Custom");
+    // The app turns Advanced mode on with the grip focused: its name follows, its focus stays.
+    await act(async () => root.toggleAttribute(advanced, true));
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: 13 px");
+    expect(document.activeElement).toBe(grip("padding", "top"));
+    await act(async () => root.removeAttribute(advanced));
+    expect(grip("padding", "top").getAttribute("aria-label")).toBe("Space inside Top: Custom");
   });
 });
 

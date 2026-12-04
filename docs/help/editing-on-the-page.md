@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Editing on the page
@@ -74,6 +74,8 @@ Right-click while typing to see spelling suggestions.
 When a section or element is selected, drag the handles on its edges to change its **Space inside** (padding) and **Space outside** (margin). On an image, the side handles change its width. Each drag is one step you can undo.
 
 To choose a size instead, click a spacing handle without dragging it. A list of sizes opens beside it: _Default_ (the element's own spacing), None, S, M, L and XL. Under them, choose whether the size goes on **This Side**, on the side across from it too (**Top and Bottom** or **Left and Right**), or on **Every Side**. Holding Shift as you click starts it at the side across too; Ctrl+Shift (Cmd+Shift on a Mac) starts it at every side. Esc closes the list and changes nothing.
+
+In Advanced mode (**View › Use Advanced Mode**, see [The editor](the-editor.md)), the list also has **Size in px…**: choose it, and a box for the size takes the list's place. Type a whole number from 0 to 400 and press Enter to set the sides you chose to exactly that many pixels, or press Esc to leave them as they are. A side set this way shows as _Custom (20 px)_ in the list. Dragging its handle keeps the pixels until the side reaches a size, then moves through the sizes as usual. In Simple mode it shows as _Custom_, and choosing a size replaces it; nothing is lost or rounded until you do.
 
 From the keyboard, press Tab from the selected element's toolbar to reach its handles, the arrow keys to move between them, and Enter or Space to open a handle's list of sizes.
 

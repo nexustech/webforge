@@ -915,6 +915,31 @@ describe("buildSite: documents (1.28)", () => {
     expect(css).toMatch(/@media \(width >= 48rem\) \{\s*\.md\\:mt-16 \{/);
   });
 
+  it("writes a side set in px as its own readable rule, on its device too (C4a, #1830)", async () => {
+    const heading: NodeDoc = {
+      type: "Heading",
+      props: {
+        id: "h",
+        text: "Prices",
+        margin: { $responsive: { desktop: { top: 13 }, mobile: { top: "s" } } },
+      },
+    };
+    const section: NodeDoc = {
+      type: "Section",
+      props: { id: "s", padding: { top: 13, bottom: "m" }, content: [heading] },
+    };
+    const output = await buildSite(siteWith([section]), siteLibrary, resources);
+    const css = text(output, fileNamed(output, /^assets\/css\//));
+    const html = text(output, "index.html");
+
+    expect(html).toContain("pt-[13px]");
+    expect(html).toContain("max-md:mt-4 md:mt-[13px]");
+    expect(css).toMatch(/\.pt-\\\[13px\\\] \{\n\s*padding-top: 13px;\n\s*\}/);
+    expect(css).toMatch(
+      /@media \(width >= 48rem\) \{\s*\.md\\:mt-\\\[13px\\\] \{\s*margin-top: 13px;/,
+    );
+  });
+
   it("styles an element's own hex colours, as Tailwind arbitrary classes (2.1)", async () => {
     const heading: NodeDoc = {
       type: "Heading",

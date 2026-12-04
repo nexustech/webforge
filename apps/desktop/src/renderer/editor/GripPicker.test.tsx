@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { EditorLevelProvider } from "@webforge/editor-ui";
 import type { GripPicker as GripPickerRequest } from "@webforge/engine";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,12 +12,16 @@ import { GripPicker } from "./GripPicker.js";
 
 afterEach(cleanup);
 
-function setUp() {
+function setUp(level: "simple" | "advanced" = "simple") {
   const session = sessionWith();
   const engine = createFakeEngine();
   const flush = vi.fn();
   const focusGrip = vi.fn();
-  render(<GripPicker engine={engine} session={session} flush={flush} />);
+  render(
+    <EditorLevelProvider level={level}>
+      <GripPicker engine={engine} session={session} flush={flush} />
+    </EditorLevelProvider>,
+  );
   const section = () => currentPage(session)?.doc.content[0]?.props;
   // The steps the picker made, after those that stored the value it shows.
   let stored = 0;
@@ -163,5 +168,76 @@ describe("GripPicker (#1830)", () => {
 
     expect(labels()).toEqual(["Changed Section space inside"]);
     expect(section()?.padding).toEqual({ top: "m", right: "m", bottom: "m", left: "m" });
+  });
+
+  describe("a side in px (C4a)", () => {
+    it("shows it checked as Custom in Simple mode, with no px and no px field", () => {
+      const { open } = setUp();
+      open({ value: { top: 13 } });
+
+      expect(checked("Space inside Top")).toEqual(["Custom", "This Side"]);
+      expect(screen.getByRole("menu").textContent).not.toContain("px");
+    });
+
+    it("closes with no step when Custom, checked already, is chosen", async () => {
+      const { labels, open } = setUp();
+      open({ value: { top: 13 } });
+
+      await userEvent.click(
+        picker("Space inside Top").getByRole("menuitemradio", { name: "Custom" }),
+      );
+
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(labels()).toEqual([]);
+    });
+
+    it("names the px in Advanced mode, and sets px typed in its field as one step", async () => {
+      const { labels, section, open } = setUp("advanced");
+      open({ value: { top: 13 }, scope: "pair" });
+
+      expect(checked("Space inside Top")).toEqual(["Custom (13 px)", "Top and Bottom"]);
+      await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
+      // The menu gives way to a popover in its place, named as it was, its field focused with the
+      // side's px: a menu holds only its items.
+      expect(screen.queryByRole("menu")).toBeNull();
+      const popover = screen.getByRole("dialog", { name: "Space inside Top" });
+      const px = screen.getByRole("textbox", { name: "Size in px" });
+      expect(popover.contains(px)).toBe(true);
+      expect(document.activeElement).toBe(px);
+      expect(px).toHaveProperty("value", "13");
+      await userEvent.clear(px);
+      await userEvent.type(px, "20{Enter}");
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(labels()).toEqual(["Changed Section space inside"]);
+      expect(section()?.padding).toEqual({ top: 20, bottom: 20 });
+    });
+
+    it("sets the side across to the px this side has, as a step", async () => {
+      const { labels, section, open } = setUp("advanced");
+      open({ value: { top: 13, bottom: "m" }, scope: "pair" });
+      await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
+
+      await userEvent.clear(screen.getByRole("textbox", { name: "Size in px" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Size in px" }), "13{Enter}");
+
+      expect(labels()).toEqual(["Changed Section space inside"]);
+      expect(section()?.padding).toEqual({ top: 13, bottom: 13 });
+    });
+
+    it("says how to put a wrong px right, sets nothing, and Esc closes it, back on the grip", async () => {
+      const { labels, open, focusGrip } = setUp("advanced");
+      open({ value: { top: "m" } });
+      await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Size in px" }), "401{Enter}");
+      expect(screen.getByText("Use a whole number from 0 to 400.")).toBeTruthy();
+      expect(focusGrip).not.toHaveBeenCalled();
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(labels()).toEqual([]);
+      expect(focusGrip).toHaveBeenCalledOnce();
+    });
   });
 });

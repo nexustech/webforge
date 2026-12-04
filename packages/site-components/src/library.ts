@@ -2,6 +2,7 @@ import { siteTextFor } from "@webforge/i18n/site-text";
 import {
   BOX_SIDES,
   type BoxSide,
+  type BoxSize,
   type Breakpoint,
   bindingOf,
   formatColorRef,
@@ -527,26 +528,64 @@ export const BOX_CLASS_SAFELIST: readonly string[] = (() => {
       ),
     ),
     // A joined Header's first section (HH-1), which a page's content gets as it changes.
-    ...sizes.map((size) => `${prefix}${underHeaderPadding(size)}`),
+    ...sizes.map((size) => `${prefix}${underHeaderPadding(unitsLength(size))}`),
     `${prefix}pt-(--wf-header-h)`,
   ]);
 })();
 
 /**
- * The top padding of the section a Header is joined to (HH-1): its own, `size` Tailwind units, and
- * the Header's height, `--wf-header-h`, which the Header gives the page (an estimate for its layout,
- * then its real height once the page's script runs), so the section's title is never under the menu.
+ * The top padding of the section a Header is joined to (HH-1): its own, `length`, and the Header's
+ * height, `--wf-header-h`, which the Header gives the page (an estimate for its layout, then its
+ * real height once the page's script runs), so the section's title is never under the menu.
  */
-function underHeaderPadding(size: number): string {
-  return `pt-[calc(var(--wf-header-h)+var(--spacing)*${size})]`;
+function underHeaderPadding(length: string): string {
+  return `pt-[calc(var(--wf-header-h)+${length})]`;
+}
+
+/**
+ * The joined-Header top padding (HH-1) of each px top padding among `classes` (C4a): what the section
+ * a Header is joined to has where `classes` were drawn with no section joined, as the canvas collects
+ * them. A top in px has no class in {@link BOX_CLASS_SAFELIST}, so the canvas compiles these with
+ * the site's own; a section's device prefixes are the same joined or not.
+ */
+export function underHeaderPxClasses(classes: Iterable<string>): string[] {
+  const found = new Set<string>();
+  for (const name of classes) {
+    const top = /^((?:[a-z-]+:)*)p[ty]-\[(\d+)px\]$/.exec(name);
+    if (top !== null) found.add(`${top[1]}${underHeaderPadding(`${top[2]}px`)}`);
+  }
+  return [...found];
+}
+
+/** `units` Tailwind spacing units as a CSS length. A declaration: the safelist above uses it. */
+function unitsLength(units: number): string {
+  return `var(--spacing)*${units}`;
+}
+
+/**
+ * One side's size in a class: its value after `pt-` and the length it is. A size or a default is
+ * Tailwind units (`16`); px, typed in Advanced mode, is Tailwind's arbitrary value (`[13px]`, C4a),
+ * which the export compiles as it compiles every class its pages use, readable as the rest.
+ */
+type SideClass = { readonly value: string; readonly length: string };
+
+function sideClass(
+  size: BoxSize | undefined,
+  units: Readonly<Record<SpacingToken, number>>,
+  fallback: number | undefined,
+): SideClass | undefined {
+  if (typeof size === "number") return { value: `[${size}px]`, length: `${size}px` };
+  const count = size === undefined ? fallback : units[size];
+  return count === undefined ? undefined : { value: `${count}`, length: unitsLength(count) };
 }
 
 /**
  * The classes for a `box` field (1.32): `pl-`, `pr-`, `pt-` and `pb-` (or `m…` for margin), as
  * `px-` or `py-` where the two sides are the same.
  * - `defaults` gives a side left unset its Tailwind units, e.g. `{ top: 16, bottom: 16 }` for
- *   `py-16`. A side with no default gets no class, so it keeps the spacing around it: an
- *   element's margin is otherwise its section's space between elements.
+ *   `py-16`. A side set in px gets an arbitrary value, `pt-[13px]` (C4a). A side with no default
+ *   gets no class, so it keeps the spacing around it: an element's margin is otherwise its
+ *   section's space between elements.
  * - `sides` limits the sides read, e.g. top and bottom for a margin whose sides are `auto`.
  *
  * - `underHeader` adds the Header's height to the top padding, for the section a Header is joined
@@ -573,23 +612,25 @@ export function boxClasses(
     const perDevice = BREAKPOINT_PREFIX.map(([breakpoint, prefix]) => {
       const box = resolveResponsive(stored, breakpoint);
       const sizes = read.map(([side, short]) => {
-        const token = box[side];
-        const size = token === undefined ? defaults[side] : units[token];
+        const size = sideClass(box[side], units, defaults[side]);
         if (size === undefined) complete = false;
         return [short, size] as const;
       });
       const [first, second] = sizes;
       const plusHeader = underHeader && kind === "p" && axis === "y";
       const classes =
-        sizes.length === 2 && first?.[1] !== undefined && first[1] === second?.[1] && !plusHeader
-          ? [`${kind}${axis}-${first[1]}`]
+        sizes.length === 2 &&
+        first?.[1] !== undefined &&
+        first[1].value === second?.[1]?.value &&
+        !plusHeader
+          ? [`${kind}${axis}-${first[1].value}`]
           : sizes.flatMap(([short, size]) =>
               size === undefined
                 ? []
                 : [
                     plusHeader && short === "t"
-                      ? underHeaderPadding(size)
-                      : `${kind}${short}-${size}`,
+                      ? underHeaderPadding(size.length)
+                      : `${kind}${short}-${size.value}`,
                   ],
             );
       return { breakpoint, prefix, classes, joined: classes.join(" ") };

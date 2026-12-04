@@ -49,34 +49,91 @@ export type SpacingToken = (typeof SPACING_TOKENS)[number];
 
 const spacingTokenSchema = z.enum(SPACING_TOKENS);
 
+/** The most CSS pixels a side can be typed as (C4a). */
+export const BOX_PX_MAX = 400;
+
 /**
- * Padding or margin per side (1.32): a token for each side set, the component's default for each
- * side left out.
+ * What one side of a box holds: a size, or, typed in Advanced mode, a whole number of CSS pixels
+ * from 0 to {@link BOX_PX_MAX} (C4a, #1830: the one exception to C4's sizes only).
+ */
+export type BoxSize = SpacingToken | number;
+
+// Its `id` makes JSON Schema define it once, in `$defs`, where a box's four sides on each device
+// would otherwise repeat it: the AI apps read a padding or margin field at half the size (#1250).
+const boxSizeSchema = z
+  .union([spacingTokenSchema, z.number().int().min(0).max(BOX_PX_MAX)])
+  .meta({ id: "boxSide" });
+
+/**
+ * The choice that leaves a side unset, so it takes its element's own spacing: the Edit panel's and
+ * the grip picker's _Default_. Never stored.
+ */
+export const BOX_DEFAULT = "default";
+
+/** The choice that shows a side holds px (C4a): checked, never chosen to set anything. Never stored. */
+export const BOX_CUSTOM = "custom";
+
+/**
+ * The choice a side's `size` shows chosen, among {@link BOX_DEFAULT}, the sizes and
+ * {@link BOX_CUSTOM} for px: the Edit panel's Space fields and the grip picker both show it so.
+ */
+export function boxChoiceOf(size: BoxSize | undefined): string {
+  if (size === undefined) return BOX_DEFAULT;
+  return typeof size === "number" ? BOX_CUSTOM : size;
+}
+
+/** The px a side holds, if it holds px rather than a size or nothing (C4a). */
+export function boxSizePx(size: BoxSize | undefined): number | undefined {
+  return typeof size === "number" ? size : undefined;
+}
+
+/**
+ * The size a choice sets, {@link boxChoiceOf}'s other way: a size's token, or `undefined` (the side
+ * unset) for {@link BOX_DEFAULT}. Never px: Custom sets nothing, and px are typed.
+ */
+export function boxSizeOfChoice(choice: string): SpacingToken | undefined {
+  return SPACING_TOKENS.find((token) => token === choice);
+}
+
+/**
+ * The px a person typed for a side (C4a): a whole number from 0 to {@link BOX_PX_MAX}, spaces
+ * around it allowed; `undefined` for anything else, which the field says how to put right.
+ */
+export function boxPxOf(typed: string): number | undefined {
+  const text = typed.trim();
+  if (!/^\d+$/.test(text)) return undefined;
+  const px = Number(text);
+  return px <= BOX_PX_MAX ? px : undefined;
+}
+
+/**
+ * Padding or margin per side (1.32): a size for each side set, the component's default for each
+ * side left out. Since format 23 a side may hold px instead (C4a).
  */
 export const boxValueSchema = z.strictObject({
-  top: spacingTokenSchema.optional(),
-  right: spacingTokenSchema.optional(),
-  bottom: spacingTokenSchema.optional(),
-  left: spacingTokenSchema.optional(),
+  top: boxSizeSchema.optional(),
+  right: boxSizeSchema.optional(),
+  bottom: boxSizeSchema.optional(),
+  left: boxSizeSchema.optional(),
 });
 
 /** See {@link boxValueSchema}. */
 export type BoxValue = z.infer<typeof boxValueSchema>;
 
 /**
- * `box` with each of `sides` set to `token`, or unset (each side its element's own spacing, the
- * Edit panel's _Default_) for `undefined`; its other sides as they were. The canvas's spacing grips
- * and their picker set sides with it (1.32, #1830).
+ * `box` with each of `sides` set to `size`, a token or px, or unset (each side its element's own
+ * spacing, the _Default_) for `undefined`; its other sides as they were. The canvas's spacing grips,
+ * their picker and the Edit panel's Space fields set sides with it (1.32, #1830).
  */
 export function boxWithSides(
   box: BoxValue,
   sides: readonly BoxSide[],
-  token: SpacingToken | undefined,
+  size: BoxSize | undefined,
 ): BoxValue {
-  const next: { -readonly [K in BoxSide]?: SpacingToken } = {};
+  const next: { -readonly [K in BoxSide]?: BoxSize } = {};
   for (const side of BOX_SIDES) {
-    const size = sides.includes(side) ? token : box[side];
-    if (size !== undefined) next[side] = size;
+    const kept = sides.includes(side) ? size : box[side];
+    if (kept !== undefined) next[side] = kept;
   }
   return next;
 }

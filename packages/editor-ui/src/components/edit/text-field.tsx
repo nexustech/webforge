@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { describedBy, fieldControlClass } from "./field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { PasswordInput } from "./password-input.js";
+import { useDraft } from "./use-draft.js";
 
 export { describedBy, fieldControlClass };
 
@@ -24,8 +24,7 @@ export function TextField({
   onCommit,
 }: FieldRendererProps<"text">) {
   const stored = typeof value === "string" ? value : "";
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const draft = useDraft(stored);
   const { validate } = field;
   if (validate === undefined) {
     const shared = {
@@ -64,24 +63,22 @@ export function TextField({
     );
   }
   const commit = () => {
-    if (draft === null) {
+    if (!draft.typed) {
       return;
     }
-    if (draft === stored) {
+    if (draft.text === stored) {
       // Typed back to what it was: nothing to check or change.
-      setDraft(null);
-      setError(null);
+      draft.drop();
       onCommit();
       return;
     }
-    const problem = validate(draft);
+    const problem = validate(draft.text);
     if (problem !== undefined) {
-      setError(problem);
+      draft.refuse(problem);
       return;
     }
-    setDraft(null);
-    setError(null);
-    onChange(draft);
+    draft.drop();
+    onChange(draft.text);
     onCommit();
   };
   // Its own check's message, before the one the panel shows (`errorId`).
@@ -94,30 +91,30 @@ export function TextField({
         {...(field.inputType === "password"
           ? { what: field.secret ?? "password" }
           : { type: field.inputType ?? "text", className: fieldControlClass })}
-        value={draft ?? stored}
+        value={draft.text}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
         spellCheck={false}
         disabled={disabled}
-        aria-invalid={error !== null || errorId !== undefined}
-        aria-describedby={describedBy(error === null ? undefined : checkId, errorId, helpId)}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setError(null);
-        }}
+        aria-invalid={draft.problem !== null || errorId !== undefined}
+        aria-describedby={describedBy(
+          draft.problem === null ? undefined : checkId,
+          errorId,
+          helpId,
+        )}
+        onChange={(event) => draft.type(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             commit();
-          } else if (event.key === "Escape" && draft !== null) {
-            setDraft(null);
-            setError(null);
+          } else if (event.key === "Escape" && draft.typed) {
+            draft.drop();
           }
         }}
       />
-      {error === null ? null : (
+      {draft.problem === null ? null : (
         <p id={checkId} className="text-2xs text-destructive-text">
-          {error}
+          {draft.problem}
         </p>
       )}
     </>

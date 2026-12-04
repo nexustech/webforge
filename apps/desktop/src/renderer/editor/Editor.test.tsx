@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { EditorLevelProvider } from "@webforge/editor-ui";
 import { copiedNodeId, newSharedCopy, type SharedSectionId } from "@webforge/model";
 import { siteLibrary, starterPage } from "@webforge/site-components";
 import { createFakeEngine, type FakeEngine } from "@webforge/test-utils/renderer";
@@ -602,7 +603,42 @@ describe("Editor", () => {
       spacingOnHover: false,
       elementNames: true,
       extraBottomSpace: false,
+      advanced: false,
     });
+    expect(engine.mount).toHaveBeenCalledTimes(mounted);
+  });
+
+  it("tells the engine the editor's level, so the grips name px in Advanced mode (C4a)", async () => {
+    // One API across renders: a new one mounts the engine again.
+    const api = fakePreloadApi();
+    const editor = (level: "simple" | "advanced") => (
+      <EditorLevelProvider level={level}>
+        <CommandRegistryProvider registry={registry}>
+          <PanelRegistryProvider registry={panels}>
+            <ContextualToolbarsProvider registry={createContextualToolbars()}>
+              <Editor
+                areas={EDITOR_AREAS}
+                session={session}
+                api={api}
+                createEngine={createEngine}
+                compileCss={compileCss}
+              />
+            </ContextualToolbarsProvider>
+          </PanelRegistryProvider>
+        </CommandRegistryProvider>
+      </EditorLevelProvider>
+    );
+    await act(async () => root.render(editor("advanced")));
+    expect(engine.setViewOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ advanced: true }),
+    );
+    const mounted = vi.mocked(engine.mount).mock.calls.length;
+
+    await act(async () => root.render(editor("simple")));
+
+    expect(engine.setViewOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ advanced: false }),
+    );
     expect(engine.mount).toHaveBeenCalledTimes(mounted);
   });
 
