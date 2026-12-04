@@ -110,8 +110,10 @@ describe("SiteSettingsDialog", () => {
     await user.type(screen.getByLabelText("Profile address"), "https://instagram.com/rosas");
     await user.click(screen.getByRole("button", { name: "Add a Profile" }));
     // Each Remove button names its profile, as its row does (#1736).
-    expect(screen.getByRole("button", { name: "Remove https://instagram.com/rosas" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Remove Facebook" }));
+    expect(
+      screen.getByRole("button", { name: "Remove “https://instagram.com/rosas”" }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Remove “Facebook”" }));
     await user.click(screen.getByRole("tab", { name: "Forms" }));
     await user.selectOptions(screen.getByLabelText("Form service"), "formsubmit");
     await user.type(screen.getByLabelText("Email address for messages"), "hi@example.com");

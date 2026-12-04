@@ -313,11 +313,12 @@ export const canvas = {
   "editPanel.advanced.attributeNameReserved":
     "{appName} writes this attribute itself in the exported site",
   "editPanel.advanced.attributeValueTooLong": "Use at most 1000 characters",
-  // A repeating list in the Edit panel (F-ED-6); {item} is what one item is called.
+  // A repeating list in the Edit panel (F-ED-6); {item} is what one item is called, and {name} is
+  // one row's name, as its row shows it, so each row's buttons are told apart (#1934).
   "editPanel.list.add": "Add {item}",
-  "editPanel.list.moveUp": "Move {item} up",
-  "editPanel.list.moveDown": "Move {item} down",
-  "editPanel.list.delete": "Delete {item}",
+  "editPanel.list.moveUp": "Move “{name}” up",
+  "editPanel.list.moveDown": "Move “{name}” down",
+  "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",
   "editPanel.list.empty": "Nothing in this list yet",
   // Device views of the canvas (glossary: Desktop · Tablet · Mobile).

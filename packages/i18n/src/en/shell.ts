@@ -21,7 +21,7 @@ export const shell = {
   "shell.undoSteps.many": "Undoes {count} steps",
   "ui.close": "Close",
   // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
-  "ui.removeNamed": "Remove {name}",
+  "ui.removeNamed": "Remove “{name}”",
   // A secret field's button (#1735): what it will do, by what the field holds.
   "ui.password.show": "Show password",
   "ui.password.hide": "Hide password",

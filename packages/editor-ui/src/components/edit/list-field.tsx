@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { shortened } from "@webforge/model";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
@@ -61,6 +62,19 @@ function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string
     .join(" · ");
 }
 
+/** The most characters of a row's name in its buttons' labels, before "…" (#1934). */
+const BUTTON_NAME_MOST = 60;
+
+/**
+ * A row's name as its Move, Delete and Remove buttons say it (#1934, UI rules §8.3): its summary, so
+ * each row's buttons are told apart, cut to {@link BUTTON_NAME_MOST} characters and "…". A summary
+ * can be a whole testimonial, which a screen reader would otherwise read before every button; the
+ * row shows it whole.
+ */
+function buttonNameOf(summary: string): string {
+  return shortened(summary, BUTTON_NAME_MOST + 1);
+}
+
 function RowAction({
   label,
   disabled = false,
@@ -117,7 +131,7 @@ export function ListField({
   const items = itemsOf(value);
   const { itemLabel: item, itemFields: fields } = field;
   const remove = (name: string) =>
-    field.removeLabel?.(name) ?? t("editPanel.list.delete", { item });
+    field.removeLabel?.(name) ?? t("editPanel.list.delete", { name });
   // The panel's renderers, over the plain ones a list drawn on its own has (R11).
   const renderers: FieldRenderers = { ...PLAIN_RENDERERS, ...useFieldRenderers() };
   const [open, setOpen] = useState<Open>(null);
@@ -164,6 +178,7 @@ export function ListField({
                 : open.added === index && items.length === index + 1);
             const summary =
               summaryOf(entry, fields) || t("editPanel.list.untitled", { item, number: index + 1 });
+            const name = buttonNameOf(summary);
             const contentId = `${id}-${entry.id}`;
             const problems = itemErrors?.[entry.id];
             // A closed item's first problem, under its row.
@@ -202,14 +217,14 @@ export function ListField({
                   {field.orderless === true ? null : (
                     <>
                       <RowAction
-                        label={t("editPanel.list.moveUp", { item })}
+                        label={t("editPanel.list.moveUp", { name })}
                         disabled={disabled || index === 0}
                         onClick={() => change({ type: "move", id: entry.id, to: index - 1 })}
                       >
                         <ArrowUpIcon className="size-3.5" />
                       </RowAction>
                       <RowAction
-                        label={t("editPanel.list.moveDown", { item })}
+                        label={t("editPanel.list.moveDown", { name })}
                         disabled={disabled || index === items.length - 1}
                         onClick={() => change({ type: "move", id: entry.id, to: index + 1 })}
                       >
@@ -218,7 +233,7 @@ export function ListField({
                     </>
                   )}
                   <RowAction
-                    label={remove(summary)}
+                    label={remove(name)}
                     disabled={disabled}
                     onClick={() => {
                       const next = items[index + 1] ?? items[index - 1];

@@ -911,4 +911,55 @@ describe("a form's list (2.21, PH2-13)", () => {
     expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(1);
     expect(screen.queryByText("Use a web address")).toBeNull();
   });
+
+  it("names each row's Move and Delete buttons by the row, a long one cut short (#1934)", async () => {
+    const long = `What we ask: ${"a really long answer ".repeat(5)}`.trim();
+    function Host() {
+      const state = useForm(
+        {
+          fields: [
+            {
+              kind: "list",
+              name: "questions",
+              label: "Questions",
+              itemLabel: "Question",
+              itemFields: [{ kind: "text", name: "title", label: "Question" }],
+              newItem: () => ({ title: "" }),
+            },
+          ],
+          schema: z.object({ questions: z.array(z.object({ title: z.string() })) }),
+          toModel: (values) => ({ questions: values.questions as { title: string }[] }),
+        },
+        {
+          questions: [
+            { id: "a", title: "Opening hours" },
+            { id: "b", title: long },
+          ],
+        },
+      );
+      return <Form form={state} />;
+    }
+    render(<Host />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole("button", { name: "Add Question" }));
+
+    const names = screen
+      .getAllByRole("button", { name: /^(Move|Delete) “/ })
+      .map((button) => button.getAttribute("aria-label"));
+    // The long row's name: its first 60 characters and "…"; the row still shows it whole.
+    const cut = `${long.slice(0, 60).trimEnd()}…`;
+    expect(names).toEqual([
+      "Move “Opening hours” up",
+      "Move “Opening hours” down",
+      "Delete “Opening hours”",
+      `Move “${cut}” up`,
+      `Move “${cut}” down`,
+      `Delete “${cut}”`,
+      "Move “Question 3” up",
+      "Move “Question 3” down",
+      "Delete “Question 3”",
+    ]);
+    expect(new Set(names).size).toBe(names.length);
+    expect(screen.getByRole("button", { name: long })).toBeTruthy();
+  });
 });
