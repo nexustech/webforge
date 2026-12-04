@@ -61,6 +61,7 @@ function setUp(options: Partial<VersionsOptions> = {}) {
     captureCanvas: async () => JPEG,
     versionsKept: async () => 5,
     beforeSwitch,
+    queue: createOpenQueue(),
     ...options,
   });
   const invoke = (channel: string, ...args: unknown[]) => {
@@ -218,6 +219,7 @@ describe("the versions IPC calls (4.6)", () => {
     const versions = registerVersionsHandlers({ handle: () => undefined } as never, () => true, {
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
+      queue: createOpenQueue(),
       captureCanvas: async () => undefined,
       versionsKept: async () => 5,
       now: () => 0,
@@ -333,6 +335,7 @@ describe("the versions IPC calls (4.6)", () => {
       {
         session,
         dialogs: { chooseNewProjectPath: async () => undefined },
+        queue: createOpenQueue(),
         captureCanvas: async () => undefined,
         versionsKept: async () => 5,
       },
@@ -389,6 +392,7 @@ describe("the versions IPC calls (4.6)", () => {
       {
         session,
         dialogs: { chooseNewProjectPath: async () => undefined },
+        queue: createOpenQueue(),
         captureCanvas: async () => JPEG,
         versionsKept: async () => 5,
         flush,
@@ -419,6 +423,7 @@ describe("the versions IPC calls (4.6)", () => {
   it("opens nothing when the version has gone, or the person cancels", async () => {
     const { invoke, sessionId } = setUp({
       dialogs: { chooseNewProjectPath: async () => undefined },
+      queue: createOpenQueue(),
     });
     expect(
       await invoke("versions:open-as-new-site", sessionId, crypto.randomUUID(), "Copy"),
@@ -443,6 +448,7 @@ describe("versionsFeature (#985)", () => {
   const options = (): VersionsOptions => ({
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
+    queue: createOpenQueue(),
     captureCanvas: async () => JPEG,
     versionsKept: async () => 5,
   });

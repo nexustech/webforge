@@ -36,6 +36,7 @@ import type { IpcMain } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import type { NewSiteTarget } from "./new-site.js";
+import { createOpenQueue } from "./open-queue.js";
 import { registerProjectHandlers } from "./project-ipc.js";
 import { CLEAN_UP_WAIT_MS, ProjectSession, type SiteStoreAccess } from "./project-session.js";
 import { findProjectArgument, withProjectExtension } from "./site-paths.js";
@@ -503,13 +504,19 @@ describe("ProjectSession sessions (R6, #239)", () => {
         handler: (event: unknown, ...args: unknown[]) => Promise<unknown>,
       ) => handlers.set(channel, handler),
     } as unknown as Pick<IpcMain, "handle">;
-    registerProjectHandlers(ipc, () => true, session, {
-      chooseNewProjectPath: async () => undefined,
-      chooseProjectToOpen: async () => undefined,
-      chooseSiteZipToSave: async () => undefined,
-      chooseKeptCopyToSave: async () => undefined,
-      chooseSiteZipToOpen: async () => undefined,
-    });
+    registerProjectHandlers(
+      ipc,
+      () => true,
+      session,
+      {
+        chooseNewProjectPath: async () => undefined,
+        chooseProjectToOpen: async () => undefined,
+        chooseSiteZipToSave: async () => undefined,
+        chooseKeptCopyToSave: async () => undefined,
+        chooseSiteZipToOpen: async () => undefined,
+      },
+      { queue: createOpenQueue() },
+    );
     const commit = (sessionId: string, changes: unknown) =>
       handlers.get("project:commit")?.({ senderFrame: { url: "app" } }, sessionId, changes);
     const a = join(dir, "a.wforge");

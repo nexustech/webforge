@@ -28,7 +28,7 @@ const bakery = { name: "Rosa's Bakery", theme: "bistro", template: "cafe" };
 
 function setUp(
   dialogs: Partial<ProjectDialogs> = {},
-  options: Parameters<typeof registerProjectHandlers>[4] = {},
+  options: Partial<Parameters<typeof registerProjectHandlers>[4]> = {},
 ) {
   const handlers = new Map<string, Handler>();
   const ipc = {
@@ -70,7 +70,8 @@ function setUp(
       chooseKeptCopyToSave: async () => undefined,
       ...dialogs,
     },
-    options,
+    // A queue of its own unless the test shares one (#1778, #1788).
+    { queue: createOpenQueue(), ...options },
   );
   const invoke = (channel: string, senderUrl = APP_URL, ...args: unknown[]) => {
     const handler = handlers.get(channel);

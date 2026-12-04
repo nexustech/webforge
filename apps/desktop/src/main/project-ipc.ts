@@ -19,7 +19,7 @@ import { releasesThatOpen } from "./format-releases.js";
 import { registerIpcHandler } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { fillNewSite, type TemplateReader } from "./new-site.js";
-import { createOpenQueue, type OpenQueue } from "./open-queue.js";
+import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
@@ -147,14 +147,14 @@ export function registerProjectHandlers(
      * neither opens over the other. Each switch runs in it from `beforeSwitch` on; the dialogs
      * before it don't.
      */
-    readonly queue?: OpenQueue;
-  } = {},
+    readonly queue: OpenQueue;
+  },
 ): void {
   const {
     recovery,
     recent,
     beforeSwitch,
-    queue = createOpenQueue(),
+    queue,
     flush,
     keptCopies,
     template = (id) => {
