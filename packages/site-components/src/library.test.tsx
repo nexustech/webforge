@@ -6,6 +6,7 @@ import {
   BOX_CLASS_SAFELIST,
   boundString,
   boxClasses,
+  boxPxRules,
   boxTokenPixels,
   colorClass,
   EDITOR_RENDER_CONTEXT,
@@ -351,5 +352,85 @@ describe("colorClass (1.37, ADR 0009)", () => {
     expect(html("primary-300/80")).toContain("text-primary-300/80");
     expect(html("[#1f6feb]")).toContain("text-[#1f6feb]");
     expect(html("default")).not.toContain("text-primary");
+  });
+});
+
+describe("boxPxRules (#1944)", () => {
+  const not = (prefix: string, kind: string, side: string, axis: string) =>
+    [side, axis]
+      .flatMap((letter) => [
+        `[class^="${prefix}${kind}${letter}-"]`,
+        `[class*=" ${prefix}${kind}${letter}-"]`,
+      ])
+      .join(", ");
+  const NOT_MD_TOP = not("md:", "p", "t", "y");
+  const NOT_LG_TOP = not("lg:", "p", "t", "y");
+
+  it("writes a px side's rule for each device, readable, in Tailwind's utilities layer", () => {
+    expect(boxPxRules(["pt-[13px]"])).toBe(
+      [
+        "/* The px sides the canvas's CSS has no rule for yet, until it's compiled again (#1944). */",
+        "@layer utilities {",
+        "  @media (width < 48rem) {",
+        String.raw`    .pt-\[13px\] {`,
+        "      padding-top: 13px;",
+        "    }",
+        "  }",
+        "  @media (width >= 48rem) and (width < 64rem) {",
+        `    ${String.raw`.pt-\[13px\]`}:not(${NOT_MD_TOP}) {`,
+        "      padding-top: 13px;",
+        "    }",
+        "  }",
+        "  @media (width >= 64rem) {",
+        `    ${String.raw`.pt-\[13px\]`}:not(${NOT_MD_TOP}, ${NOT_LG_TOP}) {`,
+        "      padding-top: 13px;",
+        "    }",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("gives way on a larger device to its own class for the side, as a mobile-first chain does", () => {
+    const rules = boxPxRules(["md:pt-[13px]"]);
+    const selector = String.raw`.md\:pt-\[13px\]`;
+    // From Tablet, where `md:` starts, as it is; on Desktop only without a top of its own.
+    expect(rules).toContain(`@media (width >= 48rem) and (width < 64rem) {\n    ${selector} {`);
+    expect(rules).toContain(`@media (width >= 64rem) {\n    ${selector}:not(${NOT_LG_TOP}) {`);
+    expect(rules).not.toContain("(width < 48rem)");
+    expect(boxPxRules(["lg:pt-[13px]"])).not.toContain(":not(");
+  });
+
+  it("splits a pair into its two sides, each giving way to its own side's classes", () => {
+    const rules = boxPxRules(["px-[8px]"]);
+    expect(rules.match(/padding-left: 8px;/g)).toHaveLength(3);
+    expect(rules.match(/padding-right: 8px;/g)).toHaveLength(3);
+    expect(rules).toContain(not("lg:", "p", "l", "x"));
+    expect(rules).toContain(not("lg:", "p", "r", "x"));
+  });
+
+  it("writes a device range's rule for those devices only, and a margin as a margin", () => {
+    const mobile = boxPxRules(["max-md:mt-[21px]"]);
+    expect(mobile).toContain(
+      `@media (width < 48rem) {\n    ${String.raw`.max-md\:mt-\[21px\]`} {\n      margin-top: 21px;`,
+    );
+    expect(mobile.match(/@media/g)).toHaveLength(1);
+    const tablet = boxPxRules(["md:max-lg:mb-[21px]"]);
+    expect(tablet).toContain("@media (width >= 48rem) and (width < 64rem)");
+    expect(tablet.match(/@media/g)).toHaveLength(1);
+    // Top and bottom, each on Mobile and Tablet.
+    expect(boxPxRules(["max-lg:my-[21px]"]).match(/@media/g)).toHaveLength(4);
+  });
+
+  it("adds the Header's height to a joined section's px top (HH-1)", () => {
+    const rules = boxPxRules(["lg:pt-[calc(var(--wf-header-h)+13px)]"]);
+    expect(rules).toContain(String.raw`.lg\:pt-\[calc\(var\(--wf-header-h\)\+13px\)\]`);
+    expect(rules).toContain("padding-top: calc(var(--wf-header-h) + 13px);");
+  });
+
+  it("leaves out every class that isn't a px side", () => {
+    const others = ["pt-16", "lg:py-8", "pt-[calc(var(--wf-header-h)+var(--spacing)*16)]"];
+    expect(boxPxRules([...others, "w-[13px]", "hover:pt-[13px]"])).toBe("");
   });
 });
