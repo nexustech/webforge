@@ -122,6 +122,8 @@ export function BoxField({
           labelledBy={labelledBy}
           px={px}
           setOnBlur
+          // The range is in the field's help line, once for every side (#1945).
+          hint={false}
           onSet={(next) => setSides(of, next)}
         />
       ) : null}

@@ -62,7 +62,8 @@ type Shown = {
  *
  * In Advanced mode it also takes px (C4a): "Size in px…" swaps the menu for a popover in its place
  * with a px field, as a menu holds only its items (axe's aria-required-children, #1943's review).
- * Enter sets the sides chosen in the menu; Esc closes it. A side that holds px shows checked as
+ * Enter sets the sides chosen in the menu, which it names over its field in the menu's words
+ * ("Sets Top and Bottom", #1945); Esc closes it. A side that holds px shows checked as
  * "Custom (13 px)", or "Custom" with no px in Simple mode (UI rules §8.3).
  */
 export function GripPicker({
@@ -98,10 +99,15 @@ export function GripPicker({
   const size = box[request.side];
   const px = boxSizePx(size);
   const at = menuPointWithin(request, clearance);
-  const label = t("canvas.gripPicker.label", {
-    field: request.label,
-    side: t(`field.side.${request.side}`),
-  });
+  const sideName = t(`field.side.${request.side}`);
+  const label = t("canvas.gripPicker.label", { field: request.label, side: sideName });
+  /** The sides chosen, as the menu names them: the side's own name for This Side. */
+  const sidesName =
+    scope === "side"
+      ? sideName
+      : scope === "every"
+        ? t("canvas.gripPicker.everySide")
+        : t(vertical ? "canvas.gripPicker.topAndBottom" : "canvas.gripPicker.leftAndRight");
   /** Closes it, the focus back on the grip, nothing kept of the canvas. */
   const closed = (event: Event) => {
     event.preventDefault();
@@ -214,7 +220,10 @@ export function GripPicker({
           sideOffset={SIDE_OFFSET}
           onCloseAutoFocus={closed}
         >
-          <BoxPxInput id={pxId} px={px} onSet={set} reserveError />
+          <p id={`${pxId}-sets`} className="m-0 mb-1 text-xs">
+            {t("canvas.gripPicker.sets", { sides: sidesName })}
+          </p>
+          <BoxPxInput id={pxId} px={px} onSet={set} describedBy={`${pxId}-sets`} />
         </PointPopover>
       ) : null}
     </>

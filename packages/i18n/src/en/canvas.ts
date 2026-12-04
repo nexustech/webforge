@@ -61,6 +61,8 @@ export const canvas = {
   "canvas.gripPicker.everySide": "Every Side",
   // Advanced mode (C4a): opens a field for a size in px, in the menu.
   "canvas.gripPicker.typePx": "Size in px…",
+  // Over that field (#1945): the sides Enter sets, in the menu's words ("Sets Top and Bottom").
+  "canvas.gripPicker.sets": "Sets {sides}",
   // The width handles on a selected Image's edges (2.17): their tooltip, and the readout while one
   // is dragged ("Width: Medium").
   "canvas.width.handle": "Drag to change the {field}",
@@ -266,6 +268,10 @@ export const canvas = {
   "editPanel.box.px": "{px} px",
   "editPanel.box.pxLabel": "Size in px",
   "editPanel.box.pxError": "Use a whole number from 0 to {max}.",
+  // What a px field takes, under it before anything is typed (#1945); in the Edit panel, once in
+  // the field's help line instead: "Space above and below it (margin); in px, 0 to 400".
+  "editPanel.box.pxRange": "0 to {max}",
+  "editPanel.box.pxHelp": "{help}; in px, 0 to {max}",
   // The Advanced tab (Advanced mode, F-ED-11): technical words are fine here, clearly labelled.
   "editPanel.advanced": "Advanced",
   // Advanced mode's CSS tab (3.14): the selected item as the export writes it, read only.
