@@ -11,12 +11,15 @@ import {
 import type { UsedSelectors } from "@webforge/site-check";
 import {
   BOX_CLASS_SAFELIST,
+  boxFieldClasses,
+  boxPxRules,
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
   underHeaderPxClasses,
+  walkNodes,
 } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
@@ -234,23 +237,56 @@ export function siteSelectors(
   return { classes, ids };
 }
 
+/** The lists of nodes the canvas shows now: the Header, the Footer, a post's design and `pageId`. */
+function shownLists(site: SiteDoc, pageId: PageId): readonly (readonly NodeDoc[])[] {
+  const page = site.pages[pageId];
+  const design = page === undefined ? undefined : collectionOf(site, page)?.design;
+  return [
+    site.layout.header,
+    site.layout.footer,
+    ...(design === undefined ? [] : [design.before, design.after]),
+    ...(page === undefined ? [] : [page.doc.content]),
+  ];
+}
+
 /**
  * The classes of what the canvas shows now (#895): the Header, the Footer, a post's Blog design
  * (6.10a) and the page `pageId`, with the spacing classes, as {@link siteClasses} has them.
  */
 function shownClasses(site: SiteDoc, session: EditorSession, pageId: PageId): string[] {
-  const page = site.pages[pageId];
-  const design = page === undefined ? undefined : collectionOf(site, page)?.design;
-  return classesOfLists(
-    [
-      site.layout.header,
-      site.layout.footer,
-      ...(design === undefined ? [] : [design.before, design.after]),
-      ...(page === undefined ? [] : [page.doc.content]),
-    ],
-    site,
-    session,
+  return classesOfLists(shownLists(site, pageId), site, session);
+}
+
+/** The px sides' classes of each list of nodes (#1944), kept as {@link classesOfList} keeps its. */
+const pxClassesOfList = new WeakMap<readonly NodeDoc[], readonly string[]>();
+
+/**
+ * The classes `nodes`' sides set in px draw with (C4a), found from their `box` fields with no
+ * render, so at every change: hidden elements' too, as the canvas shows them.
+ */
+function listPxClasses(
+  nodes: readonly NodeDoc[],
+  session: Pick<EditorSession, "library">,
+): readonly string[] {
+  const kept = pxClassesOfList.get(nodes);
+  if (kept !== undefined) return kept;
+  const found = new Set<string>();
+  walkNodes(
+    nodes,
+    session.library,
+    (node, def) => {
+      for (const [name, field] of Object.entries(def.fields)) {
+        if (field.kind !== "box") continue;
+        for (const each of boxFieldClasses(field.property, node.props[name])) {
+          if (each.endsWith("px]") || each.endsWith("px)]")) found.add(each);
+        }
+      }
+    },
+    { includeHidden: true },
   );
+  const classes = [...found];
+  pxClassesOfList.set(nodes, classes);
+  return classes;
 }
 
 /**
@@ -269,6 +305,11 @@ function shownClasses(site: SiteDoc, session: EditorSession, pageId: PageId): st
  * A theme colour being dragged in a picker (5.30, OL-18) shows at once, its values laid over the
  * compiled CSS with no compile; once chosen, they stay until the CSS compiled with the change is
  * shown, so the canvas never flicks back to the colour it had.
+ *
+ * So does a side set in px (C4a, #1944): its class isn't among the spacing classes always compiled,
+ * so at each change the rules of the shown px classes the CSS shown lacks are laid over it
+ * ({@link boxPxRules}), until the CSS compiled with them is shown. The compile alone, with no wait,
+ * left the side with no padding or margin for several frames.
  */
 export function connectSiteCss(
   engine: CanvasEngine,
@@ -293,6 +334,10 @@ export function connectSiteCss(
   let sent = 0;
   let shown = 0;
   let stopped = false;
+  /** The classes the CSS shown was compiled with (#1944). */
+  let compiled: ReadonlySet<string> = new Set();
+  /** The rules shown over it for the px classes it lacks (#1944). */
+  let uncompiled = "";
   /** The site's theme under the latest colour shown, while a preview is shown on the canvas. */
   let previewFrom: SiteDoc["theme"] | undefined;
   const previews = themePreviewOf(session);
@@ -311,6 +356,19 @@ export function connectSiteCss(
     }
     // Chosen: kept until the CSS compiled with the change is shown (below).
   });
+
+  /** Shows the rules of the px classes the canvas shows and its CSS lacks, or none (#1944). */
+  const showUncompiled = () => {
+    const site = session.history.document.getState();
+    // A component the library lacks is left out (`walkNodes`); the canvas reports it on its own.
+    const missing = shownLists(site, session.ui.getState().pageId)
+      .flatMap((nodes) => listPxClasses(nodes, session))
+      .filter((name) => !compiled.has(name));
+    const css = boxPxRules(missing);
+    if (css === uncompiled) return;
+    uncompiled = css;
+    engine.setUncompiledCss(css);
+  };
 
   /** Collects one more list's classes, from the latest document, then the next after a pause. */
   const collectNext = () => {
@@ -383,6 +441,8 @@ export function connectSiteCss(
         // The first styles needn't wait for the whole site's (#895), nor any for the latest edit's.
         shown = order;
         engine.setSiteCss(result.css, result.bodyClass);
+        compiled = new Set(candidates);
+        showUncompiled();
         // The chosen colour is in the site's CSS now: the preview over it can go.
         if (previews.getState().preview?.chosen === true && key.theme !== previewFrom) endPreview();
       }
@@ -390,7 +450,13 @@ export function connectSiteCss(
   };
 
   update();
+  // Another page shown shows its px sides at once too.
+  const stopPage = session.ui.subscribe((state, previous) => {
+    if (state.pageId !== previous.pageId) showUncompiled();
+  });
   const unsubscribe = session.history.document.subscribe(() => {
+    // At once, in the change's own task: before the canvas draws the change.
+    showUncompiled();
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
   });
@@ -400,6 +466,7 @@ export function connectSiteCss(
     if (timer !== null) clearTimeout(timer);
     if (collecting !== null) clearTimeout(collecting);
     stopShown();
+    stopPage();
     unsubscribe();
   };
 }

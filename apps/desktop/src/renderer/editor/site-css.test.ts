@@ -325,6 +325,60 @@ describe("connectSiteCss", () => {
     expect(engine.setThemePreviewCss).toHaveBeenLastCalledWith("");
   });
 
+  it("shows a side set in px at once, until the CSS compiled with it is shown (#1944)", async () => {
+    const { session, engine, compile, reply, edit } = setup();
+    await reply(0);
+    expect(engine.setUncompiledCss).not.toHaveBeenCalled();
+
+    session.history.run("Changed Section space inside", (draft) => {
+      const section = draft.pages[draft.homePageId]?.doc.content[0];
+      if (section !== undefined) section.props.padding = { top: 13 };
+    });
+    // In the change's own task: before the document is still, and so before any compile.
+    expect(compile).toHaveBeenCalledTimes(1);
+    const shown = vi.mocked(engine.setUncompiledCss).mock.lastCall?.[0] ?? "";
+    expect(shown).toContain(String.raw`.pt-\[13px\]`);
+    // The section's top with a Header joined to it too, which it may be.
+    expect(shown).toContain(String.raw`.pt-\[calc\(var\(--wf-header-h\)\+13px\)\]`);
+    expect(shown).not.toContain("pb-");
+
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+    expect(compile).toHaveBeenCalledTimes(2);
+    expect(compile.mock.lastCall?.[0].candidates).toContain("pt-[13px]");
+    // The rules stay until the CSS compiled with the px is shown, then go.
+    expect(engine.setUncompiledCss).toHaveBeenCalledOnce();
+    await reply(1);
+    expect(engine.setUncompiledCss).toHaveBeenLastCalledWith("");
+
+    // A size always compiled needs none.
+    edit("Changed Section space inside", (draft) => {
+      const section = draft.pages[draft.homePageId]?.doc.content[0];
+      if (section !== undefined) section.props.padding = { top: "s" };
+    });
+    expect(engine.setUncompiledCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows another page's px sides at once when it's shown, before its CSS is compiled (#1944)", async () => {
+    const site = starterSite();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    const other = "other" as PageId;
+    site.pages[other] = { ...structuredClone(home), id: other, kind: "page", slug: "other" };
+    site.pageOrder.push(other);
+    const section = site.pages[other]?.doc.content[0];
+    if (section === undefined) throw new Error("no section");
+    section.props.margin = { $responsive: { desktop: {}, mobile: { bottom: 21 } } };
+    const { session, engine, reply } = setup(undefined, { site, collect: false });
+    await reply(0);
+    expect(engine.setUncompiledCss).not.toHaveBeenCalled();
+
+    session.showPage(other);
+
+    const shown = vi.mocked(engine.setUncompiledCss).mock.lastCall?.[0] ?? "";
+    expect(shown).toContain(String.raw`.max-md\:mb-\[21px\]`);
+    expect(shown).toContain("margin-bottom: 21px;");
+  });
+
   it("keeps the theme's variables custom.css reads, recompiling only when they change (6.8)", () => {
     const { compile, edit } = setup();
 

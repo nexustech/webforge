@@ -1,4 +1,4 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { ACTION_BAR } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
@@ -32,6 +32,64 @@ const panel = () => page.getByRole("region", { name: "Right panels" });
 const steps = () => page.locator(".undo-history__step");
 const grip = (property: "padding" | "margin", side: "top" | "bottom") =>
   canvas().locator(`.wf-grip[data-property="${property}"][data-side="${side}"]`);
+
+/** A device view in the canvas toolbar (1.15). */
+const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
+  page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
+
+/**
+ * Records the canvas's first section's `property` in each frame the window draws from now until it
+ * is `until`: a px side shows at once, with no frame of the section with none (#1944). From the
+ * editor's window, finding the canvas's section again each frame, so a canvas drawn anew is
+ * followed rather than its old document's last frame kept.
+ */
+async function recordUntil(property: string, until: string): Promise<void> {
+  await page.evaluate(
+    ([property, until]) => {
+      const seen: string[] = [];
+      Object.assign(window, { wfSeen: seen });
+      const sample = () => {
+        const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+        const section = frame?.contentDocument?.querySelector(".site-section");
+        const view = frame?.contentWindow;
+        if (section !== null && section !== undefined && view !== null && view !== undefined) {
+          seen.push(view.getComputedStyle(section).getPropertyValue(property));
+        }
+        if (seen.at(-1) !== until && seen.length < 600) requestAnimationFrame(sample);
+      };
+      sample();
+    },
+    [property, until] as const,
+  );
+}
+
+/**
+ * Expects the frames {@link recordUntil} recorded to show `property` only as it was, `before`, and
+ * then as it is, `after`: never the side with neither, while the canvas's CSS is compiled again.
+ */
+async function expectOnly(
+  section: Locator,
+  property: string,
+  before: string,
+  after: string,
+): Promise<void> {
+  await expect(section).toHaveCSS(property, after);
+  const recorded = () => page.evaluate(() => (window as unknown as { wfSeen: string[] }).wfSeen);
+  // The recording reaches it at the next frame it draws, which can be after the check above saw it
+  // (macOS CI). Within 5 s, or it fails with the values each frame showed, a repeat written once.
+  await expect
+    .poll(
+      async () =>
+        (await recorded()).filter((value, index, all) => value !== all[index - 1]).join(" > "),
+      { timeout: 5_000 },
+    )
+    .toMatch(new RegExp(`(^| > )${after}$`));
+  const seen = await recorded();
+  expect(
+    [...new Set(seen)].filter((value) => value !== before && value !== after),
+    `frame by frame: ${[...new Set(seen)].join(" > ")}`,
+  ).toEqual([]);
+}
 
 /** Selects the heading by clicking past the end of its text, at its bottom edge. */
 async function selectHeading(): Promise<void> {
@@ -232,35 +290,12 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   await expect(px).toHaveValue("13");
   // The popover with its field passes axe, as the window does (#1943's review).
   expect(await windowAxe(page)).toEqual([]);
-  // The section's top padding, each frame from Enter until the new class is compiled.
-  await section.evaluate((element) => {
-    const view = element.ownerDocument.defaultView;
-    if (view === null) return;
-    const seen: string[] = [];
-    Object.assign(view, { wfPaddingSeen: seen });
-    const sample = () => {
-      const now = element.ownerDocument.querySelector(".site-section");
-      if (now !== null) seen.push(view.getComputedStyle(now).paddingTop);
-      if (seen.at(-1) !== "13px" && seen.length < 600) view.requestAnimationFrame(sample);
-    };
-    sample();
-  });
+  // Each frame from Enter until the new class is compiled shows the old size or the new (#1944).
+  await recordUntil("padding-top", "13px");
   await px.press("Enter");
-  const typed = Date.now();
   await expect(popover).toHaveCount(0);
   await expect(top).toBeFocused();
-  await expect(section).toHaveCSS("padding-top", "13px");
-  // How long the canvas took to compile the new class, and what the side was meanwhile: measured,
-  // for the critique's question of whether it shows (#1830). A size from the safelist shows at once.
-  test.info().annotations.push({ type: "px shown after", description: `${Date.now() - typed} ms` });
-  const seen = await section.evaluate(
-    (element) =>
-      (element.ownerDocument.defaultView as unknown as { wfPaddingSeen: string[] }).wfPaddingSeen,
-  );
-  test.info().annotations.push({
-    type: "padding-top until the px showed",
-    description: [...new Set(seen)].join(" → "),
-  });
+  await expectOnly(section, "padding-top", "64px", "13px");
   await expect(section).toHaveClass(/(^| )pt-\[13px\]( |$)/);
   await expect(steps().first()).toHaveText("Changed Section space inside");
   await expect(top).toHaveAttribute("aria-label", "Space inside Top: 13 px");
@@ -288,4 +323,40 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   );
   await expect(panel().getByLabel("Size in px")).toHaveCount(0);
   await expect(section).toHaveCSS("padding-top", "13px");
+});
+
+test("shows a margin, or a Tablet's side, set in px at once, never without (#1944)", async () => {
+  const section = canvas().locator(".site-section").first();
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await selectSection(page);
+  // Set in the Edit panel: what's checked is the canvas, and an outside grip can sit under the
+  // section's bar at a CI window's size (#1957). The grip's own px is the test above's.
+  await panel().getByRole("tab", { name: "Style" }).click();
+  /** Types `size` px in the Space field `name`, recording `property` from Enter until it shows. */
+  const typePx = async (name: RegExp, property: string, size: number) => {
+    const px = panel().getByRole("textbox", { name }).first();
+    await px.fill(String(size));
+    await recordUntil(property, `${size}px`);
+    await px.press("Enter");
+  };
+
+  // A margin: a size from the spacing classes always compiled, then px.
+  await panel()
+    .getByRole("radiogroup", { name: /^Space outside/ })
+    .first()
+    .getByRole("radio", { name: "L", exact: true })
+    .click();
+  await expect(section).toHaveCSS("margin-bottom", "64px");
+  await typePx(/^Space outside.*Size in px$/, "margin-bottom", 21);
+  await expectOnly(section, "margin-bottom", "64px", "21px");
+  await expect(steps().first()).toHaveText("Changed Section space outside");
+
+  // A padding set on Tablet, which Mobile follows, while Desktop keeps its own (F-ED-4): a chain,
+  // whose px Desktop's class overrides.
+  await deviceView("Tablet").click();
+  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+  await typePx(/^Space inside Top.*Size in px$/, "padding-top", 13);
+  await expectOnly(section, "padding-top", "64px", "13px");
+  await expect(section).toHaveClass(/(^| )pt-\[13px\] pb-16 lg:py-16( |$)/);
+  await expect(steps().first()).toHaveText("Changed Section space inside on Tablet");
 });

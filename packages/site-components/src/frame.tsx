@@ -82,6 +82,19 @@ export function marginClasses(value: unknown): string {
 }
 
 /**
+ * Every class a `box` field's value can draw with, found with no render (#1944): a padding as
+ * {@link sectionPadding} draws it, with a Header joined and without, and a margin as
+ * {@link marginClasses} does. They are the only two that draw a `box` field.
+ */
+export function boxFieldClasses(property: "padding" | "margin", value: unknown): string[] {
+  const drawn =
+    property === "padding"
+      ? `${sectionPadding(value)} ${sectionPadding(value, true)}`
+      : marginClasses(value);
+  return drawn.split(" ").filter((name) => name !== "");
+}
+
+/**
  * A section's colours (2.4, F-DS-3): the page's, or the theme's reversed ones, a dark band on a
  * light theme and a light one on a dark theme. A reversed section is daisyUI's nested theme
  * (`data-theme`, {@link INVERSE_THEME}), so everything inside it takes the reversed colours.

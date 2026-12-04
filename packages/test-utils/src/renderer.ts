@@ -101,6 +101,7 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     setSiteCss: vi.fn(),
     setCustomCss: vi.fn(),
     setThemePreviewCss: vi.fn(),
+    setUncompiledCss: vi.fn(),
     setImages: vi.fn(),
     setSettings: vi.fn(),
     setNavigation: vi.fn(),
