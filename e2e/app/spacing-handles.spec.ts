@@ -4,6 +4,7 @@ import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./can
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
+import { windowAxe } from "./window-axe.js";
 
 // Spacing handles on the canvas (1.32, F-ED-25): grips on the selected element's edges set its
 // padding and margin, each drag one labelled undo step; Esc cancels a drag.
@@ -235,6 +236,8 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   await expect(px).toBeFocused();
   await px.pressSequentially("3");
   await expect(px).toHaveValue("13");
+  // The picker with its field open passes axe, as the window does (#1943's review).
+  expect(await windowAxe(page)).toEqual([]);
   // The section's top padding, each frame from Enter until the new class is compiled.
   await section.evaluate((element) => {
     const view = element.ownerDocument.defaultView;
