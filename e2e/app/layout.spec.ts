@@ -43,20 +43,16 @@ async function viewMenu(name: string): Promise<void> {
   await chooseFromMenu(app, page, "View", name);
 }
 
-/** The left column's width; a collapsed one hides its panels (it shows a strip of icons). */
-const leftWidth = async () => {
-  const left = page.getByRole("region", { name: "Left panels" });
-  if (!(await left.isVisible())) return 0;
-  // Hidden just after the check, as the column collapses: don't wait for it to come back.
-  return (await left.boundingBox({ timeout: 250 }).catch(() => null))?.width ?? 0;
-};
-
 /** The region named `name`'s width or height: 0 when it's hidden. */
 const regionSize = async (name: string, side: "width" | "height") => {
   const region = page.getByRole("region", { name });
   if (!(await region.isVisible())) return 0;
+  // Hidden just after the check, as a column collapses: don't wait for it to come back.
   return (await region.boundingBox({ timeout: 250 }).catch(() => null))?.[side] ?? 0;
 };
+
+/** The left column's width; a collapsed one hides its panels (it shows a strip of icons). */
+const leftWidth = () => regionSize("Left panels", "width");
 
 /**
  * Drags the separator named `name` as a quick hand does (#1918): pressed on its middle, its first
@@ -68,8 +64,8 @@ async function dragOntoCanvas(name: string, towards: "left" | "right" | "up", by
   const handle = await page.getByRole("separator", { name, exact: true }).boundingBox();
   const frame = await page.locator(".editor__canvas iframe").boundingBox();
   if (handle === null || frame === null) throw new Error(`no ${name} or no canvas frame`);
-  const across = towards === "up";
-  const start = across
+  const vertical = towards === "up";
+  const start = vertical
     ? { x: frame.x + frame.width / 2, y: handle.y + handle.height / 2 }
     : { x: handle.x + handle.width / 2, y: frame.y + frame.height / 2 };
   const first = {
@@ -266,6 +262,10 @@ test.describe("window layout", () => {
     const widened = await leftWidth();
     const edge = page.getByRole("separator", { name: "Resize the left panels", exact: true });
     await edge.click();
+    // Two frames on, a change the click made would be drawn.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     expect(Math.abs((await leftWidth()) - widened)).toBeLessThan(2);
     await edge.dblclick();
     await expect.poll(leftWidth).toBeLessThan(widened - 30);
