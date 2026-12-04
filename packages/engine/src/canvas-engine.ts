@@ -395,6 +395,12 @@ export interface CanvasEngine {
    */
   setThemePreviewCss(css: string): void;
   /**
+   * Shows rules the site's compiled CSS doesn't have yet (#1944), such as a side's new px size,
+   * right after it, until the CSS compiled with them is shown: so the change shows at once. Before
+   * a theme preview and `custom.css`; an empty string shows none.
+   */
+  setUncompiledCss(css: string): void;
+  /**
    * Shows the site's Media images on the canvas (1.16): `image` turns a placed image's media id
    * into an image to show, or `null`; `emptyImage` is what an Image element without its image shows
    * instead (2.9, a hint). Called again when Media changes; the elements whose image changed draw

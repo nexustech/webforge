@@ -7,6 +7,7 @@ import {
   applyCustomCss,
   applySiteStyles,
   applyThemePreviewCss,
+  applyUncompiledCss,
   type SiteStyles,
 } from "./site-styles.js";
 import { applyViewOptions } from "./view-options.js";
@@ -35,6 +36,8 @@ export type CanvasFrame = {
   setCustomCss(css: string): void;
   /** A theme being chosen (5.30), over the site's CSS and before `custom.css`; "" for none. */
   setThemePreviewCss(css: string): void;
+  /** Rules the site's CSS has yet to be compiled with (#1944), right after it; "" for none. */
+  setUncompiledCss(css: string): void;
   setDocumentInfo(info: CanvasDocumentInfo): void;
   /** The canvas went away. */
   forget(): void;
@@ -57,6 +60,7 @@ export function createCanvasFrame(
   let siteStyles: SiteStyles | null = null;
   let customCss = "";
   let themePreviewCss = "";
+  let uncompiledCss = "";
   /** Stops keeping the canvas's elements enabled; set in Content mode (see `keepElementsEnabled`). */
   let stopKeepingEnabled: (() => void) | null = null;
   let stopViewOptions: (() => void) | null = null;
@@ -122,6 +126,9 @@ export function createCanvasFrame(
       if (document !== undefined && themePreviewCss !== "") {
         applyThemePreviewCss(document, themePreviewCss);
       }
+      if (document !== undefined && uncompiledCss !== "") {
+        applyUncompiledCss(document, uncompiledCss);
+      }
       if (document !== undefined && documentInfo !== null)
         applyDocumentInfo(document, documentInfo);
       stopGroups?.();
@@ -160,6 +167,10 @@ export function createCanvasFrame(
     setThemePreviewCss(css) {
       themePreviewCss = css;
       if (frameDocument !== null) applyThemePreviewCss(frameDocument, css);
+    },
+    setUncompiledCss(css) {
+      uncompiledCss = css;
+      if (frameDocument !== null) applyUncompiledCss(frameDocument, css);
     },
     setDocumentInfo(info) {
       documentInfo = info;

@@ -9,18 +9,23 @@ const CUSTOM_STYLE_ATTRIBUTE = "data-webforge-custom-css";
 /** Marks the `<style>` element that holds a theme being chosen, over the site's CSS (5.30). */
 const THEME_PREVIEW_ATTRIBUTE = "data-webforge-theme-preview";
 
+/** Marks the `<style>` element that holds rules the site's CSS has yet to be compiled with (#1944). */
+const UNCOMPILED_ATTRIBUTE = "data-webforge-uncompiled-css";
+
 /**
- * Keeps the canvas's own styles in the export's order after the site's CSS: a theme being chosen
- * over it (5.30), then the site's `custom.css`, which the export links last.
+ * Keeps the canvas's own styles in the export's order after the site's CSS: the rules it has yet to
+ * be compiled with (#1944), a theme being chosen over it (5.30), then the site's `custom.css`, which
+ * the export links last.
  */
 function keepOrder(document: Document): void {
-  const [site, preview, custom] = [
+  const [site, uncompiled, preview, custom] = [
     SITE_STYLE_ATTRIBUTE,
+    UNCOMPILED_ATTRIBUTE,
     THEME_PREVIEW_ATTRIBUTE,
     CUSTOM_STYLE_ATTRIBUTE,
   ].map((attribute) => document.head.querySelector(`style[${attribute}]`));
   let last = site ?? null;
-  for (const style of [preview, custom]) {
+  for (const style of [uncompiled, preview, custom]) {
     if (style === null || style === undefined) continue;
     if (last !== null && last.nextElementSibling !== style) last.after(style);
     last = style;
@@ -76,5 +81,15 @@ export function applyCustomCss(document: Document, css: string): void {
  */
 export function applyThemePreviewCss(document: Document, css: string): void {
   ensureStyle(document, THEME_PREVIEW_ATTRIBUTE, css, "start");
+  keepOrder(document);
+}
+
+/**
+ * Shows the rules the site's CSS is being compiled again with (#1944), such as a side's new px
+ * size, in one `<style>` element right after the site's CSS, so the canvas shows the change at
+ * once rather than once the compile is done. An empty string shows the site's CSS alone again.
+ */
+export function applyUncompiledCss(document: Document, css: string): void {
+  ensureStyle(document, UNCOMPILED_ATTRIBUTE, css, "start");
   keepOrder(document);
 }
