@@ -67,6 +67,7 @@ export function helpPageAddress(pageUrl: string, target: HelpTarget, theme: Them
   const url = new URL(pageUrl);
   if (target.page !== undefined) url.searchParams.set("page", target.page);
   if (target.anchor !== undefined) url.searchParams.set("anchor", target.anchor);
+  if (target.search !== undefined) url.searchParams.set("search", target.search);
   url.searchParams.set("theme", theme);
   return url.href;
 }

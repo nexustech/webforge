@@ -239,6 +239,7 @@ export function App({
                     siteName={siteName}
                     // On macOS the menus are the menu bar's (LF-13).
                     menuBar={isMac() ? api.app : undefined}
+                    searchHelp={(search) => openHelpWith(api.help, { search })}
                     saveStatus={<AutosaveStatus session={session} loaded={loaded} api={api} />}
                     aiStatus={
                       <AiAppsStatus mcp={api.mcp} onOpen={() => registry.run(COMMAND_IDS.aiApps)} />

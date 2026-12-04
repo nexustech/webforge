@@ -1,4 +1,5 @@
-import { Command as CommandPrimitive, defaultFilter } from "cmdk";
+import { searchVariants } from "@webforge/i18n/avoided-words";
+import { Command as CommandPrimitive, defaultFilter, useCommandState } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
@@ -28,6 +29,27 @@ export const filterByKeywords: NonNullable<ComponentProps<typeof CommandPrimitiv
   search,
   keywords,
 ) => defaultFilter("", search, keywords);
+
+/** The last search's variants, as cmdk asks the filter about each item for one search in turn. */
+let variantsOf: { readonly search: string; readonly variants: readonly string[] } = {
+  search: "",
+  variants: [""],
+};
+
+/**
+ * A {@link Command} `filter` as {@link filterByKeywords}, that also finds an item by the app's word
+ * for an everyday or avoided one (`searchVariants`, UI rules §9.5, #1938): "deploy" finds Publish,
+ * "padding" Space inside. An item scores as its best variant does. cmdk's own score already takes a
+ * letter left out ("galery").
+ */
+export const filterForgiving: NonNullable<ComponentProps<typeof CommandPrimitive>["filter"]> = (
+  _value,
+  search,
+  keywords,
+) => {
+  if (variantsOf.search !== search) variantsOf = { search, variants: searchVariants(search) };
+  return Math.max(...variantsOf.variants.map((each) => defaultFilter("", each, keywords)));
+};
 
 /** The search field. */
 export function CommandInput({
@@ -121,6 +143,21 @@ export function CommandItem({ className, ...props }: ComponentProps<typeof Comma
       {...props}
     />
   );
+}
+
+/**
+ * An item shown only when nothing else matches what's typed, to suggest something instead (UI rules
+ * §9.5, #1938): Search Commands' *Search Help for “…”*. It's always found (cmdk's `forceMount`),
+ * and never counted as a match, so {@link CommandEmpty} still says nothing matched above it. Give it
+ * no `keywords`, as its filter must score it 0.
+ */
+export function CommandFallback(
+  props: Omit<ComponentProps<typeof CommandPrimitive.Item>, "keywords" | "forceMount">,
+) {
+  const nothing = useCommandState(
+    (state) => state.search.trim() !== "" && state.filtered.count === 0,
+  );
+  return nothing ? <CommandItem forceMount keywords={[]} {...props} /> : null;
 }
 
 /** The command's keyboard shortcut. */

@@ -1,3 +1,5 @@
+import { editDistance } from "@webforge/model";
+
 /** Every class the site's styles support, and the variants that go before them (#276). */
 export type ClassCatalogue = {
   readonly classes: readonly string[];
@@ -75,22 +77,6 @@ export function suggestClasses(catalogue: ClassCatalogue, word: string): string[
     .map((name) => `${prefix}${name}`);
 }
 
-/** The edit distance between `a` and `b`: how many letters to add, remove or change. */
-function distance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      row.push(
-        Math.min((previous[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost),
-      );
-    }
-    previous = row;
-  }
-  return previous[b.length] ?? 0;
-}
-
 /**
  * CSS's own words, as people type them, and Tailwind's short names for them: `padding-4` is `p-4`.
  * Matched with a letter or two wrong (`pading-4`).
@@ -115,7 +101,7 @@ function shortened(part: string): string | undefined {
     const head = part.slice(0, word.length + 1);
     const cut = head.lastIndexOf("-");
     if (cut <= 0) continue;
-    if (distance(head.slice(0, cut), word) <= 2) return `${short}${part.slice(cut)}`;
+    if (editDistance(head.slice(0, cut), word) <= 2) return `${short}${part.slice(cut)}`;
   }
   return undefined;
 }
@@ -133,7 +119,7 @@ export function closestClass(catalogue: ClassCatalogue, name: string): string | 
   const most = Math.max(1, Math.floor(part.length / 3));
   for (const candidate of catalogue.classes) {
     if (Math.abs(candidate.length - part.length) > most) continue;
-    const apart = distance(part, candidate);
+    const apart = editDistance(part, candidate);
     if (apart <= most && (best === undefined || apart < best.distance)) {
       best = { name: candidate, distance: apart };
     }

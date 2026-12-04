@@ -8,7 +8,8 @@ const helpPageIdSchema = z
 
 /**
  * Where Help opens (5.4b): a page and maybe a heading on it, as `@webforge/help`'s anchors are
- * (`site-check` and `tips`). Without a page, the contents.
+ * (`site-check` and `tips`). Without a page, the contents. With `search`, what the search box
+ * holds: Search Commands' *Search help for “…”* opens Help searching what was typed (#1938).
  */
 export const helpTargetSchema = z.strictObject({
   page: helpPageIdSchema.optional(),
@@ -17,6 +18,7 @@ export const helpTargetSchema = z.strictObject({
     .max(100)
     .regex(/^[\p{L}\p{N}_-]+$/u)
     .optional(),
+  search: z.string().max(200).optional(),
 });
 
 /** See {@link helpTargetSchema}. */

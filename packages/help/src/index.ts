@@ -12,6 +12,7 @@ export {
   HelpPageError,
   helpComponentsOf,
   helpFrontMatterSchema,
+  helpWithSomeWords,
   parseHelpContents,
   parseHelpPage,
   searchHelp,
