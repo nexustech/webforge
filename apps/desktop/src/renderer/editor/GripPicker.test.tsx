@@ -239,5 +239,52 @@ describe("GripPicker (#1830)", () => {
       expect(labels()).toEqual([]);
       expect(focusGrip).toHaveBeenCalledOnce();
     });
+
+    /** What its px field's description reads, in order. */
+    const description = () =>
+      (screen.getByRole("textbox", { name: "Size in px" }).getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" | ");
+
+    it("names the sides Enter sets, in the menu's words, and the px it takes (#1945)", async () => {
+      const left = { side: "left", label: "Space inside" } as const;
+      for (const [request, sets] of [
+        [{ scope: "side" }, "Sets Top"],
+        [{ scope: "pair" }, "Sets Top and Bottom"],
+        [{ scope: "every" }, "Sets Every Side"],
+        [{ scope: "pair", ...left }, "Sets Left and Right"],
+      ] as const) {
+        const { open } = setUp("advanced");
+        open({ value: { top: "m" }, ...request });
+        await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
+
+        expect(screen.getByRole("dialog").textContent).toContain(sets);
+        expect(description()).toBe(`${sets} | 0 to 400`);
+        cleanup();
+      }
+    });
+
+    it("shows a wrong px's problem in the range's line, then the range again (#1945)", async () => {
+      const { open } = setUp("advanced");
+      open({ value: { top: "m" } });
+      await userEvent.click(screen.getByRole("menuitem", { name: "Size in px…" }));
+      const px = screen.getByRole("textbox", { name: "Size in px" });
+      /** The popover's lines after its field: one, whatever it says, so its height stays. */
+      const after = () => {
+        const lines: string[] = [];
+        for (let line = px.nextElementSibling; line !== null; line = line.nextElementSibling) {
+          lines.push(line.textContent ?? "");
+        }
+        return lines;
+      };
+
+      expect(after()).toEqual(["0 to 400"]);
+      await userEvent.type(px, "401{Enter}");
+      expect(after()).toEqual(["Use a whole number from 0 to 400."]);
+      expect(description()).toBe("Sets Top | Use a whole number from 0 to 400.");
+      await userEvent.type(px, "{Backspace}");
+      expect(after()).toEqual(["0 to 400"]);
+    });
   });
 });

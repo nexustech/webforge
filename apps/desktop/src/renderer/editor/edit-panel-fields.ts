@@ -1,6 +1,7 @@
 import type { EditPanelField, FieldSpec, OptionGroup, PlainFieldKind } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
+  BOX_PX_MAX,
   BOX_SIDES,
   type Breakpoint,
   findNode,
@@ -288,6 +289,15 @@ export type FieldsOptions = {
 };
 
 /**
+ * A field's help line. In Advanced mode a `box` field's says the px its sides take too (#1945):
+ * once for every side, whose controls all read it, so its px fields show only a problem.
+ */
+function helpOf(field: FieldDef, advanced: boolean): string | undefined {
+  if (field.kind !== "box" || !advanced || field.help === undefined) return field.help;
+  return t("editPanel.box.pxHelp", { help: field.help, max: String(BOX_PX_MAX) });
+}
+
+/**
  * The Edit panel's fields for `target`, the selected element (1.14): each field the panel edits,
  * with its value for the device shown, whether it's changed or overridden there, its value per
  * device (SP-5), and where an Appearance value comes from (CT-3). A layout that doesn't use a field
@@ -381,7 +391,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
     const stored = storedOr(name, own);
     const responsive = field.responsive === true;
     const unavailable = field.unavailable?.(values);
-    const help = unavailable ?? field.help;
+    const help = unavailable ?? helpOf(field, options.advanced);
     const warning = overlayWarning(field, values, theme, component);
     // A text field that can show a Site Settings value gets a choice of what it shows (1.17); in a
     // Blog's design, a text or picture that can show the post's (6.10a).

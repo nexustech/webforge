@@ -122,6 +122,16 @@ describe("BoxField, a side in px (C4a, #1830)", () => {
     expect(screen.queryByText("Use a whole number from 0 to 400.")).toBeNull();
   });
 
+  it("shows no range under its px fields: the field's help line says it once (#1945)", () => {
+    setUp({ top: "l", bottom: "s" }, "advanced");
+
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    expect(screen.queryByText("0 to 400")).toBeNull();
+    for (const px of screen.getAllByRole("textbox")) {
+      expect(px.getAttribute("aria-describedby") ?? "").not.toContain("hint");
+    }
+  });
+
   it("drops what was typed on Esc, its message too, so leaving then sets nothing", async () => {
     const { onChange, onCommit } = setUp({ top: 13, bottom: 13 }, "advanced");
     const px = screen.getByLabelText(/Size in px/);
