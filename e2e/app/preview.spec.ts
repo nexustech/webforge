@@ -9,7 +9,7 @@ import {
   test,
 } from "@playwright/test";
 import * as jsqr from "jsqr";
-import { expectMedianWithin, hotSwapBudgetMs } from "./budget.js";
+import { expectMedianWithin, hotSwapBudgetMs, UNTIL_SAVED } from "./budget.js";
 import { editOnCanvas } from "./canvas-click.js";
 import { selectText } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
@@ -99,7 +99,7 @@ test("opens the site in the browser, and every edit reaches it", async () => {
     page.locator('[data-field="color.primary"]').getByRole("button", { name: "Brand" }),
     "#b0306a",
   );
-  await expect.poll(() => brand(site), { timeout: 15_000 }).not.toBe(before);
+  await expect.poll(() => brand(site), UNTIL_SAVED).not.toBe(before);
   expect(await site.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(
     true,
   );
@@ -190,15 +190,12 @@ test("swaps the stylesheet in place in under 100 ms, the median of five (#622)",
     // answered.
     const ask = page.getByRole("alertdialog");
     await expect
-      .poll(
-        async () => {
-          if (await ask.isVisible()) {
-            throw new Error(`An unexpected question: ${await ask.textContent()}`);
-          }
-          return swaps();
-        },
-        { timeout: 15_000 },
-      )
+      .poll(async () => {
+        if (await ask.isVisible()) {
+          throw new Error(`An unexpected question: ${await ask.textContent()}`);
+        }
+        return swaps();
+      }, UNTIL_SAVED)
       .toBe(done + 1);
   }
 

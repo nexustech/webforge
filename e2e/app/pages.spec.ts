@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp } from "./launch.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
@@ -94,7 +95,7 @@ test.describe("Pages panel", () => {
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "Delete Page" }).click();
 
-    await expect(pageButton("About us")).toHaveCount(0);
+    await expect(pageButton("About us")).toHaveCount(0, UNTIL_SAVED);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 
     await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();

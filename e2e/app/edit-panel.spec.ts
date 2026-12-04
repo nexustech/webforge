@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
@@ -265,8 +266,6 @@ test.describe("Edit panel", () => {
   });
 
   test("makes a heading's one-off one of your colours, as one step, which undo reverses (TC-3)", async () => {
-    // The new colour's radio wasn't found once after it was added, on Windows CI: quarantined (#1928).
-    test.fixme(process.platform === "win32", "flaky on Windows: #1928");
     await selectHeading();
     await panel().getByRole("tab", { name: "Style" }).click();
     const heading = canvas().locator(".site-heading");
@@ -284,7 +283,8 @@ test.describe("Edit panel", () => {
     await name.fill("Brick");
     await headingColour().getByRole("button", { name: "Add to Your Colours", exact: true }).click();
 
-    await expect(headingColour().getByRole("radio", { name: "Brick" })).toBeChecked();
+    // Made once Version History has saved a version before it (4.6): slow on a busy runner (#1928).
+    await expect(headingColour().getByRole("radio", { name: "Brick" })).toBeChecked(UNTIL_SAVED);
     await expect(heading).not.toHaveClass(/text-\[#c0392b\]/);
     // The same colour, as the theme writes its colours: #c0392b in OKLCH.
     await expect
@@ -328,7 +328,10 @@ test.describe("Edit panel", () => {
     await listed.getByRole("button", { name: "Add to Your Colours…" }).click();
     await listed.getByRole("textbox", { name: "Name" }).fill("Brick");
     await listed.getByRole("button", { name: "Add to Your Colours", exact: true }).click();
-    await expect(studio.getByText("Your site uses only your theme's colours.")).toBeVisible();
+    // Made once Version History has saved a version before it (4.6), as in TC-3 (#1928).
+    await expect(studio.getByText("Your site uses only your theme's colours.")).toBeVisible(
+      UNTIL_SAVED,
+    );
     await expect(steps().first()).toHaveText("Made “Brick” one of your colours");
   });
 

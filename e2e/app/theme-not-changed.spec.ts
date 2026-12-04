@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
@@ -111,7 +112,7 @@ test("a look applies at once, unasked, announced with Undo, and Ctrl+Z takes it 
   // One click, no question: on the canvas at once.
   await accent.click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(features).toHaveClass(/bg-secondary!/);
+  await expect(features).toHaveClass(/bg-secondary!/, UNTIL_SAVED);
   // Said after, in a live region a screen reader announces, with Undo.
   const notice = page.locator("[data-sonner-toast]", {
     hasText: "Changed every Features on your site (1)",

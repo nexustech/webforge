@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { startSftpServer } from "../packaged/sftp-server.js";
+import { UNTIL_SAVED } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";
 
@@ -313,7 +314,7 @@ test("republishes an earlier version, the site as it is left be, and says where 
   await pages.getByRole("button", { name: "Actions for “About”" }).click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
-  await expect(pages.getByRole("button", { name: /^About/ })).toHaveCount(0);
+  await expect(pages.getByRole("button", { name: /^About/ })).toHaveCount(0, UNTIL_SAVED);
 
   // The site as it is, without About, goes live first.
   const live = page.getByRole("dialog", { name: "Your site is live" });
