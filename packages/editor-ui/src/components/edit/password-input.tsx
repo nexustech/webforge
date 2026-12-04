@@ -56,9 +56,10 @@ export function PasswordInput({
       <Button
         variant="ghost"
         size="icon"
-        // Inside the field's edge (#1794): its hover fill never covers the border or its corners,
-        // red with an error or not. 26 px tall, still the 24 px a target needs (#1181).
-        className="absolute inset-y-px right-px h-auto rounded-l-none rounded-r-xs"
+        // The field's whole height, the 24 px a target needs at every text size (#1181); its hover
+        // fill kept inside a clear 1 px border, so the field's edge and corners show whole through
+        // it, red with an error or not (#1794).
+        className="absolute inset-y-0 right-0 h-auto rounded-l-none rounded-r-sm border border-transparent bg-clip-padding"
         aria-label={label}
         aria-pressed={shown}
         aria-controls={inputId}
