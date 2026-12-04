@@ -9,9 +9,16 @@ export {
   settingValues,
   validBindings,
 } from "./bindings.js";
-export type { BoxScope, BoxSide, BoxValue, SpacingToken } from "./box.js";
+export type { BoxScope, BoxSide, BoxSize, BoxValue, SpacingToken } from "./box.js";
 export {
+  BOX_CUSTOM,
+  BOX_DEFAULT,
+  BOX_PX_MAX,
   BOX_SIDES,
+  boxChoiceOf,
+  boxPxOf,
+  boxSizeOfChoice,
+  boxSizePx,
   boxValueOf,
   boxValueSchema,
   boxWithSides,

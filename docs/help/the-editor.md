@@ -73,6 +73,7 @@ The **Design | Content** switch in the title bar sets what you can change.
 - the Edit panel's **Advanced** tab (CSS classes, anchor IDs and attributes, and the item's CSS);
 - **Custom Code**, in the Add panel and in Settings;
 - a **CSS** tab in **Style This…**;
+- a size in px for **Space inside** and **Space outside**, a whole number from 0 to 400, typed under a side's sizes in the Edit panel or with **Size in px…** on a spacing handle. In Simple mode a side set in px shows as **Custom**, and choosing a size replaces it;
 - **Include developer files** when you export.
 
 Switch with **View › Use Advanced Mode**, or in [Settings](settings.md#interface). The mode is yours, not the site's: it doesn't change your site.

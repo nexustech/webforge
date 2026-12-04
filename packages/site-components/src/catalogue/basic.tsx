@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { itemBindingOf } from "@webforge/model";
+import { itemBindingOf, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { use } from "react";
 import { FooterColumnContext } from "../column-form.js";
 import { defineComponent } from "../define.js";
@@ -8,7 +8,6 @@ import {
   defineSection,
   MARGIN_FIELD,
   marginClasses,
-  PADDED_COLUMN_CLASS,
   sectionPadding,
 } from "../frame.js";
 import { boundText, type ComponentDef, colorClass, responsiveClasses } from "../library.js";

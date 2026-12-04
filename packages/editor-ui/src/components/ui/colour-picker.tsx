@@ -15,6 +15,7 @@ import {
 } from "../../lib/colour.js";
 import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
+import { POPOVER_EDGE_ROOM, POPOVER_SURFACE_CLASSES } from "./point-popover.js";
 import { Swatch } from "./swatch.js";
 import { WithTooltip } from "./tooltip.js";
 
@@ -292,13 +293,9 @@ export function ColourPicker({
           side="bottom"
           align="start"
           sideOffset={6}
-          collisionPadding={8}
-          className={cn(
-            "z-50 flex w-60 flex-col gap-3 rounded-md border border-border-strong bg-popover p-3",
-            // focus: shown by the colour area inside it, which takes the focus when it opens
-            "text-popover-foreground shadow-lg outline-none animate-in fade-in-0",
-            "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-          )}
+          collisionPadding={POPOVER_EDGE_ROOM}
+          // focus: shown by the colour area inside it, which takes the focus when it opens
+          className={cn(POPOVER_SURFACE_CLASSES, "flex w-60 flex-col gap-3 p-3")}
           // The focus starts on the area, not on "before" above it.
           onOpenAutoFocus={(event) => {
             event.preventDefault();

@@ -4,7 +4,7 @@ id: settings
 title: Settings
 summary: {appName}'s own preferences, such as its appearance, Simple or Advanced mode, your devices and where updates come from.
 related: [site-settings, the-editor, ai-apps, assistant]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Settings
@@ -21,7 +21,7 @@ Click **Save** to keep your changes. Once you've changed something, clicking out
 ## Interface
 
 - **{appName}'s appearance:** _Same as my computer_, _Dark_ or _Light_. This is how {appName} itself looks; it never changes your website. _Same as my computer_, the first choice, follows your computer's light or dark setting, and changes with it while {appName} is open. **View › Use Light Appearance** (or **Use Dark Appearance**) switches to the other one too.
-- **Editing:** _Simple mode_ or _Advanced mode_. Advanced mode adds the Edit panel's Advanced tab and Custom Code. See [The editor](the-editor.md#simple-and-advanced-mode).
+- **Editing:** _Simple mode_ or _Advanced mode_. Advanced mode adds the Edit panel's Advanced tab, Custom Code and spacing in px. See [The editor](the-editor.md#simple-and-advanced-mode).
 - **Text size:** makes all of {appName} bigger or smaller, from 80% to 150%: its text, buttons and panels. Your website stays as it is. **View › Zoom In Interface** and **Zoom Out Interface** (Ctrl+Alt+= or Ctrl+Alt+Plus, and Ctrl+Alt+Minus) change it too. On small screens, large text sizes may not leave room for every button: a screen 1280 pixels wide has room at every size, and one 1024 pixels wide up to 125%.
 - **Show tips:** a short tip the first time you reach some parts of {appName}, such as the first time you select something or switch to Content mode. Each tip shows once. Turn it off to see no more tips.
 - **Show the tour and tips again:** tick it and choose **Save** to start over. The tour is offered the next time a site opens, and each tip shows once more. See [Getting started](getting-started.md#the-tour).

@@ -80,6 +80,7 @@ export {
   stringValue,
   textStylesOf,
   textValue,
+  underHeaderPxClasses,
   withAdvanced,
   withLook,
   withSampleLinks,

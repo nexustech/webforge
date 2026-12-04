@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import type { EditPanelField } from "./edit-panel-types.js";
+import { EditorLevelProvider } from "./editor-level.js";
 import { FieldStory, fieldStoryFrame } from "./field-story.js";
 
 const tokens = ["None", "S", "M", "L", "XL"].map((label) => ({
@@ -48,5 +49,42 @@ export const Overridden: Story = {
   args: {
     field: { ...field, responsive: true, overridden: true, changed: true },
     device: "Mobile",
+  },
+};
+
+/** Advanced mode (F-ED-11), where a side also takes px (C4a). */
+const advanced: Decorator = (Story) => (
+  <EditorLevelProvider level="advanced">
+    <Story />
+  </EditorLevelProvider>
+);
+
+/** Every side in px, in Simple mode: a pressed Custom, with no px (UI rules §8.3, #1830). */
+export const CustomInSimpleMode: Story = {
+  args: { field: { ...field, value: { top: 20, bottom: 20 } } },
+};
+
+/** Every side in px, in Advanced mode: Custom names the px, and the px field holds it (C4a). */
+export const PxInAdvancedMode: Story = {
+  decorators: [advanced],
+  args: { field: { ...field, value: { top: 20, bottom: 20 } } },
+};
+
+/** A px it doesn't take, typed in Advanced mode: the field says how to put it right (§8.1). */
+export const PxOutOfRange: Story = {
+  decorators: [advanced],
+  args: { field: { ...field, value: { top: "m", bottom: "m" } } },
+  play: async ({ canvasElement }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('input[inputmode="numeric"]');
+    if (input === null) throw new Error("No px field");
+    // As typed: React hears the value through the input event.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "401");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    for (let tries = 0; tries < 50; tries++) {
+      if (input.getAttribute("aria-invalid") === "true") return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error("It never said so");
   },
 };

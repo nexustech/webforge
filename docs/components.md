@@ -173,7 +173,7 @@ As it types (R7), and again as the module loads for specs typed loosely:
 As the module loads:
 
 - **No display name (D2):** every component has a label, already translated.
-- **A free value as a style (C4):** a field in the Style group, given or by its kind, must be a design token. That means `select`, `toggle`, `slider`, `color`, `spacing` or `box`; never a typed value.
+- **A free value as a style (C4):** a field in the Style group, given or by its kind, must be a design token. That means `select`, `toggle`, `slider`, `color`, `spacing` or `box`; never a typed value. The one exception is a `box` side, which also takes whole px from 0 to 400, typed in Advanced mode (C4a, #1830); `field-values.test.ts` holds it to exactly that.
 - **A free value per device (F-ED-4):** only design tokens may be `responsive`.
 - **Broken choices:** a `select`, `color`, `spacing` or `slider` field must offer choices, each once, and its default must be one of them.
 - **A missing behaviour:** each name in `behaviours` must be a file in `src/behaviours/`.

@@ -16,6 +16,7 @@ import {
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
+  underHeaderPxClasses,
 } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
@@ -64,6 +65,8 @@ const PLACEHOLDER_IMAGE: ResolvedImage = {
  * The second draws a Header joined to its first section (HH-1) as joined, with the classes of its
  * own it then has; the section's text colours it takes are the section's, and its room for the
  * Header is in `BOX_CLASS_SAFELIST`, so a page whose first section changes collects nothing again.
+ * A top padding in px has no class there (C4a): each px top collected adds its own room for the
+ * Header (`underHeaderPxClasses`), whichever section it is.
  */
 const CLASS_CONTEXTS: readonly RenderContext[] = [
   {
@@ -168,9 +171,11 @@ function classesOfLists(
   site: SiteDoc,
   session: EditorSession,
 ): string[] {
+  const classes = lists.flatMap((nodes) => listClasses(nodes, session, site.theme.looks));
   return [
     ...new Set([
-      ...lists.flatMap((nodes) => listClasses(nodes, session, site.theme.looks)),
+      ...classes,
+      ...underHeaderPxClasses(classes),
       ...BOX_CLASS_SAFELIST,
       // A Whole screen Hero's height first on its page, which a page drawn alone lacks (#1489).
       ...FIRST_SCREEN_CLASSES,

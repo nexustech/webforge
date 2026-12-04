@@ -1,3 +1,4 @@
+import { BOX_SIDES } from "@webforge/model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
@@ -14,6 +15,7 @@ import {
   stringValue,
   textStylesOf,
   textValue,
+  underHeaderPxClasses,
   withAdvanced,
 } from "./library.js";
 
@@ -159,6 +161,51 @@ describe("library helpers", () => {
     expect(
       boxClasses({ $responsive: { desktop: { left: "s" }, tablet: {} } }, "padding", SECTION),
     ).toBe("px-4 lg:pl-8 lg:pr-4 py-16");
+  });
+
+  it("boxClasses gives a side in px an arbitrary value, beside sizes, on each device (C4a)", () => {
+    expect(boxClasses({ top: 13 }, "padding", SECTION)).toBe("px-4 pt-[13px] pb-16");
+    expect(boxClasses({ top: 13, bottom: 13 }, "padding", SECTION)).toBe("px-4 py-[13px]");
+    expect(boxClasses({ top: 0, bottom: "s" }, "margin")).toBe("mt-[0px] mb-4");
+    // A size and px that come to the same pixels are still two classes: never compared as length.
+    expect(boxClasses({ left: 64, right: "m" }, "padding", SECTION)).toBe("pl-[64px] pr-16 py-16");
+    expect(
+      boxClasses({ $responsive: { desktop: { top: 40 }, mobile: { top: "s" } } }, "margin", {}, [
+        "top",
+        "bottom",
+      ]),
+    ).toBe("max-md:mt-4 md:mt-[40px]");
+  });
+
+  it("boxClasses adds px to the Header's height for the section a Header is joined to (HH-1)", () => {
+    expect(boxClasses({ top: 13 }, "padding", SECTION, BOX_SIDES, true)).toBe(
+      "px-4 pt-[calc(var(--wf-header-h)+13px)] pb-16",
+    );
+    expect(boxClasses({ top: "s" }, "padding", SECTION, BOX_SIDES, true)).toBe(
+      "px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16",
+    );
+  });
+});
+
+describe("underHeaderPxClasses (C4a, #1830)", () => {
+  const SECTION = { top: 16, right: 4, bottom: 16, left: 4 };
+
+  it("gives the joined-Header class of every px top, as the section drawn unjoined has it", () => {
+    const values = [
+      { top: 13 },
+      { top: 40, bottom: 40 },
+      { $responsive: { desktop: { top: 13 }, mobile: { top: 20, bottom: 20 } } },
+      { $responsive: { desktop: { top: "s" }, tablet: { top: 24 } } },
+    ];
+    for (const value of values) {
+      const joined = boxClasses(value, "padding", SECTION, BOX_SIDES, true).split(" ");
+      const drawn = boxClasses(value, "padding", SECTION).split(" ");
+      const needed = joined.filter((name) => name.includes("px)]"));
+
+      expect(needed.length).toBeGreaterThan(0);
+      expect(underHeaderPxClasses(drawn)).toEqual(expect.arrayContaining(needed));
+    }
+    expect(underHeaderPxClasses(["pt-16", "mt-[13px]", "pb-[13px]", "px-[13px]"])).toEqual([]);
   });
 });
 
