@@ -38,20 +38,24 @@ const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
 
 /**
- * Records the first section's `property` in each frame the canvas draws from now until it is
- * `until`: a px side shows at once, with no frame of the section with none (#1944).
+ * Records the canvas's first section's `property` in each frame the window draws from now until it
+ * is `until`: a px side shows at once, with no frame of the section with none (#1944). From the
+ * editor's window, finding the canvas's section again each frame, so a canvas drawn anew is
+ * followed rather than its old document's last frame kept.
  */
-async function recordUntil(section: Locator, property: string, until: string): Promise<void> {
-  await section.evaluate(
-    (element, [property, until]) => {
-      const view = element.ownerDocument.defaultView;
-      if (view === null) return;
+async function recordUntil(property: string, until: string): Promise<void> {
+  await page.evaluate(
+    ([property, until]) => {
       const seen: string[] = [];
-      Object.assign(view, { wfSeen: seen });
+      Object.assign(window, { wfSeen: seen });
       const sample = () => {
-        const now = element.ownerDocument.querySelector(".site-section");
-        if (now !== null) seen.push(view.getComputedStyle(now).getPropertyValue(property));
-        if (seen.at(-1) !== until && seen.length < 600) view.requestAnimationFrame(sample);
+        const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+        const section = frame?.contentDocument?.querySelector(".site-section");
+        const view = frame?.contentWindow;
+        if (section !== null && section !== undefined && view !== null && view !== undefined) {
+          seen.push(view.getComputedStyle(section).getPropertyValue(property));
+        }
+        if (seen.at(-1) !== until && seen.length < 600) requestAnimationFrame(sample);
       };
       sample();
     },
@@ -70,10 +74,17 @@ async function expectOnly(
   after: string,
 ): Promise<void> {
   await expect(section).toHaveCSS(property, after);
-  const seen = await section.evaluate(
-    (element) => (element.ownerDocument.defaultView as unknown as { wfSeen: string[] }).wfSeen,
-  );
-  expect(seen.at(-1)).toBe(after);
+  const recorded = () => page.evaluate(() => (window as unknown as { wfSeen: string[] }).wfSeen);
+  // The recording reaches it at the next frame it draws, which can be after the check above saw it
+  // (macOS CI). Within 5 s, or it fails with the values each frame showed, a repeat written once.
+  await expect
+    .poll(
+      async () =>
+        (await recorded()).filter((value, index, all) => value !== all[index - 1]).join(" > "),
+      { timeout: 5_000 },
+    )
+    .toMatch(new RegExp(`(^| > )${after}$`));
+  const seen = await recorded();
   expect(
     [...new Set(seen)].filter((value) => value !== before && value !== after),
     `frame by frame: ${[...new Set(seen)].join(" > ")}`,
@@ -280,7 +291,7 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   // The popover with its field passes axe, as the window does (#1943's review).
   expect(await windowAxe(page)).toEqual([]);
   // Each frame from Enter until the new class is compiled shows the old size or the new (#1944).
-  await recordUntil(section, "padding-top", "13px");
+  await recordUntil("padding-top", "13px");
   await px.press("Enter");
   await expect(popover).toHaveCount(0);
   await expect(top).toBeFocused();
@@ -325,7 +336,7 @@ test("shows a margin, or a Tablet's side, set in px at once, never without (#194
   const typePx = async (name: RegExp, property: string, size: number) => {
     const px = panel().getByRole("textbox", { name }).first();
     await px.fill(String(size));
-    await recordUntil(section, property, `${size}px`);
+    await recordUntil(property, `${size}px`);
     await px.press("Enter");
   };
 
