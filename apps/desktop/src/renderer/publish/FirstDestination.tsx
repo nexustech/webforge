@@ -1,96 +1,88 @@
+import { ChoiceCard } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { PublishDestination } from "@webforge/model";
-import { type Ref, useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useHelpAt } from "../help/index.js";
 
-/**
- * A card: what it is and what it needs. Its button is named by the title and described by the rest
- * (axe's label-content-name-mismatch: a name must hold all of a button's visible text), and covers
- * the whole card, so a click anywhere on it chooses it.
- */
-function Card({
-  title,
-  description,
-  onChoose,
-  ref,
-  adds,
-}: {
-  readonly title: string;
-  readonly description: string;
-  readonly onChoose: () => void;
-  readonly ref?: Ref<HTMLButtonElement>;
-  /** The kind of destination it adds, for Publish to put the focus back on it (#1456). */
-  readonly adds?: PublishDestination["kind"];
-}) {
-  const described = useId();
-  return (
-    <li className="relative flex flex-col gap-0.5 rounded-md border border-border bg-panel p-3 hover:border-border-strong has-[:focus-visible]:focus-ring">
-      <button
-        ref={ref}
-        type="button"
-        // focus: shown by its card's outline, round the whole card the button covers
-        className="text-left text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md"
-        aria-describedby={described}
-        data-first-destination={adds}
-        onClick={onChoose}
-      >
-        {title}
-      </button>
-      <span id={described} className="text-xs text-muted-foreground">
-        {description}
-      </span>
-    </li>
-  );
-}
+/** An answer to "Where is your website hosted?": a kind of destination, or none yet. */
+export type FirstAnswer = PublishDestination["kind"] | "none";
+
+/** The answer chosen as the question opens: the usual one, a web host (UR-10, #1750). */
+export const USUAL_FIRST_ANSWER: FirstAnswer = "file-transfer";
 
 /**
- * A site's first publish destination (#1014, product owner): "Where is your website hosted?", with
- * a card for each answer in place of an empty list. A web host with a control panel opens its form
- * (the connection inside it, FTPS to start); Netlify, where it's offered, its own; and "I don't have
- * a host yet" Help on choosing one, where Help can open.
+ * A site's first publish destination (#1014, product owner): "Where is your website hosted?", one
+ * card for each answer in place of an empty list, the usual one chosen from the start with no
+ * "Recommended" label (UR-10, #1750). Next, or Enter, goes on with the chosen one: a web host with a
+ * control panel opens its form (the connection inside it, FTPS to start); Netlify, where it's
+ * offered, its own; and "I don't have a host yet" Help on choosing one, where Help can open. The
+ * dialog's footer holds Next, which submits this form by its `id`.
  */
 export function FirstDestination({
+  id,
   netlify,
+  chosen,
+  onChoose,
   onAdd,
 }: {
+  /** The form's id, for the dialog's Next. */
+  readonly id: string;
   /** Whether Netlify is offered. */
   readonly netlify: boolean;
+  readonly chosen: FirstAnswer;
+  readonly onChoose: (answer: FirstAnswer) => void;
   readonly onAdd: (kind: PublishDestination["kind"]) => void;
 }) {
   const choosingHost = useHelpAt("publish.choosingHost");
-  // The first card has the focus as the cards appear: the dialog opened before the list was read,
-  // with its focus on Close.
-  const first = useRef<HTMLButtonElement>(null);
+  const name = useId();
+  // The chosen card has the focus as the cards appear: the dialog opened before the list was read,
+  // with its focus on Close. Enter then goes on, and the arrows choose another.
+  const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
+  // Netlify, or Help, may not be offered: then the usual answer is.
+  const shown =
+    (chosen === "netlify" && !netlify) || (chosen === "none" && choosingHost === undefined)
+      ? USUAL_FIRST_ANSWER
+      : chosen;
+  const card = (answer: FirstAnswer, title: string, description: string) => (
+    <ChoiceCard
+      key={answer}
+      ref={shown === answer ? first : undefined}
+      name={name}
+      value={answer}
+      title={title}
+      description={description}
+      checked={shown === answer}
+      onChoose={() => onChoose(answer)}
+      marks={answer === "none" ? {} : { "data-first-destination": answer }}
+    />
+  );
   return (
-    <section aria-labelledby="publish-first-question" className="grid gap-2">
-      <h3 id="publish-first-question" className="m-0 text-sm font-medium">
-        {t("publish.first.question")}
-      </h3>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        <Card
-          ref={first}
-          adds="file-transfer"
-          title={t("publish.first.fileTransfer")}
-          description={t("publish.first.fileTransfer.description")}
-          onChoose={() => onAdd("file-transfer")}
-        />
-        {netlify ? (
-          <Card
-            adds="netlify"
-            title={t("publish.first.netlify")}
-            description={t("publish.first.netlify.description")}
-            onChoose={() => onAdd("netlify")}
-          />
-        ) : null}
-        {choosingHost === undefined ? null : (
-          <Card
-            title={t("publish.first.none")}
-            description={t("publish.first.none.description")}
-            onChoose={choosingHost}
-          />
+    <form
+      id={id}
+      className="grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (shown === "none") choosingHost?.();
+        else onAdd(shown);
+      }}
+    >
+      <fieldset className="m-0 grid gap-2 border-0 p-0">
+        <legend id={`${id}-question`} className="mb-0 p-0 text-sm font-medium">
+          {t("publish.first.question")}
+        </legend>
+        {card(
+          "file-transfer",
+          t("publish.first.fileTransfer"),
+          t("publish.first.fileTransfer.description"),
         )}
-      </ul>
-    </section>
+        {netlify
+          ? card("netlify", t("publish.first.netlify"), t("publish.first.netlify.description"))
+          : null}
+        {choosingHost === undefined
+          ? null
+          : card("none", t("publish.first.none"), t("publish.first.none.description"))}
+      </fieldset>
+    </form>
   );
 }
