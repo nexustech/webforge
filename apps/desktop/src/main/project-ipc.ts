@@ -12,13 +12,14 @@ import {
   SiteZipError,
 } from "@webforge/storage";
 import type { IpcMain } from "electron";
-import type { NewSiteRequest } from "../shared/ipc/project.js";
+import type { NewSiteRequest, ProjectResult } from "../shared/ipc/project.js";
 import type { ProjectFailureReason } from "../shared/ipc-contract.js";
 import type { Backups } from "./backups.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerIpcHandler } from "./ipc.js";
 import { logFailure } from "./log.js";
 import { fillNewSite, type TemplateReader } from "./new-site.js";
+import { createOpenQueue, type OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
@@ -141,12 +142,19 @@ export function registerProjectHandlers(
      * opening only from then, never while the dialog is up (#1745).
      */
     readonly chosen?: () => void;
+    /**
+     * Main's one switch of site at a time (#1778), shared with a site the system hands over, so
+     * neither opens over the other. Each switch runs in it from `beforeSwitch` on; the dialogs
+     * before it don't.
+     */
+    readonly queue?: OpenQueue;
   } = {},
 ): void {
   const {
     recovery,
     recent,
     beforeSwitch,
+    queue = createOpenQueue(),
     flush,
     keptCopies,
     template = (id) => {
@@ -157,36 +165,41 @@ export function registerProjectHandlers(
   // only, until that opening's editor takes it or another site opens here; only that opening can
   // take it. Never written or logged.
   let about: { readonly sessionId: string; readonly text: string } | undefined;
-  const open = async (path: string) => {
-    about = undefined;
-    await beforeSwitch?.();
-    const began = performance.now();
-    const result =
-      recovery === undefined
-        ? await session.open(path)
-        : await openOrRecover(session, path, recovery.backups, recovery.dialogs);
-    if (result.status === "opened") {
-      recordUsage({ kind: "siteOpened", ms: performance.now() - began });
-    }
-    return result;
-  };
+  /** A switch's result when a later one took its place while it waited (#1778). */
+  const superseded = (): ProjectResult => ({ status: "canceled" });
+  const open = (path: string) =>
+    queue.run(async () => {
+      about = undefined;
+      await beforeSwitch?.();
+      const began = performance.now();
+      const result =
+        recovery === undefined
+          ? await session.open(path)
+          : await openOrRecover(session, path, recovery.backups, recovery.dialogs);
+      if (result.status === "opened") {
+        recordUsage({ kind: "siteOpened", ms: performance.now() - began });
+      }
+      return result;
+    }, superseded);
   registerIpcHandler(ipc, "createProject", isTrustedSender, async (request) => {
     const path = await dialogs.chooseNewProjectPath(request.name);
     if (path === undefined) {
       return { status: "canceled" };
     }
     options.chosen?.();
-    await beforeSwitch?.();
-    about = undefined;
-    const result = await session.create(path, {
-      name: request.name,
-      fill: (target) => fillNewSite(target, request, template),
-    });
-    if (result.status === "opened" && request.about !== undefined) {
-      about = { sessionId: result.project.sessionId, text: request.about };
-    }
-    if (result.status === "opened") recordUsage(siteStarted(request));
-    return result;
+    return queue.run(async () => {
+      await beforeSwitch?.();
+      about = undefined;
+      const result = await session.create(path, {
+        name: request.name,
+        fill: (target) => fillNewSite(target, request, template),
+      });
+      if (result.status === "opened" && request.about !== undefined) {
+        about = { sessionId: result.project.sessionId, text: request.about };
+      }
+      if (result.status === "opened") recordUsage(siteStarted(request));
+      return result;
+    }, superseded);
   });
   // Once, and only to the editor of the opening it was given for.
   registerIpcHandler(ipc, "takeBusinessAbout", isTrustedSender, (sessionId) => {
@@ -281,12 +294,14 @@ export function registerProjectHandlers(
     const path = await dialogs.chooseNewProjectPath(site.name);
     if (path === undefined) return { status: "canceled" };
     options.chosen?.();
-    await beforeSwitch?.();
-    about = undefined;
-    return session.create(path, {
-      name: site.name,
-      fill: async ({ store }) => fillFromSiteZip(store, site),
-    });
+    return queue.run(async () => {
+      await beforeSwitch?.();
+      about = undefined;
+      return session.create(path, {
+        name: site.name,
+        fill: async ({ store }) => fillFromSiteZip(store, site),
+      });
+    }, superseded);
   });
   registerIpcHandler(
     ipc,
@@ -319,13 +334,19 @@ export function registerProjectHandlers(
   });
   // File › Close Site (#1016): saved and its canvas kept for Recent, as before a switch, then
   // closed. Only by the editor loaded for the site open now: one a hand-off replaced closes nothing.
-  registerIpcHandler(ipc, "closeProject", isTrustedSender, async (sessionId) => {
-    if (session.staleReason(sessionId) !== undefined) return null;
-    await beforeSwitch?.();
-    about = undefined;
-    await session.close();
-    return null;
-  });
+  registerIpcHandler(ipc, "closeProject", isTrustedSender, (sessionId) =>
+    queue.run(
+      async () => {
+        // Asked again once its turn comes: a site handed over meanwhile is never closed by it.
+        if (session.staleReason(sessionId) !== undefined) return null;
+        await beforeSwitch?.();
+        about = undefined;
+        await session.close();
+        return null;
+      },
+      () => null,
+    ),
+  );
   registerIpcHandler(ipc, "getCurrentProject", isTrustedSender, () => session.current());
   registerIpcHandler(ipc, "readSite", isTrustedSender, () => session.readSite());
   // Only from a renderer loaded for the site open now (R6): a save on its way while another site

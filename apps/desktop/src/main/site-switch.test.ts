@@ -61,4 +61,14 @@ describe("createSiteSwitch", () => {
     await expect(hung.siteSwitch.leaveSite()).resolves.toBeUndefined();
     expect(hung.saveThumbnail).not.toHaveBeenCalled();
   });
+
+  it("gives every switch of site the same save first and the same queue (#1778)", async () => {
+    const { siteSwitch, order } = setUp("/sites/a.wforge", async () => undefined);
+    const { switches } = siteSwitch;
+
+    // The same object each time it's read, so every switch shares one queue.
+    expect(siteSwitch.switches.queue).toBe(switches.queue);
+    await switches.beforeSwitch();
+    expect(order).toEqual(["flush"]);
+  });
 });
