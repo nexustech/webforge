@@ -71,10 +71,10 @@ export async function openBothColumns(page: Page): Promise<void> {
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // From the strip's 36 px to the default 300 px. The first move is 2 px, inside the edge's 8 px
-  // grab area, where the panels' library takes the pointer: one that lands on the canvas's iframe
-  // loses the drag, and the column stays folded (#1918). At 200% the page's frame starts right at
-  // the edge, so even 4 px reached it. Then 4 px at a time.
+  // From the strip's 36 px to the default 300 px: a first move of 2 px, inside the edge's grab
+  // area, then 4 px at a time. The edge holds the pointer from the press, so a first move onto the
+  // canvas's iframe keeps the drag now (#1918, tested in layout.spec.ts); a person's drag needs no
+  // small first step. This helper keeps its own all the same.
   await page.mouse.move(x + 2, y);
   await page.mouse.move(x + 264, y, { steps: 66 });
   await page.mouse.up();

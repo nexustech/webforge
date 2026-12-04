@@ -776,6 +776,43 @@ describe("Resizable", () => {
     expect(screen.getByText("Left")).toBeTruthy();
     expect(screen.getByRole("separator")).toBeTruthy();
   });
+
+  /** A handle between two panels, its pointer capture recorded rather than taken. */
+  function handleWithCapture(props: { disabled?: boolean; onPointerDown?: () => void } = {}) {
+    render(
+      <ResizablePanelGroup orientation="horizontal">
+        <ResizablePanel defaultSize="30%">Left</ResizablePanel>
+        <ResizableHandle {...props} />
+        <ResizablePanel>Canvas</ResizablePanel>
+      </ResizablePanelGroup>,
+    );
+    const handle = screen.getByRole("separator");
+    const capture = vi.fn();
+    handle.setPointerCapture = capture;
+    return { handle, capture };
+  }
+
+  it("holds the pointer from a press with the main button, so a first move onto a frame keeps the drag (#1918)", () => {
+    const onPointerDown = vi.fn();
+    const { handle, capture } = handleWithCapture({ onPointerDown });
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 7 });
+    expect(capture).toHaveBeenCalledWith(7);
+    // A press handler given to it still runs.
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the pointer free on another button's press, a press with a modifier, or a disabled handle", () => {
+    const { handle, capture } = handleWithCapture();
+    fireEvent.pointerDown(handle, { button: 2, pointerId: 1 });
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      fireEvent.pointerDown(handle, { button: 0, pointerId: 1, [modifier]: true });
+    }
+    expect(capture).not.toHaveBeenCalled();
+    cleanup();
+    const disabled = handleWithCapture({ disabled: true });
+    fireEvent.pointerDown(disabled.handle, { button: 0, pointerId: 1 });
+    expect(disabled.capture).not.toHaveBeenCalled();
+  });
 });
 
 // A toast closed as a test ends is waited out by the project's setup file (#1477, #1487).
