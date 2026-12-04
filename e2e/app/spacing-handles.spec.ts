@@ -318,39 +318,33 @@ test("shows a margin, or a Tablet's side, set in px at once, never without (#194
   const section = canvas().locator(".site-section").first();
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
   await selectSection(page);
-  type Side = "top" | "bottom";
-  /** Opens the picker of the section's `property` grip on `side`, `name`. */
-  const picker = async (property: "padding" | "margin", side: Side, name: string) => {
-    const box = await settled(grip(property, side), "the grip");
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    return page.getByRole("menu", { name });
-  };
-  /** Types `size` px for `property` on `side`, recording each frame from Enter until it shows. */
-  const typePx = async (property: "padding" | "margin", side: Side, name: string, size: number) => {
-    await (await picker(property, side, name))
-      .getByRole("menuitem", { name: "Size in px…" })
-      .click();
-    const px = page.getByRole("dialog", { name }).getByRole("textbox", { name: "Size in px" });
+  // Set in the Edit panel: what's checked is the canvas, and an outside grip can sit under the
+  // section's bar at a CI window's size (#1957). The grip's own px is the test above's.
+  await panel().getByRole("tab", { name: "Style" }).click();
+  /** Types `size` px in the Space field `name`, recording `property` from Enter until it shows. */
+  const typePx = async (name: RegExp, property: string, size: number) => {
+    const px = panel().getByRole("textbox", { name }).first();
     await px.fill(String(size));
-    await recordUntil(section, `${property}-${side}`, `${size}px`);
+    await recordUntil(section, property, `${size}px`);
     await px.press("Enter");
   };
 
-  // A margin: a size from the spacing classes always compiled, then px. The bottom's grip: a top
-  // margin's, once L, is above the section, where its bar is (Linux CI).
-  await (await picker("margin", "bottom", "Space outside Bottom"))
-    .getByRole("menuitemradio", { name: "L", exact: true })
+  // A margin: a size from the spacing classes always compiled, then px.
+  await panel()
+    .getByRole("radiogroup", { name: /^Space outside/ })
+    .first()
+    .getByRole("radio", { name: "L", exact: true })
     .click();
   await expect(section).toHaveCSS("margin-bottom", "64px");
-  await typePx("margin", "bottom", "Space outside Bottom", 21);
+  await typePx(/^Space outside.*Size in px$/, "margin-bottom", 21);
   await expectOnly(section, "margin-bottom", "64px", "21px");
   await expect(steps().first()).toHaveText("Changed Section space outside");
 
   // A padding set on Tablet, which Mobile follows, while Desktop keeps its own (F-ED-4): a chain,
   // whose px Desktop's class overrides.
   await deviceView("Tablet").click();
-  await selectSection(page);
-  await typePx("padding", "top", "Space inside Top", 13);
+  await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+  await typePx(/^Space inside Top.*Size in px$/, "padding-top", 13);
   await expectOnly(section, "padding-top", "64px", "13px");
   await expect(section).toHaveClass(/(^| )pt-\[13px\] pb-16 lg:py-16( |$)/);
   await expect(steps().first()).toHaveText("Changed Section space inside on Tablet");
