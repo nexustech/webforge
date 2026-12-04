@@ -15,8 +15,9 @@ import { useDraft } from "./use-draft.js";
  * sides it sets may hold others, so its caller compares.
  *
  * Under it, the range it takes, before anything is typed (#1945), in the line a problem then takes,
- * sized for the problem's words, so the popover keeps its size and place. The Edit panel says the range in the field's help line
- * instead, once for every side (`hint={false}`), and shows only a problem there.
+ * sized for the problem's words, so the popover keeps its size and place. The Edit panel says the
+ * range in the field's help line instead, once for every side (`hint={false}`), and shows only a
+ * problem there.
  */
 export function BoxPxInput({
   id,
