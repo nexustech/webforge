@@ -52,3 +52,47 @@ export function shortened(text: string, most: number): string {
         .join("")
         .trimEnd()}…`;
 }
+
+/** How {@link editDistance} counts. */
+export type EditDistanceOptions = {
+  /**
+   * Two letters swapped ("pgae" for "page") count as one change, not two (optimal string
+   * alignment), as the help's search counts a typo (#1938). Off by default: the Classes field's
+   * suggestions count plain changes.
+   */
+  readonly transpositions?: boolean;
+};
+
+/**
+ * The edit distance between `a` and `b`: how many letters to add, remove or change, and with
+ * `transpositions`, to swap with the next. The Classes field suggests a class by it, and the help's
+ * search forgives a misspelt word by it (#1938).
+ */
+export function editDistance(a: string, b: string, options: EditDistanceOptions = {}): number {
+  let before: number[] = [];
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let least = Math.min(
+        (previous[j] ?? 0) + 1,
+        (row[j - 1] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + cost,
+      );
+      if (
+        options.transpositions === true &&
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        least = Math.min(least, (before[j - 2] ?? 0) + 1);
+      }
+      row.push(least);
+    }
+    before = previous;
+    previous = row;
+  }
+  return previous[b.length] ?? 0;
+}

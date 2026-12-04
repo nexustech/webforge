@@ -227,6 +227,8 @@ export const shell = {
   "shell.commandBox.open": "Search commands",
   "shell.commandBox.placeholder": "Type a command, a page or something to add",
   "shell.commandBox.empty": "No matching commands",
+  // Offered when nothing matches (UI rules §9.5, #1938): opens Help searching what was typed.
+  "shell.commandBox.searchHelp": "Search Help for “{query}”",
   "shell.commandBox.title": "Commands",
   "shell.commandBox.description":
     "Search for a command, a page to go to or something to add, and press Enter.",

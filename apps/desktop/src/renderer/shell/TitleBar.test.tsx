@@ -12,11 +12,14 @@ import { TitleBar } from "./TitleBar.js";
 
 afterEach(() => cleanup());
 
-function renderTitleBar(registry: CommandRegistry = createCommandRegistry()) {
+function renderTitleBar(
+  registry: CommandRegistry = createCommandRegistry(),
+  searchHelp?: (query: string) => void,
+) {
   render(
     <CommandRegistryProvider registry={registry}>
       <TooltipProvider>
-        <TitleBar siteName="Bloom Bakery" saveStatus={<span>Saved</span>} />
+        <TitleBar siteName="Bloom Bakery" saveStatus={<span>Saved</span>} searchHelp={searchHelp} />
         <AboutDialog info={{ name: "Webforge", version: "1.2.0" }} />
       </TooltipProvider>
     </CommandRegistryProvider>,
@@ -418,6 +421,83 @@ describe("CommandBox", () => {
     expect(screen.getByText("No matching commands")).toBeTruthy();
     expect(registry.get("view.commandBox")?.shortcut).toBe("Mod+P");
     expect(registry.get("view.commandBox")?.extraShortcuts).toEqual(["Mod+K"]);
+  });
+
+  it("finds a command by an everyday word for the app's own (UI rules §9.5, #1938)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({ id: "x.publish", label: "Publish…", run: vi.fn() });
+    registry.register({ id: "x.settings", label: "Settings…", run: vi.fn() });
+    registry.register({ id: "x.export", label: "Export Site…", run: vi.fn() });
+    renderTitleBar(registry);
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    const box = await screen.findByRole("combobox");
+    const options = () => screen.queryAllByRole("option").map((option) => option.textContent);
+
+    await userEvent.type(box, "deploy");
+    expect(options()).toEqual(["Publish…"]);
+    await userEvent.clear(box);
+    await userEvent.type(box, "preferences");
+    expect(options()).toEqual(["Settings…"]);
+    // As typed, too, and with a letter left out, as cmdk takes it.
+    await userEvent.clear(box);
+    await userEvent.type(box, "expor");
+    expect(options()).toEqual(["Export Site…"]);
+  });
+
+  it("offers to search Help for what matches no command, and only then (#1938)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({ id: "x.publish", label: "Publish…", run: vi.fn() });
+    const searchHelp = vi.fn();
+    renderTitleBar(registry, searchHelp);
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    const box = await screen.findByRole("combobox");
+
+    // Not while nothing is typed, nor while a command matches.
+    expect(screen.queryByRole("option", { name: /^Search Help/ })).toBeNull();
+    await userEvent.type(box, "publish");
+    expect(screen.queryByRole("option", { name: /^Search Help/ })).toBeNull();
+
+    await userEvent.clear(box);
+    await userEvent.type(box, " volcano ");
+    expect(screen.getByText("No matching commands")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Search Help for “volcano”" })).toBeTruthy();
+    await userEvent.keyboard("{Enter}");
+    expect(searchHelp).toHaveBeenCalledExactlyOnceWith("volcano");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Opened again, it starts empty.
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    expect(((await screen.findByRole("combobox")) as HTMLInputElement).value).toBe("");
+  });
+
+  it("cuts a long search short in the offer, and searches Help for it whole (#1938)", async () => {
+    const searchHelp = vi.fn();
+    const registry = renderTitleBar(undefined, searchHelp);
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    const long = "how do I put my opening hours and my prices beside each other";
+    await userEvent.type(await screen.findByRole("combobox"), long);
+    const offer = screen.getByRole("option", { name: /^Search Help for/ });
+    expect(offer.textContent).toBe(`Search Help for “${long.slice(0, 40).trimEnd()}…”`);
+    await userEvent.click(offer);
+    expect(searchHelp).toHaveBeenCalledExactlyOnceWith(long);
+  });
+
+  it("offers nothing but says so when Help can't open there", async () => {
+    const registry = renderTitleBar();
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "volcano");
+    expect(screen.getByText("No matching commands")).toBeTruthy();
+    expect(screen.queryByRole("option")).toBeNull();
   });
 
   it("groups commands, pages to go to and things to add, an Add with nowhere to go shown off", async () => {

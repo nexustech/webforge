@@ -4,7 +4,8 @@
 // This file has no relative imports, so Node can run `tools/src/check-help.ts` on it directly
 // with type stripping, as the other repository scripts run.
 
-import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
+import { searchVariants } from "@webforge/i18n/avoided-words";
+import { editDistance } from "@webforge/model/plain-text";
 import { Lexer, type Token, type Tokens } from "marked";
 import { z } from "zod";
 
@@ -217,53 +218,197 @@ export function parseHelpContents(readme: string): readonly HelpContentsGroup[] 
 }
 
 /**
- * `query` as typed, and with each word the glossary avoids put as the glossary's word (#1933):
- * "picture frames" is also "image frames", so a page that now says image is still found.
+ * A page's words, each once, in lower case: its title's, its summary's and all of them; and its
+ * title, summary and text in lower case, to find a word in as typed.
  */
-function queriesFor(query: string): readonly string[] {
-  let queries = [query];
-  for (const { match, finds } of AVOIDED_WORDS) {
-    if (!match.test(query)) continue;
-    const every = new RegExp(match.source, `${match.flags.replace("g", "")}g`);
-    queries = [
-      ...queries,
-      ...finds.flatMap((word) => queries.map((each) => each.replace(every, word))),
-    ];
+type PageWords = {
+  readonly title: ReadonlySet<string>;
+  readonly summary: ReadonlySet<string>;
+  readonly all: ReadonlySet<string>;
+  readonly lower: { readonly title: string; readonly summary: string; readonly text: string };
+};
+
+/** A run of letters or digits: a word, as the search compares them. */
+const WORD = /[\p{L}\p{N}]+/gu;
+
+/** `lower`'s words, each once: it's in lower case already. */
+function wordsOf(lower: string): Set<string> {
+  return new Set(lower.match(WORD) ?? []);
+}
+
+/** Each page's words, worked out once per page. */
+const PAGE_WORDS = new WeakMap<HelpPage, PageWords>();
+
+function pageWordsOf(page: HelpPage): PageWords {
+  const known = PAGE_WORDS.get(page);
+  if (known !== undefined) return known;
+  const lower = {
+    title: page.title.toLowerCase(),
+    summary: page.summary.toLowerCase(),
+    text: page.text.toLowerCase(),
+  };
+  const title = wordsOf(lower.title);
+  const summary = wordsOf(lower.summary);
+  const words = {
+    title,
+    summary,
+    all: new Set([...title, ...summary, ...wordsOf(lower.text)]),
+    lower,
+  };
+  PAGE_WORDS.set(page, words);
+  return words;
+}
+
+/**
+ * How many letters a word may have wrong and still find a page's word (#1938): none for a word of
+ * 3 letters or fewer, 1 up to 7, then 2. Two letters swapped count as one ("pgae").
+ */
+function typosAllowed(word: string): number {
+  return word.length <= 3 ? 0 : word.length <= 7 ? 1 : 2;
+}
+
+/** How a query's word is found in a page: in its title, its summary, or its text only. */
+type Where = { readonly title: boolean; readonly summary: boolean };
+
+/** Where `word` is in `page`, as typed: anywhere in a word, as the search always has. */
+function foundAsTyped(page: HelpPage, word: string): Where | undefined {
+  const { lower } = pageWordsOf(page);
+  const title = lower.title.includes(word);
+  const summary = lower.summary.includes(word);
+  return title || summary || lower.text.includes(word) ? { title, summary } : undefined;
+}
+
+/** Every page's words together, worked out once per list of pages. */
+const ALL_WORDS = new WeakMap<readonly HelpPage[], ReadonlySet<string>>();
+
+/**
+ * A search's way to find a misspelt word (#1938): where a word within {@link typosAllowed} of it is
+ * in a page. The pages' words near each query word are worked out once per search, over all the
+ * pages' words, then looked up in each page's.
+ */
+function misspeltIn(
+  pages: readonly HelpPage[],
+): (page: HelpPage, word: string) => Where | undefined {
+  let all = ALL_WORDS.get(pages);
+  if (all === undefined) {
+    all = new Set(pages.flatMap((page) => [...pageWordsOf(page).all]));
+    ALL_WORDS.set(pages, all);
   }
-  return queries;
+  const vocabulary = all;
+  const nearWords = new Map<string, readonly string[]>();
+  const nearTo = (word: string): readonly string[] => {
+    const known = nearWords.get(word);
+    if (known !== undefined) return known;
+    const most = typosAllowed(word);
+    const near =
+      most === 0
+        ? []
+        : [...vocabulary].filter(
+            (each) =>
+              Math.abs(each.length - word.length) <= most &&
+              editDistance(word, each, { transpositions: true }) <= most,
+          );
+    nearWords.set(word, near);
+    return near;
+  };
+  return (page, word) => {
+    const near = nearTo(word);
+    const words = pageWordsOf(page);
+    if (!near.some((each) => words.all.has(each))) return undefined;
+    return {
+      title: near.some((each) => words.title.has(each)),
+      summary: near.some((each) => words.summary.has(each)),
+    };
+  };
+}
+
+/** Where `word` is in a page as typed, or else misspelt ({@link misspeltIn}). */
+function orMisspelt(
+  pages: readonly HelpPage[],
+): (page: HelpPage, word: string) => Where | undefined {
+  const misspelt = misspeltIn(pages);
+  return (page, word) => foundAsTyped(page, word) ?? misspelt(page, word);
+}
+
+/** A query's words: each variant of it ({@link searchVariants}), split into words. */
+function queryWords(query: string): readonly (readonly string[])[] {
+  return searchVariants(query)
+    .map((each) => each.toLowerCase().split(/\s+/).filter(Boolean))
+    .filter((words) => words.length > 0);
+}
+
+/** A word in the title counts most, then in the summary. */
+function scoreOf(where: Where): number {
+  return (where.title ? 4 : 0) + (where.summary ? 2 : 0);
+}
+
+/**
+ * The pages that have every word of one of `queries` by `find`, best first, keeping `pages`' order
+ * among pages that rank alike.
+ */
+function pagesWithEvery(
+  pages: readonly HelpPage[],
+  queries: readonly (readonly string[])[],
+  find: (page: HelpPage, word: string) => Where | undefined,
+): readonly HelpPage[] {
+  return pages
+    .map((page, order) => {
+      const scores = queries.flatMap((words) => {
+        const found = words.map((word) => find(page, word));
+        return found.every((where) => where !== undefined)
+          ? [found.reduce((sum, where) => sum + scoreOf(where), 0)]
+          : [];
+      });
+      return scores.length === 0 ? undefined : { page, order, score: Math.max(...scores) };
+    })
+    .filter((found) => found !== undefined)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .map(({ page }) => page);
 }
 
 /**
  * The pages whose title, summary or text has every word of `query`, best first: a word in the title
  * counts most, then in the summary. Pages that rank alike keep `pages`' order. Nothing for a query
- * with no words. A word the glossary avoids finds the glossary's word too ({@link queriesFor}).
+ * with no words.
+ *
+ * It forgives (UI rules §9.5, #1938): an avoided or everyday word also finds the app's own
+ * ({@link searchVariants}), so "picture" finds image and "deploy" finds publish. Only when that
+ * finds nothing, a misspelt word finds a page's word a letter or two from it ({@link typosAllowed}),
+ * so a misspelling never pushes out what the words as typed find, and "form" never finds "from".
  */
 export function searchHelp(pages: readonly HelpPage[], query: string): readonly HelpPage[] {
-  const queries = queriesFor(query)
-    .map((each) => each.toLowerCase().split(/\s+/).filter(Boolean))
-    .filter((words) => words.length > 0);
+  const queries = queryWords(query);
   if (queries.length === 0) return [];
+  const found = pagesWithEvery(pages, queries, foundAsTyped);
+  return found.length > 0 ? found : pagesWithEvery(pages, queries, orMisspelt(pages));
+}
+
+/**
+ * When {@link searchHelp} finds nothing, the pages to suggest (#1938): the `most` that have the most
+ * of `query`'s words, as typed or misspelt, best first. None when no page has any of them.
+ */
+export function helpWithSomeWords(
+  pages: readonly HelpPage[],
+  query: string,
+  most = 3,
+): readonly HelpPage[] {
+  const queries = queryWords(query);
+  const find = orMisspelt(pages);
   return pages
     .map((page, order) => {
-      const title = page.title.toLowerCase();
-      const summary = page.summary.toLowerCase();
-      const text = page.text.toLowerCase();
-      const scores = queries
-        .filter((words) =>
-          words.every(
-            (word) => title.includes(word) || summary.includes(word) || text.includes(word),
-          ),
-        )
-        .map((words) =>
-          words.reduce(
-            (sum, word) => sum + (title.includes(word) ? 4 : 0) + (summary.includes(word) ? 2 : 0),
-            0,
-          ),
-        );
-      return scores.length === 0 ? undefined : { page, order, score: Math.max(...scores) };
+      const counts = queries.map((words) => {
+        const found = words.map((word) => find(page, word)).filter((where) => where !== undefined);
+        return {
+          count: found.length,
+          score: found.reduce((sum, where) => sum + scoreOf(where), 0),
+        };
+      });
+      const best = counts.sort((a, b) => b.count - a.count || b.score - a.score)[0];
+      return best === undefined || best.count === 0 ? undefined : { page, order, ...best };
     })
     .filter((found) => found !== undefined)
-    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .sort((a, b) => b.count - a.count || b.score - a.score || a.order - b.order)
+    .slice(0, most)
     .map(({ page }) => page);
 }
 

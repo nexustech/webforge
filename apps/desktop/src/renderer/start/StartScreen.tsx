@@ -32,7 +32,7 @@ import type { UpdatesApi } from "../../shared/ipc/updates.js";
 import type { AppInfo, RecentSite } from "../../shared/ipc-contract.js";
 import { AiAppsCommand } from "../ai-apps/index.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { HelpCommands } from "../help/index.js";
+import { HelpCommands, openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { registerAppSettings, SettingsHost } from "../settings/index.js";
 import { AboutDialog } from "../shell/AboutDialog.js";
@@ -313,6 +313,7 @@ export function StartScreen({
             siteName={t("app.name")}
             // On macOS the menus are the menu bar's (LF-13).
             menuBar={isMac() ? window.webforge.app : undefined}
+            searchHelp={(search) => openHelpWith(help ?? window.webforge.help, { search })}
           />
           {/* Not an editing surface: a reading size, larger than the editor's panels (SC-1). */}
           <div className="relative flex min-h-0 flex-1">
