@@ -284,7 +284,7 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     });
 
     await userEvent.click(
-      within(rule("brokenLinks")).getByRole("button", { name: /^Show Button on About(,|$)/ }),
+      within(rule("brokenLinks")).getByRole("button", { name: /^Show Button on “About”(,|$)/ }),
     );
     expect([session.ui.getState().pageId, session.ui.getState().nodeId]).toEqual([ABOUT, "b"]);
 
@@ -390,7 +390,7 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
 
     await userEvent.click(
       within(rule("underlinedText")).getByRole("button", {
-        name: /^Show Text in the shared section Hours(,|$)/,
+        name: /^Show Text in the shared section “Hours”(,|$)/,
       }),
     );
 

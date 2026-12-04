@@ -93,7 +93,7 @@ describe("MenuPanel (F-ED-17)", () => {
     await user.click(dialog.getByRole("button", { name: "Rename" }));
     expect(rows()[1]).toBe("Our story, page");
 
-    await user.click(menu().getByRole("button", { name: "Actions for Our story" }));
+    await user.click(menu().getByRole("button", { name: "Actions for “Our story”" }));
     await user.click(screen.getByRole("menuitem", { name: "Use Page Name" }));
     expect(rows()[1]).toBe("About, page");
     remove();
@@ -109,7 +109,7 @@ describe("MenuPanel (F-ED-17)", () => {
     // Focus stays on the moved item.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("About, page");
 
-    await user.click(menu().getByRole("button", { name: "Actions for About" }));
+    await user.click(menu().getByRole("button", { name: "Actions for “About”" }));
     await user.click(screen.getByRole("menuitem", { name: "Hide in Menu" }));
     expect(rows()[0]).toBe("About, page, hidden");
 
@@ -126,7 +126,7 @@ describe("MenuPanel (F-ED-17)", () => {
 
   it("shows an item's actions at rest, and the same on a right-click or Shift+F10 on its row (#1446)", async () => {
     const { menu, rows, labels, user, remove } = setUp();
-    const button = menu().getByRole("button", { name: "Actions for About" });
+    const button = menu().getByRole("button", { name: "Actions for “About”" });
     // Shown quietly at rest, not hidden until the row is hovered.
     expect(button.className).not.toMatch(/opacity-0/);
     expect(button.className).toContain("text-muted-foreground");
@@ -183,11 +183,11 @@ describe("MenuPanel (F-ED-17)", () => {
     await openedDialog("Add a Dropdown");
     await user.paste("More");
     await user.click(screen.getByRole("button", { name: "Add Dropdown" }));
-    await user.click(menu().getByRole("button", { name: "Actions for About" }));
+    await user.click(menu().getByRole("button", { name: "Actions for “About”" }));
     await user.click(screen.getByRole("menuitem", { name: "Move into “More”" }));
     expect(rows()).toEqual(["My site, page", "More, dropdown", "About, page in “More”"]);
 
-    await user.click(menu().getByRole("button", { name: "Actions for About" }));
+    await user.click(menu().getByRole("button", { name: "Actions for “About”" }));
     // A dropdown is never offered as a place for itself or other dropdowns.
     expect(screen.queryByRole("menuitem", { name: "Move into “More”" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Move Out of Dropdown" }));

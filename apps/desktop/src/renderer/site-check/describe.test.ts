@@ -63,12 +63,12 @@ describe("describePlace", () => {
 
   it("never names an element or a shared section by its id, when it can't find it (#1170)", () => {
     expect(name(at({ kind: "element", on: doc.homePageId, nodeId: "LD5wURuiGOJhw1YE" }))).toBe(
-      "An element on Rosa's",
+      "An element on “Rosa's”",
     );
     // A Puck id says what the element is.
     const question = "FaqItem-17778910-5602-4ae7-8159-ca92d1990903";
     expect(name(at({ kind: "element", on: doc.homePageId, nodeId: question }))).toBe(
-      "Question on Rosa's",
+      "Question on “Rosa's”",
     );
     expect(name(at({ kind: "element", on: "Nope-1234" as SharedSectionId, nodeId: "gone" }))).toBe(
       "An element in a shared section",
@@ -90,13 +90,13 @@ describe("describePlace", () => {
     };
     const named = (on: string, nodeId: string) =>
       describePlace(at({ kind: "element", on: on as never, nodeId }), shared, siteLibrary);
-    expect(named("offers", "offers-h")).toBe("Heading in the shared section Offers");
+    expect(named("offers", "offers-h")).toBe("Heading in the shared section “Offers”");
     expect(named("blank", "blank-h")).toBe("Heading in a shared section");
   });
 
   it("names menu items by their label or their page's title, in dropdowns too", () => {
-    expect(name(at({ kind: "menu", itemId: "home" }))).toBe("Menu item Rosa's");
-    expect(name(at({ kind: "menu", itemId: "prices" }))).toBe("Menu item Prices");
+    expect(name(at({ kind: "menu", itemId: "home" }))).toBe("Menu item “Rosa's”");
+    expect(name(at({ kind: "menu", itemId: "prices" }))).toBe("Menu item “Prices”");
   });
 
   it("names pages, untitled ones by file, Media by file name, the theme by its colours", () => {
@@ -110,6 +110,14 @@ describe("describePlace", () => {
     expect(describePlace(at({ kind: "page", pageId: doc.homePageId }), untitled, siteLibrary)).toBe(
       "Untitled page (index.html)",
     );
+    // In quotes, by its file alone: never "on “Untitled page (index.html)”" (#1941).
+    expect(
+      describePlace(
+        at({ kind: "element", on: doc.homePageId, nodeId: "LD5wURuiGOJhw1YE" }),
+        untitled,
+        siteLibrary,
+      ),
+    ).toBe("An element on “index.html”");
     expect(name(at({ kind: "media", mediaId: "m" as MediaId }, { name: "menu.pdf" }))).toBe(
       "menu.pdf",
     );
@@ -189,7 +197,7 @@ describe("describeDetail", () => {
       "3 main headings: keep one large Heading or Hero",
     );
     expect(describeDetail(at(place, { sameAs: "menu/cakes.html" }))).toBe(
-      "The same as menu/cakes.html",
+      "The same as “menu/cakes.html”",
     );
   });
 

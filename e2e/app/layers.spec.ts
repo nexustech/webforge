@@ -152,7 +152,7 @@ test("leaves out of the export a layer not published, and a draft page, but not 
     await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
     await page
       .getByRole("list", { name: "Pages" })
-      .getByRole("button", { name: "Actions for Winter menu" })
+      .getByRole("button", { name: "Actions for “Winter menu”" })
       .click();
     await page.getByRole("menuitemcheckbox", { name: "Draft" }).click();
     await expect(page.getByRole("button", { name: /^Winter menu Draft/ })).toBeVisible();

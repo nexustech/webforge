@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { UNTIL_SAVED } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
@@ -60,11 +61,11 @@ test("a version saved before a page is deleted brings it back, as one undo step"
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
-  await expect(aboutPage()).toHaveCount(0);
+  await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
 
   // Newest first; the day's first saved change took the daily version too, in between.
   await left().getByRole("tab", { name: "Version History" }).click();
@@ -91,11 +92,11 @@ test("Clean Up gives free space back, and Undo still brings back what it changed
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
-  await expect(aboutPage()).toHaveCount(0);
+  await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
   // Says what kept it, if it stays: never closed, still animating out, or no drawing (#1777).
   await expectGone(page.getByRole("alertdialog"), "The Delete Page confirmation");
 
@@ -128,11 +129,11 @@ test("previews a version in the browser as it was, the site as it is untouched (
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Page" }).click();
-  await expect(aboutPage()).toHaveCount(0);
+  await expect(aboutPage()).toHaveCount(0, UNTIL_SAVED);
 
   await left().getByRole("tab", { name: "Version History" }).click();
   await versions().getByRole("button", { name: "More for “With About”" }).click();

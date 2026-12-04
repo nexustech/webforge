@@ -60,7 +60,7 @@ describe("a palette from an image (2.3b, PG-2)", () => {
     const { onUse, user } = setUp();
 
     await chooseLogo(user);
-    const proposal = await screen.findByRole("list", { name: "Colours from Logo.png" });
+    const proposal = await screen.findByRole("list", { name: "Colours from “Logo.png”" });
     expect(
       within(proposal)
         .getAllByRole("listitem")
@@ -83,7 +83,7 @@ describe("a palette from an image (2.3b, PG-2)", () => {
     const { user } = setUp();
 
     await chooseLogo(user);
-    const proposal = await screen.findByRole("list", { name: "Colours from Logo.png" });
+    const proposal = await screen.findByRole("list", { name: "Colours from “Logo.png”" });
     for (const name of ["Brand", "Accent", "Second accent"]) {
       const shown = within(proposal).getByText(name);
       // On the swatch, which `control-edges.ts` measures, and not hidden from a screen reader.
@@ -103,7 +103,7 @@ describe("a palette from an image (2.3b, PG-2)", () => {
     const user = userEvent.setup({ delay: null });
     const { rerender } = render(<StudioImagePalette {...props} theme={DEFAULT_THEME} />);
     await chooseLogo(user);
-    await screen.findByRole("list", { name: "Colours from Logo.png" });
+    await screen.findByRole("list", { name: "Colours from “Logo.png”" });
 
     // Another theme meanwhile: a dark one.
     const dark = themePreset("dark");

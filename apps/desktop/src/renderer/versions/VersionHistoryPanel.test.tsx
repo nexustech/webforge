@@ -156,7 +156,7 @@ describe("the Version History panel (4.6)", () => {
     const items = within(screen.getByRole("list", { name: t("versionHistory.list") })).getAllByRole(
       "listitem",
     );
-    expect(items[1]?.textContent).toContain("Published to Rosa's host, 7 Nov 2026, 09:15");
+    expect(items[1]?.textContent).toContain("Published to “Rosa's host”, 7 Nov 2026, 09:15");
     // Its destination has been removed since: when, without where.
     expect(items[0]?.textContent).toContain("Published 2 Nov 2026, 18:00");
     expect(items[0]?.textContent).not.toContain("Published to");
@@ -176,7 +176,7 @@ describe("the Version History panel (4.6)", () => {
     const list = screen.getByRole("list", { name: t("versionHistory.list") });
     for (const line of [
       within(list).getByText(long.name),
-      within(list).getByText(/Published to Rosa's host/),
+      within(list).getByText(/Published to “Rosa's host”/),
       within(list).getByText(new RegExp(t("versionHistory.automatic"))),
     ]) {
       // Nothing round it is drawn to cut (a test's page lays nothing out, so by its classes), and

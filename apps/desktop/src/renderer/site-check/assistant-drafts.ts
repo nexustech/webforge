@@ -18,6 +18,7 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { DRAFT_TEXT_MAX, type DraftRequest } from "../../shared/ipc/assistant.js";
 import { assistantLabel } from "../assistant/index.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { quotablePageName } from "../editor/element-place.js";
 import { describePlace } from "./describe.js";
 
 /**
@@ -142,10 +143,13 @@ export function draftRequestFor(
   };
 }
 
-/** A name for `ask`'s subject, for its dialog: the page's title, or the image's file name. */
+/**
+ * A name for `ask`'s subject, for its dialog and undo label, in T7's quotes: the page's title (its
+ * file while it has none), or the image's file name.
+ */
 export function subjectOf(ask: DraftAsk, site: SiteDoc): string {
   return ask.kind === "description"
-    ? (site.pages[ask.pageId]?.title ?? "")
+    ? quotablePageName(site, ask.pageId)
     : (mediaItem(site.media, ask.mediaId)?.fileName ?? "");
 }
 

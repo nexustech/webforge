@@ -191,7 +191,7 @@ describe("exportReport", () => {
     );
 
     expect(report.issues).toEqual([
-      "The copy of kit-1a2b3c4d.css kept with your site is missing from its file, so your site loads it from the other website again. Download and bundle it again from Site Check.",
+      "The copy of “kit-1a2b3c4d.css” kept with your site is missing from its file, so your site loads it from the other website again. Download and bundle it again from Site Check.",
     ]);
   });
 

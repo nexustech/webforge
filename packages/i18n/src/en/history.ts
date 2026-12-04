@@ -46,12 +46,12 @@ export const history = {
   // An element of the shared Header or Footer, used as {item} above (F-ED-7).
   "history.sharedItem": "shared {item}",
   // An edit inside a linked copy of a shared section (1.29, F-ED-23).
-  "history.editedSharedSection": "Edited shared section {name}",
-  "history.addedSharedCopy": "Added a copy of {name}",
-  "history.savedSharedSection": "Saved {name} as a shared section",
-  "history.detachedSharedSection": "Detached {name}",
-  "history.renamedSharedSection": "Renamed {name} to {newName}",
-  "history.deletedSharedSection": "Deleted shared section {name}",
+  "history.editedSharedSection": "Edited shared section “{name}”",
+  "history.addedSharedCopy": "Added a copy of “{name}”",
+  "history.savedSharedSection": "Saved “{name}” as a shared section",
+  "history.detachedSharedSection": "Detached “{name}”",
+  "history.renamedSharedSection": "Renamed “{name}” to “{newName}”",
+  "history.deletedSharedSection": "Deleted shared section “{name}”",
   // An element the user named in Layers, used as {item} above.
   "history.namedItem": "“{name}”",
 } as const;

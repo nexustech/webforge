@@ -5,7 +5,7 @@ title: Your blog
 summary: Add a blog, write posts on the page, tag them, list them anywhere, import them, and change the design every post shares.
 components: [LatestPosts, PostTags, ShareButtons]
 related: [pages, header-and-footer, edit-panel, export, site-settings]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Your blog
@@ -39,7 +39,7 @@ Click **Save** to keep them, as one step you can undo.
 
 ## The blog's design
 
-The sections above and below each post are the blog's design, shared by every post. Click one of its elements on any post to change it: a banner over the page says _Editing the design of 'Blog': changes show on all 3 posts_. Each change is one step you can undo, such as _Edited the design of 'Blog'_.
+The sections above and below each post are the blog's design, shared by every post. Click one of its elements on any post to change it: a banner over the page says _Editing the design of “Blog”: changes show on all 3 posts_. Each change is one step you can undo, such as _Edited the design of “Blog”_.
 
 The design's elements show each post's own **Title**, **Date** and **Picture**. In the **Edit** panel, **Text shows** (or **Image shows**) chooses what an element shows: its own text, or one of the post's fields, such as _The post's Summary_. An empty field shows a faint hint on the page, saying where to fill it in, and nothing on your website.
 

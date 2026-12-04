@@ -90,7 +90,7 @@ describe("MediaPanel", () => {
     expect(api.choose).toHaveBeenCalled();
     expect(lastLabel()).toBe("Added image “shop.jpg”");
     // The new image is chosen at once, with its details.
-    expect(container.querySelector('[aria-label="shop.jpg details"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="“shop.jpg” details"]')).not.toBeNull();
     expect(container.querySelector("li img")?.getAttribute("src")).toBe("test://thumbnail/shop");
   });
 
@@ -115,7 +115,7 @@ describe("MediaPanel", () => {
     ]);
     expect(media()[prices.id]).toEqual(prices);
     expect(notify).toHaveBeenCalledWith(
-      "logo.gif isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+      "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
     );
   });
 
@@ -412,7 +412,7 @@ describe("MediaPanel", () => {
     const tile = container.querySelector("li");
     expect(tile === null ? "" : spokenText(tile)).toBe("1.5 MBStock.xlsx");
     await act(async () => button("Stock.xlsx")?.click());
-    expect(container.querySelector('[aria-label="Stock.xlsx details"]')?.textContent).toContain(
+    expect(container.querySelector('[aria-label="“Stock.xlsx” details"]')?.textContent).toContain(
       "Excel spreadsheet, 1.5 MB",
     );
     expect(container.querySelector("img")).toBeNull();
@@ -423,7 +423,7 @@ describe("MediaPanel", () => {
     await render();
     await act(async () => button("prices.pdf")?.click());
 
-    expect(container.querySelector('[aria-label="prices.pdf details"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="“prices.pdf” details"]')).not.toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(button("Square")).toBeUndefined();
     expect(button("Replace")).toBeDefined();

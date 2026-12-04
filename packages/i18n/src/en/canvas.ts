@@ -120,8 +120,8 @@ export const canvas = {
   "canvas.sharedDelete.title": "Delete {item} from the Shared {region}?",
   "canvas.sharedCut.title": "Cut {item} from the Shared {region}?",
   // Asked before an element of a shared section goes from every copy of it (1.29, D7, F-ED-23).
-  "canvas.sharedSectionDelete.title": "Delete {item} from the Shared Section {name}?",
-  "canvas.sharedSectionCut.title": "Cut {item} from the Shared Section {name}?",
+  "canvas.sharedSectionDelete.title": "Delete {item} from the Shared Section “{name}”?",
+  "canvas.sharedSectionCut.title": "Cut {item} from the Shared Section “{name}”?",
   "canvas.sharedSectionChange.one": "The section's 1 copy shows the change.",
   "canvas.sharedSectionChange.many": "All {copies} copies of the section show the change.",
   "canvas.sharedBanner.all": "Editing shared {region}: changes apply to all {count} pages",
@@ -129,11 +129,11 @@ export const canvas = {
   "canvas.sharedBanner.one": "Editing shared {region}: changes apply to 1 page",
   // An element of a linked copy of a shared section selected (1.29, F-ED-23).
   "canvas.sharedSectionBanner.one":
-    "Editing shared section {name}: changes apply to 1 copy on 1 page",
+    "Editing shared section “{name}”: changes apply to 1 copy on 1 page",
   "canvas.sharedSectionBanner.onePage":
-    "Editing shared section {name}: changes apply to {copies} copies on 1 page",
+    "Editing shared section “{name}”: changes apply to {copies} copies on 1 page",
   "canvas.sharedSectionBanner.pages":
-    "Editing shared section {name}: changes apply to {copies} copies on {pages} pages",
+    "Editing shared section “{name}”: changes apply to {copies} copies on {pages} pages",
   "canvas.saveSharedSection": "Save as Shared Section…",
   "canvas.detachSharedSection": "Detach from Shared Section",
   // Why the shared-section commands are disabled (#1010).
@@ -149,15 +149,15 @@ export const canvas = {
     "A shared section is stored once. Place copies of it on any page; editing one copy changes them all.",
   "canvas.saveSharedSection.name": "Name",
   "canvas.saveSharedSection.confirm": "Save",
-  // Names are unique (1.29): {name} is quoted, “Opening hours”.
-  "canvas.sharedSectionNameTaken": "A shared section called {name} already exists",
+  // Names are unique (1.29).
+  "canvas.sharedSectionNameTaken": "A shared section called “{name}” already exists",
   "canvas.renameSharedSection": "Rename Shared Section…",
   "canvas.renameSharedSection.title": "Rename Shared Section",
   "canvas.renameSharedSection.confirm": "Rename",
   // No "…": with no copy on a page, it deletes at once (#1445).
   "canvas.deleteSharedSection": "Delete Shared Section",
-  // D7's question before deleting a shared section: {name} is quoted.
-  "canvas.deleteSharedSection.title": "Delete Shared Section {name}?",
+  // D7's question before deleting a shared section.
+  "canvas.deleteSharedSection.title": "Delete Shared Section “{name}”?",
   "canvas.deleteSharedSection.description":
     "Its copies stay on their pages as normal sections, so no content is lost.",
   "canvas.deleteSharedSection.confirm": "Delete Shared Section",
@@ -235,8 +235,8 @@ export const canvas = {
   "look.confirm.hidden.other": "{count} of them are hidden in Layers.",
   // On this page, a shared part it changes takes other pages with it.
   "look.confirm.reach.region": "The {region} is on other pages too.",
-  "look.confirm.reach.shared": "Shared section {name} is on other pages too.",
-  "look.confirm.reach.design": "The design of {name} is on its other posts too.",
+  "look.confirm.reach.shared": "Shared section “{name}” is on other pages too.",
+  "look.confirm.reach.design": "The design of “{name}” is on its other posts too.",
   "look.confirm.apply": "Apply Look",
   "look.same.page": "Every {item} on this page has this look already.",
   "look.same.site": "Every {item} on the site has this look already.",
@@ -303,9 +303,10 @@ export const canvas = {
   "editPanel.classes.none": "No class matches.",
   "editPanel.classes.previewLoading": "Getting its CSS…",
   "editPanel.classes.previewNone": "This class makes no style.",
-  "editPanel.classes.unknown": "No style called {name}. Check the name: did you mean {suggestion}?",
+  "editPanel.classes.unknown":
+    "No style called “{name}”. Check the name: did you mean “{suggestion}”?",
   "editPanel.classes.unknownNoSuggestion":
-    "No style called {name}: it does nothing unless your own code uses it.",
+    "No style called “{name}”: it does nothing unless your own code uses it.",
   // words: daisyUI's own name for its classes, in Advanced mode
   "editPanel.classes.category.components": "daisyUI components",
   "editPanel.classes.category.colours": "Colours",

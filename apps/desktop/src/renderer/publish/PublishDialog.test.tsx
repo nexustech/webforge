@@ -147,8 +147,11 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     // A destination whose password isn't saved for it can't be tested until it's typed again.
     const second = within(rows[1] as HTMLElement);
     expect(
-      (second.getByRole("button", { name: "Test the connection to Old host" }) as HTMLButtonElement)
-        .disabled,
+      (
+        second.getByRole("button", {
+          name: "Test the connection to “Old host”",
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
   });
 
@@ -161,11 +164,11 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const rows = await screen.findAllByRole("listitem");
     const first = within(rows[0] as HTMLElement);
     const second = within(rows[1] as HTMLElement);
-    expect(first.getAllByRole("button")[0]?.getAttribute("aria-label")).toBe("Publish to Live");
+    expect(first.getAllByRole("button")[0]?.getAttribute("aria-label")).toBe("Publish to “Live”");
     expect(
-      (second.getByRole("button", { name: "Publish to Old host" }) as HTMLButtonElement).disabled,
+      (second.getByRole("button", { name: "Publish to “Old host”" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Publish to Live" }));
+    await user.click(screen.getByRole("button", { name: "Publish to “Live”" }));
     expect(onPublish).toHaveBeenCalledWith(live);
   });
 
@@ -282,7 +285,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     // Nothing changed: Back goes at once.
     await user.click(added.getByRole("button", { name: "Back" }));
 
-    await user.click(await screen.findByRole("button", { name: "Edit Old host…" }));
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
     const edited = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.click(edited.getByRole("button", { name: "More Options" }));
     // It has none of its own: the site's isn't put in its place.
@@ -295,7 +298,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const { user, publish } = setUp([
       { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
     ]);
-    await user.click(await screen.findByRole("button", { name: "Edit Live…" }));
+    await user.click(await screen.findByRole("button", { name: "Edit “Live”…" }));
 
     const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.click(form.getByRole("button", { name: "More Options" }));
@@ -317,7 +320,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const { user, publish } = setUp([
       { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
     ]);
-    await user.click(await screen.findByRole("button", { name: "Test the connection to Live" }));
+    await user.click(await screen.findByRole("button", { name: "Test the connection to “Live”" }));
 
     expect(await screen.findByText(/Connected/)).toBeTruthy();
     expect(publish.testSavedDestination).toHaveBeenCalledWith(
@@ -330,7 +333,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
 
   it("removes a destination once the person confirms", async () => {
     const { user, publish } = setUp([{ destination: old, signIn: "saved", trust: {} }]);
-    await user.click(await screen.findByRole("button", { name: "Remove Old host…" }));
+    await user.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
 
     const question = within(await screen.findByRole("alertdialog", { name: "Remove “Old host”?" }));
     await user.click(question.getByRole("button", { name: "Remove" }));
@@ -441,12 +444,12 @@ describe("a destination's form as a step of Publish (#1456)", () => {
 
   it("puts the focus back on the row's Edit after Back", async () => {
     const { user } = setUpClosable();
-    await user.click(await screen.findByRole("button", { name: "Edit Old host…" }));
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
 
     await user.click(screen.getByRole("button", { name: "Back" }));
 
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Old host…" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit “Old host”…" })),
     );
   });
 
@@ -476,7 +479,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     // The cards give way to the list read again, and the focus waits for its row.
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Edit ftp.rosasbakery.co.uk…" }),
+        screen.getByRole("button", { name: "Edit “ftp.rosasbakery.co.uk”…" }),
       ),
     );
   });
@@ -494,7 +497,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     };
     const { rerender } = render(<PublishDialog open {...props} />);
     const user = userEvent.setup({ delay: null });
-    await user.click(await screen.findByRole("button", { name: "Edit Old host…" }));
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledOnce();
     rerender(<PublishDialog open={false} {...props} />);
@@ -683,14 +686,14 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     const second = within(rows[1] as HTMLElement);
     expect(first.getByText("Netlify: https://rosas-bakery.netlify.app")).toBeTruthy();
 
-    await user.click(first.getByRole("button", { name: "Test the connection to On Netlify" }));
+    await user.click(first.getByRole("button", { name: "Test the connection to “On Netlify”" }));
     expect(netlify.testSaved).toHaveBeenCalledWith(netlifyDestination.id);
     expect(await first.findByText("Connected. Webforge can publish your site here.")).toBeTruthy();
-    await user.click(first.getByRole("button", { name: "Publish to On Netlify" }));
+    await user.click(first.getByRole("button", { name: "Publish to “On Netlify”" }));
     expect(onPublish).toHaveBeenCalledWith(netlifyDestination);
 
     expect(
-      (second.getByRole("button", { name: "Publish to Siteless" }) as HTMLButtonElement).disabled,
+      (second.getByRole("button", { name: "Publish to “Siteless”" }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 });

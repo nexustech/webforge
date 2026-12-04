@@ -27,10 +27,10 @@ it("names a Custom Code element on a page in the prompt's own words, Site Check 
 
   expect(
     codeElementPlace({ kind: "element", on, nodeId: "code", text: "" }, doc, siteLibrary),
-  ).toBe("Custom Code element on Home");
+  ).toBe("Custom Code element on “Home”");
   expect(
     describePlace({ key: "k", place: { kind: "element", on, nodeId: "code" } }, doc, siteLibrary),
-  ).toBe("Custom Code on Home");
+  ).toBe("Custom Code on “Home”");
   // Elsewhere, as Site Check says it.
   expect(
     codeElementPlace({ kind: "element", on: "footer", nodeId: "foot", text: "" }, doc, siteLibrary),

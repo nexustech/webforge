@@ -28,11 +28,6 @@ export const CROP_PRESETS = [
 /** A crop preset's key. */
 export type CropPreset = (typeof CROP_PRESETS)[number]["key"];
 
-const quoted = (name: string) => t("history.namedItem", { name });
-
-/** How undo labels name a Media item: its file name, in quotes (“shop.jpg”). */
-export const quotedFileName = (item: Pick<MediaMeta, "fileName">) => quoted(item.fileName);
-
 /**
  * Adds imported items to the site's Media as one undo step ("Added image 'shop.jpg'"). Each gets a
  * name no other item has, since exported files are named after it. `announce` shows the step's
@@ -53,7 +48,7 @@ export function addMedia(
       : t(
           first.kind === "image" ? "site.media.history.addedImage" : "site.media.history.addedFile",
           {
-            name: quoted(first.fileName),
+            name: first.fileName,
           },
         );
   session.edit(
@@ -90,7 +85,7 @@ export function replaceMedia(session: MediaSession, id: MediaId, replacement: Me
     current.kind === "image"
       ? "site.media.history.replacedImage"
       : "site.media.history.replacedFile",
-    { name: quoted(current.fileName) },
+    { name: current.fileName },
   );
   session.edit("props", label, (draft) => {
     const before = draft.media[id];
@@ -124,7 +119,7 @@ export function deleteMedia(session: MediaSession, id: MediaId): void {
   }
   const label = t(
     current.kind === "image" ? "site.media.history.deletedImage" : "site.media.history.deletedFile",
-    { name: quoted(current.fileName) },
+    { name: current.fileName },
   );
   session.edit("remove", label, (draft) => {
     delete draft.media[id];
@@ -139,19 +134,15 @@ export function cropMedia(session: MediaSession, id: MediaId, preset: CropPreset
     return;
   }
   const crop = aspect === undefined ? undefined : cropForAspect(item, aspect);
-  session.edit(
-    "props",
-    t("site.media.history.cropped", { name: quotedFileName(item) }),
-    (draft) => {
-      const image = draft.media[id];
-      if (image?.kind !== "image") return;
-      if (crop === undefined) {
-        delete image.crop;
-      } else {
-        image.crop = crop;
-      }
-    },
-  );
+  session.edit("props", t("site.media.history.cropped", { name: item.fileName }), (draft) => {
+    const image = draft.media[id];
+    if (image?.kind !== "image") return;
+    if (crop === undefined) {
+      delete image.crop;
+    } else {
+      image.crop = crop;
+    }
+  });
 }
 
 /** The preset an image's crop matches, if any. */
@@ -192,7 +183,7 @@ export function setFocalPoint(
         );
   session.edit(
     "props",
-    t("site.media.history.focal", { name: quotedFileName(item) }),
+    t("site.media.history.focal", { name: item.fileName }),
     (draft) => {
       const image = draft.media[id];
       if (image?.kind !== "image") return;

@@ -75,7 +75,7 @@ test("adds a button, reorders by keyboard and drag, and undoes it all", async ()
 
 test("shows an item's actions with the pointer away, and opens them on a right-click (#1446)", async () => {
   await page.mouse.move(0, 0);
-  const actions = menu().getByRole("button", { name: "Actions for My site" });
+  const actions = menu().getByRole("button", { name: "Actions for “My site”" });
   await expect(actions).toBeVisible();
   expect(await actions.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
 

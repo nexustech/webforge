@@ -98,16 +98,16 @@ describe("the notice asked for before the window started over (#1740)", () => {
     expect(startupNoticeText("siteCreated", SITE)).toEqual({
       title: "Your site is ready",
       description:
-        "Saved as Rosa's Bakery.wforge in Documents. When it's ready to go online, choose Publish.",
+        "Saved as “Rosa's Bakery.wforge” in Documents. When it's ready to go online, choose Publish.",
     });
     expect(startupNoticeText("siteOpenedFromZip", SITE)).toEqual({
-      title: "Opened Rosa's Bakery from the ZIP",
+      title: "Opened “Rosa's Bakery” from the ZIP",
       description:
-        "Saved as Rosa's Bakery.wforge in Documents, apart from the ZIP. Change it here, then Publish or Export it.",
+        "Saved as “Rosa's Bakery.wforge” in Documents, apart from the ZIP. Change it here, then Publish or Export it.",
     });
     // A file at the top of a drive has no folder's name to give.
     expect(startupNoticeText("siteCreated", { ...SITE, folder: "" }).description).toBe(
-      "Saved as Rosa's Bakery.wforge. When it's ready to go online, choose Publish.",
+      "Saved as “Rosa's Bakery.wforge”. When it's ready to go online, choose Publish.",
     );
   });
 

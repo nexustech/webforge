@@ -250,7 +250,7 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Install in Claude Desktop" }));
     expect(
       await dialog().findByText(
-        "Claude Desktop's key wasn't used within 5 minutes, so Claude Desktop was removed. Add it again, then install its new extension.",
+        "Its key wasn't used within 5 minutes, so “Claude Desktop” was removed. Add it again, then install its new extension.",
       ),
     ).toBeTruthy();
   });
@@ -269,7 +269,7 @@ describe("AI apps (4.9)", () => {
     expect(mcp.add).toHaveBeenCalledWith("Cursor", "other");
     expect(await dialog().findByText(KEY)).toBeTruthy();
     // Its panel's own address row, as well as the line under the switch (#1624).
-    const panel = within(dialog().getByRole("region", { name: "Cursor is added" }));
+    const panel = within(dialog().getByRole("region", { name: "“Cursor” is added" }));
     expect(panel.getByText(ADDRESS)).toBeTruthy();
     expect(dialog().getByText(/You won't see it again/)).toBeTruthy();
     // It can't check who answers at the address: the dialog says so.
@@ -402,7 +402,7 @@ describe("AI apps (4.9)", () => {
     });
     expect(
       dialog().getByText(
-        "Claude Code's key wasn't used within 5 minutes, so Claude Code was removed. Add it again.",
+        "Its key wasn't used within 5 minutes, so “Claude Code” was removed. Add it again.",
       ),
     ).toBeTruthy();
   });
@@ -434,7 +434,7 @@ describe("AI apps (4.9)", () => {
     await user.click(dialog().getByRole("button", { name: "Install in VS Code" }));
     expect(
       await dialog().findByText(
-        "VS Code's key wasn't used within 5 minutes, so VS Code was removed. Add it again.",
+        "Its key wasn't used within 5 minutes, so “VS Code” was removed. Add it again.",
       ),
     ).toBeTruthy();
   });
@@ -491,7 +491,7 @@ describe("AI apps (4.9)", () => {
 
   it("removes an app after asking, cutting it off", async () => {
     const { dialog, mcp, user } = setUp();
-    await user.click(await dialog().findByRole("button", { name: "Remove Claude…" }));
+    await user.click(await dialog().findByRole("button", { name: "Remove “Claude”…" }));
     const question = within(await screen.findByRole("alertdialog", { name: "Remove “Claude”?" }));
     await user.click(question.getByRole("button", { name: "Remove" }));
 
@@ -658,7 +658,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
     await user.click(dialog().getByRole("radio", { name: "Claude Code" }));
     await user.click(dialog().getByRole("button", { name: "Add" }));
-    const panel = within(await dialog().findByRole("region", { name: "Claude Code is added" }));
+    const panel = within(await dialog().findByRole("region", { name: "“Claude Code” is added" }));
     expect(panel.getByText(ADDRESS)).toBeTruthy();
 
     await user.click(panel.getByRole("button", { name: "Copy the key" }));

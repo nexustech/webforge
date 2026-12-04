@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { type Box, below, boxOf, drag } from "./drag.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
@@ -161,7 +162,7 @@ test("renames a shared section, then deletes it after asking, its copies staying
   await expect(ask).toContainText("1 page of your site will change.");
   await ask.getByRole("button", { name: "Delete Shared Section" }).click();
   await expect(ask).toHaveCount(0);
-  await expect(steps().first()).toHaveText("Deleted shared section “Opening hours”");
+  await expect(steps().first()).toHaveText("Deleted shared section “Opening hours”", UNTIL_SAVED);
   await expect(banner()).toHaveCount(0);
   await expect(headings()).toHaveText(["Welcome to our business", "Welcome to our business"]);
 
@@ -186,7 +187,7 @@ test("renames and deletes a shared section on no page from the Add panel, and un
   const left = page.getByRole("region", { name: "Left panels" });
   await left.getByRole("tab", { name: "Add" }).click();
   const shared = left.getByRole("list", { name: "Shared sections" });
-  await shared.getByRole("button", { name: "Actions for Welcome" }).click();
+  await shared.getByRole("button", { name: "Actions for “Welcome”" }).click();
   // Exact: the Edit menu, just closed, may still list its own "Rename… F2" on a slow machine.
   await page.getByRole("menuitem", { name: "Rename…", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename shared section" });
@@ -196,7 +197,7 @@ test("renames and deletes a shared section on no page from the Add panel, and un
   await expect(shared.getByRole("button", { name: "Opening hours", exact: true })).toBeVisible();
 
   // No page has a copy: nothing to ask (D7), and it goes in one step.
-  await shared.getByRole("button", { name: "Actions for Opening hours" }).click();
+  await shared.getByRole("button", { name: "Actions for “Opening hours”" }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(shared).toHaveCount(0);

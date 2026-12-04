@@ -110,7 +110,7 @@ export const templates = {
   "newSite.pages.one": "{count} page",
   "newSite.pages.other": "{count} pages",
   "newSite.details": "Details",
-  "newSite.detailsOf": "Details of {name}",
+  "newSite.detailsOf": "Details of “{name}”",
   "newSite.useTemplate": "Use This Template",
   "newSite.create": "Create",
   // Why Create is off, while the site has no name (#1451).
@@ -146,7 +146,9 @@ export const templates = {
   // A look.
   "quickStart.templates": "Templates",
   "quickStart.templatesFor": "Templates for {type}",
-  "quickStart.exampleText": "Want to look around first? Open a finished {name} site to explore.",
+  // A template's name is a name, in quotes (T7); Blank site is the app's own word, so it goes bare.
+  "quickStart.exampleText":
+    "Want to look around first? Open “{name}”, a finished site, to explore.",
   "quickStart.tryExample": "Try an Example",
   "quickStart.theme": "Theme",
   // Pages.
@@ -160,7 +162,8 @@ export const templates = {
     "Untick a page to leave it out. You can add pages later in the Pages panel.",
   "quickStart.onePageText":
     "Untick a page to leave it out. Each page you keep becomes a section of your home page, in this order, with a link to it in the menu.",
-  "quickStart.templatePages": "Pages in {name}",
+  "quickStart.templatePages": "Pages in “{name}”",
+  "quickStart.blankTemplatePages": "Pages in a Blank site",
   "quickStart.blankPages": "A Blank site has Home, About and Contact pages.",
   "quickStart.homePage": "{title} (home page)",
   "quickStart.suggested": "More pages for {type}",

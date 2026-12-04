@@ -120,7 +120,7 @@ describe("While you were away (5.36, UA-3)", () => {
 
     // Each page leads to it, by keyboard.
     const title = session.history.document.getState().pages[home]?.title ?? "";
-    const show = claude.getByRole("button", { name: `Show ${title}` });
+    const show = claude.getByRole("button", { name: `Show “${title}”` });
     show.focus();
     await user.keyboard("{Enter}");
     expect(session.ui.getState().pageId).toBe(home);

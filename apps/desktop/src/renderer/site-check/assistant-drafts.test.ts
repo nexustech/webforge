@@ -151,8 +151,8 @@ describe("Site Check's drafts by the assistant (#873)", () => {
     expect(after.pages[home]?.settings.description).toBe("Fresh sourdough daily.");
     expect(after.media[PHOTO]).toMatchObject({ alt: "A sourdough loaf on a board" });
     expect(session.history.entries().map((entry) => entry.label)).toEqual([
-      "AI (Assistant): Wrote the description of Rise Bakery",
-      "AI (Assistant): Edited alt text of sourdough-loaf.jpg",
+      "AI (Assistant): Wrote the description of “Rise Bakery”",
+      "AI (Assistant): Edited alt text of “sourdough-loaf.jpg”",
     ]);
     session.history.undo();
     expect(session.history.document.getState().media[PHOTO]).toMatchObject({ alt: "" });

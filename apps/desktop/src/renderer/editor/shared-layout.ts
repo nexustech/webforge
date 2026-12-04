@@ -173,7 +173,7 @@ export function designLabel(
   const home = nodeId === null ? undefined : sharedHomeOf(site, pageId, nodeId);
   if (home === undefined || typeof home === "string") return undefined;
   const name = collectionById(site, home.collection)?.name ?? "";
-  return t("blog.history.editedDesign", { name: t("history.namedItem", { name }) });
+  return t("blog.history.editedDesign", { name });
 }
 
 /**
@@ -195,7 +195,7 @@ export function postShowingDesign(
  */
 export const inDesign = (site: SiteDoc, id: CollectionId): string =>
   t("blog.history.inDesign", {
-    name: t("history.namedItem", { name: collectionById(site, id)?.name ?? "" }),
+    name: collectionById(site, id)?.name ?? "",
   });
 
 /** The region of `layout` that holds the node `nodeId`, at any depth, if any. */

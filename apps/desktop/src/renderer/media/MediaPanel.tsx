@@ -43,7 +43,6 @@ import {
   cropMedia,
   cropPresetOf,
   deleteMedia,
-  quotedFileName,
   replaceMedia,
   setFocalPoint,
 } from "./media-commands.js";
@@ -73,7 +72,7 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
 /** Why deleting `item` warns when only shared sections no page shows yet use it (F-ED-23). */
 function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
   const [first] = shared;
-  const name = t("history.namedItem", { name: first ?? "" });
+  const name = first ?? "";
   const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
   if (item.kind === "file") {
     return shared.length === 1
@@ -374,11 +373,7 @@ type ImageDetailsProps = {
 /** An image's focal point, size, alt text and crop. */
 function ImageDetails({ image, session, imageUrl }: ImageDetailsProps) {
   const ids = { alt: useId(), altHint: useId(), focalHint: useId(), crop: useId() };
-  const alt = useGesture(
-    session,
-    "props",
-    t("site.media.history.alt", { name: quotedFileName(image) }),
-  );
+  const alt = useGesture(session, "props", t("site.media.history.alt", { name: image.fileName }));
   const focal = image.focal ?? { x: 0.5, y: 0.5 };
   const focalText = t("site.media.focalValue", {
     x: Math.round(focal.x * 100),

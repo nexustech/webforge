@@ -591,7 +591,7 @@ describe("copy and paste (1.25)", () => {
       expect(content(session).at(-1)?.props).not.toHaveProperty("image");
       expect(site(session).media[prices.id]).toBeDefined();
       expect(notify.mock.calls.map(([message]) => message)).toEqual([
-        "notes.txt isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+        "“notes.txt” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
         "Added “prices.pdf” to Media",
       ]);
       // Nothing Media takes: nothing pasted.

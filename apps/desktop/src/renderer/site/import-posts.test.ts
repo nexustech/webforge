@@ -109,13 +109,13 @@ describe("importPosts (6.10b)", () => {
     expect(notify).toHaveBeenLastCalledWith(
       "Imported 2 posts",
       false,
-      `They're in Pages, under ${blog.name}.`,
+      `They're in Pages, under “${blog.name}”.`,
     );
     await run({ status: "chosen", files: [md("c.md", "# C")] });
     expect(notify).toHaveBeenLastCalledWith(
       "Imported 1 post",
       false,
-      `They're in Pages, under ${blog.name}.`,
+      `They're in Pages, under “${blog.name}”.`,
     );
     await run({ status: "chosen", files: [md("empty.csv", "title\n")] });
     expect(notify).toHaveBeenLastCalledWith(
@@ -124,7 +124,7 @@ describe("importPosts (6.10b)", () => {
     );
     await run({ status: "tooLarge", name: "big.csv" });
     expect(notify).toHaveBeenLastCalledWith(
-      "big.csv is too large to import: split it into smaller files",
+      "“big.csv” is too large to import: split it into smaller files",
       true,
     );
     notify.mockClear();

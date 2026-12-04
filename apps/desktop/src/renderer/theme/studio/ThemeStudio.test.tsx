@@ -243,7 +243,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     await user.click(dialog().getByRole("button", { name: /^Night/ }));
     await vi.waitFor(() => expect(theme().own?.name).toBe("Night"));
 
-    await user.click(dialog().getByRole("button", { name: "Rename Night…" }));
+    await user.click(dialog().getByRole("button", { name: "Rename “Night”…" }));
     const rename = within(await screen.findByRole("dialog", { name: "Rename Theme" }));
     const name = rename.getByRole("textbox", { name: "Theme name" });
     await user.clear(name);
@@ -252,7 +252,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     await vi.waitFor(() => expect(theme().own?.name).toBe("Late night"));
     expect(labels()).toEqual(["Changed theme to “Night”", "Renamed theme to “Late night”"]);
 
-    await user.click(dialog().getByRole("button", { name: "Delete Late night…" }));
+    await user.click(dialog().getByRole("button", { name: "Delete “Late night”…" }));
     const remove = within(await screen.findByRole("alertdialog"));
     expect(remove.getByText(/This site keeps its copy/)).toBeDefined();
     await user.click(remove.getByRole("button", { name: "Delete Theme" }));

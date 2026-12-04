@@ -55,11 +55,11 @@ test("names in words each element added since the site opened, never by its id (
   // The starter's Text, the FAQ's three questions and the new Heading: each by what it is, not
   // by an id the panel's first site didn't have.
   await expect(rule("placeholders").getByRole("button", { name: /^Show / })).toHaveText([
-    "Text on My site",
-    "Question on My site",
-    "Question on My site",
-    "Question on My site",
-    "Heading on My site",
+    "Text on “My site”",
+    "Question on “My site”",
+    "Question on “My site”",
+    "Question on “My site”",
+    "Heading on “My site”",
   ]);
 });
 

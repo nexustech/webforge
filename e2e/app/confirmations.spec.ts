@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { OVERLAY } from "@webforge/engine/puck-dom";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
@@ -77,7 +78,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })
-    .getByRole("button", { name: "Actions for About" })
+    .getByRole("button", { name: "Actions for “About”" })
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
 
@@ -88,7 +89,7 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
   );
   await confirmation().getByRole("button", { name: "Delete Page" }).click();
   const about = page.getByRole("list", { name: "Pages" }).getByRole("button", { name: /^About/ });
-  await expect(about).toHaveCount(0);
+  await expect(about).toHaveCount(0, UNTIL_SAVED);
   // Deleted once Version History's version is saved (4.6), while the question still fades out:
   // Undo is for the editor, once the question has gone.
   await expect(confirmation()).toHaveCount(0);
@@ -131,11 +132,10 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   await confirmation().getByRole("button", { name: "Delete" }).click();
   await expect(hours).toHaveCount(0);
   await expect(open).toHaveText("Open daily 8-6");
-  await expect(steps()).toHaveText([
-    "Deleted shared Heading",
-    "Edited shared Heading text",
-    "Opened page",
-  ]);
+  await expect(steps()).toHaveText(
+    ["Deleted shared Heading", "Edited shared Heading text", "Opened page"],
+    UNTIL_SAVED,
+  );
 
   // Two undo steps, and both redo.
   await page.locator(".editor__canvas").focus();

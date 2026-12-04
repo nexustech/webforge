@@ -24,7 +24,9 @@ export const puck = {
   "puck.layers.collapseAll": "Collapse all",
   "puck.layers.duplicate": "Duplicate",
   "puck.layers.delete": "Delete",
+  // names: a category of the Add panel, the app's own word
   "puck.add.collapseCategory": "Collapse {title}",
+  // names: a category of the Add panel, the app's own word
   "puck.add.expandCategory": "Expand {title}",
   "puck.add.otherCategory": "Other",
   "puck.canvas.unknownElement": "This element can’t be shown ({type})",

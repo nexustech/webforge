@@ -49,7 +49,7 @@ export function groupName(site: SiteDoc, group: SpotGroup): string {
   if (page !== undefined) return page.title.trim() === "" ? page.slug : page.title;
   const design = designAt(site, group);
   if (design !== undefined) {
-    return t("findReplace.group.design", { name: t("history.namedItem", { name: design.name }) });
+    return t("findReplace.group.design", { name: design.name });
   }
   const shared = Object.values(site.sharedSections).find((entry) => entry.id === group);
   return t("findReplace.group.shared", { name: shared?.name ?? group });

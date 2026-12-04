@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp } from "./launch.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
@@ -37,7 +38,7 @@ test.describe("Pages panel", () => {
   test("types straight into a dialog opened from a page's menu", async () => {
     // Typed, not filled: fill() focuses the field itself, which hid the menu taking the focus back
     // as it closed.
-    await pages().getByRole("button", { name: "Actions for My site" }).click();
+    await pages().getByRole("button", { name: "Actions for “My site”" }).click();
     await page.getByRole("menuitem", { name: "Rename…" }).click();
     const field = page.getByRole("dialog").getByRole("textbox", { name: "Page name" });
     await expect(field).toBeFocused();
@@ -45,7 +46,7 @@ test.describe("Pages panel", () => {
     await page.keyboard.press("Enter");
     await expect(pageButton("Start")).toBeVisible();
 
-    await pages().getByRole("button", { name: "Actions for Start" }).click();
+    await pages().getByRole("button", { name: "Actions for “Start”" }).click();
     await page.getByRole("menuitem", { name: "Page Settings…" }).click();
     const settings = page.getByRole("dialog", { name: "Settings for “Start”" });
     await expect(settings.getByRole("textbox").first()).toBeFocused();
@@ -54,7 +55,7 @@ test.describe("Pages panel", () => {
   test("shows a page's actions with the pointer away, and opens them on a right-click or Shift+F10 (#1446)", async () => {
     // The pointer away from the panel: the button is still there to see, at 3:1 or more.
     await page.mouse.move(0, 0);
-    const actions = pages().getByRole("button", { name: "Actions for My site" });
+    const actions = pages().getByRole("button", { name: "Actions for “My site”" });
     await expect(actions).toBeVisible();
     expect(await actions.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
 
@@ -70,7 +71,7 @@ test.describe("Pages panel", () => {
     // From the keyboard, on the focused row; Escape gives the row its focus back.
     await pageButton("Start").focus();
     await page.keyboard.press("Shift+F10");
-    await expect(page.getByRole("menu", { name: "Actions for Start" })).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Actions for “Start”" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(pageButton("Start")).toBeFocused();
@@ -88,13 +89,13 @@ test.describe("Pages panel", () => {
     await expect(pageButton("About us")).toHaveAttribute("aria-current", "page");
     await expect(canvas().locator("h1")).toHaveCount(0);
 
-    await pages().getByRole("button", { name: "Actions for About us" }).click();
+    await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Delete page “About us”?" });
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "Delete Page" }).click();
 
-    await expect(pageButton("About us")).toHaveCount(0);
+    await expect(pageButton("About us")).toHaveCount(0, UNTIL_SAVED);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 
     await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
@@ -126,7 +127,7 @@ test.describe("Pages panel", () => {
     // A new site's "Page not found" page starts with a message (F-ED-20).
     await expect(canvas().locator("h1")).toHaveText("Sorry, this page doesn't exist");
 
-    await pages().getByRole("button", { name: "Actions for Page not found" }).click();
+    await pages().getByRole("button", { name: "Actions for “Page not found”" }).click();
     await expect(page.getByRole("menuitem", { name: "Rename…" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Delete…" })).toHaveCount(0);
   });
@@ -137,7 +138,7 @@ test.describe("Pages panel", () => {
     await page.getByRole("textbox", { name: "Page name" }).fill("About us");
     await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
 
-    await pages().getByRole("button", { name: "Actions for About us" }).click();
+    await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Page Settings…" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings for “About us”" });
     await dialog.getByRole("textbox", { name: "File name" }).fill("our story");
@@ -166,7 +167,7 @@ test.describe("Pages panel", () => {
       "step",
     );
 
-    await pages().getByRole("button", { name: "Actions for About us" }).click();
+    await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Page Settings…" }).click();
     await expect(dialog.getByRole("textbox", { name: "File name" })).toHaveValue("our-story");
     await expect(

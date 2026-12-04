@@ -263,16 +263,16 @@ export const siteCheck = {
   "siteCheck.report.show": "Show in Site Check",
 
   // Where each finding is.
-  "siteCheck.place.page": "{element} on {page}",
+  "siteCheck.place.page": "{element} on “{page}”",
   "siteCheck.place.header": "{element} in the Header",
   "siteCheck.place.footer": "{element} in the Footer",
-  "siteCheck.place.shared": "{element} in the shared section {name}",
+  "siteCheck.place.shared": "{element} in the shared section “{name}”",
   "siteCheck.place.sharedUnnamed": "{element} in a shared section",
   "siteCheck.place.someElement": "An element",
   // An example to check, told apart from others of its kind by its text (#1449).
   "siteCheck.place.named": "{element} “{text}”",
-  "siteCheck.place.design": "{element} in the design of {name}",
-  "siteCheck.place.menu": "Menu item {name}",
+  "siteCheck.place.design": "{element} in the design of “{name}”",
+  "siteCheck.place.menu": "Menu item “{name}”",
   "siteCheck.place.address": "Site Settings › Web address",
   "siteCheck.place.code.css": "Custom Code › Stylesheet",
   "siteCheck.place.code.js": "Custom Code › Script",
@@ -305,10 +305,10 @@ export const siteCheck = {
   "siteCheck.detail.insecure": "{url}: change it to https://, or remove it",
   "siteCheck.detail.noHeading": "No main heading: add a large Heading or a Hero",
   "siteCheck.detail.headings": "{count} main headings: keep one large Heading or Hero",
-  "siteCheck.detail.sameAs": "The same as {file}",
+  "siteCheck.detail.sameAs": "The same as “{file}”",
   "siteCheck.detail.publishedYear": "Shows {year}",
   "siteCheck.detail.selector": "{selector}: nothing on your site matches it",
-  "siteCheck.detail.draftPage": "Goes to {page}, a draft",
+  "siteCheck.detail.draftPage": "Goes to “{page}”, a draft",
   // The first detail in a text marked as an example (#1228): "01632 960123 looks like an example".
   "siteCheck.detail.example": "{detail} looks like an example",
   // A text marked as an example with no detail that looks like a fact (#1449). Templates, the

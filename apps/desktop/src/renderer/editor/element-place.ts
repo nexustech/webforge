@@ -14,7 +14,7 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { elementKind, givenElementName } from "./labels.js";
 
 // Where an element is, in a few words (Site Check's places, #1170; Theme Studio's colours outside
-// the theme, TC-4): "Heading on About", "Logo in the Header", "Image in the design of “Blog”".
+// the theme, TC-4): "Heading on “About”", "Logo in the Header", "Image in the design of “Blog”".
 
 /** `"header"` or `"footer"` when that is where `on` is. */
 const layoutRegion = (on: ElementPlace): "header" | "footer" | undefined =>
@@ -54,14 +54,24 @@ function missingElement(nodeId: string, library: ComponentLibrary): string {
 
 /** A page as Site Check names it: its title, or its file while it has none. */
 export function pageName(site: SiteDoc, pageId: string): string {
+  const name = quotablePageName(site, pageId);
   const page = pageEntryOf(site.pages, pageId);
-  if (page === undefined) return pageId;
-  return page.title.trim() === ""
-    ? t("siteCheck.place.untitled", { file: `${pagePath(page, site.homePageId)}.html` })
-    : page.title;
+  return page === undefined || page.title.trim() !== ""
+    ? name
+    : t("siteCheck.place.untitled", { file: name });
 }
 
-/** How an element on a page is named: Site Check's "Heading on About". */
+/**
+ * A page as a message names it in quotes (T7): its title, or its file while it has none, so
+ * "Heading on “about.html”", never "on “Untitled page (about.html)”".
+ */
+export function quotablePageName(site: SiteDoc, pageId: string): string {
+  const page = pageEntryOf(site.pages, pageId);
+  if (page === undefined) return pageId;
+  return page.title.trim() === "" ? `${pagePath(page, site.homePageId)}.html` : page.title;
+}
+
+/** How an element on a page is named: Site Check's "Heading on “About”". */
 export const ON_PAGE = (element: string, page: string) =>
   t("siteCheck.place.page", { element, page });
 
@@ -75,7 +85,7 @@ const knownBy = (kind: string, text: string | undefined) =>
  * Where element `nodeId`, kept `on`, is: its name, and its page, the Header or Footer, a shared
  * section or a collection's design. `onPage` words an element on a page, for a caller with words
  * of its own (the code trust prompt). With no name given in Layers, `text` tells it apart from
- * others of its kind (#1449): "Testimonial “Margaret” on Home".
+ * others of its kind (#1449): "Testimonial “Margaret” on “Home”".
  */
 export function elementPlaceName(
   site: SiteDoc,
@@ -93,13 +103,13 @@ export function elementPlaceName(
         knownBy(elementKind(node, library, site.sharedSections), text));
   const region = layoutRegion(on);
   if (region !== undefined) return t(`siteCheck.place.${region}`, { element });
-  if (isPageIn(site.pages, on)) return onPage(element, pageName(site, on));
+  if (isPageIn(site.pages, on)) return onPage(element, quotablePageName(site, on));
   // A Blog's design (#936), on every post: "Image in the design of “Blog”".
   const design = designAt(site, on);
   if (design !== undefined) {
     return t("siteCheck.place.design", {
       element,
-      name: t("history.namedItem", { name: design.name }),
+      name: design.name,
     });
   }
   // A shared section without a name, or not in `site`, by what it is, never its id (#1170).
