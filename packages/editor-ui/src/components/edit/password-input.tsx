@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
-import { type ComponentProps, useEffect, useId, useState } from "react";
+import { type ComponentProps, useId, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
 import { fieldControlClass } from "./field-control.js";
@@ -36,10 +36,13 @@ export function PasswordInput({
   const ownId = useId();
   const inputId = id ?? ownId;
   const label = t(`ui.${what}.show`);
+  // Emptied since the last draw: hidden again, adjusted as it draws rather than in an effect.
   const emptied = props.value === "";
-  useEffect(() => {
+  const [wasEmptied, setWasEmptied] = useState(emptied);
+  if (emptied !== wasEmptied) {
+    setWasEmptied(emptied);
     if (emptied) setShown(false);
-  }, [emptied]);
+  }
   return (
     <div className="relative w-full min-w-0">
       <input
