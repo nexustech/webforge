@@ -1,24 +1,29 @@
 import { t } from "@webforge/i18n";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
-import { type ComponentProps, useId, useState } from "react";
+import { type ComponentProps, useEffect, useId, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
 import { fieldControlClass } from "./field-control.js";
 
-/** What a secret field holds, for its show and hide button's words. */
-export type SecretKind = "password" | "token" | "key";
+/** What a secret field holds, for its show button's words. */
+export type SecretKind = "password" | "token" | "key" | "passphrase";
 
 /** Props of {@link PasswordInput}: an `<input>`'s, but its type, which it sets. */
 export type PasswordInputProps = Omit<ComponentProps<"input">, "type"> & {
-  /** What it holds: "Show password", "Show token" or "Show key". */
+  /** What it holds: "Show password", "Show token", "Show key" or "Show passphrase". */
   readonly what?: SecretKind;
 };
 
 /**
- * A field for a password, a token or a key (#1735; UI rules §9.1, WCAG 3.3.8): it takes a paste,
- * and a button inside it shows what was typed, or hides it again, its name saying which it will do.
- * Hidden each time it's drawn, so a dialog opened again starts hidden; whether it's shown is kept
- * nowhere. Its value goes nowhere new: never into the button's name or tooltip, never spell-checked.
+ * A field for a password, a token, a key or a passphrase (#1735; UI rules §9.1, WCAG 3.3.8): it
+ * takes a paste, and a button inside it shows what was typed, or hides it again.
+ *
+ * - **The button is a toggle** (#1794): one name, "Show password", and `aria-pressed` saying
+ *   whether it's on, which screen readers say themselves as it changes. Its tooltip is the same.
+ * - **Hidden again once emptied:** as the assistant's key fields are after Save Key, so the next
+ *   key pasted is hidden unasked. Hidden too each time it's drawn, so a dialog opened again starts
+ *   hidden; whether it's shown is kept nowhere.
+ * - **Its value goes nowhere new:** never into the button's name or tooltip, never spell-checked.
  */
 export function PasswordInput({
   what = "password",
@@ -30,7 +35,11 @@ export function PasswordInput({
   const [shown, setShown] = useState(false);
   const ownId = useId();
   const inputId = id ?? ownId;
-  const label = t(`ui.${what}.${shown ? "hide" : "show"}`);
+  const label = t(`ui.${what}.show`);
+  const emptied = props.value === "";
+  useEffect(() => {
+    if (emptied) setShown(false);
+  }, [emptied]);
   return (
     <div className="relative w-full min-w-0">
       <input
@@ -47,10 +56,11 @@ export function PasswordInput({
       <Button
         variant="ghost"
         size="icon"
-        // At the field's right end, its whole height: the icon buttons' own size, 24 px or more at
-        // every interface text size (target size, #1181).
-        className="absolute inset-y-0 right-0"
+        // Inside the field's edge (#1794): its hover fill never covers the border or its corners,
+        // red with an error or not. 26 px tall, still the 24 px a target needs (#1181).
+        className="absolute inset-y-px right-px h-auto rounded-l-none rounded-r-xs"
         aria-label={label}
+        aria-pressed={shown}
         aria-controls={inputId}
         tooltip={label}
         disabled={disabled}
