@@ -112,8 +112,10 @@ describe("HelpWindow (5.4b, HP-6)", () => {
     expect(screen.getByRole("status").textContent).toBe(
       "No page has all of those words. These have some of them:",
     );
-    // The pages with some of the words, to open (UI rules §9.5, #1938).
-    await userEvent.click(results.getByRole("button", { name: "Forms" }));
+    // The pages with some of the words, to open, under a heading of their own (UI rules §9.5, #1938).
+    const some = within(screen.getByRole("region", { name: "Pages with some of those words" }));
+    expect(some.getByRole("heading", { name: "Pages with some of those words" })).toBeTruthy();
+    await userEvent.click(some.getByRole("button", { name: "Forms" }));
     expect(screen.getByRole("heading", { level: 1, name: "Forms" })).toBeTruthy();
   });
 

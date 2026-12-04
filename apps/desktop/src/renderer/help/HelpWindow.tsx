@@ -148,6 +148,7 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
   // Nothing found: the pages with some of the words, to suggest (UI rules §9.5, #1938).
   const some =
     results === undefined || results.length > 0 ? [] : helpWithSomeWords(library.ordered, query);
+  const heading = some.length > 0 ? "help.search.someResults" : "help.search.results";
 
   return (
     <div className="flex h-screen bg-background text-foreground">
@@ -208,9 +209,9 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
               ))}
             </>
           ) : (
-            <section aria-label={t("help.search.results")}>
+            <section aria-label={t(heading)}>
               <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase">
-                {t("help.search.results")}
+                {t(heading)}
               </h2>
               <LiveEmptyState
                 empty={results.length === 0}

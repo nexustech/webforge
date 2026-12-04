@@ -1,16 +1,34 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { graphemes } from "@webforge/model";
 import { useEffect } from "react";
-import type { HelpApi, HelpTarget } from "../../shared/ipc/help.js";
+import { HELP_SEARCH_MOST, type HelpApi, type HelpTarget } from "../../shared/ipc/help.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { bundledHelpLibrary, type HelpLibrary } from "./help-library.js";
 
-/** Opens the Help window at `target` through `help`, saying so if it didn't open. */
+/**
+ * `search` cut to what a Help target holds ({@link HELP_SEARCH_MOST}), between characters as a
+ * reader counts them, never inside one (#1938): main refuses a longer one.
+ */
+function searchCut(search: string): string {
+  if (search.length <= HELP_SEARCH_MOST) return search;
+  let cut = "";
+  for (const character of graphemes(search)) {
+    if (cut.length + character.length > HELP_SEARCH_MOST) break;
+    cut += character;
+  }
+  return cut;
+}
+
+/**
+ * Opens the Help window at `target` through `help`, saying so if it didn't open. A search longer than
+ * a Help target holds is cut to fit (#1938).
+ */
 export function openHelpWith(help: Pick<HelpApi, "open">, target: HelpTarget): void {
   help
-    .open(target)
+    .open(target.search === undefined ? target : { ...target, search: searchCut(target.search) })
     .then((opened) => {
       if (!opened) toast.error(t("help.openFailed"));
     })

@@ -114,7 +114,7 @@ At 100%, every button, row and menu item is at least 24 pixels each way, so it's
 
 ## Finding a command
 
-**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. It knows the everyday words for {appName}'s own, too: _deploy_ finds **Publish…**, _padding_ finds Space inside. When nothing matches, it offers **Search Help for** what you typed. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
+**Search Commands…** (Ctrl+P, Cmd+P on a Mac, or click the box in the title bar) finds any command by name. The box shows your site's name; if that's too long for it, point at the box, or reach it with **Tab**, to see it whole. It also finds a page to go to, a section or element to add, and a help page to read. It knows the everyday words for {appName}'s own, too: _deploy_ finds **Publish…**, and _preferences_ finds **Settings…**. When nothing matches, it offers **Search Help for** what you typed. Every command's keyboard shortcut is listed in [Keyboard shortcuts](keyboard-shortcuts.md), or press **?**.
 
 ## Help
 

@@ -38,8 +38,8 @@ let variantsOf: { readonly search: string; readonly variants: readonly string[] 
 
 /**
  * A {@link Command} `filter` as {@link filterByKeywords}, that also finds an item by the app's word
- * for an everyday or avoided one (`searchVariants`, UI rules §9.5, #1938): "deploy" finds Publish,
- * "padding" Space inside. An item scores as its best variant does. cmdk's own score already takes a
+ * for an everyday or avoided one (`searchVariants`, UI rules §9.5, #1938): "deploy" finds Publish…,
+ * "preferences" Settings…. An item scores as its best variant does. cmdk's own score already takes a
  * letter left out ("galery").
  */
 export const filterForgiving: NonNullable<ComponentProps<typeof CommandPrimitive>["filter"]> = (

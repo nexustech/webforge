@@ -230,6 +230,8 @@ export const help = {
   "help.search.label": "Search help",
   "help.search.placeholder": "Search help",
   "help.search.results": "Pages with those words",
+  // The heading over the pages a search that found nothing suggests (#1938).
+  "help.search.someResults": "Pages with some of those words",
   // A search that finds nothing (UI rules §9.5, #1938): the pages with some of the words, or, with
   // none, the contents.
   "help.search.some": "No page has all of those words. These have some of them:",

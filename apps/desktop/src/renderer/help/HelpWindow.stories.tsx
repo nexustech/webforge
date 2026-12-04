@@ -80,7 +80,7 @@ export const SomeWordsFound: Story = {
     await expect(
       canvas.getByText("No page has all of those words. These have some of them:"),
     ).toBeVisible();
-    const results = within(canvas.getByRole("region", { name: "Pages with those words" }));
+    const results = within(canvas.getByRole("region", { name: "Pages with some of those words" }));
     await expect(results.getAllByRole("listitem").length).toBeGreaterThan(0);
   },
 };

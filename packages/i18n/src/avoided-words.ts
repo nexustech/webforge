@@ -59,7 +59,7 @@ export type SearchWord = {
  * column of the glossary (`research/product/01-terminology.md`), where a person would type the
  * word to look for the thing. Unlike the glossary's avoided words (`AVOIDED_WORDS`), nothing fails
  * one in the strings or the help: "margin" or "deploy" may be the right word in a sentence. Each
- * one's `finds` is a word the glossary uses (`search-words.test.ts`), so a term the glossary drops
+ * one's `finds` is a word the glossary uses (`tools/src/glossary-words.test.ts`), so a term the glossary drops
  * fails until its line here changes. English: another language's list goes beside its catalogue.
  */
 export const EVERYDAY_WORDS: readonly SearchWord[] = [
