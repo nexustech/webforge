@@ -172,33 +172,54 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(onPublish).toHaveBeenCalledWith(live);
   });
 
-  it("asks where the website is hosted when there are none yet, with Close alone (#1014)", async () => {
+  it("asks where the website is hosted when there are none yet, the usual answer chosen, with Close and Next (#1014, #1750)", async () => {
     setUp();
     // After the list has been read.
     expect(
-      await screen.findByRole("heading", { name: "Where is your website hosted?" }),
+      await screen.findByRole("group", { name: "Where is your website hosted?" }),
     ).toBeTruthy();
     // Focused, the dialog having opened before the list was read. The card takes the focus in an
     // effect, a task after the heading is drawn: on a busy computer the heading can be found
     // before then (#1120).
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "A web host with a control panel" }),
+        screen.getByRole("radio", { name: "A web host with a control panel" }),
       ),
     );
+    // The usual answer is chosen from the start, with no label saying so (#1750, UR-10).
+    expect(screen.getByRole("radio", { name: "A web host with a control panel" })).toHaveProperty(
+      "checked",
+      true,
+    );
+    expect(screen.queryByText(/recommended/i)).toBeNull();
     // Netlify only where it's offered, Help only where it can open.
-    expect(screen.queryByRole("button", { name: "Netlify" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "I don't have a host yet" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Netlify" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "I don't have a host yet" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add Destination/ })).toBeNull();
     // Close, and the corner's ×.
     expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(2);
   });
 
-  it("opens Help on choosing a host from its card (#1014)", async () => {
+  it("opens Help on choosing a host from its card, with Next (#1014, #1750)", async () => {
     const open = vi.fn();
     const { user } = setUp([], undefined, undefined, open);
-    await user.click(await screen.findByRole("button", { name: "I don't have a host yet" }));
+    await user.click(await screen.findByRole("radio", { name: "I don't have a host yet" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     expect(open).toHaveBeenCalledWith({ page: "publish", anchor: "choosing-a-web-host" });
+  });
+
+  it("goes on with the chosen card on Enter, and comes Back to it still chosen (#1750, #1456)", async () => {
+    const { user } = setUp();
+    const host = await screen.findByRole("radio", { name: "A web host with a control panel" });
+    await waitFor(() => expect(document.activeElement).toBe(host));
+    // Enter from the first focus, with no click.
+    await user.keyboard("{Enter}");
+    const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
+    await user.click(form.getByRole("button", { name: "Back" }));
+
+    const again = await screen.findByRole("radio", { name: "A web host with a control panel" });
+    await waitFor(() => expect(document.activeElement).toBe(again));
+    expect(again).toHaveProperty("checked", true);
   });
 
   it("says the destinations couldn't be read, with neither the cards nor Add (#1014)", async () => {
@@ -218,7 +239,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
       ).toBeTruthy();
       expect(notify).toHaveBeenCalledOnce();
       // A site with destinations isn't asked for its first one behind the error.
-      expect(screen.queryByRole("heading", { name: "Where is your website hosted?" })).toBeNull();
+      expect(screen.queryByRole("group", { name: "Where is your website hosted?" })).toBeNull();
       expect(screen.queryByRole("button", { name: /^Add Destination/ })).toBeNull();
       cleanup();
     }
@@ -226,9 +247,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
 
   it("adds a destination with 4.3's form, and tells the window it was saved", async () => {
     const { user, publish, onSaved } = setUp();
-    await user.click(
-      await screen.findByRole("button", { name: "A web host with a control panel" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Next" }));
 
     const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
@@ -253,9 +272,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
 
   it("starts each Add afresh: nothing typed or trusted in the last one stays", async () => {
     const { user } = setUp();
-    await user.click(
-      await screen.findByRole("button", { name: "A web host with a control panel" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Next" }));
     let form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
     await user.click(form.getByRole("button", { name: "Back" }));
@@ -264,7 +281,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
       expect(screen.queryByRole("dialog", { name: "Publish to Your Web Host" })).toBeNull(),
     );
 
-    await user.click(screen.getByRole("button", { name: "A web host with a control panel" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     expect((form.getByLabelText("Host", { exact: true }) as HTMLInputElement).value).toBe("");
   });
@@ -340,7 +357,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
 
     await waitFor(() => expect(publish.removeDestination).toHaveBeenCalledWith(SESSION, old.id));
     expect(
-      await screen.findByRole("heading", { name: "Where is your website hosted?" }),
+      await screen.findByRole("group", { name: "Where is your website hosted?" }),
     ).toBeTruthy();
   });
 
@@ -348,9 +365,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const publish = fakePublish([]);
     publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
     const { user, notify } = setUp([], publish);
-    await user.click(
-      await screen.findByRole("button", { name: "A web host with a control panel" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Next" }));
     const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
     await user.type(form.getByLabelText("User name", { exact: true }), "rosa");
@@ -468,9 +483,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
 
   it("puts the focus on the new destination's Edit after a Save, from the first-run card too", async () => {
     const { user } = setUpClosable([]);
-    await user.click(
-      await screen.findByRole("button", { name: "A web host with a control panel" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
     await user.type(screen.getByLabelText("User name", { exact: true }), "rosa");
     await user.type(screen.getByLabelText("Password", { exact: true }), "test-only-password");
@@ -585,7 +598,8 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
 
   it("adds one from the Netlify card, making a new site Netlify names", async () => {
     const { netlify, onSaved, user } = setUpNetlify([]);
-    await user.click(await screen.findByRole("button", { name: "Netlify" }));
+    await user.click(await screen.findByRole("radio", { name: "Netlify" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Add a Netlify Destination" });
     await user.type(within(dialog).getByLabelText("Personal access token"), "nfp_token");
@@ -616,7 +630,8 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     const netlify = fakeNetlify();
     netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
     const { onSaved, user } = setUpNetlify([], netlify);
-    await user.click(await screen.findByRole("button", { name: "Netlify" }));
+    await user.click(await screen.findByRole("radio", { name: "Netlify" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a Netlify Destination" });
     await user.type(within(dialog).getByLabelText("Personal access token"), "nfp_token");
     await user.click(within(dialog).getByRole("button", { name: "Connect" }));

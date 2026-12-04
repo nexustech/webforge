@@ -28,7 +28,7 @@ import {
   type PublishDestination,
 } from "@webforge/model";
 import { ChevronDownIcon, EyeOffIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   ConnectionResult,
   DestinationsFailure,
@@ -41,7 +41,7 @@ import {
   FileTransferDestinationForm,
   type FileTransferSaved,
 } from "./FileTransferDestinationForm.js";
-import { FirstDestination } from "./FirstDestination.js";
+import { type FirstAnswer, FirstDestination, USUAL_FIRST_ANSWER } from "./FirstDestination.js";
 import {
   type NetlifyAccount,
   type NetlifyDestinationApi,
@@ -234,6 +234,13 @@ export function PublishDialog({
   // cards nor Add, so a site's destinations aren't added again behind the error (#1014).
   const [listed, setListed] = useState<readonly ListedDestination[] | "unreadable" | undefined>();
   const [editing, setEditing] = useState<Editing | undefined>();
+  // The first screen's answer (#1750): kept while the dialog is open, so Back from a form finds it
+  // chosen, and the usual one again each time it opens (UR-10).
+  const [firstAnswer, setFirstAnswer] = useState<FirstAnswer>(USUAL_FIRST_ANSWER);
+  const firstForm = useId();
+  useEffect(() => {
+    if (open) setFirstAnswer(USUAL_FIRST_ANSWER);
+  }, [open]);
   // Where the focus goes back to as the form goes (#1456), and how many times the list was read.
   const returnTo = useRef<ReturnTo | undefined>(undefined);
   const reads = useRef(0);
@@ -524,9 +531,13 @@ export function PublishDialog({
                 </p>
               ) : listed.length === 0 ? (
                 <FirstDestination
+                  id={firstForm}
                   netlify={netlify !== undefined}
+                  chosen={firstAnswer}
+                  onChoose={setFirstAnswer}
                   onAdd={(kind) =>
-                    edit({ kind, listed: undefined }, `[data-first-destination="${kind}"]`)
+                    // Back to its card, found by its answer (#1456).
+                    edit({ kind, listed: undefined }, `input[type="radio"][value="${kind}"]`)
                   }
                 />
               ) : (
@@ -602,6 +613,12 @@ export function PublishDialog({
                   </DropdownMenu>
                 )}
                 <DialogCancel onClick={onClose}>{t("publish.destinations.close")}</DialogCancel>
+                {Array.isArray(listed) && listed.length === 0 ? (
+                  // Goes on with the first screen's chosen answer (#1750).
+                  <Button type="submit" form={firstForm}>
+                    {t("publish.first.next")}
+                  </Button>
+                ) : null}
               </DialogFooter>
             </>
           )}

@@ -81,6 +81,21 @@ describe("NewSiteDialog (2.14a, LF-11)", () => {
     expect(onCreate).toHaveBeenCalledWith({ name: "Rosa's Bakery", theme: "light", business: {} });
   });
 
+  it("goes on with Blank, chosen from the start, on Enter from its card (#1750)", async () => {
+    const { onCreate } = await render();
+    const blank = radio(t("newSite.blank"));
+    expect(blank?.checked).toBe(true);
+    await act(async () => {
+      blank?.focus();
+      blank?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onCreate).toHaveBeenCalledWith({
+      name: t("site.untitledName"),
+      theme: "light",
+      business: {},
+    });
+  });
+
   it("makes nothing without a name", async () => {
     const { onCreate } = await render();
     await typeName("   ");

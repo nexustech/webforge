@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Publish
@@ -24,7 +24,7 @@ If your host offers none of these, for example only a page in your browser where
 
 ## Adding your web host
 
-The first time you publish, {appName} asks **Where is your website hosted?** Choose **A web host with a control panel**. After that, click **Add Destination** and choose **Web Host with a Control Panel…**. The details take the place of the list in Publish, and **Back** returns to the list, asking first if you've changed something. Fill in the details from your web host's control panel:
+The first time you publish, {appName} asks **Where is your website hosted?**, with **A web host with a control panel** already chosen: click **Next**, or press Enter. After that, click **Add Destination** and choose **Web Host with a Control Panel…**. The details take the place of the list in Publish, and **Back** returns to the list, asking first if you've changed something. Fill in the details from your web host's control panel:
 
 - **Host**, such as `ftp.example.com`.
 - **User name**, and your **Password**. The eye button in the field shows what you typed, so you can check a long one before you test it; it hides it again too.
@@ -47,7 +47,7 @@ If a destination can't be saved, the form says why beside **Save**, and what to 
 
 ## Adding Netlify
 
-[Netlify](https://www.netlify.com) hosts websites for you, and has a free plan. Choose **Netlify** the first time you publish, or click **Add Destination** and choose **Netlify…**, then:
+[Netlify](https://www.netlify.com) hosts websites for you, and has a free plan. Choose **Netlify**, then **Next**, the first time you publish, or click **Add Destination** and choose **Netlify…**, then:
 
 1. **Sign in to Netlify.** Make a _personal access token_ on Netlify (in **User settings › Applications › Personal access tokens**), paste it into **Personal access token** (its eye button shows what you pasted), and click **Connect** (it waits for a token, and says so). Where it's offered, **Sign In with Netlify** opens Netlify in your browser instead: approve {appName} there, then come back.
 2. **Choose the Netlify site** to publish to, or **A new site**. A new site's name becomes part of its address, such as `rosas-bakery.netlify.app`. Leave it empty and Netlify makes one up.

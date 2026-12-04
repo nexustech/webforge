@@ -81,7 +81,10 @@ async function formSettings(page: Page) {
 async function addNetlify(page: Page, mock: MockNetlify) {
   await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("dialog", { name: "Publish" });
-  await publish.getByRole("button", { name: "Netlify", exact: true }).click();
+  // The card, as a person clicks it: its radio is visually hidden (#1750).
+  await publish.getByText("Netlify", { exact: true }).click();
+  await expect(publish.getByRole("radio", { name: "Netlify", exact: true })).toBeChecked();
+  await publish.getByRole("button", { name: "Next", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Add a Netlify Destination" });
   // Netlify's own sign-in waits for the app's client ID: only the token until then.
   await expect(form.getByRole("button", { name: "Sign In with Netlify" })).toHaveCount(0);

@@ -508,7 +508,7 @@ const CASES: readonly FitCase[] = [
       await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
       await page
         .getByRole("dialog", { name: "Publish", exact: true })
-        .getByRole("button", { name: "A web host with a control panel", exact: true })
+        .getByRole("button", { name: "Next", exact: true })
         .click();
       return shown(page.getByRole("dialog", { name: "Publish to your web host" }));
     },
