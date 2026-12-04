@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -96,7 +97,7 @@ test("a direction chosen for every Hero in Theme Studio draws Brand to Accent on
   // saved unasked (2.23, LF-15).
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await studio.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(studio).toHaveCount(0);
+  await expect(studio).toHaveCount(0, UNTIL_SAVED);
 
   await expectBrandToAccent(hero());
 });

@@ -24,6 +24,20 @@ export const OPEN_WAIT = 30_000;
 export const BACKGROUND_WAIT = 45_000;
 
 /**
+ * The wait for a check of a change that lands only once main has saved, as `expect`'s options:
+ * - what main's copy of the site holds: autosave sends a change after about 2 s with no further
+ *   change (P2), and a busy runner's main can take seconds more to answer (PR 1333's Windows run);
+ * - a change made after a version is saved (4.6): the first change of an opening that asks
+ *   nothing, such as a theme colour or Add to Your Colours (`beforeUnaskedChange`), and every
+ *   change confirmed at a site-wide question. A busy runner takes over 5 s to save it (#1147,
+ *   #1694, #1928).
+ *
+ * Generous, as ADR 0014's waits are, so only a change that never arrives fails. Use it for the
+ * first check after such a change; the checks after it find the change made.
+ */
+export const UNTIL_SAVED = { timeout: OPEN_WAIT } as const;
+
+/**
  * The wall-clock backstop for opening a site on CI, by platform: at least twice the slowest opening
  * CI measured, and never under 6 s, twice the product's 3 s. A busy runner doesn't trip it, while
  * a wait added to the path (a timer, a lost event) does, on Linux and macOS. Windows' runners stall
@@ -186,7 +200,7 @@ const CI_HOT_SWAP_MS = 100;
 
 /** The stylesheet swap's budget in this run: CI's, or CI's times the local factor. */
 export function hotSwapBudgetMs(): number {
-  return process.env.CI === "true" ? CI_HOT_SWAP_MS : CI_HOT_SWAP_MS * localCpuScale();
+  return timeForRun(CI_HOT_SWAP_MS);
 }
 
 /**

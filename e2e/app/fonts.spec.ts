@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { changedDocuments, createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { FONTSOURCE_API, PACKAGE_FILES, PACKAGE_LISTINGS } from "@webforge/themes/font-plan";
+import { UNTIL_SAVED } from "./budget.js";
 import { desktopDir, launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 
@@ -214,7 +215,7 @@ test("the font picker lists the fonts to download only when asked, and uses one 
   await picker.getByRole("button", { name: "To download" }).click();
   await picker.getByRole("option", { name: /Test Script/ }).dblclick();
   // At once, nothing asked (LF-15); the first change saves the person's own theme, unasked.
-  await expect(page.getByText(/^Fonts changed on \d+ pages?$/)).toBeVisible();
+  await expect(page.getByText(/^Fonts changed on \d+ pages?$/)).toBeVisible(UNTIL_SAVED);
 
   await expect(page.getByRole("button", { name: "Headings Test Script" })).toBeVisible();
   await expect(canvas(page).locator("h1").first()).toHaveCSS("font-family", /Test Script/);
