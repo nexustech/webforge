@@ -47,7 +47,7 @@ export function FirstDestination({
   const card = (answer: FirstAnswer, title: string, description: string) => (
     <ChoiceCard
       key={answer}
-      ref={shown === answer ? first : undefined}
+      {...(shown === answer ? { ref: first } : {})}
       name={name}
       value={answer}
       title={title}
