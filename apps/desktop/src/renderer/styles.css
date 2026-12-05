@@ -113,20 +113,27 @@ body,
   overflow: hidden;
 }
 
+/* Just outside the frame's edge, not across it: it takes no press meant for the page, such as a
+   full-width section's padding grip on the page's edge (#2015). Its line is drawn against the
+   frame, on the edge it drags. */
 .canvas-resize__handle {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 10;
   width: 8px;
-  margin-left: -4px;
   cursor: ew-resize;
   touch-action: none;
 }
 
 .canvas-resize__handle:hover,
 .canvas-resize__handle:focus-visible {
-  background: linear-gradient(var(--ring), var(--ring)) center / 2px 100% no-repeat;
+  background: linear-gradient(var(--ring), var(--ring)) right / 2px 100% no-repeat;
+}
+
+.canvas-resize__handle[data-side="right"]:hover,
+.canvas-resize__handle[data-side="right"]:focus-visible {
+  background-position: left;
 }
 
 /* The keyboard's focus, as `focus-ring` draws it (UI rules §8.4, #1734): drawn inside, as the
