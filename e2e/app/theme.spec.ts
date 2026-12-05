@@ -197,7 +197,7 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
 test("Theme Studio's colour picker chooses a colour in its dialog, and Escape and Cancel leave it (5.26, #1408)", async () => {
   // After Done, the closed picker stayed in the page past 5 s on Windows CI (5 Dec). Not the
   // version save the first change waits for: slowed 10 s, the picker still goes at once. Its
-  // waits print what kept it (expectGone) for a 20-run probe on Windows (#1671).
+  // waits say what kept it (expectGone), wherever it runs (#1671).
   test.fixme(process.platform === "win32", "flaky on Windows CI: #1671");
   const page = await openTheme();
   await chooseFromMenu(running(), page, "Site", "Theme Studio…");
