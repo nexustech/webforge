@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Version History
@@ -29,7 +29,7 @@ Versions you save yourself are always kept, until you delete them.
 
 - **Start of the day:** before your first change on each day you edit the site.
 - **Before:** before a change that reaches every page, such as deleting a page, named after it ("Before: Delete Page"). At most one every five minutes.
-- **Before theme changes:** before you first change the theme.
+- **Before theme changes:** before you first change the theme. If saving it takes more than a moment, the place you made the change says _Saving a version first…_ until it's done, and your change is made then. A change you confirm waits for its _Before_ version too; one made in the Site panel, such as deleting a page, says so there.
 - **Before a restore:** before you go back to another version.
 - **Published:** the site as it was when you [published](publish.md) it.
 - **Before _app_'s changes:** before an [AI app](ai-apps.md) first changes your site after you open it, and when you allow an app's [many changes at once](ai-apps.md#many-changes-at-once), named after them.

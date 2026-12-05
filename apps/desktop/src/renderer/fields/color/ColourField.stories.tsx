@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
@@ -23,6 +24,28 @@ const Offering = colourFieldRenderer({
     uses: () => 2,
     add: async () => true,
     declined: createStore<readonly string[]>(() => []),
+  },
+});
+// Its add waiting while a version is saved first (#1949): it never ends here.
+const savingListeners = new Set<() => void>();
+let savingNow = false;
+const SavingFirst = colourFieldRenderer({
+  session,
+  toOwn: {
+    uses: () => 2,
+    add: () => {
+      savingNow = true;
+      for (const listener of savingListeners) listener();
+      return new Promise<boolean>(() => undefined);
+    },
+    declined: createStore<readonly string[]>(() => []),
+    saving: {
+      savingFirst: () => savingNow,
+      subscribe: (listener) => {
+        savingListeners.add(listener);
+        return () => savingListeners.delete(listener);
+      },
+    },
   },
 });
 const Simple = colourFieldRenderer({ session });
@@ -100,4 +123,24 @@ export const AddToYourColours: Story = {
       <Offering {...args} />
     </div>
   ),
+};
+
+/**
+ * Add to Your Colours pressed while a version of the site is saved first (#1949): off, saying why,
+ * with the spinner and its words beside it once a second has passed (UI rules §3, §8.1).
+ */
+export const AddToYourColoursSavingFirst: Story = {
+  args: { value: "[#1f6feb]/50" },
+  render: (args) => (
+    <div className="flex w-60 flex-col gap-1 border border-border-strong bg-panel p-2">
+      <span id="field-colour-label" className="text-xs text-muted-foreground">
+        Text colour
+      </span>
+      <SavingFirst {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    canvasElement.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
+  },
 };

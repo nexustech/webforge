@@ -36,6 +36,7 @@ import type { OwnThemes } from "../editor/own-themes.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../editor/theme-preview.js";
 import { useDocument } from "../editor/use-document.js";
 import { shownRatio, TEXT_PX, themeFieldRenderers } from "../fields/index.js";
+import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
 import { TOKEN_CONTROLS, tokenKey, tokenValue } from "./theme-controls.js";
@@ -397,6 +398,14 @@ export function ThemePanel({
             heading={t("theme.heading", {
               name: themeName(theme),
             })}
+            // A change waiting for a version to be saved first, after a second (#1949): in the
+            // heading's row, so the fields don't move under the pointer.
+            headingAside={
+              <SavingFirstNote
+                siteWide={savingFirstOf(siteWide)}
+                className="shrink-0 flex-row text-xs"
+              />
+            }
             itemKey="theme"
             single
             fields={themeFields(theme, own, advanced)}

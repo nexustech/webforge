@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
 import { type AssistantFeatureDeps, assistantFeature } from "./assistant-feature.js";
-import { type VersionsOptions, versionsFeature } from "./versions-ipc.js";
+import { e2eSlowSaveMs, type VersionsOptions, versionsFeature } from "./versions-ipc.js";
 
 /** What Version History, AI apps and the assistant work with (#985). */
 export type AiFeaturesDeps = Pick<
@@ -44,6 +44,8 @@ export function aiFeatures(deps: AiFeaturesDeps) {
     chosen: deps.chosen,
     // Before main saves a version itself (`saveVersionBefore`, which 4.9's AI apps use).
     flush: deps.flush,
+    // Slowed only in E2E tests, never in the installed app (#1949).
+    slowSaveMs: e2eSlowSaveMs(deps.packaged),
   });
   // Their requests go to the open site's window.
   const aiApps = aiAppsFeature({

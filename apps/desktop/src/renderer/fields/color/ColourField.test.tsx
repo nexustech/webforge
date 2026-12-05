@@ -504,6 +504,74 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
     expect(describedText(button)).toBe("");
   });
 
+  it("says why it's off at once while a version is saved first, and shows it's busy after 1 s (#1949)", async () => {
+    // A save before the change that takes a while: the confirmations' saving state.
+    const listeners = new Set<() => void>();
+    let saving = false;
+    const setSaving = (next: boolean) => {
+      saving = next;
+      for (const listener of listeners) listener();
+    };
+    let saved: () => void = () => undefined;
+    const add = vi.fn(async () => {
+      setSaving(true);
+      await new Promise<void>((resolve) => {
+        saved = resolve;
+      });
+      setSaving(false);
+      return true;
+    });
+    const toOwn: OneOffToOwn = {
+      uses: () => 2,
+      add,
+      declined: createStore<readonly string[]>(() => []),
+      saving: {
+        savingFirst: () => saving,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    };
+    setUp("[#1f6feb]", { toOwn });
+    const button = screen.getByRole("button", { name: "Add to Your Colours" });
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        fireEvent.click(button);
+      });
+
+      // Off, with its reason, from the first moment: never off with none (UI rules §3).
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect(describedText(button)).toBe("Saving a version first.");
+      // Not Now too, as it would hide a colour about to be added; pressed, the card stays.
+      const later = screen.getByRole("button", { name: "Not Now" });
+      expect(later.getAttribute("aria-disabled")).toBe("true");
+      expect(describedText(later)).toBe("Saving a version first.");
+      fireEvent.click(later);
+      expect(screen.getByRole("button", { name: "Not Now" })).toBe(later);
+      expect(toOwn.declined.getState()).toEqual([]);
+      // The spinner and its words only after a second (§8.1).
+      expect(screen.queryByText("Saving a version first…")).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByText("Saving a version first…")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Saved: the colour is added, and the button works again.
+    await act(async () => {
+      saved();
+    });
+    expect(add).toHaveBeenCalledWith("#1f6feb", "Colour 1");
+    expect(screen.queryByText("Saving a version first…")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Not Now" })?.getAttribute("aria-disabled"),
+    ).not.toBe("true");
+  });
+
   it("names a new colour after those the theme has", () => {
     const site = starterSite();
     site.theme.ownColors = [{ id: "csky", name: "Colour 2", color: { l: 0.62, c: 0.14, h: 240 } }];

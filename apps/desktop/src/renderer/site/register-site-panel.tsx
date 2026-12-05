@@ -20,6 +20,7 @@ import {
 } from "../menu/index.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PanelRegistry } from "../shell/panels.js";
+import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
 import { addBlog, addPost, deleteBlog, renameBlog } from "./blog-actions.js";
 import { importPosts, postsFromFiles } from "./import-posts.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
@@ -191,7 +192,8 @@ export async function importChosenPosts(
 export function registerSitePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide"> &
+    Partial<Pick<SiteWideConfirm, "savingFirst" | "subscribe">>,
   /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
   publishedYear: StoreApi<number | undefined> = createStore<number | undefined>(() => undefined),
   /** *Import Posts…*'s files and messages (6.10b); none in stories, where it does nothing. */
@@ -218,6 +220,14 @@ export function registerSitePanel(
             shownPageId={shownPageId}
             published={isPublished}
             actions={actions}
+            // A confirmed change waiting for its version to be saved first, after a second
+            // (#1949): in the heading's row, so the list doesn't move under the pointer.
+            headingAside={
+              <SavingFirstNote
+                siteWide={savingFirstOf(siteWide)}
+                className="mr-1 ml-auto flex-row text-xs"
+              />
+            }
           />
         </div>
         <div className="max-h-[50%] shrink-0 overflow-y-auto border-t border-border">

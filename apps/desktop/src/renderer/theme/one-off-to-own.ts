@@ -2,6 +2,7 @@ import { countOneOffUses } from "@webforge/model";
 import { createStore } from "zustand/vanilla";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OneOffToOwn } from "../fields/index.js";
+import { savingFirstOf } from "../shell/SavingFirstNote.js";
 import { addOneOffToOwnColors, colorFieldsOf, type ThemeAsks } from "./theme-edits.js";
 
 /**
@@ -17,5 +18,6 @@ export function oneOffToOwn(session: EditorSession, asks: ThemeAsks): OneOffToOw
     add: async (hex, name) =>
       (await addOneOffToOwnColors(session, asks, hex, name, isColorField)) !== undefined,
     declined: createStore<readonly string[]>(() => []),
+    saving: savingFirstOf(asks?.siteWide),
   };
 }
