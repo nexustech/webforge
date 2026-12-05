@@ -8,6 +8,7 @@ import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, launchSecondInstance, removeWhenFree, waitForCanvas } from "./launch.js";
+import { saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
 
 // Copy and paste (1.25, F-ED-16): elements copied in one site paste into another opened later,
@@ -110,7 +111,7 @@ test("pastes a Hero copied in another site with its photo, as one undo step", as
     .toBeGreaterThan(0);
   await page.getByRole("tab", { name: "Undo History" }).click();
   await expect(page.locator(".undo-history__step").first()).toHaveText("Pasted Hero");
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 10_000,
   });
   const media = await page.evaluate(async () => {
@@ -202,7 +203,7 @@ test("pastes a copied image into the selected Hero, as one step with its Media i
   await expect(page.locator(".undo-history__step").first()).toHaveText(
     "Pasted image “Pasted image.png”",
   );
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 10_000,
   });
   const site = await page.evaluate(async () => {
@@ -266,7 +267,7 @@ test("places a copied YouTube address in an Embed video, and pastes nothing for 
   await expect(video).toHaveCount(1);
   await page.getByRole("tab", { name: "Undo History" }).click();
   await expect(page.locator(".undo-history__step").first()).toHaveText("Added Embed video");
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 10_000,
   });
   const site = await page.evaluate(async () => {

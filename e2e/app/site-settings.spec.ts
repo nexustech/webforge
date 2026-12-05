@@ -7,6 +7,7 @@ import { ProjectStore } from "@webforge/storage";
 import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 
 // Site Settings (1.17, F-SET-1): opened from the File menu, checked on Save, saved as one undo
@@ -32,7 +33,7 @@ test.afterEach(async () => {
 test("edits Site Settings from the File menu, fixing what Save points at, as one undo step", async () => {
   app = await launchDesktopApp({ args: [sitePath] });
   const page = await app.firstWindow();
-  const status = page.getByRole("banner").getByRole("status");
+  const status = saveStatus(page);
   await expect(status).toHaveText("Saved", { timeout: 30_000 });
 
   await chooseFromMenu(app as ElectronApplication, page, "Site", "Site Settings…");
@@ -71,7 +72,7 @@ test("edits Site Settings from the File menu, fixing what Save points at, as one
 test("Ctrl/Cmd+Z in Site Settings' text undoes the text, not the site's last step (#421 review)", async () => {
   app = await launchDesktopApp({ args: [sitePath] });
   const page = await app.firstWindow();
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 30_000,
   });
   const dialog = page.getByRole("dialog", { name: "Settings", exact: true });

@@ -6,6 +6,7 @@ import type { FileTransferDestination, FileTransferTrust } from "@webforge/model
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishApi } from "../../shared/ipc/publish.js";
+import { watchLogs } from "../testing/log-watch.test-helper.js";
 import { FileTransferDestinationForm, valuesOf } from "./FileTransferDestinationForm.js";
 
 afterEach(cleanup);
@@ -112,6 +113,24 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
       "Name",
       "Redirect old addresses on Apache hosts (.htaccess)",
     ]);
+  });
+
+  it("writes the password nowhere, shown, hidden, or through a failed test (#1794)", async () => {
+    const publish = fakePublish({
+      testConnection: vi.fn(async () => ({ ok: false as const, code: "no-encryption" as const })),
+    });
+    const { user, fill, testConnection } = setUp(undefined, publish);
+    const logs = watchLogs();
+    await fill("Host", "sftp-only.example.com");
+    await fill("User name", "rosa");
+    await fill("Password", "test-only-sftp-password-1794");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+
+    await testConnection();
+    expect(await screen.findByText(/doesn't offer FTPS/)).toBeTruthy();
+    expect(logs.holds("test-only-sftp-password-1794")).toBe(false);
+    logs.stop();
   });
 
   it("shows the folded setting a failed test names, with the focus on it (#1172)", async () => {
@@ -419,8 +438,15 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
 
     await user.click(screen.getByRole("button", { name: "Choose Key File…" }));
     expect(await screen.findByText("Using “id_ed25519”")).toBeTruthy();
+    const logs = watchLogs();
     await fill("Key passphrase", "test-only-passphrase");
+    // Its button says what it shows (#1794); shown and hidden, the passphrase is written nowhere.
+    const passphrase = screen.getByRole("button", { name: "Show passphrase" });
+    await user.click(passphrase);
+    await user.click(passphrase);
     await save();
+    expect(logs.holds("test-only-passphrase")).toBe(false);
+    logs.stop();
 
     expect(onSave).toHaveBeenCalledWith({
       name: "sftp.rosasbakery.co.uk",

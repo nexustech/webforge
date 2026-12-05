@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { watchLogs } from "../testing/log-watch.test-helper.js";
 import { FAKE_MODEL, FAKE_STATUS } from "./fake-assistant.js";
 import { ModelSection } from "./ModelSection.js";
 
@@ -95,14 +96,22 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     expect(await screen.findByText("Signed in.")).toBeDefined();
   });
 
-  it("shows the key typed on request (#1735)", async () => {
+  it("shows the key typed on request, hides it again once saved, and writes it nowhere (#1735, #1794)", async () => {
     const { user } = shown();
     await user.click(screen.getByText("Advanced"));
+    const logs = watchLogs();
     const key = screen.getByLabelText<HTMLInputElement>("An OpenRouter key, instead of signing in");
+    await user.type(key, "test-only-key-1794");
     expect(key.type).toBe("password");
 
     await user.click(screen.getByRole("button", { name: "Show key" }));
     expect(key.type).toBe("text");
+    // Saved, the field empties: the next key pasted starts hidden.
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    await waitFor(() => expect(key.value).toBe(""));
+    expect(key.type).toBe("password");
+    expect(logs.holds("test-only-key-1794")).toBe(false);
+    logs.stop();
   });
 
   it("reads the list again for a new server address, never offering the old one's", async () => {

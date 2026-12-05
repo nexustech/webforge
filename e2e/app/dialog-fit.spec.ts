@@ -1379,7 +1379,8 @@ for (const round of ROUNDS) {
       const ready = context;
 
       // The title bar with its optional controls showing: the phone preview's cue (left on by its
-      // case), Site Check's longest count, Undo with steps, and the connected AI apps' status. That
+      // case), the Advanced mark (#1749), Site Check's longest count, Undo with steps, and the
+      // connected AI apps' status. That
       // needs an app's key in the system's keychain, which Linux's runners haven't got, so Linux
       // checks the title bar without it; Windows and macOS with it.
       if (ready !== undefined && failed < GIVE_UP_AFTER) {
@@ -1407,15 +1408,29 @@ for (const round of ROUNDS) {
             ).toBeEnabled();
             const connected = keychain ? await connectAiApp(ready) : undefined;
             try {
-              let faults: FitFault[] = [];
-              await expect
-                .poll(async () => {
-                  faults = titleBarFaults(await titleBarLayout(page, "99 to fix"));
-                  return faults.length;
-                })
-                .toBe(0)
-                .catch(() => undefined);
-              expectFaults("the title bar", round, faults);
+              // In each mode, as New and Open and Undo's steps fold at other widths in Advanced
+              // (#1749): Simple first, then Advanced mode's mark, at every width (UR-9). The px
+              // popover's case, last, leaves Advanced on; a round that skips it doesn't.
+              const mark = page
+                .getByRole("banner")
+                .getByRole("button", { name: "Advanced", exact: true });
+              for (const level of ["Simple", "Advanced"] as const) {
+                const shown = (await mark.count()) > 0;
+                if (shown !== (level === "Advanced")) {
+                  await chooseFromMenu(app, page, "View", `Use ${level} Mode`);
+                }
+                if (level === "Advanced") await expect(mark).toBeVisible();
+                else await expect(mark).toHaveCount(0);
+                let faults: FitFault[] = [];
+                await expect
+                  .poll(async () => {
+                    faults = titleBarFaults(await titleBarLayout(page, "99 to fix"));
+                    return faults.length;
+                  })
+                  .toBe(0)
+                  .catch(() => undefined);
+                expectFaults(`the title bar in ${level} mode`, round, faults);
+              }
             } finally {
               await connected?.remove();
             }

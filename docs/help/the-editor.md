@@ -18,6 +18,7 @@ When a site is open, the editor fills the window, and the window's title names t
   - **Undo** and **Redo**;
   - the command search;
   - the **Design | Content** switch;
+  - in [Advanced mode](#simple-and-advanced-mode), **Advanced**, or in a window narrower than about 1280 px its icon, angle brackets: click it to choose **Use Simple Mode**;
   - buttons to show or hide the side panels and the bottom panel;
   - while your phone can open the preview, **Phone preview on** with **Stop**, or, in a window narrower than about 1440 px, a phone with a green dot: click it to see the [phone preview](preview.md#on-your-phone)'s code again and to stop it;
   - [Site Check](site-check.md)'s button, showing what it found, such as _5 to fix · 13 tips_ or _No problems_. In a window narrower than about 1200 px it shows only what most needs doing, such as _5 to fix_, or _13 tips_ when there's nothing to fix; hover over it for the whole count. Click it to open Site Check;
@@ -27,7 +28,7 @@ When a site is open, the editor fills the window, and the window's title names t
 - **Right column:** the [Edit panel](edit-panel.md) for whatever you've selected, with tabs beside it for **Site** ([Pages](pages.md) and the menu), [Media](media.md) and [Theme](themes.md).
 - **Bottom panel:** [Site Check](site-check.md). Show or hide it with Ctrl+J (Cmd+J on a Mac).
 
-In a narrower window still, such as a large **Text size** on a small screen, a few more fold to leave room: **New** and **Open** are only in the **Menu** button's **File**, the three panel buttons become one **Panels** button that lists them, ticked while each is shown, and _Saved_ shows as a tick, its words in its tooltip. **Design | Content**, Site Check's count and **Publish** keep their words.
+In a narrower window still, such as a large **Text size** on a small screen, a few more fold to leave room: **New** and **Open** are only in the **Menu** button's **File**, the three panel buttons become one **Panels** button that lists them, ticked while each is shown, and _Saved_ shows as a tick, its words in its tooltip. While Advanced mode is on, its mark takes room too, so **New** and **Open** fold below about 1024 px, and in a very narrow window the arrow beside **Undo** folds away (its steps are in [Undo History](undo-and-history.md)). **Design | Content**, Site Check's count and **Publish** keep their words.
 
 Dialogs, such as **Settings** and **Theme Studio**, open below the title bar, never under the window's own buttons to minimise, maximise and close it. Those buttons work while a dialog is open, and a dialog's own **×** closes only the dialog.
 
@@ -77,6 +78,8 @@ The **Design | Content** switch in the title bar sets what you can change.
 - **Include developer files** when you export.
 
 Switch with **View › Use Advanced Mode**, or in [Settings](settings.md#interface). The mode is yours, not the site's: it doesn't change your site.
+
+While Advanced mode is on, the title bar shows **Advanced** beside **Design** and **Content** (in a window narrower than about 1280 px, its icon, angle brackets). To go back, press it and choose **Use Simple Mode**, or use **View › Use Simple Mode**. In Simple mode the title bar shows nothing.
 
 ## Devices and zoom
 

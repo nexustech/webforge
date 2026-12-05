@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps]
-updated: 2026-12-03
+updated: 2026-12-04
 status: partial
 ---
 
@@ -30,7 +30,7 @@ Under **Advanced**:
 
 - **Review changes before they're made:** off at first, so the assistant changes your site as it works. Turned on, it shows what it would change and waits for you. See [Reviewing changes first](#reviewing-changes-first).
 - **Allow models that may keep requests:** off at first, so only models whose providers don't keep or train on what you send are offered. Turning it on warns you first.
-- **An OpenRouter key, instead of signing in:** paste a key from your OpenRouter account and click **Save Key**. The eye button in a key's field shows what you pasted, to check it first.
+- **An OpenRouter key, instead of signing in:** paste a key from your OpenRouter account and click **Save Key**. The eye button in a key's field shows what you pasted, to check it first, and once the key is saved the field is hidden again.
 
 Each of these buttons, and **Set Limit**, waits for what it needs: until then it's greyed out, and says what to type when you point at it or reach it with Tab.
 

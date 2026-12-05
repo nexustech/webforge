@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { titleBarFaults, titleBarLayout } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { saveStatus } from "./save-status.js";
 import { stubFileDialogs } from "./sites.js";
 
 // The smallest window there is, 960 × 600 (#1166): a site opened there for the first time shows
@@ -222,7 +223,7 @@ for (const [width, height, zoom] of [
   [1366, 768, 1.25],
   [1024, 700, 1.25],
 ] as const) {
-  test(`fits the title bar with the phone preview on, ${width} × ${height} at ${zoom * 100}% text (#1438)`, async () => {
+  test(`fits the title bar with the phone preview and Advanced mode on, ${width} × ${height} at ${zoom * 100}% text (#1438, #1749)`, async () => {
     if (zoom !== 1) {
       await page.evaluate(
         (interfaceZoom) =>
@@ -248,6 +249,9 @@ for (const [width, height, zoom] of [
     await expect(dialog).toHaveCount(0);
 
     const banner = page.getByRole("banner");
+    // Advanced mode's mark beside Design | Content, at every width (UR-9).
+    await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+    await expect(banner.getByRole("button", { name: "Advanced", exact: true })).toBeVisible();
     const words = banner.getByRole("button", { name: "Stop Phone Preview" });
     const icon = banner.getByRole("button", { name: "Phone preview on" });
     if (css >= PHONE_CUE_WORDS) {
@@ -277,13 +281,35 @@ for (const [width, height, zoom] of [
   });
 }
 
+// New and Open fold into the Menu's File below 960 px, or below 1024 px while Advanced mode's mark
+// takes room in the bar (#1749): Simple, the default, keeps them in a 1000 px bar.
+test("keeps New and Open in a 1000 px title bar in Simple mode, and folds them in Advanced (#1749)", async () => {
+  await sizeWindow(1000, 700, 1000);
+  const banner = page.getByRole("banner");
+  const newSite = banner.getByRole("button", { name: /^New Site/ });
+  const openSite = banner.getByRole("button", { name: /^Open Site/ });
+  const mark = banner.getByRole("button", { name: "Advanced", exact: true });
+  await expect(mark).toHaveCount(0);
+  await expect(newSite).toBeVisible();
+  await expect(openSite).toBeVisible();
+
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await expect(mark).toBeVisible();
+  await expect(newSite).toBeHidden();
+  await expect(openSite).toBeHidden();
+
+  await chooseFromMenu(app, page, "View", "Use Simple Mode");
+  await expect(mark).toHaveCount(0);
+  await expect(newSite).toBeVisible();
+});
+
 test("folds the panel buttons into one Panels menu in a narrow title bar, ticked as shown (#1195)", async () => {
   await atTextSize(1.5, 1280);
   const banner = page.getByRole("banner");
   // New and Open are in the Menu's File only, and the save status is its tick.
   await expect(banner.getByRole("button", { name: /^New Site/ })).toBeHidden();
-  await expect(banner.getByRole("status")).toHaveAttribute("data-status", "saved");
-  await expect(banner.getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
+  await expect(saveStatus(page)).toHaveText("Saved");
 
   await expect(banner.getByRole("button", { name: "Show or Hide Left Panels" })).toBeHidden();
   await banner.getByRole("button", { name: "Show or hide panels" }).click();
