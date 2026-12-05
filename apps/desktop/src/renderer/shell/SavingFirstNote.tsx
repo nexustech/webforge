@@ -37,18 +37,20 @@ export function useSavingFirst(siteWide: SavingFirst | undefined): boolean {
  * Says, in the area of the control that made it, that a change waits while a version of the site
  * is saved first (#1949, UI rules §8.1): editor-ui's `Loading`, so it shows only once the save has
  * taken `LOADING_DELAY_MS` (1 s), and its status is there from the start for a screen reader. One
- * for every control whose change waits: the Theme panel, Theme Studio and Add to Your Colours.
+ * for every place whose change waits: the Theme panel, Theme Studio, Add to Your Colours and the
+ * Site panel.
  */
 export function SavingFirstNote({
   siteWide,
   className,
 }: {
   readonly siteWide: SavingFirst | undefined;
-  readonly className?: string;
+  /** Where it sits in its place: each lays it out in a row. */
+  readonly className: string;
 }) {
   const saving = useSavingFirst(siteWide);
   return (
-    <Loading busy={saving} className={className ?? "flex-row text-xs"}>
+    <Loading busy={saving} className={className}>
       {t("versionHistory.savingFirst")}
     </Loading>
   );
