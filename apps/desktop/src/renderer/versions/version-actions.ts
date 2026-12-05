@@ -3,13 +3,12 @@ import { formatFileSize, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc } from "@webforge/model";
 import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
-import type { ProjectResult } from "../../shared/ipc/project.js";
+import type { ProjectFailureReason } from "../../shared/ipc/project.js";
 import {
   VERSION_NAME_MAX,
   type VersionSummary,
   type VersionsApi,
 } from "../../shared/ipc/versions.js";
-import { openFailureMessage } from "../../shared/open-failure.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
@@ -17,6 +16,7 @@ import type { VersionActions, VersionList } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
 import { previewPageOf } from "../preview/index.js";
 import type { SiteWideAction } from "../shell/confirm-site-wide.js";
+import { openSiteWith } from "../start/index.js";
 import { fit, newSiteName, versionName } from "./version-words.js";
 
 /** What the person is told: a toast in the app. */
@@ -220,23 +220,21 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       session.flush();
       const site = session.history.document.getState().settings.general.name;
       const name = newSiteName(site, versionName(version));
-      let result: ProjectResult;
-      try {
-        result = await versions.openAsNewSite(sessionId(), version.id, name);
-      } catch (error) {
-        reportFailure("versions.openAsNewSite", error);
-        notify.error(t("site.openFailed.unknown"));
-        return;
-      }
-      if (result.status === "opened") {
-        restart();
-      } else if (result.status === "failed") {
-        notify.error(
-          result.reason === "not-found"
-            ? t("versionHistory.openFailed.gone")
-            : openFailureMessage(result.reason),
-        );
-      }
+      // As every other open (#1788): it waits for one already going, says nothing while its Save
+      // dialog is up, says it's opening once a file is chosen, and starts the window over after.
+      let failed: ProjectFailureReason | undefined;
+      const message = await openSiteWith(
+        async () => {
+          const result = await versions.openAsNewSite(sessionId(), version.id, name);
+          if (result.status === "failed") failed = result.reason;
+          return result;
+        },
+        restart,
+        { choosing: true },
+      );
+      if (message === undefined) return;
+      // A version deleted meanwhile is said as Version History says it.
+      notify.error(failed === "not-found" ? t("versionHistory.openFailed.gone") : message);
     },
 
     async cleanUp() {

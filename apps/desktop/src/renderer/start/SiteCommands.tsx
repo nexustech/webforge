@@ -12,7 +12,7 @@ import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { NewSiteDialog } from "./NewSiteDialog.js";
 import { OpenRecent, type ShownRecentSites } from "./OpenRecent.js";
-import { openSiteWith, siteChosen } from "./open-site.js";
+import { openSiteWith, siteAsking, siteChosen } from "./open-site.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
 import { answersFromBrief, type QuickStartAnswers } from "./quick-start.js";
 import type { StartupNotice } from "./startup-notices.js";
@@ -25,7 +25,7 @@ export type SiteCommandsProps = {
     ProjectApi,
     "create" | "open" | "openZip" | "listRecent" | "openRecent" | "clearRecent"
   > &
-    Partial<Pick<ProjectApi, "onChosen">>;
+    Partial<Pick<ProjectApi, "onChosen" | "onAsking">>;
   /** Lists the templates New Site offers; injectable for tests. Defaults to the preload API. */
   readonly templates?: Pick<TemplatesApi, "list">;
   /** Starts the window over with the newly opened site; injectable for tests. */
@@ -102,8 +102,9 @@ export function SiteCommands({
     readonly askAbout?: boolean;
   } | null>(null);
   // Main says when the person has chosen a file in its dialog: only then does the window say a site
-  // is opening (#1745).
+  // is opening (#1745); and when it asks them something again, the window says nothing (#1788).
   useEffect(() => (project ?? window.webforge.project).onChosen?.(siteChosen), [project]);
+  useEffect(() => (project ?? window.webforge.project).onAsking?.(siteAsking), [project]);
 
   // What's open, as a brief arriving reads it.
   const shown = useRef(open);

@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { applyCustomCss, applySiteStyles, applyThemePreviewCss } from "./site-styles.js";
+import {
+  applyCustomCss,
+  applySiteStyles,
+  applyThemePreviewCss,
+  applyUncompiledCss,
+} from "./site-styles.js";
 
 describe("applySiteStyles", () => {
   it("keeps one site <style> first in the head and updates it in place", () => {
@@ -49,7 +54,9 @@ describe("applyCustomCss (6.8)", () => {
           ? "custom"
           : element.hasAttribute("data-webforge-theme-preview")
             ? "preview"
-            : "puck",
+            : element.hasAttribute("data-webforge-uncompiled-css")
+              ? "uncompiled"
+              : "puck",
     );
 
   it("keeps the site's own CSS right after its compiled CSS, whichever comes first", () => {
@@ -83,5 +90,22 @@ describe("applyCustomCss (6.8)", () => {
     applyThemePreviewCss(doc, "");
     expect(order(doc)).toEqual(["site", "preview", "custom", "puck"]);
     expect(doc.head.querySelector("style[data-webforge-theme-preview]")?.textContent).toBe("");
+  });
+
+  it("puts the rules not compiled yet right after the site's CSS, before a theme being chosen (#1944)", () => {
+    const doc = document.implementation.createHTMLDocument();
+    const puck = doc.createElement("style");
+    doc.head.append(puck);
+
+    applyCustomCss(doc, ".mine{}");
+    applyThemePreviewCss(doc, ":root{--color-primary:red}");
+    applyUncompiledCss(doc, ".pt-[13px]{padding-top:13px}");
+    applySiteStyles(doc, { css: ".a{}", bodyClass: "" });
+    expect(order(doc)).toEqual(["site", "uncompiled", "preview", "custom", "puck"]);
+
+    applySiteStyles(doc, { css: ".b{}", bodyClass: "" });
+    applyUncompiledCss(doc, "");
+    expect(order(doc)).toEqual(["site", "uncompiled", "preview", "custom", "puck"]);
+    expect(doc.head.querySelector("style[data-webforge-uncompiled-css]")?.textContent).toBe("");
   });
 });

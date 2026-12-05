@@ -3,6 +3,7 @@ import type { IpcMain } from "electron";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerIpcHandler } from "./ipc.js";
+import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 
@@ -16,6 +17,13 @@ export type VersionsOptions = {
   readonly versionsKept: () => Promise<number>;
   /** Runs before another site replaces the open one, as for Open Site (the Recent list's picture). */
   readonly beforeSwitch?: () => Promise<void>;
+  /** Main's one switch of site at a time (#1778), which Open as New Site takes its turn in. */
+  readonly queue: OpenQueue;
+  /**
+   * Tells the window the person has chosen where Open as New Site saves the new site, so it says
+   * the site is opening only from then (#1745, #1788).
+   */
+  readonly chosen?: () => void;
   /** Asks the renderer to save its last changes, before a version is saved. */
   readonly flush?: () => Promise<void>;
   /** The time, in milliseconds: `Date.now` unless a test sets it. */
@@ -51,6 +59,7 @@ export function registerVersionsHandlers(
   options: VersionsOptions,
 ): Versions {
   const { session, dialogs, captureCanvas, versionsKept, beforeSwitch, flush } = options;
+  const { queue } = options;
   const now = options.now ?? Date.now;
   /** When each opening's last version before a change to every page was saved. */
   const lastBeforeSiteWide = new Map<string, number>();
@@ -112,11 +121,17 @@ export function registerVersionsHandlers(
     }
     const path = await dialogs.chooseNewProjectPath(name);
     if (path === undefined) return { status: "canceled" };
-    await beforeSwitch?.();
-    return session.create(path, {
-      name,
-      fill: async ({ store }) => fillFromSitePackage(store, read.pack),
-    });
+    options.chosen?.();
+    return queue.run(
+      async () => {
+        await beforeSwitch?.();
+        return session.create(path, {
+          name,
+          fill: async ({ store }) => fillFromSitePackage(store, read.pack),
+        });
+      },
+      () => ({ status: "canceled" as const }),
+    );
   });
   return {
     saveVersionBefore: (sessionId, name) => save(sessionId, name, "before-site-wide"),

@@ -56,6 +56,15 @@ export function siteChosen(): void {
   if (opening?.choosing === true) setOpening({ ...opening, choosing: false });
 }
 
+/**
+ * Main asks the person something again (`project:asking`, #1788): Open Site from ZIP's Save
+ * dialog, or a damaged site's backups. The window hides its notice until the next
+ * {@link siteChosen}, so it never shows under the question. Nothing is opening: nothing.
+ */
+export function siteAsking(): void {
+  if (opening?.choosing === false) setOpening({ ...opening, choosing: true });
+}
+
 /** What had the focus when the open that has just failed started, to give it back. */
 let failedFrom: Element | null = null;
 

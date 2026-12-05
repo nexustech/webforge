@@ -128,6 +128,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     requestFlush,
     capture: async () => lifecycle.sitePicture?.capture(lifecycle.mainWindow()),
     recent: recentSites,
+    tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
   });
   const openSite = (path: string) =>
     openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
@@ -136,6 +137,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const handOff = createHandOff({
     currentPath: () => projectSession.currentPath(),
     leaveSite: () => siteSwitch.leaveSite(),
+    queue: siteSwitch.switches.queue,
     open: openSite,
     chooseSite: () => dialogs.project.chooseProjectToOpen(),
     ...handOffWindow({ lifecycle, openWindow: (prefs) => mainWindows.open(prefs), dialog }),
@@ -219,7 +221,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     dialogs: dialogs.project,
     captureCanvas: () => captureCanvas(lifecycle.mainWindow()),
     versionsKept,
-    beforeSwitch: () => siteSwitch.leaveSite(),
+    ...siteSwitch.switches,
     flush: requestFlush,
     userData: app.getPath("userData"),
     packaged: app.isPackaged,
@@ -284,7 +286,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       options: {
         recovery: { backups, dialogs: parts.recoveryDialogs },
         recent: recentSites,
-        beforeSwitch: () => siteSwitch.leaveSite(),
+        ...siteSwitch.switches,
         template: templates.template,
         flush: requestFlush,
         keptCopies,
@@ -295,7 +297,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       writeText: (text) => electron.clipboard.writeText(text),
       copySecret: (secret) => secretClipboard.copy(secret),
       choosePostFiles: dialogs.posts.choosePostFiles,
-      tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
     }),
     output.publishCalls,
     output.netlify,

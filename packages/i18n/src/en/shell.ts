@@ -22,13 +22,12 @@ export const shell = {
   "ui.close": "Close",
   // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
   "ui.removeNamed": "Remove “{name}”",
-  // A secret field's button (#1735): what it will do, by what the field holds.
+  // A secret field's button (#1735), by what the field holds: a toggle, pressed while it's shown,
+  // so one name says it either way (#1794).
   "ui.password.show": "Show password",
-  "ui.password.hide": "Hide password",
   "ui.token.show": "Show token",
-  "ui.token.hide": "Hide token",
   "ui.key.show": "Show key",
-  "ui.key.hide": "Hide key",
+  "ui.passphrase.show": "Show passphrase",
   // A file's size (#1732): a kilobyte is 1,000 bytes, written "KB" as Media always has.
   "ui.fileSize.kb": "{size} KB",
   "ui.fileSize.mb": "{size} MB",

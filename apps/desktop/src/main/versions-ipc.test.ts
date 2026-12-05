@@ -7,6 +7,7 @@ import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../shared/ipc/versions.js";
+import { createOpenQueue } from "./open-queue.js";
 import { ProjectSession } from "./project-session.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
@@ -60,6 +61,7 @@ function setUp(options: Partial<VersionsOptions> = {}) {
     captureCanvas: async () => JPEG,
     versionsKept: async () => 5,
     beforeSwitch,
+    queue: createOpenQueue(),
     ...options,
   });
   const invoke = (channel: string, ...args: unknown[]) => {
@@ -217,6 +219,7 @@ describe("the versions IPC calls (4.6)", () => {
     const versions = registerVersionsHandlers({ handle: () => undefined } as never, () => true, {
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
+      queue: createOpenQueue(),
       captureCanvas: async () => undefined,
       versionsKept: async () => 5,
       now: () => 0,
@@ -296,6 +299,55 @@ describe("the versions IPC calls (4.6)", () => {
     });
   });
 
+  it("opens a version as a new site only once a switch of site already running has ended (#1778)", async () => {
+    const queue = createOpenQueue();
+    const { invoke, sessionId, beforeSwitch } = setUp({ queue });
+    const saved = (await invoke("versions:save", sessionId, {
+      name: "First",
+      reason: "manual",
+    })) as { version: VersionSummary };
+    let release: () => void = () => undefined;
+    // A site handed over, say, opening as the person asks for the version.
+    const running = queue.run(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      () => undefined,
+    );
+
+    const opening = invoke("versions:open-as-new-site", sessionId, saved.version.id, "Copy");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(beforeSwitch).not.toHaveBeenCalled();
+
+    release();
+    await running;
+    expect(await opening).toMatchObject({ status: "opened", project: { name: "Copy" } });
+    expect(beforeSwitch).toHaveBeenCalledOnce();
+    await session.close();
+  });
+
+  it("tells the window once the new site's file is chosen, never when its dialog is canceled (#1788)", async () => {
+    const chosen = vi.fn();
+    const { invoke, sessionId } = setUp({ chosen });
+    const saved = (await invoke("versions:save", sessionId, {
+      name: "First",
+      reason: "manual",
+    })) as { version: VersionSummary };
+
+    const canceled = setUp({ chosen, dialogs: { chooseNewProjectPath: async () => undefined } });
+    expect(
+      await canceled.invoke("versions:open-as-new-site", sessionId, saved.version.id, "Copy"),
+    ).toEqual({ status: "canceled" });
+    expect(chosen).not.toHaveBeenCalled();
+
+    expect(
+      await invoke("versions:open-as-new-site", sessionId, saved.version.id, "Copy"),
+    ).toMatchObject({ status: "opened" });
+    expect(chosen).toHaveBeenCalledOnce();
+    await session.close();
+  });
+
   it("refuses a renderer it doesn't trust", async () => {
     const handlers = new Map<string, Handler>();
     registerVersionsHandlers(
@@ -304,6 +356,7 @@ describe("the versions IPC calls (4.6)", () => {
       {
         session,
         dialogs: { chooseNewProjectPath: async () => undefined },
+        queue: createOpenQueue(),
         captureCanvas: async () => undefined,
         versionsKept: async () => 5,
       },
@@ -360,6 +413,7 @@ describe("the versions IPC calls (4.6)", () => {
       {
         session,
         dialogs: { chooseNewProjectPath: async () => undefined },
+        queue: createOpenQueue(),
         captureCanvas: async () => JPEG,
         versionsKept: async () => 5,
         flush,
@@ -390,6 +444,7 @@ describe("the versions IPC calls (4.6)", () => {
   it("opens nothing when the version has gone, or the person cancels", async () => {
     const { invoke, sessionId } = setUp({
       dialogs: { chooseNewProjectPath: async () => undefined },
+      queue: createOpenQueue(),
     });
     expect(
       await invoke("versions:open-as-new-site", sessionId, crypto.randomUUID(), "Copy"),
@@ -414,6 +469,7 @@ describe("versionsFeature (#985)", () => {
   const options = (): VersionsOptions => ({
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
+    queue: createOpenQueue(),
     captureCanvas: async () => JPEG,
     versionsKept: async () => 5,
   });

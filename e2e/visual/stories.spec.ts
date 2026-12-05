@@ -462,6 +462,11 @@ for (const build of BUILDS) {
           // Screenshots in the development presets; the curated themes' look is the theme
           // stories' own screenshots (2.13), and the nightly run checks them with axe.
           const screenshot = build.package !== "site-components" || PR_PRESETS.includes(theme);
+          // A story tagged "hovered" is drawn with the pointer on what its play marked with
+          // `data-story-hover` (#1794): a hover's look, which a synthetic event can't give.
+          if (story.tags.includes("hovered")) {
+            await page.locator("[data-story-hover]").first().hover();
+          }
           if (SCREENSHOTS && screenshot) {
             const name =
               device === undefined

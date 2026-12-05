@@ -6,6 +6,8 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectResult } from "../shared/ipc-contract.js";
+import { createHandOff } from "./hand-off.js";
+import { createOpenQueue } from "./open-queue.js";
 import { type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { setUsageSink, type UsageEvent } from "./usage.js";
@@ -26,7 +28,7 @@ const bakery = { name: "Rosa's Bakery", theme: "bistro", template: "cafe" };
 
 function setUp(
   dialogs: Partial<ProjectDialogs> = {},
-  options: Parameters<typeof registerProjectHandlers>[4] = {},
+  options: Partial<Parameters<typeof registerProjectHandlers>[4]> = {},
 ) {
   const handlers = new Map<string, Handler>();
   const ipc = {
@@ -68,7 +70,8 @@ function setUp(
       chooseKeptCopyToSave: async () => undefined,
       ...dialogs,
     },
-    options,
+    // A queue of its own unless the test shares one (#1778, #1788).
+    { queue: createOpenQueue(), ...options },
   );
   const invoke = (channel: string, senderUrl = APP_URL, ...args: unknown[]) => {
     const handler = handlers.get(channel);
@@ -250,6 +253,45 @@ describe("registerProjectHandlers", () => {
     expect(recovery.dialogs.ask).not.toHaveBeenCalled();
   });
 
+  describe("tells the window when main asks the person again (#1788)", () => {
+    it("a damaged site: asking before each of its backups' questions, chosen after each", async () => {
+      const steps: string[] = [];
+      const recovery = {
+        backups: {
+          list: vi.fn(() => [{ path: "/backups/a/1.wforge", takenAt: new Date(0) }]),
+          restore: vi.fn(() => ""),
+        },
+        dialogs: {
+          ask: vi.fn(async () => {
+            steps.push("restore a backup?");
+            return "choose" as const;
+          }),
+          chooseBackup: vi.fn(async () => {
+            steps.push("which backup?");
+            return undefined;
+          }),
+        },
+      };
+      const { invoke, session } = setUp(
+        {},
+        { recovery, chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
+      );
+      session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
+
+      // Canceled at the second question: the window's wait ends.
+      await expect(invoke("project:open")).resolves.toEqual({ status: "canceled" });
+      expect(steps).toEqual([
+        "chosen",
+        "asking",
+        "restore a backup?",
+        "chosen",
+        "asking",
+        "which backup?",
+        "chosen",
+      ]);
+    });
+  });
+
   it("saves the open site before another replaces it", async () => {
     const order: string[] = [];
     const beforeSwitch = vi.fn(async () => {
@@ -386,6 +428,51 @@ describe("a site's ZIP (4.7)", () => {
     return path;
   }
 
+  it("tells the window chosen once the ZIP is chosen, asking before where to save it, chosen after (#1788)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const steps: string[] = [];
+    const { invoke, session } = setUp(
+      {
+        chooseSiteZipToOpen: async () => {
+          steps.push("the ZIP's dialog");
+          return zip;
+        },
+        chooseNewProjectPath: async () => {
+          steps.push("the Save dialog");
+          return "/sites/Rosa.wforge";
+        },
+      },
+      { chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
+    );
+    session.create.mockImplementation(() => {
+      steps.push("make the site");
+      return opened;
+    });
+
+    await expect(invoke("project:open-zip")).resolves.toEqual(opened);
+    expect(steps).toEqual([
+      "the ZIP's dialog",
+      "chosen",
+      "asking",
+      "the Save dialog",
+      "chosen",
+      "make the site",
+    ]);
+  });
+
+  it("is canceled when its Save dialog is, so the window's wait ends (#1788)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const steps: string[] = [];
+    const { invoke, session } = setUp(
+      { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath: async () => undefined },
+      { chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
+    );
+
+    await expect(invoke("project:open-zip")).resolves.toEqual({ status: "canceled" });
+    expect(steps).toEqual(["chosen", "asking"]);
+    expect(session.create).not.toHaveBeenCalled();
+  });
+
   it("saves a copy of the open site where the person chooses, its last changes first", async () => {
     const order: string[] = [];
     const chooseSiteZipToSave = vi.fn(async (_name: string) => {
@@ -452,8 +539,8 @@ describe("a site's ZIP (4.7)", () => {
 
     await expect(invoke("project:open-zip")).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
-    // Once, after the last dialog: the window says it's opening only from then (#1745).
-    expect(chosen).toHaveBeenCalledOnce();
+    // After each dialog: the window says it's opening from then (#1745, #1788).
+    expect(chosen).toHaveBeenCalledTimes(2);
     expect(beforeSwitch).toHaveBeenCalled();
     expect(session.create).toHaveBeenCalledWith("/sites/Rosa.wforge", {
       name: "Rosa's Bakery",
@@ -657,5 +744,93 @@ describe("the copy from before an update (#1525)", () => {
     await expect(
       over.invoke("project:save-kept-copy", APP_URL, project.sessionId),
     ).resolves.toEqual({ status: "failed", reason: "open-site" });
+  });
+});
+
+describe("one switch of site at a time, with a site handed over (#1778)", () => {
+  it("opens a site handed over during an open from Recent only once that open has ended", async () => {
+    const queue = createOpenQueue();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const steps: string[] = [];
+    const { invoke, session } = setUp(
+      {},
+      {
+        queue,
+        recent: {
+          list: async () => [],
+          pathOf: async () => "/sites/Older.wforge",
+          remove: async () => undefined,
+          setPinned: async () => undefined,
+          clearUnpinned: async () => undefined,
+        },
+      },
+    );
+    session.open.mockImplementationOnce(() => {
+      steps.push("open Older");
+      return held.then(() => {
+        steps.push("opened Older");
+        return opened;
+      }) as unknown as typeof opened;
+    });
+    const handOff = createHandOff({
+      queue,
+      currentPath: () => "/sites/Older.wforge",
+      leaveSite: async () => {
+        steps.push("save before the hand-off");
+      },
+      open: async (path) => {
+        steps.push(`open ${basename(path, ".wforge")}`);
+        return opened;
+      },
+      focus: () => undefined,
+      show: () => undefined,
+      failed: async () => false,
+      chooseSite: async () => undefined,
+    });
+
+    const fromRecent = invoke("project:open-recent", APP_URL, "a".repeat(32));
+    await vi.waitFor(() => expect(steps).toEqual(["open Older"]));
+    const handedOver = handOff.open("/sites/Handed.wforge");
+    // While the open from Recent runs, the hand-off neither saves nor opens.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(steps).toEqual(["open Older"]);
+
+    release();
+    await expect(fromRecent).resolves.toEqual(opened);
+    await handedOver;
+    expect(steps).toEqual([
+      "open Older",
+      "opened Older",
+      "save before the hand-off",
+      "open Handed",
+    ]);
+  });
+
+  it("gives an open from Recent that a later hand-off replaced while it waited as canceled, never an error", async () => {
+    const queue = createOpenQueue();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { invoke } = setUp({}, { queue });
+    // A switch runs: a close, say.
+    const running = queue.run(
+      () => held,
+      () => undefined,
+    );
+    const fromDialog = invoke("project:open");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const later = queue.run(
+      async () => "handed over",
+      () => "superseded",
+    );
+
+    await expect(fromDialog).resolves.toEqual({ status: "canceled" });
+    release();
+    await running;
+    await expect(later).resolves.toBe("handed over");
   });
 });

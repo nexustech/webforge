@@ -557,6 +557,108 @@ export function underHeaderPxClasses(classes: Iterable<string>): string[] {
   return [...found];
 }
 
+/**
+ * Where Tailwind's `md:` and `lg:` start ({@link BREAKPOINT_PREFIX}), as its compiled CSS has them:
+ * the themes' phone width, then a desktop's.
+ */
+const BREAKPOINT_START: Readonly<Record<Exclude<Breakpoint, "mobile">, string>> = {
+  tablet: "48rem",
+  desktop: "64rem",
+};
+
+/** Each device's own widths, as a media query: the canvas shows one device at a time. */
+const DEVICE_MEDIA: Readonly<Record<Breakpoint, string>> = {
+  mobile: `(width < ${BREAKPOINT_START.tablet})`,
+  tablet: `(width >= ${BREAKPOINT_START.tablet}) and (width < ${BREAKPOINT_START.desktop})`,
+  desktop: `(width >= ${BREAKPOINT_START.desktop})`,
+};
+
+/** The devices each prefix {@link boxClasses} gives applies on, smallest first. */
+const PREFIX_DEVICES: ReadonlyMap<string, readonly Breakpoint[]> = new Map(
+  Object.entries(DEVICE_RANGE).map(([run, prefix]) => [prefix, run.split(" ") as Breakpoint[]]),
+);
+
+/** Each side's letter in a class, and the pair it belongs to (`x` or `y`). */
+const SIDE_CLASS: Readonly<Record<BoxSide, { readonly short: string; readonly axis: string }>> = {
+  top: { short: "t", axis: "y" },
+  right: { short: "r", axis: "x" },
+  bottom: { short: "b", axis: "y" },
+  left: { short: "l", axis: "x" },
+};
+
+/** The sides each letter after `p` or `m` sets. */
+const LETTER_SIDES: Readonly<Record<string, readonly BoxSide[]>> = {
+  t: ["top"],
+  r: ["right"],
+  b: ["bottom"],
+  l: ["left"],
+  x: ["left", "right"],
+  y: ["top", "bottom"],
+};
+
+/** `name` as a CSS class selector, each character a class name can't hold as it is escaped. */
+function classSelector(name: string): string {
+  return `.${name.replace(/[^a-zA-Z0-9_-]/g, (character) => `\\${character}`)}`;
+}
+
+/**
+ * The CSS of each px side among `classes` (C4a), as Tailwind compiles it, for the canvas to show
+ * at once while its CSS is compiled again (#1944): a px side's class isn't in
+ * {@link BOX_CLASS_SAFELIST}, and once its old size's class is gone the side would have no padding
+ * or margin until the compile. Other classes are left out; "" when none is a px side.
+ *
+ * Laid over the compiled CSS, in its `utilities` layer, it must give each element what the compiled
+ * CSS will. A rule written later wins over the compiled ones, so each class's rule is written for
+ * each side and each device it applies on, and on a larger device only where the element has no
+ * class of that device for the side: in `pt-16 md:pt-[13px] lg:pt-20`, Desktop keeps `lg:pt-20`.
+ * Only the mobile-first chain {@link boxClasses} gives a side every device sizes has such classes:
+ * a side's device ranges (`max-md:`, `md:max-lg:`, or `md:` for Tablet and Desktop) never overlap.
+ * The test is a class name's start, so a range's `max-lg:pt-` is never taken for `lg:pt-`.
+ */
+export function boxPxRules(classes: Iterable<string>): string {
+  const rules: string[] = [];
+  for (const name of new Set(classes)) {
+    const side =
+      /^((?:[a-z-]+:)*)([pm])([trblxy])-\[(\d+(?:\.\d+)?)px\]$/.exec(name) ??
+      /^((?:[a-z-]+:)*)(p)(t)-\[calc\(var\(--wf-header-h\)\+(\d+(?:\.\d+)?)px\)\]$/.exec(name);
+    const devices = PREFIX_DEVICES.get(side?.[1] ?? "-");
+    if (side === null || devices === undefined) continue;
+    const [, , kind = "", letter = "", px = ""] = side;
+    const property = kind === "p" ? "padding" : "margin";
+    const value = name.includes("calc(") ? `calc(var(--wf-header-h) + ${px}px)` : `${px}px`;
+    for (const each of LETTER_SIDES[letter] ?? []) {
+      const { short, axis } = SIDE_CLASS[each];
+      for (const [index, device] of devices.entries()) {
+        // The classes of the devices after the prefix's first, up to this one, that set the side.
+        const larger = BREAKPOINT_PREFIX.filter(([breakpoint]) =>
+          devices.slice(1, index + 1).includes(breakpoint),
+        ).flatMap(([, prefix]) =>
+          [short, axis].flatMap((letters) => [
+            `[class^="${prefix}${kind}${letters}-"]`,
+            `[class*=" ${prefix}${kind}${letters}-"]`,
+          ]),
+        );
+        const selector = `${classSelector(name)}${larger.length === 0 ? "" : `:not(${larger.join(", ")})`}`;
+        rules.push(
+          `  @media ${DEVICE_MEDIA[device]} {`,
+          `    ${selector} {`,
+          `      ${property}-${each}: ${value};`,
+          "    }",
+          "  }",
+        );
+      }
+    }
+  }
+  if (rules.length === 0) return "";
+  return [
+    "/* The px sides the canvas's CSS has no rule for yet, until it's compiled again (#1944). */",
+    "@layer utilities {",
+    ...rules,
+    "}",
+    "",
+  ].join("\n");
+}
+
 /** `units` Tailwind spacing units as a CSS length. A declaration: the safelist above uses it. */
 function unitsLength(units: number): string {
   return `var(--spacing)*${units}`;
