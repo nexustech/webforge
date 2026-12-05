@@ -52,6 +52,9 @@ export default defineConfig({
               browserName: "chromium" as const,
               channel: "msedge",
               reducedMotion: "reduce" as const,
+              // A launch that hangs fails within 45 s, before the test's own 60 s, saying so, rather
+              // than running out the job's 26 minutes in silence, as once on a fresh runner (#2017).
+              launchOptions: { timeout: 45_000 },
             },
           },
         ]
