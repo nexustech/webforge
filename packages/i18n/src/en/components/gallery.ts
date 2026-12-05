@@ -8,6 +8,10 @@ export const gallery = {
   "field.galleryLayout.grid": "Grid",
   "field.galleryLayout.masonry": "Natural shapes",
   "field.galleryLayout.featured": "First image large",
+  // Its settings (#1531, CP-1).
+  "field.galleryAcross": "Images across",
+  "field.galleryAcross.help": "On a wide page. A tablet shows at most three, and a phone two.",
+  "field.galleryGap": "Space between images",
   "field.images": "Images",
   "starter.galleryTitle": "Our work",
   // A gallery's lightbox on an exported site (2.7a). "{n} of {total}": "3 of 8".

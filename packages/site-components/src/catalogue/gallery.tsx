@@ -1,42 +1,198 @@
 import { t } from "@webforge/i18n/components";
+import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { Picture } from "../picture.js";
+import { PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { SectionTitle } from "../typography.js";
+import type { GAPS } from "./basic.js";
+import { CUT_SHAPES, type CutShape } from "./image-shapes.js";
 
 const GALLERY_LAYOUTS = ["grid", "masonry", "featured"] as const;
+type GalleryLayout = (typeof GALLERY_LAYOUTS)[number];
+
+/** How many images go across on a wide page (#1531, CP-1). */
+const ACROSS = ["2", "3", "4", "5", "6"] as const;
+type Across = (typeof ACROSS)[number];
+
+/** The space between a Gallery's images: the section's spacing's first three steps (#1531). */
+const GALLERY_GAPS = [
+  "none",
+  "small",
+  "medium",
+] as const satisfies readonly (typeof GAPS)[number][];
+type GalleryGap = (typeof GALLERY_GAPS)[number];
 
 /**
- * Each layout's classes for the element that holds the images (the slot's, see `SlotComponent`):
- * square crops in a grid; their own shapes in columns, which read down each column, so the tab
- * and reading order runs down too; or the first image large in a grid. Grid and the first image
- * large keep the order the images have.
+ * How many images go across, on a phone, a tablet and a wide page, for each count on a wide page
+ * (#1531): at most two on a phone, so none is narrower than a thumb can tap, and at most three on
+ * a tablet (product owner, 27 Nov 2026). Grid and Natural shapes; the first image large has its
+ * own, {@link FEATURED_COLUMNS}.
  */
-const IMAGES_CLASSES: Readonly<Record<(typeof GALLERY_LAYOUTS)[number], string>> = {
-  grid: "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 [&_img]:aspect-square [&_img]:h-full [&_img]:object-cover",
-  masonry: "columns-2 gap-4 md:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid",
-  featured:
-    "grid grid-cols-2 gap-4 md:grid-cols-4 [&_img]:aspect-square [&_img]:h-full [&_img]:object-cover [&>*:first-child]:col-span-2 [&>*:first-child]:row-span-2",
+const COUNTS: Readonly<Record<Across, readonly [phone: number, tablet: number, wide: number]>> = {
+  "2": [2, 2, 2],
+  "3": [2, 3, 3],
+  "4": [2, 3, 4],
+  "5": [2, 3, 5],
+  "6": [2, 3, 6],
 };
 
 /**
- * A gallery of images (2.7a, G10): a title and its images, in a grid of squares, in columns of
- * their own shapes, or with the first one large. Every image opens larger: `webforge.js`'s
- * "lightbox" behaviour shows it in the page, to go through with the buttons, the arrow keys or a
- * swipe; without JavaScript, its link opens its largest file.
+ * Each count's grid columns, split where the gap goes so the defaults give today's classes in
+ * today's order: its phone's, then its tablet's and wide page's. Every class whole, for Tailwind.
+ */
+const GRID_COLUMNS: Readonly<Record<Across, readonly [string, string]>> = {
+  "2": ["grid-cols-2", ""],
+  "3": ["grid-cols-2", "md:grid-cols-3"],
+  "4": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-4"],
+  "5": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-5"],
+  "6": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-6"],
+};
+
+/** Natural shapes' columns, as {@link GRID_COLUMNS}. */
+const MASONRY_COLUMNS: Readonly<Record<Across, readonly [string, string]>> = {
+  "2": ["columns-2", ""],
+  "3": ["columns-2", "md:columns-3"],
+  "4": ["columns-2", "md:columns-3 lg:columns-4"],
+  "5": ["columns-2", "md:columns-3 lg:columns-5"],
+  "6": ["columns-2", "md:columns-3 lg:columns-6"],
+};
+
+/**
+ * The first image large's columns, its first image two across and two down. It has always shown
+ * four on a tablet, which it keeps at four; at five or six a tablet shows three (#1531).
+ */
+const FEATURED_COLUMNS: Readonly<Record<Across, readonly [string, string]>> = {
+  "2": ["grid-cols-2", ""],
+  "3": ["grid-cols-2", "md:grid-cols-3"],
+  "4": ["grid-cols-2", "md:grid-cols-4"],
+  "5": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-5"],
+  "6": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-6"],
+};
+
+/** Each space's classes: between grid cells, and below each image in columns. */
+const GAP_CLASSES: Readonly<Record<GalleryGap, { readonly grid: string; readonly below: string }>> =
+  {
+    none: { grid: "gap-0", below: "[&>*]:mb-0" },
+    small: { grid: "gap-4", below: "[&>*]:mb-4" },
+    medium: { grid: "gap-8", below: "[&>*]:mb-8" },
+  };
+
+/** Each cut shape's classes for a Gallery's images (`IMAGE_SHAPE`'s, on the images inside). */
+const SHAPE_CLASSES: Readonly<Record<CutShape, string>> = {
+  square: "[&_img]:aspect-square",
+  landscape: "[&_img]:aspect-4/3",
+  wide: "[&_img]:aspect-video",
+  portrait: "[&_img]:aspect-3/4",
+};
+
+/**
+ * The classes of the element that holds the images (the slot's, see `SlotComponent`), by layout,
+ * images across, shape and space (#1531): cut to one shape in a grid; their own shapes in columns,
+ * which read down each column, so the tab and reading order runs down too; or the first image
+ * large in a grid. At the defaults (four across, squares, small), exactly the classes a Gallery had
+ * before these settings, so one made then draws as it did.
+ */
+export function galleryClasses(
+  layout: GalleryLayout,
+  across: Across,
+  shape: CutShape,
+  gap: GalleryGap,
+): string {
+  const space = GAP_CLASSES[gap];
+  if (layout === "masonry") {
+    const [phone, wider] = MASONRY_COLUMNS[across];
+    return [phone, space.grid, wider, space.below, "[&>*]:break-inside-avoid"]
+      .filter((part) => part !== "")
+      .join(" ");
+  }
+  const [phone, wider] = (layout === "featured" ? FEATURED_COLUMNS : GRID_COLUMNS)[across];
+  const parts = [
+    "grid",
+    phone,
+    space.grid,
+    wider,
+    SHAPE_CLASSES[shape],
+    "[&_img]:h-full [&_img]:object-cover",
+  ];
+  if (layout === "featured") {
+    parts.push("[&>*:first-child]:col-span-2 [&>*:first-child]:row-span-2");
+  }
+  return parts.filter((part) => part !== "").join(" ");
+}
+
+/**
+ * How wide each image shows, for its `sizes` (X2): a share of the screen on a phone, a tablet and
+ * a wide page, by how many go across there. Four across gives what every Gallery's images had;
+ * Natural shapes made before, three across, now ask for the third they show, not a quarter.
+ */
+export function gallerySizes(across: Across): string {
+  const [phone, tablet, wide] = COUNTS[across];
+  const share = (count: number) => Math.floor(100 / count);
+  return `(min-width: 1024px) ${share(wide)}vw, (min-width: 768px) ${share(tablet)}vw, ${share(phone)}vw`;
+}
+
+/** What a Gallery tells its images: how wide they show (#1531). */
+const GalleryContext = createContext<string | undefined>(undefined);
+
+/** Passes `sizes` to the images inside. */
+function GallerySizes({
+  sizes,
+  children,
+}: {
+  readonly sizes: string;
+  readonly children: ReactNode;
+}) {
+  return <GalleryContext value={sizes}>{children}</GalleryContext>;
+}
+
+/**
+ * A gallery of images (2.7a, G10): a title and its images, in a grid cut to one shape, in columns
+ * of their own shapes, or with the first one large, two to six across (#1531). Every image without
+ * a link of its own opens larger: `webforge.js`'s "lightbox" behaviour shows it in the page, to go
+ * through with the buttons, the arrow keys or a swipe; without JavaScript, its link opens its
+ * largest file.
  */
 const gallery = defineSection({
   label: t("section.gallery"),
   name: "gallery",
   category: t("category.galleries"),
-  variants: GALLERY_LAYOUTS.map((value) => ({ label: t(`field.galleryLayout.${value}`), value })),
+  variants: [
+    { label: t("field.galleryLayout.grid"), value: "grid" },
+    // Natural shapes keeps each image's own shape (#1531).
+    { label: t("field.galleryLayout.masonry"), value: "masonry", hides: ["shape"] },
+    { label: t("field.galleryLayout.featured"), value: "featured" },
+  ],
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
+    across: {
+      kind: "select",
+      label: t("field.galleryAcross"),
+      help: t("field.galleryAcross.help"),
+      options: ACROSS.map((value) => ({ label: value, value })),
+    },
+    shape: {
+      kind: "select",
+      label: t("field.imageShape"),
+      options: CUT_SHAPES.map((value) => ({ label: t(`field.imageShape.${value}`), value })),
+    },
+    gap: {
+      kind: "slider",
+      label: t("field.galleryGap"),
+      steps: GALLERY_GAPS.map((value) => ({ label: t(`field.gap.${value}`), value })),
+    },
     images: { kind: "slot", label: t("field.images"), allow: ["GalleryImage"] },
   },
-  defaults: { title: t("starter.galleryTitle"), contentWidth: "wide", images: [] },
+  defaults: {
+    title: t("starter.galleryTitle"),
+    contentWidth: "wide",
+    across: "4",
+    shape: "square",
+    gap: "small",
+    images: [],
+  },
   // Its preview shows the grid it makes: six images, each the space an image takes until chosen.
   sample: {
     images: Array.from({ length: 6 }, (_, at) => ({
@@ -53,7 +209,11 @@ const gallery = defineSection({
       <>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
           <SectionTitle>{values.title}</SectionTitle>
-          <Images className={IMAGES_CLASSES[values.variant]} />
+          <GallerySizes sizes={gallerySizes(values.across)}>
+            <Images
+              className={galleryClasses(values.variant, values.across, values.shape, values.gap)}
+            />
+          </GallerySizes>
         </div>
         <Lightbox siteText={context.siteText} />
       </>
@@ -61,11 +221,22 @@ const gallery = defineSection({
   },
 });
 
+/** The `sizes` of a Gallery's image: as its Gallery shows it, else four across. */
+function useGallerySizes(): string {
+  return useContext(GalleryContext) ?? gallerySizes("4");
+}
+
+/** A Gallery's image's picture, as wide as its Gallery shows it. */
+function GalleryPicture(props: Omit<Parameters<typeof Picture>[0], "sizes">) {
+  return <Picture {...props} sizes={useGallerySizes()} />;
+}
+
 /**
- * One image of a Gallery, with an optional caption. It links to the image's largest file, which
- * the export writes for the image's sources anyway: the lightbox opens it large, and without
- * JavaScript the browser shows the file. The link is named for what it opens: the image's alt
- * text, else its caption.
+ * One image of a Gallery, with an optional caption. Without a link of its own it links to the
+ * image's largest file, which the export writes for the image's sources anyway: the lightbox opens
+ * it large, and without JavaScript the browser shows the file; that link is named for what it
+ * opens, the image's alt text, else its caption. With a link (CP-2, #1531, as the Image's, #1541)
+ * it goes there, named by its alt text, and isn't one of the lightbox's images.
  */
 const galleryImage = defineComponent({
   label: t("element.galleryImage"),
@@ -73,6 +244,7 @@ const galleryImage = defineComponent({
   fields: {
     image: { kind: "media", label: t("field.image") },
     caption: { kind: "text", label: t("field.caption"), inline: true },
+    link: PICTURE_LINK_FIELD,
   },
   defaults: { caption: "" },
   render: ({ values, context }) => {
@@ -89,10 +261,19 @@ const galleryImage = defineComponent({
           : context.siteText("siteText.galleryImage");
     // Until an image is chosen: a space to see and select on the canvas, and nothing in the export.
     if (image === null && context.emptyImage === undefined) return null;
+    const linked = pictureLinkAttributes(values.link, context, true);
+    const picture =
+      image === null ? null : (
+        <GalleryPicture image={image} alt={alt} className="w-full rounded-box" />
+      );
     return (
       <figure className="site-gallery-image space-y-2">
         {image === null ? (
           <div className="aspect-square w-full rounded-box bg-base-200" />
+        ) : linked !== undefined ? (
+          // Named by its alt text, as the Image's link: one without is a link with no name, which
+          // Site Check finds.
+          <a {...linked}>{picture}</a>
         ) : (
           <a
             href={image.src}
@@ -100,12 +281,7 @@ const galleryImage = defineComponent({
             aria-label={context.siteText("siteText.openLarger", { name })}
             data-wf-lightbox-item=""
           >
-            <Picture
-              image={image}
-              alt={alt}
-              sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-              className="w-full rounded-box"
-            />
+            {picture}
           </a>
         )}
         {/* Hidden when empty, without the gap under the image; on the canvas it holds its editor. */}

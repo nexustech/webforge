@@ -1601,10 +1601,89 @@ describe("renderNodesToHtml", () => {
       expect(galleryHtml()).toMatch(
         /<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 [^"]*"><figure class="site-gallery-image/,
       );
-      expect(galleryHtml({ variant: "masonry" })).toContain(
+      // Natural shapes three across, as every one made before #1531 is (format 24's migration):
+      // the classes it had.
+      expect(galleryHtml({ variant: "masonry", across: "3" })).toContain(
         '<div class="columns-2 gap-4 md:columns-3 [&amp;&gt;*]:mb-4 [&amp;&gt;*]:break-inside-avoid">',
       );
-      expect(galleryHtml({ variant: "featured" })).toContain("[&amp;&gt;*:first-child]:col-span-2");
+      // A new one is four across, as Grid is.
+      expect(galleryHtml({ variant: "masonry" })).toContain(
+        '<div class="columns-2 gap-4 md:columns-3 lg:columns-4 [&amp;&gt;*]:mb-4 [&amp;&gt;*]:break-inside-avoid">',
+      );
+      expect(galleryHtml({ variant: "featured" })).toContain(
+        '<div class="grid grid-cols-2 gap-4 md:grid-cols-4 [&amp;_img]:aspect-square [&amp;_img]:h-full [&amp;_img]:object-cover [&amp;&gt;*:first-child]:col-span-2 [&amp;&gt;*:first-child]:row-span-2">',
+      );
+    });
+
+    it("lays out two to six across, cut to one shape, with the space asked for (#1531)", () => {
+      expect(galleryHtml({ across: "6", shape: "portrait", gap: "medium" })).toContain(
+        '<div class="grid grid-cols-2 gap-8 md:grid-cols-3 lg:grid-cols-6 [&amp;_img]:aspect-3/4 [&amp;_img]:h-full [&amp;_img]:object-cover">',
+      );
+      expect(galleryHtml({ across: "2", shape: "wide", gap: "none" })).toContain(
+        '<div class="grid grid-cols-2 gap-0 [&amp;_img]:aspect-video [&amp;_img]:h-full [&amp;_img]:object-cover">',
+      );
+      // Natural shapes keeps each image's own shape, whatever Shape says.
+      expect(
+        galleryHtml({ variant: "masonry", across: "5", shape: "wide", gap: "medium" }),
+      ).toContain(
+        '<div class="columns-2 gap-8 md:columns-3 lg:columns-5 [&amp;&gt;*]:mb-8 [&amp;&gt;*]:break-inside-avoid">',
+      );
+      // Never more than two on a phone, nor three on a tablet.
+      for (const across of ["2", "3", "4", "5", "6"]) {
+        const html = galleryHtml({ across });
+        expect(html).not.toMatch(/ grid-cols-[3-6]/);
+        expect(html).not.toMatch(/md:grid-cols-[4-6]/);
+      }
+    });
+
+    it("asks for images as wide as it shows them, by how many go across (#1531)", () => {
+      // Four across: what every Gallery's images asked for before.
+      expect(galleryHtml()).toContain(
+        'sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"',
+      );
+      expect(galleryHtml({ across: "6" })).toContain(
+        'sizes="(min-width: 1024px) 16vw, (min-width: 768px) 33vw, 50vw"',
+      );
+      expect(galleryHtml({ across: "2" })).toContain(
+        'sizes="(min-width: 1024px) 50vw, (min-width: 768px) 50vw, 50vw"',
+      );
+    });
+
+    it("sends a picture with a link of its own there, named by its alt text, out of the larger view (CP-2)", () => {
+      const html = renderNodesToHtml(
+        [
+          {
+            type: "Gallery",
+            props: {
+              id: "gallery",
+              title: "Our work",
+              images: [
+                {
+                  type: "GalleryImage",
+                  props: {
+                    id: "g1",
+                    image: { mediaId: "hero" },
+                    caption: "The shop",
+                    link: { kind: "page", pageId: "shop" },
+                  },
+                },
+                {
+                  type: "GalleryImage",
+                  props: { id: "g2", image: { mediaId: "hero" }, caption: "Again" },
+                },
+              ],
+            },
+          },
+        ],
+        siteLibrary,
+        context,
+      );
+
+      expect(html).toMatch(/<a href="shop\.html"[^>]*><picture>/);
+      // Named by the picture's alt text, never "Open larger".
+      expect(html).not.toMatch(/<a href="shop\.html"[^>]*aria-label/);
+      // Only the unlinked one is in the larger view's set.
+      expect(html.match(/data-wf-lightbox-item/g)).toHaveLength(1);
     });
 
     it("links each image to its largest file, named for what it opens", () => {

@@ -4589,6 +4589,73 @@
           "label": "Title",
           "inline": true
         },
+        "across": {
+          "kind": "select",
+          "label": "Images across",
+          "help": "On a wide page. A tablet shows at most three, and a phone two.",
+          "options": [
+            {
+              "label": "2",
+              "value": "2"
+            },
+            {
+              "label": "3",
+              "value": "3"
+            },
+            {
+              "label": "4",
+              "value": "4"
+            },
+            {
+              "label": "5",
+              "value": "5"
+            },
+            {
+              "label": "6",
+              "value": "6"
+            }
+          ]
+        },
+        "shape": {
+          "kind": "select",
+          "label": "Shape",
+          "options": [
+            {
+              "label": "Square",
+              "value": "square"
+            },
+            {
+              "label": "Landscape (4:3)",
+              "value": "landscape"
+            },
+            {
+              "label": "Wide (16:9)",
+              "value": "wide"
+            },
+            {
+              "label": "Portrait (3:4)",
+              "value": "portrait"
+            }
+          ]
+        },
+        "gap": {
+          "kind": "slider",
+          "label": "Space between images",
+          "steps": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Small",
+              "value": "small"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            }
+          ]
+        },
         "images": {
           "kind": "slot",
           "label": "Images",
@@ -4788,7 +4855,15 @@
         "overlayColor": "base",
         "title": "Our work",
         "contentWidth": "wide",
+        "across": "4",
+        "shape": "square",
+        "gap": "small",
         "images": []
+      },
+      "variantHides": {
+        "masonry": [
+          "shape"
+        ]
       },
       "pictureBehind": [
         {
@@ -4809,6 +4884,12 @@
           "kind": "text",
           "label": "Caption",
           "inline": true
+        },
+        "link": {
+          "kind": "link",
+          "label": "Image link",
+          "help": "Where a click on the image goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
+          "group": "content"
         }
       },
       "defaults": {
