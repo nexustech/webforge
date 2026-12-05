@@ -1447,8 +1447,6 @@ for (const round of ROUNDS) {
 }
 
 test("the Link dialog keeps its height through its link types after the window is resized (#1715)", async () => {
-  // Measured 14 px taller after a resize on macOS once, on a PR that didn't touch it (#1964).
-  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1964");
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
   // Opened in a larger window, which is then made the round's size with it open.
@@ -1458,14 +1456,16 @@ test("the Link dialog keeps its height through its link types after the window i
     const link = CASES.find((each) => each.name === "Link");
     if (link === undefined) throw new Error("no Link case");
     const dialog = await link.open(context);
-    const height = async () => Math.round((await dialog.boundingBox())?.height ?? 0);
+    // Read once the box has settled (anti-pattern 19): a dialog opens zooming in from 95%, so a
+    // read during it is up to 5% short, as one on a slow macOS runner was (260 for 274, #1964).
+    const height = async () => Math.round((await settled(dialog, "the Link dialog")).height);
     const choose = async (kind: string) => {
       await dialog.getByRole("radio", { name: kind, exact: true }).click();
       await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked();
     };
     // Opened on Page, the tallest: what it keeps.
-    await expect.poll(height).toBeGreaterThan(0);
     const kept = await height();
+    expect(kept).toBeGreaterThan(0);
     const kinds = ["Email", "Phone", "Web address", "File", "Page"];
     // Resized on a shorter type (Email), then back on the tallest (Page): neither resize loses it,
     // so no type shows it shorter or taller after.
