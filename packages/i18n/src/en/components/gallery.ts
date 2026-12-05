@@ -10,7 +10,8 @@ export const gallery = {
   "field.galleryLayout.featured": "First image large",
   // Its settings (#1531, CP-1).
   "field.galleryAcross": "Images across",
-  "field.galleryAcross.help": "On a wide page. A tablet shows at most three, and a phone two.",
+  "field.galleryAcross.help":
+    "On a wide page. A phone shows two, and a tablet at most three, but four for First image large at four across.",
   "field.galleryGap": "Space between images",
   // A Gallery picture's Image link (#1531): it has no Open larger when clicked, as the Image has.
   "field.galleryImageLink.help":

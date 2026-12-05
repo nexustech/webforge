@@ -1,11 +1,12 @@
 import { t } from "@webforge/i18n/components";
+import { isRecord } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { Picture } from "../picture.js";
-import { PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
+import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { SectionTitle } from "../typography.js";
 import type { GAPS } from "./basic.js";
 import { CUT_SHAPES, type CutShape } from "./image-shapes.js";
@@ -134,18 +135,37 @@ function gallerySizes(across: Across): string {
   return `(min-width: 1024px) ${share(wide)}vw, (min-width: 768px) ${share(tablet)}vw, ${share(phone)}vw`;
 }
 
-/** What a Gallery tells its images: how wide they show (#1531). */
-const GalleryContext = createContext<string | undefined>(undefined);
+/**
+ * What a Gallery tells its images (#1531): how wide they show, and whether its classes cut them to
+ * one shape, so a crop's own shape on the canvas doesn't win over it (`Picture`'s `shaped`).
+ */
+type GalleryShows = { readonly sizes: string; readonly shaped: boolean };
 
-/** Passes `sizes` to the images inside. */
-function GallerySizes({
-  sizes,
+const GalleryContext = createContext<GalleryShows | undefined>(undefined);
+
+/** Passes how the images show to the images inside. */
+function GalleryShowsImages({
+  shows,
   children,
 }: {
-  readonly sizes: string;
+  readonly shows: GalleryShows;
   readonly children: ReactNode;
 }) {
-  return <GalleryContext value={sizes}>{children}</GalleryContext>;
+  return <GalleryContext value={shows}>{children}</GalleryContext>;
+}
+
+/**
+ * Whether any of a Gallery's images opens larger, so it needs its lightbox: one with an image and
+ * no link of its own (#1531). On the canvas its images aren't a list it can read: then it does.
+ */
+function opensAnyLarger(values: Readonly<Record<string, unknown>>): boolean {
+  const images: unknown = values.images;
+  if (!Array.isArray(images)) return true;
+  const pictures: readonly unknown[] = images;
+  return pictures.some((picture) => {
+    const props = isRecord(picture) && isRecord(picture.props) ? picture.props : {};
+    return props.image !== undefined && opensLarger({ enlarge: true, link: props.link });
+  });
 }
 
 /**
@@ -200,35 +220,41 @@ const gallery = defineSection({
       props: { id: `sample-image-${at + 1}`, caption: "" },
     })),
   },
-  behaviours: ["lightbox"],
+  // A Gallery whose every image has a link loads no lightbox, as the Image (#1541).
+  behaviours: (values) => (opensAnyLarger(values) ? ["lightbox"] : []),
   frame: () => "bg-base-100",
   frameAttributes: () => ({ "data-wf-gallery": "" }),
   render: ({ values, slots, context }) => {
     const Images = slots.images;
+    // The stored values, with its images as the export has them (generic types can't see slots).
+    const stored: Readonly<Record<string, unknown>> = values;
     return (
       <>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
           <SectionTitle>{values.title}</SectionTitle>
-          <GallerySizes sizes={gallerySizes(values.across)}>
+          <GalleryShowsImages
+            shows={{ sizes: gallerySizes(values.across), shaped: values.variant !== "masonry" }}
+          >
             <Images
               className={galleryClasses(values.variant, values.across, values.shape, values.gap)}
             />
-          </GallerySizes>
+          </GalleryShowsImages>
         </div>
-        <Lightbox siteText={context.siteText} />
+        {opensAnyLarger(stored) ? <Lightbox siteText={context.siteText} /> : null}
       </>
     );
   },
 });
 
-/** The `sizes` of a Gallery's image: as its Gallery shows it, else four across. */
-function useGallerySizes(): string {
-  return useContext(GalleryContext) ?? gallerySizes("4");
+/** How a Gallery's image shows: as its Gallery shows it, else four across in a grid. */
+function useGalleryShows(): GalleryShows {
+  return useContext(GalleryContext) ?? { sizes: gallerySizes("4"), shaped: true };
 }
 
-/** A Gallery's image's picture, as wide as its Gallery shows it. */
-function GalleryPicture(props: Omit<Parameters<typeof Picture>[0], "sizes">) {
-  return <Picture {...props} sizes={useGallerySizes()} />;
+/** A Gallery's image's picture, as wide as its Gallery shows it, cut to its shape. */
+function GalleryPicture(props: Omit<Parameters<typeof Picture>[0], "sizes" | "shaped">) {
+  const { sizes, shaped } = useGalleryShows();
+  return <Picture {...props} sizes={sizes} shaped={shaped} />;
 }
 
 /**
@@ -236,7 +262,7 @@ function GalleryPicture(props: Omit<Parameters<typeof Picture>[0], "sizes">) {
  * image's largest file, which the export writes for the image's sources anyway: the lightbox opens
  * it large, and without JavaScript the browser shows the file; that link is named for what it
  * opens, the image's alt text, else its caption. With a link (CP-2, #1531, as the Image's, #1541)
- * it goes there, named by its alt text, and isn't one of the lightbox's images.
+ * it goes there, named by its alt text, else its caption, and isn't one of the lightbox's images.
  */
 const galleryImage = defineComponent({
   label: t("element.galleryImage"),
@@ -272,9 +298,14 @@ const galleryImage = defineComponent({
         {image === null ? (
           <div className="aspect-square w-full rounded-box bg-base-200" />
         ) : linked !== undefined ? (
-          // Named by its alt text, as the Image's link: one without is a link with no name, which
-          // Site Check finds.
-          <a {...linked}>{picture}</a>
+          // Named by its alt text, as the Image's link, else its caption; with neither it's a link
+          // with no name, which Site Check finds.
+          <a
+            {...linked}
+            {...(alt.trim() === "" && caption !== "" ? { "aria-label": caption } : {})}
+          >
+            {picture}
+          </a>
         ) : (
           <a
             href={image.src}
