@@ -1,6 +1,11 @@
 import { test as base, expect } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
-import { failureReport, machineTcp, watchFailedRequests } from "./failure-report.js";
+import {
+  failureReport,
+  machineTcp,
+  TCP_READ_LIMIT_MS,
+  watchFailedRequests,
+} from "./failure-report.js";
 
 /** The exported site's tests' options (#1493). */
 type MotionOptions = {
@@ -29,20 +34,22 @@ export const test = base.extend<
     { auto: true },
   ],
   // A test that fails says which of the site's requests failed, and on Windows how the machine's
-  // TCP connections stood (#1892), attached and in its output: no one need open its trace.
+  // TCP connections stood (#1892), attached and in its output: no one need open its trace. Its own
+  // timeout, apart from the test's, covers the reading (at most TCP_READ_LIMIT_MS, #1953) after a
+  // test that failed late or timed out.
   failureReport: [
     async ({ context }, use, testInfo) => {
       const failed = watchFailedRequests(context);
       await use(undefined);
       if (testInfo.status === testInfo.expectedStatus) return;
-      const report = failureReport(failed, machineTcp());
+      const report = failureReport(failed, await machineTcp());
       await testInfo.attach("failed requests and connections", {
         body: report,
         contentType: "text/plain",
       });
       console.log(`${testInfo.title}:\n${report}`);
     },
-    { auto: true },
+    { auto: true, timeout: TCP_READ_LIMIT_MS + 15_000 },
   ],
 });
 
