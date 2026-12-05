@@ -8,8 +8,9 @@ import { BUTTON_CLASSES } from "./typography.js";
  * with the image clicked, large, with its caption. Opened as a modal, it keeps the focus in it and the page
  * behind it out of reach and still; Esc, its button or a click beside it closes it. The image is a
  * `<picture>` the script gives the image's own sources, as wide as the screen (`sizes="100vw"`), so
- * a phone doesn't load the largest file; it's empty until then (#1924). A swipe moves through the images, while scrolling up and
- * down and zooming with two fingers stay the browser's (`touch-pan-y`).
+ * a phone doesn't load the largest file; it's empty until then (#1924). A swipe moves through the
+ * images, while scrolling up and down and zooming with two fingers stay the browser's
+ * (`touch-pan-y`).
  *
  * `single`, the one a page shares for its Images that open larger (3.20, #646): one picture,
  * without the previous and next buttons or the count. A Gallery has a lightbox of its own.

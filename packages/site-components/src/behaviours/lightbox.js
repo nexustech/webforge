@@ -7,7 +7,7 @@
 // shows ("3 of 8"). The single-picture lightbox has one picture at a time, so it has none of them.
 // The large image has the image's own sources, as wide as the screen, so a phone loads a file its
 // size; only the image shown is loaded. The <picture> is empty until then, as an <img> needs a src
-// (#1924): the script adds the image when one opens and takes it out again when the lightbox closes.
+// (#1924): the script adds the image when one opens and takes it out when the lightbox closes.
 (() => {
   /** A horizontal swipe at least this long, in CSS pixels, moves to the next or previous image. */
   const SWIPE = 50;
