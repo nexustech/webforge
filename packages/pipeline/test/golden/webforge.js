@@ -270,11 +270,14 @@
       { passive: true },
     );
     // Scrolled by hand (a swipe, the wheel, the scroll bar, the keyboard, or the focus moving to a
-    // slide's link), the strip goes where it's taken, not where the last move was sending it.
+    // slide's link), the strip goes where it's taken, not where the last move was sending it. The
+    // focus on the strip itself scrolls nothing, so the move still decides: in WebKit, whose
+    // smooth scroll pauses on the way, its rest would otherwise be taken half way there (#1695).
     for (const type of ["pointerdown", "wheel", "touchstart", "keydown", "focusin"]) {
       track.addEventListener(
         type,
-        () => {
+        (event) => {
+          if (type === "focusin" && event.target === track) return;
           heading = null;
         },
         { passive: true },
