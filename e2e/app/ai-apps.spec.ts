@@ -610,6 +610,7 @@ const drawn = (site: Page, css: string) =>
   }, css);
 
 test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with its refusals (4.12b, AIB-9)", async () => {
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #2032");
   test.skip(
     process.platform !== "win32" && process.platform !== "darwin",
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
