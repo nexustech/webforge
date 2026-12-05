@@ -1,5 +1,6 @@
-import type { PageId, SharedSectionId, SiteDoc } from "@webforge/model";
+import type { NodeDoc, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
+import * as siteComponents from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
@@ -14,6 +15,48 @@ import {
   siteSelectors,
 } from "./site-css.js";
 import { endThemePreview, previewTheme } from "./theme-preview.js";
+
+// Counts the lists of nodes rendered to collect classes, to tell a list kept from one collected
+// again (#1956).
+vi.mock("@webforge/site-components", async (original) => {
+  const actual = await original<typeof import("@webforge/site-components")>();
+  return { ...actual, renderNodesToHtml: vi.fn(actual.renderNodesToHtml) };
+});
+const renderNodesToHtml = vi.mocked(siteComponents.renderNodesToHtml);
+
+/**
+ * The starter site with two shared sections, Hours and Map, and on its home page a copy of Hours
+ * and the section `hours` has: an advanced class and a px top only it uses (6.8, #1956). Map, which
+ * no page shows, has a class of its own too.
+ */
+function siteWithShared(hours: Record<string, unknown> = {}): SiteDoc {
+  const site = structuredClone(starterSite());
+  const section = (id: string, props: Record<string, unknown>): NodeDoc => ({
+    type: "Section",
+    props: { id, content: [], ...props },
+  });
+  site.sharedSections[HOURS] = {
+    id: HOURS,
+    name: "Hours",
+    section: section("hours", {
+      advanced: { className: "hours-box" },
+      padding: { top: 13 },
+      ...hours,
+    }),
+  };
+  site.sharedSections[MAP] = {
+    id: MAP,
+    name: "Map",
+    section: section("map", { advanced: { className: "map-box" } }),
+  };
+  site.pages[site.homePageId]?.doc.content.push({
+    type: "SharedSectionCopy",
+    props: { id: "copy", sharedSectionId: HOURS },
+  });
+  return site;
+}
+const HOURS = "shared-hours" as SharedSectionId;
+const MAP = "shared-map" as SharedSectionId;
 
 /**
  * The canvas styled for `site`: the compiles it asks for, answered one by one with `reply`. Unless
@@ -171,6 +214,40 @@ describe("siteClasses", () => {
       "min-h-[calc(var(--wf-viewport-h,100svh)_-_var(--wf-above-h,var(--wf-bar-h,0px)))]",
     );
     expect(classes).toContain("[:root:has([data-wf-announcement]~main)_&]:[--wf-bar-h:2.25rem]");
+  });
+
+  it("collects a shared section's own classes, which a page holds only a copy of (#1956)", () => {
+    const site = siteWithShared();
+
+    const classes = siteClasses(site, sessionWith(site));
+
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "hours-box",
+        "pt-[13px]",
+        "pt-[calc(var(--wf-header-h)+13px)]",
+        // A shared section no page shows yet: its copy placed shows at once.
+        "map-box",
+      ]),
+    );
+  });
+
+  it("collects again only a shared section that changed, the others kept (#1956)", () => {
+    const site = siteWithShared();
+    const session = sessionWith(site);
+    siteClasses(session.history.document.getState(), session);
+    renderNodesToHtml.mockClear();
+
+    session.history.run("Changed Section space inside", (draft) => {
+      const hours = draft.sharedSections[HOURS];
+      if (hours !== undefined) hours.section.props.padding = { top: 21 };
+    });
+    const classes = siteClasses(session.history.document.getState(), session);
+
+    const rendered = renderNodesToHtml.mock.calls.map(([nodes]) => nodes[0]?.props.id);
+    // Hours alone, in each of the contexts classes are collected in.
+    expect(new Set(rendered)).toEqual(new Set(["hours"]));
+    expect(classes).toContain("pt-[21px]");
   });
 
   it("collects a colour field's own hex colours, which no safelist has (2.1)", () => {
@@ -356,6 +433,30 @@ describe("connectSiteCss", () => {
       if (section !== undefined) section.props.padding = { top: "s" };
     });
     expect(engine.setUncompiledCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("compiles first the shared sections the page shown has copies of, and only those (#1956)", () => {
+    const { compile } = setup(undefined, { site: siteWithShared(), collect: false });
+
+    const first = compile.mock.calls[0]?.[0].candidates;
+    expect(first).toEqual(expect.arrayContaining(["hours-box", "pt-[13px]"]));
+    expect(first).not.toContain("map-box");
+  });
+
+  it("shows a px side set in a shared section at once, as on the page itself (#1944, #1956)", async () => {
+    const { session, engine, reply } = setup(undefined, { site: siteWithShared() });
+    await reply(0);
+    await reply(1);
+    // Its px is in the CSS compiled: nothing to lay over it.
+    expect(engine.setUncompiledCss).not.toHaveBeenCalled();
+
+    session.history.run("Changed Section space inside", (draft) => {
+      const hours = draft.sharedSections[HOURS];
+      if (hours !== undefined) hours.section.props.padding = { top: 17 };
+    });
+
+    const shown = vi.mocked(engine.setUncompiledCss).mock.lastCall?.[0] ?? "";
+    expect(shown).toContain(String.raw`.pt-\[17px\]`);
   });
 
   it("shows another page's px sides at once when it's shown, before its CSS is compiled (#1944)", async () => {

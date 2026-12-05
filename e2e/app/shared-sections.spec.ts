@@ -103,6 +103,40 @@ test("saves a shared section, edits every copy at once, undoes it, and detaches 
   await expect(steps().first()).toHaveText("Edited Heading text");
 });
 
+test("draws a shared section's own classes on the canvas, a px side's too, as it changes (#1956)", async () => {
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await selectSection(page);
+  await saveAsShared("Welcome");
+  // The page holds a copy of it: the section the canvas draws is the shared section's.
+  const section = canvas().locator(".site-section").first();
+  /** The rules laid over the canvas's CSS until it's compiled with them (#1944): none once it is. */
+  const uncompiled = canvas().locator("style[data-webforge-uncompiled-css]");
+
+  // A class nothing else on the site uses, compiled for the canvas. Behind the site's first
+  // compiles and Advanced mode's class catalogue, on a busy runner (#1617).
+  await panel().getByRole("tab", { name: "Advanced" }).click();
+  const classes = panel().getByLabel("CSS classes");
+  await classes.fill("tracking-[0.3em]");
+  await classes.press("Enter");
+  await expect(section).toHaveCSS("letter-spacing", /px$/, UNTIL_SAVED);
+
+  // A px top, shown at once and then compiled; and again once the shared section changes.
+  await panel().getByRole("tab", { name: "Style" }).click();
+  for (const px of [13, 21]) {
+    const field = panel()
+      .getByRole("textbox", { name: /^Space inside Top.*Size in px$/ })
+      .first();
+    await field.fill(String(px));
+    await field.press("Enter");
+    await expect(section).toHaveCSS("padding-top", `${px}px`);
+    await expect(uncompiled).toHaveText("", UNTIL_SAVED);
+    await expect(section).toHaveCSS("padding-top", `${px}px`);
+  }
+  // In Advanced mode, Layers shares the left column with Undo History, and comes first.
+  await page.getByRole("tab", { name: "Undo History" }).click();
+  await expect(steps().first()).toHaveText("Edited shared section “Welcome”");
+});
+
 test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V places another linked copy (F-ED-23)", async () => {
   await selectSection(page);
   await saveAsShared("Welcome");
