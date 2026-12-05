@@ -86,6 +86,12 @@ export type SiteWideConfirm = {
    */
   busy(): boolean;
   /**
+   * Whether a change, asked or not, waits for the {@link BeforeSiteWideAction} before it's made:
+   * Version History saving a version first (4.6). Its control says so meanwhile (#1949,
+   * `SavingFirstNote`); a question still open isn't counted, as it waits for the person.
+   */
+  savingFirst(): boolean;
+  /**
    * Runs `action` once no answered change waits for its {@link BeforeSiteWideAction}, after that
    * change is made; at once while none waits. What the person pressed meanwhile (Undo, #1344)
    * comes after the change, as they pressed it, rather than being lost. Returns what drops
@@ -173,6 +179,7 @@ export function createSiteWideConfirm(): SiteWideConfirm {
     },
     current: () => open?.action ?? null,
     busy: () => open !== null || waiting > 0,
+    savingFirst: () => waiting > 0,
     afterChange(action) {
       if (waiting === 0) {
         action();

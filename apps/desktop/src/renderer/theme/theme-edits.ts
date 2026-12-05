@@ -60,9 +60,12 @@ type ThemeSession = Pick<EditorSession, "edit"> & {
   readonly history: Pick<EditorSession["history"], "document">;
 };
 
-/** What a theme change asks of the window's site-wide confirmations. */
+/**
+ * What a theme change asks of the window's site-wide confirmations, and whether one waits for a
+ * version to be saved first, which its control says (#1949).
+ */
 export type ThemeSiteWide = Pick<SiteWideConfirm, "confirmSiteWide"> &
-  Partial<Pick<SiteWideConfirm, "beforeUnaskedChange">>;
+  Partial<Pick<SiteWideConfirm, "beforeUnaskedChange" | "savingFirst" | "subscribe">>;
 
 /**
  * What a theme change asks first, if given: before choosing another theme or restyling a kind of

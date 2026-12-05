@@ -49,7 +49,7 @@ import {
   NewspaperIcon,
   PlusIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { NameDialog } from "../shell/NameDialog.js";
 import { blogFolderFor, canDeleteBlog, renameMovesBlog } from "./blog-actions.js";
 import { offersCookiePolicy } from "./cookie-page.js";
@@ -111,6 +111,11 @@ export type PagesPanelProps = {
   /** Whether the site has been published: renaming a page then keeps its old address by default. */
   readonly published?: boolean;
   readonly actions: PagesPanelActions;
+  /**
+   * Beside the heading, before Add Page: what the panel says for a moment, such as a change
+   * waiting for its version (#1949), in a row of its own height so nothing below it moves.
+   */
+  readonly headingAside?: ReactNode;
 };
 
 /** A dialog the panel has open. */
@@ -175,7 +180,13 @@ function rowsOf(site: SiteDoc): Row[] {
  * the Home page, hides it from navigation or deletes it (after a confirmation, D5). The "Page not
  * found" page (F-ED-20) is listed like any page but can only be renamed and designed.
  */
-export function PagesPanel({ site, shownPageId, published = false, actions }: PagesPanelProps) {
+export function PagesPanel({
+  site,
+  shownPageId,
+  published = false,
+  actions,
+  headingAside,
+}: PagesPanelProps) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   // Closing keeps `dialog`, so a dialog keeps its text while it fades out.
   const [open, setOpen] = useState(false);
@@ -261,6 +272,7 @@ export function PagesPanel({ site, shownPageId, published = false, actions }: Pa
     <div className="flex h-full flex-col">
       <div className="flex h-7 shrink-0 items-center justify-between pr-1 pl-2">
         <h2 className="text-xs font-medium text-muted-foreground">{t("pages.title")}</h2>
+        {headingAside}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button

@@ -11,6 +11,7 @@ import { createOpenQueue } from "./open-queue.js";
 import { ProjectSession } from "./project-session.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
+  e2eSlowSaveMs,
   registerVersionsHandlers,
   type VersionsOptions,
   versionsFeature,
@@ -499,5 +500,17 @@ describe("versionsFeature (#985)", () => {
       status: "saved",
       version: { name: "Before Claude's changes" },
     });
+  });
+});
+
+describe("e2eSlowSaveMs (#1949)", () => {
+  it("slows a version's save only in an unpackaged app the E2E tests launch, up to 10 s", () => {
+    const slowed = { WEBFORGE_E2E_SLOW_VERSION_SAVE: "2500" };
+    expect(e2eSlowSaveMs(false, slowed)).toBe(2500);
+    // Never in the installed app, and nothing without the variable or with a bad one.
+    expect(e2eSlowSaveMs(true, slowed)).toBe(0);
+    expect(e2eSlowSaveMs(false, {})).toBe(0);
+    expect(e2eSlowSaveMs(false, { WEBFORGE_E2E_SLOW_VERSION_SAVE: "soon" })).toBe(0);
+    expect(e2eSlowSaveMs(false, { WEBFORGE_E2E_SLOW_VERSION_SAVE: "600000" })).toBe(10_000);
   });
 });

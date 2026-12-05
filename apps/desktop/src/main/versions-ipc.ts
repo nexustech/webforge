@@ -28,7 +28,25 @@ export type VersionsOptions = {
   readonly flush?: () => Promise<void>;
   /** The time, in milliseconds: `Date.now` unless a test sets it. */
   readonly now?: () => number;
+  /**
+   * How long each save waits before it starts, in milliseconds: none but in E2E tests, which slow
+   * it to see what the person sees meanwhile (#1949, {@link e2eSlowSaveMs}).
+   */
+  readonly slowSaveMs?: number;
 };
+
+/** The variable E2E tests launch the app with to slow each version's save, in milliseconds. */
+const E2E_SLOW_SAVE_VARIABLE = "WEBFORGE_E2E_SLOW_VERSION_SAVE";
+
+/**
+ * How long each version's save waits first: what `WEBFORGE_E2E_SLOW_VERSION_SAVE` says, up to 10
+ * s, in an unpackaged app as the E2E tests launch it (#1949); never in the installed app.
+ */
+export function e2eSlowSaveMs(packaged: boolean, env: NodeJS.ProcessEnv = process.env): number {
+  if (packaged) return 0;
+  const ms = Number(env[E2E_SLOW_SAVE_VARIABLE]);
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 10_000) : 0;
+}
 
 /**
  * The least time between two versions before a change to every page in one opening (4.6): the
@@ -61,6 +79,7 @@ export function registerVersionsHandlers(
   const { session, dialogs, captureCanvas, versionsKept, beforeSwitch, flush } = options;
   const { queue } = options;
   const now = options.now ?? Date.now;
+  const slowSaveMs = options.slowSaveMs ?? 0;
   /** When each opening's last version before a change to every page was saved. */
   const lastBeforeSiteWide = new Map<string, number>();
   /** Saves the site's file as it is as a version of the opening `sessionId`, with its picture. */
@@ -80,6 +99,7 @@ export function registerVersionsHandlers(
       // Taken now, so a second request while this one saves is skipped too.
       lastBeforeSiteWide.set(sessionId, now());
     }
+    if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
     // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
     await flush?.();
     const [thumbnail, kept] = await Promise.all([captureCanvas(), versionsKept()]);
