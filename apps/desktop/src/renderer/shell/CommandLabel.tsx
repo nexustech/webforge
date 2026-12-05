@@ -1,8 +1,9 @@
 import { LabelWithReason, reasonRow } from "@webforge/editor-ui";
+import type { DisabledReasonText } from "@webforge/i18n";
 import type { Command } from "./commands.js";
 
 /** Why `command` is disabled, while it is and its owner says (#1010). */
-export const reasonOf = (command: Command): string | undefined =>
+export const reasonOf = (command: Command): DisabledReasonText | undefined =>
   command.enabled === false ? command.disabledReason : undefined;
 
 /** {@link reasonRow} for `command`'s reason, while it's disabled and says why. */

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AlertDialog,
@@ -88,6 +88,10 @@ import {
   TooltipTrigger,
   WithTooltip,
 } from "./tooltip.js";
+
+const NOTHING_CHANGED = reason("editPanel.group.reset.nothing");
+const WRITE_FIRST = reason("help.report.writeFirst");
+const FULL = reason("publish.destinations.failed.full", { max: 10 });
 
 // Test content is not UI text; the UI-string guard skips test files.
 
@@ -531,7 +535,7 @@ describe("Tooltip", () => {
     const onClick = vi.fn();
     const user = userEvent.setup();
     const view = render(
-      <Button tooltip="Nothing is changed yet." unavailable onClick={onClick}>
+      <Button tooltip={NOTHING_CHANGED} unavailable onClick={onClick}>
         Reset
       </Button>,
     );
@@ -540,14 +544,14 @@ describe("Tooltip", () => {
     expect(button.hasAttribute("disabled")).toBe(false);
     // The reason is its description before any tooltip opens, so the keyboard reaches it.
     const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    expect(description?.textContent).toBe("Nothing is changed yet.");
+    expect(description?.textContent).toBe(NOTHING_CHANGED);
     await user.tab();
     expect(document.activeElement).toBe(button);
     await user.keyboard("{Enter}");
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
     view.rerender(
-      <Button tooltip="Nothing is changed yet." unavailable={false} onClick={onClick}>
+      <Button tooltip={NOTHING_CHANGED} unavailable={false} onClick={onClick}>
         Reset
       </Button>,
     );
@@ -555,22 +559,58 @@ describe("Tooltip", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it("takes its reason from reason() only while unavailable, any tooltip otherwise (#1796)", () => {
+    // Written out, the first's reason wouldn't be held to UR-11's form. TypeScript says "Types of
+    // property 'tooltip' are incompatible. Type 'string' is not assignable to type
+    // 'DisabledReasonText'."
+    render(
+      <>
+        {/* @ts-expect-error: a reason comes from reason(key) only. */}
+        <Button unavailable tooltip="Nothing to undo.">
+          Undo
+        </Button>
+        <Button tooltip="Undo (Ctrl+Z)">Redo</Button>
+      </>,
+    );
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("says what it does while available and why while not, from availableTooltip and tooltip (#1796)", async () => {
+    const reset = (off: boolean) => (
+      <Button
+        unavailable={off}
+        tooltip={off ? NOTHING_CHANGED : undefined}
+        availableTooltip="Every button takes the theme's colours again."
+      >
+        Reset
+      </Button>
+    );
+    const view = render(reset(false));
+    const button = screen.getByRole("button", { name: "Reset" });
+    await act(async () => {
+      button.focus();
+    });
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Every button takes the theme's colours again.",
+    );
+    view.rerender(reset(true));
+    // The same button, now described by why it's off, and never by what it does.
+    expect(screen.getByRole("button", { name: "Reset" })).toBe(button);
+    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(description?.textContent).toBe(NOTHING_CHANGED);
+  });
+
   it("says why only while unavailable, without remounting the button as the reason comes and goes (#1451)", async () => {
     const user = userEvent.setup();
     const button = (off: boolean) => (
-      <Button
-        unavailable={off}
-        tooltip={off ? "Nothing written yet: say what happened first." : undefined}
-      >
+      <Button unavailable={off} tooltip={off ? WRITE_FIRST : undefined}>
         Copy
       </Button>
     );
     const view = render(button(true));
     const copy = screen.getByRole("button", { name: "Copy" });
     const describedBy = () => copy.getAttribute("aria-describedby") ?? "";
-    expect(document.getElementById(describedBy())?.textContent).toBe(
-      "Nothing written yet: say what happened first.",
-    );
+    expect(document.getElementById(describedBy())?.textContent).toBe(WRITE_FIRST);
 
     view.rerender(button(false));
     // The same element, now described by nothing, and with no tooltip to open.
@@ -583,9 +623,7 @@ describe("Tooltip", () => {
 
     view.rerender(button(true));
     expect(screen.getByRole("button", { name: "Copy" })).toBe(copy);
-    expect(document.getElementById(describedBy())?.textContent).toBe(
-      "Nothing written yet: say what happened first.",
-    );
+    expect(document.getElementById(describedBy())?.textContent).toBe(WRITE_FIRST);
   });
 
   it("holds a menu's trigger closed while unavailable, to the pointer and the keyboard (#1451)", async () => {
@@ -593,7 +631,7 @@ describe("Tooltip", () => {
     const menu = (off: boolean) => (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button unavailable={off} tooltip={off ? "A site can have up to 10." : undefined}>
+          <Button unavailable={off} tooltip={off ? FULL : undefined}>
             Add Destination
           </Button>
         </DropdownMenuTrigger>

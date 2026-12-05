@@ -1,6 +1,11 @@
 import { components } from "./en/components/index.js";
 import { en } from "./en.js";
 import {
+  asDisabledReason,
+  type ComponentDisabledReasonKey,
+  type DisabledReasonText,
+} from "./reasons.js";
+import {
   lookups,
   type ParamsArgIn,
   type ParamsIn,
@@ -62,3 +67,14 @@ export function plural<B extends ComponentPluralKey>(
 
 /** The whole catalogue, for the site's English labels (`./site-text.js`). */
 export const english: Readonly<Record<ComponentMessageKey, string>> = catalogue;
+
+/**
+ * `@webforge/i18n`'s `reason`, for a site component's reason (the colour field's): why a control is
+ * off, from {@link ComponentDisabledReasonKey}'s keys only (UR-11, #1796).
+ */
+export function componentReason<K extends ComponentDisabledReasonKey>(
+  key: K,
+  ...params: ComponentParamsArg<K>
+): DisabledReasonText {
+  return asDisabledReason(t(key, ...params));
+}

@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   findNode,
   type PageId,
@@ -42,16 +42,16 @@ function saveRefusal(
   pageId: PageId,
   nodeId: string | null,
   inCopy: boolean,
-): string | undefined {
-  if (nodeId === null) return t("canvas.saveSharedSection.none");
+): DisabledReasonText | undefined {
+  if (nodeId === null) return reason("canvas.saveSharedSection.none");
   if (savableSection(site, pageId, nodeId) !== undefined) return undefined;
-  if (inCopy) return t("canvas.saveSharedSection.isCopy");
+  if (inCopy) return reason("canvas.saveSharedSection.isCopy");
   const region = SHARED_REGIONS.find(
     (each) => findNode(site.layout[each], (node) => node.props.id === nodeId) !== undefined,
   );
   return region === undefined
-    ? t("canvas.saveSharedSection.select")
-    : t("canvas.saveSharedSection.inRegion", { region: t(`canvas.sharedRegion.${region}`) });
+    ? reason("canvas.saveSharedSection.select")
+    : reason("canvas.saveSharedSection.inRegion", { region: t(`canvas.sharedRegion.${region}`) });
 }
 
 /**
@@ -161,16 +161,17 @@ export function registerSharedSectionCommands(
     const { pageId, nodeId, others = [] } = session.ui.getState();
     // One section at a time: not while several elements are selected (1.31).
     const notOne = locked
-      ? t("shell.disabled.layoutLocked")
+      ? reason("shell.disabled.layoutLocked")
       : others.length > 0
-        ? t("canvas.sharedSection.selectOne")
+        ? reason("canvas.sharedSection.selectOne")
         : undefined;
     registry.update(
       SHARED_SECTION_COMMANDS.save,
       availability(notOne ?? saveRefusal(site, pageId, nodeId, selectedCopy() !== undefined)),
     );
     const inCopy = availability(
-      notOne ?? (selectedCopy() === undefined ? t("canvas.sharedSection.selectCopy") : undefined),
+      notOne ??
+        (selectedCopy() === undefined ? reason("canvas.sharedSection.selectCopy") : undefined),
     );
     for (const id of [
       SHARED_SECTION_COMMANDS.rename,

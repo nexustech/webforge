@@ -1,5 +1,5 @@
 import { Button, fieldControlClass, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { reportFailure } from "../log.js";
@@ -129,7 +129,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             unavailable={url === undefined}
             tooltip={
               url === undefined
-                ? t(
+                ? reason(
                     address.trim() === ""
                       ? "assistant.provider.save.noAddress"
                       : "assistant.provider.save.badAddress",
@@ -188,7 +188,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
               size="sm"
               type="submit"
               unavailable={code.trim() === ""}
-              tooltip={code.trim() === "" ? t("assistant.signIn.finish.empty") : undefined}
+              tooltip={code.trim() === "" ? reason("assistant.signIn.finish.empty") : undefined}
             >
               {t("assistant.signIn.finish")}
             </Button>
@@ -241,7 +241,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             size="sm"
             type="submit"
             unavailable={key === ""}
-            tooltip={key === "" ? t("assistant.provider.saveKey.empty") : undefined}
+            tooltip={key === "" ? reason("assistant.provider.saveKey.empty") : undefined}
           >
             {t("assistant.provider.saveKey")}
           </Button>

@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import type { Layer, LayerShown } from "../editor/layers.js";
 
 /** What the Layers panel can do; the host binds them to the editor session and its commands. */
@@ -26,7 +27,9 @@ export type LayersPanelActions = {
   readonly editText?: (() => void) | undefined;
   /** Why each of those is off, from its command (#1010): the toolbar's tooltips say it. */
   readonly reasons?: {
-    readonly [action in "moveUp" | "moveDown" | "duplicate" | "remove"]?: string | undefined;
+    readonly [action in "moveUp" | "moveDown" | "duplicate" | "remove"]?:
+      | DisabledReasonText
+      | undefined;
   };
 };
 

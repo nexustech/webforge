@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import { InfoIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
@@ -7,9 +8,14 @@ import { cn } from "../../lib/cn.js";
  * it (UR-11, #1773): under its item, after a small grey info mark, at 12 px, upright, in the muted
  * text colour. It sets its own colour, so it's the brighter of the two beside a dimmed item's name:
  * the part worth reading. The mark is hidden from screen readers, which hear the reason as the
- * item's description (`aria-description` on a menu row, `aria-describedby` on a control).
+ * item's description (`aria-description` on a menu row, `aria-describedby` on a control). Its text
+ * comes from `reason(key)` only (#1796).
  */
-export function DisabledReason({ className, children, ...props }: ComponentProps<"span">) {
+export function DisabledReason({
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"span">, "children"> & { readonly children: DisabledReasonText }) {
   return (
     <span
       data-slot="disabled-reason"
@@ -32,7 +38,7 @@ export function DisabledReason({ className, children, ...props }: ComponentProps
  * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
  * a row that shows a {@link LabelWithReason} these too.
  */
-export function reasonRow(reason: string | undefined): {
+export function reasonRow(reason: DisabledReasonText | undefined): {
   readonly className?: string;
   readonly "aria-description"?: string;
 } {
@@ -51,7 +57,7 @@ export function LabelWithReason({
   reason,
 }: {
   readonly name: ReactNode;
-  readonly reason: string | undefined;
+  readonly reason: DisabledReasonText | undefined;
 }) {
   if (reason === undefined) return name;
   return (
@@ -67,7 +73,7 @@ export function LabelWithReason({
  * A disabled control's tooltip (#1010, #1011): what it does, then why it's off, on lines of their
  * own. The reason alone where there's no tip, and the tip alone where there's no reason.
  */
-export function tipWithReason(tip: ReactNode, reason: string | undefined): ReactNode {
+export function tipWithReason(tip: ReactNode, reason: DisabledReasonText | undefined): ReactNode {
   if (reason === undefined) return tip;
   if (tip === undefined) return <DisabledReason>{reason}</DisabledReason>;
   return (

@@ -1,3 +1,4 @@
+import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appChannels, type NativeMenus } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
@@ -78,7 +79,7 @@ describe("macOS's menu bar (LF-13)", () => {
       id: "edit.undo",
       label: "Undo",
       menu: "edit",
-      ...availability("Nothing to undo."),
+      ...availability(reason("editor.undo.none")),
       run: vi.fn(),
     });
     registry.register({
@@ -139,7 +140,7 @@ describe("macOS's menu bar (LF-13)", () => {
       id: "edit.renameSharedSection",
       label: "Rename Shared Section…",
       menu: "edit",
-      ...availability("Select a shared section."),
+      ...availability(reason("canvas.sharedSection.selectCopy")),
       run: vi.fn(),
     });
 
@@ -158,7 +159,7 @@ describe("macOS's menu bar (LF-13)", () => {
             id: "edit.renameSharedSection",
             label: "Rename…",
             enabled: false,
-            reason: "Select a shared section.",
+            reason: "No shared section selected: select one on this page first.",
           },
         ],
       },
