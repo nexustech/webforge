@@ -259,6 +259,44 @@ describe("confirmSiteWide (D7)", () => {
     await expect(confirm.beforeUnaskedChange(fonts)).resolves.toBeUndefined();
   });
 
+  it("says a change waits for its version, asked or not, till it's saved or fails (#1949)", async () => {
+    const confirm = createSiteWideConfirm();
+    let save: (ok: boolean) => void = () => undefined;
+    confirm.setBeforeSiteWideAction(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          save = (ok) => (ok ? resolve() : reject(new Error("no version")));
+        }),
+    );
+    const told = vi.fn();
+    confirm.subscribe(told);
+    const fonts = {
+      action: "Changed fonts",
+      confirm: "Changed fonts",
+      destructive: false,
+      affectedPages: 4,
+    };
+    expect(confirm.savingFirst()).toBe(false);
+
+    // Unasked: from the first moment, and told to whoever listens.
+    const unasked = confirm.beforeUnaskedChange(fonts);
+    expect(confirm.savingFirst()).toBe(true);
+    expect(told).toHaveBeenCalled();
+    save(true);
+    await unasked;
+    expect(confirm.savingFirst()).toBe(false);
+
+    // Asked: not while the question is open, which waits for the person; once it's answered.
+    const asked = confirm.confirmSiteWide(deletePage(3));
+    expect(confirm.savingFirst()).toBe(false);
+    confirm.answer(true);
+    expect(confirm.savingFirst()).toBe(true);
+    // A failed save ends it too.
+    save(false);
+    await asked;
+    expect(confirm.savingFirst()).toBe(false);
+  });
+
   it("pauses the window's commands while it asks, so nothing changes the site meanwhile", () => {
     const confirm = createSiteWideConfirm();
     const registry = createCommandRegistry();

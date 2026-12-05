@@ -23,6 +23,7 @@ import { canShowElement, showElement } from "../../editor/show-element.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../../editor/theme-preview.js";
 import { useDocument } from "../../editor/use-document.js";
 import { addFontPreviews, ColourField, type ThemeColorPreview } from "../../fields/index.js";
+import { SavingFirstNote, savingFirstOf } from "../../shell/SavingFirstNote.js";
 import { useOwnThemeList } from "../own-themes-list.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
 import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
@@ -319,6 +320,11 @@ export function ThemeStudio({
                   />
                 </>
               ) : null}
+              {/* A change waiting for a version to be saved first, after a second (#1949). */}
+              <SavingFirstNote
+                siteWide={savingFirstOf(siteWide)}
+                className="ml-auto flex-row text-xs"
+              />
             </>
           }
           preview={preview}
