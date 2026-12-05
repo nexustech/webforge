@@ -1432,6 +1432,8 @@ for (const round of ROUNDS) {
 }
 
 test("the Link dialog keeps its height through its link types after the window is resized (#1715)", async () => {
+  // Measured 14 px taller after a resize on macOS once, on a PR that didn't touch it (#1964).
+  test.fixme(process.platform === "darwin", "flaky on macOS CI: #1964");
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
   // Opened in a larger window, which is then made the round's size with it open.
