@@ -4592,7 +4592,7 @@
         "across": {
           "kind": "select",
           "label": "Images across",
-          "help": "On a wide page. A tablet shows at most three, and a phone two.",
+          "help": "On a wide page. A phone shows two, and a tablet at most three, but four for First image large at four across.",
           "options": [
             {
               "label": "2",
