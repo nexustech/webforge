@@ -132,7 +132,9 @@ test("draws a shared section's own classes on the canvas, a px side's too, as it
     await expect(uncompiled).toHaveText("", UNTIL_SAVED);
     await expect(section).toHaveCSS("padding-top", `${px}px`);
   }
-  await expect(steps().first()).toHaveText("Changed Section space inside");
+  // In Advanced mode, Layers shares the left column with Undo History, and comes first.
+  await page.getByRole("tab", { name: "Undo History" }).click();
+  await expect(steps().first()).toHaveText("Edited shared section “Welcome”");
 });
 
 test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V places another linked copy (F-ED-23)", async () => {
