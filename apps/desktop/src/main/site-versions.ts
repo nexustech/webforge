@@ -59,6 +59,30 @@ function summaryOf(
 const failed = (reason: StaleReason | "read-only" | "unknown") =>
   ({ status: "failed", reason }) as const;
 
+/**
+ * `change` with the open site's store, as a change to its versions: refused on a site opened
+ * read-only, and any other failure logged as Webforge could not `what`.
+ */
+function changeVersions<T>(
+  site: SiteStore,
+  what: string,
+  change: (store: ProjectStore) => T,
+): Promise<T | ReturnType<typeof failed>> {
+  return site.withStore<T | ReturnType<typeof failed>>(
+    "shared",
+    (store) => {
+      try {
+        return change(store);
+      } catch (error) {
+        if (error instanceof ReadOnlyProjectError) return failed("read-only");
+        logFailure(`Webforge could not ${what}`, error);
+        return failed("unknown");
+      }
+    },
+    failed,
+  );
+}
+
 /** The open site's versions, newest first, and what they keep. */
 export function listVersions(site: SiteStore): Promise<ListVersionsResult> {
   return site.withStore<ListVersionsResult>(
@@ -101,20 +125,10 @@ export type VersionToSave = {
  * then deletes the oldest automatic ones past `kept`; the person's own are never deleted.
  */
 export function saveVersion(site: SiteStore, version: VersionToSave): Promise<SaveVersionResult> {
-  return site.withStore<SaveVersionResult>(
-    "shared",
-    (store) => {
-      try {
-        const saved = saveVersionIn(store, version);
-        return { status: "saved", version: summaryOf(saved, new Map()) };
-      } catch (error) {
-        if (error instanceof ReadOnlyProjectError) return failed("read-only");
-        logFailure("Webforge could not save a version of a site", error);
-        return failed("unknown");
-      }
-    },
-    failed,
-  );
+  return changeVersions(site, "save a version of a site", (store) => ({
+    status: "saved" as const,
+    version: summaryOf(saveVersionIn(store, version), new Map()),
+  }));
 }
 
 /** {@link saveVersion} in `store`, which the caller holds. */
@@ -139,35 +153,17 @@ export function updateVersion(
   id: string,
   update: VersionUpdate,
 ): Promise<UpdateVersionResult> {
-  return site.withStore<UpdateVersionResult>(
-    "shared",
-    (store) => {
-      try {
-        return store.updateVersion(id, update) ? { status: "updated" } : { status: "not-found" };
-      } catch (error) {
-        if (error instanceof ReadOnlyProjectError) return failed("read-only");
-        logFailure("Webforge could not change a version of a site", error);
-        return failed("unknown");
-      }
-    },
-    failed,
+  return changeVersions(site, "change a version of a site", (store) =>
+    store.updateVersion(id, update)
+      ? { status: "updated" as const }
+      : { status: "not-found" as const },
   );
 }
 
 /** Deletes version `id`; the space it alone kept is given back as the site closes. */
 export function deleteVersion(site: SiteStore, id: string): Promise<DeleteVersionResult> {
-  return site.withStore<DeleteVersionResult>(
-    "shared",
-    (store) => {
-      try {
-        return store.deleteVersion(id) ? { status: "deleted" } : { status: "not-found" };
-      } catch (error) {
-        if (error instanceof ReadOnlyProjectError) return failed("read-only");
-        logFailure("Webforge could not delete a version of a site", error);
-        return failed("unknown");
-      }
-    },
-    failed,
+  return changeVersions(site, "delete a version of a site", (store) =>
+    store.deleteVersion(id) ? { status: "deleted" as const } : { status: "not-found" as const },
   );
 }
 

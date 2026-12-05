@@ -218,12 +218,12 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     },
 
     async rename(version, name) {
+      // The name it was saved with is its own again: no name of the person's. Nothing to send
+      // while that is the name it has.
       const typed = name.trim();
-      if (typed === versionName(version)) return true;
-      // The name it was saved with is its own again: no name of the person's.
-      const update = { name: typed === savedName(version) ? "" : typed };
-      if (update.name === "" && version.renamed === undefined) return true;
-      return change(version, update);
+      const next = typed === savedName(version) ? "" : typed;
+      if (next === (version.renamed ?? "")) return true;
+      return change(version, { name: next });
     },
 
     keep(version, kept) {

@@ -93,6 +93,12 @@ export type StagedProject = {
   readonly discard: () => void;
 };
 
+/** A version's `renamed` column: the person's name, trimmed, or `NULL` for none (#1484). */
+const renamedColumn = (name: string | undefined): string | null => {
+  const renamed = name?.trim() ?? "";
+  return renamed === "" ? null : renamed;
+};
+
 /**
  * A `.wforge` project file: an SQLite database holding the working copy as JSON documents,
  * content-addressed blobs and saved versions (research/stack/06, ADR 0003).
@@ -403,9 +409,8 @@ export class ProjectStore {
 
   #insertVersion(
     version: NewVersion &
-      Pick<VersionInfo, "siteFormat" | "thumbnailHash"> & {
-        readonly publishedTo?: VersionPublish | undefined;
-      },
+      Pick<VersionInfo, "siteFormat" | "thumbnailHash"> &
+      Partial<Pick<VersionInfo, "publishedTo">>,
     documents: VersionManifest,
   ): void {
     const kind = kindOf(version.reason);
@@ -426,7 +431,7 @@ export class ProjectStore {
       version.publishedTo === undefined
         ? null
         : JSON.stringify(versionPublishSchema.parse(version.publishedTo)),
-      version.renamed === undefined || version.renamed === "" ? null : version.renamed,
+      renamedColumn(version.renamed),
       // Only a version Webforge saved can be kept: the person's own are kept anyway.
       version.kept === true && kind === "auto" ? 1 : 0,
     );
@@ -437,11 +442,16 @@ export class ProjectStore {
    * to this format already; it must be there.
    */
   #readVersionInfo(id: string): VersionInfo {
-    return toVersionInfo(
-      this.#prepare(
-        `SELECT ${VERSION_COLUMNS(FORMAT_VERSION)} FROM versions AS versions_v1
-         WHERE id = ?`,
-      ).get(id),
+    return toVersionInfo(this.#selectVersions(FORMAT_VERSION, "WHERE id = ?").get(id));
+  }
+
+  /**
+   * The versions of a file in `format` as {@link toVersionInfo} reads them, after `clause`; the
+   * alias is what {@link VERSION_COLUMNS} names the table by.
+   */
+  #selectVersions(format: number, clause: string) {
+    return this.#prepare(
+      `SELECT ${VERSION_COLUMNS(format)} FROM versions AS versions_v1 ${clause}`,
     );
   }
 
@@ -454,11 +464,7 @@ export class ProjectStore {
     return this.#write(() => {
       const { name, kept } = update;
       if (name !== undefined) {
-        const renamed = name.trim();
-        this.#prepare("UPDATE versions SET renamed = ? WHERE id = ?").run(
-          renamed === "" ? null : renamed,
-          id,
-        );
+        this.#prepare("UPDATE versions SET renamed = ? WHERE id = ?").run(renamedColumn(name), id);
       }
       if (kept !== undefined) {
         this.#prepare("UPDATE versions SET kept = ? WHERE id = ? AND kind = 'auto'").run(
@@ -521,10 +527,7 @@ export class ProjectStore {
 
   /** Saved versions, newest first. */
   listVersions(): VersionInfo[] {
-    return this.#prepare(
-      `SELECT ${VERSION_COLUMNS(this.#info.formatVersion)} FROM versions AS versions_v1
-       ORDER BY rowid DESC`,
-    )
+    return this.#selectVersions(this.#info.formatVersion, "ORDER BY rowid DESC")
       .all()
       .map(toVersionInfo);
   }

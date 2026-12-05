@@ -68,6 +68,8 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
   } | null>(null);
   const closeRename = () =>
     setRenaming((shown) => (shown === null ? null : { ...shown, open: false }));
+  // What an empty name puts back, said before and once it's empty.
+  const saved = renaming === null ? "" : savedName(renaming.version);
   const [busy, setBusy] = useState(false);
   // A right-click on a version opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
@@ -245,11 +247,8 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           initialValue={versionName(renaming.version)}
           confirm={t("versionHistory.rename.confirm")}
           maxLength={VERSION_NAME_MAX}
-          // What an empty name puts back, said before and once it's empty.
-          describe={() =>
-            t("versionHistory.rename.emptyHint", { name: savedName(renaming.version) })
-          }
-          empty={t("versionHistory.rename.empty", { name: savedName(renaming.version) })}
+          describe={() => t("versionHistory.rename.emptyHint", { name: saved })}
+          empty={t("versionHistory.rename.empty", { name: saved })}
           onSubmit={(name) => {
             closeRename();
             run(() => actions.rename(renaming.version, name));

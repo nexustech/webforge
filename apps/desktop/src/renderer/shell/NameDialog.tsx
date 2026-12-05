@@ -76,6 +76,7 @@ export function NameDialog({
   const spec: FormSpec<NameValues, NameValues> = {
     fields: ({ name }) => {
       const typed = name.trim();
+      const help = typed === "" ? empty : describe?.(typed);
       const shown = option !== undefined && typed !== "" && option.shown(typed);
       return [
         {
@@ -83,13 +84,7 @@ export function NameDialog({
           name: "name",
           label,
           maxLength,
-          ...(typed === ""
-            ? empty === undefined
-              ? {}
-              : { help: empty }
-            : describe === undefined
-              ? {}
-              : { help: describe(typed) }),
+          ...(help === undefined ? {} : { help }),
         },
         ...(shown
           ? [
