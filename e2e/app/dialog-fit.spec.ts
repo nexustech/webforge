@@ -277,9 +277,8 @@ async function openGripPicker(page: Page): Promise<Locator> {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const menu = await shown(page.getByRole("menu", { name: "Space inside Bottom" }));
   // Beside the grip and the band its side takes, never over them (UI rules §1): the side it
-  // sets stays in sight.
-  const picker = await menu.boundingBox();
-  if (picker === null) throw new Error("The picker isn't shown");
+  // sets stays in sight. Read once it has settled, as a menu opens zooming in from 95% (#1964).
+  const picker = await settled(menu, "the picker");
   const band = await sideBandOnPage(hero, "padding", "bottom");
   expect.soft(overlapping(picker, box), "the picker over its grip").toBe(false);
   expect.soft(overlapping(picker, band), "the picker over the side it sets").toBe(false);
