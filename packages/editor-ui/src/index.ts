@@ -233,6 +233,12 @@ export {
 export { TourCard, type TourCardProps } from "./components/ui/tour-card.js";
 export { cn } from "./lib/cn.js";
 export {
+  FIELD_SELECT_CHROME_PX,
+  isSelectTextCut,
+  type SelectTextFit,
+  useSelectTextFit,
+} from "./lib/select-text-fit.js";
+export {
   formatShortcut,
   isMac,
   type ParsedShortcut,
