@@ -1,6 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { chooseFromMenu, hasMenuItem } from "./menus.js";
 import { clickSettled } from "./settled.js";
 
 // Undo History panel and Undo toasts (1.11, D3, D4): deleting shows "Deleted … · Undo"; jumping to
@@ -65,6 +66,21 @@ test.describe("Undo History and Undo toasts", () => {
     // The step stays, greyed, until a new edit discards it; the heading is selected again.
     await expect(step("Deleted Heading")).toHaveAttribute("data-state", "undone");
     await expect(selected()).toHaveText("Heading");
+  });
+
+  test("Edit › Undo and Redo name the step they take back or make again (UI rules §8.3, #1739)", async () => {
+    // Nothing to undo yet: bare "Undo", not naming a step.
+    expect(await hasMenuItem(app, page, "Edit", "Undo Deleted")).toBe(false);
+    await deleteHeading();
+
+    // In the title bar's Edit menu, or macOS's menu bar, which the renderer sends it.
+    await expect.poll(() => hasMenuItem(app, page, "Edit", "Undo Deleted Heading")).toBe(true);
+    await chooseFromMenu(app, page, "Edit", "Undo Deleted Heading");
+    await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
+
+    await expect.poll(() => hasMenuItem(app, page, "Edit", "Redo Deleted Heading")).toBe(true);
+    await chooseFromMenu(app, page, "Edit", "Redo Deleted Heading");
+    await expect(canvas().locator("h1")).toHaveCount(0);
   });
 
   test("jumping to a step restores that moment's content and selection", async () => {

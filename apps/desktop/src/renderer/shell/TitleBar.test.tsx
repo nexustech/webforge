@@ -314,12 +314,12 @@ describe("TitleBar", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Undo (Ctrl+Z) Nothing to undo.");
   });
 
-  it("gives a command's tooltip, with its shortcut, in place of its label (#1011)", async () => {
+  it("gives a command's full label, with its shortcut, in its tooltip (#1011, #1739)", async () => {
     const registry = createCommandRegistry();
     registry.register({
       id: COMMAND_IDS.undo,
       label: "Undo",
-      tooltip: "Undo Edited Heading text",
+      fullLabel: "Undo Edited Heading text",
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -402,6 +402,36 @@ describe("TitleBar", () => {
     expect(item.textContent).toBe(
       "StylesheetThe layout is locked in Content mode: switch to Design mode to change it.",
     );
+  });
+
+  it("names the step in Edit › Undo and Redo, or says there's none (UI rules §8.3, #1739)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({
+      id: COMMAND_IDS.undo,
+      label: "Undo",
+      menu: "edit",
+      fullLabel: "Undo Edited Heading text",
+      run: vi.fn(),
+    });
+    registry.register({
+      id: COMMAND_IDS.redo,
+      label: "Redo",
+      menu: "edit",
+      ...availability(reason("editor.redo.none")),
+      run: vi.fn(),
+    });
+    renderTitleBar(registry);
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+
+    const undo = screen.getByRole("menuitem", { name: /^Undo/ });
+    expect(undo.textContent).toBe("Undo Edited Heading textCtrl+Z");
+    // Its row grows to a second line for a long step, never cutting it (UI rules §3).
+    expect(undo.className).toContain("h-auto");
+    // Nothing to redo: bare, off, and why.
+    const redo = screen.getByRole("menuitem", { name: /^Redo/ });
+    expect(redo.getAttribute("aria-disabled")).toBe("true");
+    expect(redo.textContent).toContain("RedoNothing to redo.");
   });
 
   it("shows the app's icon and version in Help → About Webforge (#454)", async () => {
@@ -589,6 +619,29 @@ describe("CommandBox", () => {
     await userEvent.keyboard("{Enter}");
     expect(showAbout).toHaveBeenCalledOnce();
     expect(addHero).not.toHaveBeenCalled();
+  });
+
+  it("lists Undo by the step it will undo, found by either (#1739)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({
+      id: COMMAND_IDS.undo,
+      label: "Undo",
+      fullLabel: "Undo Edited Heading text",
+      run: vi.fn(),
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    const box = await screen.findByRole("combobox");
+    await userEvent.type(box, "undo");
+    expect((await screen.findByRole("option", { name: /^Undo/ })).textContent).toContain(
+      "Undo Edited Heading text",
+    );
+    await userEvent.clear(box);
+    await userEvent.type(box, "heading text");
+    expect(screen.getByRole("option", { name: /^Undo Edited Heading text/ })).toBeTruthy();
   });
 
   it("lists a disabled command that says why, off and with why, and leaves out one that doesn't (#1010)", async () => {

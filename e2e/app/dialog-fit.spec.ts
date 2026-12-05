@@ -27,6 +27,7 @@ import {
   type WebforgeApp,
   waitForCanvas,
 } from "./launch.js";
+import { LONG_PAGE } from "./long-names.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
 import { settled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
@@ -760,6 +761,30 @@ const CASES: readonly FitCase[] = [
       },
     }),
   ),
+  // Edit › Undo naming a step with a long name in it (#1739): the item wraps, the menu stays in the
+  // window. "Page not found" is renamed, as no other case looks for it.
+  {
+    name: "the Edit menu, Undo naming a long step",
+    kind: "menu",
+    when: () => !nativeMenus,
+    open: async ({ page }) => {
+      await (await pageActions(page, "Page not found"))
+        .getByRole("menuitem", { name: "Rename…" })
+        .click();
+      // Typed once the field has the focus: the menu takes it back as it closes.
+      const name = page.getByRole("dialog").getByRole("textbox", { name: "Page name" });
+      await expect(name).toBeFocused();
+      await name.fill(LONG_PAGE);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await openTitleBarMenu(page, "Edit");
+      const menu = page.getByRole("menu", { name: "Edit" });
+      await expect(
+        menu.getByRole("menuitem", { name: `Undo Renamed page “${LONG_PAGE}”` }),
+      ).toBeVisible();
+      return shown(menu);
+    },
+  },
   {
     name: "a page's actions",
     kind: "menu",

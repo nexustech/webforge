@@ -445,3 +445,31 @@ export const LongSiteName: Story = {
   tags: ["wide-window"],
   render: () => <WithCommands commands={COMMANDS} width={960} siteName={LONG_NAMES.site} />,
 };
+
+/**
+ * Edit › Undo names the step it will undo (UI rules §8.3, #1739), here a page with a long name at
+ * 960 px: the item wraps to a second line inside the menu's width, never cut (§3), and Redo, with
+ * nothing to redo, is bare and off.
+ */
+export const EditMenuUndoNamesStep: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS.map((command) =>
+        command.id === COMMAND_IDS.undo
+          ? { ...command, fullLabel: `Undo Renamed page “${LONG_NAMES.page}”` }
+          : command,
+      )}
+      width={960}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
+    // The menus are in a portal on the body; the arrow key opens a submenu.
+    const page = within(canvasElement.ownerDocument.body);
+    (await page.findByRole("menuitem", { name: "Edit" })).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await page.findByRole("menuitem", { name: /^Undo Renamed page/ });
+  },
+};

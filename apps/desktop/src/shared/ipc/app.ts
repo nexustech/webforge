@@ -30,10 +30,21 @@ const commandIdSchema = z.string().regex(/^[a-z][a-zA-Z0-9.-]{0,63}$/);
 /** The menus macOS's menu bar takes from the renderer: the application menu (`app`), then five. */
 const NATIVE_MENU_KINDS = ["app", "file", "edit", "view", "site", "help"] as const;
 
+/**
+ * The longest label of a native menu's item, in UTF-16 units: well past the 240 characters the
+ * renderer sends at most (`native-menus.ts`), an emoji's several units each included (#1739).
+ */
+const NATIVE_LABEL_MAX = 1000;
+
 /** One item of a native submenu: the renderer's command, as its menus show it (3.18). */
 const nativeSubmenuItemSchema = z.strictObject({
   id: commandIdSchema,
-  label: z.string().min(1).max(80),
+  /**
+   * As its menus show it: Undo names its step there, which can hold two names of up to 100
+   * characters ("Undo Renamed “…” to “…”", #1739), so well over 80. A label past the limit would
+   * have main refuse every menu, leaving the menu bar as it was.
+   */
+  label: z.string().min(1).max(NATIVE_LABEL_MAX),
   /** Its shortcut as Electron writes accelerators (`CmdOrCtrl+Shift+Z`), shown only. */
   accelerator: z.string().max(40).optional(),
   enabled: z.boolean(),

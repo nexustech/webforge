@@ -2,16 +2,13 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { cutText } from "./cut-text.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp, type WebforgeApp } from "./launch.js";
-import { chooseFromMenu } from "./menus.js";
+import { LONG_PAGE as PAGE, LONG_SITE as SITE } from "./long-names.js";
+import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
 
 // Long names in the smallest window and at 125% text (#1731, #1769; UI rules §8.4, §8.5): a site
 // and a page of 60 characters can be read whole in each place that shows them. Pages and Menu wrap
 // them; the command box, the breadcrumb and the page picker cut them, and show them whole in a
 // tooltip, on pointing and on the keyboard's focus.
-
-/** As `LONG_NAMES` in the renderer's fixtures, which the suite can't import. */
-const SITE = "Hightown Plumbing, Heating, and Bathroom Renovations Limited";
-const PAGE = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
 
 /**
  * The rounds, and whether the page picker has room for 20 characters of its title there. At 960 ×
@@ -138,6 +135,26 @@ for (const round of ROUNDS) {
     await expect(selected).toHaveText("Heading");
     for (const shown of [trail.getByRole("button", { name: PAGE }), selected]) {
       expect((await shown.boundingBox())?.width ?? 0, "a step's width").toBeGreaterThanOrEqual(20);
+    }
+
+    // Edit › Undo names the rename, the page's name and all (#1739): it wraps inside the menu,
+    // no word cut, the menu inside the window. macOS's menu bar lays out its own.
+    if (process.platform !== "darwin") {
+      await openTitleBarMenu(page, "Edit");
+      const edit = page.getByRole("menu", { name: "Edit" });
+      const undo = edit.getByRole("menuitem", { name: `Undo Renamed page “${PAGE}”` });
+      await expect(undo).toBeVisible();
+      const { checked, cut } = await cutText(edit, "[role='menuitem'] > span");
+      expect(checked, "names measured").toBeGreaterThan(0);
+      expect(cut).toEqual([]);
+      const box = await edit.boundingBox();
+      const inner = await page.evaluate(() => window.innerWidth);
+      expect(box === null ? -1 : box.x + box.width, "the menu's right edge").toBeLessThanOrEqual(
+        inner,
+      );
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
     }
   });
 }

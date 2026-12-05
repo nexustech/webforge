@@ -14,7 +14,7 @@ import {
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandLabel, reasonOf, reasonRowProps } from "./CommandLabel.js";
+import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import type { Command } from "./commands.js";
 
@@ -62,7 +62,7 @@ export function CommandButton({
   // "Site Check: 5 to fix · 13 tips": the label first, where the button shows only the status.
   const name =
     status === undefined
-      ? (command.tooltip ?? command.label)
+      ? (command.fullLabel ?? command.label)
       : t("shell.withStatus", { name: command.label, status });
   const tip = withKeys(name, command.shortcut);
   const shown = text ?? status;
@@ -143,7 +143,7 @@ function MoreMenu({
           <DropdownMenuItem
             key={command.id}
             disabled={command.enabled === false}
-            {...reasonRowProps(command)}
+            {...commandRowProps(command)}
             onSelect={() => void registry.run(command.id)}
           >
             <CommandLabel command={command} />
