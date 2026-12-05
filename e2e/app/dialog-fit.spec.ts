@@ -1406,26 +1406,31 @@ for (const round of ROUNDS) {
             await expect(
               page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }),
             ).toBeEnabled();
-            // Advanced mode's mark, at every width (UR-9). The px popover's case, last, leaves
-            // Advanced on; a round that skips it turns it on here.
-            const mark = page
-              .getByRole("banner")
-              .getByRole("button", { name: "Advanced", exact: true });
-            if ((await mark.count()) === 0) {
-              await chooseFromMenu(app, page, "View", "Use Advanced Mode");
-            }
-            await expect(mark).toBeVisible();
             const connected = keychain ? await connectAiApp(ready) : undefined;
             try {
-              let faults: FitFault[] = [];
-              await expect
-                .poll(async () => {
-                  faults = titleBarFaults(await titleBarLayout(page, "99 to fix"));
-                  return faults.length;
-                })
-                .toBe(0)
-                .catch(() => undefined);
-              expectFaults("the title bar", round, faults);
+              // In each mode, as New and Open and Undo's steps fold at other widths in Advanced
+              // (#1749): Simple first, then Advanced mode's mark, at every width (UR-9). The px
+              // popover's case, last, leaves Advanced on; a round that skips it doesn't.
+              const mark = page
+                .getByRole("banner")
+                .getByRole("button", { name: "Advanced", exact: true });
+              for (const level of ["Simple", "Advanced"] as const) {
+                const shown = (await mark.count()) > 0;
+                if (shown !== (level === "Advanced")) {
+                  await chooseFromMenu(app, page, "View", `Use ${level} Mode`);
+                }
+                if (level === "Advanced") await expect(mark).toBeVisible();
+                else await expect(mark).toHaveCount(0);
+                let faults: FitFault[] = [];
+                await expect
+                  .poll(async () => {
+                    faults = titleBarFaults(await titleBarLayout(page, "99 to fix"));
+                    return faults.length;
+                  })
+                  .toBe(0)
+                  .catch(() => undefined);
+                expectFaults(`the title bar in ${level} mode`, round, faults);
+              }
             } finally {
               await connected?.remove();
             }

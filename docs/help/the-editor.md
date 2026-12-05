@@ -28,7 +28,7 @@ When a site is open, the editor fills the window, and the window's title names t
 - **Right column:** the [Edit panel](edit-panel.md) for whatever you've selected, with tabs beside it for **Site** ([Pages](pages.md) and the menu), [Media](media.md) and [Theme](themes.md).
 - **Bottom panel:** [Site Check](site-check.md). Show or hide it with Ctrl+J (Cmd+J on a Mac).
 
-In a window narrower than about 1024 px, **New** and **Open** are only in the **Menu** button's **File**. In a narrower window still, such as a large **Text size** on a small screen, a few more fold to leave room: the three panel buttons become one **Panels** button that lists them, ticked while each is shown, the arrow beside **Undo** folds away (its steps are in [Undo History](undo-and-history.md)), and _Saved_ shows as a tick, its words in its tooltip. **Design | Content**, Site Check's count and **Publish** keep their words.
+In a narrower window still, such as a large **Text size** on a small screen, a few more fold to leave room: **New** and **Open** are only in the **Menu** button's **File**, the three panel buttons become one **Panels** button that lists them, ticked while each is shown, and _Saved_ shows as a tick, its words in its tooltip. While Advanced mode is on, its mark takes room too, so **New** and **Open** fold below about 1024 px, and in a very narrow window the arrow beside **Undo** folds away (its steps are in [Undo History](undo-and-history.md)). **Design | Content**, Site Check's count and **Publish** keep their words.
 
 Dialogs, such as **Settings** and **Theme Studio**, open below the title bar, never under the window's own buttons to minimise, maximise and close it. Those buttons work while a dialog is open, and a dialog's own **×** closes only the dialog.
 

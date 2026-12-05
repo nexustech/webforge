@@ -281,6 +281,28 @@ for (const [width, height, zoom] of [
   });
 }
 
+// New and Open fold into the Menu's File below 960 px, or below 1024 px while Advanced mode's mark
+// takes room in the bar (#1749): Simple, the default, keeps them in a 1000 px bar.
+test("keeps New and Open in a 1000 px title bar in Simple mode, and folds them in Advanced (#1749)", async () => {
+  await sizeWindow(1000, 700, 1000);
+  const banner = page.getByRole("banner");
+  const newSite = banner.getByRole("button", { name: /^New Site/ });
+  const openSite = banner.getByRole("button", { name: /^Open Site/ });
+  const mark = banner.getByRole("button", { name: "Advanced", exact: true });
+  await expect(mark).toHaveCount(0);
+  await expect(newSite).toBeVisible();
+  await expect(openSite).toBeVisible();
+
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await expect(mark).toBeVisible();
+  await expect(newSite).toBeHidden();
+  await expect(openSite).toBeHidden();
+
+  await chooseFromMenu(app, page, "View", "Use Simple Mode");
+  await expect(mark).toHaveCount(0);
+  await expect(newSite).toBeVisible();
+});
+
 test("folds the panel buttons into one Panels menu in a narrow title bar, ticked as shown (#1195)", async () => {
   await atTextSize(1.5, 1280);
   const banner = page.getByRole("banner");

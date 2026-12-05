@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TooltipProvider } from "@webforge/editor-ui";
+import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import { AboutDialog } from "./AboutDialog.js";
@@ -115,6 +115,36 @@ describe("TitleBar", () => {
     const banner = screen.getByRole("banner");
     expect(within(banner).getByRole("heading", { level: 1, name: "Webforge" })).toBeTruthy();
     expect(within(banner).getByText("Saved")).toBeTruthy();
+  });
+
+  it("folds New and Open below 960 px, and below 1024 px with Undo's steps below 900 px only in Advanced (#1749)", () => {
+    // The widths are the bar's container queries, which happy-dom doesn't apply: the classes say.
+    const folds = (level: EditorLevel) => {
+      const registry = createCommandRegistry();
+      registry.register({ id: COMMAND_IDS.newSite, label: "New Site…", run: vi.fn() });
+      render(
+        <CommandRegistryProvider registry={registry}>
+          <TooltipProvider>
+            <EditorLevelProvider level={level}>
+              <TitleBar siteName="Bloom Bakery" undoSteps={<button type="button">Steps</button>} />
+            </EditorLevelProvider>
+          </TooltipProvider>
+        </CommandRegistryProvider>,
+      );
+      const newAndOpen = screen.getByRole("button", { name: "New Site…" }).closest("div.hidden");
+      const steps = screen.getByRole("button", { name: "Steps" }).parentElement;
+      const found = { newAndOpen: newAndOpen?.className, undoSteps: steps?.className };
+      cleanup();
+      return found;
+    };
+    expect(folds("simple")).toEqual({
+      newAndOpen: "hidden @min-[960px]/title-bar:contents",
+      undoSteps: "contents",
+    });
+    expect(folds("advanced")).toEqual({
+      newAndOpen: "hidden @min-[1024px]/title-bar:contents",
+      undoSteps: "hidden @min-[900px]/title-bar:contents",
+    });
   });
 
   it("shows no button for a command nobody has registered, as on the start screen (#1009)", () => {

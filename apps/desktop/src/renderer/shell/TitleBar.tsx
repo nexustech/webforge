@@ -1,3 +1,4 @@
+import { useEditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
   CloudUploadIcon,
@@ -41,13 +42,27 @@ export type TitleBarProps = {
   readonly searchHelp?: ((query: string) => void) | undefined;
 };
 
+/**
+ * Where New and Open fold into the Menu's File (#1195), and Undo's latest steps into Undo History:
+ * in a wider bar while Advanced mode is on, whose mark takes room (#1749), so a 960 px bar and an
+ * 819 px one (a 1024 px screen at 125%) fit every mark. Simple keeps #1195's 960 px and its arrow.
+ * Written out in full: Tailwind finds its classes in the source as they are.
+ */
+const FOLDS = {
+  simple: { newAndOpen: "hidden @min-[960px]/title-bar:contents", undoSteps: "contents" },
+  advanced: {
+    newAndOpen: "hidden @min-[1024px]/title-bar:contents",
+    undoSteps: "hidden @min-[900px]/title-bar:contents",
+  },
+} as const;
+
 /** Areas the window controls cover; buttons and fields there must stay clickable. */
 const NO_DRAG = "[-webkit-app-region:no-drag]";
 
 /**
  * The 40 px custom title bar (UI1, LF-13, {@link TITLE_BAR_HEIGHT}): app menu (one Menu button
- * below 1280 px, #1166), New and Open (in that menu only, below 1024 px, #1195, #1749), save
- * status, Undo (with its latest steps, from 900 px, #1749) and Redo, the command box with the site name, then panel
+ * below 1280 px, #1166), New and Open (in that menu only, below 960 px, #1195; 1024 px in
+ * Advanced mode, #1749), save status, Undo (with its latest steps; from 900 px in Advanced) and Redo, the command box with the site name, then panel
  * tools, Site Check, and Preview, Export and Publish, which get a caret once there is more to
  * choose. Its buttons are icons, each named by its command and with a tooltip that gives the
  * shortcut. Site Check shows what it found and Publish its name at every width (#1166); while the
@@ -70,6 +85,7 @@ export function TitleBar({
   // Nothing to set apart on the start screen, where there's no Undo or Redo (#1009).
   const undo = useCommand(COMMAND_IDS.undo);
   const redo = useCommand(COMMAND_IDS.redo);
+  const folds = FOLDS[useEditorLevel()];
   useEffect(
     () => (menuBar === undefined ? undefined : syncNativeMenus(registry, menuBar)),
     [registry, menuBar],
@@ -88,9 +104,8 @@ export function TitleBar({
         <h1 className="sr-only">{t("app.name")}</h1>
         <div className={`flex items-center gap-0.5 ${NO_DRAG}`}>
           {menuBar === undefined ? <AppMenu /> : null}
-          {/* In the Menu's File while the title bar is narrow (#1195), as they always are: below
-              1024 px, so a 960 px bar has room for Advanced mode's mark with the rest (#1749). */}
-          <div className="hidden @min-[1024px]/title-bar:contents">
+          {/* In the Menu's File while the title bar is narrow (#1195), as they always are. */}
+          <div className={folds.newAndOpen}>
             <CommandButton commandId={COMMAND_IDS.newSite} icon={<FilePlusIcon />} />
             <CommandButton
               commandId={COMMAND_IDS.openSite}
@@ -103,10 +118,8 @@ export function TitleBar({
             <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
           )}
           <CommandButton commandId={COMMAND_IDS.undo} icon={<Undo2Icon />} />
-          {/* Only in Undo History below 900 px, so an 819 px bar (a 1024 px screen at 125%) has
-              room for Advanced mode's mark and the phone preview's (#1749). Hidden as a whole,
-              its tooltip's wrapper too. */}
-          <div className="hidden @min-[900px]/title-bar:contents">{undoSteps}</div>
+          {/* Hidden as a whole where it folds, its tooltip's wrapper too. */}
+          <div className={folds.undoSteps}>{undoSteps}</div>
           <CommandButton commandId={COMMAND_IDS.redo} icon={<Redo2Icon />} />
         </div>
         {/* No narrower than the search box's least, which would otherwise spill over the buttons
