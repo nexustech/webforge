@@ -118,7 +118,7 @@ describe("File › Save the Copy from Before the Update… (#1525)", () => {
 
     await vi.waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "That's this site's own file. Save the copy under another name.",
+        "That's this site's own file: save the copy under another name.",
       ),
     );
   });

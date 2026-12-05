@@ -12,10 +12,9 @@ export const stylesheet = {
   "stylesheet.history.move": "Moved {element}'s look to CSS",
   "stylesheet.target.none": "Nothing selected: select an element on the canvas first.",
   "stylesheet.target.failed": "A class for this element couldn't be made. Try again.",
-  "stylesheet.move.nothing":
-    "This element has no look of its own to move: its Style tab follows the theme.",
+  "stylesheet.move.nothing": "This element's look follows the theme, so there's nothing to move.",
   "stylesheet.move.inside":
-    "This element's look styles a part inside it, such as its title, so it stays in its Style tab.",
+    "This look styles a part inside the element, so it stays in its Style tab.",
   "stylesheet.move.failed": "The look couldn't be moved. Try again.",
   "stylesheet.move.kept.one":
     "1 setting styles a part inside the element, so it stays in its Style tab.",

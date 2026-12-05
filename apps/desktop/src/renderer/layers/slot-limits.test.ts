@@ -64,7 +64,7 @@ describe("a Columns' four columns (2.9)", () => {
     session.select("f0");
 
     expect(duplicateSelected(session)).toEqual({
-      refused: "There's no room for another there: a Columns holds at most four columns.",
+      refused: "A Columns holds at most four columns: remove one before adding another.",
     });
     expect(count("full")).toBe(MAX_COLUMNS);
     expect(session.history.entries()).toEqual([]);
@@ -90,7 +90,7 @@ describe("a Columns' four columns (2.9)", () => {
 
     session.select("f0");
     expect(duplicateSelected(session)).toEqual({
-      refused: "There's no room for another there: a Columns holds at most four columns.",
+      refused: "A Columns holds at most four columns: remove one before adding another.",
     });
     copyLayer(session, "f0", 1, false);
     expect(count("full")).toBe(MAX_COLUMNS);
@@ -110,7 +110,7 @@ describe("a Columns' four columns (2.9)", () => {
     const { session, count } = setUp();
 
     expect(copyLayer(session, "f0", 1, false)).toBe(
-      "There's no room for another there: a Columns holds at most four columns.",
+      "A Columns holds at most four columns: remove one before adding another.",
     );
     expect(count("full")).toBe(MAX_COLUMNS);
   });
@@ -118,7 +118,7 @@ describe("a Columns' four columns (2.9)", () => {
   it("says a copy that holds a Columns over the limit itself must lose a column first (#384)", () => {
     const { session } = setUp({ over: true });
     const overfull =
-      "What you're copying holds a Columns with more than four columns. Remove one first, then copy it.";
+      "What you're copying holds a Columns with more than four columns: remove one, then copy it again.";
 
     // The Section holding the Columns of five: there's room for it, but it's over the limit.
     session.select("s");
