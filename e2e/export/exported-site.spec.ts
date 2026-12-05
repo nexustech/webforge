@@ -828,6 +828,26 @@ test.describe("exported site from disk", () => {
     });
   });
 
+  test("lays out a gallery four across on a wide page and two on a phone, as before (#1531)", async ({
+    page,
+  }) => {
+    // The fixture's Gallery has none of #1531's settings: the defaults draw it as before.
+    const columns = () =>
+      page
+        .locator("[data-wf-gallery] .site-gallery-image")
+        .first()
+        .evaluate(
+          (image) =>
+            getComputedStyle(image.parentElement as HTMLElement).gridTemplateColumns.split(" ")
+              .length,
+        );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, "about.html");
+    expect(await columns()).toBe(4);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await columns()).toBe(2);
+  });
+
   test.describe("gallery lightbox (2.7a)", () => {
     test("opens an image large, keeps the focus in it, moves with the keys and closes with Esc", async ({
       page,

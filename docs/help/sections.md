@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Sections
@@ -66,7 +66,11 @@ What you offer, or the reasons to choose you. Each **Feature** has an icon, a ti
 A set of images, each with an optional caption.
 
 - **Layouts:** _Grid_, _Natural shapes_ (each image keeps its own shape) or _First image large_.
-- On your site, clicking an image opens it larger, with previous and next buttons; visitors can also use the arrow keys or swipe.
+- **Images across:** two to six on a wide page. A tablet shows at most three, and a phone two, so no image is too small to tap.
+- **Shape:** for _Grid_ and _First image large_, every image cut to one shape: _Square_, _Landscape (4:3)_, _Wide (16:9)_ or _Portrait (3:4)_, each around its focal point (see [Media](media.md)).
+- **Space between images:** _None_, _Small_ or _Medium_.
+- **A link on an image:** select the image and set its **Image link**, to a page, a section, a file or a web address. Clicking it goes there.
+- On your site, clicking an image without a link opens it larger, with previous and next buttons; visitors can also use the arrow keys or swipe. Images with a link aren't part of it, so previous and next go past them.
 
 ## Testimonials
 
