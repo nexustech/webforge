@@ -616,7 +616,8 @@ describe("useGripShifts (#1957)", () => {
   function selected(barLeft: number, barRight: number) {
     document.body.innerHTML =
       '<div data-puck-component="s"><section style="padding: 64px 16px"><p>Hello</p></section></div>' +
-      '<div data-puck-overlay><div class="_ActionBar_x"></div><div class="outline"></div></div>';
+      // As chrome.tsx draws it: the bar in a wrapper, which `followPlacement` moves.
+      '<div data-puck-overlay><div class="moved"><div class="_ActionBar_x"></div></div><div class="outline"></div></div>';
     const section = document.querySelector("section");
     const bar = document.querySelector<HTMLElement>("._ActionBar_x");
     const outline = document.querySelector<HTMLDivElement>(".outline");
@@ -708,8 +709,10 @@ describe("useGripShifts (#1957)", () => {
           toJSON: () => ({}),
         }) as DOMRect,
     );
-    bar.style.transform = "translateX(150px)";
-    bar.style.width = "310px";
+    // Moved by its wrapper, as `followPlacement` moves it.
+    const wrapper = bar.parentElement;
+    if (wrapper === null) throw new Error("no wrapper");
+    wrapper.style.transform = "translateX(150px)";
     await frame();
     await frame();
     expect(placings()).toBeGreaterThan(first);

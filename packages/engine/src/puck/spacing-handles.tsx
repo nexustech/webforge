@@ -388,7 +388,10 @@ export function gripShift(
     firstClearAlong(middle, Math.min(stretch.high, shown.high) - half, half, spans),
   ];
   const [placed] = [...within(edge), ...within(shown)].filter((x): x is number => x !== undefined);
-  return placed === undefined ? 0 : Math.round((placed - middle) * 10) / 10;
+  if (placed === undefined) return 0;
+  // To a tenth of a pixel, rounded away from the middle: past what it moved off, never back over it.
+  const shift = (placed - middle) * 10;
+  return (shift > 0 ? Math.ceil(shift) : Math.floor(shift)) / 10;
 }
 
 /** Whether a changed node is a hint the canvas draws (`keepHintsOnPage`, #1789). */
@@ -564,10 +567,11 @@ const boxKey = (box: Box) =>
  * would move away from the pointer as it went to press it. The +, and the grips placed before, count
  * as obstacles too.
  *
- * Placed again, once a frame, when the bar moves or changes size (`followPlacement` writes its
- * style, and the zoom moves it too), when the element changes size, as the canvas scrolls and as
- * the window changes, and only when one of their boxes has changed: never as text is typed, which
- * moves none of them. The bar never reads the grips, so placing one never moves the other.
+ * Placed again, once a frame, when the bar or the + moves or changes size (`followPlacement` and
+ * `useAddPlace` write their styles, and the zoom moves them too), when the element changes size, as
+ * the canvas scrolls and as the window changes, and only when one of their boxes has changed: never
+ * as text is typed, which moves none of them. Neither the bar nor the + reads the grips, so placing
+ * them never moves the others.
  */
 export function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): void {
   useLayoutEffect(() => {
@@ -597,14 +601,11 @@ export function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: stri
           ? { low: 0, high: document.documentElement.clientWidth }
           : { low: sideways.left - view.scrollX, high: sideways.right - view.scrollX };
       const shownY = { low: 0, high: view.innerHeight };
-      const key = `${[edges, ...barBoxes].map(boxKey).join("|")}|${shownX.low}-${shownX.high}`;
+      const add = outline.querySelector(".wf-add")?.getBoundingClientRect();
+      const obstacles: Box[] = [...barBoxes, ...(add === undefined ? [] : [add])];
+      const key = `${[edges, ...obstacles].map(boxKey).join("|")}|${shownX.low}-${shownX.high}`;
       if (key === placedFor) return;
       placedFor = key;
-      const add = outline.querySelector(".wf-add");
-      const obstacles: Box[] = [
-        ...barBoxes,
-        ...(add === null ? [] : [add.getBoundingClientRect()]),
-      ];
       for (const grip of outline.querySelectorAll<HTMLElement>(".wf-grip")) {
         const side = grip.dataset.side;
         if (!isSide(side)) continue;
@@ -632,12 +633,16 @@ export function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: stri
     };
     place();
     resizes.observe(outline);
-    // The bar moved, or came or went: its style is the only one written here that counts.
+    // The bar moved, or came or went, or the + moved (`useAddPlace`, which never reads the grips):
+    // their styles and the +'s place are the only ones written here that count.
     const barMoved = new view.MutationObserver((changes) => {
       if (
         changes.some((change) =>
           change.type === "attributes"
-            ? change.target instanceof view.Element && change.target.matches(ACTION_BAR)
+            ? change.target instanceof view.Element &&
+              // `followPlacement` moves the bar by a wrapper around it: its style counts too.
+              (change.target.matches(`${ACTION_BAR}, .wf-add`) ||
+                change.target.querySelector(ACTION_BAR) !== null)
             : [...change.addedNodes, ...change.removedNodes].some(
                 (node) =>
                   node instanceof view.Element &&
@@ -653,7 +658,7 @@ export function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: stri
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ["style"],
+        attributeFilter: ["style", "data-outside"],
       });
     }
     outer?.addEventListener("resize", schedule);

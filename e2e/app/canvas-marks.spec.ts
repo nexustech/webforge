@@ -530,12 +530,13 @@ for (const size of [
     page = await app.firstWindow();
     await waitForCanvas(page);
     await sizeWindow(app, page, size);
+    await openBothColumns(page);
 
     // A second section, after the page's first: its bar goes above it, the first's below.
     await selectLayer(/^Section/);
     await left().getByRole("tab", { name: "Add", exact: true }).click();
     await left().getByRole("button", { name: "Section", exact: true }).click();
-    const sections = canvas().locator("main section");
+    const sections = canvas().locator("section.site-section");
     await expect(sections).toHaveCount(2);
 
     for (const [where, index] of [
@@ -553,8 +554,10 @@ for (const size of [
         .first();
       await outside.getByRole("radio", { name: "L", exact: true }).click();
       await expect(sections.nth(index)).toHaveCSS("margin-top", "64px");
+      // The top and bottom grips, padding and margin, which a bar above or below can cover. A
+      // full-width section's right padding grip is under the canvas's resize handle: #2015.
       for (const [property, sides] of [
-        ["padding", ["top", "right", "bottom", "left"]],
+        ["padding", ["top", "bottom"]],
         ["margin", ["top", "bottom"]],
       ] as const) {
         for (const side of sides) {
