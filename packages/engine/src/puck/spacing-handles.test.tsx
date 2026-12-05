@@ -6,6 +6,7 @@ import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldDrag, GripPicker } from "../canvas-engine.js";
+import { GRIPS_HELD } from "./puck-dom.js";
 import {
   ADD_ON_EDGE,
   boxHandleFields,
@@ -717,6 +718,72 @@ describe("useGripShifts (#1957)", () => {
     await frame();
     expect(placings()).toBeGreaterThan(first);
     expect(grip("margin", "top").style.getPropertyValue("--wf-grip-shift")).toBe("");
+  });
+
+  it("moves them at most 20 times a second, then holds them till the bar rests (CI's hang)", async () => {
+    const { bar, barAt, measured } = selected(150, 460);
+    const wrapper = bar.parentElement;
+    if (wrapper === null) throw new Error("no wrapper");
+    await frame();
+    // Each placing measures the top margin grip once.
+    const top = grip("margin", "top");
+    const placings = () => measured.mock.instances.filter((element) => element === top).length;
+    const first = placings();
+    performance.clearMarks(GRIPS_HELD);
+    // A bar that moves every frame, as a loop would move it: the grips follow it only so far.
+    for (let step = 1; step <= 80; step += 1) {
+      // A new place each time: the hook's frame may come after the next step's.
+      const left = 150 + step;
+      barAt.mockImplementation(
+        () =>
+          ({
+            left,
+            top: 64,
+            right: left + 310,
+            bottom: 113,
+            x: left,
+            y: 64,
+            width: 310,
+            height: 49,
+            toJSON: () => ({}),
+          }) as DOMRect,
+      );
+      // As the attribute, which happy-dom reports as Chromium reports a style set.
+      wrapper.setAttribute("style", `transform: translateX(${step}px)`);
+      await frame();
+    }
+    expect(placings() - first).toBeLessThanOrEqual(20);
+    expect(performance.getEntriesByName(GRIPS_HELD).length).toBeGreaterThan(0);
+    // Once it rests, a second later, they're placed again.
+    const before = placings();
+    barAt.mockImplementation(
+      () =>
+        ({
+          left: 0,
+          top: 64,
+          right: 310,
+          bottom: 113,
+          x: 0,
+          y: 64,
+          width: 310,
+          height: 49,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+    await new Promise((done) => setTimeout(done, 1100));
+    await frame();
+    expect(placings()).toBeGreaterThan(before);
+  });
+});
+
+describe("gripShift keeps a side's grip on its element (CI's hang, #1957)", () => {
+  it("moves a side's grip only along its element's edge, never past it, where it'd make the page taller", () => {
+    const right = { left: 590, top: 286, right: 614, bottom: 314 };
+    // A bar over the whole of a short element's side: nothing clear on the edge, and the edge is all
+    // it may use, so it stays.
+    const docked = { left: 300, top: 260, right: 760, bottom: 340 };
+    const edge = { low: 270, high: 330 };
+    expect(gripShift(right, "right", [docked], edge, edge)).toBe(0);
   });
 });
 

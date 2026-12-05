@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { CANVAS_INNER, drawnHintBox } from "@webforge/engine/puck-dom";
+import { CANVAS_INNER, drawnHintBox, GRIPS_HELD } from "@webforge/engine/puck-dom";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
@@ -576,5 +576,14 @@ for (const size of [
         }
       }
     }
+    // The grips never moved so often they were held: no loop between them and the bar (CI's hang).
+    const held = await canvas()
+      .locator("body")
+      .evaluate(
+        (body, name) =>
+          body.ownerDocument.defaultView?.performance.getEntriesByName(name).length ?? 0,
+        GRIPS_HELD,
+      );
+    expect(held).toBe(0);
   });
 }

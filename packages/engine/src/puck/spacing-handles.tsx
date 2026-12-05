@@ -40,6 +40,7 @@ import {
   COMPONENT,
   componentSelector,
   elementOf,
+  GRIPS_HELD,
   OVERLAY,
   shownElementOf,
 } from "./puck-dom.js";
@@ -553,6 +554,13 @@ function shiftedBy(box: Box, side: BoxSide, shift: number): Box {
     : { left: box.left, top: box.top + shift, right: box.right, bottom: box.bottom + shift };
 }
 
+/**
+ * The most times in a second {@link useGripShifts} moves the grips: past it, a loop is likely,
+ * whatever its cause, and they're held where they are for a second (#1957). A drag of the canvas's
+ * size moves them up to once a frame, so it may meet this too: they're then a moment late.
+ */
+const PLACINGS_A_SECOND = 20;
+
 /** The custom property a grip is moved along its edge by, in the page's pixels (#1957). */
 const GRIP_SHIFT = "--wf-grip-shift";
 
@@ -587,9 +595,10 @@ function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): vo
     const bars = () => [...(overlay?.querySelectorAll<HTMLElement>(ACTION_BAR) ?? [])];
     const resizes = new view.ResizeObserver(() => schedule());
     let placedFor = "";
-    const place = () => {
+    /** Places the grips, unless nothing they're placed by has moved: whether it placed them. */
+    const place = (): boolean => {
       const element = elementOf(document, nodeId);
-      if (element === null || element === undefined) return;
+      if (element === null || element === undefined) return false;
       const edges = element.getBoundingClientRect();
       const barBoxes = bars()
         .map((bar) => {
@@ -599,15 +608,22 @@ function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): vo
         .filter((box) => box.width > 0 && box.height > 0);
       const frame = (view.frameElement ?? null) as HTMLElement | null;
       const sideways = frame === null ? null : visibleSideways(frame);
+      // A moved grip must add nothing to what the page scrolls: a transformed box counts, and a page
+      // grown by its own grip moved the bar, then the grip, again (#1957, CI's hang). Across, inside
+      // the page's width without its scrollbar, and the part the canvas shows; down, inside its own
+      // element's edge, past which a grip could make the page taller and the frame grow to fit it.
+      const width = document.documentElement.clientWidth;
       const shownX =
         sideways === null
-          ? { low: 0, high: document.documentElement.clientWidth }
-          : { low: sideways.left - view.scrollX, high: sideways.right - view.scrollX };
-      const shownY = { low: 0, high: view.innerHeight };
+          ? { low: 0, high: width }
+          : {
+              low: Math.max(0, sideways.left - view.scrollX),
+              high: Math.min(width, sideways.right - view.scrollX),
+            };
       const add = outline.querySelector(".wf-add")?.getBoundingClientRect();
       const obstacles: Box[] = [...barBoxes, ...(add === undefined ? [] : [add])];
       const key = `${[edges, ...obstacles].map(boxKey).join("|")}|${shownX.low}-${shownX.high}`;
-      if (key === placedFor) return;
+      if (key === placedFor) return false;
       placedFor = key;
       for (const grip of outline.querySelectorAll<HTMLElement>(".wf-grip")) {
         const side = grip.dataset.side;
@@ -619,19 +635,35 @@ function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): vo
           side,
           obstacles,
           acrossX ? { low: edges.left, high: edges.right } : { low: edges.top, high: edges.bottom },
-          acrossX ? shownX : shownY,
+          acrossX ? shownX : { low: edges.top, high: edges.bottom },
         );
         if (shift === 0) grip.style.removeProperty(GRIP_SHIFT);
         else grip.style.setProperty(GRIP_SHIFT, `${shift}px`);
         obstacles.push(shiftedBy(target, side, shift));
       }
+      return true;
     };
     let pending = 0;
+    // When it last moved them: past PLACINGS_A_SECOND in a second, they're held (#1957).
+    const placings: number[] = [];
+    let held = 0;
     const schedule = () => {
-      if (pending !== 0) return;
-      pending = view.requestAnimationFrame(() => {
+      if (pending !== 0 || held !== 0) return;
+      pending = view.requestAnimationFrame((now) => {
         pending = 0;
-        place();
+        while (placings.length > 0 && (placings[0] ?? now) < now - 1000) placings.shift();
+        if (placings.length >= PLACINGS_A_SECOND) {
+          // On the window's timeline, as the canvas's start-up is: the developer tools show it,
+          // and a test can look for it.
+          view.performance.mark(GRIPS_HELD);
+          held = view.setTimeout(() => {
+            held = 0;
+            placings.length = 0;
+            schedule();
+          }, 1000);
+          return;
+        }
+        if (place()) placings.push(now);
       });
     };
     place();
@@ -672,6 +704,7 @@ function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): vo
       outer?.removeEventListener("resize", schedule);
       stopScroll();
       if (pending !== 0) view.cancelAnimationFrame(pending);
+      if (held !== 0) view.clearTimeout(held);
     };
   }, [grips, nodeId]);
 }
