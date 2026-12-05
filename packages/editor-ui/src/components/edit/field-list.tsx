@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, ClipboardPasteIcon, CopyIcon, RotateCcwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
@@ -101,7 +101,7 @@ function GroupButton({
   readonly label: string;
   readonly onClick: (() => void) | undefined;
   /** Why it's off, while it is: its tooltip says so under its name, as does a screen reader (#1714). */
-  readonly why?: string | undefined;
+  readonly why?: DisabledReasonText | undefined;
   readonly children: ReactNode;
 }) {
   const tip = tipWithReason(label, onClick === undefined ? why : undefined);
@@ -331,7 +331,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.paste", { group: name })}
                   onClick={paste}
-                  why={t(pasteWhy)}
+                  why={reason(pasteWhy)}
                 >
                   <ClipboardPasteIcon />
                 </GroupButton>
@@ -340,7 +340,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.reset", { group: name })}
                   onClick={resetGroup}
-                  why={t(resetWhy)}
+                  why={reason(resetWhy)}
                 >
                   <RotateCcwIcon />
                 </GroupButton>

@@ -10,7 +10,7 @@ import {
   DialogTitle,
   fieldControlClass,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
@@ -69,7 +69,7 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
   const empty = text.trim() === "";
   // Why its buttons are off, said to the keyboard too (#1451). Copy is also off for the moment the
   // version and system load: no reason then, as "write first" would be wrong once it's written.
-  const why = empty ? t("help.report.writeFirst") : undefined;
+  const why = empty ? reason("help.report.writeFirst") : undefined;
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="flex max-h-[min(44rem,var(--dialog-fit-height))] flex-col sm:max-w-xl">

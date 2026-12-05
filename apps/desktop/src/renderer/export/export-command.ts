@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { formatFileSize, plural, t } from "@webforge/i18n";
+import { formatFileSize, plural, reason, t } from "@webforge/i18n";
 import {
   DEFAULT_EXPORT_CHOICES,
   mediaItem,
@@ -195,7 +195,7 @@ function exportWithProgress(
  */
 export function registerExportCommand(registry: CommandRegistry, flow: ExportFlow): () => void {
   const run = async () => {
-    registry.update(EXPORT_COMMAND_ID, availability(t("export.running")));
+    registry.update(EXPORT_COMMAND_ID, availability(reason("export.running")));
     try {
       // Code from someone else's file first (#649): what the owner leaves out isn't checked, as
       // it won't be exported, and the allowed addresses count once they're confirmed.

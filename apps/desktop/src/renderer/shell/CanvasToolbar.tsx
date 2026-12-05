@@ -16,7 +16,7 @@ import {
   WithTooltip,
 } from "@webforge/editor-ui";
 import type { CanvasSize, Viewport } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { PageId } from "@webforge/model";
 import {
   ChevronDownIcon,
@@ -488,7 +488,7 @@ function DeviceMenu({
   // The preferences keep so many devices; past that, one has to go first.
   const full =
     canvas.devices.length >= MAX_DEVICES
-      ? t("canvasToolbar.addDevice.full", { max: MAX_DEVICES })
+      ? reason("canvasToolbar.addDevice.full", { max: MAX_DEVICES })
       : undefined;
   const readout =
     size === null

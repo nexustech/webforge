@@ -20,7 +20,7 @@ import {
   TabsTrigger,
   useMenuDialog,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionId } from "@webforge/model";
 import {
   BookmarkIcon,
@@ -111,7 +111,7 @@ function AddButton({
    * Why it can't be added, where the panel's hint doesn't say (#1677): it's then unavailable,
    * keeping the focus, rather than disabled.
    */
-  readonly why?: string | undefined;
+  readonly why?: DisabledReasonText | undefined;
   readonly onAdd: (type: string) => void;
   readonly dragSource: AddPanelProps["dragSource"];
   /** Leaves room for the item's "…" menu. */
@@ -335,7 +335,7 @@ export function AddPanel({
                         item={item}
                         kind={kind}
                         disabled={!canAdd(item.type)}
-                        why={someAddable && !canAdd(item.type) ? t("add.notHere") : undefined}
+                        why={someAddable && !canAdd(item.type) ? reason("add.notHere") : undefined}
                         onAdd={onAdd}
                         dragSource={dragSource}
                         withMenu={shared !== undefined}

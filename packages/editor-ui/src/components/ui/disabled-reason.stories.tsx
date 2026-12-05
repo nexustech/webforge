@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { ClipboardPasteIcon } from "lucide-react";
 import { Button } from "./button.js";
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from "./command.js";
@@ -13,17 +14,19 @@ import {
 } from "./dropdown-menu.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.js";
 
+const HIDE = reason("canvas.hide.inLayers", { region: "Header" });
+const PASTE = reason("edit.pasteStyle.nothingCopied");
+
 const meta = {
   title: "Base/DisabledReason",
   component: DisabledReason,
   parameters: { layout: "fullscreen" },
+  // Its text is a reason from reason(key) (#1796); the stories below draw it where it's shown.
+  args: { children: PASTE },
 } satisfies Meta<typeof DisabledReason>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const HIDE = "Part of the shared Header: leave it off in Layers.";
-const PASTE = "Nothing copied: copy a style first.";
 
 /** The element menu's start, with two items off and why, at `zoom` (interface text). */
 function ElementMenu({ zoom }: { readonly zoom: number }) {
@@ -98,7 +101,7 @@ export const InATooltip: Story = {
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          {tipWithReason("Paste group", "Nothing copied: copy a group first.")}
+          {tipWithReason("Paste group", reason("editPanel.group.paste.nothing"))}
         </TooltipContent>
       </Tooltip>
     </div>

@@ -1,6 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import { LayersIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
@@ -48,7 +48,7 @@ function useCommandAction(id: string): (() => void) | undefined {
 }
 
 /** Why a toolbar's command is off, as the Edit menu says it (#1010). */
-function useCommandReason(id: string): string | undefined {
+function useCommandReason(id: string): DisabledReasonText | undefined {
   const command = useCommand(id);
   return command === undefined ? undefined : reasonOf(command);
 }

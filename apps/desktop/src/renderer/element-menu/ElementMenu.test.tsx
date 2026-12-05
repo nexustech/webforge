@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { reason } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { useState } from "react";
@@ -144,14 +146,16 @@ describe("ElementMenu (1.35)", () => {
 
   it("says why Rename and a command are off, under each and to a screen reader (#1677)", () => {
     const { commands } = registry({ save: false, detach: false });
-    commands.update(ELEMENT_MENU_COMMANDS.remove, { disabledReason: "Nothing to delete." });
+    commands.update(ELEMENT_MENU_COMMANDS.remove, {
+      disabledReason: reason("shell.disabled.noSelection"),
+    });
     render(
       <CommandRegistryProvider registry={commands}>
         <ElementMenu
           at={{ x: 0, y: 0 }}
           onClose={vi.fn()}
           onRename={undefined}
-          renameReason="Part of the shared Header: rename it in Layers."
+          renameReason={reason("canvas.rename.inLayers", { region: "Header" })}
         />
       </CommandRegistryProvider>,
     );
@@ -160,8 +164,8 @@ describe("ElementMenu (1.35)", () => {
 
     expect(describedText(rename)).toBe("Part of the shared Header: rename it in Layers.");
     expect(rename.textContent).toBe("RenamePart of the shared Header: rename it in Layers.");
-    expect(describedText(remove)).toBe("Nothing to delete.");
-    expect(remove.textContent).toContain("Nothing to delete.");
+    expect(describedText(remove)).toBe("Nothing selected: select an element first.");
+    expect(remove.textContent).toContain("Nothing selected: select an element first.");
     // One that's on says nothing more.
     expect(describedText(menu().getByRole("menuitem", { name: /^Duplicate/ }))).toBe("");
   });

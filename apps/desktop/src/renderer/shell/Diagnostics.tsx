@@ -17,7 +17,7 @@ import {
   DialogTitle,
   EmptyState,
 } from "@webforge/editor-ui";
-import { languageName, t } from "@webforge/i18n";
+import { languageName, reason, t } from "@webforge/i18n";
 import { useEffect, useId, useState } from "react";
 import {
   type DiagnosticCount,
@@ -210,7 +210,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
               variant="ghost"
               // Off while they load (briefly, no reason) or while nothing is counted (#1451).
               unavailable={diagnostics === undefined || diagnostics === null}
-              tooltip={diagnostics === null ? t("diagnostics.clear.nothing") : undefined}
+              tooltip={diagnostics === null ? reason("diagnostics.clear.nothing") : undefined}
               onClick={() => setConfirming(true)}
             >
               {t("diagnostics.clear")}

@@ -1,4 +1,5 @@
 import { isMac, parseShortcut, withKeys } from "@webforge/editor-ui";
+import type { DisabledReasonText } from "@webforge/i18n";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
@@ -54,7 +55,7 @@ export type Command = {
    * Why it's disabled, already translated, while it is (#1010): "Nothing to undo". The title
    * bar's tooltip, the menus and the command box show it. {@link availability} sets both.
    */
-  readonly disabledReason?: string | undefined;
+  readonly disabledReason?: DisabledReasonText | undefined;
   /**
    * What the title bar's button says it does, already translated, where that's more than the
    * label (#1011): "Undo Edited Heading text", where menus have "Undo".
@@ -160,7 +161,7 @@ type CommandChanges = Partial<
  * else enabled, with no reason left over from before.
  */
 export function availability(
-  reason: string | undefined,
+  reason: DisabledReasonText | undefined,
 ): Pick<Command, "enabled" | "disabledReason"> {
   return reason === undefined
     ? { enabled: true, disabledReason: undefined }

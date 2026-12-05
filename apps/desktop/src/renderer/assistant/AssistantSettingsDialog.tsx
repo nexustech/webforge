@@ -10,7 +10,7 @@ import {
   fieldControlClass,
   UnsavedChanges,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useState } from "react";
 import {
   ASSISTANT_CONSENT_VERSION,
@@ -160,7 +160,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
                   size="sm"
                   type="submit"
                   unavailable={!limitValid}
-                  tooltip={limitValid ? undefined : t("assistant.settings.setLimit.invalid")}
+                  tooltip={limitValid ? undefined : reason("assistant.settings.setLimit.invalid")}
                 >
                   {t("assistant.settings.setLimit")}
                 </Button>

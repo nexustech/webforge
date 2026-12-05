@@ -1,5 +1,5 @@
 import { Button } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { CrosshairIcon, PaintbrushIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { CssEditor } from "./css-editor.js";
@@ -110,7 +110,7 @@ export function StylesheetPanel({
           size="sm"
           variant="outline"
           unavailable={!hasSelection}
-          tooltip={hasSelection ? undefined : t("stylesheet.target.none")}
+          tooltip={hasSelection ? undefined : reason("stylesheet.target.none")}
           onClick={onTarget}
         >
           <CrosshairIcon aria-hidden="true" />
@@ -120,7 +120,7 @@ export function StylesheetPanel({
           size="sm"
           variant="outline"
           unavailable={!hasSelection}
-          tooltip={hasSelection ? undefined : t("stylesheet.target.none")}
+          tooltip={hasSelection ? undefined : reason("stylesheet.target.none")}
           onClick={onMoveLook}
         >
           <PaintbrushIcon aria-hidden="true" />

@@ -11,7 +11,7 @@ import {
   fieldControlClass,
   UnsavedChanges,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { type ReactNode, useId, useState } from "react";
 import { SiteConsent } from "./Consent.js";
 import { errorKey } from "./error-actions.js";
@@ -105,7 +105,7 @@ export function DraftDialog(props: DraftDialogProps) {
           {draft === undefined ? null : (
             <Button
               unavailable={text.trim() === ""}
-              tooltip={text.trim() === "" ? t("assistant.rewrite.use.empty") : undefined}
+              tooltip={text.trim() === "" ? reason("assistant.rewrite.use.empty") : undefined}
               onClick={() => props.onUse(text.trim())}
             >
               {t("assistant.rewrite.use")}
