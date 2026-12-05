@@ -1,9 +1,9 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { VERSION_NAME_MAX } from "@webforge/model";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { VERSION_NAME_MAX } from "../../shared/ipc/versions.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { provide } from "../editor/services.js";
 import { Publishing, VersionHistory } from "../editor/window-services.js";

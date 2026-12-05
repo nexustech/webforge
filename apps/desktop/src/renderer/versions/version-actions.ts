@@ -1,15 +1,10 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
-import { restoreSite, type SiteDoc } from "@webforge/model";
+import { restoreSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectFailureReason } from "../../shared/ipc/project.js";
-import {
-  VERSION_NAME_MAX,
-  type VersionSummary,
-  type VersionsApi,
-  type VersionUpdate,
-} from "../../shared/ipc/versions.js";
+import type { VersionSummary, VersionsApi, VersionUpdate } from "../../shared/ipc/versions.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";

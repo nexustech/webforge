@@ -3,13 +3,11 @@ import {
   SITE_NAME_MAX,
   sha256HexSchema,
   siteDocSchema,
+  VERSION_NAME_MAX,
 } from "@webforge/model";
 import { z } from "zod";
 import type { ProjectResult } from "./project.js";
 import { projectResultSchema, sessionIdSchema } from "./project.js";
-
-/** The longest name the person can give a version (Save version…, 4.6). */
-export const VERSION_NAME_MAX = 100;
 
 /**
  * Why a version was saved (ADR 0020): by the person (`manual`), or by Webforge on the site's first

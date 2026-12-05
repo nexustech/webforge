@@ -6,6 +6,7 @@ import {
   migrateSite,
   type SiteDoc,
   siteFromDocuments,
+  VERSION_NAME_MAX,
 } from "@webforge/model";
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -412,6 +413,21 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
       { reason: "manual", kept: false },
     ]);
     copy.close();
+  });
+
+  it("holds a version's own name to what the list takes: spaces are none, a longer one is refused", () => {
+    const renamedTo = (renamed: string) =>
+      changedZip((entries) => {
+        const versions = manifestOf(entries).versions as Record<string, unknown>[];
+        withManifest(entries, { versions: versions.map((version) => ({ ...version, renamed })) });
+      });
+    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
+    fillFromSiteZip(copy, readSiteZip(renamedTo("   ")));
+    expect(copy.listVersions().map(({ renamed }) => renamed)).toEqual([undefined]);
+    copy.close();
+
+    expect(codeOf(renamedTo("x".repeat(VERSION_NAME_MAX)))).toBe("read");
+    expect(codeOf(renamedTo("x".repeat(VERSION_NAME_MAX + 1)))).toBe("damaged");
   });
 
   it("refuses a file that isn't a ZIP, or a ZIP without a site's manifest", () => {

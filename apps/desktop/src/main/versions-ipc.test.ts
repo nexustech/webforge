@@ -1,12 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
+import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VERSION_NAME_MAX, type VersionSummary } from "../shared/ipc/versions.js";
+import type { VersionSummary } from "../shared/ipc/versions.js";
 import { createOpenQueue } from "./open-queue.js";
 import { ProjectSession } from "./project-session.js";
 import {

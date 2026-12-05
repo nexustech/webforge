@@ -16,10 +16,11 @@ import {
   useRowMenus,
 } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
+import { VERSION_NAME_MAX } from "@webforge/model";
 import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
-import { VERSION_NAME_MAX, type VersionSummary } from "../../shared/ipc/versions.js";
+import type { VersionSummary } from "../../shared/ipc/versions.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
 import { NameDialog } from "../shell/NameDialog.js";
@@ -60,14 +61,20 @@ type MenuChoice =
  */
 export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionHistoryPanelProps) {
   const [asked, setAsked] = useState<Asked | null>(null);
-  const [renaming, setRenaming] = useState<VersionSummary | null>(null);
+  // The version being renamed, kept while its dialog closes so its lines stay as they were.
+  const [renaming, setRenaming] = useState<{
+    readonly version: VersionSummary;
+    readonly open: boolean;
+  } | null>(null);
+  const closeRename = () =>
+    setRenaming((shown) => (shown === null ? null : { ...shown, open: false }));
   const [busy, setBusy] = useState(false);
   // A right-click on a version opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
   // Opened once the menu has closed, so the dialog keeps the focus.
   const menuDialog = useMenuDialog<MenuChoice>((choice) => {
     if (choice.kind === "republish") actions.republish(choice.version);
-    else if (choice.kind === "rename") setRenaming(choice.version);
+    else if (choice.kind === "rename") setRenaming({ version: choice.version, open: true });
     else setAsked(choice);
   });
 
@@ -230,27 +237,26 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           </Button>
         </div>
       ) : null}
-      <NameDialog
-        open={renaming !== null}
-        title={t("versionHistory.rename.title")}
-        label={t("versionHistory.rename.name")}
-        initialValue={renaming === null ? "" : versionName(renaming)}
-        confirm={t("versionHistory.rename.confirm")}
-        maxLength={VERSION_NAME_MAX}
-        // What an empty name puts back, said before and once it's empty.
-        {...(renaming === null
-          ? {}
-          : {
-              describe: () => t("versionHistory.rename.emptyHint", { name: savedName(renaming) }),
-              empty: t("versionHistory.rename.empty", { name: savedName(renaming) }),
-            })}
-        onSubmit={(name) => {
-          const version = renaming;
-          setRenaming(null);
-          if (version !== null) run(() => actions.rename(version, name));
-        }}
-        onCancel={() => setRenaming(null)}
-      />
+      {renaming === null ? null : (
+        <NameDialog
+          open={renaming.open}
+          title={t("versionHistory.rename.title")}
+          label={t("versionHistory.rename.name")}
+          initialValue={versionName(renaming.version)}
+          confirm={t("versionHistory.rename.confirm")}
+          maxLength={VERSION_NAME_MAX}
+          // What an empty name puts back, said before and once it's empty.
+          describe={() =>
+            t("versionHistory.rename.emptyHint", { name: savedName(renaming.version) })
+          }
+          empty={t("versionHistory.rename.empty", { name: savedName(renaming.version) })}
+          onSubmit={(name) => {
+            closeRename();
+            run(() => actions.rename(renaming.version, name));
+          }}
+          onCancel={closeRename}
+        />
+      )}
       <AlertDialog
         open={asked !== null}
         onOpenChange={(open) => {

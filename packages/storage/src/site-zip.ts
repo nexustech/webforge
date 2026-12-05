@@ -8,6 +8,7 @@ import {
   sha256HexSchema,
   siteDocuments,
   siteFromDocuments,
+  VERSION_NAME_MAX,
 } from "@webforge/model";
 // Its browser build: the same synchronous API without the Node build's own `require`, which clashes
 // with the one the desktop app's main bundle declares in a chunk it shares.
@@ -120,8 +121,11 @@ const manifestShape = z.strictObject({
       reason: z.enum(VERSION_REASONS).optional(),
       createdAt: z.iso.datetime(),
       path: entryPathSchema,
-      /** The person's name for it, from Rename… (version 3); `name` is the one it was saved with. */
-      renamed: z.string().min(1).max(1000).optional(),
+      /**
+       * The person's name for it, from Rename… (version 3); `name` is the one it was saved with.
+       * Held to what the list takes; one of only spaces is none.
+       */
+      renamed: z.string().trim().max(VERSION_NAME_MAX).optional(),
       /** Kept by the person (version 3): only a version Webforge saved is, which a new file keeps. */
       kept: z.literal(true).optional(),
     }),
