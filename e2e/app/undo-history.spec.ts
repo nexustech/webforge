@@ -69,8 +69,9 @@ test.describe("Undo History and Undo toasts", () => {
   });
 
   test("Edit › Undo and Redo name the step they take back or make again (UI rules §8.3, #1739)", async () => {
-    // Nothing to undo yet: bare "Undo", not naming a step.
-    expect(await hasMenuItem(app, page, "Edit", "Undo Deleted")).toBe(false);
+    // Nothing to undo yet: bare "Undo", naming no step. The title bar's item has its keys in its
+    // name; macOS's has the label alone.
+    expect(await hasMenuItem(app, page, "Edit", /^Undo\s*(Ctrl\+Z)?$/)).toBe(true);
     await deleteHeading();
 
     // In the title bar's Edit menu, or macOS's menu bar, which the renderer sends it.

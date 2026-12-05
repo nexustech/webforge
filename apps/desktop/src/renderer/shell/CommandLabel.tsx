@@ -15,7 +15,7 @@ const GROWS = "h-auto min-h-7 py-0.5";
 /**
  * A menu or command box row's props for `command`: {@link reasonRow} for its reason, while it's
  * disabled and says why (#1010), and a row that grows to a second line for a full label that wraps
- * there (#1739), never cut (UI rules §3).
+ * there (#1739), never cut (UI rules §1).
  */
 export function commandRowProps(command: Command): ReturnType<typeof reasonRow> {
   const props = reasonRow(reasonOf(command));
