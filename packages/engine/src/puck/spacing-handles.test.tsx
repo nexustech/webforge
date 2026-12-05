@@ -540,6 +540,14 @@ describe("firstClearAlong (#1826, #1957)", () => {
     // Clear where it starts.
     expect(firstClearAlong(50, 1000, 12, spans)).toBe(50);
   });
+
+  it("ends past a span whose end comes back a hair short in floating point (CI's hang at 150%)", () => {
+    // (high + half) - half is a hair below high for these: the span stopped it for ever.
+    const high = 253.25505952262418;
+    const half = 21.431379445653977;
+    expect(high + half - half).toBeLessThan(high);
+    expect(firstClearAlong(200, 1000, half, [{ low: 100, high }])).toBe(high + half);
+  });
 });
 
 describe("gripShift (#1957)", () => {

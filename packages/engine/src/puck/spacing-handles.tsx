@@ -341,9 +341,16 @@ export function firstClearAlong(
   spans: readonly Span[],
 ): number | undefined {
   const forward = to >= from;
+  // The spans moved past, never in the way again: `(high + half) - half` can come out a hair below
+  // `high` in floating point, and the same span would stop it at the same place for ever (#1957,
+  // CI's hang at 150%). Each step passes one at least, so it ends within one step a span.
+  const passed = new Set<Span>();
   for (let x = from; forward ? x <= to : x >= to; ) {
-    const inTheWay = spans.filter((span) => span.high > x - half && span.low < x + half);
+    const inTheWay = spans.filter(
+      (span) => !passed.has(span) && span.high > x - half && span.low < x + half,
+    );
     if (inTheWay.length === 0) return x;
+    for (const span of inTheWay) passed.add(span);
     x = forward
       ? Math.max(...inTheWay.map((span) => span.high)) + half
       : Math.min(...inTheWay.map((span) => span.low)) - half;
