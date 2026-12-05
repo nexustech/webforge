@@ -514,3 +514,64 @@ for (const scale of ["fit", "100%"] as const) {
     await expect(canvas().locator(".wf-grip-readout")).toHaveCount(0);
   });
 }
+
+// Every grip of the selected section can be pressed where it is, the bar below the page's first
+// section (no room above it) and above a section further down, its margins at L, in each window
+// size the bar has covered a grip in (#1957): a grip the bar would cover moves along its edge.
+for (const size of [
+  { width: 960, height: 600 },
+  { width: 1280, height: 720 },
+  // CI's Linux window.
+  { width: 1280, height: 800 },
+  { width: 1366, height: 768 },
+]) {
+  test(`a press on each grip reaches it, clear of the section's bar, ${size.width} × ${size.height} (#1957)`, async () => {
+    app = await launchDesktopApp();
+    page = await app.firstWindow();
+    await waitForCanvas(page);
+    await sizeWindow(app, page, size);
+
+    // A second section, after the page's first: its bar goes above it, the first's below.
+    await selectLayer(/^Section/);
+    await left().getByRole("tab", { name: "Add", exact: true }).click();
+    await left().getByRole("button", { name: "Section", exact: true }).click();
+    const sections = canvas().locator("main section");
+    await expect(sections).toHaveCount(2);
+
+    for (const [where, index] of [
+      ["the page's first section, its bar below it", 0],
+      ["a section further down, its bar above it", 1],
+    ] as const) {
+      await layers()
+        .getByRole("treeitem", { name: /^Section/ })
+        .nth(index)
+        .click();
+      await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
+      await panel().getByRole("tab", { name: "Style" }).click();
+      const outside = panel()
+        .getByRole("radiogroup", { name: /^Space outside/ })
+        .first();
+      await outside.getByRole("radio", { name: "L", exact: true }).click();
+      await expect(sections.nth(index)).toHaveCSS("margin-top", "64px");
+      for (const [property, sides] of [
+        ["padding", ["top", "right", "bottom", "left"]],
+        ["margin", ["top", "bottom"]],
+      ] as const) {
+        for (const side of sides) {
+          const grip = canvas().locator(
+            `.wf-grip[data-property="${property}"][data-side="${side}"]`,
+          );
+          // Fails naming what a press at its centre would hit, should something cover it.
+          const box = await settled(grip, `${where}: its ${property} ${side} grip`);
+          if (property !== "margin") continue;
+          // The margin grips, the issue's: a press opens the grip's own picker.
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          const name = `Space outside ${side === "top" ? "Top" : "Bottom"}`;
+          await expect(page.getByRole("menu", { name }), where).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("menu")).toHaveCount(0);
+        }
+      }
+    }
+  });
+}

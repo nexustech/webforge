@@ -619,7 +619,7 @@ describe("useGripShifts (#1957)", () => {
       '<div data-puck-overlay><div class="_ActionBar_x"></div><div class="outline"></div></div>';
     const section = document.querySelector("section");
     const bar = document.querySelector<HTMLElement>("._ActionBar_x");
-    const outline = document.querySelector<HTMLElement>(".outline");
+    const outline = document.querySelector<HTMLDivElement>(".outline");
     if (section === null || bar === null || outline === null) throw new Error("no canvas");
     at(section, { left: 0, top: 100, right: 600, bottom: 400 });
     const barAt = at(bar, { left: barLeft, top: 64, right: barRight, bottom: 113 });
