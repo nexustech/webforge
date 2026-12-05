@@ -4888,7 +4888,7 @@
         "link": {
           "kind": "link",
           "label": "Image link",
-          "help": "Where a click on the image goes. With a link, Open larger when clicked doesn't apply. Not in a Blog's design, where it would be every post's.",
+          "help": "Where a click on the image goes, in place of opening it larger. Not in a Blog's design, where it would be every post's.",
           "group": "content"
         }
       },

@@ -244,7 +244,8 @@ const galleryImage = defineComponent({
   fields: {
     image: { kind: "media", label: t("field.image") },
     caption: { kind: "text", label: t("field.caption"), inline: true },
-    link: PICTURE_LINK_FIELD,
+    // The Image's link, said for a picture that would otherwise open larger.
+    link: { ...PICTURE_LINK_FIELD, help: t("field.galleryImageLink.help") },
   },
   defaults: { caption: "" },
   render: ({ values, context }) => {
