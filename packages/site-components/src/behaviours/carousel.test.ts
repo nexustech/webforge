@@ -245,6 +245,49 @@ describe("the carousel behaviour (2.10)", () => {
     expect(status()?.textContent).toBe("3 of 3");
   });
 
+  it("keeps where a press sends it when the strip itself takes the focus on the way (WebKit, #1695)", () => {
+    const { root, track, document, window, button, status } = page({}, 3);
+    const slides = [...document.querySelectorAll<HTMLElement>(".site-carousel-slide")];
+    slides.forEach((slide, index) => {
+      Object.defineProperty(slide, "offsetLeft", { value: index * 100 });
+    });
+    const scrollTo = (left: number) => {
+      track.scrollLeft = left;
+      track.dispatchEvent(new window.Event("scroll"));
+    };
+
+    // Back past the first slide to the last, then the strip focused while it's on its way: focus
+    // on the strip itself scrolls nothing, so it isn't a scroll by hand.
+    button("previous").click();
+    expect(status()?.textContent).toBe("3 of 3");
+    scrollTo(100);
+    track.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+    // WebKit's smooth scroll: no event for over a second, half way there.
+    vi.advanceTimersByTime(1_000);
+    expect(root.dataset.current).toBe("2");
+
+    track.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(root.dataset.current).toBe("0");
+    expect(status()?.textContent).toBe("1 of 3");
+  });
+
+  it("follows a link in a slide that takes the focus, which scrolls the strip to it", () => {
+    const { root, track, document, window, button } = page({}, 3);
+    const slides = [...document.querySelectorAll<HTMLElement>(".site-carousel-slide")];
+    slides.forEach((slide, index) => {
+      Object.defineProperty(slide, "offsetLeft", { value: index * 100 });
+    });
+
+    button("next").click();
+    // The focus moves to something inside the strip, which the browser scrolls into view.
+    slides[2]?.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+    track.scrollLeft = 200;
+    track.dispatchEvent(new window.Event("scroll"));
+    vi.advanceTimersByTime(150);
+
+    expect(root.dataset.current).toBe("2");
+  });
+
   it.each([
     ["a swipe", "pointerdown"],
     ["a touch", "touchstart"],
