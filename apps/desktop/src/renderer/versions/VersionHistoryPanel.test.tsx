@@ -36,6 +36,8 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
     preview: vi.fn(async () => true),
     restore: vi.fn(async () => true),
     republish: vi.fn(),
+    rename: vi.fn(async () => true),
+    keep: vi.fn(async () => true),
     remove: vi.fn(async () => true),
     openAsNewSite: vi.fn(async () => undefined),
     cleanUp: vi.fn(async () => true),
@@ -188,6 +190,78 @@ describe("the Version History panel (4.6)", () => {
     }
   });
 
+  it("renames a version, saying what an empty name puts back (#1484)", async () => {
+    const before: VersionSummary = {
+      ...daily,
+      name: "Before deleting 3 pages",
+      reason: "before-site-wide",
+      renamed: "The old menu",
+    };
+    const { actions } = draw({ state: { status: "ready", versions: [before], bytes: 1 } });
+
+    await choose("The old menu", t("versionHistory.rename"));
+    const dialog = await screen.findByRole("dialog", { name: t("versionHistory.rename.title") });
+    const field = within(dialog).getByRole("textbox", { name: t("versionHistory.rename.name") });
+    expect((field as HTMLInputElement).value).toBe("The old menu");
+    expect(
+      within(dialog).getByText(
+        t("versionHistory.rename.emptyHint", { name: "Before deleting 3 pages" }),
+      ),
+    ).toBeTruthy();
+
+    await userEvent.clear(field);
+    expect(
+      await within(dialog).findByText(
+        t("versionHistory.rename.empty", { name: "Before deleting 3 pages" }),
+      ),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("versionHistory.rename.confirm") }),
+    );
+
+    expect(actions.rename).toHaveBeenCalledWith(before, "");
+  });
+
+  it("keeps a version Webforge saved, marks it kept, and offers to stop (#1494)", async () => {
+    const kept: VersionSummary = { ...daily, keptBy: "person" };
+    const live: VersionSummary = {
+      ...daily,
+      id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+      name: "",
+      reason: "on-publish",
+      keptBy: "live-site",
+    };
+    const { actions } = draw({
+      state: { status: "ready", versions: [mine, kept, live], bytes: 1 },
+    });
+
+    const items = within(screen.getByRole("list", { name: t("versionHistory.list") })).getAllByRole(
+      "listitem",
+    );
+    expect(items[1]?.textContent).toContain(t("versionHistory.kept"));
+    expect(items[2]?.textContent).not.toContain(t("versionHistory.kept"));
+
+    await choose(t("versionHistory.reason.daily"), t("versionHistory.stopKeeping"));
+    expect(actions.keep).toHaveBeenCalledWith(kept, false);
+
+    // The person's own and the live site's are kept anyway: their menus don't offer it.
+    for (const name of ["Before the new menu", t("versionHistory.reason.onPublish")]) {
+      await userEvent.click(
+        screen.getByRole("button", { name: t("versionHistory.actions", { name }) }),
+      );
+      const menu = await screen.findByRole("menu");
+      expect(within(menu).getByRole("menuitem", { name: t("versionHistory.rename") })).toBeTruthy();
+      expect(within(menu).queryByRole("menuitem", { name: t("versionHistory.keep") })).toBeNull();
+      await userEvent.keyboard("{Escape}");
+    }
+  });
+
+  it("keeps a version Webforge saved that isn't kept yet", async () => {
+    const { actions } = draw();
+    await choose(t("versionHistory.reason.daily"), t("versionHistory.keep"));
+    expect(actions.keep).toHaveBeenCalledWith(daily, true);
+  });
+
   it("shows the space the versions use with Clean up, which cleans up (P3)", async () => {
     const { actions } = draw();
 
@@ -217,6 +291,8 @@ describe("the Version History panel (4.6)", () => {
         preview: vi.fn(),
         restore: vi.fn(),
         republish: vi.fn(),
+        rename: vi.fn(),
+        keep: vi.fn(),
         remove: vi.fn(),
         openAsNewSite: vi.fn(),
         cleanUp: vi.fn(),

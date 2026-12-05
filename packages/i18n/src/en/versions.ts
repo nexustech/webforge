@@ -83,10 +83,24 @@ export const versions = {
   "versionHistory.delete.confirm": "Delete Version",
   "versionHistory.deleted": "Deleted version “{name}”.",
   "versionHistory.deleteFailed": "{appName} couldn't delete the version. Try again.",
+  // Rename (#1484): the person's own name; an empty one puts back the name it was saved with.
+  "versionHistory.rename": "Rename…",
+  "versionHistory.rename.title": "Rename Version",
+  "versionHistory.rename.name": "Version name",
+  "versionHistory.rename.confirm": "Rename",
+  "versionHistory.rename.emptyHint": "Leave it empty to call it “{name}” again.",
+  "versionHistory.rename.empty": "It will be called “{name}” again.",
+  // Keep (#1494): a version {appName} saved, never deleted with the oldest.
+  "versionHistory.keep": "Keep This Version",
+  "versionHistory.stopKeeping": "Stop Keeping",
+  "versionHistory.kept": "Kept",
+  "versionHistory.readOnly.change":
+    "This site is read-only, so its versions can't be changed: update {appName}, then open the site again.",
+  "versionHistory.updateFailed": "{appName} couldn't change the version. Try again.",
   "versionHistory.cancel": "Cancel",
   // App settings.
   "settings.versions": "Version History",
   "settings.versions.kept": "Versions kept",
   "settings.versions.keptHelp":
-    "How many of the versions {appName} saves itself to keep for each site, from {min} to {max}. Versions you save are always kept.",
+    "How many of the versions {appName} saves itself to keep for each site, from {min} to {max}. Versions you save, and those you keep, are always kept.",
 } as const;

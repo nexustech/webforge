@@ -8,6 +8,7 @@ import {
   VERSION_NAME_MAX,
   type VersionSummary,
   type VersionsApi,
+  type VersionUpdate,
 } from "../../shared/ipc/versions.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
@@ -17,7 +18,7 @@ import { reportFailure } from "../log.js";
 import { previewPageOf } from "../preview/index.js";
 import type { SiteWideAction } from "../shell/confirm-site-wide.js";
 import { openSiteWith } from "../start/index.js";
-import { fit, newSiteName, versionName } from "./version-words.js";
+import { fit, newSiteName, savedName, versionName } from "./version-words.js";
 
 /** What the person is told: a toast in the app. */
 /** What a notice says next, and its button, if it has one (#1740). */
@@ -129,6 +130,30 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     return { pageId: shown, nodeId: null, viewport };
   };
 
+  /**
+   * Renames or keeps `version` (#1484, #1494), then lists the versions again, where the change
+   * shows: no notice. A read-only site says so as its other changes do.
+   */
+  const change = async (version: VersionSummary, update: VersionUpdate): Promise<boolean> => {
+    try {
+      const result = await versions.update(sessionId(), version.id, update);
+      void list.refresh();
+      if (result.status !== "failed") return true;
+      notify.error(
+        t(
+          result.reason === "read-only"
+            ? "versionHistory.readOnly.change"
+            : "versionHistory.updateFailed",
+        ),
+      );
+      return false;
+    } catch (error) {
+      reportFailure("versions.update", error);
+      notify.error(t("versionHistory.updateFailed"));
+      return false;
+    }
+  };
+
   return {
     async save(name) {
       const failure = await saveFor(name, "manual");
@@ -195,6 +220,19 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
 
     republish(version) {
       republish({ id: version.id, name: versionName(version) });
+    },
+
+    async rename(version, name) {
+      const typed = name.trim();
+      if (typed === versionName(version)) return true;
+      // The name it was saved with is its own again: no name of the person's.
+      const update = { name: typed === savedName(version) ? "" : typed };
+      if (update.name === "" && version.renamed === undefined) return true;
+      return change(version, update);
+    },
+
+    keep(version, kept) {
+      return change(version, { kept });
     },
 
     async remove(version) {

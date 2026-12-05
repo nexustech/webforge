@@ -15,6 +15,12 @@ export type NameDialogProps = {
   readonly confirm: string;
   /** A line under the field, updated as the person types: the file name the page will get. */
   readonly describe?: (value: string) => string;
+  /**
+   * Lets the name be empty, and is the line under the field while it is: what an empty name does
+   * (a version's Rename… puts back the name it was saved with, #1484). Without it, a name is
+   * needed.
+   */
+  readonly empty?: string;
   /** The longest name the field takes: the model's limit for what is named. */
   readonly maxLength: number;
   /** Why a name can't be used, if it can't: said under the field, with the confirm button off. */
@@ -29,7 +35,10 @@ export type NameDialogProps = {
     readonly initial: boolean;
     readonly shown: (value: string) => boolean;
   };
-  /** Called with the trimmed name, never an empty one, and the switch's value (false without one). */
+  /**
+   * Called with the trimmed name, never an empty one unless {@link empty} allows it, and the
+   * switch's value (false without one).
+   */
   readonly onSubmit: (value: string, option: boolean) => void;
   readonly onCancel: () => void;
 };
@@ -49,13 +58,21 @@ export function NameDialog({
   initialValue,
   confirm,
   describe,
+  empty,
   maxLength,
   problem,
   option,
   onSubmit,
   onCancel,
 }: NameDialogProps) {
-  const schema = z.object({ name: z.string().trim().min(1).max(maxLength), option: z.boolean() });
+  const schema = z.object({
+    name: z
+      .string()
+      .trim()
+      .min(empty === undefined ? 1 : 0)
+      .max(maxLength),
+    option: z.boolean(),
+  });
   const spec: FormSpec<NameValues, NameValues> = {
     fields: ({ name }) => {
       const typed = name.trim();
@@ -66,7 +83,13 @@ export function NameDialog({
           name: "name",
           label,
           maxLength,
-          ...(describe === undefined || typed === "" ? {} : { help: describe(typed) }),
+          ...(typed === ""
+            ? empty === undefined
+              ? {}
+              : { help: empty }
+            : describe === undefined
+              ? {}
+              : { help: describe(typed) }),
         },
         ...(shown
           ? [

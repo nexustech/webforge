@@ -116,6 +116,7 @@ export const REFUSAL_KEYS = [
   "stylesheet.move.inside",
   "theme.own.full",
   "versionHistory.readOnly",
+  "versionHistory.readOnly.change",
   "site.keptCopy.saveOverOpenSite",
   "site.zip.ownFile",
   "siteCheck.exportBlocked.one",
