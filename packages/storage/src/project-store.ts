@@ -31,7 +31,7 @@ import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./c
 import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError } from "./errors.js";
-import { FORMAT_VERSION } from "./schema.js";
+import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {
   migrateSchema,
   readRow,
@@ -68,6 +68,7 @@ import {
   type VersionManifest,
   type VersionPublish,
   type VersionReason,
+  type VersionUpdate,
   versionPublishSchema,
   type WriteParts,
 } from "./store-types.js";
@@ -354,20 +355,25 @@ export class ProjectStore {
       throw new Error("A document of the version is no longer in the file");
     }
     const site = documents.find(({ id }) => id === "site");
-    const version: VersionInfo = {
-      id: randomUUID(),
-      name,
-      kind: kindOf(reason),
-      reason,
-      createdAt: new Date().toISOString(),
-      siteFormat: siteFormatOf(
-        site === undefined ? [] : [{ id: site.id, content: this.#readJsonBlob(site.hash) }],
-      ),
-      thumbnailHash: options.thumbnailHash,
-      publishedTo: options.publishedTo,
-    };
-    this.#write(() => this.#insertVersion(version, documents));
-    return version;
+    const id = randomUUID();
+    // Read back as listed, which says whether the live site came from it now.
+    return this.#write(() => {
+      this.#insertVersion(
+        {
+          id,
+          name,
+          reason,
+          createdAt: new Date().toISOString(),
+          siteFormat: siteFormatOf(
+            site === undefined ? [] : [{ id: site.id, content: this.#readJsonBlob(site.hash) }],
+          ),
+          thumbnailHash: options.thumbnailHash,
+          publishedTo: options.publishedTo,
+        },
+        documents,
+      );
+      return this.#readVersionInfo(id);
+    });
   }
 
   /**
@@ -389,27 +395,28 @@ export class ProjectStore {
           hash: this.#insertBlob(Buffer.from(JSON.stringify(content), "utf8"), JSON_MIME),
         }));
       this.#insertVersion(
-        {
-          ...version,
-          kind: kindOf(version.reason),
-          siteFormat: siteFormatOf(documents),
-          thumbnailHash: undefined,
-          publishedTo: undefined,
-        },
+        { ...version, siteFormat: siteFormatOf(documents), thumbnailHash: undefined },
         manifest,
       );
     });
   }
 
-  #insertVersion(version: VersionInfo, documents: VersionManifest): void {
+  #insertVersion(
+    version: NewVersion &
+      Pick<VersionInfo, "siteFormat" | "thumbnailHash"> & {
+        readonly publishedTo?: VersionPublish | undefined;
+      },
+    documents: VersionManifest,
+  ): void {
+    const kind = kindOf(version.reason);
     this.#prepare(
       `INSERT INTO versions (id, name, kind, created_at, format_version, manifest, reason,
-         site_format, thumbnail_hash, published_to)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         site_format, thumbnail_hash, published_to, renamed, kept)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       version.id,
       version.name,
-      version.kind,
+      kind,
       version.createdAt,
       FORMAT_VERSION,
       JSON.stringify({ documents }),
@@ -419,7 +426,48 @@ export class ProjectStore {
       version.publishedTo === undefined
         ? null
         : JSON.stringify(versionPublishSchema.parse(version.publishedTo)),
+      version.renamed === undefined || version.renamed === "" ? null : version.renamed,
+      // Only a version Webforge saved can be kept: the person's own are kept anyway.
+      version.kept === true && kind === "auto" ? 1 : 0,
     );
+  }
+
+  /**
+   * Version `id` as {@link listVersions} lists it, read inside a write, which has brought the file
+   * to this format already; it must be there.
+   */
+  #readVersionInfo(id: string): VersionInfo {
+    return toVersionInfo(
+      this.#prepare(
+        `SELECT ${VERSION_COLUMNS(FORMAT_VERSION)} FROM versions AS versions_v1
+         WHERE id = ?`,
+      ).get(id),
+    );
+  }
+
+  /**
+   * Renames version `id` or keeps it (#1484, #1494), and gives whether there is such a version.
+   * An empty name puts back the one it was saved with. Keeping a version the person saved changes
+   * nothing: it is kept anyway. Neither touches the site, so neither is an undo step.
+   */
+  updateVersion(id: string, update: VersionUpdate): boolean {
+    return this.#write(() => {
+      const { name, kept } = update;
+      if (name !== undefined) {
+        const renamed = name.trim();
+        this.#prepare("UPDATE versions SET renamed = ? WHERE id = ?").run(
+          renamed === "" ? null : renamed,
+          id,
+        );
+      }
+      if (kept !== undefined) {
+        this.#prepare("UPDATE versions SET kept = ? WHERE id = ? AND kind = 'auto'").run(
+          kept ? 1 : 0,
+          id,
+        );
+      }
+      return this.#prepare("SELECT 1 FROM versions WHERE id = ?").get(id) !== undefined;
+    });
   }
 
   /**
@@ -447,27 +495,21 @@ export class ProjectStore {
 
   /**
    * Deletes all but the newest `keep` of the versions Webforge saved (P3), and gives how many it
-   * deleted. The person's own versions are never deleted, nor the version the live site came from,
-   * which a restore or a republish may need however many daily versions followed it: the newest
-   * `on-publish` one, and the one published most recently, which a republish (4.6b) can make an
-   * older one. A publish record that can't be read counts as none, as {@link listVersions} shows.
+   * deleted. The person's own versions are never deleted, nor those they keep (#1494), which don't
+   * count towards `keep`, nor the versions the live site came from ({@link LIVE_SITE_VERSIONS}),
+   * which a restore or a republish may need however many daily versions followed them.
    */
   pruneAutoVersions(keep: number): number {
     const kept = z.int().nonnegative().parse(keep);
     return this.#write(
       () =>
         this.#prepare(
-          `DELETE FROM versions WHERE kind = 'auto'
+          `DELETE FROM versions WHERE kind = 'auto' AND kept = 0
            AND rowid NOT IN (
-             SELECT rowid FROM versions WHERE kind = 'auto' ORDER BY rowid DESC LIMIT ?
+             SELECT rowid FROM versions WHERE kind = 'auto' AND kept = 0
+             ORDER BY rowid DESC LIMIT ?
            )
-           AND rowid IS NOT (SELECT max(rowid) FROM versions WHERE reason = 'on-publish')
-           AND rowid IS NOT (
-             SELECT rowid FROM versions WHERE published_to IS NOT NULL
-             ORDER BY CASE WHEN json_valid(published_to)
-               THEN json_extract(published_to, '$.publishedAt') END DESC, rowid DESC
-             LIMIT 1
-           )`,
+           AND rowid NOT IN (${LIVE_SITE_VERSIONS})`,
         ).run(kept).changes,
     );
   }

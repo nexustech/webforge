@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { V1_REASON, V1_SITE_FORMAT } from "./schema.js";
+import { LIVE_SITE_VERSIONS, V1_REASON, V1_SITE_FORMAT } from "./schema.js";
 import { readRow } from "./schema-check.js";
 import {
   type AssetInfo,
@@ -24,6 +24,9 @@ const versionRowSchema = z.object({
   site_format: z.number(),
   thumbnail_hash: z.string().nullable(),
   published_to: z.string().nullable(),
+  renamed: z.string().nullable(),
+  kept: z.union([z.literal(0), z.literal(1)]),
+  live_site: z.union([z.literal(0), z.literal(1)]),
 });
 
 /** A version's row as {@link VERSION_COLUMNS} reads it. */
@@ -40,6 +43,9 @@ export function toVersionInfo(row: unknown): VersionInfo {
     siteFormat: version.site_format,
     thumbnailHash: version.thumbnail_hash ?? undefined,
     publishedTo: publishOf(version.published_to),
+    renamed: version.renamed ?? undefined,
+    kept: version.kept === 1,
+    liveSite: version.live_site === 1,
   };
 }
 
@@ -55,14 +61,18 @@ function publishOf(text: string | null): VersionPublish | undefined {
 }
 
 /**
- * The columns a version is read from: by name, so a newer format's added ones are never read. A
- * format 1 file, opened read-only, says why and in which site format as its migration would.
+ * The columns a version is read from, in a query over `versions AS versions_v1`: by name, so a
+ * newer format's added ones are never read. An older file, opened read-only, says what its
+ * migration would: a format 1 one why and in which site format, and none renamed or kept.
  */
-export const VERSION_COLUMNS = (format: number) =>
-  format >= 2
-    ? "id, name, kind, reason, created_at, site_format, thumbnail_hash, published_to"
+export const VERSION_COLUMNS = (format: number) => {
+  const own = format >= 3 ? "renamed, kept" : "NULL AS renamed, 0 AS kept";
+  return format >= 2
+    ? `id, name, kind, reason, created_at, site_format, thumbnail_hash, published_to, ${own},
+       versions_v1.rowid IN (${LIVE_SITE_VERSIONS}) AS live_site`
     : `id, name, kind, ${V1_REASON} AS reason, created_at, ${V1_SITE_FORMAT} AS site_format,
-       NULL AS thumbnail_hash, NULL AS published_to`;
+       NULL AS thumbnail_hash, NULL AS published_to, ${own}, 0 AS live_site`;
+};
 
 /** The site format `documents`' `site` document records, or 1 when it records none. */
 export function siteFormatOf(
