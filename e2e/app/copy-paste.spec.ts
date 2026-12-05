@@ -172,7 +172,9 @@ test("keeps the shared Header out of copying, and pastes into the page while it 
   ).toBeVisible();
   await page.keyboard.press("ControlOrMeta+c");
   await expect(
-    page.getByText("The Header is on every page, so it can't be copied or cut."),
+    page.getByText(
+      "The Header is on every page, so it can't be copied or cut: copy its elements instead.",
+    ),
   ).toBeVisible();
 
   // Pasting with the Header selected goes into the page, not the Header.
@@ -254,7 +256,7 @@ test("places a copied YouTube address in an Embed video, and pastes nothing for 
   await app.evaluate(({ clipboard }) => clipboard.writeText("https://example.com/menu"));
   await page.keyboard.press("ControlOrMeta+v");
   await expect(
-    page.getByText("There's nothing to paste. Copy a section or element first."),
+    page.getByText("Nothing copied yet: copy a section or element first."),
   ).toBeVisible();
   await expect(video).toHaveCount(0);
 

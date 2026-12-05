@@ -383,6 +383,35 @@ describe("a picture's link in a Blog's design (#1541)", () => {
     // The site itself keeps it: only what the page draws leaves it out.
     expect(site.collections[BLOG]?.design.before[0]?.props).toHaveProperty("link");
   });
+
+  it("is left out of a Gallery's picture in the design too (#1531)", () => {
+    const site = siteWith(post("p1", "spring"));
+    site.collections[BLOG] = blog({
+      design: {
+        before: [
+          {
+            type: "Gallery",
+            props: {
+              id: "gallery",
+              images: [
+                {
+                  type: "GalleryImage",
+                  props: { id: "in-gallery", image: { mediaId: "hero000000000000" }, link: linkTo },
+                },
+              ],
+            },
+          },
+        ],
+        after: [more],
+      },
+    });
+
+    const page = siteToSnapshot(site, new Map()).pages.find((each) => each.id === "p1");
+    const gallery = page?.doc.content.find((node) => node.props.id === "gallery");
+    const [image] = (gallery?.props.images as NodeDoc[] | undefined) ?? [];
+    expect(image?.props.id).toBe("in-gallery");
+    expect(image?.props).not.toHaveProperty("link");
+  });
 });
 
 describe("syncMenuWithPages with a Blog (6.10a)", () => {

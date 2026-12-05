@@ -145,7 +145,9 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(api.publish).not.toHaveBeenCalled();
     expect(flow.flushCanvas).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
-      expect.stringMatching(/^Fix \d+ things? in Site Check before publishing$/),
+      expect.stringMatching(
+        /^\d+ things? must be fixed before publishing: fix (it|them) in Site Check, then publish\.$/,
+      ),
     );
     expect(flow.showSiteCheck).toHaveBeenCalled();
   });
@@ -187,7 +189,7 @@ describe("publishTo (4.5, F-PB-2)", () => {
     const { flow } = flowOf({ results: [{ status: "must-fix", count: 2 }] });
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
-      "Fix 2 things in Site Check before publishing",
+      "2 things must be fixed before publishing: fix them in Site Check, then publish.",
       expect.objectContaining({ id: "progress" }),
     );
     expect(flow.showSiteCheck).toHaveBeenCalled();
@@ -319,7 +321,7 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     const { flow } = flowOf({ results: [{ status: "must-fix", count: 2 }] });
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
-      "This version has 2 things to fix before it's published. Restore it, fix them in Site Check, then publish.",
+      "This version has 2 things to fix before it's published: restore it, fix them in Site Check, then publish.",
       expect.objectContaining({ id: "progress" }),
     );
     expect(flow.showSiteCheck).not.toHaveBeenCalled();

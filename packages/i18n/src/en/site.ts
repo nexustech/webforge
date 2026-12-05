@@ -87,7 +87,7 @@ export const site = {
   "site.media.rejected.tooLarge":
     "“{name}” is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
   "site.media.failed.readOnly":
-    "This site is read-only, so nothing can be added to it. Update {appName}, then open the site again.",
+    "This site is read-only, so nothing can be added to it: update {appName}, then open the site again.",
   "site.media.failed.unknown":
     "{appName} couldn't add the files. Try again, or add them one at a time.",
   // The icon field and its picker (F-ED-22).
@@ -119,26 +119,28 @@ export const site = {
   "site.clipboard.history.pastedSharedImage": "Pasted image “{name}” into {item}",
   "site.clipboard.addedToMedia": "Added “{name}” to Media",
   "site.clipboard.addedManyToMedia": "Added {count} images and files to Media",
-  "site.clipboard.nothing": "There's nothing to paste. Copy a section or element first.",
-  "site.clipboard.onlySharedLinked": "Only a shared section can be pasted as a linked copy.",
+  "site.clipboard.nothing": "Nothing copied yet: copy a section or element first.",
+  "site.clipboard.onlySharedLinked":
+    "Only a shared section can be pasted as a linked copy: use Paste for this one.",
   "site.clipboard.cantPaste":
-    "That {item} can't go here. Select a place that takes it, then paste.",
+    "That {item} can't go here: select a place that takes it, then paste.",
   "site.clipboard.sharedRegion":
-    "The {item} is on every page, so it can't be copied or cut. Its elements can.",
+    "The {item} is on every page, so it can't be copied or cut: copy its elements instead.",
   "site.clipboard.copyFailed": "{appName} couldn't copy that. Try again.",
   "site.clipboard.pasteFailed": "{appName} couldn't paste that. Copy it again, then paste.",
   "site.clipboard.imagesMissing.one":
     "1 image couldn't be pasted with it. Copy it again from its site.",
   "site.clipboard.imagesMissing.other":
     "{count} images couldn't be pasted with them. Copy them again from their site.",
-  "site.clipboard.readOnly": "This site is read-only, so nothing can be pasted into it.",
+  "site.clipboard.readOnly":
+    "This site is read-only, so nothing can be pasted into it: update {appName}, then open the site again.",
   "site.clipboard.newerFormat":
     "That was copied in a newer version of {appName}. Update {appName} to paste it here.",
   // Approved by the product owner (31 Oct 2026, #649).
   "site.clipboard.advancedLeftOut.one":
-    "1 Custom Code element wasn't pasted. It's for Advanced mode.",
+    "1 Custom Code element wasn't pasted, as it's for Advanced mode.",
   "site.clipboard.advancedLeftOut.other":
-    "{count} Custom Code elements weren't pasted. They're for Advanced mode.",
+    "{count} Custom Code elements weren't pasted, as they're for Advanced mode.",
   // Links to documents in Media (1.28), beside the link dialog's own `link.*` strings.
   "link.kind.file": "File",
   "link.document": "File",
@@ -534,7 +536,7 @@ export const site = {
   "site.keptCopy.savedDescription": "Open it in the older version of {appName}.",
   "site.keptCopy.saveFailed": "The copy couldn't be saved. Try another folder.",
   "site.keptCopy.saveOverOpenSite":
-    "That's this site's own file. Save the copy under another name.",
+    "That's this site's own file: save the copy under another name.",
   "site.zip.openDialogTitle": "Open a Site from a ZIP File",
   "site.zip.saved": "Saved a copy of your site as “{name}”.",
   "site.zip.savedDescription":
@@ -543,7 +545,7 @@ export const site = {
   "site.closeFailed": "The site couldn't be closed. Try again.",
   "site.zip.saveFailed":
     "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
-  "site.zip.ownFile": "A copy can't replace your site's own file. Choose another name for it.",
+  "site.zip.ownFile": "A copy can't replace your site's own file: choose another name for it.",
   // More than a ZIP file holds, saving the site as one.
   "site.zip.tooLarge":
     "This site is too large for a ZIP file. Copy the site's own .wforge file instead.",

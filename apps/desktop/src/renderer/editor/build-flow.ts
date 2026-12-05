@@ -12,7 +12,10 @@ import { reportFailure } from "../log.js";
 
 /** What {@link gateOnSiteCheck} tells the person, and where it sends them. */
 type GateOptions = {
-  /** The toast for `count` things to fix first: "Fix 2 things in Site Check before exporting". */
+  /**
+   * The toast for `count` things to fix first: "2 things must be fixed before exporting: fix them
+   * in Site Check, then export."
+   */
   readonly blocked: (count: number) => string;
   /** Shows the Site Check panel, where each finding has its place and, often, a *Fix*. */
   readonly showSiteCheck: () => void;

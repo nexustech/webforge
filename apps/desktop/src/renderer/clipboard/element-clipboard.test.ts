@@ -309,7 +309,7 @@ describe("copy and paste (1.25)", () => {
     ).toBe(false);
 
     expect(notify).toHaveBeenCalledWith(
-      "That Question can't go here. Select a place that takes it, then paste.",
+      "That Question can't go here: select a place that takes it, then paste.",
     );
     expect(labels(session)).toEqual([]);
   });
@@ -341,7 +341,7 @@ describe("copy and paste (1.25)", () => {
     ).toBe(false);
 
     expect(notify).toHaveBeenCalledWith(
-      "What you're copying holds a Columns with more than four columns. Remove one first, then copy it.",
+      "What you're copying holds a Columns with more than four columns: remove one, then copy it again.",
     );
     expect(labels(session)).toEqual([]);
   });
@@ -360,8 +360,8 @@ describe("copy and paste (1.25)", () => {
     await pasteElements(session, { read: vi.fn().mockRejectedValue(new Error("gone")) }, notify);
 
     expect(notify.mock.calls.map(([message]) => message)).toEqual([
-      "There's nothing to paste. Copy a section or element first.",
-      "This site is read-only, so nothing can be pasted into it.",
+      "Nothing copied yet: copy a section or element first.",
+      "This site is read-only, so nothing can be pasted into it: update Webforge, then open the site again.",
       "That was copied in a newer version of Webforge. Update Webforge to paste it here.",
       "Webforge couldn't paste that. Copy it again, then paste.",
     ]);
@@ -645,8 +645,8 @@ describe("copy and paste (1.25)", () => {
 
       expect(sectionContent(session).map((node) => node.type)).toEqual(["Heading", "Text"]);
       expect(notify.mock.calls.map(([message]) => message)).toEqual([
-        "There's nothing to paste. Copy a section or element first.",
-        "Only a shared section can be pasted as a linked copy.",
+        "Nothing copied yet: copy a section or element first.",
+        "Only a shared section can be pasted as a linked copy: use Paste for this one.",
       ]);
     });
 
@@ -709,7 +709,7 @@ describe("copy and paste (1.25)", () => {
 
       expect(clipboard.write).not.toHaveBeenCalled();
       expect(notify).toHaveBeenCalledWith(
-        "The Header is on every page, so it can't be copied or cut. Its elements can.",
+        "The Header is on every page, so it can't be copied or cut: copy its elements instead.",
       );
       expect(session.history.document.getState().layout.header).toHaveLength(1);
     });
@@ -990,8 +990,8 @@ describe("copy and paste of shared sections (1.29, F-ED-23)", () => {
     ).toBe(false);
 
     expect(notify.mock.calls).toEqual([
-      ["Only a shared section can be pasted as a linked copy."],
-      ["Only a shared section can be pasted as a linked copy."],
+      ["Only a shared section can be pasted as a linked copy: use Paste for this one."],
+      ["Only a shared section can be pasted as a linked copy: use Paste for this one."],
     ]);
     expect(session.history.document.getState()).toBe(before);
     expect(labels(session)).toEqual([]);

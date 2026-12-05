@@ -91,8 +91,8 @@ export type CollectionDesign = {
   readonly after: NodeDoc[];
 };
 
-/** The elements whose picture can have a link of its own (CP-9, #1541): the Image. */
-const PICTURE_LINK_TYPES: ReadonlySet<string> = new Set(["Image"]);
+/** The elements whose picture can have a link of its own (CP-9, #1541): the Image and a Gallery's (#1531). */
+const PICTURE_LINK_TYPES: ReadonlySet<string> = new Set(["Image", "GalleryImage"]);
 
 /**
  * A design's `nodes` with no picture's link (#1541): in a design, one link would be every post's

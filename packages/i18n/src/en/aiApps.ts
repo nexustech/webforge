@@ -19,7 +19,7 @@ export const aiApps = {
     "An app you set up by hand connects here. The address can change if another program takes it, so if an app stops connecting, check it uses this one.",
   // On, but with no address: the port couldn't be had (#1624).
   "aiApps.notListening":
-    "{appName} couldn't start listening for AI apps, so nothing can connect. Turn Let AI apps connect off, then on again.",
+    "{appName} couldn't start listening for AI apps, so nothing can connect. Turn “Let AI apps connect” off, then on again.",
   "aiApps.moved":
     "{appName}'s address for AI apps has changed, as another program was using the old one: an app set up with the old address needs the new one. To keep your site safe, apps other than Claude Desktop were removed: add them again. Remove Claude Desktop and add it again too, then install its new extension.",
   // At start, until AI apps has been opened (S27, #794).
@@ -62,7 +62,7 @@ export const aiApps = {
   "aiApps.add.confirm": "Add",
   "aiApps.add.failed.name-empty": "Give the app a name.",
   "aiApps.add.failed.name-taken": "Another AI app has that name. Give this one another.",
-  "aiApps.add.failed.off": "Turn on Let AI apps connect first.",
+  "aiApps.add.failed.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
   "aiApps.add.failed.failed":
     "{appName} couldn't keep the app's key safe on this computer, so the app wasn't added. Unlock your system's keyring (Keychain on a Mac; GNOME Keyring or KWallet on Linux), then add the app again.",
   "aiApps.key.title": "“{name}” is added",
@@ -148,7 +148,7 @@ export const aiApps = {
   "aiApps.extension.key": "Key",
   "aiApps.extension.keyHint": "The key {appName} showed when you added Claude Desktop in AI apps.",
   "aiApps.bridge.unreachable":
-    "{appName} isn't answering. Open {appName}, and in AI apps turn on Let AI apps connect. If AI apps says its address has changed, add Claude Desktop again there, and install its new extension.",
+    "{appName} isn't answering. Open {appName}, and in AI apps turn on “Let AI apps connect”. If AI apps says its address has changed, add Claude Desktop again there, and install its new extension.",
   "aiApps.bridge.notWebforge":
     "{appName} didn't answer as it should, so the key wasn't sent. If Claude Desktop was removed from {appName}'s AI apps, add it again there, and install its new extension. If not, another program may be answering at {appName}'s address: open {appName}, then try again.",
   "aiApps.bridge.keyRefused":

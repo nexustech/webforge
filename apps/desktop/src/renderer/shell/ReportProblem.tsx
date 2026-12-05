@@ -70,6 +70,8 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
   // Why its buttons are off, said to the keyboard too (#1451). Copy is also off for the moment the
   // version and system load: no reason then, as "write first" would be wrong once it's written.
   const why = empty ? reason("help.report.writeFirst") : undefined;
+  // Clear's own: "write first" would ask for what Clear removes (#1797).
+  const clearWhy = empty ? reason("help.report.clearNothing") : undefined;
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="flex max-h-[min(44rem,var(--dialog-fit-height))] flex-col sm:max-w-xl">
@@ -140,7 +142,7 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
           {status === null ? "" : t(`help.report.status.${status}`)}
         </p>
         <DialogFooter className="flex-wrap gap-2">
-          <Button variant="ghost" unavailable={empty} tooltip={why} onClick={props.onClear}>
+          <Button variant="ghost" unavailable={empty} tooltip={clearWhy} onClick={props.onClear}>
             {t("help.report.clear")}
           </Button>
           <Button

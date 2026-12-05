@@ -52,7 +52,7 @@ export const versions = {
   "versionHistory.saveFailed":
     "{appName} couldn't save the version. Try again, or free some space on the disk first.",
   "versionHistory.readOnly":
-    "This site was made with a newer {appName}, so versions can't be saved in it here.",
+    "This site was made with a newer {appName}, so versions can't be saved in it here: update {appName} to save one.",
   // Restore.
   "versionHistory.restore": "Restore…",
   "versionHistory.restore.title": "Restore “{name}”?",

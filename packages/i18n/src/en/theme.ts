@@ -370,7 +370,7 @@ export const theme = {
     "It's removed from My themes on this computer. This site keeps its copy, so it looks the same.",
   "theme.own.deleteButton": "Delete Theme",
   "theme.own.full":
-    "My themes is full, so this theme wasn't saved there. The site keeps it. Delete a theme you don't need to make room.",
+    "My themes is full, so this theme is kept in the site only: delete a theme you don't need to make room.",
   "theme.own.keepFailed":
     "The theme “{name}” couldn't be saved in My themes. The site keeps it, and {appName} tries again with your next change.",
   "theme.own.removeFailed": "The theme couldn't be removed from My themes. Try again.",

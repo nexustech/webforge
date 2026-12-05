@@ -53,6 +53,7 @@ export const DISABLED_REASON_KEYS = [
   "findReplace.replaceAll.empty",
   "findReplace.replaceAll.none",
   "help.report.writeFirst",
+  "help.report.clearNothing",
   "diagnostics.clear.nothing",
   "aiApps.add.off",
   "assistant.newConversation.empty",
@@ -84,7 +85,78 @@ export const REASONS_WITHOUT_ACTION = [
   "assistant.newConversation.empty",
   "theme.components.none",
   "versionHistory.savingFirst.reason",
+  "help.report.clearNothing",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
+
+/**
+ * Every notice that says why something people tried didn't happen: a paste, a move, a copy, an
+ * export (#1797). Each reads as a disabled control's reason does, "why: what to do" ("Nothing
+ * copied yet: copy a section or element first."), or the why alone where there's nothing to do
+ * ({@link REFUSALS_WITHOUT_ACTION}), and `reasons.test.ts` holds it to the form. Shown in a notice,
+ * not on a control, so they're made with `t`, not {@link reason}. A new refusal is added here.
+ */
+export const REFUSAL_KEYS = [
+  "site.clipboard.nothing",
+  "site.clipboard.onlySharedLinked",
+  "site.clipboard.cantPaste",
+  "site.clipboard.sharedRegion",
+  "site.clipboard.readOnly",
+  "site.clipboard.advancedLeftOut.one",
+  "site.clipboard.advancedLeftOut.other",
+  "site.media.failed.readOnly",
+  "bulk.shared",
+  "bulk.first",
+  "bulk.last",
+  "bulk.full",
+  "bulk.overfull",
+  "canvas.splitText.notHere",
+  "canvas.splitText.locked",
+  "layers.copyRegion",
+  "layers.copyDesign",
+  "layers.dropNotAllowed",
+  "stylesheet.move.nothing",
+  "stylesheet.move.inside",
+  "theme.own.full",
+  "versionHistory.readOnly",
+  "site.keptCopy.saveOverOpenSite",
+  "site.zip.ownFile",
+  "siteCheck.exportBlocked.one",
+  "siteCheck.exportBlocked.other",
+  "siteCheck.publishBlocked.one",
+  "siteCheck.publishBlocked.other",
+  "publish.republish.mustFix.one",
+  "publish.republish.mustFix.other",
+  "aiApps.add.failed.off",
+  "assistant.error.consent-needed",
+  "assistant.error.not-signed-in",
+  "assistant.error.no-model",
+  "assistant.error.limit-reached",
+  "assistant.error.busy",
+  "assistant.error.no-site",
+  "assistant.link.refused",
+  "assistant.tool.refused",
+  "assistant.review.refused.one",
+  "assistant.review.refused.other",
+  "fonts.download.notAllowed",
+  "look.same.page",
+  "look.same.site",
+] as const satisfies readonly MessageKey[];
+
+/** The refusals with nothing to do about them: the why alone, in one sentence. */
+export const REFUSALS_WITHOUT_ACTION = [
+  "site.clipboard.advancedLeftOut.one",
+  "site.clipboard.advancedLeftOut.other",
+  "bulk.first",
+  "bulk.last",
+  "canvas.splitText.notHere",
+  "layers.copyRegion",
+  "layers.copyDesign",
+  "layers.dropNotAllowed",
+  "stylesheet.move.nothing",
+  "stylesheet.move.inside",
+  "look.same.page",
+  "look.same.site",
+] as const satisfies readonly (typeof REFUSAL_KEYS)[number][];
 
 /** A key of {@link DISABLED_REASON_KEYS} in the app's own catalogue: what {@link reason} takes. */
 export type DisabledReasonKey = Extract<(typeof DISABLED_REASON_KEYS)[number], MessageKey>;

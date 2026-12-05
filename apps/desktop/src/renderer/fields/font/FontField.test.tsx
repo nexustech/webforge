@@ -140,10 +140,7 @@ describe("the font field (2.3a)", () => {
         "offline",
         "You're offline, so “Lobster” can't be downloaded. Nothing changed. Connect to the internet, then try again.",
       ],
-      [
-        "not-allowed",
-        "“Lobster” can't be used: its licence doesn't allow it in your sites. Nothing changed.",
-      ],
+      ["not-allowed", "Its licence doesn't allow “Lobster” in your sites: choose another font."],
       ["damaged", "“Lobster” didn't download properly. Try again. Nothing changed."],
     ] as const) {
       const { onChange, user } = setUp(

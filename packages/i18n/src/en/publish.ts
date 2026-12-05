@@ -244,9 +244,9 @@ export const publish = {
   "publish.republish.button": "Republish",
   "publish.republish.button.label": "Republish to “{name}”",
   "publish.republish.mustFix.one":
-    "This version has 1 thing to fix before it's published. Restore it, fix it in Site Check, then publish.",
+    "This version has 1 thing to fix before it's published: restore it, fix it in Site Check, then publish.",
   "publish.republish.mustFix.other":
-    "This version has {count} things to fix before it's published. Restore it, fix them in Site Check, then publish.",
+    "This version has {count} things to fix before it's published: restore it, fix them in Site Check, then publish.",
   // Your site is live: where, what the live check found, and Open and Copy Link.
   "publish.live.title": "Your Site Is Live",
   "publish.live.at": "Visitors can see it at {url}.",

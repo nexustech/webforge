@@ -135,7 +135,7 @@ describe("importItems", () => {
 
     expect(notify.mock.calls).toEqual([
       [
-        "This site is read-only, so nothing can be added to it. Update Webforge, then open the site again.",
+        "This site is read-only, so nothing can be added to it: update Webforge, then open the site again.",
       ],
       ["Webforge couldn't add the files. Try again, or add them one at a time."],
     ]);
