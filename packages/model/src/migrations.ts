@@ -64,6 +64,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   20: heroOverlays,
   21: logoOnDark,
   22: boxSidesInPixels,
+  23: galleryAcrossKept,
 };
 
 type RawNode = { type: string; props: Record<string, unknown> };
@@ -548,6 +549,20 @@ function logoOnDark(site: RawSite): RawSite {
  */
 function boxSidesInPixels(site: RawSite): RawSite {
   return { ...site, formatVersion: 23 };
+}
+
+/**
+ * Format 23 → 24 (#1531, CP-1, CP-2): a Gallery has Images across, Shape and Space between, and its
+ * pictures a link. Their defaults (four across, squares, small, no link) draw a Grid or First image
+ * large Gallery as it was, but a Natural shapes one showed three across on a wide page, so one
+ * without a count of its own is given three, to draw as it did.
+ */
+function galleryAcrossKept(site: RawSite): RawSite {
+  walkSite(site, (node) => {
+    if (node.type !== "Gallery" || node.props.variant !== "masonry") return;
+    if (!Object.hasOwn(node.props, "across")) node.props.across = "3";
+  });
+  return { ...site, formatVersion: 24 };
 }
 
 /**

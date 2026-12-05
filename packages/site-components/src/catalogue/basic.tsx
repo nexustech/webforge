@@ -29,7 +29,7 @@ const HEADING_CLASS = {
 } as const;
 
 /** Space between a section's elements, smallest first (the slider's steps). */
-const GAPS = ["none", "small", "medium", "large"] as const;
+export const GAPS = ["none", "small", "medium", "large"] as const;
 const GAP_CLASS = {
   none: "space-y-0",
   small: "space-y-3",
