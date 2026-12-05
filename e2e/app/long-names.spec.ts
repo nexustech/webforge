@@ -155,6 +155,10 @@ for (const round of ROUNDS) {
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toHaveCount(0);
+      // Escape gives the focus back to the menu's button, whose tooltip would open beside the
+      // next round's: off it, and wait for the tooltip to go.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
     }
   });
 }

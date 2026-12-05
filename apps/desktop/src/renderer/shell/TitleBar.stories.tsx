@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type EditorLevel, EditorLevelProvider } from "@webforge/editor-ui";
 import type { HistoryState } from "@webforge/history";
+import { reason } from "@webforge/i18n";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
@@ -9,7 +10,7 @@ import { LONG_NAMES } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { type CommandSpec, createCommandRegistry } from "./commands.js";
+import { availability, type CommandSpec, createCommandRegistry } from "./commands.js";
 import { ModeToggle } from "./ModeToggle.js";
 import { TitleBar } from "./TitleBar.js";
 import { UndoStepsMenu } from "./UndoStepsMenu.js";
@@ -31,11 +32,12 @@ const COMMANDS: readonly CommandSpec[] = [
     run: noop,
   },
   { id: COMMAND_IDS.undo, label: "Undo", menu: "edit", run: noop },
+  // Off, saying why, as the history area sets it (UR-11).
   {
     id: COMMAND_IDS.redo,
     label: "Redo",
     menu: "edit",
-    enabled: false,
+    ...availability(reason("editor.redo.none")),
     run: noop,
   },
   // What Site Check found (#1009).
