@@ -10,7 +10,7 @@ import {
   clipFileName,
   toast,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import { reportFailure } from "../log.js";
@@ -142,7 +142,7 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
                 submenu,
                 // The site open now: shown, but opening it again would only start the window over.
                 enabled: !site.open,
-                disabledReason: site.open ? t("command.openRecent.isOpen") : undefined,
+                disabledReason: site.open ? reason("command.openRecent.isOpen") : undefined,
                 run: () =>
                   openSiteWith(() => projectApi(project).openRecent(site.id), restart).then(
                     (message) => {

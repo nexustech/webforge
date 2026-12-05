@@ -1,4 +1,4 @@
-import { plural, t } from "@webforge/i18n";
+import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
 import {
   type CollectionId,
   elementsAt,
@@ -58,22 +58,24 @@ export function ownLookRefusal(
   library: ComponentLibrary,
   { pageId, nodeId }: { readonly pageId: PageId; readonly nodeId: string | null },
   locked: boolean,
-): string | undefined {
+): DisabledReasonText | undefined {
   if (nodeId === null) return undefined;
-  if (locked) return t("shell.disabled.layoutLocked");
+  if (locked) return reason("shell.disabled.layoutLocked");
   const target = fieldTarget(site, library, pageId, nodeId);
   if (target === undefined || lookFieldsOf(target.component).length > 0) return undefined;
   if (target.region !== undefined) {
     const region = t(`canvas.sharedRegion.${target.region}`);
     const key =
       target.parent === undefined ? "style.command.inShared" : "style.command.inSharedPart";
-    return t(key, { region });
+    return reason(key, { region });
   }
   // A child item (a List item, an FAQ's Question) is styled through what holds it. Only a child:
   // an element without a look would be styled nowhere, and its holder's style isn't its own.
   if (target.component.place !== "child") return undefined;
   const holder = nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0);
-  return holder === undefined ? undefined : t("style.command.inParent", { parent: holder.label });
+  return holder === undefined
+    ? undefined
+    : reason("style.command.inParent", { parent: holder.label });
 }
 
 /**

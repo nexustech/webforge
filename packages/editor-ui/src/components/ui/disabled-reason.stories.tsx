@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { ClipboardPasteIcon } from "lucide-react";
 import { Button } from "./button.js";
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from "./command.js";
@@ -22,8 +23,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const HIDE = "Part of the shared Header: leave it off in Layers.";
-const PASTE = "Nothing copied: copy a style first.";
+const HIDE = reason("canvas.hide.inLayers", { region: "Header" });
+const PASTE = reason("edit.pasteStyle.nothingCopied");
 
 /** The element menu's start, with two items off and why, at `zoom` (interface text). */
 function ElementMenu({ zoom }: { readonly zoom: number }) {
@@ -98,7 +99,7 @@ export const InATooltip: Story = {
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          {tipWithReason("Paste group", "Nothing copied: copy a group first.")}
+          {tipWithReason("Paste group", reason("editPanel.group.paste.nothing"))}
         </TooltipContent>
       </Tooltip>
     </div>

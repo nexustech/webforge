@@ -7,7 +7,7 @@ import {
   FieldRenderersProvider,
   fieldControlClass,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { LOOK_FIELDS, type NodeDoc, type ThemeTokens } from "@webforge/model";
 import {
   type ComponentLibrary,
@@ -196,11 +196,8 @@ export function ResetLook({
       size="sm"
       variant="outline"
       unavailable={!changed}
-      tooltip={
-        changed
-          ? t("theme.components.resetHelp", { item: shown.label })
-          : t("theme.components.none", { item: shown.label })
-      }
+      tooltip={changed ? undefined : reason("theme.components.none", { item: shown.label })}
+      availableTooltip={t("theme.components.resetHelp", { item: shown.label })}
       onClick={onReset}
     >
       {t("theme.components.reset", { item: shown.label })}

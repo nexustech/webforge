@@ -1,6 +1,6 @@
 import type { CanvasAction, CanvasEngine } from "@webforge/engine";
 import type { MessageKey } from "@webforge/i18n";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { availability, type CommandRegistry, type MenuId } from "../shell/commands.js";
 
 /**
@@ -147,16 +147,16 @@ export function registerCanvasCommands(
           ONE_ELEMENT.has(command.action) || (isBulk(command.action) && bulk === undefined);
         // Why it's off, for the Edit menu, the command box and the Layers toolbar (#1010). Text
         // with several selected says nothing: no one step makes it work.
-        const reason = !selected
-          ? t("shell.disabled.noSelection")
+        const why = !selected
+          ? reason("shell.disabled.noSelection")
           : layout && locked
-            ? t("shell.disabled.layoutLocked")
+            ? reason("shell.disabled.layoutLocked")
             : undefined;
         registry.update(
           command.id,
-          reason === undefined && one && several
+          why === undefined && one && several
             ? { enabled: false, disabledReason: undefined }
-            : availability(reason),
+            : availability(why),
         );
       }
     }
@@ -167,7 +167,7 @@ export function registerCanvasCommands(
       label: t(command.label),
       ...(command.menu === undefined ? {} : { menu: command.menu }),
       ...availability(
-        NEEDS_SELECTION.has(command.action) ? t("shell.disabled.noSelection") : undefined,
+        NEEDS_SELECTION.has(command.action) ? reason("shell.disabled.noSelection") : undefined,
       ),
       run: () => {
         beforeAction();

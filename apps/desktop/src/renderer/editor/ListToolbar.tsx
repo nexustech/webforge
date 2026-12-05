@@ -1,5 +1,5 @@
 import { Button, cn } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { isNodeDoc, type NodeDoc, newId, type PageId, type SiteDoc } from "@webforge/model";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
 import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
@@ -92,7 +92,7 @@ export function ListItemsToolbar({
         {t("listToolbar.addItem")}
       </span>
       {(["before", "after", "end"] as const).map((place) => {
-        const why = place !== "end" && !itemSelected ? t("listToolbar.noItem") : undefined;
+        const why = place !== "end" && !itemSelected ? reason("listToolbar.noItem") : undefined;
         return (
           <Button
             key={place}

@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import { AboutDialog } from "./AboutDialog.js";
@@ -300,7 +302,7 @@ describe("TitleBar", () => {
       id: COMMAND_IDS.undo,
       label: "Undo",
       enabled: false,
-      disabledReason: "Nothing to undo.",
+      disabledReason: reason("editor.undo.none"),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -335,7 +337,7 @@ describe("TitleBar", () => {
     registry.register({
       id: COMMAND_IDS.redo,
       label: "Redo",
-      ...availability("Nothing to redo."),
+      ...availability(reason("editor.redo.none")),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -385,7 +387,7 @@ describe("TitleBar", () => {
       id: COMMAND_IDS.stylesheet,
       label: "Stylesheet",
       menu: "view",
-      ...availability("Turn on Advanced mode to use the Stylesheet."),
+      ...availability(reason("shell.disabled.layoutLocked")),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -395,9 +397,11 @@ describe("TitleBar", () => {
 
     expect(item.getAttribute("aria-disabled")).toBe("true");
     expect(item.getAttribute("aria-description")).toBe(
-      "Turn on Advanced mode to use the Stylesheet.",
+      "The layout is locked in Content mode: switch to Design mode to change it.",
     );
-    expect(item.textContent).toBe("StylesheetTurn on Advanced mode to use the Stylesheet.");
+    expect(item.textContent).toBe(
+      "StylesheetThe layout is locked in Content mode: switch to Design mode to change it.",
+    );
   });
 
   it("shows the app's icon and version in Help → About Webforge (#454)", async () => {
@@ -592,7 +596,7 @@ describe("CommandBox", () => {
     registry.register({
       id: COMMAND_IDS.undo,
       label: "Undo",
-      ...availability("Nothing to undo."),
+      ...availability(reason("editor.undo.none")),
       run: vi.fn(),
     });
     registry.register({ id: "a.disabled", label: "Later", enabled: false, run: vi.fn() });

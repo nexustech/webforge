@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import type { ComponentDef } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -111,10 +111,10 @@ function copyStyleRefusal(
   session: StyleSession,
   target: FieldTarget | undefined,
   locked: boolean,
-): string | undefined {
+): DisabledReasonText | undefined {
   if (session.ui.getState().nodeId === null) return undefined;
   // Copying changes nothing: it's off because Content mode has no Style tab.
-  if (locked) return t("edit.copyStyle.contentMode");
+  if (locked) return reason("edit.copyStyle.contentMode");
   // Only a child item: an element without a style would have nothing to copy anywhere.
   if (target === undefined || target.component.place !== "child") return undefined;
   if (styleFieldsOf(target.component).length > 0) return undefined;
@@ -123,7 +123,9 @@ function copyStyleRefusal(
     target,
     (component) => styleFieldsOf(component).length > 0,
   );
-  return holder === undefined ? undefined : t("edit.copyStyle.inParent", { parent: holder.label });
+  return holder === undefined
+    ? undefined
+    : reason("edit.copyStyle.inParent", { parent: holder.label });
 }
 
 /**
@@ -151,12 +153,12 @@ export function registerStyleCommands(
     registry.update("edit.pasteStyle", {
       ...availability(
         locked
-          ? t("shell.disabled.layoutLocked")
+          ? reason("shell.disabled.layoutLocked")
           : copied === undefined
-            ? t("edit.pasteStyle.nothingCopied")
+            ? reason("edit.pasteStyle.nothingCopied")
             : canPasteStyle(session, copied)
               ? undefined
-              : t("edit.pasteStyle.selectKind", { item: copied.label }),
+              : reason("edit.pasteStyle.selectKind", { item: copied.label }),
       ),
       label:
         copied === undefined || target?.node.type === copied.type

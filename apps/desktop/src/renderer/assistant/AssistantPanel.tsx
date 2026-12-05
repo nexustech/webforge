@@ -1,6 +1,6 @@
 import { Button, cn, fieldControlClass } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -174,7 +174,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             // Off while it replies, which the conversation shows.
             disabled={replying !== undefined}
             unavailable={turns.length === 0}
-            tooltip={turns.length === 0 ? t("assistant.newConversation.empty") : undefined}
+            tooltip={turns.length === 0 ? reason("assistant.newConversation.empty") : undefined}
             onClick={() => void model.newConversation()}
           >
             <PlusIcon aria-hidden />

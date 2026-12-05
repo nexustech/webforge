@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import {
   type FileTransferDestination,
   type FileTransferTrust,
@@ -53,10 +53,10 @@ import {
 } from "./NetlifyDestinationForm.js";
 
 /** The person's words for why the destinations couldn't be read or changed. */
-function failureMessage(reason: DestinationsFailure): string {
-  return reason === "full"
-    ? t("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
-    : t(`publish.destinations.failed.${reason}`);
+function failureMessage(failure: DestinationsFailure): string {
+  return failure === "full"
+    ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
+    : t(`publish.destinations.failed.${failure}`);
 }
 
 /** What saving a destination gives: as {@link PublishApi}'s `saveDestination` does. */
@@ -439,7 +439,7 @@ export function PublishDialog({
   // off for a moment with no reason; one that can't be read hides it, and says so.
   const whyNotAdd =
     Array.isArray(listed) && listed.length >= PUBLISH_DESTINATIONS_MAX
-      ? t("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
+      ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
       : undefined;
 
   return (

@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { CloudUploadIcon, DownloadIcon, EyeIcon, FolderOpenIcon, Undo2Icon } from "lucide-react";
 import { Button } from "./button.js";
+
+const NOTHING_CHANGED = reason("editPanel.group.reset.nothing");
 
 const meta = {
   title: "Base/Button",
@@ -48,19 +51,19 @@ export const Sizes: Story = {
 export const Unavailable: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
-      <Button unavailable tooltip="Nothing is changed yet.">
+      <Button unavailable tooltip={NOTHING_CHANGED}>
         Primary
       </Button>
-      <Button variant="secondary" unavailable tooltip="Nothing is changed yet.">
+      <Button variant="secondary" unavailable tooltip={NOTHING_CHANGED}>
         Secondary
       </Button>
-      <Button variant="outline" unavailable tooltip="Nothing is changed yet.">
+      <Button variant="outline" unavailable tooltip={NOTHING_CHANGED}>
         Outline
       </Button>
-      <Button variant="ghost" unavailable tooltip="Nothing is changed yet.">
+      <Button variant="ghost" unavailable tooltip={NOTHING_CHANGED}>
         Ghost
       </Button>
-      <Button variant="destructive" unavailable tooltip="Nothing is changed yet.">
+      <Button variant="destructive" unavailable tooltip={NOTHING_CHANGED}>
         Delete
       </Button>
     </div>

@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import { InfoIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
@@ -32,7 +33,7 @@ export function DisabledReason({ className, children, ...props }: ComponentProps
  * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
  * a row that shows a {@link LabelWithReason} these too.
  */
-export function reasonRow(reason: string | undefined): {
+export function reasonRow(reason: DisabledReasonText | undefined): {
   readonly className?: string;
   readonly "aria-description"?: string;
 } {
@@ -51,7 +52,7 @@ export function LabelWithReason({
   reason,
 }: {
   readonly name: ReactNode;
-  readonly reason: string | undefined;
+  readonly reason: DisabledReasonText | undefined;
 }) {
   if (reason === undefined) return name;
   return (
@@ -67,7 +68,7 @@ export function LabelWithReason({
  * A disabled control's tooltip (#1010, #1011): what it does, then why it's off, on lines of their
  * own. The reason alone where there's no tip, and the tip alone where there's no reason.
  */
-export function tipWithReason(tip: ReactNode, reason: string | undefined): ReactNode {
+export function tipWithReason(tip: ReactNode, reason: DisabledReasonText | undefined): ReactNode {
   if (reason === undefined) return tip;
   if (tip === undefined) return <DisabledReason>{reason}</DisabledReason>;
   return (

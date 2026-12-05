@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+
 import { isMac } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorUsage } from "../../shared/usage.js";
 import { setFailureLog } from "../log.js";
@@ -60,7 +62,7 @@ describe("createCommandRegistry", () => {
     registry.register({
       id: "undo",
       label: "Undo",
-      ...availability("Nothing to undo."),
+      ...availability(reason("editor.undo.none")),
       run: vi.fn(),
     });
     registry.subscribe(listener);
@@ -69,8 +71,11 @@ describe("createCommandRegistry", () => {
       enabled: false,
       disabledReason: "Nothing to undo.",
     });
-    registry.update("undo", availability("Something else."));
-    expect(registry.get("undo")?.disabledReason).toBe("Something else.");
+    registry.update("undo", availability(reason("editor.redo.none")));
+    // @ts-expect-error: a reason comes from reason(key), never text written out (#1796): "Argument
+    // of type 'string' is not assignable to parameter of type 'DisabledReasonText'."
+    registry.update("undo", availability("Nothing to redo."));
+    expect(registry.get("undo")?.disabledReason).toBe("Nothing to redo.");
     registry.update("undo", availability(undefined));
     expect(registry.get("undo")).toMatchObject({ enabled: true, disabledReason: undefined });
     expect(listener).toHaveBeenCalledTimes(2);

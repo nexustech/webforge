@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -57,7 +57,7 @@ export function registerNotes(
     });
     registry.update(
       COMMAND_IDS.resolveNote,
-      availability(layer?.note === undefined ? t("notes.resolve.none") : undefined),
+      availability(layer?.note === undefined ? reason("notes.resolve.none") : undefined),
     );
   };
   const removers = [
