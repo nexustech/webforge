@@ -79,3 +79,28 @@ describe("fieldsFor in a Blog's design (#1541)", () => {
     expect(shown(site, "in-post")).toContain("link");
   });
 });
+
+describe("fieldsFor's help lines (#1945)", () => {
+  /** The help of the field `name` of the home page's first section. */
+  const help = (name: string, advanced: boolean) => {
+    const site = starterSite();
+    const section = site.pages[site.homePageId]?.doc.content[0];
+    if (section === undefined) throw new Error("no section");
+    const target = fieldTarget(site, siteLibrary, site.homePageId, section.props.id as string);
+    if (target === undefined) throw new Error("no target");
+    const options = { library: siteLibrary, theme: site.theme, breakpoint: "desktop" as const };
+    return fieldsFor(target, { ...options, advanced, anchors: [], appearanceOnly: false }).find(
+      (field) => field.name === name,
+    )?.help;
+  };
+
+  it("says a space's px range in Advanced mode, once for every side, and not in Simple", () => {
+    expect(help("padding", true)).toBe(
+      "Space between the section's edges and its content (padding); in px, 0 to 400",
+    );
+    expect(help("margin", true)).toBe("Space above and below it (margin); in px, 0 to 400");
+    expect(help("padding", false)).toBe(
+      "Space between the section's edges and its content (padding)",
+    );
+  });
+});

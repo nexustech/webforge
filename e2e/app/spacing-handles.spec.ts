@@ -286,6 +286,20 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   const popover = page.getByRole("dialog", { name: "Space inside Top" });
   const px = popover.getByRole("textbox", { name: "Size in px" });
   await expect(px).toBeFocused();
+  // It names the sides Enter sets and the px it takes, before anything is typed (#1945).
+  await expect(px).toHaveAccessibleDescription("Sets Top 0 to 400");
+  await expect(popover.getByText("Sets Top", { exact: true })).toBeVisible();
+  await expect(popover.getByText("0 to 400", { exact: true })).toBeVisible();
+  // A wrong px's problem takes the range's line, the popover and its field staying put (UI
+  // rules §1): nothing moves under the pointer.
+  const where = async () => ({ popover: await popover.boundingBox(), px: await px.boundingBox() });
+  const before = await where();
+  await px.pressSequentially("401");
+  await px.press("Enter");
+  await expect(popover.getByText("Use a whole number from 0 to 400.")).toBeVisible();
+  expect(await where()).toEqual(before);
+  await px.fill("");
+  await expect(popover.getByText("0 to 400", { exact: true })).toBeVisible();
   await px.pressSequentially("13");
   await expect(px).toHaveValue("13");
   // The popover with its field passes axe, as the window does (#1943's review).
