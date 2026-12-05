@@ -570,16 +570,9 @@ describe("Tooltip", () => {
           Undo
         </Button>
         <Button tooltip="Undo (Ctrl+Z)">Redo</Button>
-        <Button
-          unavailable={false}
-          tooltip={undefined}
-          availableTooltip="Every button takes the theme's colours again."
-        >
-          Reset
-        </Button>
       </>,
     );
-    expect(screen.getAllByRole("button")).toHaveLength(3);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
   it("says what it does while available and why while not, from availableTooltip and tooltip (#1796)", async () => {

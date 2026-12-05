@@ -10,11 +10,9 @@ const PASTE_GROUP = reason("editPanel.group.paste.nothing");
 
 describe("DisabledReason (UR-11, #1773)", () => {
   it("draws the reason after the info mark, which screen readers don't hear", () => {
-    const { container } = render(
-      <DisabledReason>Nothing copied: copy a style first.</DisabledReason>,
-    );
+    const { container } = render(<DisabledReason>{PASTE}</DisabledReason>);
     const line = container.querySelector("[data-slot=disabled-reason]");
-    expect(line?.textContent).toBe("Nothing copied: copy a style first.");
+    expect(line?.textContent).toBe(PASTE);
     expect(line?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // Its own colour and size: brighter than the dimmed name, at 12 px.
     expect(line?.className).toContain("text-muted-foreground");

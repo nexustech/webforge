@@ -8,9 +8,14 @@ import { cn } from "../../lib/cn.js";
  * it (UR-11, #1773): under its item, after a small grey info mark, at 12 px, upright, in the muted
  * text colour. It sets its own colour, so it's the brighter of the two beside a dimmed item's name:
  * the part worth reading. The mark is hidden from screen readers, which hear the reason as the
- * item's description (`aria-description` on a menu row, `aria-describedby` on a control).
+ * item's description (`aria-description` on a menu row, `aria-describedby` on a control). Its text
+ * comes from `reason(key)` only (#1796).
  */
-export function DisabledReason({ className, children, ...props }: ComponentProps<"span">) {
+export function DisabledReason({
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"span">, "children"> & { readonly children: DisabledReasonText }) {
   return (
     <span
       data-slot="disabled-reason"

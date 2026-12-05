@@ -96,7 +96,8 @@ declare const reasonBrand: unique symbol;
  * Why a control is off, as a menu, the command box or a disabled control shows it (UR-11, #1796).
  * Only {@link reason} makes one, from a listed key, so a reason worded outside the list, which
  * `reasons.test.ts` holds to the form, doesn't compile: every place that shows a reason takes this,
- * never a `string`. It is a string still, for everything that reads one.
+ * never a `string`. It is a string still, for everything that reads one. Branded here rather than
+ * with `@webforge/model`'s `Brand`, which this package sits below and which needs zod.
  */
 export type DisabledReasonText = string & { readonly [reasonBrand]: "DisabledReasonText" };
 

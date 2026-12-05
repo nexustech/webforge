@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, type SharedSectionId, type Theme, themeIdSchema } from "@webforge/model";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -339,7 +341,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     // The reset is in the bar, always there (#1517): unavailable while nothing is set, saying why.
     const reset = () => dialog().getByRole("button", { name: "Reset Button to Default" });
     expect(reset().getAttribute("aria-disabled")).toBe("true");
-    expect(reset().getAttribute("aria-describedby")).not.toBeNull();
+    expect(describedText(reset())).toBe(t("theme.components.none", { item: "Button" }));
     expect(kinds().querySelector('option[value="Button"]')?.textContent).toBe("Button");
 
     await user.selectOptions(button().getByRole("combobox", { name: "Corners" }), "full");
@@ -367,6 +369,13 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     expect(corners.closest("[data-field]")?.querySelector("[data-changed-dot]")).not.toBeNull();
     expect(corners.closest("[data-field]")?.textContent).toContain("Set here");
     expect(reset().getAttribute("aria-disabled")).toBe("false");
+    // Available, its tooltip says what it does instead (#1796: `availableTooltip`).
+    await act(async () => {
+      reset().focus();
+    });
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      t("theme.components.resetHelp", { item: "Button" }),
+    );
     const tokens = theme().buttons;
 
     // Reset is a step of its own at once: back to the theme's defaults, the look alone.

@@ -139,17 +139,16 @@ export function Button({
     />
   );
   if (tooltip === undefined && unavailable === undefined) return button;
-  const shown = unavailable === true ? tooltip : (availableTooltip ?? tooltip);
+  // While it's unavailable its tooltip is why (UR-11), in the shared piece as every reason is;
+  // while it's available, only `availableTooltip`, never a reason.
+  let shown: ReactNode = tooltip;
+  if (unavailable === false) shown = availableTooltip;
+  else if (unavailable === true && tooltip !== undefined) {
+    shown = <DisabledReason>{tooltip}</DisabledReason>;
+  }
   return (
     <WithTooltip
-      // While it's unavailable its tooltip is why (UR-11): in the shared piece, as every reason is.
-      tooltip={
-        unavailable === true && typeof shown === "string" ? (
-          <DisabledReason>{shown}</DisabledReason>
-        ) : (
-          shown
-        )
-      }
+      tooltip={shown}
       disableable={props.disabled !== undefined || unavailable !== undefined}
     >
       {button}

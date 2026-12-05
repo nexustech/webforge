@@ -55,7 +55,7 @@ import {
 /** The person's words for why the destinations couldn't be read or changed. */
 function failureMessage(failure: DestinationsFailure): string {
   return failure === "full"
-    ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
+    ? t("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
     : t(`publish.destinations.failed.${failure}`);
 }
 

@@ -14,17 +14,19 @@ import {
 } from "./dropdown-menu.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.js";
 
+const HIDE = reason("canvas.hide.inLayers", { region: "Header" });
+const PASTE = reason("edit.pasteStyle.nothingCopied");
+
 const meta = {
   title: "Base/DisabledReason",
   component: DisabledReason,
   parameters: { layout: "fullscreen" },
+  // Its text is a reason from reason(key) (#1796); the stories below draw it where it's shown.
+  args: { children: PASTE },
 } satisfies Meta<typeof DisabledReason>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const HIDE = reason("canvas.hide.inLayers", { region: "Header" });
-const PASTE = reason("edit.pasteStyle.nothingCopied");
 
 /** The element menu's start, with two items off and why, at `zoom` (interface text). */
 function ElementMenu({ zoom }: { readonly zoom: number }) {

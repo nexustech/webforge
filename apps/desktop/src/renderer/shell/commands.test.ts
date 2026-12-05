@@ -72,14 +72,17 @@ describe("createCommandRegistry", () => {
       disabledReason: "Nothing to undo.",
     });
     registry.update("undo", availability(reason("editor.redo.none")));
-    // @ts-expect-error: a reason comes from reason(key), never text written out (#1796): "Argument
-    // of type 'string' is not assignable to parameter of type 'DisabledReasonText'."
-    registry.update("undo", availability("Nothing to redo."));
     expect(registry.get("undo")?.disabledReason).toBe("Nothing to redo.");
     registry.update("undo", availability(undefined));
     expect(registry.get("undo")).toMatchObject({ enabled: true, disabledReason: undefined });
     expect(listener).toHaveBeenCalledTimes(2);
     expect(registry.run("undo")).toBe(true);
+  });
+
+  it("takes a reason from reason(key) only, never text written out (#1796)", () => {
+    // @ts-expect-error: "Argument of type 'string' is not assignable to parameter of type
+    // 'DisabledReasonText'."
+    expect(availability("Nothing to redo.").enabled).toBe(false);
   });
 
   it("tells subscribers about changes and keeps the list stable otherwise", () => {
