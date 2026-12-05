@@ -22,9 +22,11 @@ import { desktopDir } from "./launch.js";
  * once main reads its own strings only (#1317), not the editor's whole catalogue, with 2% to spare.
  * 1.49 MB with the logo for dark backgrounds (HH-2): its setting and site format 22's migration,
  * in the model's chunk main reads site files with, and its export warning in the IPC contract;
- * again with 2% to spare.
+ * again with 2% to spare. 1.53 MB with file format 3 (#1484, #1494): its schema and migration in
+ * storage, which main opens site files with, a version's own name and whether it's kept in the
+ * site's ZIP, and `versions:update` in the IPC contract; with 2% to spare.
  */
-const BUDGET_BYTES = 1_519_000;
+const BUDGET_BYTES = 1_555_000;
 
 /** Packages only the export worker, a publish, the MCP server or Site Check needs. */
 const NOT_AT_START = [
