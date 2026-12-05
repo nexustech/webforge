@@ -59,7 +59,8 @@ test(`an opening's first theme change, made once its version is saved (§10, ${B
       .getByRole("tab", { name: "Theme", exact: true })
       .click();
     await expect(page.getByRole("heading", { name: "Theme: Light" })).toBeVisible();
-    // The Brand colour, typed in the picker: timed from Enter to the theme being the person's own.
+    // The Brand colour, typed in the picker and chosen with Done: timed from Done to the theme
+    // being the person's own.
     await page
       .locator('[data-field="color.primary"]')
       .getByRole("button", { name: "Brand" })
@@ -68,8 +69,12 @@ test(`an opening's first theme change, made once its version is saved (§10, ${B
       name: "Hex code",
     });
     await code.fill(`#${(0x30_60_a0 + opening * 0x10).toString(16)}`);
-    const started = Date.now();
     await code.press("Enter");
+    const started = Date.now();
+    await page
+      .getByRole("dialog", { name: "Colour picker" })
+      .getByRole("button", { name: "Done", exact: true })
+      .click();
     await expect(page.getByRole("heading", { name: "Theme: Light (yours)" })).toBeVisible({
       timeout: OPEN_WAIT,
     });

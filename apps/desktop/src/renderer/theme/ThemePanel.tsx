@@ -393,16 +393,19 @@ export function ThemePanel({
             </Button>
           </div>
         )}
-        {/* A change waiting for a version to be saved first, after a second (#1949). */}
-        <SavingFirstNote
-          siteWide={savingFirstOf(siteWide)}
-          className="flex-row px-3 pt-2 text-xs"
-        />
         <div className="min-h-0 flex-1">
           <EditPanel
             heading={t("theme.heading", {
               name: themeName(theme),
             })}
+            // A change waiting for a version to be saved first, after a second (#1949): in the
+            // heading's row, so the fields don't move under the pointer.
+            headingAside={
+              <SavingFirstNote
+                siteWide={savingFirstOf(siteWide)}
+                className="shrink-0 flex-row text-xs"
+              />
+            }
             itemKey="theme"
             single
             fields={themeFields(theme, own, advanced)}

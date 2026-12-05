@@ -48,3 +48,36 @@ test("Add to Your Colours says it waits for a version, then adds the colour (#19
   await expect(colour.getByRole("radio", { name: "Brick" })).toBeChecked(UNTIL_SAVED);
   await expect(colour.getByText("Saving a version first…")).toHaveCount(0);
 });
+
+test("the Theme panel says it waits for a version beside its heading, with no field moving (#1949)", async () => {
+  await panel().getByRole("tab", { name: "Theme", exact: true }).click();
+  await expect(panel().getByRole("heading", { name: "Theme: Light" })).toBeVisible();
+  const accent = panel().locator('[data-field="color.secondary"]');
+  const top = async () => (await accent.boundingBox())?.y;
+  const before = await top();
+  expect(before).toBeDefined();
+  // The Brand colour, typed in the picker: the opening's first change, which waits for a version.
+  await panel()
+    .locator('[data-field="color.primary"]')
+    .getByRole("button", { name: "Brand" })
+    .click();
+  const code = page.getByRole("dialog", { name: "Colour picker" }).getByRole("textbox", {
+    name: "Hex code",
+  });
+  await code.fill("#3060a0");
+  await code.press("Enter");
+  // Chosen as the picker closes with Done.
+  await page
+    .getByRole("dialog", { name: "Colour picker" })
+    .getByRole("button", { name: "Done", exact: true })
+    .click();
+  const note = panel().getByText("Saving a version first…");
+  await expect(note).toBeVisible();
+  // Beside the heading, so the fields under the pointer stay where they were.
+  expect(await top()).toBe(before);
+  await expect(panel().getByRole("heading", { name: "Theme: Light (yours)" })).toBeVisible(
+    UNTIL_SAVED,
+  );
+  await expect(note).toHaveCount(0);
+  expect(await top()).toBe(before);
+});

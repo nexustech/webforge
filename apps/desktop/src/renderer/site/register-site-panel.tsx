@@ -214,17 +214,20 @@ export function registerSitePanel(
     const isPublished = useStore(publishedYear, (year) => year !== undefined);
     return (
       <div className="flex h-full flex-col">
-        {/* A confirmed change waiting for its version to be saved first, after a second (#1949). */}
-        <SavingFirstNote
-          siteWide={savingFirstOf(siteWide)}
-          className="flex-row px-3 pt-2 text-xs"
-        />
         <div className="min-h-0 flex-1">
           <PagesPanel
             site={site}
             shownPageId={shownPageId}
             published={isPublished}
             actions={actions}
+            // A confirmed change waiting for its version to be saved first, after a second
+            // (#1949): in the heading's row, so the list doesn't move under the pointer.
+            headingAside={
+              <SavingFirstNote
+                siteWide={savingFirstOf(siteWide)}
+                className="mr-1 ml-auto flex-row text-xs"
+              />
+            }
           />
         </div>
         <div className="max-h-[50%] shrink-0 overflow-y-auto border-t border-border">

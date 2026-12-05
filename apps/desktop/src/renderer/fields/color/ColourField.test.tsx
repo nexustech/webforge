@@ -544,6 +544,13 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
       // Off, with its reason, from the first moment: never off with none (UI rules §3).
       expect(button.getAttribute("aria-disabled")).toBe("true");
       expect(describedText(button)).toBe("Saving a version first.");
+      // Not Now too, as it would hide a colour about to be added; pressed, the card stays.
+      const later = screen.getByRole("button", { name: "Not Now" });
+      expect(later.getAttribute("aria-disabled")).toBe("true");
+      expect(describedText(later)).toBe("Saving a version first.");
+      fireEvent.click(later);
+      expect(screen.getByRole("button", { name: "Not Now" })).toBe(later);
+      expect(toOwn.declined.getState()).toEqual([]);
       // The spinner and its words only after a second (§8.1).
       expect(screen.queryByText("Saving a version first…")).toBeNull();
       act(() => {
@@ -560,6 +567,9 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
     });
     expect(add).toHaveBeenCalledWith("#1f6feb", "Colour 1");
     expect(screen.queryByText("Saving a version first…")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Not Now" })?.getAttribute("aria-disabled"),
+    ).not.toBe("true");
   });
 
   it("names a new colour after those the theme has", () => {
