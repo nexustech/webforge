@@ -11,6 +11,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { type ComponentMessageKey, componentReason, t } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
@@ -48,6 +49,7 @@ import { type StoreApi, useStore } from "zustand";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { useDocument } from "../../editor/use-document.js";
 import { reportFailure } from "../../log.js";
+import { type SavingFirst, SavingFirstNote, useSavingFirst } from "../../shell/SavingFirstNote.js";
 
 /**
  * How a colour field makes a one-off colour one of the person's colours (TC-3, #1221): the theme's
@@ -63,6 +65,11 @@ export type OneOffToOwn = {
   readonly add: (hex: string, name: string) => Promise<boolean>;
   /** The one-offs the person said *Not Now* to, which aren't offered again while the window is open. */
   readonly declined: StoreApi<readonly string[]>;
+  /**
+   * Whether an add waits while Version History saves a version first (4.6, #1949): the first
+   * change of an opening that asks nothing. Add to Your Colours says so meanwhile.
+   */
+  readonly saving?: SavingFirst | undefined;
 };
 
 /** What the colour field needs besides its field's props. */
@@ -392,6 +399,7 @@ export function ColourField({
               uses={uses}
               initialName={newColourName(theme.ownColors ?? [])}
               taken={(theme.ownColors ?? []).map((each) => each.name)}
+              saving={toOwn.saving}
               onAdd={async (name) => {
                 const added = await toOwn.add(hex, name);
                 // Asked for this once: an undo back to the one-off doesn't open it again.
@@ -512,6 +520,7 @@ export function AddToColours({
   uses,
   initialName,
   taken,
+  saving,
   onAdd,
   onLater,
 }: {
@@ -519,9 +528,12 @@ export function AddToColours({
   readonly initialName: string;
   /** The names the person's colours have: a new one can't repeat one, whatever its case. */
   readonly taken: readonly string[];
+  /** Whether an add waits for a version to be saved first (#1949): see {@link OneOffToOwn}. */
+  readonly saving?: SavingFirst | undefined;
   readonly onAdd: (name: string) => Promise<boolean>;
   readonly onLater: () => void;
 }) {
+  const savingFirst = useSavingFirst(saving);
   const nameId = useId();
   const titleId = useId();
   const problemId = useId();
@@ -580,14 +592,23 @@ export function AddToColours({
         <Button
           type="submit"
           size="sm"
-          // Off for a moment while it adds, which needs no reason.
-          disabled={adding}
-          unavailable={name.trim() === ""}
-          tooltip={name.trim() === "" ? componentReason("colour.addConfirm.noName") : undefined}
+          // Off for a moment while it adds, which needs no reason; while it waits for a version
+          // to be saved first, it says so from the start (#1949, UI rules §3).
+          disabled={adding && !savingFirst}
+          unavailable={(adding && savingFirst) || name.trim() === ""}
+          tooltip={
+            adding && savingFirst
+              ? reason("versionHistory.savingFirst.reason")
+              : name.trim() === ""
+                ? componentReason("colour.addConfirm.noName")
+                : undefined
+          }
         >
           {t("colour.addConfirm")}
         </Button>
       </div>
+      {/* The spinner and its words beside the button, after a second (UI rules §8.1). */}
+      <SavingFirstNote siteWide={adding ? saving : undefined} className="flex-row justify-end" />
     </form>
   );
 }

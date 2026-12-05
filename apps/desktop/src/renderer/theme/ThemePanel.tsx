@@ -36,6 +36,8 @@ import type { OwnThemes } from "../editor/own-themes.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../editor/theme-preview.js";
 import { useDocument } from "../editor/use-document.js";
 import { shownRatio, TEXT_PX, themeFieldRenderers } from "../fields/index.js";
+import { SavingFirstNote } from "../shell/SavingFirstNote.js";
+import { savingFirstOf } from "./one-off-to-own.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
 import { TOKEN_CONTROLS, tokenKey, tokenValue } from "./theme-controls.js";
@@ -392,6 +394,11 @@ export function ThemePanel({
             </Button>
           </div>
         )}
+        {/* A change waiting for a version to be saved first, after a second (#1949). */}
+        <SavingFirstNote
+          siteWide={savingFirstOf(siteWide)}
+          className="flex-row px-3 pt-2 text-xs"
+        />
         <div className="min-h-0 flex-1">
           <EditPanel
             heading={t("theme.heading", {

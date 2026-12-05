@@ -67,6 +67,7 @@ export const DISABLED_REASON_KEYS = [
   "colour.addConfirm.noName",
   "newSite.create.noName",
   "theme.components.none",
+  "versionHistory.savingFirst.reason",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**
@@ -82,6 +83,7 @@ export const REASONS_WITHOUT_ACTION = [
   "diagnostics.clear.nothing",
   "assistant.newConversation.empty",
   "theme.components.none",
+  "versionHistory.savingFirst.reason",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
 
 /** A key of {@link DISABLED_REASON_KEYS} in the app's own catalogue: what {@link reason} takes. */

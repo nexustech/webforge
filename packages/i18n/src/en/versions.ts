@@ -35,6 +35,10 @@ export const versions = {
   "versionHistory.publishedOn": "Published {date}",
   "versionHistory.beforeAction": "Before: {action}",
   "versionHistory.beforeThemeChanges": "Before theme changes",
+  // While a change waits for that version to be saved (#1949): beside its control, after a second;
+  // and why Add to Your Colours is off meanwhile, a wait with nothing to do (UR-11).
+  "versionHistory.savingFirst": "Saving a version first…",
+  "versionHistory.savingFirst.reason": "Saving a version first.",
   // Save version (Ctrl/Cmd+Alt+S).
   "versionHistory.saveDialog.title": "Save Version",
   "versionHistory.saveDialog.description":
