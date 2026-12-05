@@ -43,3 +43,47 @@ export const Overridden: Story = {
     device: "Mobile",
   },
 };
+
+/**
+ * In the right column at its narrowest, too narrow for its choice: it ends in an ellipsis, and
+ * shows whole in a tooltip, here opened by the keyboard's focus (#1781).
+ */
+export const CutShort: Story = {
+  decorators: [
+    (Story) => (
+      <div className="h-40 w-48 bg-panel">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    field: {
+      name: "colors",
+      kind: "select",
+      label: "Colours",
+      group: "style",
+      value: "page",
+      options: [
+        { label: "Page colours", value: "page" },
+        { label: "Reversed", value: "inverse" },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const select = canvasElement.querySelector("select");
+    if (select === null) throw new Error("No select");
+    for (let tries = 0; tries < 50; tries++) {
+      if (select.getAttribute("data-tooltip-text") !== null) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    if (select.getAttribute("data-tooltip-text") !== "Page colours") {
+      throw new Error("Its choice wasn't cut, or has no tooltip");
+    }
+    select.focus();
+    for (let tries = 0; tries < 50; tries++) {
+      if (document.querySelector('[data-slot="tooltip-content"]') !== null) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error("The tooltip never opened on focus");
+  },
+};
