@@ -52,6 +52,7 @@ export {
   type VersionManifest,
   type VersionPublish,
   type VersionReason,
+  type VersionUpdate,
   versionPublishSchema,
   type WriteParts,
 } from "./store-types.js";

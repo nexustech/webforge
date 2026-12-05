@@ -27,6 +27,7 @@ function fakeVersions(overrides: Partial<VersionsApi> = {}) {
   return {
     list: vi.fn(async () => ({ status: "ok" as const, versions: [], bytes: 0 })),
     save: vi.fn(async () => ({ status: "saved" as const, version: summary() })),
+    update: vi.fn<VersionsApi["update"]>(async () => ({ status: "updated" })),
     delete: vi.fn(async () => ({ status: "deleted" as const })),
     readSite: vi.fn<VersionsApi["readSite"]>(async () => ({ status: "not-found" })),
     openAsNewSite: vi.fn<VersionsApi["openAsNewSite"]>(async () => ({ status: "canceled" })),
@@ -277,6 +278,60 @@ describe("Version History's actions (4.6)", () => {
     });
     // Main reads the version as it publishes it: the window reads nothing here.
     expect(versions.readSite).not.toHaveBeenCalled();
+  });
+
+  it("renames a version, putting back the name it was saved with for that one or none (#1484)", async () => {
+    const { actions, versions, list, notify, doc } = setUp();
+    const before = summary({ name: "Before deleting 3 pages", reason: "before-site-wide" });
+    const site = doc();
+
+    expect(await actions.rename(before, "  The old menu ")).toBe(true);
+    expect(versions.update).toHaveBeenLastCalledWith(SESSION_ID, before.id, {
+      name: "The old menu",
+    });
+    expect(list.refresh).toHaveBeenCalled();
+
+    const renamed = { ...before, renamed: "The old menu" };
+    await actions.rename(renamed, "Before deleting 3 pages");
+    expect(versions.update).toHaveBeenLastCalledWith(SESSION_ID, before.id, { name: "" });
+    await actions.rename(renamed, "");
+    expect(versions.update).toHaveBeenLastCalledWith(SESSION_ID, before.id, { name: "" });
+
+    // The name it has, or none for one with no name of the person's: nothing to send.
+    vi.mocked(versions.update).mockClear();
+    expect(await actions.rename(renamed, "The old menu")).toBe(true);
+    expect(await actions.rename(before, "")).toBe(true);
+    expect(await actions.rename(before, "Before deleting 3 pages")).toBe(true);
+    expect(versions.update).not.toHaveBeenCalled();
+
+    // No notice, and no undo step: the row shows it, and the site didn't change.
+    expect(notify.success).not.toHaveBeenCalled();
+    expect(doc()).toBe(site);
+  });
+
+  it("keeps a version and stops, and says when the site is read-only or it went wrong (#1494)", async () => {
+    const versions = fakeVersions();
+    const { actions, notify } = setUp(versions);
+    const daily = summary({ name: "", reason: "daily" });
+
+    expect(await actions.keep(daily, true)).toBe(true);
+    expect(versions.update).toHaveBeenLastCalledWith(SESSION_ID, daily.id, { kept: true });
+
+    vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
+    expect(await actions.keep(daily, false)).toBe(false);
+    expect(notify.error).toHaveBeenLastCalledWith(t("versionHistory.readOnly.change"));
+
+    vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+    expect(await actions.rename(daily, "Spring")).toBe(false);
+    expect(notify.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
+
+    vi.mocked(versions.update).mockRejectedValueOnce(new Error("gone"));
+    expect(await actions.keep(daily, true)).toBe(false);
+    expect(notify.error).toHaveBeenLastCalledWith(t("versionHistory.updateFailed"));
+
+    // One gone meanwhile is as good as done: the list, read again, shows it gone.
+    vi.mocked(versions.update).mockResolvedValueOnce({ status: "not-found" });
+    expect(await actions.keep(daily, true)).toBe(true);
   });
 
   it("deletes a version, and says so", async () => {

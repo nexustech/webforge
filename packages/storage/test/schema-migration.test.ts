@@ -7,8 +7,9 @@ import { describe, expect, it } from "vitest";
 import { FORMAT_VERSION, ProjectStore } from "../src/index.js";
 import { APPLICATION_ID, SCHEMAS } from "../src/schema.js";
 
-// Storage format 2 (#664), the first real schema migration: a format 1 file is read as it is, and
-// its first write brings it to format 2 in the same transaction, every version kept.
+// Storage format 2 (#664), the first real schema migration, and format 3 (#1484, #1494): an older
+// file is read as it is, and its first write brings it to the current format in the same
+// transaction, every version kept.
 
 const tempDir = tempDirFactory();
 
@@ -102,7 +103,14 @@ describe("storage format 2 (#664)", () => {
 
     expect(formatOf(path)).toEqual({
       format: String(FORMAT_VERSION),
-      columns: expect.arrayContaining(["reason", "site_format", "thumbnail_hash", "published_to"]),
+      columns: expect.arrayContaining([
+        "reason",
+        "site_format",
+        "thumbnail_hash",
+        "published_to",
+        "renamed",
+        "kept",
+      ]),
     });
     const reopened = ProjectStore.open(path);
     expect(reopened.info.formatVersion).toBe(FORMAT_VERSION);
@@ -206,6 +214,108 @@ describe("storage format 2 (#664)", () => {
     expect(store.readVersionSite(store.listVersions()[0]?.id ?? "")?.settings.general.name).toBe(
       "Rosa's Bakery",
     );
+    store.close();
+  });
+});
+
+describe("storage format 3 (#1484, #1494)", () => {
+  it("reads a format 2 file's versions as none renamed or kept, without writing", () => {
+    const path = copyWforgeFixture(2, tempDir());
+    const before = readFileSync(path);
+
+    const store = ProjectStore.open(path);
+    expect(store.info.formatVersion).toBe(2);
+    expect(
+      store.listVersions().map(({ name, renamed, kept, liveSite }) => ({
+        name,
+        renamed,
+        kept,
+        liveSite,
+      })),
+    ).toEqual([
+      { name: "Published to Rosa's Bakery", renamed: undefined, kept: false, liveSite: true },
+      { name: "Before restoring", renamed: undefined, kept: false, liveSite: false },
+      { name: "First version", renamed: undefined, kept: false, liveSite: false },
+    ]);
+    store.close();
+
+    expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
+  it("migrates a format 2 file with its first write, the live site's version still its own", () => {
+    const path = copyWforgeFixture(2, tempDir());
+    const store = ProjectStore.open(path);
+    const versions = kept(store);
+
+    store.writeEditorMode("content");
+    store.close();
+
+    expect(formatOf(path)).toEqual({
+      format: String(FORMAT_VERSION),
+      columns: expect.arrayContaining(["published_to", "renamed", "kept"]),
+    });
+    const reopened = ProjectStore.open(path);
+    // Every fact, the order and which version the live site came from, as before.
+    expect(kept(reopened)).toEqual(versions);
+    // So pruning still keeps it: only the version before a restore goes.
+    expect(reopened.pruneAutoVersions(0)).toBe(1);
+    expect(reopened.listVersions().map((version) => version.name)).toEqual([
+      "Published to Rosa's Bakery",
+      "First version",
+    ]);
+    reopened.close();
+  });
+
+  it("migrates a format 1 file through format 2 to format 3 with one write", () => {
+    const store = ProjectStore.open(copyWforgeFixture(1, tempDir()));
+    const asRead = kept(store);
+
+    store.writeEditorMode("content");
+
+    expect(store.info.formatVersion).toBe(3);
+    expect(kept(store)).toEqual(asRead);
+    expect(asRead.map(({ renamed, kept: isKept }) => ({ renamed, kept: isKept }))).toEqual([
+      { renamed: undefined, kept: false },
+    ]);
+    store.close();
+  });
+
+  it("opens the format 3 fixture with its renamed and kept versions", () => {
+    const store = ProjectStore.open(copyWforgeFixture(3, tempDir()));
+
+    expect(store.info.formatVersion).toBe(3);
+    expect(
+      store.listVersions().map(({ name, reason, renamed, kept: isKept, liveSite }) => ({
+        name,
+        reason,
+        renamed,
+        kept: isKept,
+        liveSite,
+      })),
+    ).toEqual([
+      {
+        name: "Published to Rosa's Bakery",
+        reason: "on-publish",
+        renamed: undefined,
+        kept: false,
+        liveSite: true,
+      },
+      { name: "", reason: "daily", renamed: "Spring opening", kept: true, liveSite: false },
+      {
+        name: "Before restoring",
+        reason: "before-restore",
+        renamed: undefined,
+        kept: true,
+        liveSite: false,
+      },
+      {
+        name: "First version",
+        reason: "manual",
+        renamed: "The first menu",
+        kept: false,
+        liveSite: false,
+      },
+    ]);
     store.close();
   });
 });

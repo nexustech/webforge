@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
+import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
@@ -282,6 +282,54 @@ describe("the versions IPC calls (4.6)", () => {
     expect(await invoke("versions:read-site", sessionId, saved.version.id)).toEqual({
       status: "not-found",
     });
+  });
+
+  it("renames a version and keeps one Webforge saved, and says which the live site came from (#1484, #1494)", async () => {
+    const { invoke, sessionId } = setUp();
+    const save = async (name: string, reason: "manual" | "before-site-wide") =>
+      ((await invoke("versions:save", sessionId, { name, reason })) as { version: VersionSummary })
+        .version;
+    const before = await save("Before deleting 3 pages", "before-site-wide");
+    const mine = await save("", "manual");
+
+    expect(
+      await invoke("versions:update", sessionId, before.id, { name: " The old menu " }),
+    ).toEqual({ status: "updated" });
+    expect(await invoke("versions:update", sessionId, before.id, { kept: true })).toEqual({
+      status: "updated",
+    });
+    expect(await invoke("versions:update", sessionId, crypto.randomUUID(), { kept: true })).toEqual(
+      { status: "not-found" },
+    );
+    const facts = async () =>
+      (await listed(invoke, sessionId)).map(({ name, renamed, keptBy }) => ({
+        name,
+        renamed,
+        keptBy,
+      }));
+    expect(await facts()).toEqual([
+      { name: "", renamed: undefined, keptBy: undefined },
+      { name: "Before deleting 3 pages", renamed: "The old menu", keptBy: "person" },
+    ]);
+
+    // An empty name puts back the one it was saved with; stopped, it's kept no more.
+    await invoke("versions:update", sessionId, before.id, { name: "", kept: false });
+    expect((await facts())[1]).toEqual({
+      name: "Before deleting 3 pages",
+      renamed: undefined,
+      keptBy: undefined,
+    });
+    expect(mine.keptBy).toBeUndefined();
+  });
+
+  it("refuses an update that changes nothing, or a name past Save Version's limit", async () => {
+    const { invoke, sessionId } = setUp();
+    const id = crypto.randomUUID();
+    await expect(invoke("versions:update", sessionId, id, {})).rejects.toThrow();
+    await expect(
+      invoke("versions:update", sessionId, id, { name: "x".repeat(VERSION_NAME_MAX + 1) }),
+    ).rejects.toThrow();
+    await expect(invoke("versions:update", sessionId, id, { kept: "yes" })).rejects.toThrow();
   });
 
   it("does nothing for a renderer loaded for another opening of the site (R6)", async () => {

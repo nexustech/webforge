@@ -53,6 +53,7 @@ const SITE_CHANNELS = [
   "assistant:answer",
   "versions:list",
   "versions:save",
+  "versions:update",
   "versions:delete",
   "versions:read-site",
   "versions:clean-up",

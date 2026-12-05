@@ -18,7 +18,7 @@ export function registerVersionHistoryPanel(
   list: VersionList,
   actions: Pick<
     VersionActions,
-    "preview" | "restore" | "republish" | "remove" | "openAsNewSite" | "cleanUp"
+    "preview" | "restore" | "republish" | "rename" | "keep" | "remove" | "openAsNewSite" | "cleanUp"
   >,
   onSave: () => void,
 ): () => void {

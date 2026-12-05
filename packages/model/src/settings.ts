@@ -8,6 +8,11 @@ export const languageTagSchema = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,
 
 /** The longest name the site can have (F-SET-1). */
 export const SITE_NAME_MAX = 100;
+/**
+ * The longest name the person can give a version (Save Version…, 4.6; Rename…, #1484): what the
+ * editor's requests, its list and a site's ZIP hold a version's name to.
+ */
+export const VERSION_NAME_MAX = 100;
 /** The longest description the site can have for search results; as a page's (X3). */
 export const SITE_DESCRIPTION_MAX = 300;
 /** Contact details (F-SET-1): the business name, its postal address and a note on its hours. */

@@ -41,6 +41,17 @@ export type VersionActions = {
   restore(version: VersionSummary): Promise<boolean>;
   /** Republishes `version` (4.6b): the site's destinations open, to choose where. */
   republish(version: VersionSummary): void;
+  /**
+   * Renames `version` (#1484): an empty name, or the name it was saved with, puts that one back.
+   * The name it has already changes nothing. Not an undo step: the site doesn't change. True once
+   * done, or with nothing to do.
+   */
+  rename(version: VersionSummary, name: string): Promise<boolean>;
+  /**
+   * Keeps `version`, one {appName} saved, or stops keeping it (#1494): kept, it is never deleted
+   * with the oldest. Not an undo step. True once done.
+   */
+  keep(version: VersionSummary, kept: boolean): Promise<boolean>;
   /** Deletes `version`; true once deleted. */
   remove(version: VersionSummary): Promise<boolean>;
   /** Opens `version` as a new site where the person chooses (P5), which replaces this one. */
