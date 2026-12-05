@@ -38,6 +38,11 @@ pnpm e2e --project=export-setup --project=export-chromium
 
 An exported-site test that fails also says which of the site's own requests failed, with the browser's error, and on Windows how the machine's TCP connections stood: a count by state and the number of dynamic ports, never an address (`export/failure-report.ts`, #1892). It's attached to the test as "failed requests and connections" and printed in its output.
 
+Two guards stop a run going quiet until the job's time limit (#2043):
+
+- **The exported site's tests close each worker's browser within 30 s** (`browserClosesInTime`, `export/test.ts`). If it hasn't closed, they end the processes that worker launched, by their ids. Playwright's own close has no time limit, and a worker that is closing holds up the next project.
+- **In CI, the app's and the exported site's suites and the packaged app's have a stall watch** (`stall-watch.reporter.ts`). It acts when nothing has happened for five minutes between tests, or for three minutes past a running test's own timeout. A step or a line of output counts as something happening. It prints where the run stopped and the runner's processes still alive, then ends the runner's workers, so the run goes on, writes its report and fails. The visual suite (six workers) and the timings (`e2e:perf`) don't have it.
+
 To check that a test waiting on timing, such as a drag, holds on a busy runner, slow the app's renderer from the moment its canvas shows (`waitForCanvas`) with `WEBFORGE_E2E_CPU_SLOWDOWN`, how many times slower, and repeat it ([anti-pattern 22](../docs/anti-patterns.md)):
 
 ```sh

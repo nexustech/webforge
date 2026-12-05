@@ -23,7 +23,10 @@ export default defineConfig({
   // slowest shard's tests took at most 16.5 minutes on Windows (3 shards) and Linux (2), but 22.8 to
   // 26.5 on macOS's three, so macOS now has four, about 14 minutes each at the median.
   globalTimeout: process.env.CI ? 26 * 60_000 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
+  reporter: process.env.CI
+    ? [["list"], ["./stall-watch.reporter.ts"], ["html", { open: "never" }]]
+    : "list",
   use: {
     trace: "retain-on-failure",
   },
