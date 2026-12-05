@@ -7,6 +7,7 @@ import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { Picture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
+import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
 import type { GAPS } from "./basic.js";
 import { CUT_SHAPES, type CutShape } from "./image-shapes.js";
@@ -26,13 +27,16 @@ const GALLERY_GAPS = [
 ] as const satisfies readonly (typeof GAPS)[number][];
 type GalleryGap = (typeof GALLERY_GAPS)[number];
 
+/** How many images go across on a phone, a tablet and a wide page. */
+type Counts = readonly [phone: number, tablet: number, wide: number];
+
 /**
  * How many images go across, on a phone, a tablet and a wide page, for each count on a wide page
  * (#1531): at most two on a phone, so none is narrower than a thumb can tap, and at most three on
  * a tablet (product owner, 27 Nov 2026). Grid and Natural shapes; the first image large has its
- * own, {@link FEATURED_COLUMNS}.
+ * own, {@link FEATURED_COUNTS}.
  */
-const COUNTS: Readonly<Record<Across, readonly [phone: number, tablet: number, wide: number]>> = {
+const COUNTS: Readonly<Record<Across, Counts>> = {
   "2": [2, 2, 2],
   "3": [2, 3, 3],
   "4": [2, 3, 4],
@@ -71,6 +75,15 @@ const FEATURED_COLUMNS: Readonly<Record<Across, readonly [string, string]>> = {
   "4": ["grid-cols-2", "md:grid-cols-4"],
   "5": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-5"],
   "6": ["grid-cols-2", "md:grid-cols-3 lg:grid-cols-6"],
+};
+
+/** The first image large's counts, as its {@link FEATURED_COLUMNS} show them (#2025). */
+const FEATURED_COUNTS: Readonly<Record<Across, Counts>> = {
+  "2": [2, 2, 2],
+  "3": [2, 3, 3],
+  "4": [2, 4, 4],
+  "5": [2, 3, 5],
+  "6": [2, 3, 6],
 };
 
 /** Each space's classes: between grid cells, and below each image in columns. */
@@ -125,21 +138,75 @@ function galleryClasses(
 }
 
 /**
- * How wide each image shows, for its `sizes` (X2): a share of the screen on a phone, a tablet and
- * a wide page, by how many go across there. Four across gives what every Gallery's images had;
- * Natural shapes made before, three across, now ask for the third they show, not a quarter.
+ * How wide an image shows, for its `sizes` (X2): a share of the screen on a phone, a tablet and a
+ * wide page, by how many go across there and how many columns it spans (the first image large's
+ * first, two, #2025). Four across in a grid gives what every Gallery's images had; Natural shapes
+ * made before, three across, now ask for the third they show, not a quarter.
  */
-function gallerySizes(across: Across): string {
-  const [phone, tablet, wide] = COUNTS[across];
-  const share = (count: number) => Math.floor(100 / count);
+function gallerySizes([phone, tablet, wide]: Counts, span = 1): string {
+  const share = (count: number) => Math.floor((100 * Math.min(span, count)) / count);
   return `(min-width: 1024px) ${share(wide)}vw, (min-width: 768px) ${share(tablet)}vw, ${share(phone)}vw`;
 }
 
 /**
  * What a Gallery tells its images (#1531): how wide they show, and whether its classes cut them to
- * one shape, so a crop's own shape on the canvas doesn't win over it (`Picture`'s `shaped`).
+ * one shape, so a crop's own shape on the canvas doesn't win over it (`Picture`'s `shaped`). With
+ * the first image large, which image is first and how wide it shows (#2025).
  */
-type GalleryShows = { readonly sizes: string; readonly shaped: boolean };
+type GalleryShows = {
+  readonly sizes: string;
+  readonly shaped: boolean;
+  readonly first?: { readonly id: string; readonly sizes: string };
+};
+
+/**
+ * Each of a Gallery's images' stored props, as the export has them; none on the canvas, where its
+ * images aren't a list it can read.
+ */
+function imagePropsOf(
+  values: Readonly<Record<string, unknown>>,
+): readonly Readonly<Record<string, unknown>>[] | undefined {
+  const images: unknown = values.images;
+  if (!Array.isArray(images)) return undefined;
+  const pictures: readonly unknown[] = images;
+  return pictures.map((picture) =>
+    isRecord(picture) && isRecord(picture.props) ? picture.props : {},
+  );
+}
+
+/**
+ * The id of the Gallery's image the export writes first, so the one `[&>*:first-child]` makes
+ * large (#2025): the first not hidden in Layers whose image is chosen and found, since one without
+ * writes nothing. On the canvas every image draws. A preview that draws hidden images too (Site
+ * Check's) may draw a hidden one first with one column's file: it isn't published.
+ */
+function firstShown(values: Readonly<Record<string, unknown>>, context: RenderContext) {
+  const images = imagePropsOf(values);
+  if (images === undefined || context.emptyImage !== undefined) return undefined;
+  for (const props of images) {
+    const placed = isRecord(props.image) ? props.image.mediaId : undefined;
+    if (props.hidden === true || typeof placed !== "string") continue;
+    if (context.image(placed) !== null && typeof props.id === "string") return props.id;
+  }
+  return undefined;
+}
+
+/** How a Gallery shows its images, by layout and images across (#1531, #2025). */
+function galleryShows(
+  layout: GalleryLayout,
+  across: Across,
+  first: string | undefined,
+): GalleryShows {
+  if (layout !== "featured") {
+    return { sizes: gallerySizes(COUNTS[across]), shaped: layout !== "masonry" };
+  }
+  const counts = FEATURED_COUNTS[across];
+  return {
+    sizes: gallerySizes(counts),
+    shaped: true,
+    ...(first === undefined ? {} : { first: { id: first, sizes: gallerySizes(counts, 2) } }),
+  };
+}
 
 const GalleryContext = createContext<GalleryShows | undefined>(undefined);
 
@@ -159,13 +226,11 @@ function GalleryShowsImages({
  * no link of its own (#1531). On the canvas its images aren't a list it can read: then it does.
  */
 function opensAnyLarger(values: Readonly<Record<string, unknown>>): boolean {
-  const images: unknown = values.images;
-  if (!Array.isArray(images)) return true;
-  const pictures: readonly unknown[] = images;
-  return pictures.some((picture) => {
-    const props = isRecord(picture) && isRecord(picture.props) ? picture.props : {};
-    return props.image !== undefined && opensLarger({ enlarge: true, link: props.link });
-  });
+  const images = imagePropsOf(values);
+  if (images === undefined) return true;
+  return images.some(
+    (props) => props.image !== undefined && opensLarger({ enlarge: true, link: props.link }),
+  );
 }
 
 /**
@@ -233,7 +298,7 @@ const gallery = defineSection({
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
           <SectionTitle>{values.title}</SectionTitle>
           <GalleryShowsImages
-            shows={{ sizes: gallerySizes(values.across), shaped: values.variant !== "masonry" }}
+            shows={galleryShows(values.variant, values.across, firstShown(stored, context))}
           >
             <Images
               className={galleryClasses(values.variant, values.across, values.shape, values.gap)}
@@ -248,13 +313,22 @@ const gallery = defineSection({
 
 /** How a Gallery's image shows: as its Gallery shows it, else four across in a grid. */
 function useGalleryShows(): GalleryShows {
-  return useContext(GalleryContext) ?? { sizes: gallerySizes("4"), shaped: true };
+  return useContext(GalleryContext) ?? { sizes: gallerySizes(COUNTS["4"]), shaped: true };
 }
 
-/** A Gallery's image's picture, as wide as its Gallery shows it, cut to its shape. */
-function GalleryPicture(props: Omit<Parameters<typeof Picture>[0], "sizes" | "shaped">) {
-  const { sizes, shaped } = useGalleryShows();
-  return <Picture {...props} sizes={sizes} shaped={shaped} />;
+/**
+ * A Gallery's image's picture, as wide as its Gallery shows it, cut to its shape: as wide as two
+ * columns if it's the first image of the first image large (#2025).
+ */
+function GalleryPicture({
+  imageId,
+  ...props
+}: Omit<Parameters<typeof Picture>[0], "sizes" | "shaped" | "id"> & {
+  /** The Gallery's image's node id, not the `<img>`'s. */
+  readonly imageId: string;
+}) {
+  const { sizes, shaped, first } = useGalleryShows();
+  return <Picture {...props} sizes={first?.id === imageId ? first.sizes : sizes} shaped={shaped} />;
 }
 
 /**
@@ -274,7 +348,7 @@ const galleryImage = defineComponent({
     link: { ...PICTURE_LINK_FIELD, help: t("field.galleryImageLink.help") },
   },
   defaults: { caption: "" },
-  render: ({ values, context }) => {
+  render: ({ id, values, context }) => {
     const placed = values.image;
     const image = placed === undefined ? null : context.image(placed.mediaId);
     const alt = placed?.alt ?? image?.alt ?? "";
@@ -291,7 +365,7 @@ const galleryImage = defineComponent({
     const linked = pictureLinkAttributes(values.link, context, true);
     const picture =
       image === null ? null : (
-        <GalleryPicture image={image} alt={alt} className="w-full rounded-box" />
+        <GalleryPicture imageId={id} image={image} alt={alt} className="w-full rounded-box" />
       );
     return (
       <figure className="site-gallery-image space-y-2">
