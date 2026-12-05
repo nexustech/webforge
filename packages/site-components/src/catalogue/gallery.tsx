@@ -95,7 +95,7 @@ const SHAPE_CLASSES: Readonly<Record<CutShape, string>> = {
  * large in a grid. At the defaults (four across, squares, small), exactly the classes a Gallery had
  * before these settings, so one made then draws as it did.
  */
-export function galleryClasses(
+function galleryClasses(
   layout: GalleryLayout,
   across: Across,
   shape: CutShape,
@@ -128,7 +128,7 @@ export function galleryClasses(
  * a wide page, by how many go across there. Four across gives what every Gallery's images had;
  * Natural shapes made before, three across, now ask for the third they show, not a quarter.
  */
-export function gallerySizes(across: Across): string {
+function gallerySizes(across: Across): string {
   const [phone, tablet, wide] = COUNTS[across];
   const share = (count: number) => Math.floor(100 / count);
   return `(min-width: 1024px) ${share(wide)}vw, (min-width: 768px) ${share(tablet)}vw, ${share(phone)}vw`;
