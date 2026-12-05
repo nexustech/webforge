@@ -22,24 +22,51 @@ function Field({ what }: { readonly what?: SecretKind }) {
         value={value}
         onChange={(event) => setValue(event.currentTarget.value)}
       />
+      {/* As the assistant's Save Key does: the key kept, the field emptied (#1794). */}
+      <button type="button" onClick={() => setValue("")}>
+        Save Key
+      </button>
     </TooltipProvider>
   );
 }
 
 const field = () => screen.getByLabelText<HTMLInputElement>("Password");
+const toggle = (name = "Show password") => screen.getByRole("button", { name });
 
 describe("PasswordInput (#1735)", () => {
-  it("hides what's typed, and shows it on request, its button saying which it will do", async () => {
+  it("hides what's typed, and shows it on request, its toggle pressed while it's shown (#1794)", async () => {
     const user = userEvent.setup();
     render(<Field />);
     await user.type(field(), MADE_UP);
     expect(field().type).toBe("password");
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
 
-    await user.click(screen.getByRole("button", { name: "Show password" }));
+    await user.click(toggle());
     expect(field().type).toBe("text");
     expect(field().value).toBe(MADE_UP);
+    // One name either way: the screen reader says "pressed" itself.
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
 
-    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    await user.click(toggle());
+    expect(field().type).toBe("password");
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("hides again once emptied, by Save Key or by hand, so the next value starts hidden (#1794)", async () => {
+    const user = userEvent.setup();
+    render(<Field />);
+    await user.type(field(), MADE_UP);
+    await user.click(toggle());
+    expect(field().type).toBe("text");
+
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    expect(field().type).toBe("password");
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+
+    await user.type(field(), MADE_UP);
+    expect(field().type).toBe("password");
+    await user.click(toggle());
+    await user.clear(field());
     expect(field().type).toBe("password");
   });
 
@@ -48,7 +75,7 @@ describe("PasswordInput (#1735)", () => {
     render(<Field />);
     await user.click(field());
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show password" }));
+    expect(document.activeElement).toBe(toggle());
 
     await user.keyboard("{Enter}");
     expect(field().type).toBe("text");
@@ -71,12 +98,15 @@ describe("PasswordInput (#1735)", () => {
     expect(document.body.textContent).not.toContain(MADE_UP);
   });
 
-  it("says what it holds: a token or a key", () => {
+  it("says what it holds: a token, a key or a passphrase (#1794)", () => {
     render(<Field what="token" />);
-    expect(screen.getByRole("button", { name: "Show token" })).toBeTruthy();
+    expect(toggle("Show token")).toBeTruthy();
     cleanup();
     render(<Field what="key" />);
-    expect(screen.getByRole("button", { name: "Show key" })).toBeTruthy();
+    expect(toggle("Show key")).toBeTruthy();
+    cleanup();
+    render(<Field what="passphrase" />);
+    expect(toggle("Show passphrase")).toBeTruthy();
   });
 
   it("starts hidden each time it's drawn", async () => {

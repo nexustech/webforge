@@ -22,13 +22,12 @@ export const shell = {
   "ui.close": "Close",
   // A list's remove button, by its row's own name, so each is told apart (#1736, UI rules §8.3).
   "ui.removeNamed": "Remove “{name}”",
-  // A secret field's button (#1735): what it will do, by what the field holds.
+  // A secret field's button (#1735), by what the field holds: a toggle, pressed while it's shown,
+  // so one name says it either way (#1794).
   "ui.password.show": "Show password",
-  "ui.password.hide": "Hide password",
   "ui.token.show": "Show token",
-  "ui.token.hide": "Hide token",
   "ui.key.show": "Show key",
-  "ui.key.hide": "Hide key",
+  "ui.passphrase.show": "Show passphrase",
   // A file's size (#1732): a kilobyte is 1,000 bytes, written "KB" as Media always has.
   "ui.fileSize.kb": "{size} KB",
   "ui.fileSize.mb": "{size} MB",
@@ -160,6 +159,15 @@ export const shell = {
   "preview.phone.stop": "Stop",
   "preview.phone.onDescription":
     "Anyone on this Wi-Fi who has the address can see the preview. Stop it when you're done.",
+  // The title bar's mark while Advanced mode is on (UR-9, #1749): its word, what it means, and
+  // what the status beside it says as the mode changes either way.
+  "shell.advancedMark": "Advanced",
+  "shell.advancedMark.description":
+    "Advanced mode is on: it adds the Edit panel's Advanced tab and Custom Code.",
+  "shell.advancedMark.on": "Advanced mode on",
+  "shell.advancedMark.off": "Simple mode on",
+  // The status's own name, beside the bar's others (Saved, the phone preview's).
+  "shell.advancedMark.region": "Editor mode",
   // Main stopped the phone's preview by itself (S9): unused for 10 minutes, or off the Wi-Fi.
   "preview.phone.stopped":
     "Phone preview stopped: no phone used it for 10 minutes, or this computer left its Wi-Fi. Choose Preview on Phone again for a new address.",

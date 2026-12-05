@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
 import { largeSiteEdits } from "../app/large-site.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
+import { saveStatus } from "../app/save-status.js";
 import type { RendererWindow } from "../app/sites.js";
 import type { TimedStep } from "../app/steps.js";
 
@@ -81,7 +82,7 @@ for (const { name, otherPages } of [
     app = await launchDesktopApp({ motion: true, args: [sitePath] });
     const page = await app.firstWindow();
     await waitForCanvas(page);
-    await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved");
+    await expect(saveStatus(page)).toHaveText("Saved");
 
     /** The flushes main has timed so far (`step-timings.ts`), oldest first. */
     const timedFlushes = async (running: ElectronApplication) =>

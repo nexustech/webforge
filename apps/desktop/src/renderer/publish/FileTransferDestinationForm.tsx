@@ -257,6 +257,8 @@ function fieldsFor(
       ? [
           {
             ...secret,
+            // Its button says what it shows (#1794, UI rules §8.3).
+            secret: "passphrase",
             name: "passphrase",
             label: t("publish.fileTransfer.passphrase"),
             path: "signIn.passphrase",
