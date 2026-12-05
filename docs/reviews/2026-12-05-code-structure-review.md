@@ -227,7 +227,7 @@ Five files are over 850 lines today. None was in the 13 Nov list, so the size ha
 
 ## Issues
 
-Every finding is filed: 46 issues, 66 days. The possible bugs and the small leftovers are in the Phase 5 milestone; the rest are in v1.1, not yet plan items. None is scheduled: each names a suggested stream, and the coordinator places it when the next block is planned. `spec/04` does not list them yet.
+Every finding is filed: 46 issues, 66 days. The possible bugs and the small leftovers are in the Phase 5 milestone; the rest are in v1.1, not yet plan items. None is scheduled: each names a suggested stream, and the coordinator places it when the next block is planned. `spec/04` §3 lists them in its scope change of 5 Dec 2026.
 
 After filing, the 46 were read against each other for work listed twice, for pieces more than one of them needs, and for the order that follows. The results are under [Checked against each other](#checked-against-each-other) and [Order](#order), and on the issues themselves.
 
