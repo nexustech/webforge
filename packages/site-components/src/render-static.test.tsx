@@ -1688,6 +1688,69 @@ describe("renderNodesToHtml", () => {
       );
     });
 
+    describe("the first image large's first image (#2025)", () => {
+      // Three images found, "a" to "c"; any other isn't. Each image's `sizes`, from its `<img>`.
+      const found: RenderContext = {
+        ...context,
+        image: (id) => (["a", "b", "c"].includes(id) ? heroImage : null),
+      };
+      const image = (id: string, props: Record<string, unknown> = {}) => ({
+        type: "GalleryImage",
+        props: { id, image: { mediaId: id }, caption: "", ...props },
+      });
+      const sizesIn = (
+        images: readonly Record<string, unknown>[],
+        props: Record<string, unknown> = {},
+      ) =>
+        [
+          ...renderNodesToHtml(
+            [{ type: "Gallery", props: { id: "gallery", variant: "featured", images, ...props } }],
+            siteLibrary,
+            found,
+          ).matchAll(/<img[^>]*?sizes="([^"]*)"/g),
+        ].map((match) => match[1]);
+      const sizes = (wide: number, tablet: number, phone: number) =>
+        `(min-width: 1024px) ${wide}vw, (min-width: 768px) ${tablet}vw, ${phone}vw`;
+
+      it("asks for the first image two columns wide, and the rest one, as each count shows them", () => {
+        const three = [image("a"), image("b"), image("c")];
+        // Each count: the first's, then the rest's. Four across keeps four on a tablet.
+        const expected: Record<string, readonly [string, string]> = {
+          "2": [sizes(100, 100, 100), sizes(50, 50, 50)],
+          "3": [sizes(66, 66, 100), sizes(33, 33, 50)],
+          "4": [sizes(50, 50, 100), sizes(25, 25, 50)],
+          "5": [sizes(40, 66, 100), sizes(20, 33, 50)],
+          "6": [sizes(33, 66, 100), sizes(16, 33, 50)],
+        };
+        for (const [across, [first, rest]] of Object.entries(expected)) {
+          expect(sizesIn(three, { across })).toEqual([first, rest, rest]);
+        }
+      });
+
+      it("hands first to the next image when one is hidden in Layers, not chosen or not found", () => {
+        const two = sizes(50, 50, 100);
+        const one = sizes(25, 25, 50);
+        expect(sizesIn([image("a", { hidden: true }), image("b"), image("c")])).toEqual([two, one]);
+        expect(
+          sizesIn([{ type: "GalleryImage", props: { id: "x", caption: "" } }, image("b")]),
+        ).toEqual([two]);
+        expect(sizesIn([image("missing"), image("b"), image("c")])).toEqual([two, one]);
+        expect(sizesIn([image("missing")])).toEqual([]);
+      });
+
+      it("asks the same for a linked first image, which the grid makes large as well", () => {
+        const linked = image("a", { link: { kind: "url", url: "https://example.com" } });
+        expect(sizesIn([linked, image("b")])).toEqual([sizes(50, 50, 100), sizes(25, 25, 50)]);
+      });
+
+      it("leaves a Grid's and Natural shapes' first image as wide as the rest", () => {
+        const one = sizes(25, 33, 50);
+        for (const variant of ["grid", "masonry"]) {
+          expect(sizesIn([image("a"), image("b")], { variant })).toEqual([one, one]);
+        }
+      });
+    });
+
     it("sends a picture with a link of its own there, named by its alt text, out of the larger view (CP-2)", () => {
       const html = renderNodesToHtml(
         [
