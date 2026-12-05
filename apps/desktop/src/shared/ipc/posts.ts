@@ -3,8 +3,11 @@ import { z } from "zod";
 /** The most files one *Import Posts…* takes (6.10b). */
 export const POST_FILES_MAX = 200;
 
-/** The largest file it reads: a long post as Markdown, or a CSV of a few hundred. */
-export const POST_FILE_BYTES_MAX = 1024 * 1024;
+/**
+ * The largest file it reads: a long post as Markdown, or a CSV of a few hundred. 1 MB of
+ * 1,000,000 bytes, as the editor writes sizes and as the help says ("each up to 1 MB", #1775).
+ */
+export const POST_FILE_BYTES_MAX = 1_000_000;
 
 /** A file chosen to import posts from: its name (for the person, and its kind) and its text. */
 const postFileSchema = z.strictObject({
