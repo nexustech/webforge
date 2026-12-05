@@ -48,6 +48,7 @@ import { PanelErrorBoundary } from "./PanelErrorBoundary.js";
 import { usePanelRegistry, usePanels } from "./panel-context.js";
 import { type Panel, type PanelSlot, panelsInSlot } from "./panels.js";
 import { REGION_ATTRIBUTE } from "./regions.js";
+import { useStripFold } from "./strip-fold.js";
 
 /** The panel groups whose sizes are remembered, by id. */
 export const PANEL_GROUPS = {
@@ -235,8 +236,9 @@ function IconTab({
  * The panels of some slots as tabs, one shown at a time, or an empty state when no area has put a
  * panel there yet. A side column shows its top slot's panels first, then its bottom slot's. With
  * `iconTabs`, a tab whose panel has an icon shows only that, with a tooltip (#898): the left
- * column's three titles didn't fit its width. `start` and `end` go at the tab strip's ends: the
- * button that folds the part (#1412).
+ * column's three titles didn't fit its width. With `"when-narrow"`, only once the names don't fit
+ * beside the strip's buttons, as the right column's didn't at its narrowest (#1781). `start` and
+ * `end` go at the tab strip's ends: the button that folds the part (#1412).
  */
 function PanelTabs({
   slots,
@@ -247,7 +249,7 @@ function PanelTabs({
 }: {
   readonly slots: readonly PanelSlot[];
   readonly editorLevel: Preferences["editorLevel"];
-  readonly iconTabs?: boolean;
+  readonly iconTabs?: boolean | "when-narrow";
   readonly start?: ReactNode;
   readonly end?: ReactNode;
 }) {
@@ -272,6 +274,14 @@ function PanelTabs({
   // The shown panel's search field, while it has one (the Edit panel's shows with a selection):
   // the strip's magnifier focuses it (LF-5), and is there only then.
   const [search, setSearch] = useState<HTMLInputElement | null>(null);
+  // The tabs' list, in state: measured for whether its names fit (#1781).
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  const folded = useStripFold(
+    list,
+    iconTabs === "when-narrow",
+    panels.map((panel) => panel.title).join("\n"),
+  );
+  const icons = iconTabs === true || folded;
   useEffect(() => {
     if (tabs === null || activeId === undefined) return;
     // Watching the shown panel only, and looking at most once a frame: a drag in Layers or typing
@@ -315,9 +325,9 @@ function PanelTabs({
     <Tabs ref={setTabs} value={active.id} onValueChange={setChosen} className="h-full">
       <div className="flex shrink-0 items-center bg-tabs">
         {start === undefined ? null : <div className="ml-1 flex">{start}</div>}
-        <TabsList className="min-w-0 flex-1">
+        <TabsList ref={setList} className="min-w-0 flex-1">
           {panels.map((panel) =>
-            iconTabs && panel.icon !== undefined ? (
+            icons && panel.icon !== undefined ? (
               <IconTab key={panel.id} panel={panel} icon={panel.icon} />
             ) : (
               <TabsTrigger key={panel.id} value={panel.id} {...{ [PANEL_TAB_ATTRIBUTE]: panel.id }}>
@@ -861,6 +871,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
                 <PanelTabs
                   slots={SLOTS.right}
                   editorLevel={editorLevel}
+                  iconTabs="when-narrow"
                   start={<AreaButton area="right" action="hide" />}
                 />
               </section>
