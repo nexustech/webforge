@@ -1,6 +1,8 @@
+import { formatFileSize, t } from "@webforge/i18n";
 import { createSite, type MediaId } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import { describe, expect, it } from "vitest";
+import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { ExportResult } from "../shared/ipc-contract.js";
 import { exportReport } from "./export/export-command.js";
 import { documentFacts } from "./media/document-types.js";
@@ -46,5 +48,12 @@ describe("file sizes (#1732)", () => {
     expect(media).toBe("PDF file, 1.5 MB");
     expect(describeDetail(finding)).toBe("1.5 MB");
     expect(exportReport(exported, site).summary).toContain("Size: 1.5 MB");
+  });
+
+  it("says Media's limit as the limit is, in its too-large message (#1775)", () => {
+    // The message's words hold the size; this keeps them and the limit the same.
+    expect(t("site.media.rejected.tooLarge", { name: "photo.jpg" })).toContain(
+      formatFileSize(MAX_MEDIA_BYTES),
+    );
   });
 });

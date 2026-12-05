@@ -6,9 +6,9 @@ import { sessionIdSchema } from "./project.js";
 export const MAX_PREPARED_THUMBNAILS = 300;
 
 /**
- * The largest file Media takes (F-ED-5): 50 MB of 1,000,000 bytes, as the editor writes sizes
- * (`formatFileSize`, #1732), so a file Media shows as "50 MB" is taken and one it shows as
- * "50.1 MB" is refused, as its message says.
+ * The largest file Media takes (F-ED-5): 50,000,000 bytes, so a file over that is refused. Its
+ * message says "50 MB", as the editor writes this size (`formatFileSize`, #1732), and a test keeps
+ * the two the same (#1775). A file just over, shown rounded as "50 MB" too, is refused all the same.
  */
 export const MAX_MEDIA_BYTES = 50_000_000;
 

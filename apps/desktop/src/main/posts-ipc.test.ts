@@ -41,6 +41,17 @@ describe("Import Posts… in main (6.10b)", () => {
     expect(large.readText).not.toHaveBeenCalled();
   });
 
+  it("takes a file of 1 MB as the editor counts it, 1,000,000 bytes, and refuses one byte more (#1775)", async () => {
+    expect(await chooseAndReadPostFiles(parts(["/p/long.md"], 1_000_000))).toMatchObject({
+      status: "chosen",
+    });
+    // 1 MB counted in 1,024s was taken before #1775: over the 1 MB the help says, it's refused.
+    expect(await chooseAndReadPostFiles(parts(["/p/long.md"], 1_048_576))).toEqual({
+      status: "tooLarge",
+      name: "long.md",
+    });
+  });
+
   it("refuses a renderer it does not trust", async () => {
     await expect(invoker("posts:choose-files", false)()).rejects.toThrow();
   });

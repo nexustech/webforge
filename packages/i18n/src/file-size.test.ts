@@ -20,7 +20,17 @@ describe("formatFileSize (#1732)", () => {
     expect(formatFileSize(50_000_000)).toBe("50 MB");
   });
 
+  it("writes gigabytes of 1,000,000,000 bytes from one, never 1,000 MB (#1775)", () => {
+    // Just under: still megabytes.
+    expect(formatFileSize(999_949_999)).toBe("999.9 MB");
+    // What would round to 1,000 MB is a gigabyte.
+    expect(formatFileSize(999_950_000)).toBe("1 GB");
+    expect(formatFileSize(999_999_999)).toBe("1 GB");
+    expect(formatFileSize(1_000_000_000)).toBe("1 GB");
+    expect(formatFileSize(1_234_500_000)).toBe("1.2 GB");
+  });
+
   it("writes numbers in the app's language, not the computer's", () => {
-    expect(formatFileSize(1_234_500_000)).toBe("1,234.5 MB");
+    expect(formatFileSize(1_234_500_000_000)).toBe("1,234.5 GB");
   });
 });
