@@ -11,7 +11,7 @@ import {
   tipWithReason,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import { EyeClosedIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { type Layer, type LayerShown, layerItem, layerShown } from "../editor/layers.js";
@@ -47,9 +47,9 @@ export function ShownMenu({
 }: {
   readonly layer: Layer;
   /** Why it's off, while it is: the eye's tooltip says so after how the layer shows (#1677). */
-  readonly disabledReason: string | undefined;
+  readonly disabledReason: DisabledReasonText | undefined;
   /** Why Hide While Editing is off, while it is: under it in the menu (#1677). */
-  readonly editorHiddenReason: string | undefined;
+  readonly editorHiddenReason: DisabledReasonText | undefined;
   readonly onShown: (shown: LayerShown) => void;
   /** Once the menu has closed: it's gone with its button, so the row takes the focus back. */
   readonly onClosed: () => void;

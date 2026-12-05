@@ -1,12 +1,14 @@
-import type { ComponentMessageKey } from "./components.js";
-import type { MessageKey } from "./translate.js";
+import type { components } from "./en/components/index.js";
+import { type MessageKey, type ParamsArg, t } from "./translate.js";
 
 /**
  * Every message that says why a control is off, in a menu, the command box or a disabled
  * control's tooltip (UR-11, #1773). Each reads "why: what to do" ("Nothing selected: select an
  * element first."), or, where there's nothing to do, the why alone ({@link REASONS_WITHOUT_ACTION}).
  * A new reason is added here, and `reasons.test.ts` holds it to the form. A site component's field
- * (the colour field's) has its reason in the components' catalogue.
+ * (the colour field's) has its reason in the components' catalogue. Only {@link reason} (or the
+ * components' `componentReason`) makes the text a disabled control takes, so every reason shown is
+ * one of these (#1796).
  */
 export const DISABLED_REASON_KEYS = [
   "shell.disabled.noSelection",
@@ -65,7 +67,7 @@ export const DISABLED_REASON_KEYS = [
   "colour.addConfirm.noName",
   "newSite.create.noName",
   "theme.components.none",
-] as const satisfies readonly (MessageKey | ComponentMessageKey)[];
+] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**
  * The reasons with nothing to do but wait or leave it (UR-11): the why alone, kept short. Where
@@ -81,3 +83,38 @@ export const REASONS_WITHOUT_ACTION = [
   "assistant.newConversation.empty",
   "theme.components.none",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
+
+/** A key of {@link DISABLED_REASON_KEYS} in the app's own catalogue: what {@link reason} takes. */
+export type DisabledReasonKey = Extract<(typeof DISABLED_REASON_KEYS)[number], MessageKey>;
+
+/** A key of {@link DISABLED_REASON_KEYS} in the site components' catalogue (the colour field's). */
+export type ComponentDisabledReasonKey = Exclude<(typeof DISABLED_REASON_KEYS)[number], MessageKey>;
+
+declare const reasonBrand: unique symbol;
+
+/**
+ * Why a control is off, as a menu, the command box or a disabled control shows it (UR-11, #1796).
+ * Only {@link reason} makes one, from a listed key, so a reason worded outside the list, which
+ * `reasons.test.ts` holds to the form, doesn't compile: every place that shows a reason takes this,
+ * never a `string`. It is a string still, for everything that reads one. Branded here rather than
+ * with `@webforge/model`'s `Brand`, which this package sits below and which needs zod.
+ */
+export type DisabledReasonText = string & { readonly [reasonBrand]: "DisabledReasonText" };
+
+/** The text of a listed reason as a {@link DisabledReasonText}: the one place that says it is one. */
+export function asDisabledReason(text: string): DisabledReasonText {
+  return text as DisabledReasonText;
+}
+
+/**
+ * Why a control is off (UR-11): the message for `key`, one of {@link DISABLED_REASON_KEYS}, with
+ * its `{placeholder}`s filled in as {@link t} fills them.
+ *
+ * @example reason("shell.disabled.noSelection") // "Nothing selected: select an element first."
+ */
+export function reason<K extends DisabledReasonKey>(
+  key: K,
+  ...params: ParamsArg<K>
+): DisabledReasonText {
+  return asDisabledReason(t(key, ...params));
+}

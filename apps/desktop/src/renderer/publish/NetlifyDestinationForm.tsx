@@ -5,7 +5,7 @@ import {
   type FormSchema,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { DESTINATION_NAME_MAX, SECRET_MAX } from "@webforge/model";
 import { useEffect, useRef, useState } from "react";
 import "../shell/form-messages.js";
@@ -410,7 +410,7 @@ function SignIn({
           // Off while it signs in, which its status line says.
           disabled={waiting}
           unavailable={!tokenTyped}
-          tooltip={tokenTyped || waiting ? undefined : t("publish.netlify.connect.noToken")}
+          tooltip={tokenTyped || waiting ? undefined : reason("publish.netlify.connect.noToken")}
           onClick={onConnect}
         >
           {t("publish.netlify.connect")}

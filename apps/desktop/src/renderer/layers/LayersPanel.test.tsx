@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { isMac, QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -530,7 +530,10 @@ describe("LayersPanel (F-ED-12)", () => {
 
   it("says in the toolbar's tooltips why a button is off in Content mode (#1010)", async () => {
     // A canvas command's reason is its command's, as the Edit menu shows it.
-    const actions = { ...setUpActions(), reasons: { moveUp: t("shell.disabled.layoutLocked") } };
+    const actions = {
+      ...setUpActions(),
+      reasons: { moveUp: reason("shell.disabled.layoutLocked") },
+    };
     render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
     const moveUp = screen.getByRole("button", { name: "Move up" });
     expect(await tooltipOf(moveUp.parentElement)).toBe(

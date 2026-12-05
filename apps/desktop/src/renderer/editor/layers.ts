@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   type CollectionDesign,
   collectionOf,
@@ -558,14 +558,14 @@ function keptElsewhere(
  * the items before it, and one more line would make it scroll in a 640 px window
  * (`title-bar-menu.spec.ts`).
  */
-export function renameRefusal(session: LayersSession): string | undefined {
+export function renameRefusal(session: LayersSession): DisabledReasonText | undefined {
   const { nodeId, others = [] } = session.ui.getState();
   if (nodeId === null) return undefined;
-  if (others.length > 0) return t("canvas.rename.many");
+  if (others.length > 0) return reason("canvas.rename.many");
   const kept = keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
-  if (kept.in === "region") return t("canvas.rename.inLayers", { region: kept.region });
-  return t(kept.in === "design" ? "canvas.rename.inDesign" : "canvas.rename.inCopy");
+  if (kept.in === "region") return reason("canvas.rename.inLayers", { region: kept.region });
+  return reason(kept.in === "design" ? "canvas.rename.inDesign" : "canvas.rename.inCopy");
 }
 
 /**
@@ -574,14 +574,17 @@ export function renameRefusal(session: LayersSession): string | undefined {
  * Layers leaves off; one inside a linked copy, which goes with its copy. No reason with nothing
  * selected: the Edit menu is at its height limit then (`title-bar-menu.spec.ts`), as for Rename.
  */
-export function hideRefusal(session: LayersSession, locked: boolean): string | undefined {
+export function hideRefusal(
+  session: LayersSession,
+  locked: boolean,
+): DisabledReasonText | undefined {
   const { nodeId } = session.ui.getState();
   if (nodeId === null) return undefined;
-  if (locked) return t("shell.disabled.layoutLocked");
+  if (locked) return reason("shell.disabled.layoutLocked");
   const kept = keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
-  if (kept.in === "region") return t("canvas.hide.inLayers", { region: kept.region });
-  return t(kept.in === "design" ? "canvas.hide.inDesign" : "canvas.hide.inCopy");
+  if (kept.in === "region") return reason("canvas.hide.inLayers", { region: kept.region });
+  return reason(kept.in === "design" ? "canvas.hide.inDesign" : "canvas.hide.inCopy");
 }
 
 /**
@@ -590,12 +593,14 @@ export function hideRefusal(session: LayersSession, locked: boolean): string | u
  * nor one inside a linked copy, whose copy finds the other copies. No reason with nothing
  * selected, as for Rename.
  */
-export function selectSimilarRefusal(session: LayersSession): string | undefined {
+export function selectSimilarRefusal(session: LayersSession): DisabledReasonText | undefined {
   const { nodeId } = session.ui.getState();
   const kept = nodeId === null ? undefined : keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
-  if (kept.in === "region") return t("canvas.selectSimilar.inShared", { region: kept.region });
-  return t(kept.in === "design" ? "canvas.selectSimilar.inDesign" : "canvas.selectSimilar.inCopy");
+  if (kept.in === "region") return reason("canvas.selectSimilar.inShared", { region: kept.region });
+  return reason(
+    kept.in === "design" ? "canvas.selectSimilar.inDesign" : "canvas.selectSimilar.inCopy",
+  );
 }
 
 /**

@@ -12,7 +12,7 @@ import {
   PasswordInput,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { reportFailure } from "../log.js";
@@ -193,7 +193,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
                 size="sm"
                 type="submit"
                 unavailable={key === ""}
-                tooltip={key === "" ? t("assistant.provider.saveKey.empty") : undefined}
+                tooltip={key === "" ? reason("assistant.provider.saveKey.empty") : undefined}
               >
                 {t("assistant.provider.saveKey")}
               </Button>

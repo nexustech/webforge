@@ -35,7 +35,15 @@ import { visibleSideways } from "./canvas-scroll.js";
 import { canvasZoom } from "./canvas-zoom.js";
 import { inEditorWindow } from "./context-menu.js";
 import { startGripDrag } from "./grip-drag.js";
-import { ACTION_BAR, COMPONENT, componentSelector, elementOf, shownElementOf } from "./puck-dom.js";
+import {
+  ACTION_BAR,
+  COMPONENT,
+  componentSelector,
+  elementOf,
+  GRIPS_HELD,
+  OVERLAY,
+  shownElementOf,
+} from "./puck-dom.js";
 import { useViewOption } from "./view-attributes.js";
 
 /**
@@ -71,7 +79,9 @@ export function boxHandleFields(
  * The handles' styles (UI1 §3, 1.32, SP-3): thin bars, inside the element's edges for padding and
  * outside them for margin, tinted as the spacing overlay tints them (padding green, margin warm),
  * the same size on screen whatever the zoom. Top and bottom grips sit left of the middle, clear of
- * the floating + on a section's bottom edge, a margin grip to the left of its padding grip. The
+ * the floating + on a section's bottom edge, a margin grip to the left of its padding grip, unless
+ * the selected element's bar covers them there: then they move along their edge (#1957,
+ * `--wf-grip-shift`, {@link gripShift}). The
  * padding grips sit in a box over the box that holds the padding ({@link paddingBoxOf}), the
  * outline unless that is a column inside it.
  *
@@ -138,6 +148,9 @@ export const SPACING_HANDLES_CSS = `
 .wf-grip[data-property="margin"][data-side="bottom"] {
   left: calc(50% - 80px / var(--wf-zoom, 1));
 }
+/* Moved along its edge, clear of the bar (#1957, useGripShifts). */
+.wf-grip[data-side="top"], .wf-grip[data-side="bottom"] { translate: var(--wf-grip-shift, 0px) 0; }
+.wf-grip[data-side="left"], .wf-grip[data-side="right"] { translate: 0 var(--wf-grip-shift, 0px); }
 .wf-grip[data-side="top"]::before, .wf-grip[data-side="bottom"]::before {
   left: 0;
   right: 0;
@@ -262,8 +275,9 @@ export const ADD_ON_EDGE: AddPlace = { outside: false, shift: 0 };
  * {@link ADD_GAP}, where the page has room for all of it there before the next section's text
  * (`roomBelow`) and none of `obstacles` is there (a bar placed below its element); otherwise on the edge, moved right along it to the first place clear of
  * `obstacles` (the texts, hints and bars it mustn't cover), inside the section and the part of
- * the page the canvas shows. The top and bottom grips sit left of the middle, so it never meets
- * them. Where no place is clear, it stays centred. Boxes in the canvas's view, padding and room in
+ * the page the canvas shows. The top and bottom grips sit left of the middle, so it doesn't meet
+ * them; a grip moved along the edge for the bar keeps clear of it (#1957). Where no place is
+ * clear, it stays centred. Boxes in the canvas's view, padding and room in
  * the page's pixels, at `zoom`.
  */
 export function placeAdd(
@@ -299,14 +313,96 @@ export function placeAdd(
       box.bottom > below.top,
   );
   if (roomBelow * zoom >= ADD_SIZE + ADD_GAP && free) return { outside: true, shift: 0 };
-  const to = Math.min(edge.right, shown.right) - half;
   // From the middle, past whatever is in the way, until a place is clear or the edge runs out.
-  for (let x = Math.max(centre, edge.left + half, shown.left + half); x <= to; ) {
-    const inTheWay = across(x);
-    if (inTheWay.length === 0) return { outside: false, shift: Math.round((x - centre) * 10) / 10 };
-    x = Math.max(...inTheWay.map((box) => box.right)) + half;
+  const x = firstClearAlong(
+    Math.max(centre, edge.left + half, shown.left + half),
+    Math.min(edge.right, shown.right) - half,
+    half,
+    near.map((box) => ({ low: box.left, high: box.right })),
+  );
+  return x === undefined
+    ? ADD_ON_EDGE
+    : { outside: false, shift: Math.round((x - centre) * 10) / 10 };
+}
+
+/** A stretch along an edge: across it for a top or bottom edge, down it for a side's. */
+export type Span = { readonly low: number; readonly high: number };
+
+/**
+ * The first place for the middle of a target `half` either side, from `from` towards `to` (either
+ * way along an edge), where none of `spans` reaches it: past whatever is in the way, until a place
+ * is clear or `to` is passed. None where nothing is clear. The section's floating + (#1826) and the
+ * grips the bar would cover (#1957) are placed along their edges by it.
+ */
+export function firstClearAlong(
+  from: number,
+  to: number,
+  half: number,
+  spans: readonly Span[],
+): number | undefined {
+  const forward = to >= from;
+  // The spans moved past, never in the way again: `(high + half) - half` can come out a hair below
+  // `high` in floating point, and the same span would stop it at the same place for ever (#1957,
+  // CI's hang at 150%). Each step passes one at least, so it ends within one step a span.
+  const passed = new Set<Span>();
+  for (let x = from; forward ? x <= to : x >= to; ) {
+    const inTheWay = spans.filter(
+      (span) => !passed.has(span) && span.high > x - half && span.low < x + half,
+    );
+    if (inTheWay.length === 0) return x;
+    for (const span of inTheWay) passed.add(span);
+    x = forward
+      ? Math.max(...inTheWay.map((span) => span.high)) + half
+      : Math.min(...inTheWay.map((span) => span.low)) - half;
   }
-  return ADD_ON_EDGE;
+  return undefined;
+}
+
+/**
+ * How far a grip moves along its edge, so the selected element's bar doesn't cover its target
+ * (#1957): 0 where nothing covers it. In a narrow canvas the bar is wider than half its element, so
+ * no place on the edge keeps the bar off the edge's middle, where the grips are: the grips give way
+ * instead, as the floating + does. A top or bottom grip moves left first, away from the +, then
+ * right; a left or right grip up first, then down. It stays on the element's edge where that has a
+ * clear place; where it hasn't (a narrow element the bar spans), it goes just past the bar's end,
+ * within the part of the page the canvas shows (`shown`). Where nothing is clear, it stays: the
+ * keyboard still reaches it, and the Edit panel sets the same value.
+ *
+ * `target` is the grip's box unmoved, `obstacles` the bar and anything else it mustn't cover (the
+ * +, the grips placed already), `edge` and `shown` the stretches along its edge: all in the canvas's
+ * view.
+ */
+export function gripShift(
+  target: Box,
+  side: BoxSide,
+  obstacles: readonly Box[],
+  edge: Span,
+  shown: Span,
+): number {
+  const acrossX = side === "top" || side === "bottom";
+  const low = acrossX ? target.left : target.top;
+  const high = acrossX ? target.right : target.bottom;
+  const half = (high - low) / 2;
+  const middle = low + half;
+  // Only what reaches the band its target covers, across the edge.
+  const near = obstacles.filter((box) =>
+    acrossX
+      ? box.bottom > target.top && box.top < target.bottom
+      : box.right > target.left && box.left < target.right,
+  );
+  const spans = near.map((box) =>
+    acrossX ? { low: box.left, high: box.right } : { low: box.top, high: box.bottom },
+  );
+  if (!spans.some((span) => span.high > low && span.low < high)) return 0;
+  const within = (stretch: Span) => [
+    firstClearAlong(middle, Math.max(stretch.low, shown.low) + half, half, spans),
+    firstClearAlong(middle, Math.min(stretch.high, shown.high) - half, half, spans),
+  ];
+  const [placed] = [...within(edge), ...within(shown)].filter((x): x is number => x !== undefined);
+  if (placed === undefined) return 0;
+  // To a tenth of a pixel, rounded away from the middle: past what it moved off, never back over it.
+  const shift = (placed - middle) * 10;
+  return (shift > 0 ? Math.ceil(shift) : Math.floor(shift)) / 10;
 }
 
 /** Whether a changed node is a hint the canvas draws (`keepHintsOnPage`, #1789). */
@@ -450,6 +546,174 @@ export function useAddPlace(
   }, [add, nodeId, shown]);
   // A change of zoom draws the outline again, at the same size: placed again by its key.
   useLayoutEffect(() => replace.current?.());
+}
+
+/** Where a grip is, its shift along its edge (#1957) taken away. */
+function unshifted(grip: HTMLElement, side: BoxSide): Box {
+  const box = grip.getBoundingClientRect();
+  return shiftedBy(box, side, -(Number.parseFloat(grip.style.getPropertyValue(GRIP_SHIFT)) || 0));
+}
+
+/** `box` moved `shift` along `side`'s edge: across it for a top or bottom edge, down a side's. */
+function shiftedBy(box: Box, side: BoxSide, shift: number): Box {
+  return side === "top" || side === "bottom"
+    ? { left: box.left + shift, top: box.top, right: box.right + shift, bottom: box.bottom }
+    : { left: box.left, top: box.top + shift, right: box.right, bottom: box.bottom + shift };
+}
+
+/**
+ * The most times in a second {@link useGripShifts} moves the grips: past it, a loop is likely,
+ * whatever its cause, and they're held where they are for a second (#1957). A drag of the canvas's
+ * size moves them up to once a frame, so it may meet this too: they're then a moment late.
+ */
+const PLACINGS_A_SECOND = 20;
+
+/** The custom property a grip is moved along its edge by, in the page's pixels (#1957). */
+const GRIP_SHIFT = "--wf-grip-shift";
+
+const isSide = (side: string | undefined): side is BoxSide =>
+  BOX_SIDES.some((each) => each === side);
+
+/** A box, its edges to the pixel: what {@link useGripShifts} places again for. */
+const boxKey = (box: Box) =>
+  `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.right)},${Math.round(box.bottom)}`;
+
+/**
+ * Moves the grips in `outline` (`grips`' parent) along their edges, clear of the selected element's
+ * bar (#1957, {@link gripShift}), as `--wf-grip-shift`. Only that element's bar, in the same Puck
+ * overlay: a hovered element's chip comes and goes under the pointer, and a grip that moved for it
+ * would move away from the pointer as it went to press it. The +, and the grips placed before, count
+ * as obstacles too.
+ *
+ * Placed again, once a frame, when the bar or the + moves or changes size (`followPlacement` and
+ * `useAddPlace` write their styles, and the zoom moves them too), when the element changes size, as
+ * the canvas scrolls and as the window changes, and only when one of their boxes has changed: never
+ * as text is typed, which moves none of them. Neither the bar nor the + reads the grips, so placing
+ * them never moves the others.
+ */
+function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): void {
+  useLayoutEffect(() => {
+    const outline = grips.current?.parentElement;
+    const document = outline?.ownerDocument;
+    const view = document?.defaultView;
+    if (!outline || !document || !view) return;
+    const outer = view.frameElement?.ownerDocument.defaultView ?? null;
+    const overlay = outline.closest(OVERLAY);
+    const bars = () => [...(overlay?.querySelectorAll<HTMLElement>(ACTION_BAR) ?? [])];
+    const resizes = new view.ResizeObserver(() => schedule());
+    let placedFor = "";
+    /** Places the grips, unless nothing they're placed by has moved: whether it placed them. */
+    const place = (): boolean => {
+      const element = elementOf(document, nodeId);
+      if (element === null || element === undefined) return false;
+      const edges = element.getBoundingClientRect();
+      const barBoxes = bars()
+        .map((bar) => {
+          resizes.observe(bar);
+          return bar.getBoundingClientRect();
+        })
+        .filter((box) => box.width > 0 && box.height > 0);
+      const frame = (view.frameElement ?? null) as HTMLElement | null;
+      const sideways = frame === null ? null : visibleSideways(frame);
+      // A moved grip must add nothing to what the page scrolls: a transformed box counts, and a page
+      // grown by its own grip moved the bar, then the grip, again (#1957, CI's hang). Across, inside
+      // the page's width without its scrollbar, and the part the canvas shows; down, inside its own
+      // element's edge, past which a grip could make the page taller and the frame grow to fit it.
+      const width = document.documentElement.clientWidth;
+      const shownX =
+        sideways === null
+          ? { low: 0, high: width }
+          : {
+              low: Math.max(0, sideways.left - view.scrollX),
+              high: Math.min(width, sideways.right - view.scrollX),
+            };
+      const add = outline.querySelector(".wf-add")?.getBoundingClientRect();
+      const obstacles: Box[] = [...barBoxes, ...(add === undefined ? [] : [add])];
+      const key = `${[edges, ...obstacles].map(boxKey).join("|")}|${shownX.low}-${shownX.high}`;
+      if (key === placedFor) return false;
+      placedFor = key;
+      for (const grip of outline.querySelectorAll<HTMLElement>(".wf-grip")) {
+        const side = grip.dataset.side;
+        if (!isSide(side)) continue;
+        const target = unshifted(grip, side);
+        const acrossX = side === "top" || side === "bottom";
+        const shift = gripShift(
+          target,
+          side,
+          obstacles,
+          acrossX ? { low: edges.left, high: edges.right } : { low: edges.top, high: edges.bottom },
+          acrossX ? shownX : { low: edges.top, high: edges.bottom },
+        );
+        if (shift === 0) grip.style.removeProperty(GRIP_SHIFT);
+        else grip.style.setProperty(GRIP_SHIFT, `${shift}px`);
+        obstacles.push(shiftedBy(target, side, shift));
+      }
+      return true;
+    };
+    let pending = 0;
+    // When it last moved them: past PLACINGS_A_SECOND in a second, they're held (#1957).
+    const placings: number[] = [];
+    let held = 0;
+    const schedule = () => {
+      if (pending !== 0 || held !== 0) return;
+      pending = view.requestAnimationFrame((now) => {
+        pending = 0;
+        while (placings.length > 0 && (placings[0] ?? now) < now - 1000) placings.shift();
+        if (placings.length >= PLACINGS_A_SECOND) {
+          // On the window's timeline, as the canvas's start-up is: the developer tools show it,
+          // and a test can look for it.
+          view.performance.mark(GRIPS_HELD);
+          held = view.setTimeout(() => {
+            held = 0;
+            placings.length = 0;
+            schedule();
+          }, 1000);
+          return;
+        }
+        if (place()) placings.push(now);
+      });
+    };
+    place();
+    resizes.observe(outline);
+    // The bar moved, or came or went, or the + moved (`useAddPlace`, which never reads the grips):
+    // their styles and the +'s place are the only ones written here that count.
+    const barMoved = new view.MutationObserver((changes) => {
+      if (
+        changes.some((change) =>
+          change.type === "attributes"
+            ? change.target instanceof view.Element &&
+              // `followPlacement` moves the bar by a wrapper around it: its style counts too.
+              (change.target.matches(`${ACTION_BAR}, .wf-add`) ||
+                change.target.querySelector(ACTION_BAR) !== null)
+            : [...change.addedNodes, ...change.removedNodes].some(
+                (node) =>
+                  node instanceof view.Element &&
+                  (node.matches(ACTION_BAR) || node.querySelector(ACTION_BAR) !== null),
+              ),
+        )
+      ) {
+        schedule();
+      }
+    });
+    if (overlay !== null) {
+      barMoved.observe(overlay, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["style", "data-outside"],
+      });
+    }
+    outer?.addEventListener("resize", schedule);
+    const stopScroll = onFrameScrolled(outer, view.frameElement, schedule);
+    return () => {
+      resizes.disconnect();
+      barMoved.disconnect();
+      outer?.removeEventListener("resize", schedule);
+      stopScroll();
+      if (pending !== 0) view.cancelAnimationFrame(pending);
+      if (held !== 0) view.clearTimeout(held);
+    };
+  }, [grips, nodeId]);
 }
 
 /** No grip moved: every side holds its padding grip inside. */
@@ -603,6 +867,8 @@ export function SpacingHandles({
   const [places, setPlaces] = useState(IN_PLACE);
   const remeasure = useRef<(() => void) | null>(null);
   const advanced = useViewOption(paddingGrips, "advanced");
+  // Clear of the selected element's bar (#1957).
+  useGripShifts(paddingGrips, nodeId);
   useLayoutEffect(() => {
     const grips = paddingGrips.current;
     const outline = grips?.parentElement;

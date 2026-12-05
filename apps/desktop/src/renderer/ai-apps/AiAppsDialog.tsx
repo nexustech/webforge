@@ -23,7 +23,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useState } from "react";
 import {
   AI_CLIENTS,
@@ -669,7 +669,7 @@ export function AiAppsDialog({
             <Button
               variant="outline"
               unavailable={!enabled}
-              tooltip={enabled ? undefined : t("aiApps.add.off")}
+              tooltip={enabled ? undefined : reason("aiApps.add.off")}
               onClick={() => choose(DEFAULT_CLIENT)}
             >
               {t("aiApps.add")}

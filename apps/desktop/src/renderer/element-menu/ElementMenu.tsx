@@ -13,7 +13,7 @@ import {
   useMenuClearance,
   useMenuDialog,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import { useLayoutEffect, useState } from "react";
 import { CommandLabel, reasonRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
@@ -66,7 +66,7 @@ export type ElementMenuProps = {
    */
   readonly onRename: (() => void) | undefined;
   /** Why Rename is off, while `onRename` is undefined and there's a reason to give (#1677). */
-  readonly renameReason?: string | undefined;
+  readonly renameReason?: DisabledReasonText | undefined;
   /**
    * Puts the focus back where the menu was opened from (a row of Layers, the canvas) once it
    * closes without opening a dialog; the point it opens from can't take it.

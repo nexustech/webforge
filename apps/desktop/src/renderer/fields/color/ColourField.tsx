@@ -11,7 +11,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@webforge/editor-ui";
-import { type ComponentMessageKey, t } from "@webforge/i18n/components";
+import { type ComponentMessageKey, componentReason, t } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
   type ColorRef,
@@ -583,7 +583,7 @@ export function AddToColours({
           // Off for a moment while it adds, which needs no reason.
           disabled={adding}
           unavailable={name.trim() === ""}
-          tooltip={name.trim() === "" ? t("colour.addConfirm.noName") : undefined}
+          tooltip={name.trim() === "" ? componentReason("colour.addConfirm.noName") : undefined}
         >
           {t("colour.addConfirm")}
         </Button>

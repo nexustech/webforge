@@ -1,5 +1,5 @@
 import { Button, fieldControlClass, ScrollArea } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 
@@ -136,7 +136,7 @@ export function FindReplacePanel({
             tooltip={
               total > 0
                 ? undefined
-                : t(
+                : reason(
                     state.query === ""
                       ? "findReplace.replaceAll.empty"
                       : "findReplace.replaceAll.none",

@@ -1,15 +1,18 @@
 // @vitest-environment happy-dom
+
 import { render } from "@testing-library/react";
+import { reason } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { DisabledReason, LabelWithReason, reasonRow, tipWithReason } from "./disabled-reason.js";
 
+const PASTE = reason("edit.pasteStyle.nothingCopied");
+const PASTE_GROUP = reason("editPanel.group.paste.nothing");
+
 describe("DisabledReason (UR-11, #1773)", () => {
   it("draws the reason after the info mark, which screen readers don't hear", () => {
-    const { container } = render(
-      <DisabledReason>Nothing copied: copy a style first.</DisabledReason>,
-    );
+    const { container } = render(<DisabledReason>{PASTE}</DisabledReason>);
     const line = container.querySelector("[data-slot=disabled-reason]");
-    expect(line?.textContent).toBe("Nothing copied: copy a style first.");
+    expect(line?.textContent).toBe(PASTE);
     expect(line?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // Its own colour and size: brighter than the dimmed name, at 12 px.
     expect(line?.className).toContain("text-muted-foreground");
@@ -27,12 +30,10 @@ describe("LabelWithReason", () => {
   });
 
   it("puts the reason under the name, hidden from screen readers, as the row describes itself", () => {
-    const { container } = render(
-      <LabelWithReason name="Paste Style" reason="Nothing copied: copy a style first." />,
-    );
+    const { container } = render(<LabelWithReason name="Paste Style" reason={PASTE} />);
     const line = container.querySelector("[data-slot=disabled-reason]");
     expect(line?.getAttribute("aria-hidden")).toBe("true");
-    expect(container.textContent).toBe("Paste StyleNothing copied: copy a style first.");
+    expect(container.textContent).toBe(`Paste Style${PASTE}`);
   });
 });
 
@@ -42,19 +43,13 @@ describe("tipWithReason", () => {
   });
 
   it("is the reason in the shared line where there's no tip", () => {
-    const { container } = render(
-      <>{tipWithReason(undefined, "Nothing copied: copy a group first.")}</>,
-    );
-    expect(container.querySelector("[data-slot=disabled-reason]")?.textContent).toBe(
-      "Nothing copied: copy a group first.",
-    );
+    const { container } = render(tipWithReason(undefined, PASTE_GROUP));
+    expect(container.querySelector("[data-slot=disabled-reason]")?.textContent).toBe(PASTE_GROUP);
   });
 
   it("puts the tip, then the reason, read as one description with a space between", () => {
-    const { container } = render(
-      <>{tipWithReason("Paste group", "Nothing copied: copy a group first.")}</>,
-    );
-    expect(container.textContent).toBe("Paste group Nothing copied: copy a group first.");
+    const { container } = render(tipWithReason("Paste group", PASTE_GROUP));
+    expect(container.textContent).toBe(`Paste group ${PASTE_GROUP}`);
     // Heard in full: the reason isn't hidden in a tooltip, which is a description already.
     expect(
       container.querySelector("[data-slot=disabled-reason]")?.getAttribute("aria-hidden"),
@@ -68,9 +63,9 @@ describe("reasonRow", () => {
   });
 
   it("makes a row two lines tall and describes it by its reason", () => {
-    expect(reasonRow("Nothing copied: copy a style first.")).toEqual({
+    expect(reasonRow(PASTE)).toEqual({
       className: "h-auto min-h-6 py-0.5",
-      "aria-description": "Nothing copied: copy a style first.",
+      "aria-description": PASTE,
     });
   });
 });

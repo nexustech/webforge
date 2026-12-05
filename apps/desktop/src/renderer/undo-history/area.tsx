@@ -1,6 +1,6 @@
 import type { HistoryCommand } from "@webforge/engine";
 import type { HistoryState } from "@webforge/history";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { HistoryIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { Area, EditorContext } from "../editor/areas.js";
@@ -18,11 +18,11 @@ function undoable(state: HistoryState<unknown>) {
   const redo = state.canRedo ? state.entries[state.cursor] : undefined;
   return {
     undo: {
-      ...availability(undo === undefined ? t("editor.undo.none") : undefined),
+      ...availability(undo === undefined ? reason("editor.undo.none") : undefined),
       tooltip: undo === undefined ? undefined : t("editor.undo.step", { step: undo.label }),
     },
     redo: {
-      ...availability(redo === undefined ? t("editor.redo.none") : undefined),
+      ...availability(redo === undefined ? reason("editor.redo.none") : undefined),
       tooltip: redo === undefined ? undefined : t("editor.redo.step", { step: redo.label }),
     },
   };

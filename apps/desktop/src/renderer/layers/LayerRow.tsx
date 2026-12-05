@@ -5,7 +5,7 @@ import {
   menuPointOf,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { ChevronRightIcon, Link2Icon, LockIcon, SparklesIcon, StickyNoteIcon } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, memo, type ReactNode, useRef, useState } from "react";
@@ -145,13 +145,13 @@ function LayerRowView({
       )}
       <ShownMenu
         layer={layer}
-        disabledReason={layoutLocked ? t("shell.disabled.layoutLocked") : undefined}
+        disabledReason={layoutLocked ? reason("shell.disabled.layoutLocked") : undefined}
         // Not the shared Header or Footer itself (its row has the region), which the
         // page's settings leave out.
         editorHiddenReason={
           layer.region === undefined
             ? undefined
-            : t("layers.shown.editorHidden.region", {
+            : reason("layers.shown.editorHidden.region", {
                 region: t(`canvas.sharedRegion.${layer.region}`),
               })
         }

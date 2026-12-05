@@ -16,7 +16,7 @@ import {
   ToggleGroupItem,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_NAME_MAX } from "@webforge/model";
 import { TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateId } from "@webforge/templates";
 import { FileIcon } from "lucide-react";
@@ -235,7 +235,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
         <Button
           type="submit"
           unavailable={trimmed === ""}
-          tooltip={trimmed === "" ? t("newSite.create.noName") : undefined}
+          tooltip={trimmed === "" ? reason("newSite.create.noName") : undefined}
         >
           {t("newSite.create")}
         </Button>

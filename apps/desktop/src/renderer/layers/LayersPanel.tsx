@@ -7,7 +7,7 @@ import {
   ScrollArea,
   tipWithReason,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -172,9 +172,9 @@ export function LayersPanel({
   // (M3), and its tooltip says which (#1010). The canvas commands' reasons are their own.
   const hideOff =
     selected === undefined
-      ? t("shell.disabled.noSelection")
+      ? reason("shell.disabled.noSelection")
       : layoutLocked
-        ? t("shell.disabled.layoutLocked")
+        ? reason("shell.disabled.layoutLocked")
         : undefined;
   return (
     <div className="flex h-full flex-col">
@@ -290,7 +290,7 @@ export function LayersPanel({
         <ToolButton
           label={t("layers.rename")}
           onClick={selected === undefined ? undefined : () => setRenaming(selected.id)}
-          reason={selected === undefined ? t("shell.disabled.noSelection") : undefined}
+          reason={selected === undefined ? reason("shell.disabled.noSelection") : undefined}
         >
           <PencilIcon />
         </ToolButton>
@@ -336,7 +336,7 @@ function ToolButton({
 }: {
   readonly label: string;
   readonly onClick: (() => void) | undefined;
-  readonly reason?: string | undefined;
+  readonly reason?: DisabledReasonText | undefined;
   readonly children: ReactNode;
 }) {
   return (
