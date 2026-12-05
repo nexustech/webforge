@@ -573,7 +573,7 @@ const boxKey = (box: Box) =>
  * as text is typed, which moves none of them. Neither the bar nor the + reads the grips, so placing
  * them never moves the others.
  */
-export function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): void {
+function useGripShifts(grips: RefObject<HTMLElement | null>, nodeId: string): void {
   useLayoutEffect(() => {
     const outline = grips.current?.parentElement;
     const document = outline?.ownerDocument;
