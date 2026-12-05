@@ -699,7 +699,7 @@ describe("LayersPanel (F-ED-12)", () => {
       drag.over(rows[4] as HTMLElement);
       expect(screen.getAllByRole("treeitem")[4]?.className).toContain("var(--destructive)");
       expect(screen.getByRole("status").textContent).toBe(
-        "Heading can only move among its own section's elements",
+        "Heading can only move among its own section's elements.",
       );
       drag.drop(rows[4] as HTMLElement);
 

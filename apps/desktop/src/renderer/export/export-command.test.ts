@@ -286,7 +286,9 @@ describe("registerExportCommand", () => {
     registry.run(EXPORT_COMMAND_ID);
     await finished();
 
-    expect(toast.error).toHaveBeenCalledWith("Fix 1 thing in Site Check before exporting");
+    expect(toast.error).toHaveBeenCalledWith(
+      "1 thing must be fixed before exporting: fix it in Site Check, then export.",
+    );
     expect(flow.showSiteCheck).toHaveBeenCalled();
     expect(dialogs.shown()).toBeNull();
     expect(flow.exportSite).not.toHaveBeenCalled();

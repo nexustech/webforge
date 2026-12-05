@@ -106,12 +106,12 @@ describe("bulk actions on several selected elements (1.31, UX-3)", () => {
     expect(moveSelected(session, "up")).toEqual({});
     expect(inS1()).toEqual(["b", "c", "a"]);
     expect(moveSelected(session, "up")).toEqual({
-      refused: "“Hours” is already first: nothing moved.",
+      refused: "“Hours” is already first.",
     });
     expect(moveSelected(session, "down")).toEqual({});
     expect(inS1()).toEqual(["a", "b", "c"]);
     expect(moveSelected(session, "down")).toEqual({
-      refused: "Heading is already last: nothing moved.",
+      refused: "Heading is already last.",
     });
 
     expect(labels()).toEqual(["Moved 2 elements", "Moved 2 elements"]);
@@ -139,7 +139,7 @@ describe("bulk actions on several selected elements (1.31, UX-3)", () => {
     const header = session.history.document.getState().layout.header[0]?.props.id ?? "";
     const refusal = {
       refused:
-        "Elements of the shared Header or Footer, or of a shared section, are changed one at a time.",
+        "Elements of the shared Header or Footer, or of a shared section, are changed one at a time: select one on its own.",
     };
 
     select("a", header);

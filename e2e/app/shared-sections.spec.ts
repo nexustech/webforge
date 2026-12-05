@@ -165,7 +165,7 @@ test("Ctrl/Cmd+V pastes a copied linked copy as the page's own; Ctrl/Cmd+Shift+V
   await page.keyboard.press("ControlOrMeta+c");
   await page.keyboard.press("ControlOrMeta+Shift+v");
   await expect(
-    page.getByText("Only a shared section can be pasted as a linked copy."),
+    page.getByText("Only a shared section can be pasted as a linked copy: use Paste for this one."),
   ).toBeVisible();
   await expect(headings()).toHaveCount(3);
 });

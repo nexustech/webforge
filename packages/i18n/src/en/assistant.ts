@@ -13,14 +13,14 @@ export const assistant = {
   "assistant.image": "Image not shown: {alt}",
   // Main opens only a web address the reply holds (ADR 0026 §7).
   "assistant.link.refused":
-    "This link can't be opened from here. Copy it, then open it in your browser.",
+    "This link can't be opened from here: copy it, then open it in your browser.",
   "assistant.link.failed": "The link couldn't be opened. Try again.",
   // What a reply did, besides its text.
   "assistant.tool.running": "Working on your site…",
   "assistant.tool.read.one": "Looked at 1 part of your site",
   "assistant.tool.read.other": "Looked at {count} parts of your site",
   "assistant.tool.refused":
-    "A change wasn't allowed here. Make it yourself, or ask for another one.",
+    "A change wasn't allowed here: make it yourself, or ask for another one.",
   "assistant.tool.declined": "You said no to a change.",
   "assistant.tool.busy": "A change waited while you were editing.",
   "assistant.tool.invalid":
@@ -35,13 +35,14 @@ export const assistant = {
   "assistant.stop.limit-reached": "Stopped: this month's limit is reached.",
   // Why a message wasn't sent, or a reply failed (ADR 0026 §7). Never the provider's own text.
   "assistant.error.consent-needed":
-    "The assistant needs your yes before it can work on this site. Turn it on in Settings › Assistant.",
-  "assistant.error.not-signed-in": "Sign in to OpenRouter in Settings › Assistant first.",
-  "assistant.error.no-model": "Choose a model in Settings › Assistant first.",
+    "The assistant needs your yes to work on this site: turn it on in Settings › Assistant.",
+  "assistant.error.not-signed-in":
+    "You're not signed in to OpenRouter: sign in to it in Settings › Assistant.",
+  "assistant.error.no-model": "No model chosen yet: choose one in Settings › Assistant.",
   "assistant.error.limit-reached":
-    "This month's limit is reached. Raise it in Settings › Assistant, or wait for next month.",
-  "assistant.error.busy": "The assistant is still replying. Wait for it, or stop it.",
-  "assistant.error.no-site": "Open a site to use the assistant.",
+    "This month's limit is reached: raise it in Settings › Assistant, or wait for next month.",
+  "assistant.error.busy": "The assistant is still replying: wait for it, or stop it.",
+  "assistant.error.no-site": "No site is open: open one to use the assistant.",
   "assistant.error.offline": "The assistant couldn't be reached. Check your internet connection.",
   "assistant.error.unauthorized":
     "OpenRouter didn't accept the sign-in. Sign in again in Settings › Assistant.",
@@ -83,9 +84,9 @@ export const assistant = {
   "assistant.review.versions": "Open Version History",
   // Changes a reply couldn't make when they were applied, as the site had changed (6.9e).
   "assistant.review.refused.one":
-    "1 change couldn't be made, as the page has changed since. Ask again to make it:",
+    "1 change couldn't be made, as the page has changed since: ask again to make it.",
   "assistant.review.refused.other":
-    "{count} changes couldn't be made, as the page has changed since. Ask again to make them:",
+    "{count} changes couldn't be made, as the page has changed since: ask again to make them.",
   // Review before applying (AIA-5, 6.9e): a reply's changes held until the person applies them.
   "assistant.held.title.one": "1 change is waiting for you",
   "assistant.held.title.other": "{count} changes are waiting for you",

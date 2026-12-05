@@ -302,7 +302,7 @@ describe("Layers' shared Header and Footer (#673)", () => {
     const { session } = setUp();
 
     expect(copyLayer(session, "footer", 0, false)).toBe(
-      "Elements of the Footer can't be copied: it's the same on every page.",
+      "Elements of the Footer can't be copied, as it's the same on every page.",
     );
     expect(session.history.entries()).toHaveLength(0);
   });

@@ -5,7 +5,7 @@
 /** The English messages main shows: its menus, dialogs, notifications and errors. */
 export const main = {
   "ai.version.before": "Before {app}'s changes",
-  "aiApps.add.failed.off": "Turn on Let AI apps connect first.",
+  "aiApps.add.failed.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
   "aiApps.answer.anotherWaits":
     "Your last change is still waiting for the person's answer in {appName}: ask changeStatus with its changeId, and send this one once they've answered.",
   "aiApps.answer.noAnswer": "{appName} didn't answer in time: try again.",
@@ -28,7 +28,7 @@ export const main = {
   "aiApps.bridge.notWebforge":
     "{appName} didn't answer as it should, so the key wasn't sent. If Claude Desktop was removed from {appName}'s AI apps, add it again there, and install its new extension. If not, another program may be answering at {appName}'s address: open {appName}, then try again.",
   "aiApps.bridge.unreachable":
-    "{appName} isn't answering. Open {appName}, and in AI apps turn on Let AI apps connect. If AI apps says its address has changed, add Claude Desktop again there, and install its new extension.",
+    "{appName} isn't answering. Open {appName}, and in AI apps turn on “Let AI apps connect”. If AI apps says its address has changed, add Claude Desktop again there, and install its new extension.",
   "aiApps.client.claude.failed": "{appName} couldn't make the extension. Try again.",
   "aiApps.client.claude.hint":
     "{appName} makes an extension for Claude Desktop to install, which checks it's {appName} it talks to.",

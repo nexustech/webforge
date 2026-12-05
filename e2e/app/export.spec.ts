@@ -185,7 +185,11 @@ test.describe("Export site with Site Check (3.6, X5)", () => {
 
       // Stopped before anything is asked or written, with Site Check shown at what to fix.
       await editor.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
-      await expect(editor.getByText("Fix 1 thing in Site Check before exporting")).toBeVisible();
+      await expect(
+        editor.getByText(
+          "1 thing must be fixed before exporting: fix it in Site Check, then export.",
+        ),
+      ).toBeVisible();
       await expect(rule("deviceNames")).toHaveAttribute("data-status", "fail");
       await expect(editor.getByRole("dialog", { name: "Export Site" })).toBeHidden();
       expect(existsSync(folder)).toBe(false);

@@ -215,7 +215,7 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     session.selectElements(["a", copiedNodeId("c1", "t")]);
     registry.run("edit.toggleHidden");
     expect(notify).toHaveBeenCalledExactlyOnceWith(
-      "Elements of the shared Header or Footer, or of a shared section, are changed one at a time.",
+      "Elements of the shared Header or Footer, or of a shared section, are changed one at a time: select one on its own.",
     );
     expect(labels()).toEqual(["Kept 2 elements off your website"]);
   });
@@ -373,10 +373,8 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     engine.splitText({ nodeId: "a", field: "text", before: "Hel", after: "lo" });
 
     expect(notify.mock.calls).toEqual([
-      [
-        "Only the page's own text can be split. The shared Header and Footer, and shared sections, are shown on other pages too.",
-      ],
-      ["Splitting text adds an element. Switch to Design mode to split it."],
+      ["Shared parts show on other pages too, so only the page's own text can be split."],
+      ["The layout is locked in Content mode: switch to Design mode to split text."],
     ]);
     expect(labels()).toEqual([]);
     expect(session.ui.getState().nodeId).toBe("a");

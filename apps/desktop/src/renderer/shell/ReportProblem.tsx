@@ -140,7 +140,13 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
           {status === null ? "" : t(`help.report.status.${status}`)}
         </p>
         <DialogFooter className="flex-wrap gap-2">
-          <Button variant="ghost" unavailable={empty} tooltip={why} onClick={props.onClear}>
+          <Button
+            variant="ghost"
+            unavailable={empty}
+            // Nothing to clear says so: "write first" would ask for what Clear removes (#1797).
+            tooltip={empty ? reason("help.report.clearNothing") : undefined}
+            onClick={props.onClear}
+          >
             {t("help.report.clear")}
           </Button>
           <Button

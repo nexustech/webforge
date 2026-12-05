@@ -57,7 +57,7 @@ describe("File › Save a Copy as ZIP… (4.7)", () => {
     );
     await run(async () => ({ status: "failed", reason: "own-file" }));
     expect(toast.error).toHaveBeenLastCalledWith(
-      "A copy can't replace your site's own file. Choose another name for it.",
+      "A copy can't replace your site's own file: choose another name for it.",
     );
     await run(async () => ({ status: "failed", reason: "unknown" }));
     expect(toast.error).toHaveBeenLastCalledWith(

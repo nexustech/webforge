@@ -4,15 +4,20 @@ import {
   DISABLED_REASON_KEYS,
   type DisabledReasonText,
   REASONS_WITHOUT_ACTION,
+  REFUSAL_KEYS,
+  REFUSALS_WITHOUT_ACTION,
   reason,
 } from "./reasons.js";
 
 const withoutAction = new Set<string>(REASONS_WITHOUT_ACTION);
 
+/** UR-11's form: why, then what to do, in one sentence, the two parted by a colon. */
+const WHY_THEN_DO = /^[^:]+\S: \S.*\.$/;
+
 describe("why a control is off (UR-11, #1773)", () => {
   it("says why, then what to do: one sentence, the two parted by a colon", () => {
     const off = DISABLED_REASON_KEYS.filter((key) => !withoutAction.has(key)).filter(
-      (key) => !/^[^:]+\S: \S.*\.$/.test(english[key]),
+      (key) => !WHY_THEN_DO.test(english[key]),
     );
     expect(off).toEqual([]);
   });
@@ -50,5 +55,30 @@ describe("why a control is off (UR-11, #1773)", () => {
     expect(reason("colour.addConfirm.noName")).toBeTypeOf("string");
     // @ts-expect-error: a reason's placeholders are given, as t's are.
     expect(reason("publish.destinations.failed.full")).toBeTypeOf("string");
+  });
+});
+
+describe("why something tried didn't happen (UR-11, #1797)", () => {
+  const nothingToDo = new Set<string>(REFUSALS_WITHOUT_ACTION);
+
+  it("says why, then what to do, as a disabled control's reason does", () => {
+    const off = REFUSAL_KEYS.filter((key) => !nothingToDo.has(key)).filter(
+      (key) => !WHY_THEN_DO.test(english[key]),
+    );
+    expect(off).toEqual([]);
+  });
+
+  it("is the why alone, in one sentence, only where there's nothing to do", () => {
+    const off = REFUSALS_WITHOUT_ACTION.filter(
+      (key) =>
+        english[key].includes(":") || /\. \S/.test(english[key]) || !english[key].endsWith("."),
+    );
+    expect(off).toEqual([]);
+  });
+
+  it("lists each refusal once, and none that's a disabled control's reason too", () => {
+    expect(new Set(REFUSAL_KEYS).size).toBe(REFUSAL_KEYS.length);
+    const reasons = new Set<string>(DISABLED_REASON_KEYS);
+    expect(REFUSAL_KEYS.filter((key) => reasons.has(key))).toEqual([]);
   });
 });
