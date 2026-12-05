@@ -37,6 +37,7 @@ import { endThemePreview, followThemeChange, previewTheme } from "../editor/them
 import { useDocument } from "../editor/use-document.js";
 import { shownRatio, TEXT_PX, themeFieldRenderers } from "../fields/index.js";
 import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
+import { contrastWarnings } from "./contrast-warnings.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
 import { TOKEN_CONTROLS, tokenKey, tokenValue } from "./theme-controls.js";
@@ -55,7 +56,7 @@ import {
   TEXT_SCALES,
   type ThemeAsks,
   type ThemeSiteWide,
-  textScaleOf,
+  textScaleChoice,
   themeName,
   withPaletteColor,
 } from "./theme-edits.js";
@@ -66,9 +67,6 @@ const FONT_ROLES = ["heading", "body", "accent"] as const;
 
 /** The pairing value of fonts that are no pairing: the person's own choice. */
 const OWN_PAIRING = "own";
-
-/** Simple mode's text size value of sizes set one by one, in Theme Studio or Advanced mode. */
-const OWN_SCALE = "own";
 
 /**
  * What shows the Theme tab's colour `name` (`color.primary`) while it's dragged (5.30, OL-18): the
@@ -94,36 +92,6 @@ const GROUPS = {
   fonts: { id: "fonts", label: t("theme.group.fonts") },
   textSizes: { id: "textSizes", label: t("theme.group.textSizes") },
 } as const satisfies Record<string, OptionGroup>;
-
-/**
- * What `role`'s contrast lacks in the page colours (below WCAG AA), from the theme's `issues`, as
- * its field says it: in Site Check's words (#1174), with the ratio in Advanced mode.
- * Reversed sections' colours are Theme Studio's to check and change (2.3b): the tab changes only
- * their brand colours' hue (#200), and many presets have a pair there below AA already (#312).
- */
-function contrastWarnings(
-  issues: readonly ContrastIssue[],
-  role: ColorRole,
-  advanced: boolean,
-): string[] {
-  return issues.flatMap((issue) => {
-    if (issue.palette !== "colors") return [];
-    if (issue.background !== role && issue.foreground !== role) return [];
-    const pair = {
-      foreground: t(ROLE_NAMES[issue.foreground]),
-      background: t(ROLE_NAMES[issue.background]),
-    };
-    return [
-      advanced
-        ? t("theme.contrast.hardToReadRatio", {
-            ...pair,
-            ratio: shownRatio(issue.ratio),
-            needed: issue.required,
-          })
-        : t("theme.contrast.hardToRead", pair),
-    ];
-  });
-}
 
 /** A shade of `role` that reads with every colour it's used with, where it doesn't (#1174). */
 function suggestedShade(theme: ThemeTokens, role: ColorRole) {
@@ -184,7 +152,10 @@ function themeFields(
         group: "content",
         optionGroup: GROUPS.colors,
         label: t(COLOR_WORDS[role].name),
-        warnings: contrastWarnings(issues, role, advanced),
+        // The page colours only. Reversed sections' colours are Theme Studio's to check and change
+        // (2.3b): the tab changes only their brand colours' hue (#200), and many presets have a
+        // pair there below AA already (#312).
+        warnings: contrastWarnings(issues, "colors", role, advanced),
         code: advanced,
         suggestion: suggestedShade(theme, role),
         value: theme.colors[role],
@@ -260,18 +231,13 @@ function themeFields(
 
 /** Simple mode's one text size for the site (LF-16), "Your own" once sized style by style. */
 function textScaleField(theme: ThemeTokens): EditPanelField {
-  const scale = textScaleOf(theme);
   return {
     kind: "select",
     name: "textScale",
     group: "content",
     optionGroup: GROUPS.textSizes,
     label: t("theme.textScale"),
-    options: [
-      ...TEXT_SCALES.map((each) => ({ label: t(`theme.textScale.${each}`), value: each })),
-      ...(scale === undefined ? [{ label: t("theme.textScale.own"), value: OWN_SCALE }] : []),
-    ],
-    value: scale ?? OWN_SCALE,
+    ...textScaleChoice(theme),
   };
 }
 

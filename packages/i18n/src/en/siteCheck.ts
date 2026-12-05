@@ -299,6 +299,9 @@ export const siteCheck = {
   "siteCheck.detail.contrastGradient": "{ratio}:1 at one end of its gradient, needs {required}:1",
   "siteCheck.detail.contrastGradientSuggested":
     "{ratio}:1 at one end of its gradient, needs {required}:1. {colour} reads on both ends",
+  // Simple mode shows no ratio (UI rules §8.3, #1738): the row's place already says it's hard to
+  // read, so only a colour that reads is added.
+  "siteCheck.detail.contrastGradientSuggestedSimple": "{colour} reads on both ends",
   "siteCheck.detail.size": "{width} × {height} pixels",
   "siteCheck.detail.linkedPicture":
     "This image is a link, and without alt text its link has no name",
@@ -306,6 +309,8 @@ export const siteCheck = {
   "siteCheck.detail.noHeading": "No main heading: add a large Heading or a Hero",
   "siteCheck.detail.headings": "{count} main headings: keep one large Heading or Hero",
   "siteCheck.detail.sameAs": "The same as “{file}”",
+  // Simple mode names the page, not its file (UI rules §8.3, #1738).
+  "siteCheck.detail.sameAsPage": "The same as “{page}”",
   "siteCheck.detail.publishedYear": "Shows {year}",
   "siteCheck.detail.selector": "{selector}: nothing on your site matches it",
   "siteCheck.detail.draftPage": "Goes to “{page}”, a draft",

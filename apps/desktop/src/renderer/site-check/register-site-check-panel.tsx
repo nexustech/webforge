@@ -1,3 +1,4 @@
+import { useEditorLevel } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import type { SearchGuide } from "@webforge/site-check";
@@ -114,6 +115,8 @@ export function registerSiteCheckPanel(
     // The site the report was found in, never the document read here: a read from `session`
     // would be the first render's site, which elements added since aren't in (#1170).
     const site = useStore(siteCheck.state, (state) => state.site);
+    // A ratio in Advanced mode only (UI rules §8.3, #1738).
+    const advanced = useEditorLevel() === "advanced";
     const mustFix = report.results.some(
       (result) => result.level === "must" && result.findings.length > 0,
     );
@@ -143,7 +146,7 @@ export function registerSiteCheckPanel(
           )}
           describe={(finding) => ({
             place: describePlace(finding, site, session.library),
-            detail: describeDetail(finding),
+            detail: describeDetail(finding, site, advanced),
           })}
           fixFor={(rule, finding) => fixFor(rule, finding, actions)}
           confirmFor={(rule, finding) => confirmFor(rule, finding, actions)}

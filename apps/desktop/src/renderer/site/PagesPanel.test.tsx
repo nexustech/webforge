@@ -2,10 +2,13 @@
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { EditorLevel } from "@webforge/editor-ui";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
+import { simpleModeCodes } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { atLevel } from "../testing/editor-level.test-helper.js";
 import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 
@@ -50,7 +53,13 @@ function siteWithPages(): SiteDoc {
  * The panel on {@link siteWithPages}, with the site's back-to-top button if `backToTop`, Google
  * Analytics on if `analytics`, and as for a site that has been published if `published`.
  */
-function setUp({ backToTop = false, analytics = false, published = false } = {}) {
+function setUp({
+  backToTop = false,
+  analytics = false,
+  published = false,
+  // Advanced unless said: most of these check the file name it shows.
+  level = "advanced" as EditorLevel,
+} = {}) {
   const site = siteWithPages();
   if (backToTop) site.settings.general.backToTop = true;
   if (analytics) site.settings.analytics.measurementId = "G-ABC123DEF4";
@@ -81,6 +90,7 @@ function setUp({ backToTop = false, analytics = false, published = false } = {})
       published={published}
       actions={actions}
     />,
+    { wrapper: atLevel(level) },
   );
   const notFound = site.pageOrder.at(-1) as PageId;
   return { site, actions, notFound };
@@ -129,6 +139,30 @@ describe("PagesPanel (F-ED-13)", () => {
 
     expect(actions.add).toHaveBeenCalledWith("Opening Times");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("names no file in Simple mode, while adding, renaming or keeping an old address (#1738)", async () => {
+    setUp({ published: true, level: "simple" });
+    const texts = () => [
+      document.body.textContent ?? "",
+      ...[...document.body.querySelectorAll("[aria-label]")].map(
+        (each) => each.getAttribute("aria-label") ?? "",
+      ),
+    ];
+
+    await userEvent.click(screen.getByRole("button", { name: "Add Page" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Blank Page…" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Page name" }), " Times");
+    expect(simpleModeCodes(texts())).toEqual([]);
+    await userEvent.keyboard("{Enter}");
+
+    await openMenu("Team");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    await screen.findByRole("textbox", { name: "Page name" });
+    await userEvent.keyboard("Our team");
+    // The old address kept, in words: no file named.
+    expect(screen.getByText(/that use the old address go on/)).toBeTruthy();
+    expect(simpleModeCodes(texts())).toEqual([]);
   });
 
   it("adds the privacy page from Add Page's menu (#855)", async () => {

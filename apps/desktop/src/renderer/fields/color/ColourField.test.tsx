@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FieldSpec } from "@webforge/editor-ui";
+import type { EditorLevel, FieldSpec } from "@webforge/editor-ui";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
-import { describedText } from "@webforge/test-utils";
+import { describedText, simpleModeCodes } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
+import { atLevel } from "../../testing/editor-level.test-helper.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { ColourField, colourRefName, type OneOffToOwn, shownRatio } from "./ColourField.js";
 
@@ -34,6 +35,8 @@ function setUp(
     readonly site?: SiteDoc;
     readonly themeOnly?: boolean;
     readonly toOwn?: OneOffToOwn;
+    /** Advanced unless said: most of these check the ratio or the hex code it shows. */
+    readonly level?: EditorLevel;
   } = {},
 ) {
   const session = sessionWith(options.site);
@@ -58,6 +61,7 @@ function setUp(
         graphic={options.graphic === undefined ? undefined : () => options.graphic === true}
       />
     </>,
+    { wrapper: atLevel(options.level ?? "advanced") },
   );
   const swatch = (name: string) =>
     screen
@@ -168,12 +172,13 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
 
   it("offers another colour in Simple mode too, marked off the theme (TC-2, #1219)", async () => {
     // It starts from the colour shown now: the brand colour, at the same opacity.
-    const { onChange } = setUp("primary/50");
+    const { onChange } = setUp("primary/50", { level: "simple" });
     await userEvent.click(screen.getByRole("radio", { name: "Another colour…" }));
     expect(onChange).toHaveBeenLastCalledWith(expect.stringMatching(/^\[#[0-9a-f]{6}\]\/50$/));
     expect(onChange).not.toHaveBeenLastCalledWith("[#000000]/50");
     cleanup();
 
+    // Its hex code is typed in Advanced mode; Simple mode shows none (#1738, below).
     const custom = setUp("[#1f6feb]/50");
     expect(custom.swatch("Another colour…")).toBe("#1f6feb");
     expect(screen.getByText(/Off the theme/)).toBeTruthy();
@@ -259,6 +264,25 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     cleanup();
     setUp(middling, { textStyles: ["body"] });
     expect(screen.getByText(/less than the 4\.5:1 this text needs/)).toBeTruthy();
+  });
+
+  it("warns with no ratio, and shows no hex code, in Simple mode (#1738)", async () => {
+    const simple = { level: "simple" as const };
+    setUp("[#808080]", { ...simple, textStyles: ["body"] });
+    expect(screen.getByText("Hard to read on the page.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Another colour" }));
+    expect(screen.queryByRole("textbox", { name: "Hex code" })).toBeNull();
+    const picker = screen.getByRole("dialog", { name: "Colour picker" });
+    const texts = [document.body.textContent ?? ""];
+    for (const named of document.body.querySelectorAll("[aria-label]")) {
+      texts.push(named.getAttribute("aria-label") ?? "");
+    }
+    expect(picker).toBeTruthy();
+    expect(simpleModeCodes(texts)).toEqual([]);
+    cleanup();
+    // An icon's or a logo's: in words too.
+    setUp("primary/20", { ...simple, graphic: true });
+    expect(screen.getByText("Hard to see on the page.")).toBeTruthy();
   });
 
   it("measures on what the text is drawn on: the brand colour on a brand background (#670)", () => {

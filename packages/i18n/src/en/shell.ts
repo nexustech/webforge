@@ -75,6 +75,10 @@ export const shell = {
   "ui.colourPicker.beforeName": "Before: {hex}. Go back to it",
   "ui.colourPicker.now": "Now",
   "ui.colourPicker.nowName": "Now: {hex}",
+  // Without its hex code, as Simple mode has it (UI rules §8.3, #1738): "Now" names itself.
+  "ui.colourPicker.beforeNameNoCode": "Before. Go back to it",
+  // A colour on this site, by its place among them.
+  "ui.colourPicker.usedColour": "Colour {n}",
   "ui.colourPicker.cancel": "Cancel",
   "ui.colourPicker.done": "Done",
   // Makes the colour shown one of the person's colours (TC-3, #1221).

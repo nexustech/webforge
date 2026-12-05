@@ -208,6 +208,8 @@ export const theme = {
   // colour kept for backgrounds is fine until it's text.
   "theme.studio.own.hardToRead":
     "As text, hard to read on {background}: {ratio}:1, needs {needed}:1",
+  // Simple mode's words for both, with no ratio (UI rules §8.3, #1738).
+  "theme.studio.own.hardToReadSimple": "As text, hard to read on {background}",
   // Colours outside your theme (5.32, TC-4): every one-off the site uses, and where.
   "theme.studio.oneOff.title": "Colours outside your theme",
   "theme.studio.oneOff.about":
@@ -216,6 +218,9 @@ export const theme = {
   "theme.studio.oneOff.uses.one": "Used once",
   "theme.studio.oneOff.uses.other": "Used {count} times",
   "theme.studio.oneOff.where": "Where {hex} is used",
+  // Simple mode names a one-off colour by its place in the list, never by its hex (§8.3, #1738).
+  "theme.studio.oneOff.colour": "Colour {n}",
+  "theme.studio.oneOff.whereSimple": "Where this colour is used",
   "theme.studio.oneOff.show": "Show {where} on the page",
   // A use that can't be shown: in a shared section placed on no page, or a design with no posts.
   "theme.studio.oneOff.notShown": "(not on any page)",
@@ -223,8 +228,12 @@ export const theme = {
   "theme.studio.oneOff.nearest": "Use “{name}” Instead",
   "theme.studio.oneOff.nearestLabel":
     "Use “{name}” Instead, the nearest of your colours, everywhere {hex} is used",
+  "theme.studio.oneOff.nearestLabelSimple":
+    "Use “{name}” Instead, the nearest of your colours, everywhere this colour is used",
   "theme.studio.own.hardToReadReversed":
     "As text, hard to read on {background} in reversed sections: {ratio}:1, needs {needed}:1",
+  "theme.studio.own.hardToReadReversedSimple":
+    "As text, hard to read on {background} in reversed sections",
   "theme.studio.section.text": "Text",
   "theme.studio.section.styles": "Styles",
   // The glossary's words for them, never "Components" (UR-8, #1748).
@@ -300,6 +309,11 @@ export const theme = {
   // The nearest of the person's colours used for a one-off everywhere (TC-4, #1222).
   "theme.changed.oneOffToNearest.one": "“{name}” used in place of {hex} on 1 page",
   "theme.changed.oneOffToNearest.other": "“{name}” used in place of {hex} on {count} pages",
+  // Simple mode's, with no hex (UI rules §8.3, #1738).
+  "theme.changed.oneOffToNearestSimple.one":
+    "“{name}” used in place of a colour outside your theme on 1 page",
+  "theme.changed.oneOffToNearestSimple.other":
+    "“{name}” used in place of a colour outside your theme on {count} pages",
 
   // Undo steps (D2): one per change, named for what changed.
   "theme.history.preset": "Changed theme to “{name}”",
@@ -320,8 +334,10 @@ export const theme = {
   "theme.history.ownAdded": "Added colour “{name}”",
   // A one-off colour made one of the person's colours, every use of it with it (TC-3, #1221).
   "theme.history.ownFromOneOff": "Made “{name}” one of your colours",
-  // Every use of a one-off given the nearest of the person's colours (TC-4, #1222).
-  "theme.history.oneOffToNearest": "Used “{name}” in place of {hex}",
+  // Every use of a one-off given the nearest of the person's colours (TC-4, #1222). No hex: a
+  // step's label is kept, so it can't follow the editor's level, and Simple mode shows no codes
+  // (UI rules §8.3, #1738).
+  "theme.history.oneOffToNearest": "Used “{name}” in place of a colour outside your theme",
   "theme.history.ownRenamed": "Renamed colour “{from}” to “{name}”",
   "theme.history.ownChanged": "Changed colour “{name}”",
   "theme.history.ownDeleted": "Deleted colour “{name}”",

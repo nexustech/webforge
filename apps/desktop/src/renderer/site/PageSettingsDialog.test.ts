@@ -5,6 +5,7 @@ import {
   PAGE_TITLE_MAX,
   type PageId,
 } from "@webforge/model";
+import { simpleModeCodes } from "@webforge/test-utils";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -16,7 +17,7 @@ describe("Page Settings checked by the model (2.21, decision 5)", () => {
     const site = starterSite();
     const page = Object.values(site.pages).find((each) => each.id !== site.homePageId);
     if (page === undefined) throw new Error("No page to set");
-    const spec = pageSettingsSpec(site, page);
+    const spec = pageSettingsSpec(site, page, true);
     fc.assert(
       fc.property(
         // What the fields let through: a title that isn't blank, within the inputs' limits.
@@ -53,7 +54,7 @@ describe("Page Settings checked by the model (2.21, decision 5)", () => {
     const site = starterSite();
     const page = Object.values(site.pages).find((each) => each.id !== site.homePageId);
     if (page === undefined) throw new Error("No page to set");
-    const spec = pageSettingsSpec(site, page);
+    const spec = pageSettingsSpec(site, page, true);
     const result = spec.schema["~standard"].validate(
       spec.toModel({
         title: "  ",
@@ -81,7 +82,7 @@ describe("Page Settings for a post (6.10a)", () => {
     insertBlog(site, "blog" as CollectionId, "post" as PageId, "2026-11-10");
     const post = site.pages["post" as PageId];
     if (post === undefined) throw new Error("no post");
-    const spec = pageSettingsSpec(site, post);
+    const spec = pageSettingsSpec(site, post, true);
     const values = {
       title: "Spring",
       slug: "",
@@ -125,7 +126,7 @@ describe("Page Settings' tabs (#1443)", () => {
   const tabsOf = (site: ReturnType<typeof starterSite>, pageId: PageId) => {
     const page = site.pages[pageId];
     if (page === undefined) throw new Error("no page");
-    const spec = pageSettingsSpec(site, page);
+    const spec = pageSettingsSpec(site, page, true);
     const values = {
       title: "Spring",
       slug: "",
@@ -193,5 +194,79 @@ describe("Page Settings' tabs (#1443)", () => {
       "item.picture",
       "item.tags",
     ]);
+  });
+});
+
+describe("Page Settings in Simple mode (#1738)", () => {
+  const values = {
+    title: "About",
+    slug: "about",
+    description: "",
+    shareImage: undefined,
+    hideHeader: false,
+    hideFooter: false,
+    hideFromNavigation: false,
+    hideBackToTop: false,
+    hideFromSearch: false,
+    privacy: false,
+    draft: false,
+  };
+  /** Every word `page`'s fields show at `advanced`'s level: labels, help and placeholders. */
+  const wordsOf = (site: ReturnType<typeof starterSite>, pageId: PageId, advanced: boolean) => {
+    const page = site.pages[pageId];
+    if (page === undefined) throw new Error("no page");
+    const spec = pageSettingsSpec(site, page, advanced);
+    const fields = typeof spec.fields === "function" ? spec.fields(values) : spec.fields;
+    return {
+      names: fields.map((field) => field.name),
+      words: fields.flatMap((field) =>
+        [field.label, "help" in field ? field.help : undefined].filter(
+          (each): each is string => typeof each === "string",
+        ),
+      ),
+    };
+  };
+
+  /** The starter site with an ordinary page, About, beside its Home page and "Page not found". */
+  const withAbout = () => {
+    const site = starterSite();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const about = {
+      ...structuredClone(home),
+      id: "about" as PageId,
+      slug: "about",
+      title: "About",
+    };
+    site.pages[about.id] = about;
+    site.pageOrder.push(about.id);
+    return { site, about };
+  };
+
+  it("leaves out the file name and the protocols, which Advanced mode shows", () => {
+    const { site, about } = withAbout();
+    const notFound = Object.values(site.pages).find((each) => each.kind === "not-found");
+    if (notFound === undefined) throw new Error("No 'Page not found'");
+    for (const pageId of [site.homePageId, about.id, notFound.id]) {
+      const simple = wordsOf(site, pageId, false);
+      expect(simple.names).not.toContain("slug");
+      expect(simpleModeCodes(simple.words)).toEqual([]);
+    }
+    // Advanced mode shows both: the Home page's fixed file, a page's file and the FTP sentence.
+    expect(simpleModeCodes(wordsOf(site, site.homePageId, true).words)).toEqual([
+      "The Home page is always index.html.",
+      expect.stringContaining("FTP or SFTP"),
+    ]);
+    expect(simpleModeCodes(wordsOf(site, about.id, true).words)).toEqual([
+      `File name: ${about.slug}.html`,
+      expect.stringContaining("FTP or SFTP"),
+    ]);
+  });
+
+  it("keeps the page's file as it is when saved", () => {
+    const { site, about } = withAbout();
+    const spec = pageSettingsSpec(site, about, false);
+    const result = spec.schema["~standard"].validate(spec.toModel({ ...values, slug: about.slug }));
+    expect("value" in result ? result.value.slug : undefined).toBe(about.slug);
   });
 });

@@ -1,4 +1,4 @@
-import { Button, Swatch } from "@webforge/editor-ui";
+import { Button, Swatch, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
 import type { OwnColor } from "@webforge/model";
 import { oklchCss } from "@webforge/themes";
@@ -35,11 +35,13 @@ export type StudioOneOffColoursProps = {
  * each with where (a use goes to its element on the canvas), *Add to Your Colours…* (as the Edit
  * panel's, TC-3) and *Use ‹name› Instead*, the nearest of the person's colours. Each is one undo
  * step across all its uses. What a one-off costs is said, not enforced: it stays the same when the
- * theme changes. Empty, it says the site uses its theme's colours only.
+ * theme changes. Empty, it says the site uses its theme's colours only. Advanced mode names each by
+ * its hex code; Simple mode, which shows no codes (UI rules §8.3, #1738), by its place in the list.
  */
 export function StudioOneOffColours(props: StudioOneOffColoursProps) {
   const { colours } = props;
   const id = useId();
+  const advanced = useEditorLevel() === "advanced";
   const [adding, setAdding] = useState<string | undefined>(undefined);
   return (
     <section aria-labelledby={`${id}-title`} className="mb-4 flex flex-col gap-2">
@@ -55,17 +57,18 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
           aria-label={t("theme.studio.oneOff.title")}
           className="m-0 flex max-h-96 list-none flex-col gap-1.5 overflow-y-auto p-0"
         >
-          {colours.map(({ hex, uses }) => {
+          {colours.map(({ hex, uses }, index) => {
             const nearest = props.nearest(hex);
+            const name = advanced ? hex : t("theme.studio.oneOff.colour", { n: index + 1 });
             return (
               <li
                 key={hex}
-                aria-label={hex}
+                aria-label={name}
                 className="flex flex-col gap-1.5 rounded-sm border border-border p-2 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Swatch colour={hex} className="size-5" />
-                  <span className="font-mono">{hex}</span>
+                  <span className={advanced ? "font-mono" : undefined}>{name}</span>
                   <span className="text-muted-foreground">
                     {plural("theme.studio.oneOff.uses", uses.length)}
                   </span>
@@ -74,10 +77,11 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
                       <Button
                         size="sm"
                         variant="outline"
-                        aria-label={t("theme.studio.oneOff.nearestLabel", {
-                          hex,
-                          name: nearest.name,
-                        })}
+                        aria-label={
+                          advanced
+                            ? t("theme.studio.oneOff.nearestLabel", { hex, name: nearest.name })
+                            : t("theme.studio.oneOff.nearestLabelSimple", { name: nearest.name })
+                        }
                         onClick={() => props.onUseNearest(hex)}
                       >
                         <Swatch colour={oklchCss(nearest.color)} className="size-3.5" />
@@ -103,7 +107,11 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
                   />
                 ) : null}
                 <ul
-                  aria-label={t("theme.studio.oneOff.where", { hex })}
+                  aria-label={
+                    advanced
+                      ? t("theme.studio.oneOff.where", { hex })
+                      : t("theme.studio.oneOff.whereSimple")
+                  }
                   className="m-0 flex list-none flex-col gap-0.5 p-0"
                 >
                   {uses.map((use) => (

@@ -1,6 +1,7 @@
 import type { MediaId, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
+import { simpleModeCodes } from "@webforge/test-utils";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { describeDetail, describePlace } from "./describe.js";
@@ -146,73 +147,103 @@ describe("describePlace", () => {
   });
 });
 
+/** What the panel says of `finding` in Advanced mode, and in Simple mode (#1738). */
+const inAdvanced = (finding: Finding) => describeDetail(finding, site(), true);
+const inSimple = (finding: Finding) => describeDetail(finding, site(), false);
+
 describe("describeDetail", () => {
   it("says a linked picture without alt text is a link with no name (#1541)", () => {
     const place = { kind: "element", on: "home" as PageId, nodeId: "logo" } as const;
-    expect(describeDetail(at(place, { image: "logo.png", mediaId: "logo", linked: 1 }))).toBe(
+    expect(inAdvanced(at(place, { image: "logo.png", mediaId: "logo", linked: 1 }))).toBe(
       "This image is a link, and without alt text its link has no name",
     );
   });
 
   it("gives a ratio, a size in pixels or in MB, or nothing", () => {
     const place = { kind: "theme" } as const;
-    expect(describeDetail(at(place, { ratio: 2.1, required: 4.5 }))).toBe("2.1:1, needs 4.5:1");
+    expect(inAdvanced(at(place, { ratio: 2.1, required: 4.5 }))).toBe("2.1:1, needs 4.5:1");
     // An icon's or a logo's, which needs less than text (#670).
-    expect(describeDetail(at(place, { ratio: 2.48, required: 3, drawn: "graphic" }))).toBe(
+    expect(inAdvanced(at(place, { ratio: 2.48, required: 3, drawn: "graphic" }))).toBe(
       "2.48:1, needs 3:1 for an icon or logo",
     );
     // Text on a gradient, at its harder end, with a colour that reads on both if one does (CT-13).
-    expect(describeDetail(at(place, { ratio: 1, required: 4.5, on: "gradient" }))).toBe(
+    expect(inAdvanced(at(place, { ratio: 1, required: 4.5, on: "gradient" }))).toBe(
       "1:1 at one end of its gradient, needs 4.5:1",
     );
     expect(
-      describeDetail(
+      inAdvanced(
         at(place, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" }),
       ),
     ).toBe("3.2:1 at one end of its gradient, needs 4.5:1. Brand, shade 900 reads on both ends");
-    expect(describeDetail(at(place, { width: 6000, height: 4000 }))).toBe("6000 × 4000 pixels");
-    expect(describeDetail(at(place, { bytes: 12_500_000 }))).toMatch(/12\.5/);
-    expect(describeDetail(at(place))).toBeUndefined();
-    expect(describeDetail(at(place, { name: "x" }))).toBeUndefined();
+    expect(inAdvanced(at(place, { width: 6000, height: 4000 }))).toBe("6000 × 4000 pixels");
+    expect(inAdvanced(at(place, { bytes: 12_500_000 }))).toMatch(/12\.5/);
+    expect(inAdvanced(at(place))).toBeUndefined();
+    expect(inAdvanced(at(place, { name: "x" }))).toBeUndefined();
     // A file from another website, by its address (3.9).
-    expect(describeDetail(at(place, { url: "https://cdn.example.com/a.js", kind: "script" }))).toBe(
+    expect(inAdvanced(at(place, { url: "https://cdn.example.com/a.js", kind: "script" }))).toBe(
       "https://cdn.example.com/a.js",
     );
     // One that can't be allowed, as Settings take https:// only.
-    expect(describeDetail(at(place, { url: "http://cdn.example.com/a.js", kind: "script" }))).toBe(
+    expect(inAdvanced(at(place, { url: "http://cdn.example.com/a.js", kind: "script" }))).toBe(
       "http://cdn.example.com/a.js: change it to https://, or remove it",
     );
     // A stylesheet rule that matches nothing, by its selector (6.8).
-    expect(describeDetail(at(place, { selector: ".heor" }))).toBe(
+    expect(inAdvanced(at(place, { selector: ".heor" }))).toBe(
       ".heor: nothing on your site matches it",
     );
   });
 
   it("gives a page's main headings, and the page it shares a title or description with (3.17)", () => {
     const place = { kind: "page", pageId: "page-about" as PageId } as const;
-    expect(describeDetail(at(place, { headings: 0 }))).toBe(
+    expect(inAdvanced(at(place, { headings: 0 }))).toBe(
       "No main heading: add a large Heading or a Hero",
     );
-    expect(describeDetail(at(place, { headings: 3 }))).toBe(
+    expect(inAdvanced(at(place, { headings: 3 }))).toBe(
       "3 main headings: keep one large Heading or Hero",
     );
-    expect(describeDetail(at(place, { sameAs: "menu/cakes.html" }))).toBe(
+    expect(inAdvanced(at(place, { sameAs: "menu/cakes.html" }))).toBe(
       "The same as “menu/cakes.html”",
     );
   });
 
   it("says why an example is to be checked, with or without a detail (#1228, #1449)", () => {
     const place = { kind: "element", on: "footer", nodeId: "small" } as const;
-    expect(describeDetail(at(place, { exampleText: "Margaret", example: "Saturday" }))).toBe(
+    expect(inAdvanced(at(place, { exampleText: "Margaret", example: "Saturday" }))).toBe(
       "Saturday looks like an example",
     );
-    expect(describeDetail(at(place, { exampleText: "Owen" }))).toBe(
+    expect(inAdvanced(at(place, { exampleText: "Owen" }))).toBe(
       "Marked as an example until you check it",
     );
   });
 
   it("gives the year a published site shows (F-CM-8)", () => {
     const place = { kind: "element", on: "footer", nodeId: "copyright" } as const;
-    expect(describeDetail(at(place, { publishedYear: 2026 }))).toBe("Shows 2026");
+    expect(inAdvanced(at(place, { publishedYear: 2026 }))).toBe("Shows 2026");
+  });
+
+  it("shows no ratio and no file name in Simple mode, keeping a colour that reads (#1738)", () => {
+    const theme = { kind: "theme" } as const;
+    const doc = site();
+    const home = doc.pages[doc.homePageId];
+    if (home === undefined) throw new Error("The starter site has no Home page");
+    const page = { kind: "page", pageId: doc.homePageId } as const;
+    const same = at(page, { sameAs: "index.html", samePage: home.id });
+    const details = [
+      inSimple(at(theme, { ratio: 2.1, required: 4.5 })),
+      inSimple(at(theme, { ratio: 2.48, required: 3, drawn: "graphic" })),
+      inSimple(at(theme, { ratio: 1, required: 4.5, on: "gradient" })),
+      inSimple(at(theme, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" })),
+      describeDetail(same, doc, false),
+    ];
+    expect(details).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "Brand, shade 900 reads on both ends",
+      `The same as “${home.title}”`,
+    ]);
+    expect(simpleModeCodes(details.filter((each) => each !== undefined))).toEqual([]);
+    // Advanced mode names the file, as before.
+    expect(describeDetail(same, doc, true)).toBe("The same as “index.html”");
   });
 });

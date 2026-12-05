@@ -273,6 +273,8 @@ export const canvas = {
   // the field's help line instead: "Space above and below it (margin); in px, 0 to 400".
   "editPanel.box.pxRange": "0 to {max}",
   "editPanel.box.pxHelp": "{help}; in px, 0 to {max}",
+  // A box field with no help line of its own: the range alone (PR 1959's review).
+  "editPanel.box.pxHelpAlone": "In px, 0 to {max}",
   // The Advanced tab (Advanced mode, F-ED-11): technical words are fine here, clearly labelled.
   "editPanel.advanced": "Advanced",
   // Advanced mode's CSS tab (3.14): the selected item as the export writes it, read only.

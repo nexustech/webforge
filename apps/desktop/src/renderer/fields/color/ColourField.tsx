@@ -10,6 +10,7 @@ import {
   type SwatchOption,
   ToggleGroup,
   ToggleGroupItem,
+  useEditorLevel,
 } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
 import { type ComponentMessageKey, componentReason, t } from "@webforge/i18n/components";
@@ -50,6 +51,7 @@ import type { EditorSession } from "../../editor/editor-session.js";
 import { useDocument } from "../../editor/use-document.js";
 import { reportFailure } from "../../log.js";
 import { type SavingFirst, SavingFirstNote, useSavingFirst } from "../../shell/SavingFirstNote.js";
+import { type ShortfallWords, shortfallWords } from "./contrast-words.js";
 
 /**
  * How a colour field makes a one-off colour one of the person's colours (TC-3, #1221): the theme's
@@ -190,6 +192,28 @@ const isShaded = (role: ColorRole) => (SHADED_ROLES as readonly string[]).includ
  */
 export const shownRatio = (ratio: number) => (Math.floor(ratio * 10) / 10).toFixed(1);
 
+/** A colour field's warning for each shortfall: Simple mode's with no ratio (#1738). */
+const FIELD_WORDS: ShortfallWords = {
+  text: {
+    simple: () => t("field.color.lowContrastSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.lowContrast", { ratio, needed }),
+  },
+  graphic: {
+    simple: () => t("field.color.lowContrastGraphicSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.lowContrastGraphic", { ratio, needed }),
+  },
+  gradient: {
+    simple: () => t("field.color.lowContrastGradientSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.lowContrastGradient", { ratio, needed }),
+  },
+  gradientSuggested: {
+    simple: ({ suggested = "" }) =>
+      t("field.color.lowContrastGradientSuggestedSimple", { colour: suggested }),
+    advanced: ({ ratio, needed, suggested = "" }) =>
+      t("field.color.lowContrastGradientSuggested", { ratio, needed, colour: suggested }),
+  },
+};
+
 /**
  * The Edit panel's colour field (1.37, UX-25, ADR 0009): the theme's colours as swatches, as this
  * site shows them, by their glossary names, and under *Your colours* the person's own (TC-1b); then
@@ -219,6 +243,8 @@ export function ColourField({
   graphic: isGraphic,
 }: FieldRendererProps<"color"> & ColourFieldContext) {
   const theme = useDocument(session, (site) => site.theme);
+  // Simple mode shows no ratio and no hex code (UI rules §8.3, #1738).
+  const advanced = useEditorLevel() === "advanced";
   const shadeLabelId = useId();
   const opacityId = useId();
   const customId = useId();
@@ -314,17 +340,20 @@ export function ColourField({
   const needed = graphic ? AA_LARGE : contrastNeeded(theme, textStyles?.() ?? []);
   const warning = (() => {
     if (ratio === undefined || ratio >= needed) return undefined;
-    const values = { ratio: shownRatio(ratio), needed };
-    if (graphic) return t("field.color.lowContrastGraphic", values);
-    if (!onGradient) return t("field.color.lowContrast", values);
-    // A theme text colour that reads on both ends, if one does.
-    const suggested = readableTextColour(theme, surface, needed);
-    return suggested === undefined
-      ? t("field.color.lowContrastGradient", values)
-      : t("field.color.lowContrastGradientSuggested", {
-          ...values,
-          colour: colourRefName(suggested),
-        });
+    // A theme text colour that reads on both ends of a gradient, if one does.
+    const suggested =
+      onGradient && !graphic ? readableTextColour(theme, surface, needed) : undefined;
+    return shortfallWords(
+      {
+        ratio: shownRatio(ratio),
+        needed,
+        graphic,
+        gradient: onGradient,
+        suggested: suggested === undefined ? undefined : colourRefName(suggested),
+      },
+      advanced,
+      FIELD_WORDS,
+    );
   })();
   // For a one-off that's hard to read, its nearest shade that reads (TC-2), as the Theme tab
   // suggests for a theme colour (#1174).
@@ -375,6 +404,7 @@ export function ColourField({
             id={customId}
             className="w-16"
             value={hex}
+            code={advanced}
             colours={() => oneOffColours(session.history.document.getState())}
             onChoose={(next) => choose(withOpacity({ base: { hex: next } }))}
             onAddToColours={toOwn === undefined ? undefined : setAsked}
