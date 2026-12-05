@@ -69,9 +69,10 @@ test.describe("Undo History and Undo toasts", () => {
   });
 
   test("Edit › Undo and Redo name the step they take back or make again (UI rules §8.3, #1739)", async () => {
-    // Nothing to undo yet: bare "Undo", naming no step. The title bar's item has its keys in its
-    // name; macOS's has the label alone.
-    expect(await hasMenuItem(app, page, "Edit", /^Undo\s*(Ctrl\+Z)?$/)).toBe(true);
+    // Nothing to undo yet: no item names a step. The title bar's bare Undo has its keys in its name
+    // ("Undo Ctrl+Z"); macOS's menu bar lists it by its label, "Undo", and only once it's on. Undo
+    // History is View's, but left out here too, should it move.
+    expect(await hasMenuItem(app, page, "Edit", /^Undo (?!Ctrl\+Z$|History\b)/)).toBe(false);
     await deleteHeading();
 
     // In the title bar's Edit menu, or macOS's menu bar, which the renderer sends it.

@@ -6,8 +6,12 @@ import type { Command } from "./commands.js";
 export const reasonOf = (command: Command): DisabledReasonText | undefined =>
   command.enabled === false ? command.disabledReason : undefined;
 
-/** A full label, free to wrap in its row, a long word too, so none of it is cut (#1739). */
-const wrapping = (text: string) => <span className="min-w-0 break-words">{text}</span>;
+/**
+ * A full label, wrapping past 22 rem, a long word too, so none of it is cut and the menu doesn't
+ * widen past the window (#1739). The limit is the label's, not the menu's: a menu's other rows keep
+ * their width, a long reason on one line as before (#1181's heights).
+ */
+const wrapping = (text: string) => <span className="min-w-0 max-w-88 break-words">{text}</span>;
 
 /** A row as tall as its name's lines (#1739), still a 24 px target on one line. */
 const GROWS = "h-auto min-h-7 py-0.5";

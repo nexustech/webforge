@@ -31,12 +31,6 @@ const MENU_LABELS = {
 } as const;
 
 /**
- * A menu's widest: an item's name longer than this, such as Undo naming a step on a page with a
- * long name, wraps to a second line rather than widening the menu past the window (#1739).
- */
-const MENU_WIDTH = "max-w-[min(26rem,calc(100vw-1rem))]";
-
-/**
  * The title bar's app menu (File, Edit, View, Site, Help), listing the registered commands in
  * their groups, a separator between (#1016); an item can open a submenu (File › Open Recent,
  * 3.18), which the arrow keys open and leave. A disabled item says why under its name, when its
@@ -101,7 +95,7 @@ export function AppMenu() {
         {menus.map(({ menu, title, content }) => (
           <MenubarMenu key={menu} value={menu}>
             <MenubarTrigger>{title}</MenubarTrigger>
-            <MenubarContent className={MENU_WIDTH}>{content}</MenubarContent>
+            <MenubarContent>{content}</MenubarContent>
           </MenubarMenu>
         ))}
       </Menubar>
@@ -119,7 +113,7 @@ export function AppMenu() {
             {menus.map(({ menu, title, content }) => (
               <MenubarSub key={menu}>
                 <MenubarSubTrigger>{title}</MenubarSubTrigger>
-                <MenubarSubContent className={MENU_WIDTH}>{content}</MenubarSubContent>
+                <MenubarSubContent>{content}</MenubarSubContent>
               </MenubarSub>
             ))}
           </MenubarContent>
