@@ -27,6 +27,7 @@ import { HelpCommands, HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { SettingsHost } from "./settings/SettingsHost.js";
 import { AboutDialog } from "./shell/AboutDialog.js";
+import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
 import { CommandButton } from "./shell/CommandButton.js";
 import { createCanvasView } from "./shell/canvas-view.js";
@@ -256,6 +257,8 @@ export function App({
                           mode={mode}
                           onModeChange={(next) => preferences.changeMode(next)}
                         />
+                        {/* Advanced mode's mark while it's on, beside the other mode (UR-9). */}
+                        <AdvancedModeMark />
                         <div className="mx-1 h-5 w-px bg-border" aria-hidden />
                         {/* One Panels menu while the title bar is narrow (#1195). Written out in
                           full: Tailwind finds its classes in the source as they are. */}
