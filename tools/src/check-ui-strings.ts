@@ -477,6 +477,15 @@ export const NAME_PLACEHOLDERS: readonly string[] = [
   "image",
 ];
 
+/**
+ * The app's own names that a message quotes in running text (T7, #1797): a setting or a field whose
+ * name reads as words of the sentence around it ("Turn on “Let AI apps connect” first."). Fixed,
+ * not guessed: a name off this list is review's. A message that is the name alone is its label.
+ * Each is a label in the catalogue (`aiApps.enabled`, `publish.fileTransfer.passphrase`), which
+ * the test holds them to, so a renamed setting fails there rather than going unchecked.
+ */
+export const QUOTED_NAMES: readonly string[] = ["Let AI apps connect", "Key passphrase"];
+
 /** A name's placeholder, such as {name} or {page}. */
 const NAME_PLACEHOLDER = new RegExp(`\\{(?:${NAME_PLACEHOLDERS.join("|")})\\}`, "g");
 
@@ -489,10 +498,14 @@ const WORD_AFTER = /^(?:\s*[\p{L}\p{N}]|['’][\p{L}])/u;
 /**
  * Whether `text` puts a name's placeholder in running text without T7's quotes: a word just
  * before it or just after it ("Remove {name}…", "{name} is connected"), and not directly inside
- * “ and ”. A placeholder with only punctuation, brackets or other placeholders beside it
- * ("{name}", "{name}, {kind}", "{name} ({url})", "Help: {title}") is a label, not running text.
+ * “ and ”; or one of {@link QUOTED_NAMES} anywhere outside “ and ”, unless it is the whole text.
+ * A placeholder with only punctuation, brackets or other placeholders beside it ("{name}",
+ * "{name}, {kind}", "{name} ({url})", "Help: {title}") is a label, not running text.
  */
 export function hasUnquotedName(text: string): boolean {
+  // A listed name left once its quoted uses are taken out is an unquoted one.
+  const unquoted = (name: string) => text.replaceAll(`“${name}”`, "“”").includes(name);
+  if (QUOTED_NAMES.some((name) => text !== name && unquoted(name))) return true;
   return [...text.matchAll(NAME_PLACEHOLDER)].some(({ 0: placeholder, index }) => {
     const before = text.slice(0, index);
     const after = text.slice(index + placeholder.length);

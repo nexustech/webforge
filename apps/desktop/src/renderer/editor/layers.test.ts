@@ -489,7 +489,7 @@ describe("a post's Blog design in Layers (#936)", () => {
     expect(inside.map((node) => node.props.id)).toEqual(["date", "title"]);
     expect(labels()).toEqual(["Moved Heading in the design of “Blog”"]);
     expect(copyLayer(session, "title", 0, false)).toBe(
-      "Elements of the blog's design can't be copied: it's the same on every post.",
+      "Elements of the blog's design can't be copied, as it's the same on every post.",
     );
   });
 });

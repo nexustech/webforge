@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { english } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
 import {
   checkCatalogue,
@@ -32,6 +33,7 @@ import {
   isClassCheckedFile,
   isTitleCheckedFile,
   isUserFacingAttribute,
+  QUOTED_NAMES,
 } from "./check-ui-strings.js";
 
 const FIXTURES = join(import.meta.dirname, "../test/fixtures/ui-strings");
@@ -309,6 +311,26 @@ describe("names in running text, in T7's quotes (#1941)", () => {
       // Not a name's placeholder: {item} comes quoted, or is a kind word; {app} is the AI app.
       "Deleted {item}",
       "Undo All of {app}'s Changes",
+    ]) {
+      expect(hasUnquotedName(text), text).toBe(false);
+    }
+  });
+
+  it("takes the app's own names on its list for names, quoted unless one is the whole label (#1797)", () => {
+    expect(QUOTED_NAMES).toContain("Let AI apps connect");
+    // Each is still a label in the catalogue: a renamed setting fails here, not unchecked.
+    expect(QUOTED_NAMES.filter((name) => !Object.values(english).includes(name))).toEqual([]);
+    for (const text of [
+      "Turn on Let AI apps connect first.",
+      "Turn “Let AI apps connect” off, then turn Let AI apps connect on.",
+      "Fill in 'Key passphrase'.",
+    ]) {
+      expect(hasUnquotedName(text), text).toBe(true);
+    }
+    for (const text of [
+      "Let AI apps connect",
+      "AI apps can't connect: turn on “Let AI apps connect” first.",
+      "This key needs its passphrase. Fill in “Key passphrase”.",
     ]) {
       expect(hasUnquotedName(text), text).toBe(false);
     }

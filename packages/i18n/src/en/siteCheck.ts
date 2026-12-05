@@ -353,9 +353,13 @@ export const siteCheck = {
   "siteCheck.history.confirmedExample": "Kept {item}'s example as correct",
 
   // Export stops for what must be fixed (X5).
-  "siteCheck.exportBlocked.one": "Fix 1 thing in Site Check before exporting",
-  "siteCheck.exportBlocked.other": "Fix {count} things in Site Check before exporting",
+  "siteCheck.exportBlocked.one":
+    "1 thing must be fixed before exporting: fix it in Site Check, then export.",
+  "siteCheck.exportBlocked.other":
+    "{count} things must be fixed before exporting: fix them in Site Check, then export.",
   // Publish stops for what must be fixed: publishing's rules are the stricter (ADR 0016).
-  "siteCheck.publishBlocked.one": "Fix 1 thing in Site Check before publishing",
-  "siteCheck.publishBlocked.other": "Fix {count} things in Site Check before publishing",
+  "siteCheck.publishBlocked.one":
+    "1 thing must be fixed before publishing: fix it in Site Check, then publish.",
+  "siteCheck.publishBlocked.other":
+    "{count} things must be fixed before publishing: fix them in Site Check, then publish.",
 } as const;

@@ -8,6 +8,14 @@ export const gallery = {
   "field.galleryLayout.grid": "Grid",
   "field.galleryLayout.masonry": "Natural shapes",
   "field.galleryLayout.featured": "First image large",
+  // Its settings (#1531, CP-1).
+  "field.galleryAcross": "Images across",
+  "field.galleryAcross.help":
+    "On a wide page. A phone shows two, and a tablet at most three, but four for First image large at four across.",
+  "field.galleryGap": "Space between images",
+  // A Gallery picture's Image link (#1531): it has no Open larger when clicked, as the Image has.
+  "field.galleryImageLink.help":
+    "Where a click on the image goes, in place of opening it larger. Not in a Blog's design, where it would be every post's.",
   "field.images": "Images",
   "starter.galleryTitle": "Our work",
   // A gallery's lightbox on an exported site (2.7a). "{n} of {total}": "3 of 8".

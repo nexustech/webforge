@@ -356,7 +356,7 @@ test.describe("keyboard and floating add", () => {
 
     await expect(
       page.getByText(
-        "Elements of the shared Header or Footer, or of a shared section, are changed one at a time.",
+        "Elements of the shared Header or Footer, or of a shared section, are changed one at a time: select one on its own.",
       ),
     ).toBeVisible();
     await expect(canvas().locator("h1")).toHaveCount(1);

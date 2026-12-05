@@ -46,7 +46,7 @@ export const fonts = {
   "fonts.download.offline":
     "You're offline, so “{name}” can't be downloaded. Nothing changed. Connect to the internet, then try again.",
   "fonts.download.notAllowed":
-    "“{name}” can't be used: its licence doesn't allow it in your sites. Nothing changed.",
+    "Its licence doesn't allow “{name}” in your sites: choose another font.",
   "fonts.download.damaged": "“{name}” didn't download properly. Try again. Nothing changed.",
   "fonts.download.unknown": "“{name}” couldn't be downloaded. Nothing changed. Try again later.",
 } as const;

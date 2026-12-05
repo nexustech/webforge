@@ -125,6 +125,43 @@ describe("the lightbox behaviour (2.7a)", () => {
     expect(text("[data-wf-lightbox-status]")).toBe("1 of 3");
   });
 
+  it("leaves a picture with a link of its own out, counting and going through the rest (#1531)", () => {
+    const linked: NodeDoc = {
+      type: "Gallery",
+      props: {
+        id: "gallery",
+        title: "Our work",
+        images: [
+          image("a"),
+          {
+            type: "GalleryImage",
+            props: {
+              id: "b",
+              image: { mediaId: "b" },
+              caption: "",
+              link: { kind: "page", pageId: "about" },
+            },
+          },
+          image("c"),
+        ],
+      },
+    };
+    const { items, shown, text, button } = page([], [linked]);
+    // The linked one goes where its link says: it's no image of the larger view's.
+    expect(items).toHaveLength(2);
+    items[0]?.click();
+    expect(text("[data-wf-lightbox-status]")).toBe("1 of 2");
+
+    // Next goes past the linked one, and the count is of those it shows.
+    button("next").click();
+    expect(shown()?.getAttribute("src")).toBe("assets/img/c-1600.jpg");
+    expect(text("[data-wf-lightbox-status]")).toBe("2 of 2");
+    button("next").click();
+    expect(shown()?.getAttribute("src")).toBe("assets/img/a-1600.jpg");
+    button("previous").click();
+    expect(shown()?.getAttribute("src")).toBe("assets/img/c-1600.jpg");
+  });
+
   it("moves with a swipe, not with a mouse drag", () => {
     const { items, text, dialog, window } = page();
     items[0]?.click();

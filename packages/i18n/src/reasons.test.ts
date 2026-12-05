@@ -4,27 +4,36 @@ import {
   DISABLED_REASON_KEYS,
   type DisabledReasonText,
   REASONS_WITHOUT_ACTION,
+  REFUSAL_KEYS,
+  REFUSALS_WITHOUT_ACTION,
   reason,
 } from "./reasons.js";
 
-const withoutAction = new Set<string>(REASONS_WITHOUT_ACTION);
+/** UR-11's form: why, then what to do, in one sentence, the two parted by a colon. */
+const WHY_THEN_DO = /^[^:]+\S: \S.*\.$/;
+
+type Key = keyof typeof english;
+
+/** The keys of `keys`, but for those of `whyAlone`, whose text isn't "why: what to do." */
+function notWhyThenDo(keys: readonly Key[], whyAlone: readonly Key[]): Key[] {
+  const alone = new Set<Key>(whyAlone);
+  return keys.filter((key) => !alone.has(key) && !WHY_THEN_DO.test(english[key]));
+}
+
+/** The keys whose text isn't the why alone: a colon, no full stop at the end, or `tooLong`. */
+function notWhyAlone(keys: readonly Key[], tooLong: (text: string) => boolean): Key[] {
+  return keys.filter(
+    (key) => english[key].includes(":") || !english[key].endsWith(".") || tooLong(english[key]),
+  );
+}
 
 describe("why a control is off (UR-11, #1773)", () => {
   it("says why, then what to do: one sentence, the two parted by a colon", () => {
-    const off = DISABLED_REASON_KEYS.filter((key) => !withoutAction.has(key)).filter(
-      (key) => !/^[^:]+\S: \S.*\.$/.test(english[key]),
-    );
-    expect(off).toEqual([]);
+    expect(notWhyThenDo(DISABLED_REASON_KEYS, REASONS_WITHOUT_ACTION)).toEqual([]);
   });
 
   it("is the why alone, short, only where there's nothing to wait for or do", () => {
-    const off = REASONS_WITHOUT_ACTION.filter(
-      (key) =>
-        english[key].includes(":") ||
-        english[key].split(" ").length > 8 ||
-        !english[key].endsWith("."),
-    );
-    expect(off).toEqual([]);
+    expect(notWhyAlone(REASONS_WITHOUT_ACTION, (text) => text.split(" ").length > 8)).toEqual([]);
   });
 
   it("lists each reason once", () => {
@@ -50,5 +59,22 @@ describe("why a control is off (UR-11, #1773)", () => {
     expect(reason("colour.addConfirm.noName")).toBeTypeOf("string");
     // @ts-expect-error: a reason's placeholders are given, as t's are.
     expect(reason("publish.destinations.failed.full")).toBeTypeOf("string");
+  });
+});
+
+describe("why something tried didn't happen (UR-11, #1797)", () => {
+  it("says why, then what to do, as a disabled control's reason does", () => {
+    expect(notWhyThenDo(REFUSAL_KEYS, REFUSALS_WITHOUT_ACTION)).toEqual([]);
+  });
+
+  it("is the why alone, in one sentence, only where there's nothing to do", () => {
+    // One sentence: no full stop with more after it.
+    expect(notWhyAlone(REFUSALS_WITHOUT_ACTION, (text) => /\. \S/.test(text))).toEqual([]);
+  });
+
+  it("lists each refusal once, and none that's a disabled control's reason too", () => {
+    expect(new Set(REFUSAL_KEYS).size).toBe(REFUSAL_KEYS.length);
+    const reasons = new Set<string>(DISABLED_REASON_KEYS);
+    expect(REFUSAL_KEYS.filter((key) => reasons.has(key))).toEqual([]);
   });
 });

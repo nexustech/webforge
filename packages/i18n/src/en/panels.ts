@@ -176,9 +176,9 @@ export const panels = {
   "layers.history.showedRegion": "Showed the {item} on this page",
   "layers.onEveryPage": "On every page",
   "layers.onEveryPost": "In the blog's design: on every post",
-  "layers.copyRegion": "Elements of the {region} can't be copied: it's the same on every page.",
+  "layers.copyRegion": "Elements of the {region} can't be copied, as it's the same on every page.",
   "layers.copyDesign":
-    "Elements of the blog's design can't be copied: it's the same on every post.",
+    "Elements of the blog's design can't be copied, as it's the same on every post.",
   // Layers tools (1.35): the tree, its filter and what a drag may drop where.
   "layers.expand": "Expand {item}",
   "layers.collapse": "Collapse {item}",
@@ -187,7 +187,7 @@ export const panels = {
   "layers.filter": "Filter layers",
   "layers.filterPlaceholder": "Filter by name or kind",
   "layers.noMatches": "No layers match",
-  "layers.dropNotAllowed": "{item} can only move among its own section's elements",
+  "layers.dropNotAllowed": "{item} can only move among its own section's elements.",
   "layers.locked": "Locked: it can't be moved or deleted",
   "layers.animated": "Animated",
   // The element's right-click menu, on the canvas and in Layers (1.35).

@@ -1601,10 +1601,150 @@ describe("renderNodesToHtml", () => {
       expect(galleryHtml()).toMatch(
         /<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 [^"]*"><figure class="site-gallery-image/,
       );
-      expect(galleryHtml({ variant: "masonry" })).toContain(
+      // Natural shapes three across, as every one made before #1531 is (format 24's migration):
+      // the classes it had.
+      expect(galleryHtml({ variant: "masonry", across: "3" })).toContain(
         '<div class="columns-2 gap-4 md:columns-3 [&amp;&gt;*]:mb-4 [&amp;&gt;*]:break-inside-avoid">',
       );
-      expect(galleryHtml({ variant: "featured" })).toContain("[&amp;&gt;*:first-child]:col-span-2");
+      // A new one is four across, as Grid is.
+      expect(galleryHtml({ variant: "masonry" })).toContain(
+        '<div class="columns-2 gap-4 md:columns-3 lg:columns-4 [&amp;&gt;*]:mb-4 [&amp;&gt;*]:break-inside-avoid">',
+      );
+      expect(galleryHtml({ variant: "featured" })).toContain(
+        '<div class="grid grid-cols-2 gap-4 md:grid-cols-4 [&amp;_img]:aspect-square [&amp;_img]:h-full [&amp;_img]:object-cover [&amp;&gt;*:first-child]:col-span-2 [&amp;&gt;*:first-child]:row-span-2">',
+      );
+    });
+
+    it("lays out two to six across, cut to one shape, with the space asked for (#1531)", () => {
+      expect(galleryHtml({ across: "6", shape: "portrait", gap: "medium" })).toContain(
+        '<div class="grid grid-cols-2 gap-8 md:grid-cols-3 lg:grid-cols-6 [&amp;_img]:aspect-3/4 [&amp;_img]:h-full [&amp;_img]:object-cover">',
+      );
+      expect(galleryHtml({ across: "2", shape: "wide", gap: "none" })).toContain(
+        '<div class="grid grid-cols-2 gap-0 [&amp;_img]:aspect-video [&amp;_img]:h-full [&amp;_img]:object-cover">',
+      );
+      // Natural shapes keeps each image's own shape, whatever Shape says.
+      expect(
+        galleryHtml({ variant: "masonry", across: "5", shape: "wide", gap: "medium" }),
+      ).toContain(
+        '<div class="columns-2 gap-8 md:columns-3 lg:columns-5 [&amp;&gt;*]:mb-8 [&amp;&gt;*]:break-inside-avoid">',
+      );
+      // Never more than two on a phone, nor three on a tablet, in a grid or columns.
+      for (const across of ["2", "3", "4", "5", "6"]) {
+        const html = galleryHtml({ across });
+        expect(html).not.toMatch(/ grid-cols-[3-6]/);
+        expect(html).not.toMatch(/md:grid-cols-[4-6]/);
+        const masonry = galleryHtml({ variant: "masonry", across });
+        expect(masonry).not.toMatch(/"columns-[3-6]/);
+        expect(masonry).not.toMatch(/md:columns-[4-6]/);
+        // The first image large: two on a phone, and three on a tablet but at four across, where
+        // it keeps the four it always had (the field's help says so).
+        const featured = galleryHtml({ variant: "featured", across });
+        expect(featured).not.toMatch(/ grid-cols-[3-6]/);
+        expect(featured).not.toMatch(across === "4" ? /md:grid-cols-[5-6]/ : /md:grid-cols-[4-6]/);
+      }
+      expect(galleryHtml({ variant: "featured" })).toContain("md:grid-cols-4");
+    });
+
+    it("cuts a cropped image to its shape on the canvas, not the crop's, but in columns (#1531)", () => {
+      const cropped: RenderContext = {
+        ...context,
+        image: (id) => (id === "hero" ? { ...heroImage, aspectRatio: "16 / 9" } : null),
+      };
+      const canvas = (variant: string) =>
+        renderNodesToHtml(
+          [
+            {
+              type: "Gallery",
+              props: {
+                id: "gallery",
+                variant,
+                images: [{ type: "GalleryImage", props: { id: "g1", image: { mediaId: "hero" } } }],
+              },
+            },
+          ],
+          siteLibrary,
+          cropped,
+        );
+      // In a grid the Gallery's shape classes cut it: the crop is no inline shape to beat them.
+      for (const variant of ["grid", "featured"]) {
+        expect(canvas(variant)).toContain('style="object-position:30% 50%;--picture-ratio:16 / 9"');
+      }
+      // Natural shapes keeps each image's own shape: the crop's.
+      expect(canvas("masonry")).toContain(
+        'style="object-position:30% 50%;aspect-ratio:16 / 9;object-fit:cover"',
+      );
+    });
+
+    it("asks for images as wide as it shows them, by how many go across (#1531)", () => {
+      // Four across: what every Gallery's images asked for before.
+      expect(galleryHtml()).toContain(
+        'sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"',
+      );
+      expect(galleryHtml({ across: "6" })).toContain(
+        'sizes="(min-width: 1024px) 16vw, (min-width: 768px) 33vw, 50vw"',
+      );
+      expect(galleryHtml({ across: "2" })).toContain(
+        'sizes="(min-width: 1024px) 50vw, (min-width: 768px) 50vw, 50vw"',
+      );
+    });
+
+    it("sends a picture with a link of its own there, named by its alt text, out of the larger view (CP-2)", () => {
+      const html = renderNodesToHtml(
+        [
+          {
+            type: "Gallery",
+            props: {
+              id: "gallery",
+              title: "Our work",
+              images: [
+                {
+                  type: "GalleryImage",
+                  props: {
+                    id: "g1",
+                    image: { mediaId: "hero" },
+                    caption: "The shop",
+                    link: { kind: "page", pageId: "shop" },
+                  },
+                },
+                {
+                  type: "GalleryImage",
+                  props: { id: "g2", image: { mediaId: "hero" }, caption: "Again" },
+                },
+              ],
+            },
+          },
+        ],
+        siteLibrary,
+        context,
+      );
+
+      expect(html).toMatch(/<a href="shop\.html"[^>]*><picture>/);
+      // Named by the picture's alt text, never "Open larger".
+      expect(html).not.toMatch(/<a href="shop\.html"[^>]*aria-label/);
+      // Only the unlinked one is in the larger view's set.
+      expect(html.match(/data-wf-lightbox-item/g)).toHaveLength(1);
+    });
+
+    it("names a linked picture without alt text by its caption, as its Open larger link was", () => {
+      const linkedHtml = (caption: string) =>
+        renderNodesToHtml(
+          [
+            {
+              type: "GalleryImage",
+              props: {
+                id: "g1",
+                image: { mediaId: "hero", alt: "" },
+                caption,
+                link: { kind: "page", pageId: "shop" },
+              },
+            },
+          ],
+          siteLibrary,
+          context,
+        );
+      expect(linkedHtml("Our oven")).toMatch(/<a href="shop\.html"[^>]*aria-label="Our oven"/);
+      // With neither it has no name, as an Image's link: Site Check names it.
+      expect(linkedHtml("")).not.toMatch(/<a href="shop\.html"[^>]*aria-label/);
     });
 
     it("links each image to its largest file, named for what it opens", () => {
@@ -1661,9 +1801,40 @@ describe("renderNodesToHtml", () => {
       expect(html).toContain('<picture data-wf-lightbox-picture="">');
       expect(html).toContain("touch-pan-y");
       expect(html).toContain('aria-label="Close"');
-      expect(behavioursUsedBy([{ type: "Gallery", props: { id: "g" } }], siteLibrary)).toEqual([
-        "lightbox",
-      ]);
+      const gallery = (images: readonly Record<string, unknown>[]): NodeDoc => ({
+        type: "Gallery",
+        props: {
+          id: "g",
+          images: images.map((props, at) => ({
+            type: "GalleryImage",
+            props: { id: `g${at}`, image: { mediaId: "hero" }, ...props },
+          })),
+        },
+      });
+      expect(behavioursUsedBy([gallery([{}])], siteLibrary)).toEqual(["lightbox"]);
+      expect(
+        behavioursUsedBy([gallery([{ link: { kind: "page", pageId: "shop" } }, {}])], siteLibrary),
+      ).toEqual(["lightbox"]);
+    });
+
+    it("loads no lightbox when no image opens larger: each linked, or none chosen (#1531)", () => {
+      const linked = { kind: "page", pageId: "shop" };
+      const allLinked: NodeDoc = {
+        type: "Gallery",
+        props: {
+          id: "g",
+          images: [
+            { type: "GalleryImage", props: { id: "g1", image: { mediaId: "hero" }, link: linked } },
+            // An image not chosen yet exports nothing, so opens nothing.
+            { type: "GalleryImage", props: { id: "g2", caption: "" } },
+          ],
+        },
+      };
+      expect(behavioursUsedBy([allLinked], siteLibrary)).toEqual([]);
+      expect(renderNodesToHtml([allLinked], siteLibrary, context)).not.toContain(
+        "data-wf-lightbox=",
+      );
+      expect(behavioursUsedBy([{ type: "Gallery", props: { id: "g" } }], siteLibrary)).toEqual([]);
     });
   });
 

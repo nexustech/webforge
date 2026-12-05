@@ -86,8 +86,9 @@ export const canvas = {
   "canvas.richText.role.surface": "Surface",
   // Alt + Enter in rich text (F-ED-27): the element splits in two at the caret.
   "canvas.splitText.notHere":
-    "Only the page's own text can be split. The shared Header and Footer, and shared sections, are shown on other pages too.",
-  "canvas.splitText.locked": "Splitting text adds an element. Switch to Design mode to split it.",
+    "The shared Header and Footer, and shared sections, show on other pages too, so only the page's own text can be split.",
+  "canvas.splitText.locked":
+    "The layout is locked in Content mode: switch to Design mode to split text.",
   // While an element of the shared Header or Footer is selected (1.20, F-ED-7, D7).
   // The breadcrumb bar under the canvas toolbar (1.30): the selected element's place on the page.
   "canvas.breadcrumbs": "Where the selection is",
@@ -180,13 +181,13 @@ export const canvas = {
   "editPanel.headerBackground.change": "Change in the Header",
   // Why several selected elements can't be changed at once (1.31).
   "bulk.shared":
-    "Elements of the shared Header or Footer, or of a shared section, are changed one at a time.",
-  "bulk.first": "{item} is already first: nothing moved.",
-  "bulk.full": "There's no room for another there: a Columns holds at most four columns.",
+    "Elements of the shared Header or Footer, or of a shared section, are changed one at a time: select one on its own.",
+  "bulk.first": "{item} is already first.",
+  "bulk.full": "A Columns holds at most four columns: remove one before adding another.",
   // A copy of something that already holds a Columns of five or more, from an old file (#384).
   "bulk.overfull":
-    "What you're copying holds a Columns with more than four columns. Remove one first, then copy it.",
-  "bulk.last": "{item} is already last: nothing moved.",
+    "What you're copying holds a Columns with more than four columns: remove one, then copy it again.",
+  "bulk.last": "{item} is already last.",
   "editPanel.noFields": "Nothing to change here. Select another item on the page or in Layers.",
   // The Edit panel's search field (UX-13): the fields whose name has the text are shown.
   "editPanel.search": "Search options",

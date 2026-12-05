@@ -208,6 +208,8 @@ export const help = {
   "help.report.screenshot.remove": "Remove",
   // Why the message's buttons are off, while it's empty (#1451).
   "help.report.writeFirst": "Nothing written yet: say what happened first.",
+  // Why Clear Message is off while the message is empty: there's nothing to do (#1797).
+  "help.report.clearNothing": "Nothing to clear.",
   "help.report.clear": "Clear Message",
   "help.report.copy": "Copy My Message",
   "help.report.issue": "Open a GitHub Issue",
