@@ -216,12 +216,15 @@ async function pageActions(page: Page, title: string): Promise<Locator> {
   return page.getByRole("menu");
 }
 
-/** Opens the menu of the version seeded in the site, in Version History. */
-async function versionMenu(page: Page): Promise<Locator> {
+/**
+ * Opens the menu of a version seeded in the site, in Version History: the person's own, or the one
+ * {appName} saved, whose menu also has Keep This Version (#1494).
+ */
+async function versionMenu(page: Page, name = "First draft"): Promise<Locator> {
   const panel = await sideTab(page, "Left", "Version History");
   await panel
     .getByRole("list", { name: "Versions" })
-    .getByRole("button", { name: "More for “First draft”" })
+    .getByRole("button", { name: `More for “${name}”` })
     .click();
   return page.getByRole("menu");
 }
@@ -618,6 +621,15 @@ const CASES: readonly FitCase[] = [
     },
   },
   {
+    name: "Rename Version",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await versionMenu(page);
+      await page.getByRole("menuitem", { name: "Rename…" }).click();
+      return shown(page.getByRole("dialog", { name: "Rename Version" }));
+    },
+  },
+  {
     name: "Assistant settings",
     kind: "dialog",
     open: async ({ page }) => {
@@ -769,6 +781,11 @@ const CASES: readonly FitCase[] = [
     name: "a version's menu",
     kind: "menu",
     open: async ({ page }) => shown(await versionMenu(page)),
+  },
+  {
+    name: "the menu of a version Webforge saved",
+    kind: "menu",
+    open: async ({ page }) => shown(await versionMenu(page, "Start of the day")),
   },
   // The element's menu from a right-click on the canvas (#1713): where it's too tall for the room
   // on either side of the pointer, it opens under the title bar (#1536's clearance), beside the
@@ -1040,6 +1057,8 @@ function seedSite(folder: string): string {
     site.pageOrder.splice(1, 0, about.id);
     store.saveSite(site);
     store.saveVersion("First draft", "manual");
+    // One {appName} saved, whose menu has Keep This Version too (#1494).
+    store.saveVersion("", "daily");
   } finally {
     store.close();
   }

@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Version History
@@ -34,7 +34,7 @@ Versions you save yourself are always kept, until you delete them.
 - **Published:** the site as it was when you [published](publish.md) it.
 - **Before _app_'s changes:** before an [AI app](ai-apps.md) first changes your site after you open it, and when you allow an app's [many changes at once](ai-apps.md#many-changes-at-once), named after them.
 
-{appName} keeps the last 20 of these for each site and deletes older ones. Change how many in **Settings › Version History › Versions kept**, from 5 to 100. The version your live site came from is always kept: the newest _Published_ one, and any version you published again since.
+{appName} keeps the last 20 of these for each site and deletes older ones. Change how many in **Settings › Version History › Versions kept**, from 5 to 100. The version your live site came from is always kept: the newest _Published_ one, and any version you published again since. So is any you [keep](#keeping-a-version-saved-for-you), which doesn't count towards the 20.
 
 ## What you can do with a version
 
@@ -44,7 +44,23 @@ Click **…** beside a version, or right-click the version:
 - **Restore…:** every page goes back to how it was then. {appName} asks first, and saves a version of the site as it is now before it restores. If it takes more than a second, a notice says _Restoring “name”…_ until it's done. The restore is one step you can [undo](undo-and-history.md).
 - **Republish…:** puts the version on your web host again, in place of what's there, without changing the site you're editing. See [Publishing an earlier version](#publishing-an-earlier-version).
 - **Open as New Site…:** saves the version as a separate site, with its own file, and opens it. Its publish destinations aren't copied.
+- **Rename…:** gives the version a name of your own. See [Renaming a version](#renaming-a-version).
+- **Keep This Version:** for a version {appName} saved, so it's never deleted with the oldest. See [Keeping a version saved for you](#keeping-a-version-saved-for-you).
 - **Delete…:** deletes the version, after asking. This can't be undone, but your site itself doesn't change.
+
+## Renaming a version
+
+Click **…** beside the version, then **Rename…**. Type a new **Version name** and click **Rename**. The new name shows in the list at once, and everywhere the version is named, such as when you restore or republish it. Renaming doesn't change your site, so it isn't a step you undo.
+
+To go back to the name the version was saved with, such as _Start of the day_ or "Before: Delete Page", leave the name empty and click **Rename**. The dialog says which name it goes back to.
+
+## Keeping a version saved for you
+
+{appName} deletes the oldest of the versions it saves once there are more than **Versions kept**. To keep one, such as the _Start of the day_ before a big change, click **…** beside it, then **Keep This Version**. Its line then says _Kept_, and it stays until you delete it. Kept versions don't count towards **Versions kept**.
+
+Click **Stop Keeping** to put it back among the others. Nothing is deleted at once: it goes in its turn, the next time {appName} saves a version, if it's older than the ones kept by then.
+
+Versions you save yourself, and the one your live site came from, are always kept, so their menus don't have **Keep This Version**.
 
 ## Publishing an earlier version
 
