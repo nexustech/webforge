@@ -6,6 +6,7 @@ import {
   dynamicPortCount,
   failureReport,
   machineTcp,
+  type RunCommand,
   siteRequestFailure,
   tcpStates,
   watchFailedRequests,
@@ -47,6 +48,7 @@ test("counts the machine's TCP connections by state, and its dynamic ports, with
   const report = failureReport(["/assets/js/webforge.a906193ae3.js net::ERR_NO_BUFFER_SPACE"], {
     states: tcpStates(NETSTAT),
     dynamicPorts: 16384,
+    unread: [],
   });
   expect(report).toBe(
     [
@@ -75,14 +77,77 @@ test("names only the site's own failed requests: the tests block every other add
   );
 });
 
-test("reads the machine's connections on Windows only", () => {
-  // `netstat` or `netsh` ran past its 10 s limit while a Windows runner stalled (#1953).
-  test.fixme(process.platform === "win32", "flaky on Windows CI: #1953");
-  const tcp = machineTcp();
+/** A run of `netstat` and `netsh` that prints `NETSTAT` and `NETSH`, or fails as each says. */
+function fakeRun(fail: { netstat?: unknown; netsh?: unknown } = {}): {
+  run: RunCommand;
+  calls: string[];
+} {
+  const calls: string[] = [];
+  const run: RunCommand = async (command) => {
+    calls.push(command);
+    const failure = command === "netstat" ? fail.netstat : fail.netsh;
+    if (failure !== undefined) throw failure;
+    return command === "netstat" ? NETSTAT : NETSH;
+  };
+  return { run, calls };
+}
+
+/** `execFile`'s error for a command killed at its `timeout`. */
+const TIMED_OUT = Object.assign(new Error("Command failed"), { killed: true, signal: "SIGTERM" });
+
+test("reads netstat and netsh side by side on Windows, and nothing elsewhere (#1953)", async () => {
+  const both = fakeRun();
+  expect(await machineTcp(both.run, "win32")).toEqual({
+    states: { ESTABLISHED: 2, LISTENING: 2, TIME_WAIT: 1 },
+    dynamicPorts: 16384,
+    unread: [],
+  });
+  expect(both.calls.toSorted()).toEqual(["netsh", "netstat"]);
+
+  const elsewhere = fakeRun();
+  expect(await machineTcp(elsewhere.run, "linux")).toBeUndefined();
+  expect(elsewhere.calls).toEqual([]);
+});
+
+test("keeps netstat's count when netsh times out, and says which took too long (#1953)", async () => {
+  const tcp = await machineTcp(fakeRun({ netsh: TIMED_OUT }).run, "win32");
+  expect(tcp).toEqual({
+    states: { ESTABLISHED: 2, LISTENING: 2, TIME_WAIT: 1 },
+    dynamicPorts: undefined,
+    unread: ["netsh took over 30 s"],
+  });
+  expect(failureReport([], tcp)).toBe(
+    [
+      "No request to the site failed.",
+      "TCP connections on the machine: 5 (ESTABLISHED 2, LISTENING 2, TIME_WAIT 1), of an unknown number of dynamic ports.",
+      "Not read: netsh took over 30 s.",
+    ].join("\n"),
+  );
+});
+
+test("keeps netsh's count when netstat fails, and says so (#1953)", async () => {
+  const tcp = await machineTcp(fakeRun({ netstat: new Error("not found") }).run, "win32");
+  expect(tcp).toEqual({ states: undefined, dynamicPorts: 16384, unread: ["netstat failed"] });
+  expect(failureReport([], tcp)).toBe(
+    [
+      "No request to the site failed.",
+      "TCP connections on the machine: unknown, of 16384 dynamic ports.",
+      "Not read: netstat failed.",
+    ].join("\n"),
+  );
+});
+
+// The machine's own commands, warmed once in the setup (connections.setup.ts): a fresh runner's
+// first call has taken over 10 s (#1953). Read live, so a change in what Windows prints shows here,
+// not on the day a failure's report needs it; a failure here after the warm-up is more than a cold
+// start, and worth knowing.
+test("reads the machine's connections on Windows, within the limits", async () => {
+  const tcp = await machineTcp();
   if (process.platform !== "win32") {
     expect(tcp).toBeUndefined();
     return;
   }
+  expect(tcp?.unread).toEqual([]);
   expect(tcp?.dynamicPorts).toBeGreaterThan(0);
   expect(Object.values(tcp?.states ?? {}).reduce((sum, count) => sum + count, 0)).toBeGreaterThan(
     0,
