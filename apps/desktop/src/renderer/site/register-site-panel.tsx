@@ -20,6 +20,7 @@ import {
 } from "../menu/index.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PanelRegistry } from "../shell/panels.js";
+import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
 import { addBlog, addPost, deleteBlog, renameBlog } from "./blog-actions.js";
 import { importPosts, postsFromFiles } from "./import-posts.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
@@ -191,7 +192,8 @@ export async function importChosenPosts(
 export function registerSitePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide"> &
+    Partial<Pick<SiteWideConfirm, "savingFirst" | "subscribe">>,
   /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
   publishedYear: StoreApi<number | undefined> = createStore<number | undefined>(() => undefined),
   /** *Import Posts…*'s files and messages (6.10b); none in stories, where it does nothing. */
@@ -212,6 +214,11 @@ export function registerSitePanel(
     const isPublished = useStore(publishedYear, (year) => year !== undefined);
     return (
       <div className="flex h-full flex-col">
+        {/* A confirmed change waiting for its version to be saved first, after a second (#1949). */}
+        <SavingFirstNote
+          siteWide={savingFirstOf(siteWide)}
+          className="flex-row px-3 pt-2 text-xs"
+        />
         <div className="min-h-0 flex-1">
           <PagesPanel
             site={site}
