@@ -481,6 +481,8 @@ export const NAME_PLACEHOLDERS: readonly string[] = [
  * The app's own names that a message quotes in running text (T7, #1797): a setting or a field whose
  * name reads as words of the sentence around it ("Turn on “Let AI apps connect” first."). Fixed,
  * not guessed: a name off this list is review's. A message that is the name alone is its label.
+ * Each is a label in the catalogue (`aiApps.enabled`, `publish.fileTransfer.passphrase`), which
+ * the test holds them to, so a renamed setting fails there rather than going unchecked.
  */
 export const QUOTED_NAMES: readonly string[] = ["Let AI apps connect", "Key passphrase"];
 
@@ -501,23 +503,15 @@ const WORD_AFTER = /^(?:\s*[\p{L}\p{N}]|['’][\p{L}])/u;
  * "{name}, {kind}", "{name} ({url})", "Help: {title}") is a label, not running text.
  */
 export function hasUnquotedName(text: string): boolean {
-  const literal = QUOTED_NAMES.some(
-    (name) =>
-      text !== name &&
-      text.split(name).some((before, at, parts) => {
-        if (at === parts.length - 1) return false;
-        return !before.endsWith("“") || !(parts[at + 1] ?? "").startsWith("”");
-      }),
-  );
-  return (
-    literal ||
-    [...text.matchAll(NAME_PLACEHOLDER)].some(({ 0: placeholder, index }) => {
-      const before = text.slice(0, index);
-      const after = text.slice(index + placeholder.length);
-      if (before.endsWith("“") && after.startsWith("”")) return false;
-      return WORD_BEFORE.test(before) || WORD_AFTER.test(after);
-    })
-  );
+  // A listed name left once its quoted uses are taken out is an unquoted one.
+  const unquoted = (name: string) => text.replaceAll(`“${name}”`, "“”").includes(name);
+  if (QUOTED_NAMES.some((name) => text !== name && unquoted(name))) return true;
+  return [...text.matchAll(NAME_PLACEHOLDER)].some(({ 0: placeholder, index }) => {
+    const before = text.slice(0, index);
+    const after = text.slice(index + placeholder.length);
+    if (before.endsWith("“") && after.startsWith("”")) return false;
+    return WORD_BEFORE.test(before) || WORD_AFTER.test(after);
+  });
 }
 
 /** A comment that lets a name in running text under it go without quotes, with its reason. */

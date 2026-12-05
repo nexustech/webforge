@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { english } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
 import {
   checkCatalogue,
@@ -317,6 +318,8 @@ describe("names in running text, in T7's quotes (#1941)", () => {
 
   it("takes the app's own names on its list for names, quoted unless one is the whole label (#1797)", () => {
     expect(QUOTED_NAMES).toContain("Let AI apps connect");
+    // Each is still a label in the catalogue: a renamed setting fails here, not unchecked.
+    expect(QUOTED_NAMES.filter((name) => !Object.values(english).includes(name))).toEqual([]);
     for (const text of [
       "Turn on Let AI apps connect first.",
       "Turn “Let AI apps connect” off, then turn Let AI apps connect on.",

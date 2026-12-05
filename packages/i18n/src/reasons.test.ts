@@ -9,27 +9,31 @@ import {
   reason,
 } from "./reasons.js";
 
-const withoutAction = new Set<string>(REASONS_WITHOUT_ACTION);
-
 /** UR-11's form: why, then what to do, in one sentence, the two parted by a colon. */
 const WHY_THEN_DO = /^[^:]+\S: \S.*\.$/;
 
+type Key = keyof typeof english;
+
+/** The keys of `keys`, but for those of `whyAlone`, whose text isn't "why: what to do." */
+function notWhyThenDo(keys: readonly Key[], whyAlone: readonly Key[]): Key[] {
+  const alone = new Set<Key>(whyAlone);
+  return keys.filter((key) => !alone.has(key) && !WHY_THEN_DO.test(english[key]));
+}
+
+/** The keys whose text isn't the why alone: a colon, no full stop at the end, or `tooLong`. */
+function notWhyAlone(keys: readonly Key[], tooLong: (text: string) => boolean): Key[] {
+  return keys.filter(
+    (key) => english[key].includes(":") || !english[key].endsWith(".") || tooLong(english[key]),
+  );
+}
+
 describe("why a control is off (UR-11, #1773)", () => {
   it("says why, then what to do: one sentence, the two parted by a colon", () => {
-    const off = DISABLED_REASON_KEYS.filter((key) => !withoutAction.has(key)).filter(
-      (key) => !WHY_THEN_DO.test(english[key]),
-    );
-    expect(off).toEqual([]);
+    expect(notWhyThenDo(DISABLED_REASON_KEYS, REASONS_WITHOUT_ACTION)).toEqual([]);
   });
 
   it("is the why alone, short, only where there's nothing to wait for or do", () => {
-    const off = REASONS_WITHOUT_ACTION.filter(
-      (key) =>
-        english[key].includes(":") ||
-        english[key].split(" ").length > 8 ||
-        !english[key].endsWith("."),
-    );
-    expect(off).toEqual([]);
+    expect(notWhyAlone(REASONS_WITHOUT_ACTION, (text) => text.split(" ").length > 8)).toEqual([]);
   });
 
   it("lists each reason once", () => {
@@ -59,21 +63,13 @@ describe("why a control is off (UR-11, #1773)", () => {
 });
 
 describe("why something tried didn't happen (UR-11, #1797)", () => {
-  const nothingToDo = new Set<string>(REFUSALS_WITHOUT_ACTION);
-
   it("says why, then what to do, as a disabled control's reason does", () => {
-    const off = REFUSAL_KEYS.filter((key) => !nothingToDo.has(key)).filter(
-      (key) => !WHY_THEN_DO.test(english[key]),
-    );
-    expect(off).toEqual([]);
+    expect(notWhyThenDo(REFUSAL_KEYS, REFUSALS_WITHOUT_ACTION)).toEqual([]);
   });
 
   it("is the why alone, in one sentence, only where there's nothing to do", () => {
-    const off = REFUSALS_WITHOUT_ACTION.filter(
-      (key) =>
-        english[key].includes(":") || /\. \S/.test(english[key]) || !english[key].endsWith("."),
-    );
-    expect(off).toEqual([]);
+    // One sentence: no full stop with more after it.
+    expect(notWhyAlone(REFUSALS_WITHOUT_ACTION, (text) => /\. \S/.test(text))).toEqual([]);
   });
 
   it("lists each refusal once, and none that's a disabled control's reason too", () => {

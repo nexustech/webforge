@@ -84,9 +84,9 @@ export const assistant = {
   "assistant.review.versions": "Open Version History",
   // Changes a reply couldn't make when they were applied, as the site had changed (6.9e).
   "assistant.review.refused.one":
-    "1 change couldn't be made, as the page has changed since: ask again to make it.",
+    "1 change below couldn't be made, as the page has changed since: ask again to make it.",
   "assistant.review.refused.other":
-    "{count} changes couldn't be made, as the page has changed since: ask again to make them.",
+    "{count} changes below couldn't be made, as the page has changed since: ask again to make them.",
   // Review before applying (AIA-5, 6.9e): a reply's changes held until the person applies them.
   "assistant.held.title.one": "1 change is waiting for you",
   "assistant.held.title.other": "{count} changes are waiting for you",

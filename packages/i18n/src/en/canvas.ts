@@ -86,7 +86,7 @@ export const canvas = {
   "canvas.richText.role.surface": "Surface",
   // Alt + Enter in rich text (F-ED-27): the element splits in two at the caret.
   "canvas.splitText.notHere":
-    "Shared parts show on other pages too, so only the page's own text can be split.",
+    "The shared Header and Footer, and shared sections, show on other pages too, so only the page's own text can be split.",
   "canvas.splitText.locked":
     "The layout is locked in Content mode: switch to Design mode to split text.",
   // While an element of the shared Header or Footer is selected (1.20, F-ED-7, D7).

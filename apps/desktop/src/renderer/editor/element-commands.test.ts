@@ -373,7 +373,9 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     engine.splitText({ nodeId: "a", field: "text", before: "Hel", after: "lo" });
 
     expect(notify.mock.calls).toEqual([
-      ["Shared parts show on other pages too, so only the page's own text can be split."],
+      [
+        "The shared Header and Footer, and shared sections, show on other pages too, so only the page's own text can be split.",
+      ],
       ["The layout is locked in Content mode: switch to Design mode to split text."],
     ]);
     expect(labels()).toEqual([]);

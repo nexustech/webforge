@@ -67,7 +67,15 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     const { api, copyText, open, user } = setUp("", { ...INFO, mail: true });
     const dialog = await open();
     await dialog.findByText(/Sent with it/);
-    const names = ["Clear Message", "Copy My Message", "Write an Email", "Open a GitHub Issue"];
+    // Clear has nothing to clear; the rest have nothing to send yet (#1797).
+    const writeFirst = "Nothing written yet: say what happened first.";
+    const whyOf: Record<string, string> = {
+      "Clear Message": "Nothing to clear.",
+      "Copy My Message": writeFirst,
+      "Write an Email": writeFirst,
+      "Open a GitHub Issue": writeFirst,
+    };
+    const names = Object.keys(whyOf);
     const reason = (name: string) => {
       const button = dialog.getByRole("button", { name });
       return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -75,11 +83,7 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     for (const name of names) {
       const button = dialog.getByRole("button", { name });
       expect(button.getAttribute("aria-disabled"), name).toBe("true");
-      expect(reason(name), name).toBe(
-        name === "Clear Message"
-          ? "Nothing to clear."
-          : "Nothing written yet: say what happened first.",
-      );
+      expect(reason(name), name).toBe(whyOf[name]);
       // Reachable, so the keyboard hears why; a click does nothing.
       await user.click(button);
     }
