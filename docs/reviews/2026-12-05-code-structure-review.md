@@ -347,31 +347,31 @@ Two pairs need a word in each other's plan:
 
 ### Order
 
-An issue starts when the ones it depends on have merged. Within a stream, the order below also keeps two issues off the same files at once. Days are each stream's total.
+An issue starts when the ones it depends on have merged. Within a stream, the order below also keeps two issues off the same files at once. _Waits for_ holds only what an issue's `Depends on` line says it needs; an issue it should come after, so that a file isn't edited or moved twice, is in _Why here_. Days are each stream's total.
 
 **Stream A (34 days).** The main chain (steps 5 to 10) and the renderer chain (steps 11 to 19) share no files, so a second stream could take either; A carries more than half the work as suggested.
 
-| Step | Issue                             | Days | Waits for                         | Why here                                                                     |
-| ---- | --------------------------------- | ---- | --------------------------------- | ---------------------------------------------------------------------------- |
-| 1    | #1970, #1971, #1972, #1973, #1976 | 4    |                                   | Phase 5: the two bugs, and the helpers later issues use.                     |
-| 2    | #1984                             | 0.5  |                                   | Every new dialog edits `dialog-fit.spec.ts`; split it before #1979 moves it. |
-| 3    | #1978                             | 1.5  | #1977 (B)                         | The fixture, with ten specs moved.                                           |
-| 4    | #1979                             | 2    | #1978, #1984                      | A PR per area, between the steps below.                                      |
-| 5    | #1981                             | 1    |                                   | The fake IPC, before handlers change shape.                                  |
-| 6    | #1986                             | 1    |                                   | Events, in the files #1987 rewrites.                                         |
-| 7    | #1987                             | 4    | #1981, #1986                      | One domain first, then the rest.                                             |
-| 8    | #1988                             | 1    | #1987                             | `withSite` wraps a domain's method.                                          |
-| 9    | #2003                             | 2.5  | #1981, #1989 (B)                  | The same handler files as steps 7 and 8.                                     |
-| 10   | #2005                             | 1    | #1972, #2003, #1989 and #2004 (B) | Moves only, so last in main.                                                 |
-| 11   | #2002                             | 1    |                                   | Typed ids before a new helper takes one.                                     |
-| 12   | #2006                             | 3    | #1973                             | Services for editor areas; it edits `App.tsx` first.                         |
-| 13   | #2007                             | 1.5  | #1973, #2002, #2006               | The shell area and `registerCommandDialog`.                                  |
-| 14   | #2008                             | 2    | #2007                             | The start screen lists the same areas.                                       |
-| 15   | #2011                             | 1    | #2006                             | Makes required only what is not a service by then.                           |
-| 16   | #2010                             | 2.5  | #2007, #2011                      | The two controllers, then the file splits.                                   |
-| 17   | #2009                             | 2    | #1971, #2010                      | Converts the loads the controllers leave.                                    |
-| 18   | #2000                             | 1.5  |                                   | Any time; agree the order with #1756 and #1757.                              |
-| 19   | #2012                             | 1    | #2006 to #2011                    | Moves only, so last in the renderer.                                         |
+| Step | Issue                             | Days | Waits for        | Why here                                                                                |
+| ---- | --------------------------------- | ---- | ---------------- | --------------------------------------------------------------------------------------- |
+| 1    | #1970, #1971, #1972, #1973, #1976 | 4    |                  | Phase 5: the two bugs, and the helpers later issues use.                                |
+| 2    | #1984                             | 0.5  |                  | Every new dialog edits `dialog-fit.spec.ts`; split it before #1979 moves it.            |
+| 3    | #1978                             | 1.5  | #1977 (B)        | The fixture, with ten specs moved.                                                      |
+| 4    | #1979                             | 2    | #1978            | A PR per area, between the steps below; after #1984 for `dialog-fit.spec.ts`.           |
+| 5    | #1981                             | 1    |                  | The fake IPC, before handlers change shape.                                             |
+| 6    | #1986                             | 1    |                  | Events, in the files #1987 rewrites.                                                    |
+| 7    | #1987                             | 4    | #1981, #1986     | One domain first, then the rest.                                                        |
+| 8    | #1988                             | 1    | #1987            | `withSite` wraps a domain's method.                                                     |
+| 9    | #2003                             | 2.5  | #1981, #1989 (B) | After #1987 and #1988: the same handler files.                                          |
+| 10   | #2005                             | 1    |                  | Moves only, so last in main: after #1972, #1987, #1988, #2003, and #1989 and #2004 (B). |
+| 11   | #2002                             | 1    |                  | Typed ids before a new helper takes one.                                                |
+| 12   | #2006                             | 3    | #1973            | Services for editor areas; it edits `App.tsx` first.                                    |
+| 13   | #2007                             | 1.5  | #1973, #2002     | The shell area and `registerCommandDialog`; after #2006, which edits `App.tsx` first.   |
+| 14   | #2008                             | 2    | #2007            | The start screen lists the same areas.                                                  |
+| 15   | #2011                             | 1    | #2006            | Makes required only what is not a service by then.                                      |
+| 16   | #2010                             | 2.5  | #2007            | The two controllers, then the file splits; `theme-edits.ts` after #2006 and #2011.      |
+| 17   | #2009                             | 2    | #1971            | After #2010: it converts the loads the controllers leave.                               |
+| 18   | #2000                             | 1.5  |                  | Any time; agree the order with #1756 and #1757.                                         |
+| 19   | #2012                             | 1    |                  | Moves only, so last in the renderer: after #2006, #2007, #2008, #2009, #2010 and #2011. |
 
 **Stream B (19.5 days)**
 
@@ -381,7 +381,7 @@ An issue starts when the ones it depends on have merged. Within a stream, the or
 | 2    | #1985                      | 1.5  |                             | Before #1982, #1987 and #1997 change what the scaffolds write.       |
 | 3    | #1980                      | 1    |                             | Builders for the core packages' tests, before those packages change. |
 | 4    | #1989                      | 2    |                             | Its session fixture unblocks #2003 (A).                              |
-| 5    | #1992                      | 1.5  | #1974                       | The same file, `store-types.ts`.                                     |
+| 5    | #1992                      | 1.5  |                             | After #1974: the same file, `store-types.ts`.                        |
 | 6    | #1993                      | 1    |                             |                                                                      |
 | 7    | #1990                      | 2    | #1968, #1991's first PR (C) | `nodesAt` is built on the walker.                                    |
 | 8    | #1995                      | 1    | #1643                       | It uses #1643's `collects`.                                          |
@@ -392,16 +392,16 @@ An issue starts when the ones it depends on have merged. Within a stream, the or
 
 **Stream C (12.5 days)**
 
-| Step | Issue | Days | Waits for                      | Why here                                                                       |
-| ---- | ----- | ---- | ------------------------------ | ------------------------------------------------------------------------------ |
-| 1    | #1975 | 1    |                                | Phase 5; with #1976 (A) for `optionsOf`.                                       |
-| 2    | #1991 | 3    |                                | Its first PR unblocks #1990 (B).                                               |
-| 3    | #1997 | 1.5  | #1975                          | Before #1640, #1641 and #1642 add to the same section families.                |
-| 4    | #1999 | 1.5  |                                |                                                                                |
-| 5    | #1982 | 1    |                                | After #1985 (B), so the scaffold is edited once.                               |
-| 6    | #2001 | 2    | #1975                          | The file split, then the hooks.                                                |
-| 7    | #1994 | 1.5  |                                | After #1974, #1991, #1992, #1999 and #2000, which add, move or delete exports. |
-| 8    | #2013 | 1    | #1975, #1995 (B), #1997, #1999 | Moves only, so last in the catalogue.                                          |
+| Step | Issue | Days | Waits for | Why here                                                                       |
+| ---- | ----- | ---- | --------- | ------------------------------------------------------------------------------ |
+| 1    | #1975 | 1    |           | Phase 5; with #1976 (A) for `optionsOf`.                                       |
+| 2    | #1991 | 3    |           | Its first PR unblocks #1990 (B).                                               |
+| 3    | #1997 | 1.5  | #1975     | Before #1640, #1641 and #1642 add to the same section families.                |
+| 4    | #1999 | 1.5  |           |                                                                                |
+| 5    | #1982 | 1    |           | After #1985 (B), so the scaffold is edited once.                               |
+| 6    | #2001 | 2    | #1975     | The file split, then the hooks.                                                |
+| 7    | #1994 | 1.5  |           | After #1974, #1991, #1992, #1999 and #2000, which add, move or delete exports. |
+| 8    | #2013 | 1    |           | Moves only, so last in the catalogue: after #1975, #1995 (B), #1997 and #1999. |
 
 **What starts first.** Nothing waits on the bugs (#1968 to #1971). Five issues unblock the most and wait for nothing: #1973, #1975, #1977, #1981 and #1991. The four that only move files (#2005, #2012, #2013 and #1979's per-area PRs) conflict with open PRs and belong between blocks of feature work.
 
