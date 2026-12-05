@@ -57,10 +57,12 @@ export type Command = {
    */
   readonly disabledReason?: DisabledReasonText | undefined;
   /**
-   * What the title bar's button says it does, already translated, where that's more than the
-   * label (#1011): "Undo Edited Heading text", where menus have "Undo".
+   * Its label with what it acts on, already translated, where that's more than the label: Undo's
+   * "Undo Edited Heading text" (#1011, #1739). The title bar's tooltip, the menus (the title
+   * bar's and macOS's) and the command box show it; the title bar's button keeps `label` as its
+   * name, as the words it shows.
    */
-  readonly tooltip?: string | undefined;
+  readonly fullLabel?: string | undefined;
   /**
    * How things stand, already translated, for its title-bar button to show in place of a name
    * (#1009): Site Check's "5 to fix · 13 tips". Its tooltip and its name for a screen reader
@@ -152,7 +154,7 @@ export type CommandSpec = Omit<
 type CommandChanges = Partial<
   Pick<
     Command,
-    "label" | "enabled" | "disabledReason" | "tooltip" | "status" | "shortStatus" | "checked"
+    "label" | "enabled" | "disabledReason" | "fullLabel" | "status" | "shortStatus" | "checked"
   >
 >;
 
@@ -286,7 +288,7 @@ export function createCommandRegistry({
         next.label === command.label &&
         next.enabled === command.enabled &&
         next.disabledReason === command.disabledReason &&
-        next.tooltip === command.tooltip &&
+        next.fullLabel === command.fullLabel &&
         next.status === command.status &&
         next.shortStatus === command.shortStatus &&
         next.checked === command.checked

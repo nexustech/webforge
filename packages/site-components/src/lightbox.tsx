@@ -8,8 +8,9 @@ import { BUTTON_CLASSES } from "./typography.js";
  * with the image clicked, large, with its caption. Opened as a modal, it keeps the focus in it and the page
  * behind it out of reach and still; Esc, its button or a click beside it closes it. The image is a
  * `<picture>` the script gives the image's own sources, as wide as the screen (`sizes="100vw"`), so
- * a phone doesn't load the largest file. A swipe moves through the images, while scrolling up and
- * down and zooming with two fingers stay the browser's (`touch-pan-y`).
+ * a phone doesn't load the largest file; it's empty until then (#1924). A swipe moves through the
+ * images, while scrolling up and down and zooming with two fingers stay the browser's
+ * (`touch-pan-y`).
  *
  * `single`, the one a page shares for its Images that open larger (3.20, #646): one picture,
  * without the previous and next buttons or the count. A Gallery has a lightbox of its own.
@@ -43,13 +44,12 @@ export function Lightbox({
           </button>
         </form>
         <figure className="flex w-full flex-col items-center gap-2">
-          <picture data-wf-lightbox-picture="">
-            <img
-              className="max-h-[70vh] w-auto max-w-full touch-pan-y rounded-box object-contain"
-              alt=""
-              data-wf-lightbox-image=""
-            />
-          </picture>
+          {/* Empty until a picture is opened: the script adds its image then (#1924), as an
+              `<img>` needs a `src`. Its look is set here, where the export finds its classes. */}
+          <picture
+            className="[&_img]:max-h-[70vh] [&_img]:w-auto [&_img]:max-w-full [&_img]:touch-pan-y [&_img]:rounded-box [&_img]:object-contain"
+            data-wf-lightbox-picture=""
+          />
           <figcaption className="text-center empty:hidden" data-wf-lightbox-caption="" />
         </figure>
         {single ? null : (
