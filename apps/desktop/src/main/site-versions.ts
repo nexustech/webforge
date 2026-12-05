@@ -9,12 +9,14 @@ import {
   type VersionManifest,
   type VersionPublish,
   type VersionReason,
+  type VersionUpdate,
 } from "@webforge/storage";
 import type {
   DeleteVersionResult,
   ListVersionsResult,
   ReadVersionSiteResult,
   SaveVersionResult,
+  UpdateVersionResult,
   VersionSummary,
 } from "../shared/ipc/versions.js";
 import { logFailure } from "./log.js";
@@ -45,6 +47,12 @@ function summaryOf(
     ...(published === undefined
       ? {}
       : { published: { at: published.publishedAt, ...(to === undefined ? {} : { to }) } }),
+    ...(version.renamed === undefined ? {} : { renamed: version.renamed }),
+    ...(version.kept
+      ? { keptBy: "person" as const }
+      : version.liveSite
+        ? { keptBy: "live-site" as const }
+        : {}),
   };
 }
 
@@ -120,6 +128,30 @@ export function saveVersionIn(store: ProjectStore, version: VersionToSave): Vers
   });
   if (saved.kind === "auto") store.pruneAutoVersions(version.kept);
   return saved;
+}
+
+/**
+ * Renames version `id` or keeps it (#1484, #1494): an empty name puts back the one it was saved
+ * with. Neither changes the site, so neither is an undo step.
+ */
+export function updateVersion(
+  site: SiteStore,
+  id: string,
+  update: VersionUpdate,
+): Promise<UpdateVersionResult> {
+  return site.withStore<UpdateVersionResult>(
+    "shared",
+    (store) => {
+      try {
+        return store.updateVersion(id, update) ? { status: "updated" } : { status: "not-found" };
+      } catch (error) {
+        if (error instanceof ReadOnlyProjectError) return failed("read-only");
+        logFailure("Webforge could not change a version of a site", error);
+        return failed("unknown");
+      }
+    },
+    failed,
+  );
 }
 
 /** Deletes version `id`; the space it alone kept is given back as the site closes. */

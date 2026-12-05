@@ -27,6 +27,7 @@ function fakeVersions(overrides: Partial<VersionsApi> = {}) {
   return {
     list: vi.fn(async () => ({ status: "ok" as const, versions: [], bytes: 0 })),
     save: vi.fn(async () => ({ status: "saved" as const, version: summary() })),
+    update: vi.fn<VersionsApi["update"]>(async () => ({ status: "updated" })),
     delete: vi.fn(async () => ({ status: "deleted" as const })),
     readSite: vi.fn<VersionsApi["readSite"]>(async () => ({ status: "not-found" })),
     openAsNewSite: vi.fn<VersionsApi["openAsNewSite"]>(async () => ({ status: "canceled" })),

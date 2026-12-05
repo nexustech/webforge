@@ -11,9 +11,19 @@ const REASON_NAMES = {
   "on-publish": "versionHistory.reason.onPublish",
 } as const satisfies Record<VersionSummary["reason"], MessageKey>;
 
-/** What the panel calls a version: the name it was saved with, or why {appName} saved it. */
-export const versionName = (version: Pick<VersionSummary, "name" | "reason">): string =>
+/**
+ * What the panel calls a version without the person's own name: the name it was saved with, or
+ * why {appName} saved it. What an empty name in Rename… puts back (#1484).
+ */
+export const savedName = (version: Pick<VersionSummary, "name" | "reason">): string =>
   version.name === "" ? t(REASON_NAMES[version.reason]) : version.name;
+
+/**
+ * What the panel, and everything that names a version, calls it: the person's name from Rename…
+ * (#1484), else {@link savedName}.
+ */
+export const versionName = (version: Pick<VersionSummary, "name" | "reason" | "renamed">): string =>
+  version.renamed ?? savedName(version);
 
 /**
  * `text` cut to at most `max` UTF-16 units, as the schemas count a string's length, never inside a

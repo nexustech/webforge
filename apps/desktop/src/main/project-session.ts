@@ -21,6 +21,7 @@ import {
   type StoredBlob,
   type StoredFormats,
   type VersionManifest,
+  type VersionUpdate,
 } from "@webforge/storage";
 import type {
   CleanUpVersionsResult,
@@ -28,6 +29,7 @@ import type {
   ListVersionsResult,
   ReadVersionSiteResult,
   SaveVersionResult,
+  UpdateVersionResult,
 } from "../shared/ipc/versions.js";
 import type {
   CommitResult,
@@ -63,6 +65,7 @@ import {
   listVersions,
   readVersionSite,
   saveVersion,
+  updateVersion,
   type VersionPackageResult,
   type VersionToSave,
   versionPackage,
@@ -107,6 +110,8 @@ export type SessionSite = {
   listVersions(): Promise<ListVersionsResult>;
   /** Saves the site's file as it is as a version (4.6). */
   saveVersion(version: VersionToSave): Promise<SaveVersionResult>;
+  /** Renames a version or keeps it (#1484, #1494). */
+  updateVersion(id: string, update: VersionUpdate): Promise<UpdateVersionResult>;
   /** Deletes a version (4.6). */
   deleteVersion(id: string): Promise<DeleteVersionResult>;
   /** A version's site, to preview or restore it (4.6). */
@@ -361,6 +366,7 @@ export class ProjectSession {
       saveSiteZip: (path) => saveSiteZip(site, path),
       listVersions: () => listVersions(site),
       saveVersion: (version) => saveVersion(site, version),
+      updateVersion: (id, update) => updateVersion(site, id, update),
       deleteVersion: (id) => deleteVersion(site, id),
       readVersionSite: async (id) => {
         const read = await readVersionSite(site, id);

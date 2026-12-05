@@ -52,6 +52,16 @@ const versionSummarySchema = z.strictObject({
       to: z.string().max(DESTINATION_NAME_MAX).optional(),
     })
     .optional(),
+  /**
+   * The person's name for it, from Rename… (#1484); `name` stays the one it was saved with, which
+   * an empty name puts back.
+   */
+  renamed: z.string().max(VERSION_NAME_MAX).optional(),
+  /**
+   * Why pruning never deletes one Webforge saved: the person keeps it (#1494), or the live site
+   * came from it. Absent for the others, and for the person's own, which are always kept.
+   */
+  keptBy: z.enum(["person", "live-site"]).optional(),
 });
 
 /** A version as Version History lists it. */
@@ -104,6 +114,29 @@ const deleteResultSchema = z.discriminatedUnion("status", [
 /** Outcome of deleting a version. */
 export type DeleteVersionResult = z.infer<typeof deleteResultSchema>;
 
+/** What a version's update changes: its name (empty puts back its own), or whether it's kept. */
+const versionUpdateSchema = z
+  .strictObject({
+    name: z.string().trim().max(VERSION_NAME_MAX).optional(),
+    kept: z.boolean().optional(),
+  })
+  .refine((update) => update.name !== undefined || update.kept !== undefined, {
+    message: "An update changes the name or whether the version is kept",
+  });
+
+/** See {@link versionUpdateSchema}. */
+export type VersionUpdate = z.infer<typeof versionUpdateSchema>;
+
+const updateResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("updated") }),
+  /** There is no such version, or no longer. */
+  z.strictObject({ status: z.literal("not-found") }),
+  failureSchema,
+]);
+
+/** Outcome of renaming a version or keeping it. */
+export type UpdateVersionResult = z.infer<typeof updateResultSchema>;
+
 const readSiteResultSchema = z.discriminatedUnion("status", [
   /** The version's site, migrated to this Webforge's site format. */
   z.strictObject({ status: z.literal("ok"), site: siteDocSchema }),
@@ -152,6 +185,15 @@ export const versionsChannels = {
     ]),
     response: saveResultSchema,
   },
+  /**
+   * Renames a version or keeps it (#1484, #1494): one request for both. Neither changes the site,
+   * so neither is an undo step.
+   */
+  updateVersion: {
+    channel: "versions:update",
+    request: z.tuple([sessionIdSchema, z.uuid(), versionUpdateSchema]),
+    response: updateResultSchema,
+  },
   /** Deletes a version. */
   deleteVersion: {
     channel: "versions:delete",
@@ -196,6 +238,8 @@ export interface VersionsApi {
     sessionId: string,
     version: { readonly name: string; readonly reason: z.infer<typeof requestedReasonSchema> },
   ): Promise<SaveVersionResult>;
+  /** Renames version `id` (an empty name puts back its own), or keeps it or stops keeping it. */
+  update(sessionId: string, id: string, update: VersionUpdate): Promise<UpdateVersionResult>;
   /** Deletes version `id`. */
   delete(sessionId: string, id: string): Promise<DeleteVersionResult>;
   /** Version `id`'s site, to preview or restore it. */
