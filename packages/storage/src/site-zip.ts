@@ -8,6 +8,7 @@ import {
   sha256HexSchema,
   siteDocuments,
   siteFromDocuments,
+  VERSION_NAME_MAX,
 } from "@webforge/model";
 // Its browser build: the same synchronous API without the Node build's own `require`, which clashes
 // with the one the desktop app's main bundle declares in a chunk it shares.
@@ -38,8 +39,11 @@ const SITE_ENTRY = "site.json";
 /** What a site's ZIP says it is, so another ZIP is never taken for one. */
 const SITE_ZIP_FORMAT = "webforge-site-zip";
 
-/** The layout this build writes; a ZIP of a later one is from a newer app. */
-const SITE_ZIP_VERSION = 2;
+/**
+ * The layout this build writes; a ZIP of a later one is from a newer app. Version 3 (#1484,
+ * #1494) adds a version's own name and whether the person keeps it.
+ */
+const SITE_ZIP_VERSION = 3;
 
 /**
  * The most a site's ZIP may be, and may hold unpacked: 2 GiB, the most Node reads into memory at
@@ -117,6 +121,13 @@ const manifestShape = z.strictObject({
       reason: z.enum(VERSION_REASONS).optional(),
       createdAt: z.iso.datetime(),
       path: entryPathSchema,
+      /**
+       * The person's name for it, from Rename… (version 3); `name` is the one it was saved with.
+       * Held to what the list takes; one of only spaces is none.
+       */
+      renamed: z.string().trim().max(VERSION_NAME_MAX).optional(),
+      /** Kept by the person (version 3): only a version Webforge saved is, which a new file keeps. */
+      kept: z.literal(true).optional(),
     }),
   ),
   /** What the project keeps beside its site that a round trip keeps. */
@@ -209,8 +220,17 @@ export function siteZipEntries(store: ProjectStore): Map<string, Uint8Array> {
     const path = `versions/${entryPart(version.id)}.json`;
     entries.set(path, jsonEntry(versionSite));
     // Not its picture or where it was published: a copy is published anew (ADR 0018 §2).
-    const { id, name, kind, reason, createdAt } = version;
-    return { id, name, kind, reason, createdAt, path };
+    const { id, name, kind, reason, createdAt, renamed, kept } = version;
+    return {
+      id,
+      name,
+      kind,
+      reason,
+      createdAt,
+      path,
+      ...(renamed === undefined ? {} : { renamed }),
+      ...(kept ? { kept } : {}),
+    };
   });
   const mediaEntries = media.map((item) => {
     const path = `media/${entryPart(item.mediaId)}/${safeFileName(item.originalName, "file")}`;

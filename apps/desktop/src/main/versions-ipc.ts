@@ -114,6 +114,9 @@ export function registerVersionsHandlers(
   registerIpcHandler(ipc, "saveVersion", isTrustedSender, (sessionId, { name, reason }) =>
     save(sessionId, name, reason),
   );
+  registerIpcHandler(ipc, "updateVersion", isTrustedSender, (sessionId, id, update) =>
+    session.forSession(sessionId).updateVersion(id, update),
+  );
   registerIpcHandler(ipc, "deleteVersion", isTrustedSender, (sessionId, id) =>
     session.forSession(sessionId).deleteVersion(id),
   );

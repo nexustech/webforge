@@ -4,7 +4,7 @@ id: settings
 title: Settings
 summary: {appName}'s own preferences, such as its appearance, Simple or Advanced mode, your devices and where updates come from.
 related: [site-settings, the-editor, ai-apps, assistant]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Settings
@@ -32,7 +32,7 @@ Click **Save** to keep your changes. Once you've changed something, clicking out
 
 ## Version History
 
-**Versions kept:** how many of the versions {appName} saves by itself to keep for each site, from 5 to 100 (20 at first). Versions you save yourself are always kept. See [Version History](version-history.md).
+**Versions kept:** how many of the versions {appName} saves by itself to keep for each site, from 5 to 100 (20 at first). Versions you save yourself, and those you [keep](version-history.md#keeping-a-version-saved-for-you), are always kept. See [Version History](version-history.md).
 
 ## Updates
 

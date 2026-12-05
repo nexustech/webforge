@@ -76,6 +76,7 @@ const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
       publishedAt: "2026-10-30T10:00:00.000Z",
       check: "live",
     }),
+  updateVersion: (store) => store.updateVersion("v-imported", { name: "Renamed", kept: true }),
   deleteVersion: (store) => store.deleteVersion("v-imported"),
   pruneAutoVersions: (store) => {
     store.saveVersion("Daily", "daily");

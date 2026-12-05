@@ -109,7 +109,7 @@ The spike adds a minimal `ProjectStore` in `packages/storage` and wires it throu
 
   **The format stays at 1, so a build from before #303 must not write a fingerprinted file.** Such a build changes the rows without updating `user_version`, so the next build that opens the file reads it as `corrupt`. That only concerns development builds from before 24 Oct 2026: no release predates the fingerprint, so the format doesn't need a bump at release. If a build without the fingerprint ever reaches users first, bump the format with the release that adds it, so older builds open such files read-only.
 
-  **Amended by [ADR 0020](0020-storage-format-2.md):** the storage format is now 2 (what a version records). An older build opens a format 2 file read-only.
+  **Amended by [ADR 0020](0020-storage-format-2.md):** the storage format is now 3 (what a version records, then its rename and whether it's kept). An older build opens a newer format's file read-only.
 
   **Why the content check:** a copy of the `.wforge` alone, taken while a commit writes it, can hold some of the commit's pages and the old version of the rest, since the rollback journal that would undo it isn't copied. `quick_check` only sees the b-trees, which can be whole on both sides (macOS CI, #295). `packages/storage/test/torn-copy.test.ts` builds every such copy from two real commits, page by page.
 

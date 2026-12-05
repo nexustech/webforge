@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n";
 import { SITE_NAME_MAX } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { fit, newSiteName, versionName } from "./version-words.js";
+import { fit, newSiteName, savedName, versionName } from "./version-words.js";
 
 describe("what Version History calls things (4.6)", () => {
   it("names a version by its name, or by why it was saved", () => {
@@ -10,6 +10,16 @@ describe("what Version History calls things (4.6)", () => {
     expect(versionName({ name: "", reason: "on-publish" })).toBe(
       t("versionHistory.reason.onPublish"),
     );
+  });
+
+  it("names a renamed version by the person's name, its saved name still to hand (#1484)", () => {
+    const before = { name: "Before deleting 3 pages", reason: "before-site-wide" as const };
+    expect(versionName({ ...before, renamed: "The old menu" })).toBe("The old menu");
+    expect(savedName(before)).toBe("Before deleting 3 pages");
+    expect(versionName({ name: "", reason: "daily", renamed: "Spring opening" })).toBe(
+      "Spring opening",
+    );
+    expect(savedName({ name: "", reason: "daily" })).toBe(t("versionHistory.reason.daily"));
   });
 
   it("offers a new site's name that fits a site's, cutting the version's part short", () => {

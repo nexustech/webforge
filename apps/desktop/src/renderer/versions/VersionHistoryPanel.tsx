@@ -16,20 +16,22 @@ import {
   useRowMenus,
 } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
+import { VERSION_NAME_MAX } from "@webforge/model";
 import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
-import { versionDate, versionName, versionPublished } from "./version-words.js";
+import { NameDialog } from "../shell/NameDialog.js";
+import { savedName, versionDate, versionName, versionPublished } from "./version-words.js";
 
 /** Props of {@link VersionHistoryPanel}. */
 export type VersionHistoryPanelProps = {
   readonly state: VersionListState;
   readonly actions: Pick<
     VersionActions,
-    "preview" | "restore" | "republish" | "remove" | "openAsNewSite" | "cleanUp"
+    "preview" | "restore" | "republish" | "rename" | "keep" | "remove" | "openAsNewSite" | "cleanUp"
   >;
   /** Save Version…: asks for the version's name. */
   readonly onSave: () => void;
@@ -40,24 +42,41 @@ export type VersionHistoryPanelProps = {
 /** A question before what a version's menu does. */
 type Asked = { readonly kind: "restore" | "delete"; readonly version: VersionSummary };
 
-/** What a version's menu opens once it has closed: a question, or Publish's destinations. */
-type MenuChoice = Asked | { readonly kind: "republish"; readonly version: VersionSummary };
+/**
+ * What a version's menu opens once it has closed: a question, the Rename dialog, or Publish's
+ * destinations.
+ */
+type MenuChoice =
+  | Asked
+  | { readonly kind: "republish"; readonly version: VersionSummary }
+  | { readonly kind: "rename"; readonly version: VersionSummary };
 
 /**
  * Version History (F-SITE-4, 4.6): the site's versions, newest first, each with a picture of the
- * canvas, its name (or why {appName} saved it), when, and where and when it was last published;
- * Save Version…; and for each, Preview, Restore…, Republish…, Open as New Site… and Delete…,
- * Restore and Delete asked about first. Beside Undo History in the left column's bottom (A21), with
- * the space the versions use.
+ * canvas, its name (or why {appName} saved it), when, whether the person keeps it, and where and
+ * when it was last published; Save Version…; and for each, Preview, Restore…, Republish…, Open as
+ * New Site…, Rename… (#1484), Keep This Version or Stop Keeping for one {appName} saved (#1494)
+ * and Delete…, Restore and Delete asked about first. Beside Undo History in the left column's
+ * bottom (A21), with the space the versions use.
  */
 export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionHistoryPanelProps) {
   const [asked, setAsked] = useState<Asked | null>(null);
+  // The version being renamed, kept while its dialog closes so its lines stay as they were.
+  const [renaming, setRenaming] = useState<{
+    readonly version: VersionSummary;
+    readonly open: boolean;
+  } | null>(null);
+  const closeRename = () =>
+    setRenaming((shown) => (shown === null ? null : { ...shown, open: false }));
+  // What an empty name puts back, said before and once it's empty.
+  const saved = renaming === null ? "" : savedName(renaming.version);
   const [busy, setBusy] = useState(false);
   // A right-click on a version opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
   // Opened once the menu has closed, so the dialog keeps the focus.
   const menuDialog = useMenuDialog<MenuChoice>((choice) => {
     if (choice.kind === "republish") actions.republish(choice.version);
+    else if (choice.kind === "rename") setRenaming({ version: choice.version, open: true });
     else setAsked(choice);
   });
 
@@ -131,6 +150,7 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
                     <p className="m-0 text-xs text-muted-foreground">
                       {versionDate(version, locale)}
                       {version.reason === "manual" ? null : ` · ${t("versionHistory.automatic")}`}
+                      {version.keptBy === "person" ? ` · ${t("versionHistory.kept")}` : null}
                     </p>
                     {published === undefined ? null : (
                       <p className="m-0 text-xs text-muted-foreground">{published}</p>
@@ -162,6 +182,27 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
                         >
                           {t("versionHistory.openAsNewSite")}
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onSelect={() => menuDialog.choose({ kind: "rename", version })}
+                        >
+                          {t("versionHistory.rename")}
+                        </DropdownMenuItem>
+                        {/* Left out, not greyed out, where it can't apply: the person's own
+                            versions and the live site's are kept anyway (#1494). */}
+                        {version.reason === "manual" || version.keptBy === "live-site" ? null : (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              run(() => actions.keep(version, version.keptBy !== "person"))
+                            }
+                          >
+                            {t(
+                              version.keptBy === "person"
+                                ? "versionHistory.stopKeeping"
+                                : "versionHistory.keep",
+                            )}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           variant="destructive"
@@ -198,6 +239,28 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           </Button>
         </div>
       ) : null}
+      {renaming === null ? null : (
+        <NameDialog
+          open={renaming.open}
+          title={t("versionHistory.rename.title")}
+          label={t("versionHistory.rename.name")}
+          initialValue={versionName(renaming.version)}
+          confirm={t("versionHistory.rename.confirm")}
+          maxLength={VERSION_NAME_MAX}
+          // Only while emptying it would change the name: not for the saved name, unrenamed.
+          describe={(typed) =>
+            renaming.version.renamed === undefined && typed === saved
+              ? undefined
+              : t("versionHistory.rename.emptyHint", { name: saved })
+          }
+          empty={t("versionHistory.rename.empty", { name: saved })}
+          onSubmit={(name) => {
+            closeRename();
+            run(() => actions.rename(renaming.version, name));
+          }}
+          onCancel={closeRename}
+        />
+      )}
       <AlertDialog
         open={asked !== null}
         onOpenChange={(open) => {

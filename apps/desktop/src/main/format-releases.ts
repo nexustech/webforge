@@ -15,6 +15,9 @@ export const RELEASES: readonly ({ readonly version: string } & StoredFormats)[]
   { version: "0.3.1", fileFormat: 2, siteFormat: 22 },
   { version: "0.4.0", fileFormat: 2, siteFormat: 22 },
   { version: "0.5.0", fileFormat: 2, siteFormat: 22 },
+  // The next release, added by the change to file format 3 (#1484, #1494) so the test holds until
+  // it ships; the release checks its site format, and its number if another release goes first.
+  { version: "0.6.0", fileFormat: 3, siteFormat: 24 },
 ];
 
 /** `a` against `b` as versions, part by part: negative, zero or positive. */

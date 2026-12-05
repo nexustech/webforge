@@ -34,6 +34,13 @@ Format 1's `versions` table holds none of this. Its `format_version` always hold
 6. **A version's manifest takes keys it doesn't know,** so a newer Webforge can add one without making its versions unreadable here.
 7. **A site's ZIP carries each version's reason** (ZIP version 2, 4.7). A version 1 ZIP's versions get theirs as the migration gives them. A copy carries no picture and no publish record: it is published anew (ADR 0018 §2).
 
+8. **Addendum: format 3 (#1484, #1494, 5 Dec 2026).** The person can rename a version and keep one Webforge saved, so `versions` gains two columns after format 2's:
+   - `renamed`: the person's name from Rename…, `NULL` while it has none. `name` stays the name the version was saved with ("Before deleting 3 pages"), so an empty name puts it back.
+   - `kept`: `0` or `1`. A `CHECK` lets only an automatic version be kept: the person's own are kept anyway. `pruneAutoVersions` never deletes a kept version and doesn't count it towards Versions kept.
+   - The migration remakes the table as format 1's step does, rowids kept, so the order and which versions the live site came from are as they were. That rule is now one query, `LIVE_SITE_VERSIONS`, which pruning and the list share.
+   - An older Webforge opens a format 3 file read-only, as it does a format 2 file, and lists its versions by name without the new facts. The copy kept before the first write (#1525) opens in the older one. `RELEASES` in `format-releases.ts` gets the next release with file format 3.
+   - A site's ZIP is version 3: each version carries `renamed` and `kept` when it has them, so a backup keeps them. A version 2 ZIP still opens; an older Webforge refuses a version 3 one as from a newer app.
+
 ## Consequences
 
 - 4.6 can record, list, prune and restore versions without a format change. `restoreSite` in the model makes the site a version's, document by document, as one undo step.

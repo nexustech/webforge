@@ -5,7 +5,8 @@ import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { saveVersionIn } from "./site-versions.js";
+import type { SiteStore } from "./site-store.js";
+import { listVersions, saveVersionIn } from "./site-versions.js";
 
 let dir: string;
 let store: ProjectStore;
@@ -52,4 +53,31 @@ it("saves 4.5's on-publish version from the documents the publish read, with its
   expect(saved).toMatchObject({ kind: "auto", reason: "on-publish", publishedTo });
   // The site as the publish read it, not as it was edited since.
   expect(store.readVersionSite(saved.id)?.settings.general.name).toBe("Bakery");
+});
+
+it("marks the live site's version as kept by it only when Webforge saved it (#1494)", async () => {
+  store.saveSite(
+    createSite({ name: "Bakery", language: "en", homeTitle: "Home", notFoundTitle: "404" }),
+  );
+  const mine = store.saveVersion("Spring menu", "manual");
+  store.recordPublish(mine.id, {
+    destinationId: "netlify-1",
+    publishedAt: "2026-11-06T10:00:00.000Z",
+    check: "live",
+  });
+  const daily = store.saveVersion("", "daily");
+  const published = store.saveVersion("", "on-publish");
+  // Only the store is needed, on the side a list reads.
+  const site = {
+    withStore: async <T>(_kind: unknown, work: (open: ProjectStore) => T) => work(store),
+  };
+
+  const listed = await listVersions(site as unknown as SiteStore);
+  expect(
+    listed.status === "ok" ? listed.versions.map(({ id, keptBy }) => [id, keptBy]) : [],
+  ).toEqual([
+    [published.id, "live-site"],
+    [daily.id, undefined],
+    [mine.id, undefined],
+  ]);
 });

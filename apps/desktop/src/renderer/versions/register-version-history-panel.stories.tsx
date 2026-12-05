@@ -14,6 +14,8 @@ const actions = {
   preview: nothing,
   restore: nothing,
   republish: () => undefined,
+  rename: nothing,
+  keep: nothing,
   remove: nothing,
   openAsNewSite: async () => undefined,
   cleanUp: nothing,
@@ -94,3 +96,48 @@ export const At125: Story = {
 
 /** A new site, with no versions yet. */
 export const NoVersions: Story = storyOf({ status: "ok", bytes: 0, versions: [] });
+
+/**
+ * Versions the person renamed (#1484) and versions {appName} saved that they keep (#1494): the
+ * longest row, a kept one with a name of the most a version's name takes, wraps whole.
+ */
+export const RenamedAndKept: Story = storyOf({
+  status: "ok",
+  bytes: 1_048_576,
+  versions: [
+    {
+      id: "6e7f8091-a2b3-4c4d-8e5f-6a7b8c9d0e1f",
+      name: "",
+      reason: "daily",
+      createdAt: "2026-11-06T08:30:00.000Z",
+      bytes: 2048,
+      renamed: "Spring opening",
+      keptBy: "person",
+    },
+    {
+      id: "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      name: "Before deleting 3 pages",
+      reason: "before-site-wide",
+      createdAt: "2026-11-05T16:02:00.000Z",
+      bytes: 1024,
+      renamed:
+        "The menu and opening hours as they were before the summer, kept for the next time we close in August",
+      keptBy: "person",
+    },
+    {
+      id: "4f0c1a52-8d3e-4b6a-9f21-7c5d8e9a0b11",
+      name: "",
+      reason: "daily",
+      createdAt: "2026-11-04T08:30:00.000Z",
+      bytes: 1024,
+    },
+    {
+      id: "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+      name: "",
+      reason: "manual",
+      createdAt: "2026-11-01T10:05:00.000Z",
+      bytes: 524_288,
+      renamed: "The first menu",
+    },
+  ],
+});

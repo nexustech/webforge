@@ -40,6 +40,32 @@ describe("NameDialog (2.21)", () => {
     expect(onSubmit).toHaveBeenCalledWith("About", false);
   });
 
+  it("takes an empty name only when told what one does, and says it under the field (#1484)", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <NameDialog
+        open
+        title="Rename Version"
+        label="Version name"
+        initialValue="The old menu"
+        confirm="Rename"
+        maxLength={20}
+        empty="It will be called “Start of the day” again."
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    const field = screen.getByRole("textbox", { name: "Version name" });
+    expect(screen.queryByText("It will be called “Start of the day” again.")).toBeNull();
+
+    await user.clear(field);
+    expect(screen.getByText("It will be called “Start of the day” again.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+
+    expect(onSubmit).toHaveBeenCalledWith("", false);
+  });
+
   it("says why a name can't be used, with the confirm button off", async () => {
     const { onSubmit, field, confirm, user } = setUp();
 
