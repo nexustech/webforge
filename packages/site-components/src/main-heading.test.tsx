@@ -1,9 +1,11 @@
 import type { NodeDoc } from "@webforge/model";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { EDITOR_RENDER_CONTEXT } from "./library.js";
 import { type HeadingKind, mainHeadingsOf, pageHeadings } from "./main-heading.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
+import { PageHeadingHere, SectionTitle } from "./typography.js";
 
 /** `<h1>` start tags in `html`. */
 const h1s = (html: string) => html.match(/<h1[\s>]/gi)?.length ?? 0;
@@ -140,8 +142,10 @@ describe("a section's title as the page's main heading (#1173)", () => {
       const plain = renderNodesToHtml([doc], siteLibrary, EDITOR_RENDER_CONTEXT);
       expect(h1s(promoted), type).toBe(1);
       expect(promoted, type).toMatch(/<h1 class="font-heading text-h2[^"]*">Our story<\/h1>/);
-      // Only the tag changes.
-      expect(promoted.replace(/<(\/?)h1/g, "<$1h2"), type).toBe(plain);
+      // Only tags change: the title's to h1, and its small titles' to h2, the next level (#1922).
+      const tags = (html: string) => html.replace(/<(\/?)h[1-3]/g, "<$1hN");
+      expect(tags(promoted), type).toBe(tags(plain));
+      expect(promoted, type).not.toMatch(/<h3 class="font-heading text-h3">/);
     }
   });
 
@@ -164,8 +168,9 @@ describe("a section's title as the page's main heading (#1173)", () => {
       '<h1 class="font-heading text-h2">Why people come back</h1>',
     ]);
     expect(main).toContain(">Our story</h2>");
-    // The Features' own items keep their small titles.
-    expect(main).toMatch(/<h3 class="font-heading text-h3">/);
+    // The Features' own items keep their small titles' look, one level under its h1 (#1922).
+    expect(main).toMatch(/<h2 class="font-heading text-h3">/);
+    expect(main).not.toMatch(/<h3 class="font-heading text-h3">/);
   });
 
   it("is the page's own where its only large Heading is in the Footer, an h2 at the same size (5.39)", () => {
@@ -223,5 +228,81 @@ describe("a section's title as the page's main heading (#1173)", () => {
     );
     expect(h1s(main)).toBe(1);
     expect(main).toContain(">Our story</h2>");
+  });
+});
+
+describe("heading levels under the page's main heading (#1922)", () => {
+  const titles = (promoted: boolean) =>
+    renderToStaticMarkup(
+      <PageHeadingHere value={promoted}>
+        <SectionTitle>What we serve</SectionTitle>
+        <SectionTitle size="small">Breakfast</SectionTitle>
+      </PageHeadingHere>,
+    );
+
+  it("makes a small title an h2 in the section that holds the page's h1, in a small title's look", () => {
+    expect(titles(true)).toBe(
+      '<h1 class="font-heading text-h2">What we serve</h1><h2 class="font-heading text-h3">Breakfast</h2>',
+    );
+    // Everywhere else it stays an h3, under its section's h2.
+    expect(titles(false)).toBe(
+      '<h2 class="font-heading text-h2">What we serve</h2><h3 class="font-heading text-h3">Breakfast</h3>',
+    );
+  });
+
+  it("makes a Footer column's title an h2, in a small title's look", () => {
+    expect(
+      renderToStaticMarkup(
+        <SectionTitle size="small" heading="h2">
+          Visit
+        </SectionTitle>,
+      ),
+    ).toBe('<h2 class="font-heading text-h3">Visit</h2>');
+  });
+
+  it("makes a Heading in a Footer column an h2 at every size, keeping each size's look", () => {
+    const footer = (size: string) =>
+      renderPage(
+        {
+          header: [],
+          content: [],
+          footer: [
+            {
+              type: "Footer",
+              props: {
+                ...structuredClone(siteLibrary.components.Footer?.defaults ?? {}),
+                id: "footer",
+                columns: [
+                  {
+                    type: "FooterColumn",
+                    props: {
+                      id: "column",
+                      content: [{ type: "Heading", props: { id: "h", text: "Explore", size } }],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      ).footer;
+    const page = (size: string) =>
+      renderNodesToHtml(
+        [{ type: "Heading", props: { id: "h", text: "Explore", size } }],
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      );
+    const LOOK = { large: "text-h1", medium: "text-h2", small: "text-h3" } as const;
+    const LEVEL = { large: "h1", medium: "h2", small: "h3" } as const;
+    for (const size of ["large", "medium", "small"] as const) {
+      expect(footer(size), size).toMatch(
+        new RegExp(`<h2 class="[^"]*${LOOK[size]}[^"]*">Explore</h2>`),
+      );
+      expect(page(size), size).toMatch(
+        new RegExp(`<${LEVEL[size]} class="[^"]*${LOOK[size]}[^"]*">Explore</${LEVEL[size]}>`),
+      );
+    }
   });
 });
