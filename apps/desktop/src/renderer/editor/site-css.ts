@@ -163,8 +163,8 @@ const sharedListOf = new WeakMap<NodeDoc, readonly NodeDoc[]>();
  * A shared section as a list of nodes whose classes are collected (6.8, #1956): a page holds its
  * copies as references, which render nothing, so the section is collected on its own, once however
  * many copies show it, as they draw it but for their ids. The document keeps an unchanged section
- * between versions, and so does this its list, so its classes are collected again only once it
- * changes.
+ * between versions, and this keeps its list with it, so its classes are collected again only once
+ * it changes.
  */
 function sharedList(section: NodeDoc): readonly NodeDoc[] {
   const kept = sharedListOf.get(section);
