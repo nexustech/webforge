@@ -11,6 +11,7 @@ import {
   type WebforgeApp,
   waitForCanvas,
 } from "./launch.js";
+import { saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
 
 // One Webforge at a time (1.8, P1): a .wforge double-clicked while Webforge runs opens in the
@@ -42,7 +43,7 @@ async function openBakery(): Promise<Page> {
   app = await launchDesktopApp({ args: [bakery], userDataDir: userData });
   const page = await app.firstWindow();
   await waitForCanvas(page);
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus(page)).toHaveText("Saved");
   return page;
 }
 
@@ -108,7 +109,7 @@ test("a save still on its way when a double-clicked site replaces the open one n
   const reloaded = page.waitForEvent("load");
   expect(await launchSecondInstance({ args: [florist], userDataDir: userData })).toBe(0);
   await reloaded;
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 30_000,
   });
 

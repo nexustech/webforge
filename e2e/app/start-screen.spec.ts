@@ -14,6 +14,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
+import { saveStatus } from "./save-status.js";
 import { coloursOf, type Point } from "./screen-colour.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 
@@ -181,7 +182,7 @@ test("creates a blank site, keeps an edit and reopens it from the Recent list", 
   await newSite.getByRole("textbox", { name: "Site name" }).fill("Rosa's Bakery");
   await newSite.getByRole("button", { name: "Create" }).click();
   await waitForCanvas(page);
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus(page)).toHaveText("Saved");
   // The window's title names the site (#1016).
   await expect(page).toHaveTitle("Rosa's Bakery - Webforge");
   // The Blank template: Home, About and Contact, and its "Page not found" page.

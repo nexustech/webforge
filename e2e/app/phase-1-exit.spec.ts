@@ -14,6 +14,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { saveStatus } from "./save-status.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 
 // Phase 1's exit criterion 1 (spec/04, #436): a three-page site built from blank in the editor,
@@ -111,7 +112,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await newSite.getByRole("textbox", { name: "Site name" }).fill("Rosa's Bakery");
   await newSite.getByRole("button", { name: "Create" }).click();
   await waitForCanvas(page);
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus(page)).toHaveText("Saved");
   const blank = built(await readSite(page));
 
   const canvas = () => page.frameLocator(".editor__canvas iframe");
@@ -253,7 +254,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await settings.getByLabel("Email address", { exact: true }).fill("hello@rosas.example");
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings).toHaveCount(0);
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 10_000,
   });
   const done = built(await readSite(page));

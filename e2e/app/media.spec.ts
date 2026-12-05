@@ -7,6 +7,7 @@ import { createSite, type MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 
 // Media import (1.16): files go into the site file unmodified, and the editor shows them through
@@ -142,7 +143,7 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
   const photoPath = join(dir, "Shop front.jpg");
   writeFileSync(photoPath, heroPhoto());
   await stubFileDialogs(running(), photoPath);
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 30_000,
   });
 
@@ -161,7 +162,7 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
   await alt.fill("Our shop front on a sunny morning");
   await alt.blur();
   await panel.getByRole("radio", { name: "Square" }).click();
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 10_000,
   });
 
@@ -327,7 +328,7 @@ test("places a Media image on the Hero from the Edit panel, shows it on the canv
   await alt.fill("Loaves in the window");
   await alt.blur();
   await expect(shown).toHaveAttribute("alt", "Loaves in the window");
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Saved", {
+  await expect(saveStatus(page)).toHaveText("Saved", {
     timeout: 10_000,
   });
 

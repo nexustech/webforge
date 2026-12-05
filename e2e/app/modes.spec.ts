@@ -219,13 +219,37 @@ test.describe("editor modes", () => {
     await expect(frame.locator(".site-faq-item")).toHaveCount(2);
   });
 
-  test("turns Advanced mode on from the View menu", async () => {
+  test("turns Advanced mode on from the View menu, marked in the title bar until turned off there (UR-9)", async () => {
     const page = await openSite();
+    const bar = page.getByRole("banner");
+    const mark = bar.getByRole("button", { name: "Advanced", exact: true });
+    const status = bar.getByRole("status", { name: "Editor mode" });
+    // Simple shows nothing (#1749), and its status is there, empty, for a screen reader to watch.
+    await expect(mark).toHaveCount(0);
+    await expect(status).toHaveText("");
 
     await chooseFromMenu(app as ElectronApplication, page, "View", "Use Advanced Mode");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect
       .poll(() => hasMenuItem(app as ElectronApplication, page, "View", "Use Simple Mode"))
+      .toBe(true);
+    // One form shows at each width; it's there, and a screen reader heard the change.
+    await expect(mark).toBeVisible();
+    await expect(status).toHaveText("Advanced mode on");
+
+    // By keyboard: Enter on the mark offers Use Simple Mode, and Enter again takes it. (A click
+    // opens the same menu: AdvancedModeMark.test.tsx.)
+    await mark.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Use Simple Mode" })).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(mark).toHaveCount(0);
+    await expect(status).toHaveText("Simple mode on");
+    // The focus goes to the mark's neighbour, not to the page.
+    await expect(modeButton(page, "Design")).toBeFocused();
+    await expect
+      .poll(() => hasMenuItem(app as ElectronApplication, page, "View", "Use Advanced Mode"))
       .toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { watchLogs } from "../testing/log-watch.test-helper.js";
 import {
   type NetlifyDestinationApi,
   NetlifyDestinationForm,
@@ -130,13 +131,19 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     });
   });
 
-  it("shows the token typed on request (#1735)", async () => {
+  it("shows the token typed on request, and writes it nowhere (#1735, #1794)", async () => {
     const { user } = setUp();
+    const logs = watchLogs();
     const token = screen.getByLabelText<HTMLInputElement>("Personal access token");
+    await user.type(token, "test-only-token-1794");
     expect(token.type).toBe("password");
 
     await user.click(screen.getByRole("button", { name: "Show token" }));
     expect(token.type).toBe("text");
+    await user.click(screen.getByRole("button", { name: "Show token" }));
+    expect(token.type).toBe("password");
+    expect(logs.holds("test-only-token-1794")).toBe(false);
+    logs.stop();
   });
 
   it("offers Sign In with Netlify only once the app can, and signs in in the browser", async () => {
