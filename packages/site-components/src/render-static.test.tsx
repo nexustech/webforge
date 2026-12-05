@@ -1861,8 +1861,11 @@ describe("renderNodesToHtml", () => {
         /^<section class="site-gallery bg-base-100 px-4 py-16" data-wf-gallery="">/,
       );
       expect(html).toContain('<dialog class="modal" aria-label="Image viewer" data-wf-lightbox=""');
-      expect(html).toContain('<picture data-wf-lightbox-picture="">');
-      expect(html).toContain("touch-pan-y");
+      // Its picture empty until one is opened, as an `<img>` needs a `src` (#1924), the image's
+      // look set on it.
+      expect(html).toContain("[&amp;_img]:touch-pan-y [&amp;_img]:rounded-box");
+      expect(html).toMatch(/<picture class="[^"]*" data-wf-lightbox-picture=""><\/picture>/);
+      expect(html.slice(html.indexOf("<dialog"))).not.toContain("<img");
       expect(html).toContain('aria-label="Close"');
       const gallery = (images: readonly Record<string, unknown>[]): NodeDoc => ({
         type: "Gallery",
