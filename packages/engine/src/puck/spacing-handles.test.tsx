@@ -2,6 +2,7 @@
 
 import { type Breakpoint, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import fc from "fast-check";
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -547,6 +548,35 @@ describe("firstClearAlong (#1826, #1957)", () => {
     const half = 21.431379445653977;
     expect(high + half - half).toBeLessThan(high);
     expect(firstClearAlong(200, 1000, half, [{ low: 100, high }])).toBe(high + half);
+  });
+
+  it("always ends, either way, with a place clear of every span or none (fractional boxes)", () => {
+    const span = fc
+      .tuple(
+        fc.double({ min: -500, max: 1500, noNaN: true }),
+        fc.double({ min: 0, max: 600, noNaN: true }),
+      )
+      .map(([low, length]) => ({ low, high: low + length }));
+    fc.assert(
+      fc.property(
+        fc.double({ min: -500, max: 1500, noNaN: true }),
+        fc.double({ min: -500, max: 1500, noNaN: true }),
+        fc.double({ min: 0, max: 40, noNaN: true }),
+        fc.array(span, { maxLength: 12 }),
+        (from, to, half, spans) => {
+          const x = firstClearAlong(from, to, half, spans);
+          if (x === undefined) return;
+          // Within the stretch searched, and past every span it met: none overlaps it by more than
+          // a rounding error.
+          expect(Math.min(from, to) - 1e-6 <= x && x <= Math.max(from, to) + 1e-6).toBe(true);
+          for (const each of spans) {
+            const overlap = Math.min(each.high, x + half) - Math.max(each.low, x - half);
+            expect(overlap).toBeLessThan(1e-6);
+          }
+        },
+      ),
+      { numRuns: 2000 },
+    );
   });
 });
 
