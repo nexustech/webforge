@@ -525,7 +525,7 @@ for (const size of [
   { width: 1280, height: 800 },
   { width: 1366, height: 768 },
 ]) {
-  test(`a press on each grip reaches it, clear of the section's bar, ${size.width} × ${size.height} (#1957)`, async () => {
+  test(`a press on each grip reaches it, clear of the section's bar and the canvas's edges, ${size.width} × ${size.height} (#1957, #2015)`, async () => {
     app = await launchDesktopApp();
     page = await app.firstWindow();
     await waitForCanvas(page);
@@ -554,10 +554,11 @@ for (const size of [
         .first();
       await outside.getByRole("radio", { name: "L", exact: true }).click();
       await expect(sections.nth(index)).toHaveCSS("margin-top", "64px");
-      // The top and bottom grips, padding and margin, which a bar above or below can cover. A
-      // full-width section's right padding grip is under the canvas's resize handle: #2015.
+      // Every grip: the top and bottom ones, which a bar above or below can cover (#1957), and a
+      // full-width section's left and right padding grips on the page's edges, beside the canvas's
+      // resize handles (#2015).
       for (const [property, sides] of [
-        ["padding", ["top", "bottom"]],
+        ["padding", ["top", "right", "bottom", "left"]],
         ["margin", ["top", "bottom"]],
       ] as const) {
         for (const side of sides) {

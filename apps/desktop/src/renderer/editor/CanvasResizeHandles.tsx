@@ -14,8 +14,15 @@ import { clampWidth, deviceAt, snappedWidth, viewportFor } from "../shell/canvas
 /** A step of the keyboard's arrows, and with Shift, in CSS pixels. */
 const KEY_STEP = { normal: 10, large: 50 } as const;
 
-/** Where the canvas frame is in its container, in screen pixels. */
-type FrameBox = { readonly left: number; readonly right: number };
+/** Where the canvas frame is in its container, and the container's width, in screen pixels. */
+type FrameBox = { readonly left: number; readonly right: number; readonly width: number };
+
+/**
+ * A handle's width, in screen pixels (`.canvas-resize__handle`): it sits just outside the frame's
+ * edge, not across it, so it takes no press meant for the page, such as a full-width section's
+ * padding grip on the page's edge (#2015).
+ */
+const HANDLE_WIDTH = 8;
 
 /** A drag in progress: where it started, and the width it shows now. */
 type Drag = {
@@ -31,13 +38,17 @@ function frameBox(container: HTMLElement): FrameBox | null {
   if (frame === null) return null;
   const outer = container.getBoundingClientRect();
   const box = frame.getBoundingClientRect();
-  return box.width === 0 ? null : { left: box.left - outer.left, right: box.right - outer.left };
+  return box.width === 0
+    ? null
+    : { left: box.left - outer.left, right: box.right - outer.left, width: outer.width };
 }
 
 /** The readout while the width changes: "768 px · Tablet". */
 /** Whether two measurements put the frame's edges in the same places. */
 function sameEdges(a: FrameBox | null, b: FrameBox | null): boolean {
-  return a === null || b === null ? a === b : a.left === b.left && a.right === b.right;
+  return a === null || b === null
+    ? a === b
+    : a.left === b.left && a.right === b.right && a.width === b.width;
 }
 
 function readout(width: number, devices: readonly CustomDevice[]): string {
@@ -118,6 +129,16 @@ export function CanvasResizeHandles({
   const centre = (box.left + box.right) / 2;
   const shown = drag?.width ?? width;
   const half = (shown * zoom) / 2;
+  // Each just outside its edge (#2015). An edge with less room than a handle beside it, inside the
+  // container, keeps its handle inside, over the page: the container clips what's past it (#134).
+  // An edge past the container, the frame zoomed wider than it, leaves its handle there, clipped,
+  // as before: never drawn over the page at the container's side.
+  const leftEdge = centre - half;
+  const rightEdge = centre + half;
+  const at = {
+    left: leftEdge >= 0 ? Math.max(0, leftEdge - HANDLE_WIDTH) : leftEdge - HANDLE_WIDTH,
+    right: rightEdge <= box.width ? Math.min(rightEdge, box.width - HANDLE_WIDTH) : rightEdge,
+  };
 
   const start = (side: Drag["side"]) => (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -158,7 +179,7 @@ export function CanvasResizeHandles({
       tabIndex={0}
       data-side={side}
       className="canvas-resize__handle"
-      style={{ left: side === "left" ? centre - half : centre + half }}
+      style={{ left: at[side] }}
       onPointerDown={start(side)}
       onPointerMove={move}
       onPointerUp={end}

@@ -45,6 +45,7 @@ import {
   imageSizes,
   MAX_COLUMNS,
 } from "./column-layouts.js";
+import { IMAGE_SHAPE, IMAGE_SHAPES, type ImageShape } from "./image-shapes.js";
 
 const ALIGNMENTS = ["left", "centre", "right"] as const;
 /** Where an element sits across its section: Left, Centre or Right. */
@@ -70,24 +71,6 @@ const IMAGE_WIDTH_PX = { small: 320, medium: 448, large: 672, full: undefined } 
 /** An Image across its section, by its alignment. */
 const IMAGE_ALIGN_CLASS = { left: "mr-auto", centre: "mx-auto", right: "ml-auto" } as const;
 
-/**
- * An Image's shapes (3.19, PF-2): its picture's own (Original), or one it is cut to fill around its
- * focal point (F-ED-21), its width ÷ its height; or a set height across its width.
- */
-const IMAGE_SHAPES = ["original", "square", "landscape", "wide", "portrait", "height"] as const;
-type ImageShape = (typeof IMAGE_SHAPES)[number];
-/**
- * Each shape cut to a ratio, its width ÷ its height, and its classes, all of them setting the
- * picture's height and shape, so one device's replace another's. Original keeps the crop's shape
- * from Media, which the canvas gives as `--picture-ratio`, else the picture's own.
- */
-const IMAGE_SHAPE = {
-  original: { classes: "h-auto aspect-[var(--picture-ratio,auto)]", ratio: undefined },
-  square: { classes: "h-auto aspect-square", ratio: 1 },
-  landscape: { classes: "h-auto aspect-4/3", ratio: 4 / 3 },
-  wide: { classes: "h-auto aspect-video", ratio: 16 / 9 },
-  portrait: { classes: "h-auto aspect-3/4", ratio: 3 / 4 },
-} as const satisfies Record<Exclude<ImageShape, "height">, unknown>;
 const IMAGE_HEIGHTS = ["small", "medium", "large"] as const;
 type ImageHeight = (typeof IMAGE_HEIGHTS)[number];
 /** How high each height token is, in pixels, and its class (`h-60` is 15rem). */

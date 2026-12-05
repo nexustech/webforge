@@ -33,12 +33,29 @@ function setUp(width: number, zoom = 1) {
 }
 
 describe("CanvasResizeHandles (F-ED-25, UX-8)", () => {
-  it("sits on the frame's edges", () => {
+  it("sits just outside the frame's edges, off the page (#2015)", () => {
     const { handle } = setUp(600);
 
-    expect(handle("left").style.left).toBe("200px");
+    // 8 px wide: the left one ends at the frame's left edge, the right one starts at its right.
+    expect(handle("left").style.left).toBe("192px");
     expect(handle("right").style.left).toBe("800px");
     expect(handle("right").getAttribute("aria-valuenow")).toBe("600");
+  });
+
+  it("stays inside the canvas where the frame's edge has less room than it, only there (#2015)", () => {
+    const { handle } = setUp(996);
+
+    // 2 px of room each side: inside the canvas, over the page's edge.
+    expect(handle("left").style.left).toBe("0px");
+    expect(handle("right").style.left).toBe("992px");
+  });
+
+  it("stays past the canvas's side, clipped, for a frame zoomed wider than it (#134, #2015)", () => {
+    const { handle } = setUp(1200);
+
+    // Never drawn over the page at the canvas's side.
+    expect(handle("left").style.left).toBe("-108px");
+    expect(handle("right").style.left).toBe("1100px");
   });
 
   it("drags an edge to a width twice as far, snapping to a device, with a live readout", () => {

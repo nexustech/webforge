@@ -24,6 +24,7 @@ import v20Site from "../test/fixtures/v20/site.json" with { type: "json" };
 import v21Site from "../test/fixtures/v21/site.json" with { type: "json" };
 import v22Site from "../test/fixtures/v22/site.json" with { type: "json" };
 import v23Site from "../test/fixtures/v23/site.json" with { type: "json" };
+import v24Site from "../test/fixtures/v24/site.json" with { type: "json" };
 import { FORMAT_5_DAISYUI_THEMES } from "./format-5-themes.js";
 import type { PageId, SharedSectionId } from "./ids.js";
 import {
@@ -175,6 +176,13 @@ const boxSidesInPixels =
     throw new Error("No migration from format 22");
   });
 
+/** Format 23 → 24 (`MIGRATIONS[23]`). */
+const galleryAcrossKept =
+  MIGRATIONS[23] ??
+  ((): never => {
+    throw new Error("No migration from format 23");
+  });
+
 /** Format 5 → 16, each step's own fixture tested below: what the later steps do to an older one. */
 function latest(site: Record<string, unknown> & { formatVersion: 5 }): unknown {
   return exampleMarks(
@@ -217,14 +225,14 @@ const asFormat16 = (site: Record<string, unknown>) =>
 
 /**
  * `site` as format 16 had it: format 17 gives its theme an empty list of the person's own colours
- * (TC-1a, #1217), and formats 18 to 23 change nothing a site without a split Header or a
- * _Columns_ Footer has (HF-1, HF-2, HF-4, HH-2, C4a) but its Heroes' overlay, which they had always drawn
+ * (TC-1a, #1217), and formats 18 to 24 change nothing a site without a split Header or a
+ * _Columns_ Footer has (HF-1, HF-2, HF-4, HH-2, C4a, #1531) but its Heroes' overlay, which they had always drawn
  * (HH-3), so what the steps before made of it is compared as it was.
  */
 function atFormat16<T extends { formatVersion: number; theme: object }>(site: T) {
   const { ownColors, ...theme } = site.theme as { ownColors?: unknown };
   expect(ownColors).toEqual([]);
-  expect(site.formatVersion).toBe(23);
+  expect(site.formatVersion).toBe(24);
   return { ...withoutHeroOverlays(withoutFooterColumns(site)), theme, formatVersion: 16 };
 }
 
@@ -324,19 +332,67 @@ function widthsOf(...nodes: { type: string; props: Record<string, unknown> }[]):
 }
 
 describe("migrateSite", () => {
-  it("opens the format 23 fixture unchanged, with its sides in px (C4a)", () => {
+  it("opens the format 24 fixture unchanged, with its Gallery's settings and a picture's link (#1531)", () => {
+    const site = migrateSite(v24Site);
+
+    expect(site).toEqual(v24Site);
+    expect(site.formatVersion).toBe(SITE_FORMAT_VERSION);
+    expect(JSON.stringify(site)).toContain('"across":"6"');
+    expect(JSON.stringify(site)).toContain('"pageId":"cakes00000000000"');
+  });
+
+  it("opens the format 23 fixture as format 24, as it was, with its sides in px (C4a)", () => {
     const site = migrateSite(v23Site);
 
-    expect(site).toEqual(v23Site);
-    expect(site.formatVersion).toBe(SITE_FORMAT_VERSION);
+    expect(site).toEqual({ ...v23Site, formatVersion: 24 });
     expect(JSON.stringify(site)).toContain('"top":72');
     expect(JSON.stringify(site)).toContain('"top":12');
   });
 
-  it("opens the format 22 fixture as format 23, as it was, with its logo for dark backgrounds", () => {
+  it("gives a Natural shapes Gallery without a count the three it showed, and leaves the rest (#1531)", () => {
+    const gallery = (props: Record<string, unknown>) => ({
+      type: "Gallery",
+      props: { id: "g", images: [], ...props },
+    });
+    const site = {
+      formatVersion: 23,
+      pages: {
+        home: {
+          doc: {
+            content: [
+              gallery({ variant: "masonry" }),
+              gallery({ variant: "masonry", across: "5" }),
+              gallery({ variant: "grid" }),
+              gallery({}),
+            ],
+          },
+        },
+      },
+    };
+
+    const migrated = galleryAcrossKept(site) as typeof site;
+    expect(migrated.pages.home.doc.content.map((node) => node.props)).toEqual([
+      { id: "g", images: [], variant: "masonry", across: "3" },
+      { id: "g", images: [], variant: "masonry", across: "5" },
+      { id: "g", images: [], variant: "grid" },
+      { id: "g", images: [] },
+    ]);
+    expect(galleryAcrossKept({ formatVersion: 23 })).toEqual({ formatVersion: 24 });
+  });
+
+  it("is refused as a newer format by a build that reads format 23, never opened to lose its settings", () => {
+    const error = formatError(() =>
+      migrateSiteWith(v24Site, { migrations: MIGRATIONS, currentVersion: 23 }),
+    );
+
+    expect(error.code).toBe("newer-format");
+    expect(error.formatVersion).toBe(24);
+  });
+
+  it("opens the format 22 fixture as format 24, as it was, with its logo for dark backgrounds", () => {
     const site = migrateSite(v22Site);
 
-    expect(site).toEqual({ ...v22Site, formatVersion: 23 });
+    expect(site).toEqual({ ...v22Site, formatVersion: 24 });
     expect(site.settings.general.logoOnDark).toBe("logodark00000000");
     expect(boxSidesInPixels({ formatVersion: 22 })).toEqual({ formatVersion: 23 });
   });
@@ -350,19 +406,19 @@ describe("migrateSite", () => {
     expect(error.formatVersion).toBe(23);
   });
 
-  it("opens the format 21 fixture as format 23, as it was, with no logo for dark backgrounds", () => {
+  it("opens the format 21 fixture as format 24, as it was, with no logo for dark backgrounds", () => {
     const site = migrateSite(v21Site);
 
-    expect(site).toEqual({ ...v21Site, formatVersion: 23 });
+    expect(site).toEqual({ ...v21Site, formatVersion: 24 });
     expect(site.settings.general.logoOnDark).toBeUndefined();
     expect(heroPropsIn(site)[0]).toMatchObject({ overlay: "40", overlayColor: "base" });
     expect(logoOnDark({ formatVersion: 21 })).toEqual({ formatVersion: 22 });
   });
 
-  it("opens the format 20 fixture as format 23, its Hero's overlay the 70% Neutral it had (HH-3)", () => {
+  it("opens the format 20 fixture as format 24, its Hero's overlay the 70% Neutral it had (HH-3)", () => {
     const site = migrateSite(v20Site);
 
-    expect(site).toEqual(withHeroOverlays({ ...v20Site, formatVersion: 23 }));
+    expect(site).toEqual(withHeroOverlays({ ...v20Site, formatVersion: 24 }));
     expect(heroPropsIn(site)[0]).toMatchObject({ overlay: "70", overlayColor: "neutral" });
     const footer = site.layout.footer.find((node) => node.type === "Footer");
     expect(footer?.props).toMatchObject({ variant: "columns", text: "© Rosa's Bakery, Hightown" });
@@ -373,7 +429,7 @@ describe("migrateSite", () => {
     const site = migrateSite(v19Site);
 
     // Its Footer, Centred, as it was, with no columns.
-    expect(site).toEqual(withHeroOverlays(withFooterColumns({ ...v19Site, formatVersion: 23 })));
+    expect(site).toEqual(withHeroOverlays(withFooterColumns({ ...v19Site, formatVersion: 24 })));
     expect(site.layout.header[0]?.props).toMatchObject({ variant: "split", button: true });
   });
 
@@ -456,7 +512,7 @@ describe("migrateSite", () => {
     const site = migrateSite(v18Site);
 
     // Its logo kept (HF-1); the link hidden in the menu, as the menu editor hides one.
-    expect(site).toEqual(withHeroOverlays(withFooterColumns({ ...v19Site, formatVersion: 23 })));
+    expect(site).toEqual(withHeroOverlays(withFooterColumns({ ...v19Site, formatVersion: 24 })));
     expect(site.settings.general.logo).toBe("logo0000000000aa");
     expect(site.menu.items.map((item) => item.hidden)).toEqual([false, false, false, true]);
   });
@@ -546,7 +602,7 @@ describe("migrateSite", () => {
   it("opens the format 17 fixture as format 20, as it was, with no logo (HF-1)", () => {
     const site = migrateSite(v17Site);
 
-    expect(site).toEqual(withHeroOverlays(withFooterColumns({ ...v17Site, formatVersion: 23 })));
+    expect(site).toEqual(withHeroOverlays(withFooterColumns({ ...v17Site, formatVersion: 24 })));
     expect(headerLogo({ formatVersion: 17 })).toEqual({ formatVersion: 18 });
     expect(site.settings.general.logo).toBeUndefined();
     expect(site.theme.ownColors).toEqual([
@@ -560,7 +616,7 @@ describe("migrateSite", () => {
 
     expect(withoutHeroOverlays(withoutFooterColumns(site))).toEqual({
       ...v16Site,
-      formatVersion: 23,
+      formatVersion: 24,
       theme: { ...v16Site.theme, ownColors: [] },
     });
     // A list already there is kept, and a theme that isn't a record is left for validation.
@@ -1298,6 +1354,8 @@ const LAYOUT_WIDTHS: Readonly<Record<string, Readonly<Record<string, string>>>> 
 
 /** Each step's inverse, keyed by the version it goes down *to*. */
 const DOWN: Readonly<Record<number, (site: Raw) => Raw>> = {
+  // 24 → 23: a Gallery had no settings of its own; the arbitrary sites have no Gallery.
+  23: (site) => ({ ...site, formatVersion: 23 }),
   // 23 → 22: a padding or margin side held a size only; the arbitrary sites set none in px.
   22: (site) => ({ ...site, formatVersion: 22 }),
   // 22 → 21: Site Settings had no logo for dark backgrounds; a site with one keeps it, as format
