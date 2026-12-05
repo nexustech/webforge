@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@webforge
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { watchLogs } from "../testing/log-watch.test-helper.js";
 import { FAKE_STATUS } from "./fake-assistant.js";
 import { ProviderSection } from "./ProviderSection.js";
 
@@ -134,13 +135,19 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     expect(screen.queryByText(/no key will be sent to it/)).toBeNull();
   });
 
-  it("shows another server's key typed on request (#1735)", async () => {
+  it("shows another server's key typed on request, and writes it nowhere (#1735, #1794)", async () => {
     const { user } = shown({ kind: "server", baseUrl: "https://ai.example.org/v1", hasKey: false });
+    const logs = watchLogs();
     const key = screen.getByLabelText<HTMLInputElement>("Key for this server, if it needs one");
+    await user.type(key, "test-only-server-key-1794");
     expect(key.type).toBe("password");
 
     await user.click(screen.getByRole("button", { name: "Show key" }));
     expect(key.type).toBe("text");
+    await user.click(screen.getByRole("button", { name: "Show key" }));
+    expect(key.type).toBe("password");
+    expect(logs.holds("test-only-server-key-1794")).toBe(false);
+    logs.stop();
   });
 
   it("saves another server's key, saying why it wasn't taken", async () => {

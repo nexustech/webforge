@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { SecretKind } from "./password-input.js";
 
 /** One choice a field offers, its label already translated. */
 export type FieldChoice = {
@@ -32,9 +33,9 @@ type FieldSpecs = {
     readonly inputType?: "text" | "email" | "tel" | "url" | "password" | "date";
     /**
      * For a `password` field, what it holds, for its show button's words (#1735): "Show password"
-     * by default, "Show token" or "Show key".
+     * by default, "Show token", "Show key" or "Show passphrase" (#1794).
      */
-    readonly secret?: "password" | "token" | "key";
+    readonly secret?: SecretKind;
     /** The longest text it takes: the model's limit for it (forms, 2.21). */
     readonly maxLength?: number;
     /**
