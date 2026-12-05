@@ -5,6 +5,7 @@ import type { Call } from "./call.js";
 export const versionsApi = (call: Call): VersionsApi => ({
   list: (sessionId) => call("listVersions", sessionId),
   save: (sessionId, version) => call("saveVersion", sessionId, version),
+  update: (sessionId, id, update) => call("updateVersion", sessionId, id, update),
   delete: (sessionId, id) => call("deleteVersion", sessionId, id),
   readSite: (sessionId, id) => call("readVersionSite", sessionId, id),
   cleanUp: (sessionId) => call("cleanUpVersions", sessionId),

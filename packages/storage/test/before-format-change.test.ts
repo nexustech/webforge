@@ -52,6 +52,10 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
 
   it("keeps a site one site format behind before the commit that writes it in the new one", () => {
     const path = copyWforgeFixture(2, tempDir());
+    // Brought to this file format by a write that leaves its site as stored, a site format behind.
+    const upgrade = ProjectStore.open(path);
+    upgrade.writeEditorMode("design");
+    upgrade.close();
     const original = readFileSync(path);
     const { store, kept, formats } = openKeeping(path);
     try {

@@ -98,10 +98,31 @@ export type VersionInfo = {
   /** The SHA-256 of its picture, a blob, if it has one. */
   readonly thumbnailHash: string | undefined;
   readonly publishedTo: VersionPublish | undefined;
+  /**
+   * The person's name for it, given with Rename… (format 3, #1484); `name` stays the one it was
+   * saved with, which an empty name puts back.
+   */
+  readonly renamed: string | undefined;
+  /** Kept by the person (format 3, #1494): pruning never deletes it. Only an `auto` one can be. */
+  readonly kept: boolean;
+  /** The live site came from it, so pruning never deletes it either (`LIVE_SITE_VERSIONS`). */
+  readonly liveSite: boolean;
 };
 
 /** What {@link ProjectStore.addVersion} takes: a version as another project has it. */
-export type NewVersion = Pick<VersionInfo, "id" | "name" | "reason" | "createdAt">;
+export type NewVersion = Pick<VersionInfo, "id" | "name" | "reason" | "createdAt"> & {
+  readonly renamed?: string | undefined;
+  readonly kept?: boolean | undefined;
+};
+
+/**
+ * What {@link ProjectStore.updateVersion} changes: the person's name, where an empty one puts back
+ * the name it was saved with, and whether the person keeps it.
+ */
+export type VersionUpdate = {
+  readonly name?: string | undefined;
+  readonly kept?: boolean | undefined;
+};
 
 /**
  * The working copy's documents as a version holds them, each one's id, kind and blob, from

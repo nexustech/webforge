@@ -6,6 +6,7 @@ import {
   migrateSite,
   type SiteDoc,
   siteFromDocuments,
+  VERSION_NAME_MAX,
 } from "@webforge/model";
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -77,7 +78,13 @@ type Plan = {
   readonly images: readonly { readonly bytes: Uint8Array; readonly name: string }[];
   /** A file kept with the site's code (3.9), named by its hash in the site's code only. */
   readonly bundled: Uint8Array | null;
-  readonly versions: readonly { readonly name: string; readonly reason: VersionReason }[];
+  readonly versions: readonly {
+    readonly name: string;
+    readonly reason: VersionReason;
+    /** The person's name for it, and whether they keep it (format 3, #1484, #1494). */
+    readonly renamed: string | null;
+    readonly kept: boolean;
+  }[];
   readonly content: boolean;
   readonly ignored: readonly string[];
 };
@@ -98,6 +105,11 @@ const planArbitrary: fc.Arbitrary<Plan> = fc.record({
     fc.record({
       name: fc.string({ maxLength: 30 }),
       reason: fc.constantFrom(...VERSION_REASONS),
+      renamed: fc.option(
+        fc.string({ minLength: 1, maxLength: 30 }).filter((name) => name.trim() === name),
+        { nil: null },
+      ),
+      kept: fc.boolean(),
     }),
     { maxLength: 3 },
   ),
@@ -160,7 +172,11 @@ function projectFrom(plan: Plan): ProjectStore {
   }
   store.saveSite(site);
   plan.versions.forEach((version, index) => {
-    store.saveVersion(version.name, version.reason);
+    const saved = store.saveVersion(version.name, version.reason);
+    store.updateVersion(saved.id, {
+      ...(version.renamed === null ? {} : { name: version.renamed }),
+      kept: version.kept,
+    });
     const home = site.pages[site.homePageId];
     if (home !== undefined) home.title = `${home.title} ${index}`;
     store.saveSite(site);
@@ -376,6 +392,42 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
 
   it("reads the site's ZIP as it was written", () => {
     expect(codeOf(changedZip(() => undefined))).toBe("read");
+  });
+
+  it("reads a version 2 ZIP, whose versions say nothing of a new name or keeping (#1494)", () => {
+    expect(codeOf(changedZip((entries) => withManifest(entries, { version: 2 })))).toBe("read");
+  });
+
+  it("keeps only a version Webforge saved, whatever a ZIP says of one the person saved", () => {
+    const zip = readSiteZip(
+      changedZip((entries) => {
+        const versions = manifestOf(entries).versions as Record<string, unknown>[];
+        withManifest(entries, {
+          versions: versions.map((version) => ({ ...version, kept: true })),
+        });
+      }),
+    );
+    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
+    fillFromSiteZip(copy, zip);
+    expect(copy.listVersions().map(({ reason, kept }) => ({ reason, kept }))).toEqual([
+      { reason: "manual", kept: false },
+    ]);
+    copy.close();
+  });
+
+  it("holds a version's own name to what the list takes: spaces are none, a longer one is refused", () => {
+    const renamedTo = (renamed: string) =>
+      changedZip((entries) => {
+        const versions = manifestOf(entries).versions as Record<string, unknown>[];
+        withManifest(entries, { versions: versions.map((version) => ({ ...version, renamed })) });
+      });
+    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
+    fillFromSiteZip(copy, readSiteZip(renamedTo("   ")));
+    expect(copy.listVersions().map(({ renamed }) => renamed)).toEqual([undefined]);
+    copy.close();
+
+    expect(codeOf(renamedTo("x".repeat(VERSION_NAME_MAX)))).toBe("read");
+    expect(codeOf(renamedTo("x".repeat(VERSION_NAME_MAX + 1)))).toBe("damaged");
   });
 
   it("refuses a file that isn't a ZIP, or a ZIP without a site's manifest", () => {

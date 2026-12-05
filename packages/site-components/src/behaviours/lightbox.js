@@ -6,7 +6,8 @@
 // and last) and a swipe go through its images, round past either end; each move says which image
 // shows ("3 of 8"). The single-picture lightbox has one picture at a time, so it has none of them.
 // The large image has the image's own sources, as wide as the screen, so a phone loads a file its
-// size; only the image shown is loaded.
+// size; only the image shown is loaded. The <picture> is empty until then, as an <img> needs a src
+// (#1924): the script adds the image when one opens and takes it out when the lightbox closes.
 (() => {
   /** A horizontal swipe at least this long, in CSS pixels, moves to the next or previous image. */
   const SWIPE = 50;
@@ -20,11 +21,15 @@
     /** @type {readonly HTMLAnchorElement[]} */ items,
     /** @type {boolean} */ gallery,
   ) => {
-    const image = dialog.querySelector("[data-wf-lightbox-image]");
     const picture = dialog.querySelector("[data-wf-lightbox-picture]");
     const caption = dialog.querySelector("[data-wf-lightbox-caption]");
     const status = dialog.querySelector("[data-wf-lightbox-status]");
-    if (!(image instanceof HTMLImageElement)) return;
+    if (!(picture instanceof HTMLElement)) return;
+    // The large image, made once and put in the picture while it shows. Its look comes from the
+    // picture's classes.
+    const image = document.createElement("img");
+    image.setAttribute("data-wf-lightbox-image", "");
+    image.alt = "";
     const total = items.length;
     let current = 0;
     /** The image clicked, which gets the focus back when the lightbox closes. */
@@ -44,15 +49,14 @@
       const item = items[current];
       if (item === undefined) return;
       const thumbnail = item.querySelector("img");
-      // The image's own sources (WebP, then JPEG or PNG), as wide as the screen.
-      if (picture !== null) {
-        for (const old of picture.querySelectorAll("source")) old.remove();
-        for (const source of item.querySelectorAll("source")) {
-          const copy = source.cloneNode();
-          if (copy instanceof HTMLElement) copy.setAttribute("sizes", "100vw");
-          picture.insertBefore(copy, image);
-        }
+      // The image's own sources (WebP, then JPEG or PNG), as wide as the screen, then the image.
+      picture.replaceChildren();
+      for (const source of item.querySelectorAll("source")) {
+        const copy = source.cloneNode();
+        if (copy instanceof HTMLElement) copy.setAttribute("sizes", "100vw");
+        picture.append(copy);
       }
+      picture.append(image);
       image.srcset = thumbnail?.getAttribute("srcset") ?? "";
       image.sizes = "100vw";
       // The link as written: relative to the page, as the export writes every path.
@@ -89,9 +93,11 @@
       });
     });
 
+    // Closed, the picture is empty again and nothing more loads.
     dialog.addEventListener("close", () => {
       image.removeAttribute("src");
       image.removeAttribute("srcset");
+      picture.replaceChildren();
       opener?.focus();
       opener = null;
     });

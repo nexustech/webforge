@@ -373,6 +373,7 @@ export {
   siteSettingsSchema,
   socialProfileSchema,
   VERIFICATION_TAGS,
+  VERSION_NAME_MAX,
   verificationCodeOf,
   verificationCodeSchema,
   webAddressSchema,

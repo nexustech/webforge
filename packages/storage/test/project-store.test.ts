@@ -316,6 +316,9 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
         siteFormat: 9,
         thumbnailHash: picture,
         publishedTo: published,
+        renamed: undefined,
+        kept: false,
+        liveSite: true,
       },
     ]);
     // Republished later: the last publish is the one it records.
@@ -403,6 +406,126 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
 
     expect(store.pruneAutoVersions(0)).toBe(2);
     expect(store.listVersions().map((version) => version.id)).toEqual([published.id, monday.id]);
+    store.close();
+  });
+
+  it("renames a version, and puts back the name it was saved with for an empty one (#1484)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.commit([page("One")]);
+    const before = store.saveVersion("Before deleting 3 pages", "before-site-wide");
+    const mine = store.saveVersion("", "manual");
+
+    expect(store.updateVersion(before.id, { name: "  The old menu  " })).toBe(true);
+    expect(store.updateVersion(mine.id, { name: "Spring" })).toBe(true);
+    expect(store.updateVersion("no-such-version", { name: "Spring" })).toBe(false);
+    store.close();
+
+    const reopened = ProjectStore.open(path);
+    const names = () => reopened.listVersions().map(({ name, renamed }) => ({ name, renamed }));
+    expect(names()).toEqual([
+      { name: "", renamed: "Spring" },
+      { name: "Before deleting 3 pages", renamed: "The old menu" },
+    ]);
+    reopened.updateVersion(before.id, { name: " " });
+    reopened.updateVersion(mine.id, { name: "" });
+    expect(names()).toEqual([
+      { name: "", renamed: undefined },
+      { name: "Before deleting 3 pages", renamed: undefined },
+    ]);
+    reopened.close();
+  });
+
+  it("never prunes a version the person keeps, nor counts it, until they stop keeping it (#1494)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.commit([page("One")]);
+    const mine = store.saveVersion("Mine", "manual");
+    const [monday] = ["Monday", "Tuesday", "Wednesday"].map((day) =>
+      store.saveVersion(day, "daily"),
+    );
+    const names = () => store.listVersions().map((version) => version.name);
+
+    expect(store.updateVersion(monday?.id ?? "", { kept: true })).toBe(true);
+    // The person's own are kept anyway: keeping one changes nothing.
+    expect(store.updateVersion(mine.id, { kept: true })).toBe(true);
+    expect(store.listVersions().map(({ name, kept }) => ({ name, kept }))).toEqual([
+      { name: "Wednesday", kept: false },
+      { name: "Tuesday", kept: false },
+      { name: "Monday", kept: true },
+      { name: "Mine", kept: false },
+    ]);
+
+    // Two kept of the ones not kept: Monday doesn't count, so nothing goes.
+    expect(store.pruneAutoVersions(2)).toBe(0);
+    store.saveVersion("Thursday", "daily");
+    // The oldest not kept goes; Monday, older still, stays.
+    expect(store.pruneAutoVersions(2)).toBe(1);
+    expect(names()).toEqual(["Thursday", "Wednesday", "Monday", "Mine"]);
+
+    // Stopped, it is pruned in its turn, with the next prune.
+    store.updateVersion(monday?.id ?? "", { kept: false });
+    expect(names()).toEqual(["Thursday", "Wednesday", "Monday", "Mine"]);
+    expect(store.pruneAutoVersions(2)).toBe(1);
+    expect(names()).toEqual(["Thursday", "Wednesday", "Mine"]);
+    store.close();
+  });
+
+  it("keeps 20 kept versions and the 20 newest not kept, the oldest not kept going (#1494)", () => {
+    const store = ProjectStore.open(createProject());
+    store.commit([page("One")]);
+    const kept = Array.from({ length: 20 }, (_, day) => store.saveVersion(`Kept ${day}`, "daily"));
+    for (const version of kept) store.updateVersion(version.id, { kept: true });
+    const rest = Array.from({ length: 20 }, (_, day) => store.saveVersion(`Day ${day}`, "daily"));
+    expect(store.pruneAutoVersions(20)).toBe(0);
+
+    store.saveVersion("Day 20", "daily");
+    expect(store.pruneAutoVersions(20)).toBe(1);
+
+    const ids = store.listVersions().map((version) => version.id);
+    expect(ids).toHaveLength(40);
+    expect(ids).not.toContain(rest[0]?.id);
+    for (const version of kept) expect(ids).toContain(version.id);
+    store.close();
+  });
+
+  it("says which versions the live site came from, as pruning keeps them (#1494)", () => {
+    const store = ProjectStore.open(createProject());
+    store.commit([page("One")]);
+    const at = (day: number) => ({
+      destinationId: "d1",
+      publishedAt: `2026-11-0${day}T10:00:00.000Z`,
+      check: "live" as const,
+    });
+    const monday = store.saveVersion("Monday", "daily");
+    const first = store.saveVersion("", "on-publish", { publishedTo: at(2) });
+    expect(first.liveSite).toBe(true);
+    const second = store.saveVersion("", "on-publish", { publishedTo: at(3) });
+    store.recordPublish(monday.id, at(5));
+    store.saveVersion("Thursday", "daily");
+
+    const live = () =>
+      store
+        .listVersions()
+        .filter((version) => version.liveSite)
+        .map((version) => version.id);
+    // The newest on-publish one, and Monday's, republished since.
+    expect(live()).toEqual([second.id, monday.id]);
+    expect(store.pruneAutoVersions(0)).toBe(2);
+    expect(store.listVersions().map((version) => version.id)).toEqual(live());
+    store.close();
+  });
+
+  it("refuses to rename or keep a version on a site opened read-only", () => {
+    const path = createProject();
+    const writer = ProjectStore.open(path);
+    writer.commit([page("One")]);
+    const version = writer.saveVersion("Daily", "daily");
+    writer.close();
+
+    const store = ProjectStore.open(path, { readOnly: true });
+    expect(() => store.updateVersion(version.id, { name: "New" })).toThrow(ReadOnlyProjectError);
+    expect(() => store.updateVersion(version.id, { kept: true })).toThrow(ReadOnlyProjectError);
     store.close();
   });
 
@@ -507,6 +630,22 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     reopened.saveVersion("", "daily");
     expect(reopened.pruneAutoVersions(0)).toBe(1);
     expect(reopened.listVersions().map(({ id }) => id)).toEqual([later.id, version.id]);
+    reopened.close();
+  });
+
+  it("takes no version whose publish record it can't read for the live site's (#1494)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    const monday = store.saveVersion("Monday", "daily");
+    store.close();
+    tamper(path, (db) => {
+      db.prepare("UPDATE versions SET published_to = ? WHERE id = ?").run("{not json", monday.id);
+    });
+
+    const reopened = ProjectStore.open(path);
+    // So its menu offers Keep, and pruning deletes it in its turn.
+    expect(reopened.listVersions()[0]?.liveSite).toBe(false);
+    expect(reopened.pruneAutoVersions(0)).toBe(1);
     reopened.close();
   });
 
