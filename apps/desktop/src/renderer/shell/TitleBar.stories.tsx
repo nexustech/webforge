@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type EditorLevel, EditorLevelProvider } from "@webforge/editor-ui";
 import type { HistoryState } from "@webforge/history";
+import { reason } from "@webforge/i18n";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
@@ -9,7 +10,7 @@ import { LONG_NAMES } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { type CommandSpec, createCommandRegistry } from "./commands.js";
+import { availability, type CommandSpec, createCommandRegistry } from "./commands.js";
 import { ModeToggle } from "./ModeToggle.js";
 import { TitleBar } from "./TitleBar.js";
 import { UndoStepsMenu } from "./UndoStepsMenu.js";
@@ -31,11 +32,12 @@ const COMMANDS: readonly CommandSpec[] = [
     run: noop,
   },
   { id: COMMAND_IDS.undo, label: "Undo", menu: "edit", run: noop },
+  // Off, saying why, as the history area sets it (UR-11).
   {
     id: COMMAND_IDS.redo,
     label: "Redo",
     menu: "edit",
-    enabled: false,
+    ...availability(reason("editor.redo.none")),
     run: noop,
   },
   // What Site Check found (#1009).
@@ -444,4 +446,32 @@ export const PaletteEverydayWord: Story = {
 export const LongSiteName: Story = {
   tags: ["wide-window"],
   render: () => <WithCommands commands={COMMANDS} width={960} siteName={LONG_NAMES.site} />,
+};
+
+/**
+ * Edit › Undo names the step it will undo (UI rules §8.3, #1739), here a page with a long name at
+ * 960 px: the item wraps to a second line inside the menu's width, never cut (§3), and Redo, with
+ * nothing to redo, is bare and off.
+ */
+export const EditMenuUndoNamesStep: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS.map((command) =>
+        command.id === COMMAND_IDS.undo
+          ? { ...command, fullLabel: `Undo Renamed page “${LONG_NAMES.page}”` }
+          : command,
+      )}
+      width={960}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
+    // The menus are in a portal on the body; the arrow key opens a submenu.
+    const page = within(canvasElement.ownerDocument.body);
+    (await page.findByRole("menuitem", { name: "Edit" })).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await page.findByRole("menuitem", { name: /^Undo Renamed page/ });
+  },
 };

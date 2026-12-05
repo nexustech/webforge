@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { shortened } from "@webforge/model";
 import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -18,6 +19,13 @@ import { inGroups } from "./menu-groups.js";
  */
 const APP_MENU: ReadonlySet<string> = new Set([COMMAND_IDS.settings]);
 
+/**
+ * The most characters of an item's label in macOS's menu bar: more than any step the editor names
+ * ("Undo Renamed “…” to “…”" with two 100-character names is about 225, #1739), so only an AI
+ * app's own words could be cut.
+ */
+const NATIVE_LABEL_SHOWN = 240;
+
 /** The menus, in the menu bar's order, and their names. */
 const MENUS: readonly {
   readonly id: MenuId | "app";
@@ -32,12 +40,14 @@ const MENUS: readonly {
 ];
 
 /**
- * A command as an item of macOS's menu bar: its label, whether it can run and why not (#1010), and
- * its keys.
+ * A command as an item of macOS's menu bar: its full label or label, whether it can run and why
+ * not (#1010), and its keys.
  */
 const nativeItem = (command: Command) => ({
   id: command.id,
-  label: command.label,
+  // The step Undo and Redo will take back or make again (#1739): macOS shows it whole, up to a
+  // length no step of the editor's reaches, which keeps it inside what main takes.
+  label: shortened(command.fullLabel ?? command.label, NATIVE_LABEL_SHOWN),
   enabled: command.enabled !== false,
   ...(command.enabled === false && command.disabledReason !== undefined
     ? { reason: command.disabledReason }
