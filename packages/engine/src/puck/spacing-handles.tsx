@@ -78,7 +78,9 @@ export function boxHandleFields(
  * The handles' styles (UI1 §3, 1.32, SP-3): thin bars, inside the element's edges for padding and
  * outside them for margin, tinted as the spacing overlay tints them (padding green, margin warm),
  * the same size on screen whatever the zoom. Top and bottom grips sit left of the middle, clear of
- * the floating + on a section's bottom edge, a margin grip to the left of its padding grip. The
+ * the floating + on a section's bottom edge, a margin grip to the left of its padding grip, unless
+ * the selected element's bar covers them there: then they move along their edge (#1957,
+ * `--wf-grip-shift`, {@link gripShift}). The
  * padding grips sit in a box over the box that holds the padding ({@link paddingBoxOf}), the
  * outline unless that is a column inside it.
  *
@@ -272,8 +274,9 @@ export const ADD_ON_EDGE: AddPlace = { outside: false, shift: 0 };
  * {@link ADD_GAP}, where the page has room for all of it there before the next section's text
  * (`roomBelow`) and none of `obstacles` is there (a bar placed below its element); otherwise on the edge, moved right along it to the first place clear of
  * `obstacles` (the texts, hints and bars it mustn't cover), inside the section and the part of
- * the page the canvas shows. The top and bottom grips sit left of the middle, so it never meets
- * them. Where no place is clear, it stays centred. Boxes in the canvas's view, padding and room in
+ * the page the canvas shows. The top and bottom grips sit left of the middle, so it doesn't meet
+ * them; a grip moved along the edge for the bar keeps clear of it (#1957). Where no place is
+ * clear, it stays centred. Boxes in the canvas's view, padding and room in
  * the page's pixels, at `zoom`.
  */
 export function placeAdd(
