@@ -148,6 +148,12 @@ export const SELECTED_COMPONENT = '[class*="_DraggableComponent--isSelected_"]';
  * named by its title ("Delete").
  */
 export const ACTION_BAR = '[class*="_ActionBar_"]';
+
+/**
+ * The mark on the canvas's timeline each time the spacing grips are held, having moved too often
+ * for the bar in a second: a loop, whatever its cause (#1957). E2E looks for it.
+ */
+export const GRIPS_HELD = "webforge:grips-held";
 export const ACTION_BAR_LABEL = '[class*="_ActionBar-label_"]';
 /** A group of a component's action bar: its name, then its actions (the format menu among them). */
 export const ACTION_BAR_GROUP = '[class*="_ActionBar-group_"]';

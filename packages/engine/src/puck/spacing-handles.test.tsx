@@ -2,13 +2,17 @@
 
 import { type Breakpoint, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import fc from "fast-check";
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldDrag, GripPicker } from "../canvas-engine.js";
+import { GRIPS_HELD } from "./puck-dom.js";
 import {
   ADD_ON_EDGE,
   boxHandleFields,
+  firstClearAlong,
+  gripShift,
   placeAdd,
   placeGrips,
   SpacingHandles,
@@ -521,6 +525,303 @@ describe("placeAdd (#1826)", () => {
   it("keeps clear of a bar along the edge as of text", () => {
     const bar = { left: 180, top: 30, right: 330, bottom: 60 };
     expect(placeAdd(edge, 4, 0, [bar], everywhere, 1).shift).toBe(142);
+  });
+});
+
+describe("firstClearAlong (#1826, #1957)", () => {
+  it("finds the first clear place either way along an edge, past what's in the way, or none", () => {
+    const spans = [{ low: 100, high: 300 }];
+    // Right from 200: past the span's end, a target 12 either side centred at 312.
+    expect(firstClearAlong(200, 1000, 12, spans)).toBe(312);
+    // Left: centred at 88.
+    expect(firstClearAlong(200, 0, 12, spans)).toBe(88);
+    // Not past `to`, nor where nothing is clear.
+    expect(firstClearAlong(200, 300, 12, spans)).toBeUndefined();
+    expect(firstClearAlong(200, 1000, 12, [{ low: 0, high: 2000 }])).toBeUndefined();
+    // Clear where it starts.
+    expect(firstClearAlong(50, 1000, 12, spans)).toBe(50);
+  });
+
+  it("ends past a span whose end comes back a hair short in floating point (CI's hang at 150%)", () => {
+    // (high + half) - half is a hair below high for these: the span stopped it for ever.
+    const high = 253.25505952262418;
+    const half = 21.431379445653977;
+    expect(high + half - half).toBeLessThan(high);
+    expect(firstClearAlong(200, 1000, half, [{ low: 100, high }])).toBe(high + half);
+  });
+
+  it("always ends, either way, with a place clear of every span or none (fractional boxes)", () => {
+    const span = fc
+      .tuple(
+        fc.double({ min: -500, max: 1500, noNaN: true }),
+        fc.double({ min: 0, max: 600, noNaN: true }),
+      )
+      .map(([low, length]) => ({ low, high: low + length }));
+    fc.assert(
+      fc.property(
+        fc.double({ min: -500, max: 1500, noNaN: true }),
+        fc.double({ min: -500, max: 1500, noNaN: true }),
+        fc.double({ min: 0, max: 40, noNaN: true }),
+        fc.array(span, { maxLength: 12 }),
+        (from, to, half, spans) => {
+          const x = firstClearAlong(from, to, half, spans);
+          if (x === undefined) return;
+          // Within the stretch searched, and past every span it met: none overlaps it by more than
+          // a rounding error.
+          expect(Math.min(from, to) - 1e-6 <= x && x <= Math.max(from, to) + 1e-6).toBe(true);
+          for (const each of spans) {
+            const overlap = Math.min(each.high, x + half) - Math.max(each.low, x - half);
+            expect(overlap).toBeLessThan(1e-6);
+          }
+        },
+      ),
+      { numRuns: 2000 },
+    );
+  });
+});
+
+describe("gripShift (#1957)", () => {
+  // A top grip's target, 28 wide and 24 deep, left of the middle of an edge from 0 to 600.
+  const target = { left: 254, top: 88, right: 282, bottom: 112 };
+  const edge = { low: 0, high: 600 };
+  const shown = { low: 0, high: 960 };
+  const bar = (left: number, right: number, top = 64, bottom = 113) => ({
+    left,
+    top,
+    right,
+    bottom,
+  });
+
+  it("stays where nothing covers its target, or the bar is off its band", () => {
+    expect(gripShift(target, "top", [], edge, shown)).toBe(0);
+    expect(gripShift(target, "top", [bar(0, 200)], edge, shown)).toBe(0);
+    // A bar above the band it covers.
+    expect(gripShift(target, "top", [bar(0, 600, 0, 80)], edge, shown)).toBe(0);
+  });
+
+  it("moves left along its edge first, clear of the bar, away from the +", () => {
+    // The bar from 150 to 460: the grip (14 either side) centred at 136, 132 left of 268.
+    expect(gripShift(target, "top", [bar(150, 460)], edge, shown)).toBe(-132);
+  });
+
+  it("moves right where the bar reaches the edge's left end, and keeps clear of the +", () => {
+    expect(gripShift(target, "top", [bar(0, 461)], edge, shown)).toBe(207);
+    // The + at 475 to 499 on the band too: past it.
+    const add = { left: 475, top: 100, right: 499, bottom: 124 };
+    expect(gripShift(target, "top", [bar(0, 461), add], edge, shown)).toBe(245);
+  });
+
+  it("goes just past the bar's end, off its edge, where the bar spans the whole edge", () => {
+    // A narrow element from 200 to 400 under a bar from 180 to 641: past the bar, in the part shown.
+    const narrow = { left: 286, top: 88, right: 314, bottom: 112 };
+    expect(gripShift(narrow, "top", [bar(180, 641)], { low: 200, high: 400 }, shown)).toBe(-134);
+    // Nothing clear in the part shown either: it stays.
+    expect(gripShift(narrow, "top", [bar(0, 960)], { low: 200, high: 400 }, shown)).toBe(0);
+  });
+
+  it("moves a side's grip up first, then down, for a bar docked over its middle", () => {
+    // A right grip, 24 wide and 28 tall, centred 300 down an edge from 0 to 800.
+    const right = { left: 590, top: 286, right: 614, bottom: 314 };
+    const docked = { left: 300, top: 280, right: 760, bottom: 330 };
+    expect(gripShift(right, "right", [docked], { low: 0, high: 800 }, { low: 0, high: 800 })).toBe(
+      -34,
+    );
+  });
+});
+
+describe("useGripShifts (#1957)", () => {
+  /** Boxes as the canvas lays them out: happy-dom lays nothing out. */
+  const at = (
+    element: Element,
+    box: { left: number; top: number; right: number; bottom: number },
+  ) =>
+    vi.spyOn(element, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          ...box,
+          x: box.left,
+          y: box.top,
+          width: box.right - box.left,
+          height: box.bottom - box.top,
+          toJSON: () => box,
+        }) as DOMRect,
+    );
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done(undefined)));
+
+  /**
+   * A Section 600 wide at 100 to 400 down, selected: its grips in an outline in Puck's overlay, with
+   * its bar from `barLeft` to `barRight`, 64 to 113 down, over its top margin grip's band.
+   */
+  function selected(barLeft: number, barRight: number) {
+    document.body.innerHTML =
+      '<div data-puck-component="s"><section style="padding: 64px 16px"><p>Hello</p></section></div>' +
+      // As chrome.tsx draws it: the bar in a wrapper, which `followPlacement` moves.
+      '<div data-puck-overlay><div class="moved"><div class="_ActionBar_x"></div></div><div class="outline"></div></div>';
+    const section = document.querySelector("section");
+    const bar = document.querySelector<HTMLElement>("._ActionBar_x");
+    const outline = document.querySelector<HTMLDivElement>(".outline");
+    if (section === null || bar === null || outline === null) throw new Error("no canvas");
+    at(section, { left: 0, top: 100, right: 600, bottom: 400 });
+    const barAt = at(bar, { left: barLeft, top: 64, right: barRight, bottom: 113 });
+    host = outline;
+    root = createRoot(outline);
+    // Each grip measured where its CSS puts it: the top margin grip 80 px left of the middle.
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    measured.mockImplementation(function (this: HTMLElement) {
+      const side = this.dataset.side;
+      const margin = this.dataset.property === "margin";
+      const shift = Number.parseFloat(this.style.getPropertyValue("--wf-grip-shift")) || 0;
+      // A side's grip halfway down its edge; a top or bottom one left of the middle, where its CSS
+      // moves it, as the canvas lays it out.
+      const across = side === "left" || side === "right";
+      const y = across ? 236 + shift : side === "top" ? (margin ? 76 : 88) : margin ? 400 : 376;
+      const left = across ? (side === "left" ? 4 : 572) : (margin ? 220 : 254) + shift;
+      return {
+        left,
+        top: y,
+        right: left + 28,
+        bottom: y + 24,
+        x: left,
+        y,
+        width: 28,
+        height: 24,
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
+    act(() =>
+      root.render(
+        <SpacingHandles
+          nodeId="s"
+          fields={sectionFields}
+          props={{ padding: {} }}
+          breakpoint={() => breakpoint}
+          onFieldDrag={(drag) => drags.push(drag)}
+          onGripPicker={(picker) => pickers.push(picker)}
+        />,
+      ),
+    );
+    return { section, bar, barAt, measured };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("moves a grip the bar covers along its edge, and leaves the others", () => {
+    selected(150, 460);
+
+    // Both top grips under the bar: the padding grip (254 to 282) left of it, centred at 136; the
+    // margin grip (220 to 248) left of that, clear of it too, centred at 108.
+    expect(grip("padding", "top").style.getPropertyValue("--wf-grip-shift")).toBe("-132px");
+    expect(grip("margin", "top").style.getPropertyValue("--wf-grip-shift")).toBe("-126px");
+    // The bottom ones, off the bar's band, stay.
+    expect(grip("padding", "bottom").style.getPropertyValue("--wf-grip-shift")).toBe("");
+  });
+
+  it("places them again as the bar moves, never as the element's text is typed", async () => {
+    const { bar, barAt, measured } = selected(150, 460);
+    await frame();
+    const placings = () =>
+      measured.mock.instances.filter((element) => (element as HTMLElement).dataset.side === "top")
+        .length;
+    const first = placings();
+
+    // Typed in the element: nothing is placed again.
+    act(() => {
+      document.querySelector("p")?.append(" there");
+    });
+    await frame();
+    expect(placings()).toBe(first);
+
+    // The bar moved right, off the grip: placed again, once, the grip back where it was.
+    barAt.mockImplementation(
+      () =>
+        ({
+          left: 300,
+          top: 64,
+          right: 610,
+          bottom: 113,
+          x: 300,
+          y: 64,
+          width: 310,
+          height: 49,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+    // Moved by its wrapper, as `followPlacement` moves it.
+    const wrapper = bar.parentElement;
+    if (wrapper === null) throw new Error("no wrapper");
+    wrapper.style.transform = "translateX(150px)";
+    await frame();
+    await frame();
+    expect(placings()).toBeGreaterThan(first);
+    expect(grip("margin", "top").style.getPropertyValue("--wf-grip-shift")).toBe("");
+  });
+
+  it("moves them at most 20 times a second, then holds them till the bar rests (CI's hang)", async () => {
+    const { bar, barAt, measured } = selected(150, 460);
+    const wrapper = bar.parentElement;
+    if (wrapper === null) throw new Error("no wrapper");
+    await frame();
+    // Each placing measures the top margin grip once.
+    const top = grip("margin", "top");
+    const placings = () => measured.mock.instances.filter((element) => element === top).length;
+    const first = placings();
+    performance.clearMarks(GRIPS_HELD);
+    // A bar that moves every frame, as a loop would move it: the grips follow it only so far.
+    for (let step = 1; step <= 80; step += 1) {
+      // A new place each time: the hook's frame may come after the next step's.
+      const left = 150 + step;
+      barAt.mockImplementation(
+        () =>
+          ({
+            left,
+            top: 64,
+            right: left + 310,
+            bottom: 113,
+            x: left,
+            y: 64,
+            width: 310,
+            height: 49,
+            toJSON: () => ({}),
+          }) as DOMRect,
+      );
+      // As the attribute, which happy-dom reports as Chromium reports a style set.
+      wrapper.setAttribute("style", `transform: translateX(${step}px)`);
+      await frame();
+    }
+    expect(placings() - first).toBeLessThanOrEqual(20);
+    expect(performance.getEntriesByName(GRIPS_HELD).length).toBeGreaterThan(0);
+    // Once it rests, a second later, they're placed again.
+    const before = placings();
+    barAt.mockImplementation(
+      () =>
+        ({
+          left: 0,
+          top: 64,
+          right: 310,
+          bottom: 113,
+          x: 0,
+          y: 64,
+          width: 310,
+          height: 49,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+    await new Promise((done) => setTimeout(done, 1100));
+    await frame();
+    expect(placings()).toBeGreaterThan(before);
+  });
+});
+
+describe("gripShift keeps a side's grip on its element (CI's hang, #1957)", () => {
+  it("moves a side's grip only along its element's edge, never past it, where it'd make the page taller", () => {
+    const right = { left: 590, top: 286, right: 614, bottom: 314 };
+    // A bar over the whole of a short element's side: nothing clear on the edge, and the edge is all
+    // it may use, so it stays.
+    const docked = { left: 300, top: 260, right: 760, bottom: 340 };
+    const edge = { low: 270, high: 330 };
+    expect(gripShift(right, "right", [docked], edge, edge)).toBe(0);
   });
 });
 
