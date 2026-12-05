@@ -50,7 +50,7 @@ function summaryOf(
     ...(version.renamed === undefined ? {} : { renamed: version.renamed }),
     ...(version.kept
       ? { keptBy: "person" as const }
-      : version.liveSite
+      : version.liveSite && version.kind === "auto"
         ? { keptBy: "live-site" as const }
         : {}),
   };

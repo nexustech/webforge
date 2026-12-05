@@ -141,9 +141,8 @@ export const LIVE_SITE_VERSIONS = `SELECT rowid FROM versions WHERE rowid = (
   )
   UNION
   SELECT rowid FROM versions WHERE rowid = (
-    SELECT rowid FROM versions WHERE published_to IS NOT NULL
-    ORDER BY CASE WHEN json_valid(published_to)
-      THEN json_extract(published_to, '$.publishedAt') END DESC, rowid DESC
+    SELECT rowid FROM versions WHERE json_valid(published_to)
+    ORDER BY json_extract(published_to, '$.publishedAt') DESC, rowid DESC
     LIMIT 1
   )`;
 

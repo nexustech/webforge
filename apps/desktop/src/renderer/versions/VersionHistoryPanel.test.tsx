@@ -222,6 +222,22 @@ describe("the Version History panel (4.6)", () => {
     expect(actions.rename).toHaveBeenCalledWith(before, "");
   });
 
+  it("says what an empty name puts back only once that would change the name (#1484)", async () => {
+    draw({ state: { status: "ready", versions: [daily], bytes: 1 } });
+    const saved = t("versionHistory.reason.daily");
+
+    await choose(saved, t("versionHistory.rename"));
+    const dialog = await screen.findByRole("dialog", { name: t("versionHistory.rename.title") });
+    const hint = t("versionHistory.rename.emptyHint", { name: saved });
+    expect(within(dialog).queryByText(hint)).toBeNull();
+
+    await userEvent.type(
+      within(dialog).getByRole("textbox", { name: t("versionHistory.rename.name") }),
+      " opening",
+    );
+    expect(await within(dialog).findByText(hint)).toBeTruthy();
+  });
+
   it("keeps a version Webforge saved, marks it kept, and offers to stop (#1494)", async () => {
     const kept: VersionSummary = { ...daily, keptBy: "person" };
     const live: VersionSummary = {

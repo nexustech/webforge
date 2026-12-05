@@ -247,7 +247,12 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           initialValue={versionName(renaming.version)}
           confirm={t("versionHistory.rename.confirm")}
           maxLength={VERSION_NAME_MAX}
-          describe={() => t("versionHistory.rename.emptyHint", { name: saved })}
+          // Only while emptying it would change the name: not for the saved name, unrenamed.
+          describe={(typed) =>
+            renaming.version.renamed === undefined && typed === saved
+              ? undefined
+              : t("versionHistory.rename.emptyHint", { name: saved })
+          }
           empty={t("versionHistory.rename.empty", { name: saved })}
           onSubmit={(name) => {
             closeRename();

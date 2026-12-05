@@ -633,6 +633,22 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     reopened.close();
   });
 
+  it("takes no version whose publish record it can't read for the live site's (#1494)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    const monday = store.saveVersion("Monday", "daily");
+    store.close();
+    tamper(path, (db) => {
+      db.prepare("UPDATE versions SET published_to = ? WHERE id = ?").run("{not json", monday.id);
+    });
+
+    const reopened = ProjectStore.open(path);
+    // So its menu offers Keep, and pruning deletes it in its turn.
+    expect(reopened.listVersions()[0]?.liveSite).toBe(false);
+    expect(reopened.pruneAutoVersions(0)).toBe(1);
+    reopened.close();
+  });
+
   it("refuses to open a project whose version's picture is missing (#295)", () => {
     const path = createProject();
     tamper(path, (db) => {
