@@ -104,7 +104,10 @@ export default class StallWatch implements Reporter {
     const seconds = Math.round(quiet / 1000);
     const listed = await listProcesses();
     const under = descendants(listed, process.pid);
-    const workers = under.filter((each) => each.depth === 0 && /^node(\.exe)?$/i.test(each.name));
+    // Its workers: the node processes right under it (macOS' `ps` names each by its full path).
+    const workers = under.filter(
+      (each) => each.depth === 0 && /(^|\/)node(\.exe)?$/i.test(each.name),
+    );
     console.error(
       [
         "",
