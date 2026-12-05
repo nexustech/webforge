@@ -15,7 +15,7 @@ import {
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, t } from "@webforge/i18n";
 import { useLayoutEffect, useState } from "react";
-import { CommandLabel, reasonRowProps } from "../shell/CommandLabel.js";
+import { CommandLabel, commandRowProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { Command } from "../shell/commands.js";
@@ -123,7 +123,7 @@ export function ElementMenu({
         variant={destructive ? "destructive" : "default"}
         disabled={command.enabled === false}
         // Why it's off, under its name, as the app menu says (#1010, #1677).
-        {...reasonRowProps(command)}
+        {...commandRowProps(command)}
         onSelect={() => void registry.run(command.id)}
       >
         <CommandLabel command={command} />
@@ -213,7 +213,7 @@ export function ElementMenu({
         {styleThis === undefined ? null : (
           <DropdownMenuItem
             disabled={styleThis.enabled === false}
-            {...reasonRowProps(styleThis)}
+            {...commandRowProps(styleThis)}
             onSelect={() => menuDialog.choose(() => void registry.run(styleThis.id))}
           >
             <CommandLabel command={styleThis} />
@@ -228,7 +228,7 @@ export function ElementMenu({
           // A note (UX-17): its dialog opens once the menu has closed, as Style this… does.
           <DropdownMenuItem
             disabled={note.enabled === false}
-            {...reasonRowProps(note)}
+            {...commandRowProps(note)}
             onSelect={() => menuDialog.choose(() => void registry.run(note.id))}
           >
             <CommandLabel command={note} />

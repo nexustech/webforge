@@ -11,7 +11,8 @@ import { availability } from "../shell/commands.js";
 
 /**
  * Undo's and Redo's `enabled`, when off why (#1010): there's no step to undo or redo, and when on
- * their tooltips, naming the step (#1011).
+ * their full labels, naming the step, for the title bar's tooltips, the menus and the command box
+ * (#1011, #1739).
  */
 function undoable(state: HistoryState<unknown>) {
   const undo = state.canUndo ? state.entries[state.cursor - 1] : undefined;
@@ -19,11 +20,11 @@ function undoable(state: HistoryState<unknown>) {
   return {
     undo: {
       ...availability(undo === undefined ? reason("editor.undo.none") : undefined),
-      tooltip: undo === undefined ? undefined : t("editor.undo.step", { step: undo.label }),
+      fullLabel: undo === undefined ? undefined : t("editor.undo.step", { step: undo.label }),
     },
     redo: {
       ...availability(redo === undefined ? reason("editor.redo.none") : undefined),
-      tooltip: redo === undefined ? undefined : t("editor.redo.step", { step: redo.label }),
+      fullLabel: redo === undefined ? undefined : t("editor.redo.step", { step: redo.label }),
     },
   };
 }
