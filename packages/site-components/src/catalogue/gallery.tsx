@@ -160,16 +160,30 @@ type GalleryShows = {
 };
 
 /**
+ * Each of a Gallery's images' stored props, as the export has them; none on the canvas, where its
+ * images aren't a list it can read.
+ */
+function imagePropsOf(
+  values: Readonly<Record<string, unknown>>,
+): readonly Readonly<Record<string, unknown>>[] | undefined {
+  const images: unknown = values.images;
+  if (!Array.isArray(images)) return undefined;
+  const pictures: readonly unknown[] = images;
+  return pictures.map((picture) =>
+    isRecord(picture) && isRecord(picture.props) ? picture.props : {},
+  );
+}
+
+/**
  * The id of the Gallery's image the export writes first, so the one `[&>*:first-child]` makes
  * large (#2025): the first not hidden in Layers whose image is chosen and found, since one without
- * writes nothing. On the canvas its images aren't a list it can read, and every image draws.
+ * writes nothing. On the canvas every image draws. A preview that draws hidden images too (Site
+ * Check's) may draw a hidden one first with one column's file: it isn't published.
  */
 function firstShown(values: Readonly<Record<string, unknown>>, context: RenderContext) {
-  const images: unknown = values.images;
-  if (!Array.isArray(images) || context.emptyImage !== undefined) return undefined;
-  const pictures: readonly unknown[] = images;
-  for (const picture of pictures) {
-    const props = isRecord(picture) && isRecord(picture.props) ? picture.props : {};
+  const images = imagePropsOf(values);
+  if (images === undefined || context.emptyImage !== undefined) return undefined;
+  for (const props of images) {
     const placed = isRecord(props.image) ? props.image.mediaId : undefined;
     if (props.hidden === true || typeof placed !== "string") continue;
     if (context.image(placed) !== null && typeof props.id === "string") return props.id;
@@ -212,13 +226,11 @@ function GalleryShowsImages({
  * no link of its own (#1531). On the canvas its images aren't a list it can read: then it does.
  */
 function opensAnyLarger(values: Readonly<Record<string, unknown>>): boolean {
-  const images: unknown = values.images;
-  if (!Array.isArray(images)) return true;
-  const pictures: readonly unknown[] = images;
-  return pictures.some((picture) => {
-    const props = isRecord(picture) && isRecord(picture.props) ? picture.props : {};
-    return props.image !== undefined && opensLarger({ enlarge: true, link: props.link });
-  });
+  const images = imagePropsOf(values);
+  if (images === undefined) return true;
+  return images.some(
+    (props) => props.image !== undefined && opensLarger({ enlarge: true, link: props.link }),
+  );
 }
 
 /**
