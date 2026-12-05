@@ -12,7 +12,7 @@ import type {
 } from "@webforge/model";
 import { createSite, DEFAULT_THEME, newSharedCopy, siteToSnapshot } from "@webforge/model";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
-import { sampleSite } from "@webforge/test-utils";
+import { imagesWithoutSrc, sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
@@ -622,6 +622,70 @@ describe("buildSite: Images that open larger (3.20, #646)", () => {
     // A page without one has no shared lightbox (a Gallery keeps its own).
     expect(about).not.toContain("data-wf-lightbox-single");
   });
+
+  it(
+    "writes no <img> without a src on any page, its lightboxes' included (#1924)",
+    async () => {
+      const base = sampleSite();
+      const mediaId = base.media[0]?.id ?? "";
+      const enlarged = (id: string, bindings?: Record<string, string>) => ({
+        type: "Image",
+        props: { id, image: { mediaId }, enlarge: true, ...(bindings ? { bindings } : {}) },
+      });
+      const gallery = {
+        type: "Gallery",
+        props: {
+          id: "gallery",
+          images: ["g1", "g2"].map((id) => ({
+            type: "GalleryImage",
+            props: { id, image: { mediaId } },
+          })),
+        },
+      };
+      const site: SiteSnapshot = {
+        ...base,
+        pages: [
+          ...base.pages.map((page, index) =>
+            index === 0
+              ? {
+                  ...page,
+                  doc: { ...page.doc, content: [...page.doc.content, gallery, enlarged("one")] },
+                }
+              : page,
+          ),
+          // A Blog's post, whose design can have an Image that opens larger too.
+          {
+            id: "spring",
+            path: "blog/spring-opening",
+            title: "Spring opening",
+            item: {
+              values: {
+                title: { kind: "text", text: "Spring opening" },
+                picture: { kind: "image", mediaId: mediaId as MediaId },
+              },
+            },
+            doc: {
+              root: { props: {} },
+              content: [enlarged("post-picture", { image: "item.picture" }), gallery],
+            },
+          },
+        ],
+      };
+
+      const output = await buildSite(site, siteLibrary, resources);
+
+      // Each kind of lightbox is written: a Gallery's, and the one its Images share.
+      for (const path of ["index.html", "blog/spring-opening.html"]) {
+        expect(text(output, path), path).toContain("data-wf-lightbox-single");
+        expect(text(output, path), path).toContain("data-wf-gallery");
+      }
+      for (const [path, data] of output.files) {
+        if (!path.endsWith(".html")) continue;
+        expect(imagesWithoutSrc(new TextDecoder().decode(data)), path).toEqual([]);
+      }
+    },
+    scaledTestTimeout(60_000),
+  );
 });
 
 describe("buildSite: Site Settings values (1.17)", () => {

@@ -179,6 +179,49 @@ describe("the lightbox behaviour (2.7a)", () => {
     expect(text("[data-wf-lightbox-status]")).toBe("1 of 3");
   });
 
+  it("has no image in its picture until one is opened, nor once it closes (#1924)", () => {
+    const { items, dialog, document, shown } = page();
+    const picture = document.querySelector("[data-wf-lightbox-picture]");
+    // An `<img>` needs a `src`: the page as exported has none in the lightbox.
+    expect(picture?.children).toHaveLength(0);
+    expect(document.querySelectorAll("dialog img")).toHaveLength(0);
+
+    items[0]?.click();
+    expect(picture?.lastElementChild).toBe(shown());
+    expect(shown()?.getAttribute("src")).toBe("assets/img/a-1600.jpg");
+
+    dialog?.close();
+    expect(picture?.children).toHaveLength(0);
+    expect(shown()).toBeNull();
+
+    // And back when one opens again, with its own sources only.
+    items[2]?.click();
+    expect(shown()?.getAttribute("src")).toBe("assets/img/c-1600.jpg");
+    expect(
+      [...(picture?.children ?? [])].map((child) => child.getAttribute("srcset") ?? ""),
+    ).toEqual([
+      "assets/img/c-640.webp 640w, assets/img/c-1600.webp 1600w",
+      "assets/img/c-640.jpg 640w",
+    ]);
+  });
+
+  it("shows the image opened next after closing while one was still loading (#1924)", () => {
+    const { items, dialog, shown } = page();
+    items[0]?.click();
+    // Closed before its file has loaded (happy-dom loads none): taken out with nothing left to
+    // load, and no handler of its own to write to it later.
+    const first = shown();
+    dialog?.close();
+    expect(first?.isConnected).toBe(false);
+    expect(first?.hasAttribute("src")).toBe(false);
+    expect(first?.hasAttribute("srcset")).toBe(false);
+
+    items[1]?.click();
+    expect(dialog?.open).toBe(true);
+    expect(shown()?.getAttribute("src")).toBe("assets/img/b-1600.jpg");
+    expect(shown()?.alt).toBe("Photo b");
+  });
+
   it("gives the focus back to the image clicked when it closes", () => {
     const { items, dialog, document } = page();
     items[2]?.focus();
@@ -269,9 +312,11 @@ describe("the lightbox of an Image that opens larger (3.20)", () => {
     expect(shown()?.alt).toBe("Photo shop");
     // The Image's caption.
     expect(text("[data-wf-lightbox-caption]")).toBe("The shop");
-    // Whole: the picture's own shape, not the Image's crop.
-    expect(shown()?.className).toContain("object-contain");
-    expect(shown()?.className).not.toContain("aspect");
+    // Whole: the picture's own shape, not the Image's crop, set on the picture it's in (#1924).
+    const look = shown()?.parentElement?.className;
+    expect(look).toContain("[&_img]:object-contain");
+    expect(look).not.toContain("aspect");
+    expect(shown()?.className).toBe("");
 
     items[0]?.focus();
     dialog?.close();
