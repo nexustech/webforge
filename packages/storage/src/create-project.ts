@@ -11,6 +11,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import { connect } from "./connection.js";
 import { stampContent } from "./content-check.js";
+import { StoreWriteError } from "./errors.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
 import type { CreateStepTimer } from "./store-types.js";
 
@@ -137,7 +138,10 @@ function buildProjectFile(tempPath: string, name: string, timed: CreateStepTimer
  */
 function moveIntoPlace(tempPath: string, path: string, timed: CreateStepTimer): void {
   if (existsSync(`${tempPath}-journal`)) {
-    throw new Error("The new site's file still has a journal: it isn't finished");
+    throw new StoreWriteError(
+      "unfinished-file",
+      "The new site's file still has a journal: it isn't finished",
+    );
   }
   timed("move into place", () => {
     renameSync(tempPath, path);

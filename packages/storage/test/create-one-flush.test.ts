@@ -154,7 +154,9 @@ describe("ProjectStore.stage: a new site filled before it's placed (#1870)", () 
     const staged = ProjectStore.stage(path, { name: "Bakery" });
     writeFileSync(`${staged.tempPath}-journal`, "a writer's journal");
 
-    expect(() => staged.place()).toThrow("still has a journal");
+    expect(() => staged.place()).toThrow(
+      expect.objectContaining({ name: "StoreWriteError", code: "unfinished-file" }),
+    );
     expect(readFileSync(path)).toEqual(old);
     staged.discard();
     expect(readdirSync(dir)).toEqual(["Bakery.wforge"]);

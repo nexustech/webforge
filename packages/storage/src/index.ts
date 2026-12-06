@@ -4,7 +4,13 @@ export {
   reachableBlobs,
   type VersionSpace,
 } from "./blob-reach.js";
-export { ProjectFileError, type ProjectFileErrorCode, ReadOnlyProjectError } from "./errors.js";
+export {
+  ProjectFileError,
+  type ProjectFileErrorCode,
+  ReadOnlyProjectError,
+  StoreWriteError,
+  type StoreWriteErrorCode,
+} from "./errors.js";
 export { ProjectStore, type StagedProject } from "./project-store.js";
 export { APPLICATION_ID, FORMAT_VERSION } from "./schema.js";
 export {

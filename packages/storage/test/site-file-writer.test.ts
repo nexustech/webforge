@@ -155,7 +155,7 @@ describe("SiteFileWriter", () => {
         ],
         { mediaId: "wrong", originalName: "wrong.png" },
       ),
-    ).toThrow("not the ones expected");
+    ).toThrow(expect.objectContaining({ name: "StoreWriteError", code: "bytes-mismatch" }));
     expect(writer.putBlobs([{ data: photo, mime: "image/jpeg", hash: sha(photo) }])).toEqual([
       sha(photo),
     ]);

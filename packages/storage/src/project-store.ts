@@ -30,7 +30,7 @@ import {
 import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./connection.js";
 import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
-import { ProjectFileError, ReadOnlyProjectError } from "./errors.js";
+import { ProjectFileError, ReadOnlyProjectError, StoreWriteError } from "./errors.js";
 import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {
   migrateSchema,
@@ -353,12 +353,15 @@ export class ProjectStore {
   /**
    * Saves the working copy as a version, or the documents {@link readManifest} read earlier.
    * Versions share unchanged content with the working copy and with each other, so saving one
-   * only writes a small manifest. Throws when a document's blob has gone from the file.
+   * only writes a small manifest. Throws `StoreWriteError` when a document's blob has gone from the file.
    */
   saveVersion(name: string, reason: VersionReason, options: SaveVersionOptions = {}): VersionInfo {
     const documents = options.documents ?? this.readManifest();
     if (documents.some(({ hash }) => !this.hasBlob(hash))) {
-      throw new Error("A document of the version is no longer in the file");
+      throw new StoreWriteError(
+        "version-part-gone",
+        "A document of the version is no longer in the file",
+      );
     }
     const site = documents.find(({ id }) => id === "site");
     const id = randomUUID();
