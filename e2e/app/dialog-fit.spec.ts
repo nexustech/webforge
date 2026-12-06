@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { componentSelector } from "@webforge/engine/puck-dom";
 import { createSite, type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
@@ -21,6 +22,7 @@ import {
   titleBarLayout,
 } from "./fits.js";
 import {
+  HAS_KEYCHAIN,
   launchDesktopApp,
   newUserDataDir,
   removeWhenFree,
@@ -166,7 +168,6 @@ type KnownFault = {
 const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
-const keychain = process.platform === "win32" || process.platform === "darwin";
 
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
@@ -821,7 +822,7 @@ const CASES: readonly FitCase[] = [
     open: async ({ page }) => {
       const hero = page
         .frameLocator(".editor__canvas iframe")
-        .locator('[data-puck-component="hero"]')
+        .locator(componentSelector("hero"))
         .first();
       const box = await hero.boundingBox();
       if (box === null) throw new Error("The Hero isn't shown");
@@ -1449,7 +1450,7 @@ for (const round of ROUNDS) {
             await expect(
               page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }),
             ).toBeEnabled();
-            const connected = keychain ? await connectAiApp(ready) : undefined;
+            const connected = HAS_KEYCHAIN ? await connectAiApp(ready) : undefined;
             try {
               // In each mode, as New and Open and Undo's steps fold at other widths in Advanced
               // (#1749): Simple first, then Advanced mode's mark, at every width (UR-9). The px

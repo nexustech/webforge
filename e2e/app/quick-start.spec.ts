@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { brandedTheme, brandFromImage, themePreset } from "@webforge/themes";
 import { OPEN_WAIT } from "./budget.js";
@@ -229,7 +230,7 @@ test("marks a template's sample reviews as examples: outlined, opened from their
   // The café's sample reviews, outlined on the canvas as examples.
   const canvas = page.frameLocator(".editor__canvas iframe");
   // A Testimonial is drawn by a view of its own: Puck's wrapper is outlined, by its hidden marker.
-  const review = canvas.locator("[data-puck-component]:has(> [data-webforge-example])").first();
+  const review = canvas.locator(`${COMPONENT}:has(> [${EXAMPLE_ATTRIBUTE}])`).first();
   await expect(review).toBeAttached({ timeout: OPEN_WAIT });
   // The notice that says it worked waits while the tour is offered (#1740).
   const ready = page.getByText("Your site is ready");

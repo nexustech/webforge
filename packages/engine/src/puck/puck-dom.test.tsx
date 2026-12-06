@@ -111,6 +111,14 @@ describe("Puck's DOM contract (R8)", () => {
     expect(element.querySelector(componentSelector("a"))?.textContent).toContain("Welcome");
   });
 
+  it("escapes a quote and a backslash in an id itself, so it builds a selector outside a page too (#1977)", () => {
+    // As CSS reads a quoted value. Only the string is checked: happy-dom's selector parser can't
+    // read an escaped quote, which browsers can, and a site's ids never hold one.
+    expect(componentSelector('say "hi" \\ there')).toBe(
+      `[${COMPONENT_ATTRIBUTE}="say \\"hi\\" \\\\ there"]`,
+    );
+  });
+
   it("finds the canvas root, the page's drop zone and the rich-text editor", () => {
     expect(element.querySelector(CANVAS)).not.toBeNull();
     expect(element.querySelector(CANVAS_ROOT)).not.toBeNull();

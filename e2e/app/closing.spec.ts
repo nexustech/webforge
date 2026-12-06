@@ -16,7 +16,14 @@ function endless(): ChildProcess {
   return spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
 }
 
-const ended = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
+/** How `child` stands: "running", or how it ended. */
+function stateOf(child: ChildProcess): string {
+  if (child.exitCode !== null) return `exited with ${child.exitCode}`;
+  if (child.signalCode !== null) return `ended by ${child.signalCode}`;
+  return "running";
+}
+
+const ended = (child: ChildProcess) => stateOf(child) !== "running";
 
 test("kills an app whose process hasn't exited once closing has taken too long", async () => {
   const child = endless();
@@ -52,7 +59,7 @@ test("kills a process outright that doesn't end when told to", async () => {
 
   expect(Date.now() - start).toBeLessThan(5_000);
   // On a busy machine, taskkill can take longer than this test's half-second kills (#1099).
-  await expect.poll(() => ended(child)).toBe(true);
+  await expect.poll(() => stateOf(child)).not.toBe("running");
 });
 
 test("gives up on a process that never exits, so a close can't outlast the test (#1099)", async () => {
@@ -85,7 +92,7 @@ test("ends a process that doesn't exit in time, and fails the wait for it (#1161
   await expect(exitCodeWithin(child, 300, 500)).rejects.toThrow(/didn't exit within 300 ms/);
 
   expect(Date.now() - start).toBeLessThan(5_000);
-  await expect.poll(() => ended(child)).toBe(true);
+  await expect.poll(() => stateOf(child)).not.toBe("running");
 });
 
 test("gives a process's exit code once it exits in time (#1161)", async () => {

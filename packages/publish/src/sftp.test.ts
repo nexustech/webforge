@@ -1,18 +1,20 @@
 import { generateKeyPairSync } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
+import { sourcesMatching } from "@webforge/test-utils/sources";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
 import {
   describePrivateKey,
+  hostKeyFingerprint,
   readPrivateKey,
   readSftpHostKey,
   type SftpDestination,
   sftpPublisher,
 } from "./sftp.js";
-import { readableKeyPair, startSftpServer } from "./sftp-server.test-helper.js";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const build = (files: Record<string, string>): BuildOutput => ({
@@ -32,7 +34,7 @@ const destination = (): SftpDestination => ({
   port: server.port,
   user: "baker",
   folder: "/site",
-  hostKey: server.hostKey,
+  hostKey: hostKeyFingerprint(server.hostPublicKey),
   url: "https://bakery.example/",
   site: { projectId: "rosas-bakery", destinationId: "live" },
 });
@@ -81,7 +83,9 @@ describePublisherContract<SftpDestination>("sftpPublisher", () => ({
 // than a unit test's time, on a loaded CI runner especially.
 describe("sftpPublisher (0.3)", { timeout: 30_000 }, () => {
   it("shows the host key to trust, without signing in", async () => {
-    await expect(readSftpHostKey("127.0.0.1", server.port)).resolves.toBe(server.hostKey);
+    await expect(readSftpHostKey("127.0.0.1", server.port)).resolves.toBe(
+      hostKeyFingerprint(server.hostPublicKey),
+    );
   });
 
   it("refuses a host whose key isn't the trusted one, before the password is sent", async () => {
@@ -122,7 +126,7 @@ describe("signing in to SFTP with a private key (4.3)", { timeout: 30_000 }, () 
   const dest = (): SftpDestination => ({
     ...destination(),
     port: keyed.port,
-    hostKey: keyed.hostKey,
+    hostKey: hostKeyFingerprint(keyed.hostPublicKey),
   });
   const signIn = { privateKey: key.private, passphrase: "test-only-passphrase", timeoutMs: 10_000 };
 
@@ -272,22 +276,16 @@ describe("the tests' key pairs (#588, #901)", () => {
   it("is where every test's ed25519 key comes from (#1100)", () => {
     // ssh2 makes a malformed one about 1 in 250 times; only `readableKeyPair` makes another.
     const root = fileURLToPath(new URL("../../../", import.meta.url));
-    /** The TypeScript files under `folder`, past dependencies and hidden folders. */
-    const sources = (folder: string): string[] =>
-      readdirSync(join(root, folder), { withFileTypes: true }).flatMap((entry) => {
-        const path = `${folder}/${entry.name}`;
-        if (entry.isDirectory()) {
-          return entry.name === "node_modules" || entry.name.startsWith(".") ? [] : sources(path);
-        }
-        return path.endsWith(".ts") ? [path] : [];
-      });
-    // Where tests import ssh2: this package and the packaged app's SFTP server.
-    const made = ["packages/publish/src", "e2e/packaged"]
-      .flatMap(sources)
-      .filter((path) =>
-        /generateKeyPairSync\(\s*["']ed25519/.test(readFileSync(join(root, path), "utf8")),
-      );
+    // Where tests use ssh2: this package, the E2E suite and test-utils' SFTP server (#1977),
+    // found with one `git grep` (#1566): reading the E2E folder file by file ran past the limit.
+    const made = sourcesMatching(root, `generateKeyPairSync\\([[:space:]]*["']ed25519`, [
+      "packages/publish/src",
+      "e2e",
+      "packages/test-utils/src",
+    ])
+      .map((file) => file.path)
+      .filter((path) => path.endsWith(".ts"));
 
-    expect(made).toEqual(["packages/publish/src/sftp-server.test-helper.ts"]);
+    expect(made).toEqual(["packages/test-utils/src/sftp-server.ts"]);
   });
 });

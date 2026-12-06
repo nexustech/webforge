@@ -3,9 +3,11 @@ import {
   ACTION_BAR,
   CANVAS,
   COMPONENT_ATTRIBUTE,
+  HOVERED_OUTLINE,
   LAYOUT,
   OVERLAY,
   RICH_TEXT,
+  SELECTED_OUTLINE,
 } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
@@ -45,14 +47,14 @@ const steps = () => page.locator(".undo-history__step");
 const quickAction = (title: string) =>
   canvas()
     .locator(OVERLAY)
-    .filter({ has: canvas().locator('.wf-outline[data-state="selected"]') })
+    .filter({ has: canvas().locator(SELECTED_OUTLINE) })
     .getByRole("button", { name: title, exact: true });
 
 /** The selected element's quick-action bar, which names it. */
 const selectedBar = () =>
   canvas()
     .locator(OVERLAY)
-    .filter({ has: canvas().locator('.wf-outline[data-state="selected"]') });
+    .filter({ has: canvas().locator(SELECTED_OUTLINE) });
 
 /**
  * Selects the heading by clicking past the end of its text (clicking the text edits it), at its
@@ -93,7 +95,7 @@ test.describe("selection chrome", () => {
       probe.remove();
       return colour;
     });
-    const outline = canvas().locator('.wf-outline[data-state="selected"]');
+    const outline = canvas().locator(SELECTED_OUTLINE);
     await expect(outline).toHaveCount(1);
     await expect(outline).toHaveCSS("outline-color", accent);
     await expect(outline).toHaveCSS("outline-style", "solid");
@@ -432,9 +434,9 @@ test.describe("keyboard and floating add", () => {
     if (box === null) throw new Error("Section not visible");
     // Hovered, not selected: the Section's bottom padding, under the pointer.
     await page.mouse.move(box.x + 10, box.y + box.height - 4);
-    await expect(canvas().locator('.wf-outline[data-state="selected"]')).toHaveCount(0);
+    await expect(canvas().locator(SELECTED_OUTLINE)).toHaveCount(0);
     const plus = canvas()
-      .locator('.wf-outline[data-state="hover"]')
+      .locator(HOVERED_OUTLINE)
       .getByRole("button", { name: "Add a section here" });
     await expect(plus).toBeVisible();
     const at = await plus.boundingBox();

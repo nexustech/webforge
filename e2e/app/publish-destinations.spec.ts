@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { startSftpServer } from "../packaged/sftp-server.js";
+import { startSftpServer } from "@webforge/test-utils/sftp";
 import { UNTIL_SAVED } from "./budget.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";
+import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
 
 // A made-up password: the test never touches a real credential.
 const PASSWORD = "test-only-sftp-password";
@@ -140,10 +140,7 @@ test("keeps the host form's Test Connection, Back and Save in view in the smalle
 });
 
 test("adds an SFTP destination and keeps its password in the keychain, never the site file (4.4a)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the OS keychain is Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the OS keychain is Windows' and macOS's (ADR 0006 §5)");
   server = await startSftpServer({ user: "baker", password: PASSWORD });
   const path = join(dir, "Rosa's Bakery.wforge");
   ProjectStore.create(path, { name: "Rosa's Bakery" }).close();
@@ -204,10 +201,7 @@ test("adds an SFTP destination and keeps its password in the keychain, never the
 });
 
 test("publishes the site to an SFTP host, then keeps the version it went live with (4.5)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the OS keychain is Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the OS keychain is Windows' and macOS's (ADR 0006 §5)");
   server = await startSftpServer({ user: "baker", password: PASSWORD });
   // A site Site Check lets publish: nothing to fill in, and its web address. The destination has
   // none, so the live check reaches no other website.
@@ -266,10 +260,7 @@ test("publishes the site to an SFTP host, then keeps the version it went live wi
 });
 
 test("republishes an earlier version, the site as it is left be, and says where it went (4.6b)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the OS keychain is Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the OS keychain is Windows' and macOS's (ADR 0006 §5)");
   server = await startSftpServer({ user: "baker", password: PASSWORD });
   // A site with an About page, which the person deletes after saving a version with it.
   const path = join(dir, "Rosa's Bakery.wforge");

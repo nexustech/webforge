@@ -54,13 +54,16 @@ async function startWithSecretSite(): Promise<WebforgeApp> {
   return launched;
 }
 
-/** Whether `text` is a whole report: JSON that parses (a file can be read while being written). */
-function parses(text: string): boolean {
+/**
+ * "whole" when `text` is a whole report, JSON that parses (a file can be read while being written),
+ * or else how long it is so far. Never the text itself, which could hold the site's.
+ */
+function wholeness(text: string): string {
   try {
     JSON.parse(text);
-    return true;
+    return "whole";
   } catch {
-    return false;
+    return `${text.length} characters, not yet JSON`;
   }
 }
 
@@ -73,7 +76,7 @@ async function onlyReport(): Promise<{ name: string; report: Record<string, unkn
   const [name = ""] = reports();
   // The finished report, not just its file.
   const read = () => readFileSync(join(reportsDir, name), "utf8");
-  await expect.poll(() => parses(read()), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => wholeness(read()), { timeout: 20_000 }).toBe("whole");
   const text = read();
   expect(text).not.toContain("4711");
   expect(text).not.toContain("Secret");

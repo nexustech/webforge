@@ -84,14 +84,21 @@ const room = () =>
   }, CANVAS_INNER);
 
 /**
- * Whether the page's frame fills the room, to a pixel (Desktop takes its whole pixels). False while
- * the frame still has the width of the window before it last changed, wider (#1084) or narrower
- * (#1108): the layout after a resize comes a moment later.
+ * How the page's frame sits in the room: "fills" when it fills it, to a pixel (Desktop takes its
+ * whole pixels), or else the two widths. Not yet while the frame still has the width of the window
+ * before it last changed, wider (#1084) or narrower (#1108): the layout after a resize comes a
+ * moment later.
  */
-const frameFills = async () => {
+const frameFit = async (): Promise<string> => {
   const measured = await room();
-  return measured?.frameWidth !== undefined && Math.abs(measured.width - measured.frameWidth) <= 1;
+  if (measured === null) return "no canvas";
+  const { width, frameWidth } = measured;
+  if (frameWidth === undefined) return `room ${width} px, no frame`;
+  return Math.abs(width - frameWidth) <= 1 ? "fills" : `room ${width} px, frame ${frameWidth} px`;
 };
+
+/** Whether the page's frame fills the room ({@link frameFit}). */
+const frameFills = async () => (await frameFit()) === "fills";
 
 /**
  * The page's width once Desktop fills the canvas at 100% (PH2-18): its frame fills the room, and
@@ -250,12 +257,15 @@ function middleOffset() {
   }, CANVAS_INNER);
 }
 
-/** Whether the page is drawn from the canvas's left edge (#1829), not centred. */
-const anchoredLeft = () =>
+/** The page's `left` on the canvas: "0px" when it's drawn from the canvas's left edge (#1829). */
+const pageLeft = () =>
   page.evaluate(
-    (selector) => document.querySelector<HTMLElement>(selector)?.style.left === "0px",
+    (selector) => document.querySelector<HTMLElement>(selector)?.style.left ?? null,
     CANVAS_ROOT,
   );
+
+/** Whether the page is drawn from the canvas's left edge (#1829), not centred. */
+const anchoredLeft = async () => (await pageLeft()) === "0px";
 
 test("keeps a chosen zoom as the window, the panels and the interface zoom change; Fit follows them (#1817)", async () => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
@@ -357,13 +367,13 @@ test("centres Mobile at 150% again once the canvas grows to have the room (#1834
   await expect.poll(size).toMatch(/^375 × \d+ @ 150%$/);
   await zoomStays("1.5");
   // Too wide to centre in a 1000 px window: from the left (#1829).
-  await expect.poll(anchoredLeft).toBe(true);
+  await expect.poll(pageLeft).toBe("0px");
 
   // A wider window gives the canvas the room again: the page is centred, nothing else having drawn
   // the canvas again.
   await windowWidth(1300);
   await zoomStays("1.5");
-  await expect.poll(anchoredLeft).toBe(false);
+  await expect.poll(pageLeft).not.toBe("0px");
   await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
 });
 
@@ -506,7 +516,7 @@ test("lays a long page out in Desktop view without overflowing sideways, its scr
   await windowWidth(1800);
   // Its scrollbar is inside the frame, so the readout counts 15 px more than the page has: the
   // frame filling the room tells the new layout from the old (#1084, #1108).
-  await expect.poll(frameFills).toBe(true);
+  await expect.poll(frameFit).toBe("fills");
   await expect.poll(pageWidth).toBeGreaterThan(1100);
 
   const frame = await canvas()

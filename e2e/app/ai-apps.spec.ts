@@ -8,7 +8,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium, type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, needsKeychain, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { openPreview, stubFileDialogs } from "./sites.js";
 
@@ -125,8 +125,7 @@ async function briefStatusOnceDecided(
 }
 
 test("an AI app paired in AI apps… changes the site, as undo steps named after it, until removed", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   await chooseFromMenu(app, page, "File", "AI Apps…");
@@ -195,8 +194,7 @@ test("an AI app paired in AI apps… changes the site, as undo steps named after
 });
 
 test("Claude Desktop connects through the extension AI apps… writes, with its key pasted in", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   // What Install in Claude Desktop opens, instead of opening it: Claude Desktop is this test.
@@ -305,8 +303,7 @@ async function addFromChoice(choice: string, name: string) {
 }
 
 test("VS Code installs through its link, which has no key: the key VS Code asks for connects it (5.13)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   // What Install in VS Code opens, instead of opening it: VS Code is this test.
@@ -346,8 +343,7 @@ test("VS Code installs through its link, which has no key: the key VS Code asks 
 });
 
 test("Claude Code's command has no key: with the key in its variable, it connects (5.13)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   const shown = await addFromChoice("Claude Code", "Claude Code");
@@ -390,8 +386,7 @@ async function pairAnotherApp(name: string): Promise<{ address: string; key: str
 test("an AI app's brief opens the quick start filled in; Create makes the site, closing it nothing (4.12a)", async () => {
   // A brief left open for the request's 25 s, to answer `waiting` (#2032).
   test.setTimeout(120_000);
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   const { address, key } = await pairAnotherApp("Test client");
@@ -467,8 +462,7 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
 });
 
 test("an AI app asks for images with its reason; the person chooses them in Add files (4.12b)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   const { address, key } = await pairAnotherApp("Test client");
@@ -558,8 +552,7 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
 });
 
 test("files chosen in Add files after an app's timeouts still reach it, through mediaStatus (#1252)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   // Past main's 75 s for a command and a client's 60 s, as the trial's three minutes were.
@@ -654,8 +647,7 @@ const drawn = (site: Page, css: string) =>
   }, css);
 
 test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with its refusals (4.12b, AIB-9)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
+  needsKeychain(
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
   );
   test.setTimeout(300_000);
