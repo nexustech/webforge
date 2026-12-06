@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { WebforgeError } from "@webforge/errors";
 import {
   migrateSite,
@@ -278,6 +279,27 @@ export async function writeSiteZip(store: ProjectStore, destination: string): Pr
 }
 
 /**
+ * A version's name as Version History takes it (#2038): a ZIP's may be up to 1000 characters, and
+ * a longer one is cut rather than refused, so ZIPs that opened before still open. Cut at the
+ * limit's code units, as zod counts them, never inside a character (an emoji's two halves), and
+ * without the spaces a cut mid-phrase leaves at its end.
+ */
+function listedName(name: string): string {
+  if (name.length <= VERSION_NAME_MAX) return name;
+  const last = name.charCodeAt(VERSION_NAME_MAX - 1);
+  // A high surrogate, the first half of a character, would be left alone at the end.
+  const end = last >= 0xd800 && last <= 0xdbff ? VERSION_NAME_MAX - 1 : VERSION_NAME_MAX;
+  return name.slice(0, end).trimEnd();
+}
+
+/**
+ * A version's id as Version History takes it, a UUID (#2038): a ZIP's may be any string, and one
+ * that isn't a UUID gets a new one. Nothing else in a ZIP names a version by its id (its entry is
+ * found by its `path`), so no link breaks, and a new UUID can't be another version's.
+ */
+const listedId = (id: string): string => (z.uuid().safeParse(id).success ? id : randomUUID());
+
+/**
  * Reads the site in a ZIP's bytes (`data`), as the person chose it in the open dialog: untrusted.
  * Before unpacking anything, the ZIP's size and entries are checked; then only the entries its
  * manifest lists are unpacked, each file's bytes checked against its SHA-256, and the site and
@@ -374,9 +396,14 @@ export function readSiteZip(data: Uint8Array): SiteZip {
   };
 
   const site = siteAt(SITE_ENTRY, "The site");
-  const versions = manifest.versions.map(({ path, kind, reason, ...version }) => ({
-    version: { ...version, reason: reason ?? reasonOfKind(kind) },
-    site: siteAt(path, `Version "${version.name}"`),
+  const versions = manifest.versions.map(({ path, kind, reason, id, name, ...version }) => ({
+    version: {
+      ...version,
+      id: listedId(id),
+      name: listedName(name),
+      reason: reason ?? reasonOfKind(kind),
+    },
+    site: siteAt(path, `Version "${name}"`),
   }));
   return {
     name: manifest.name,

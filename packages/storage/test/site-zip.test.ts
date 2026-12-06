@@ -11,8 +11,9 @@ import {
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import fc from "fast-check";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   fillFromSitePackage,
   fillFromSiteZip,
@@ -428,6 +429,82 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
 
     expect(codeOf(renamedTo("x".repeat(VERSION_NAME_MAX)))).toBe("read");
     expect(codeOf(renamedTo("x".repeat(VERSION_NAME_MAX + 1)))).toBe("damaged");
+  });
+
+  /** A ZIP whose versions are its one version (`First`) with `changes`, one copy each. */
+  const versionsAs = (...changes: Record<string, unknown>[]) =>
+    changedZip((entries) => {
+      const [first] = manifestOf(entries).versions as Record<string, unknown>[];
+      withManifest(entries, {
+        versions: changes.map((change, index) => ({
+          ...first,
+          // Each its own entry, as a ZIP lists them once.
+          ...(index === 0 ? {} : { path: `versions/copy-${index}.json` }),
+          ...change,
+        })),
+      });
+      const path = (first as { path: string }).path;
+      for (let index = 1; index < changes.length; index++) {
+        entries[`versions/copy-${index}.json`] = entries[path] as Uint8Array;
+      }
+    });
+
+  it("cuts a version's name to what the list takes, never inside a character (#2038)", () => {
+    const named = (name: string) => readSiteZip(versionsAs({ name })).versions[0]?.version.name;
+    expect(named("x".repeat(300))).toBe("x".repeat(VERSION_NAME_MAX));
+    expect(named("x".repeat(VERSION_NAME_MAX))).toBe("x".repeat(VERSION_NAME_MAX));
+    // An emoji whose first half is the limit's last code unit: both halves go.
+    expect(named(`${"x".repeat(VERSION_NAME_MAX - 1)}🎂 and more`)).toBe(
+      "x".repeat(VERSION_NAME_MAX - 1),
+    );
+    // A cut mid-phrase leaves no space at the end.
+    expect(named(`${"x".repeat(VERSION_NAME_MAX - 1)} and more`)).toBe(
+      "x".repeat(VERSION_NAME_MAX - 1),
+    );
+  });
+
+  it("gives a version whose id isn't a UUID a new one, and it lists and restores (#2038)", () => {
+    // Two ids that aren't UUIDs, each once, as the manifest's check still asks.
+    const data = versionsAs({ id: "v1" }, { id: "v2" });
+    const listed = manifestOf(unzipSync(data)).versions as { createdAt: string }[];
+    const zip = readSiteZip(data);
+    // Saved just after the site was, with nothing changed since: the site as it is.
+    const saved = zip.sitePackage.site;
+    const ids = zip.versions.map(({ version }) => version.id);
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(z.uuid().safeParse(id).success).toBe(true);
+    expect(new Set(ids).size).toBe(2);
+    expect(zip.versions.map(({ version }) => version.createdAt)).toEqual(
+      listed.map(({ createdAt }) => createdAt),
+    );
+    for (const { site } of zip.versions) expect(site).toEqual(saved);
+    // The same id twice is still refused.
+    expect(codeOf(versionsAs({ id: "v1" }, { id: "v1" }))).toBe("damaged");
+
+    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
+    fillFromSiteZip(copy, zip);
+    // Saved at one time, so in either order.
+    expect(
+      copy
+        .listVersions()
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([...ids].sort());
+    for (const id of ids) {
+      expect(migrateSite(siteFromDocuments(copy.readVersion(id) ?? []))).toEqual(saved);
+    }
+    copy.close();
+  });
+
+  it("keeps a version's UUID id and its name as a ZIP this app writes has them", () => {
+    const store = bakeryWithPhoto(join(tempDir(), "site.wforge"), "a.jpg");
+    store.saveVersion("First", "manual");
+    const [saved] = store.listVersions();
+    const zip = readSiteZip(zipSync(Object.fromEntries(siteZipEntries(store))));
+    store.close();
+    expect(zip.versions.map(({ version }) => [version.id, version.name])).toEqual([
+      [saved?.id, "First"],
+    ]);
   });
 
   it("refuses a file that isn't a ZIP, or a ZIP without a site's manifest", () => {
