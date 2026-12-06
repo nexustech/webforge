@@ -42,6 +42,10 @@ export default defineConfig({
     // session's checks or E2E). Three runs at once: 5 timeouts before, none after, at the same
     // wall time; and a run on its own is no slower.
     maxWorkers: WORKERS,
+    // After-hooks in reverse order of registration: a test file's `tempDirFactory()`, made first,
+    // removes its folders after the file's own `afterEach` has closed what's in them (#1977).
+    // Vitest's default today, pinned so a change of default can't leave a store open on Windows.
+    sequence: { hooks: "stack" },
     coverage: {
       provider: "v8",
       include: workspaces.map((ws) => `${ws.path}/src/**/*.{ts,tsx}`),

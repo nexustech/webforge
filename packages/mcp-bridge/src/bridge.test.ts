@@ -1,11 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { runBridge } from "./bridge.js";
 import { buildBridge } from "./build.js";
@@ -19,6 +17,8 @@ import {
   startTestServer,
 } from "./test-server.test-helper.js";
 
+/** Declared before the cleanups below, so a test's folder goes once they have run. */
+const tempDir = tempDirFactory("webforge-bridge-");
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -98,8 +98,7 @@ describe("the bridge (ADR 0021)", () => {
     "relays a stdio client's MCP to Webforge, the key in its header, once bundled",
     async () => {
       const server = await serve();
-      const dir = mkdtempSync(join(tmpdir(), "webforge-bridge-"));
-      cleanups.push(() => rmSync(dir, TEST_DIR_REMOVAL));
+      const dir = tempDir();
       const file = join(dir, "index.mjs");
       await buildBridge(file);
 

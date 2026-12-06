@@ -33,7 +33,7 @@ function bridge() {
   return { ai, sent, invoke };
 }
 
-describe("security: AiBridge.ask validates and bounds requests", () => {
+describe("security review ai-4: AiBridge.ask validates and bounds requests", () => {
   it("refuses a malformed request at once without forwarding it", async () => {
     const { ai, sent, invoke } = bridge();
     await invoke("ai:listening", SESSION, true);

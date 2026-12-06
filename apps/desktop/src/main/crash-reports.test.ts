@@ -1,16 +1,8 @@
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, renameSync, utimesSync, writeFileSync } from "node:fs";
+
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildCrashReport,
   type CrashContext,
@@ -146,18 +138,15 @@ describe("redactPaths", () => {
 });
 
 describe("createCrashReports", () => {
+  const tempDir = tempDirFactory("webforge-crash-");
   let dir: string;
   let clock: Date;
   let reports: ReturnType<typeof createCrashReports>;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-crash-"));
+    dir = tempDir();
     clock = new Date("2026-10-20T15:30:00.000Z");
     reports = createCrashReports({ dir, now: () => clock, keep: 3, maxAgeDays: 30 });
-  });
-
-  afterEach(() => {
-    rmSync(dir, TEST_DIR_REMOVAL);
   });
 
   const report = (process: "main" | "renderer" = "main") =>

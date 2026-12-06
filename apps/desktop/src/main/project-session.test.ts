@@ -2,15 +2,13 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+
 import { basename, join } from "node:path";
 import {
   changedDocuments,
@@ -31,7 +29,7 @@ import {
 } from "@webforge/storage";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWriterJobs } from "../worker/writer-jobs.js";
@@ -56,11 +54,12 @@ function pngOf(width: number, height: number): Uint8Array {
   return bytes;
 }
 
+const tempDir = tempDirFactory("webforge-desktop-");
 let dir: string;
 let session: ProjectSession;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-desktop-"));
+  dir = tempDir();
   session = new ProjectSession();
   // Failures are logged by design; keep test output clean.
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -69,7 +68,6 @@ beforeEach(() => {
 afterEach(async () => {
   await session.close();
   vi.restoreAllMocks();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 describe("ProjectSession", () => {

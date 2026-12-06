@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type CopiedElements,
@@ -10,7 +9,7 @@ import {
   type NodeDoc,
   SITE_FORMAT_VERSION,
 } from "@webforge/model";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ClipboardContent,
@@ -38,6 +37,8 @@ const photo: ImageMeta = {
 };
 const hero: NodeDoc = { type: "Hero", props: { id: "hero", image: { mediaId: "photo" } } };
 
+const tempDir = tempDirFactory("webforge-clipboard-");
+/** The clipboard's folder, inside the test's own. */
 let dir: string;
 let held: string | undefined;
 /** What else the clipboard holds, when it holds no elements. */
@@ -100,7 +101,7 @@ function fakeSite(has = true) {
 }
 
 beforeEach(() => {
-  dir = join(mkdtempSync(join(tmpdir(), "webforge-clipboard-")), "clipboard");
+  dir = join(tempDir(), "clipboard");
   held = undefined;
   notElements = { kind: "none" };
   imported.length = 0;
@@ -109,7 +110,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  rmSync(join(dir, ".."), TEST_DIR_REMOVAL);
 });
 
 describe("element clipboard (1.25)", () => {

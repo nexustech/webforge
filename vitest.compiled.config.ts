@@ -24,6 +24,10 @@ const compiled = () =>
  */
 export default defineConfig({
   test: {
+    // After-hooks in reverse order of registration: a test file's `tempDirFactory()`, made first,
+    // removes its folders after the file's own `afterEach` has closed what's in them (#1977).
+    // Vitest's default today, pinned so a change of default can't leave a store open on Windows.
+    sequence: { hooks: "stack" },
     projects: [
       {
         extends: "./apps/desktop/vitest.config.ts",

@@ -1,11 +1,11 @@
 import { generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirForFile } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   createKeyFiles,
   type KeyFiles,
@@ -36,8 +36,7 @@ function invoker(
     registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
 }
 
-const folder = mkdtempSync(join(tmpdir(), "webforge-keys-"));
-afterAll(() => rmSync(folder, TEST_DIR_REMOVAL));
+const folder = tempDirForFile("webforge-keys-");
 
 /** A file in the test's folder holding `text`. */
 function file(name: string, text: string): string {

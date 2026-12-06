@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { TestSpecification, Vitest } from "vitest/node";
 import {
   CONFIGS,
@@ -114,14 +113,10 @@ describe("nulSeparated", () => {
 });
 
 describe("workspaces and their tests", () => {
-  const made: string[] = [];
-  afterEach(() => {
-    for (const dir of made.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
-  });
+  const tempDir = tempDirFactory("webforge-quick-");
 
   it("finds each app and package, tools, and their test files outside node_modules", () => {
-    const root = mkdtempSync(join(tmpdir(), "webforge-quick-"));
-    made.push(root);
+    const root = tempDir();
     for (const [path, text] of [
       ["apps/desktop/src/a.test.ts", ""],
       ["apps/desktop/src/b.ts", ""],
@@ -218,10 +213,7 @@ describe("runQuickCheck (#1472)", () => {
 });
 
 describe("changedSinceMain (#1472)", () => {
-  const made: string[] = [];
-  afterEach(() => {
-    for (const dir of made.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
-  });
+  const tempDir = tempDirFactory("webforge-quick-git-");
 
   /** Runs git in `root` as a test author, failing the test if it fails. */
   const git = (root: string, ...args: string[]) => {
@@ -244,8 +236,7 @@ describe("changedSinceMain (#1472)", () => {
 
   /** A repository with one commit on `branch`. */
   function repository(branch: string): string {
-    const root = mkdtempSync(join(tmpdir(), "webforge-quick-git-"));
-    made.push(root);
+    const root = tempDir();
     git(root, "init", "-q", "-b", branch);
     writeFileSync(join(root, "kept.ts"), "");
     writeFileSync(join(root, "moved.ts"), "");

@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sourcesMatching } from "@webforge/test-utils/sources";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 
 // This package's tests already have a timeout scaled to the run's load (`vitest.config.ts`, ADR
@@ -107,6 +107,8 @@ const TIMEOUT_LINE =
   "(,[[:space:]]*|^[[:space:]]*)([0-9][0-9_]*|[A-Z][A-Z0-9_]*)[[:space:]]*,?[[:space:]]*(\\)|$)";
 
 describe("this package's test timeouts (ADR 0014, #1093)", () => {
+  const tempDir = tempDirFactory("webforge-timeouts-");
+
   it("finds a test's, group's or hook's own timeout given as a number, written or named", () => {
     expect(
       unscaledTimeouts(`const SLOW = 15_000;
@@ -145,19 +147,15 @@ afterEach(() => {});`),
     expect(mayHaveTimeout('it("e", () => {});\nsetTimeout(done, delay);')).toBe(false);
 
     // git's search, a line at a time, finds a file with each of them, and not one with none.
-    const root = mkdtempSync(join(tmpdir(), "webforge-timeouts-"));
-    try {
-      execFileSync("git", ["init", "-q"], { cwd: root });
-      for (const [at, call] of calls.entries()) {
-        writeFileSync(join(root, `${at}.test.ts`), `${call}\n`);
-      }
-      writeFileSync(join(root, "none.test.ts"), 'it("e", () => {});\nexpect(x).toBe(3);\n');
-      expect(sourcesMatching(root, TIMEOUT_LINE, ["*.test.ts"]).map((file) => file.path)).toEqual(
-        calls.map((_, at) => `${at}.test.ts`),
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
+    const root = tempDir();
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    for (const [at, call] of calls.entries()) {
+      writeFileSync(join(root, `${at}.test.ts`), `${call}\n`);
     }
+    writeFileSync(join(root, "none.test.ts"), 'it("e", () => {});\nexpect(x).toBe(3);\n');
+    expect(sourcesMatching(root, TIMEOUT_LINE, ["*.test.ts"]).map((file) => file.path)).toEqual(
+      calls.map((_, at) => `${at}.test.ts`),
+    );
   });
 
   it("are always scaled to the run's load", () => {

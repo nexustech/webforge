@@ -12,7 +12,7 @@ afterEach(() => {
   moduleWithLoad._load = originalLoad;
 });
 
-describe("electron-log IPC channels (security audit)", () => {
+describe("security review ipc-2: electron-log IPC channels", () => {
   it("registers no ipcMain channel outside the IPC contract when log-file.ts is imported", async () => {
     const registered: string[] = [];
     const fakeIpcMain = {

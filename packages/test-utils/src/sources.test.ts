@@ -1,20 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isTestOrStory, sourcesMatching } from "./sources.js";
+import { tempDirFactory } from "./temp-dir.js";
 
-const folders: string[] = [];
-
-afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
-});
+const tempDir = tempDirFactory("webforge-sources-");
 
 /** A git repository of `files` by path, `committed` added and committed, the rest left untracked. */
 function repository(files: Record<string, string>, committed: readonly string[]): string {
-  const root = mkdtempSync(join(tmpdir(), "webforge-sources-"));
-  folders.push(root);
+  const root = tempDir();
   const git = (...args: string[]) =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
       cwd: root,
