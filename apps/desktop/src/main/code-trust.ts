@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
 import { sha256HexSchema } from "@webforge/model";
-import { withRunnableCode } from "@webforge/pipeline/light";
+import { codeHash, runsTrustedCode, withRunnableCode } from "@webforge/pipeline/light";
 import { z } from "zod";
 import { createJsonStore, type JsonStoreFiles } from "./json-store.js";
 import { logFailure } from "./log.js";
@@ -28,9 +27,6 @@ const fileSchema = z.strictObject({
 type TrustFile = z.infer<typeof fileSchema>;
 
 const EMPTY: TrustFile = { version: 1, sites: {} };
-
-/** A piece of code as the record keeps it. */
-const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** Which of a site's code is trusted, for a build: none of a piece it hasn't seen. */
 export type TrustedCode = (text: string) => boolean;
@@ -66,12 +62,11 @@ export function createCodeTrust(options: {
   return {
     /** Which code of the site `projectId` is trusted, as it stands now. */
     async trusted(projectId: string): Promise<TrustedCode> {
-      const hashes = new Set((await read()).sites[projectId] ?? []);
-      return (text) => hashes.has(hashOf(text));
+      return runsTrustedCode((await read()).sites[projectId] ?? []);
     },
     /** Trusts `texts` for the site `projectId`, from now on. */
     async trust(projectId: string, texts: readonly string[]): Promise<void> {
-      const added = texts.map(hashOf);
+      const added = texts.map(codeHash);
       if (added.length === 0) return;
       let next: TrustFile | undefined;
       await store.update((current) => {

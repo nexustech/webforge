@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
 import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
-import { createPipeline, type PipelineResources } from "@webforge/pipeline";
+import { codeHash, createPipeline, type PipelineResources } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { type DestinationPublisher, PublishError, type publisherFor } from "@webforge/publish";
 import { siteLibrary } from "@webforge/site-components";
@@ -34,7 +33,6 @@ const destination: PublishDestination = {
 };
 const TRUSTED = "<script>trusted()</script>";
 const UNTRUSTED = "<script>untrusted()</script>";
-const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** A new site whose Custom Code has a trusted head and an untrusted end of page. */
 function site(): SiteDoc {
@@ -64,7 +62,7 @@ async function job(doc: SiteDoc): Promise<PublishJob> {
     signIn: { password: "test-only-password" },
     trust: {},
     target: { site: { projectId: "rosas-bakery", destinationId: destination.id } },
-    trustedCode: [hashOf(TRUSTED)],
+    trustedCode: [codeHash(TRUSTED)],
     fonts,
     families: [],
   };

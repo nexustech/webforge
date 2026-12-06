@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import type { Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
+import { runsTrustedCode } from "@webforge/pipeline/light";
 import {
   type BuildOutput,
   PublishError,
@@ -28,9 +28,6 @@ export type PublishChannel = {
   /** The publisher for the job's destination; `publisherFor`'s, unless a test gives its own. */
   readonly publisherFor?: typeof publisherFor | undefined;
 };
-
-/** A piece of code as the code trust record keeps it (#649). */
-const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /**
  * Publishes `job` (4.5, ADR 0018 §1): makes its site's snapshot (§3), builds it for publishing,
@@ -70,12 +67,11 @@ export async function runPublish(
       fonts: [...FONT_CATALOGUE, ...job.families],
       readMedia: channel.readMedia,
     };
-    const trusted = new Set(job.trustedCode);
     let built: BuildOutput | undefined;
     const build = channel.pipeline.build(siteSnapshotFor(job.site, channel.library), resources, {
       mode: "publish",
       signal: channel.signal,
-      runsCode: (code) => trusted.has(hashOf(code)),
+      runsCode: runsTrustedCode(job.trustedCode),
       // Netlify Forms send only from a site Netlify serves (4.2).
       host: job.destination.kind === "netlify" ? "netlify" : undefined,
     });
