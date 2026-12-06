@@ -32,7 +32,7 @@ require.cache[electronPath] = {
 } as unknown as NodeJS.Module;
 vi.mock("electron", () => fakeElectron);
 
-describe("log file (security audit deps-2)", () => {
+describe("security review deps-2: log file", () => {
   it("leaves no unchecked IPC channel registered by electron-log", async () => {
     await import("./log-file.js");
     expect(registered.filter((entry) => entry.endsWith("__ELECTRON_LOG__"))).toEqual([]);

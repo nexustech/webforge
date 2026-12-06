@@ -1,24 +1,22 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { SiteStore } from "./site-store.js";
 import { listVersions, saveVersionIn } from "./site-versions.js";
 
+const tempDir = tempDirFactory("webforge-site-versions-");
 let dir: string;
 let store: ProjectStore;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-site-versions-"));
+  dir = tempDir();
   store = ProjectStore.create(join(dir, "Bakery.wforge"), { name: "Bakery" });
 });
 
 afterEach(() => {
   store.close();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 it("saves 4.5's on-publish version from the documents the publish read, with its record", () => {

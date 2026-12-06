@@ -1,10 +1,7 @@
 // Security review S11 (docs/reviews/2026-10-30-security-review.md), restored by #654.
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { describe, expect, it } from "vitest";
 import { createFontLibrary, type FontFetch } from "./font-library.js";
 
 const SOURCES = {
@@ -15,15 +12,11 @@ const SOURCES = {
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const CHUNK = 1024 * 1024;
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
-});
+const tempDir = tempDirFactory("webforge-fonts-sec-");
 
-describe("font downloads (security)", () => {
+describe("security review downloads-2: font downloads", () => {
   it("stops reading a list once it passes the limit, with no content-length", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-fonts-sec-"));
-    dirs.push(dir);
+    const dir = tempDir();
     let pulled = 0;
     let cancelled = false;
     const total = MAX_JSON_BYTES * 4; // 32 MB, chunked, no content-length
@@ -50,8 +43,7 @@ describe("font downloads (security)", () => {
   });
 
   it("does not let a redirect take a download off the font hosts", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-fonts-sec-"));
-    dirs.push(dir);
+    const dir = tempDir();
     const inits: { readonly signal: AbortSignal; readonly redirect?: string }[] = [];
     const fetch: FontFetch = async (_url, init) => {
       inits.push(init);

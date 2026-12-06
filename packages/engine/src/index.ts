@@ -5,7 +5,6 @@ export type {
   CanvasSize,
   DocChange,
   DropMark,
-  EditorMode,
   ElementRequest,
   EngineEdit,
   EngineEditKind,

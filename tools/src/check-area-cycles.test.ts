@@ -1,19 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { areaCycles, areaCyclesIn, areaGraph, main } from "./check-area-cycles.js";
 
-const folders: string[] = [];
-afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, TEST_DIR_REMOVAL);
-});
+const tempDir = tempDirFactory("webforge-areas-");
 
 /** A renderer folder on disk with `files` (path → text). */
 function renderer(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), "webforge-areas-"));
-  folders.push(root);
+  const root = tempDir();
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), text);

@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   compareFromArgs,
   compareRuns,
@@ -91,11 +90,11 @@ describe("compareRuns (ADR 0022)", () => {
 });
 
 describe("compareFromArgs: the command line CI runs", () => {
+  const tempDir = tempDirFactory("webforge-bench-compare-");
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-bench-compare-"));
+    dir = tempDir();
   });
-  afterEach(() => rmSync(dir, TEST_DIR_REMOVAL));
 
   /** A results folder `name` with `medians`, as `pnpm bench` writes them. */
   const results = (name: string, medians: Record<string, number>) => {
@@ -131,11 +130,11 @@ describe("compareFromArgs: the command line CI runs", () => {
 });
 
 describe("readRun", () => {
+  const tempDir = tempDirFactory("webforge-bench-results-");
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "webforge-bench-results-"));
+    dir = tempDir();
   });
-  afterEach(() => rmSync(dir, TEST_DIR_REMOVAL));
 
   it("reads each result's median, by its file's name", () => {
     mkdirSync(join(dir, "nested"));

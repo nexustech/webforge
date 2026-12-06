@@ -1,21 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRecentSites, recentSiteId, recentSitesFeature } from "./recent-sites.js";
 
+const tempDir = tempDirFactory("webforge-recent-");
 let dir: string;
 let clock: Date;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-recent-"));
+  dir = tempDir();
   mkdirSync(join(dir, "sites"));
   clock = new Date("2026-10-21T09:00:00.000Z");
-});
-
-afterEach(() => {
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 function site(name: string): string {

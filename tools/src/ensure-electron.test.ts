@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import {
   ensureElectron,
@@ -88,9 +88,10 @@ describe("the development Electron bundle's name", () => {
 });
 
 describe("nameElectronBundle (#450)", () => {
+  const tempDir = tempDirFactory("webforge-bundle-");
   /** A bundle like Electron.app in a new folder, and its executable's path. */
   function bundle(plist?: string) {
-    const app = join(mkdtempSync(join(tmpdir(), "webforge-bundle-")), "Electron.app");
+    const app = join(tempDir(), "Electron.app");
     mkdirSync(join(app, "Contents", "MacOS"), { recursive: true });
     if (plist !== undefined) writeFileSync(join(app, "Contents", "Info.plist"), plist);
     return { app, executable: join(app, "Contents", "MacOS", "Electron") };

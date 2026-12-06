@@ -24,7 +24,7 @@ The packaged editor and the Help window loaded their pages from `file://` (`load
 4. **The canvas stays a same-origin frame, and the boundary is what runs in it.** No script of the site's or the person's, and no custom code, ever runs in the Puck frame or anywhere in the editor's page.
    - Custom code that must run while editing will only ever run in a separate `WebContentsView` or partition, with no preload and no route to the editor's.
    - The sanitisers, the CSP (`script-src 'self'`) and code trust (ADR 0019) keep scripts out of the canvas today.
-   - `zz-security-customcode-2-…test.tsx` records the frame as it is. A sandbox there would mean revisiting this decision.
+   - `packages/engine/src/puck/puck-engine.security.test.tsx` (security review customcode-2) records the frame as it is. A sandbox there would mean revisiting this decision.
 
 ## Consequences
 

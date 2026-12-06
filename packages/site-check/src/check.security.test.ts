@@ -19,7 +19,7 @@ const handedOver = (() => {
   };
 })();
 
-describe("security: script-capable code from an opened file", () => {
+describe("security review export-2: script-capable code from an opened file", () => {
   it("surfaces scripts the site's code adds, whatever the file's own allow-list says", () => {
     const report = checkSite({ site: handedOver, catalogue: CATALOGUE }, "export");
     const findings = report.results.flatMap((result) => result.findings);

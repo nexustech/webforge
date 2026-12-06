@@ -1,18 +1,17 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TEST_DIR_REMOVAL, tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme } from "../shared/ipc/themes.js";
 import { createMyThemes } from "./my-themes.js";
 
+const tempDir = tempDirFactory("webforge-my-themes-");
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-my-themes-"));
+  dir = tempDir();
 });
-afterEach(() => rmSync(dir, TEST_DIR_REMOVAL));
 
 /** One of the person's own themes, `name`d, with id `id`. */
 const own = (id: string, name: string): OwnTheme => ({

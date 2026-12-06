@@ -1,15 +1,6 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkHelp, HELP_PATHS } from "./check-help.js";
 import {
@@ -173,17 +164,15 @@ describe("new-component's registration", () => {
 });
 
 describe("newComponent", () => {
+  const tempDir = tempDirFactory("webforge-new-component-");
   let root = "";
-  afterEach(() => {
-    rmSync(root, TEST_DIR_REMOVAL);
-  });
 
   /**
    * A repository with what `newComponent` reads: the two index files it registers families in, a
    * family's strings with Add-panel groups, and a help page.
    */
   function repository(): string {
-    root = mkdtempSync(join(tmpdir(), "webforge-new-component-"));
+    root = tempDir();
     mkdirSync(join(root, "packages/site-components/src/catalogue"), { recursive: true });
     mkdirSync(join(root, "packages/i18n/src/en/components"), { recursive: true });
     writeFileSync(
@@ -336,16 +325,16 @@ describe("newComponent", () => {
 });
 
 describe("pnpm new-component", () => {
+  const tempDir = tempDirFactory("webforge-new-component-main-");
   let root = "";
   afterEach(() => {
-    rmSync(root, TEST_DIR_REMOVAL);
     process.exitCode = undefined;
     vi.restoreAllMocks();
   });
 
   /** A repository with the indexes, a group and a help page, as `newComponent`'s tests make it. */
   function repository(): string {
-    root = mkdtempSync(join(tmpdir(), "webforge-new-component-main-"));
+    root = tempDir();
     const write = (path: string, text: string) => {
       mkdirSync(join(root, path, ".."), { recursive: true });
       writeFileSync(join(root, path), text);
@@ -410,15 +399,12 @@ describe("pnpm new-component", () => {
 });
 
 describe("new-component's output passes help-check (#979)", () => {
-  let root = "";
-  afterEach(() => {
-    rmSync(root, TEST_DIR_REMOVAL);
-  });
+  const tempDir = tempDirFactory("webforge-new-component-help-");
 
   it("leaves the repository's help pages in order, for a section, an element and a child", () => {
     // A copy of what new-component and help-check read, from this repository.
     const repo = join(import.meta.dirname, "../..");
-    root = mkdtempSync(join(tmpdir(), "webforge-new-component-help-"));
+    const root = tempDir();
     for (const path of [
       "packages/site-components/src/catalogue",
       "packages/i18n/src/en",
