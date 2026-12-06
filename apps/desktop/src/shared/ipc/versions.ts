@@ -4,29 +4,25 @@ import {
   sha256HexSchema,
   siteDocSchema,
   VERSION_NAME_MAX,
+  versionReasonSchema,
 } from "@webforge/model";
 import { z } from "zod";
 import type { ProjectResult } from "./project.js";
 import { projectResultSchema, sessionIdSchema } from "./project.js";
 
 /**
- * Why a version was saved (ADR 0020): by the person (`manual`), or by Webforge on the site's first
- * opening of the day, before a restore, before a site-wide change, or as a publish went live.
- */
-const versionReasonSchema = z.enum([
-  "manual",
-  "daily",
-  "before-restore",
-  "before-site-wide",
-  "on-publish",
-]);
-
-/**
  * The reasons the renderer asks main to save a version for: the person's own, and the automatic
  * ones it takes before a restore and before a site-wide change (ADR 0018 §3). Main saves the daily
  * one itself, and 4.5's publish the one it goes live with.
  */
-const requestedReasonSchema = z.enum(["manual", "before-restore", "before-site-wide"]);
+const requestedReasonSchema = versionReasonSchema.extract([
+  "manual",
+  "before-restore",
+  "before-site-wide",
+]);
+
+/** See {@link requestedReasonSchema}. */
+export type RequestedVersionReason = z.infer<typeof requestedReasonSchema>;
 
 /** A version as Version History lists it. */
 const versionSummarySchema = z.strictObject({

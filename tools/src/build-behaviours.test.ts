@@ -1,11 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { behavioursModule, readBehaviours } from "./build-behaviours.js";
 
 describe("the behaviours module (R7)", () => {
+  const tempDir = tempDirFactory("webforge-behaviours-");
+
   it("holds each behaviour's text by name, in name order, as plain string constants", () => {
     const module = behavioursModule({ tabs: 'say("tabs");\n', menu: "(() => {})();\n" });
 
@@ -26,14 +27,10 @@ describe("the behaviours module (R7)", () => {
   });
 
   it("reads the .js files of a folder, by name without .js", () => {
-    const folder = mkdtempSync(join(tmpdir(), "webforge-behaviours-"));
-    try {
-      writeFileSync(join(folder, "menu.js"), "menu();\n");
-      writeFileSync(join(folder, "index.ts"), "export {};\n");
+    const folder = tempDir();
+    writeFileSync(join(folder, "menu.js"), "menu();\n");
+    writeFileSync(join(folder, "index.ts"), "export {};\n");
 
-      expect(readBehaviours(folder)).toEqual({ menu: "menu();\n" });
-    } finally {
-      rmSync(folder, TEST_DIR_REMOVAL);
-    }
+    expect(readBehaviours(folder)).toEqual({ menu: "menu();\n" });
   });
 });

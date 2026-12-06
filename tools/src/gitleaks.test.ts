@@ -1,17 +1,8 @@
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildFor,
   checked,
@@ -93,11 +84,11 @@ describe("rangesToScan (5.24)", () => {
 });
 
 describe("ensureGitleaks (5.24)", () => {
+  const tempDir = tempDirFactory("gitleaks-test-");
   let dir = "";
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "gitleaks-test-"));
+    dir = tempDir();
   });
-  afterEach(() => rmSync(dir, TEST_DIR_REMOVAL));
 
   const BINARY = new TextEncoder().encode("a made-up archive");
   /** Installs on Linux x64 from what `download` gives, its archive holding just those bytes. */

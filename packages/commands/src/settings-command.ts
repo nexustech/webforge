@@ -4,6 +4,7 @@ import {
   mediaItem,
   type SiteDoc,
   type SiteSettings,
+  sameJson,
   siteSettingsSchema,
 } from "@webforge/model";
 import { z } from "zod";
@@ -138,8 +139,6 @@ function changed(settings: SiteSettings, change: SettingsChange): unknown {
   return next;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 /** The Site Settings that name a picture in Media (UA-8), with what the question calls each. */
 const PICTURES = [
   { key: "logo", label: "site.settings.logo" },
@@ -259,7 +258,7 @@ export const updateSettings = {
     const parsed = siteSettingsSchema.safeParse(changed(before, input), APP_PARSE);
     if (!parsed.success) return fail("invalid", z.prettifyError(parsed.error));
     const after = parsed.data;
-    const parts = PARTS.filter((part: Part) => !same(before[part], after[part]));
+    const parts = PARTS.filter((part: Part) => !sameJson(before[part], after[part]));
     if (parts.length === 0) return fail("invalid", "Site Settings are already like that.");
     const sections = parts.map((part) => t(`site.settings.section.${part}`)).join(", ");
     const lines = namedChanges(site, before, after);

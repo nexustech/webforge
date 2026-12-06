@@ -4,10 +4,11 @@ import {
   type SiteDoc,
   SiteFormatError,
   siteCodePieces,
+  type VersionPublish,
   withKeptCode,
 } from "@webforge/model";
 import { codeHash } from "@webforge/pipeline/light";
-import type { ProjectStore, VersionManifest, VersionPublish } from "@webforge/storage";
+import type { ProjectStore, VersionManifest } from "@webforge/storage";
 import type { IpcMain } from "electron";
 import type { PublishOutcome } from "../shared/export-worker-protocol.js";
 import type { PublishProgress, PublishResult } from "../shared/ipc/publish.js";

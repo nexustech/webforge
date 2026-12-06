@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   checkFromArgs,
   checkInstallers,
@@ -10,11 +9,11 @@ import {
   INSTALLER_BUDGET_BYTES,
 } from "./check-installer-size.js";
 
+const tempDir = tempDirFactory("webforge-installers-");
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-installers-"));
+  dir = tempDir();
 });
-afterEach(() => rmSync(dir, TEST_DIR_REMOVAL));
 
 describe("the installers' size (§10, 5.1)", () => {
   it("finds the installers electron-builder wrote, not the unpacked app's programs", () => {

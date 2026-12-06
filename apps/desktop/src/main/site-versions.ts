@@ -1,4 +1,9 @@
-import { SiteFormatError, siteDocSchema } from "@webforge/model";
+import {
+  SiteFormatError,
+  siteDocSchema,
+  type VersionPublish,
+  type VersionReason,
+} from "@webforge/model";
 import {
   ProjectFileError,
   type ProjectStore,
@@ -7,8 +12,6 @@ import {
   sitePackageOf,
   type VersionInfo,
   type VersionManifest,
-  type VersionPublish,
-  type VersionReason,
   type VersionUpdate,
 } from "@webforge/storage";
 import type {

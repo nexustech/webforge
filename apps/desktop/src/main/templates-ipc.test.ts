@@ -1,9 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BLANK_TEMPLATE_ID, TEMPLATE_IDS } from "@webforge/templates";
 import { readTemplates } from "@webforge/templates/node";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { registerTemplatesHandlers } from "./templates-ipc.js";
@@ -25,6 +24,8 @@ function invoker(channel: string, trusted = true) {
 const LISTED = TEMPLATE_IDS.filter((id) => id !== BLANK_TEMPLATE_ID);
 
 describe("registerTemplatesHandlers (2.14a)", () => {
+  const tempDir = tempDirFactory("webforge-thumbnails-");
+
   it("lists the templates the app ships, without their content, with their thumbnails", async () => {
     const [cafe] = readTemplates();
     const listed = (await invoker("templates:list")()) as { id: string }[];
@@ -73,34 +74,30 @@ describe("registerTemplatesHandlers (2.14a)", () => {
   });
 
   it("reads each thumbnail once, however often New Site lists them (#456 review)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-thumbnails-"));
-    try {
-      const thumbnail = join(dir, "thumbnail.png");
-      writeFileSync(thumbnail, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
-      const read = vi.fn(() => readTemplates().map((folder) => ({ ...folder, thumbnail })));
-      const registered = new Map<string, Handler>();
-      const ipc = {
-        handle: (name: string, handler: Handler) => registered.set(name, handler),
-      } as unknown as Pick<IpcMain, "handle">;
-      registerTemplatesHandlers(ipc, () => true, read);
-      const list = () =>
-        registered.get("templates:list")?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
+    const dir = tempDir();
+    const thumbnail = join(dir, "thumbnail.png");
+    writeFileSync(thumbnail, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    const read = vi.fn(() => readTemplates().map((folder) => ({ ...folder, thumbnail })));
+    const registered = new Map<string, Handler>();
+    const ipc = {
+      handle: (name: string, handler: Handler) => registered.set(name, handler),
+    } as unknown as Pick<IpcMain, "handle">;
+    registerTemplatesHandlers(ipc, () => true, read);
+    const list = () =>
+      registered.get("templates:list")?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
 
-      const first = await list();
-      // Gone from disk: a second list that read it again would have no thumbnail.
-      rmSync(thumbnail);
-      const second = await list();
+    const first = await list();
+    // Gone from disk: a second list that read it again would have no thumbnail.
+    rmSync(thumbnail);
+    const second = await list();
 
-      expect(second).toEqual(first);
-      // Every template but Blank (2.15c).
-      expect(second).toEqual(
-        LISTED.map((id) =>
-          expect.objectContaining({ id, thumbnail: "data:image/png;base64,iVBORw==" }),
-        ),
-      );
-      expect(read).toHaveBeenCalledOnce();
-    } finally {
-      rmSync(dir, TEST_DIR_REMOVAL);
-    }
+    expect(second).toEqual(first);
+    // Every template but Blank (2.15c).
+    expect(second).toEqual(
+      LISTED.map((id) =>
+        expect.objectContaining({ id, thumbnail: "data:image/png;base64,iVBORw==" }),
+      ),
+    );
+    expect(read).toHaveBeenCalledOnce();
   });
 });

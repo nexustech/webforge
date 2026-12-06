@@ -1,9 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
@@ -58,10 +57,7 @@ function streamed(turn: Turn, call: number): Response {
   return new Response(`${body}data: [DONE]\n\n`);
 }
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
-});
+const tempDir = tempDirFactory("webforge-assistant-defences-");
 
 /**
  * The assistant with `model` answering each call (given the call's number and messages), and a
@@ -71,8 +67,7 @@ async function assistant(
   model: (call: number, messages: { role: string; content: string | null }[]) => Turn,
   window: (request: AiRequest) => AiResponse,
 ) {
-  const dir = mkdtempSync(join(tmpdir(), "webforge-assistant-defences-"));
-  dirs.push(dir);
+  const dir = tempDir();
   const keys = new Map<string, string>();
   const asked: AiRequest[] = [];
   const sent: { messages: { role: string; content: string | null }[]; tools: unknown[] }[] = [];

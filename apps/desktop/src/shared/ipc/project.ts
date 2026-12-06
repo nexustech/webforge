@@ -1,4 +1,5 @@
 import {
+  editorModeSchema,
   SITE_NAME_MAX,
   type SiteDocumentChange,
   siteCheckIgnoredSchema,
@@ -167,7 +168,7 @@ export type CommitResult = z.infer<typeof commitResultSchema>;
  * What the person ignored in Site Check (3.6) is remembered the same way.
  */
 const siteUiStateSchema = z.strictObject({
-  editorMode: z.enum(["design", "content"]),
+  editorMode: editorModeSchema,
   siteCheckIgnored: siteCheckIgnoredSchema.optional(),
   /**
    * When the site last went live (4.5), as the site's file records it: ISO 8601, UTC. Site Check

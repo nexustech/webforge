@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_THEME } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { readTemplates, TEMPLATES_DIR, type TemplateFolder } from "@webforge/templates/node";
-import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +16,11 @@ import {
   type PreparedImport,
 } from "./storage-writer.js";
 
+const tempDir = tempDirFactory("webforge-new-site-");
+/** A folder with no templates in it. */
+const emptyTemplatesDir = tempDirFactory("webforge-no-templates-");
+/** A folder for a copy of the shipped templates, to damage. */
+const damagedTemplatesDir = tempDirFactory("webforge-damaged-templates-");
 let dir: string;
 let sitePath: string;
 let store: ProjectStore;
@@ -34,14 +38,13 @@ const only =
   };
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-new-site-"));
+  dir = tempDir();
   sitePath = join(dir, "Site.wforge");
   store = ProjectStore.create(sitePath, { name: "Site" });
 });
 
 afterEach(() => {
   store.close();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 /** The new file as the session hands it to the fill: its images stored as the writer stores them. */
@@ -260,34 +263,26 @@ describe("fillNewSite (2.14a)", () => {
   });
 
   it("refuses when the Blank template is missing", async () => {
-    const empty = mkdtempSync(join(tmpdir(), "webforge-no-templates-"));
-    try {
-      await expect(
-        fillNewSite(target(), { name: "Bakery", theme: "light" }, shippedTemplateReader(empty)),
-      ).rejects.toThrow();
-      expect(store.isEmpty()).toBe(true);
-    } finally {
-      rmSync(empty, TEST_DIR_REMOVAL);
-    }
+    const empty = emptyTemplatesDir();
+    await expect(
+      fillNewSite(target(), { name: "Bakery", theme: "light" }, shippedTemplateReader(empty)),
+    ).rejects.toThrow();
+    expect(store.isEmpty()).toBe(true);
   });
 
   it("makes Blank when another template is damaged, reading only the one it makes", async () => {
     // A copy of the shipped templates with the café's template.json broken.
-    const copy = mkdtempSync(join(tmpdir(), "webforge-damaged-templates-"));
-    try {
-      cpSync(TEMPLATES_DIR, copy, { recursive: true });
-      writeFileSync(join(copy, "cafe", "template.json"), "{ not json");
-      const reader = shippedTemplateReader(copy);
+    const copy = damagedTemplatesDir();
+    cpSync(TEMPLATES_DIR, copy, { recursive: true });
+    writeFileSync(join(copy, "cafe", "template.json"), "{ not json");
+    const reader = shippedTemplateReader(copy);
 
-      await fillNewSite(target(), { name: "Hightown Plumbing", theme: "light" }, reader);
+    await fillNewSite(target(), { name: "Hightown Plumbing", theme: "light" }, reader);
 
-      expect(store.readSite().settings.general.name).toBe("Hightown Plumbing");
-      await expect(
-        fillNewSite(target(), { name: "Bakery", theme: "light", template: "cafe" }, reader),
-      ).rejects.toThrow();
-    } finally {
-      rmSync(copy, TEST_DIR_REMOVAL);
-    }
+    expect(store.readSite().settings.general.name).toBe("Hightown Plumbing");
+    await expect(
+      fillNewSite(target(), { name: "Bakery", theme: "light", template: "cafe" }, reader),
+    ).rejects.toThrow();
   });
 
   it("starts in the default theme for a preset this build doesn't have", async () => {

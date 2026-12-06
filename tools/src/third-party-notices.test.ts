@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   collectNotices,
   dependencyDirs,
@@ -15,14 +14,11 @@ import {
   writeNotices,
 } from "./third-party-notices.js";
 
+const tempDir = tempDirFactory("webforge-notices-");
 let root: string;
 
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), "webforge-notices-")));
-});
-
-afterEach(() => {
-  rmSync(root, TEST_DIR_REMOVAL);
+  root = realpathSync(tempDir());
 });
 
 /** Writes package `name` under `node_modules` in `at` with `manifest` and `files`; its folder. */

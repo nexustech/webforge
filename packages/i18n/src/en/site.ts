@@ -486,6 +486,14 @@ export const site = {
   // names: the app's own name, which T7 leaves bare
   "site.start.welcome": "Welcome to {name}",
   "site.start.welcomeText": "Start your website in a few clicks.",
+  // What you get (UC-5, #1526): the same three sentences as the help page what-you-get.md and the
+  // README, which `pnpm help-check` holds to these. No price, trial or licence here (UC-1).
+  "site.start.offer.files":
+    "Your site is a file on your computer, and the website it makes works on any web host that serves files.",
+  "site.start.offer.kept":
+    "Your work is saved as you go, and Undo and Version History take you back.",
+  "site.start.offer.ai": "AI helps only if you turn it on.",
+  "site.start.offer.more": "What you get with {appName}",
   "site.start.quickStart.description":
     "Answer a few questions about your business, and start from a site that's already yours.",
   "site.start.tryExample.description": "A finished example site, to look around and change.",
@@ -496,6 +504,9 @@ export const site = {
   "site.start.help.shortcutsPage": "Each keyboard shortcut explained, in {appName} Help.",
   "site.start.help.shortcuts": "Every keyboard shortcut, by what it does.",
   "site.start.help.example": "Open a finished example site to look around and change.",
+  "site.start.help.whatYouGet":
+    "Your site on your computer, your work kept, and AI only if you turn it on.",
+  "site.start.help.moving": "Bring your words, images and addresses from another website builder.",
   "site.openFailed.notASite": "This file isn't a {appName} site. Choose a file ending in .wforge.",
   "site.openFailed.damaged":
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
