@@ -46,7 +46,7 @@ describe("file sizes (#1732)", () => {
     });
 
     expect(media).toBe("PDF file, 1.5 MB");
-    expect(describeDetail(finding)).toBe("1.5 MB");
+    expect(describeDetail(finding, site, false)).toBe("1.5 MB");
     expect(exportReport(exported, site).summary).toContain("Size: 1.5 MB");
   });
 

@@ -4,7 +4,7 @@ import type { ColorRole, MenuItem, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
-import { colourRefName } from "../fields/index.js";
+import { colourRefName, type ShortfallWords, shortfallWords } from "../fields/index.js";
 import { ROLE_NAMES } from "../theme/index.js";
 
 /** The menu item `id`, dropdowns' items included. */
@@ -79,25 +79,65 @@ export function describePlace(
   }
 }
 
-/** What else the panel says of `finding`: a ratio, a size; `undefined` when nothing. */
-export function describeDetail(finding: Finding): string | undefined {
+/**
+ * Site Check's words for a contrast that falls short. Simple mode has no ratio (UI rules §8.3,
+ * #1738): a text's or an icon's row says no more, as its place says it's hard to read; a
+ * gradient's says it's at one end, and the colour that reads on both, as the colour field does.
+ */
+const DETAIL_WORDS: ShortfallWords = {
+  text: {
+    simple: () => undefined,
+    advanced: ({ ratio, needed }) => t("siteCheck.detail.contrast", { ratio, required: needed }),
+  },
+  graphic: {
+    simple: () => undefined,
+    advanced: ({ ratio, needed }) =>
+      t("siteCheck.detail.contrastGraphic", { ratio, required: needed }),
+  },
+  gradient: {
+    simple: () => t("siteCheck.detail.contrastGradientSimple"),
+    advanced: ({ ratio, needed }) =>
+      t("siteCheck.detail.contrastGradient", { ratio, required: needed }),
+  },
+  gradientSuggested: {
+    simple: ({ suggested = "" }) =>
+      t("siteCheck.detail.contrastGradientSuggestedSimple", { colour: suggested }),
+    advanced: ({ ratio, needed, suggested = "" }) =>
+      t("siteCheck.detail.contrastGradientSuggested", {
+        ratio,
+        required: needed,
+        colour: suggested,
+      }),
+  },
+};
+
+/**
+ * What else the panel says of `finding`, in `site`: a ratio (in Advanced mode), a size; `undefined`
+ * when nothing. Simple mode shows no ratio and no file name (UI rules §8.3, #1738).
+ */
+export function describeDetail(
+  finding: Finding,
+  site: SiteDoc,
+  advanced: boolean,
+): string | undefined {
   const { values } = finding;
   if (values === undefined) return undefined;
   // A linked picture with no alt text (#1541): its link has no name either.
   if (values.linked === 1) return t("siteCheck.detail.linkedPicture");
   if (values.ratio !== undefined && values.required !== undefined) {
-    const measured = { ratio: values.ratio, required: values.required };
-    if (values.drawn === "graphic") return t("siteCheck.detail.contrastGraphic", measured);
     // On a gradient (CT-13), with a theme text colour that reads on both ends if one does.
-    if (values.on === "gradient") {
-      return typeof values.suggested === "string"
-        ? t("siteCheck.detail.contrastGradientSuggested", {
-            ...measured,
-            colour: colourRefName(values.suggested),
-          })
-        : t("siteCheck.detail.contrastGradient", measured);
-    }
-    return t("siteCheck.detail.contrast", measured);
+    return shortfallWords(
+      {
+        ratio: values.ratio,
+        needed: Number(values.required),
+        graphic: values.drawn === "graphic",
+        gradient: values.on === "gradient",
+        suggested:
+          typeof values.suggested === "string" ? colourRefName(values.suggested) : undefined,
+      },
+      advanced,
+      DETAIL_WORDS,
+    );
   }
   if (values.width !== undefined && values.height !== undefined) {
     return t("siteCheck.detail.size", { width: values.width, height: values.height });
@@ -116,8 +156,12 @@ export function describeDetail(finding: Finding): string | undefined {
       ? t("siteCheck.detail.noHeading")
       : t("siteCheck.detail.headings", { count: values.headings });
   }
-  if (typeof values.sameAs === "string")
-    return t("siteCheck.detail.sameAs", { file: values.sameAs });
+  // The page it's the same as: by its file in Advanced mode, by its name in Simple mode.
+  if (typeof values.sameAs === "string") {
+    return advanced || typeof values.samePage !== "string"
+      ? t("siteCheck.detail.sameAs", { file: values.sameAs })
+      : t("siteCheck.detail.sameAsPage", { page: quotablePageName(site, values.samePage) });
+  }
   // A rule of the site's own stylesheet that matches nothing (6.8), by its selector.
   if (typeof values.selector === "string") {
     return t("siteCheck.detail.selector", { selector: values.selector });

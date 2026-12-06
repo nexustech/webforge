@@ -3,7 +3,7 @@ import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
-import { cutText } from "./cut-text.js";
+import { cutSelects, cutText } from "./cut-text.js";
 import { openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
@@ -43,6 +43,28 @@ const headingColour = () => panel().locator('[data-field="color"]');
 const LABELS = "[data-field-label]";
 const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
+
+/**
+ * Every tab of the right column's strip lies inside the strip, left of the panel's search button
+ * (#1781): at the column's 200 px minimum they had run under it, hiding Theme. Each keeps its
+ * panel's name, as text or as an icon tab's accessible name.
+ */
+async function expectTabsClear(where: string): Promise<void> {
+  const strip = panel().getByRole("tablist").first();
+  const search = panel().getByRole("button", { name: /^Search / });
+  await expect(search, `the panel's search, ${where}`).toBeVisible();
+  const end = (await search.boundingBox())?.x ?? 0;
+  const tabs = strip.getByRole("tab");
+  await expect(tabs).toHaveCount(4);
+  for (const name of ["Edit", "Media", "Site", "Theme"]) {
+    const box = await strip.getByRole("tab", { name, exact: true }).boundingBox();
+    expect(box, `${name}'s tab, ${where}`).not.toBeNull();
+    expect(
+      (box?.x ?? 0) + (box?.width ?? 0),
+      `${name}'s tab ends before the search, ${where}`,
+    ).toBeLessThanOrEqual(end + 1);
+  }
+}
 
 /**
  * Selects the heading by clicking past the end of its text (clicking the text edits it), at its
@@ -94,6 +116,8 @@ test.describe("Edit panel", () => {
           // The label column at least its longest word leaves the controls room: nothing scrolls
           // sideways, even in Linux's wider font at 150% (#1719).
           expect(await scrollingSideways(panel()), `${element}'s ${tab} tab`).toEqual([]);
+          // A select too narrow for its choice shows it whole in a tooltip (#1781).
+          expect((await cutSelects(panel())).cut, `${element}'s ${tab} tab's selects`).toEqual([]);
           columns.push(
             ...(await panel()
               .locator("[data-field]")
@@ -123,6 +147,9 @@ test.describe("Edit panel", () => {
         await select(element);
         await expectWhole(element);
       }
+      // The strip's tabs, none under the panel's search, which a selection shows: folded to
+      // icons once their names don't fit, each still named (#1781).
+      await expectTabsClear(size.name);
 
       // On Tablet, a Section's "Space between elements" has its device dot and its arrow, and
       // its rows per device open under it (SP-5).
@@ -155,6 +182,14 @@ test.describe("Edit panel", () => {
       console.log(
         `[labels] ${size.name}: label column up to ${label} px, controls at least ${controls} px`,
       );
+
+      // Wide again, the names come back (#1781).
+      await column.focus();
+      for (let step = 0; step < 40 && (await width()) < 420; step++) {
+        await page.keyboard.press("ArrowLeft");
+      }
+      await expect(panel().getByRole("tab", { name: "Theme", exact: true })).toHaveText("Theme");
+      await expectTabsClear(`${size.name}, wide again`);
     });
   }
 
@@ -313,11 +348,12 @@ test.describe("Edit panel", () => {
     );
     await page.keyboard.press("Escape");
 
-    // Colours outside your theme (#1222): the heading's colour, and where it is.
+    // Colours outside your theme (#1222): the heading's colour, and where it is. Simple mode names
+    // it by its place, not its code (#1738).
     await chooseFromMenu(app, page, "Site", "Theme Studio…");
     const studio = page.getByRole("dialog", { name: "Theme Studio" });
     await studio.getByRole("tab", { name: "Colours" }).click();
-    const listed = studio.getByRole("listitem", { name: "#c0392b" });
+    const listed = studio.getByRole("listitem", { name: "Other colour 1" });
     await expect(listed.getByText("Used once")).toBeVisible();
     await listed.getByRole("button", { name: /^Show Heading on / }).click();
     await expect(studio).toHaveCount(0);

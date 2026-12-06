@@ -52,9 +52,9 @@ export const Changed: Story = {
     const page = within(canvasElement.ownerDocument.body);
     // Full saturation and brighter: far enough from the colour before to tell them apart.
     await userEvent.keyboard("{End}{Shift>}{ArrowUp}{ArrowUp}{ArrowUp}{/Shift}");
-    await expect(page.getByRole("img", { name: /^Now: / })).not.toHaveAccessibleName(
-      "Now: #1a7f5a",
-    );
+    // Its hex box shows the new colour; the swatch is named by "Now" alone in Simple mode (#1738).
+    await expect(page.getByRole("textbox", { name: "Hex code" })).not.toHaveValue("#1a7f5a");
+    await expect(page.getByRole("img", { name: "Now" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
   },
 };

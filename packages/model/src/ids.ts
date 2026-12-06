@@ -66,8 +66,15 @@ export function newId<K extends IdKind>(_kind: K): IdTypes[K] {
   return id as IdTypes[K];
 }
 
+/**
+ * Why a string isn't an id, in words an AI app can act on (#1968): what an id looks like, and that
+ * it comes from the site, not made up.
+ */
+const ID_FORM =
+  "An id is 1 to 64 letters, digits, - or _, starting with a letter or digit: use one the site gives (outline, pageTree), never a name or a title.";
+
 /** Validates a string shaped like an id; `.brand()` gives it its kind's type. */
-const idString = () => z.string().regex(ID_PATTERN);
+const idString = () => z.string().regex(ID_PATTERN, { error: ID_FORM });
 
 /** Validates a {@link PageId}. */
 export const pageIdSchema = idString().brand<"PageId">();

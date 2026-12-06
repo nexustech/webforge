@@ -107,8 +107,16 @@ describe("the same title or description (3.17)", () => {
       pageOf(draft, MENU).title = " about ";
     });
     expect(findIn(sameTitlesRule, same)).toEqual([
-      { key: ABOUT, place: { kind: "page", pageId: ABOUT }, values: { sameAs: "menu.html" } },
-      { key: MENU, place: { kind: "page", pageId: MENU }, values: { sameAs: "about.html" } },
+      {
+        key: ABOUT,
+        place: { kind: "page", pageId: ABOUT },
+        values: { sameAs: "menu.html", samePage: MENU },
+      },
+      {
+        key: MENU,
+        place: { kind: "page", pageId: MENU },
+        values: { sameAs: "about.html", samePage: ABOUT },
+      },
     ]);
     expect(findIn(sameTitlesRule, site())).toEqual([]);
   });

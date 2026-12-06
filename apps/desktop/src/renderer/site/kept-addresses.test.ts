@@ -82,6 +82,31 @@ describe("keeping a page's old address working (#862, SEO-5)", () => {
     ]);
   });
 
+  it("keeps the old address when Page Settings' new title moves a published page's file (#1738)", () => {
+    const { session, site, about } = setUp();
+    const page = site().pages[about];
+    if (page === undefined) throw new Error("no page");
+    // As Simple mode saves it: the file as it was, with a new title.
+    changePageSettings(
+      session,
+      about,
+      {
+        title: "Our story",
+        slug: page.slug,
+        description: "",
+        shareImage: undefined,
+        hideHeader: false,
+        hideFooter: false,
+        hideFromNavigation: false,
+        hideBackToTop: false,
+      },
+      true,
+    );
+
+    expect(site().pages[about]?.slug).toBe("our-story");
+    expect(keptAddressesOf(site())).toEqual([{ from: "about-us.html", page: about }]);
+  });
+
   it("drops a page's old addresses when it's deleted, and gives an address to a new page there", () => {
     const { session, site, about } = setUp();
     renamePage(session, about, "About", true);
