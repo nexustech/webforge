@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { APP_START_TIMEOUT_MS } from "./launch.js";
 
 // The editor's menus (File, Edit, View, Site, Help): in the title bar on Windows and Linux, in the
 // system's menu bar on macOS (LF-13), where a test chooses an item through Electron's own menu.
@@ -42,14 +43,15 @@ function inMenuBar(
  * Opens the editor's menu `menu` ("File"…) in the title bar: from its title, or, while the title
  * bar is too narrow for the titles (#1166), from the Menu button they fold into. It waits for the
  * title bar to show one or the other first (#2060): asked before it's drawn, as a spec can straight
- * after launch, it would otherwise wait for a title that, folded, never shows.
+ * after launch, it would otherwise wait for a title that, folded, never shows. As long as the app
+ * may take to start, since it can be a test's first wait after a launch.
  */
 export async function openTitleBarMenu(page: Page, menu: string): Promise<void> {
   // The wide and the folded menu bar share the name; only one shows at a time.
   const bar = page.getByRole("menubar", { name: "App menu" });
   const folded = bar.getByRole("menuitem", { name: "Menu", exact: true });
   const title = bar.getByRole("menuitem", { name: menu, exact: true });
-  await expect(folded.or(title).first()).toBeVisible();
+  await expect(folded.or(title).first()).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
   if (await folded.isVisible()) await folded.click();
   await page.getByRole("menuitem", { name: menu, exact: true }).click();
 }
