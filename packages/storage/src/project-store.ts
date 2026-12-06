@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   DEFAULT_EXPORT_CHOICES,
+  type EditorMode,
   type ExportChoices,
+  editorModeSchema,
   exportChoicesSchema,
   migrateSite,
   type PublishDestination,
@@ -13,6 +15,9 @@ import {
   siteCheckIgnoredSchema,
   siteDocuments,
   siteFromDocuments,
+  type VersionPublish,
+  type VersionReason,
+  versionPublishSchema,
 } from "@webforge/model";
 import type Database from "better-sqlite3";
 import { z } from "zod";
@@ -59,17 +64,12 @@ import {
   type OpenProjectOptions,
   type ProjectInfo,
   type SaveVersionOptions,
-  type SiteEditorMode,
   type StoredBlob,
   type StoredDocument,
   type StoredFormats,
-  siteEditorModeSchema,
   type VersionInfo,
   type VersionManifest,
-  type VersionPublish,
-  type VersionReason,
   type VersionUpdate,
-  versionPublishSchema,
   type WriteParts,
 } from "./store-types.js";
 
@@ -657,14 +657,14 @@ export class ProjectStore {
   }
 
   /** The editor's mode for this site; Design until someone switches it. */
-  readEditorMode(): SiteEditorMode {
-    const mode = siteEditorModeSchema.safeParse(this.#readMeta("editor_mode"));
+  readEditorMode(): EditorMode {
+    const mode = editorModeSchema.safeParse(this.#readMeta("editor_mode"));
     return mode.success ? mode.data : "design";
   }
 
   /** Remembers the editor's mode for this site. */
-  writeEditorMode(mode: SiteEditorMode): void {
-    this.#writeMeta("editor_mode", siteEditorModeSchema.parse(mode));
+  writeEditorMode(mode: EditorMode): void {
+    this.#writeMeta("editor_mode", editorModeSchema.parse(mode));
   }
 
   /** What the person last chose when exporting this site; the defaults until then. */

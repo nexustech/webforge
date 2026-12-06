@@ -1,6 +1,6 @@
 import { ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
-import type { EditorMode } from "@webforge/engine";
 import { t } from "@webforge/i18n";
+import type { EditorMode } from "@webforge/model";
 
 /** Props of {@link ModeToggle}. */
 export type ModeToggleProps = {

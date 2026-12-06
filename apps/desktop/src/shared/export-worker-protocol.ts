@@ -2,6 +2,7 @@ import {
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
+  publishCheckSchema,
   publishDestinationSchema,
   SECRET_MAX,
   sha256HexSchema,
@@ -347,7 +348,7 @@ export const publishOutcomeSchema = z.discriminatedUnion("type", [
     version: z.string().min(1).max(200).optional(),
     /** An earlier deploy made live again by the host, nothing sent (#70). */
     restored: z.literal(true).optional(),
-    check: z.enum(["live", "different", "unreachable", "unchecked"]),
+    check: publishCheckSchema,
     durationMs: z.number().nonnegative(),
   }),
   z.strictObject({ type: z.literal("cancelled") }),

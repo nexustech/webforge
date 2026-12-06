@@ -7,6 +7,8 @@ import {
   type SiteDoc,
   siteFromDocuments,
   VERSION_NAME_MAX,
+  VERSION_REASONS,
+  type VersionReason,
 } from "@webforge/model";
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -24,8 +26,6 @@ import {
   SiteZipError,
   sitePackageOf,
   siteZipEntries,
-  VERSION_REASONS,
-  type VersionReason,
   writeSiteZip,
 } from "../src/index.js";
 

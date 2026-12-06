@@ -109,6 +109,7 @@ export {
   storedAdvancedSchema,
   themeSchema,
 } from "./documents.js";
+export { type EditorMode, editorModeSchema } from "./editor-mode.js";
 export { escapeHtml, escapeHtmlText, escapeRegExp } from "./escape.js";
 export {
   clearEditedExamples,
@@ -508,3 +509,12 @@ export {
   themeTokensSchema,
 } from "./theme.js";
 export { siteCollectionsOf, siteToSnapshot } from "./to-snapshot.js";
+export type { PublishCheck, VersionKind, VersionPublish, VersionReason } from "./versions.js";
+export {
+  publishCheckSchema,
+  VERSION_KINDS,
+  VERSION_REASONS,
+  versionKindSchema,
+  versionPublishSchema,
+  versionReasonSchema,
+} from "./versions.js";

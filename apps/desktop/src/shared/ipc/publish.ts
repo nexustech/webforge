@@ -4,6 +4,7 @@ import {
   fileTransferTrustSchema,
   HOST_MAX,
   hostKeySchema,
+  publishCheckSchema,
   publishDestinationSchema,
   SECRET_MAX,
 } from "@webforge/model";
@@ -218,7 +219,7 @@ const publishResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("published"),
     url: z.string().max(2048),
-    check: z.enum(["live", "different", "unreachable", "unchecked"]),
+    check: publishCheckSchema,
     uploaded: z.int().nonnegative(),
     unchanged: z.int().nonnegative(),
     removed: z.int().nonnegative(),
