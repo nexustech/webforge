@@ -313,11 +313,12 @@ test.describe("Edit panel", () => {
     );
     await page.keyboard.press("Escape");
 
-    // Colours outside your theme (#1222): the heading's colour, and where it is.
+    // Colours outside your theme (#1222): the heading's colour, and where it is. Simple mode names
+    // it by its place, not its code (#1738).
     await chooseFromMenu(app, page, "Site", "Theme Studio…");
     const studio = page.getByRole("dialog", { name: "Theme Studio" });
     await studio.getByRole("tab", { name: "Colours" }).click();
-    const listed = studio.getByRole("listitem", { name: "#c0392b" });
+    const listed = studio.getByRole("listitem", { name: "Other colour 1" });
     await expect(listed.getByText("Used once")).toBeVisible();
     await listed.getByRole("button", { name: /^Show Heading on / }).click();
     await expect(studio).toHaveCount(0);
