@@ -1,12 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import { type CreateStepTimer, ProjectStore } from "@webforge/storage";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectSession } from "./project-session.js";
 
+const tempDir = tempDirFactory("webforge-daily-");
 let dir: string;
 let session: ProjectSession;
 let site: SiteDoc;
@@ -56,7 +55,7 @@ beforeEach(async ({ onTestFailed }) => {
       error.message += `\nEach step's time, in ms (#1546): ${steps.join(", ") || "none"}${still}`;
     }
   });
-  dir = mkdtempSync(join(tmpdir(), "webforge-daily-"));
+  dir = tempDir();
   // Days on this computer's clock, which versions are saved by too.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-01T09:00:00"));
@@ -74,7 +73,6 @@ beforeEach(async ({ onTestFailed }) => {
 afterEach(async () => {
   await session.close();
   vi.useRealTimers();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 /** The site renamed, saved as autosave saves it, at `when`. */

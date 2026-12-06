@@ -11,7 +11,7 @@ import type { BuiltSite } from "../src/build.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline } from "../src/pipeline.js";
 
-describe("security: preview of an untrusted site's scripts", () => {
+describe("security review servers-2: preview of an untrusted site's scripts", () => {
   it(
     "leaves custom.js out of a preview while the site's scripts haven't been enabled",
     async () => {

@@ -1,4 +1,5 @@
 import {
+  editorModeSchema,
   exportChoicesSchema,
   type SiteDoc,
   siteCheckIgnoredSchema,
@@ -25,7 +26,7 @@ import type { NewAsset, StoredBlob } from "./store-types.js";
  * keeps in its own data under the project id (security review S1 and S2).
  */
 export const sitePackageProjectSchema = z.strictObject({
-  editorMode: z.enum(["design", "content"]),
+  editorMode: editorModeSchema,
   exportChoices: exportChoicesSchema,
   siteCheckIgnored: siteCheckIgnoredSchema,
 });

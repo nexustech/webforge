@@ -1,25 +1,21 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedDocuments, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { copyWforgeFixture } from "@webforge/test-utils";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createBackups, KeepCopyError } from "./backups.js";
 import { ProjectSession } from "./project-session.js";
 
 // A site opened from an older Webforge (#1525, UC-2): its file is kept as it was before the first
 // change writes it in a newer format, and a change that can't be preceded by its copy isn't saved.
 
+const tempDir = tempDirFactory("webforge-copy-before-");
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-copy-before-"));
-});
-
-afterEach(() => {
-  rmSync(dir, TEST_DIR_REMOVAL);
+  dir = tempDir();
 });
 
 /** The site renamed, as autosave saves a change. */

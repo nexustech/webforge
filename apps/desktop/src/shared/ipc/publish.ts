@@ -4,6 +4,7 @@ import {
   fileTransferTrustSchema,
   HOST_MAX,
   hostKeySchema,
+  publishCheckSchema,
   publishDestinationSchema,
   SECRET_MAX,
 } from "@webforge/model";
@@ -134,6 +135,8 @@ const listedDestinationSchema = z.strictObject({
   signIn: signInStateSchema,
   /** What this computer trusts about it: kept beside the secret, never in the site file. */
   trust: fileTransferTrustSchema,
+  /** The site was last published here (#1744): its Publish is the dialog's primary. */
+  lastPublished: z.literal(true).optional(),
 });
 
 /** A destination as listed. */
@@ -218,7 +221,7 @@ const publishResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("published"),
     url: z.string().max(2048),
-    check: z.enum(["live", "different", "unreachable", "unchecked"]),
+    check: publishCheckSchema,
     uploaded: z.int().nonnegative(),
     unchanged: z.int().nonnegative(),
     removed: z.int().nonnegative(),

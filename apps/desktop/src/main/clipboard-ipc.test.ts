@@ -1,8 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -25,10 +23,9 @@ const PNG = Uint8Array.from(
   (char) => char.charCodeAt(0),
 );
 
-const dirs: string[] = [];
+const tempDir = tempDirFactory("webforge-clipboard-ipc-");
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const dir of dirs.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 function handlers(
@@ -109,8 +106,7 @@ describe("registerClipboardHandlers (1.25)", () => {
 
   it("stores nothing in a site a hand-off opened while the clipboard was being read (R6)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const dir = mkdtempSync(join(tmpdir(), "webforge-clipboard-ipc-"));
-    dirs.push(dir);
+    const dir = tempDir();
     const project = new ProjectSession();
     const opened = await project.create(join(dir, "Bakery.wforge"));
     if (opened.status !== "opened") throw new Error("not opened");

@@ -1,5 +1,9 @@
-import type { SiteDocumentChange } from "@webforge/model";
-import { z } from "zod";
+import type {
+  SiteDocumentChange,
+  VersionKind,
+  VersionPublish,
+  VersionReason,
+} from "@webforge/model";
 import type { JsonValue, Manifest } from "./blob-reach.js";
 import type { ValidatedProject } from "./schema-check.js";
 
@@ -27,25 +31,6 @@ export type StoredBlob = {
   readonly data: Uint8Array;
 };
 
-/** Who took a version: the user (`manual`) or Webforge (`auto`). */
-export type VersionKind = "manual" | "auto";
-
-/**
- * Why a version was saved (storage format 2, for 4.6): the person saved it (`manual`), or Webforge
- * did, once a day, before a restore, before a change to every page, or as the site went live.
- * Only `manual` ones are the person's: pruning never deletes them.
- */
-export const VERSION_REASONS = [
-  "manual",
-  "daily",
-  "before-restore",
-  "before-site-wide",
-  "on-publish",
-] as const;
-
-/** See {@link VERSION_REASONS}. */
-export type VersionReason = (typeof VERSION_REASONS)[number];
-
 /** Who saves a version for `reason`. */
 export const kindOf = (reason: VersionReason): VersionKind =>
   reason === "manual" ? "manual" : "auto";
@@ -57,32 +42,6 @@ export const kindOf = (reason: VersionReason): VersionKind =>
  */
 export const reasonOfKind = (kind: VersionKind): VersionReason =>
   kind === "manual" ? "manual" : "daily";
-
-/**
- * Where a version was published, and what the live check found then (ADR 0018 §3): the last time,
- * when it has been republished.
- */
-export const versionPublishSchema = z.strictObject({
-  /** The site's publish destination (ADR 0018 §2). */
-  destinationId: z.string().min(1).max(100),
-  /** ISO 8601 timestamp (UTC). */
-  publishedAt: z.iso.datetime(),
-  /** The live check's answer (`@webforge/publish`'s `Verification`). */
-  check: z.enum(["live", "different", "unreachable", "unchecked"]),
-  /** The publisher's own name for what went live, such as Netlify's deploy id. */
-  deploy: z.string().min(1).max(200).optional(),
-});
-
-/** See {@link versionPublishSchema}. */
-export type VersionPublish = z.infer<typeof versionPublishSchema>;
-
-/**
- * The editor's mode for a site (M3, 1.10): Design changes the layout, Content edits text and
- * images only. Remembered per site, but UI state: not part of the site, never versioned or undone.
- */
-export type SiteEditorMode = "design" | "content";
-
-export const siteEditorModeSchema = z.enum(["design", "content"]);
 
 /** A saved version of the project (snapshot of the working copy). */
 export type VersionInfo = {

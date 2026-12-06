@@ -344,7 +344,7 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
       store.saveVersion("Gone", "on-publish", {
         documents: [{ id: "page:home", kind: "page", hash: "4".repeat(64) }],
       }),
-    ).toThrow("no longer in the file");
+    ).toThrow(expect.objectContaining({ name: "StoreWriteError", code: "version-part-gone" }));
     store.close();
   });
 

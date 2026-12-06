@@ -24,7 +24,7 @@ import {
   ToggleGroupItem,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AI_CLIENTS,
   type AiClientId,
@@ -464,9 +464,18 @@ export function AiAppsDialog({
 
   const act = (work: Promise<McpStatus>) => work.then(setStatus, () => notify(t("aiApps.failed")));
 
+  // An add under way, which another (Enter held down in the name, or Add pressed twice) leaves be:
+  // each would pair another app with a key of its own (#1744).
+  const addInFlight = useRef(false);
   const add = async () => {
-    if (adding === null) return;
-    const result = await mcp.add(adding.name, adding.kind).catch(() => null);
+    if (adding === null || addInFlight.current) return;
+    addInFlight.current = true;
+    const result = await mcp
+      .add(adding.name, adding.kind)
+      .catch(() => null)
+      .finally(() => {
+        addInFlight.current = false;
+      });
     if (result === null) return notify(t("aiApps.failed"));
     if (result.status !== "paired") return setAddError(t(`aiApps.add.failed.${result.status}`));
     setAdding(null);
@@ -592,7 +601,15 @@ export function AiAppsDialog({
                 </Button>
               </section>
             ) : adding !== null ? (
-              <section aria-label={t("aiApps.add")} className="flex flex-col gap-2">
+              // A form, so Enter in its name adds the app, as its primary does (#1744).
+              <form
+                aria-label={t("aiApps.add")}
+                className="flex flex-col gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void add();
+                }}
+              >
                 <p id={whichId} className="text-sm font-medium">
                   {t("aiApps.add.which")}
                 </p>
@@ -627,9 +644,9 @@ export function AiAppsDialog({
                 {/* As a dialog's footer has them (#1444): Cancel, then Add, at the right. */}
                 <div className="flex justify-end gap-2">
                   <DialogCancel onClick={() => setAdding(null)}>{t("aiApps.cancel")}</DialogCancel>
-                  <Button onClick={() => void add()}>{t("aiApps.add.confirm")}</Button>
+                  <Button type="submit">{t("aiApps.add.confirm")}</Button>
                 </div>
-              </section>
+              </form>
             ) : null}
             <section aria-label={t("aiApps.list")}>
               {status.apps.length === 0 ? (

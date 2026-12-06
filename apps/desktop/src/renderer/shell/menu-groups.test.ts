@@ -97,10 +97,43 @@ describe("inGroups (#1016)", () => {
     ]);
   });
 
-  it("leaves a menu without groups as it was registered, with no separators", () => {
-    const grouped = inGroups("help", entries("help.shortcuts", "help.open"));
-    expect(drawn(grouped)).toEqual(["help.shortcuts", "help.open"]);
-    expect(drawn(inGroups("app", entries("app.settings")))).toEqual(["app.settings"]);
+  it("leaves the app menu, which has no groups, as it was registered, with no separators", () => {
+    expect(drawn(inGroups("app", entries("app.settings", "app.about")))).toEqual([
+      "app.settings",
+      "app.about",
+    ]);
+  });
+
+  it("groups Help: learning the app, when something's wrong, then about it (#1744)", () => {
+    const grouped = inGroups(
+      "help",
+      entries(
+        "help.open",
+        "help.about",
+        "help.shortcuts",
+        "help.reportProblem",
+        "help.licences",
+        "help.tour",
+        "help.openCrashReports",
+        "help.diagnostics",
+        "help.tryExample",
+        "help.assistantExamples",
+      ),
+    );
+    expect(drawn(grouped)).toEqual([
+      "help.open",
+      "help.shortcuts",
+      "help.tour",
+      "help.tryExample",
+      "help.assistantExamples",
+      "|",
+      "help.reportProblem",
+      "help.diagnostics",
+      "help.openCrashReports",
+      "|",
+      "help.licences",
+      "help.about",
+    ]);
   });
 });
 
@@ -138,16 +171,16 @@ describe("MENU_GROUPS (#1016)", () => {
     expect(unregistered).toEqual([]);
   });
 
-  it("groups File, View and Site, seven items at most before a separator (#1165)", () => {
-    for (const menu of ["file", "view", "site"] as const) {
-      const groups = MENU_GROUPS[menu] ?? [];
+  it("groups every menu, seven items at most before a separator (#1165, #1744)", () => {
+    for (const menu of ["file", "edit", "view", "site", "help"] as const) {
+      const groups = MENU_GROUPS[menu];
       expect(groups.length, menu).toBeGreaterThan(1);
       for (const group of groups) expect(group.length, menu).toBeLessThanOrEqual(7);
     }
     // Version History and Site Check under Site, Undo History under View, each from a menu.
-    expect(MENU_GROUPS.site?.flat()).toEqual(
+    expect(MENU_GROUPS.site.flat()).toEqual(
       expect.arrayContaining([COMMAND_IDS.siteCheck, COMMAND_IDS.versionHistory]),
     );
-    expect(MENU_GROUPS.view?.flat()).toContain(COMMAND_IDS.undoHistory);
+    expect(MENU_GROUPS.view.flat()).toContain(COMMAND_IDS.undoHistory);
   });
 });

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
+  ID_FORM,
+  isIdFormIssue,
   mediaIdSchema,
   menuItemIdSchema,
   newId,
@@ -46,5 +49,21 @@ describe("pageId (#989)", () => {
     expect(() => pageId("")).toThrow();
     expect(() => pageId("about us")).toThrow();
     expect(() => pageId("__proto__")).toThrow();
+  });
+});
+
+describe("an id's form refused (#1974)", () => {
+  it("leaves the words to whoever reads it, and isIdFormIssue finds it", () => {
+    const words = (issue: z.core.$ZodRawIssue) => (isIdFormIssue(issue) ? ID_FORM : "other");
+
+    expect(pageIdSchema.safeParse("About us", { error: words }).error?.issues[0]?.message).toBe(
+      ID_FORM,
+    );
+    expect(
+      z
+        .string()
+        .regex(/^[a-z]+$/)
+        .safeParse("1", { error: words }).error?.issues[0]?.message,
+    ).toBe("other");
   });
 });

@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OFFER_KEYS } from "@webforge/i18n/offer";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   appNameIn,
@@ -17,9 +16,8 @@ import {
   proseOf,
 } from "./check-help.js";
 
-const made: string[] = [];
+const tempDir = tempDirFactory("webforge-help-check-");
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
   vi.restoreAllMocks();
   process.exitCode = undefined;
 });
@@ -38,8 +36,7 @@ function repository(
   types: string[] = [],
   links: Record<string, { page: string; anchor?: string }> = {},
 ): string {
-  const root = mkdtempSync(join(tmpdir(), "webforge-help-check-"));
-  made.push(root);
+  const root = tempDir();
   for (const folder of [
     HELP_PATHS.pages,
     HELP_PATHS.strings,

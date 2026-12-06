@@ -1,5 +1,5 @@
 import type { HistoryManager } from "@webforge/history";
-import type { MediaId, PageId, SiteDoc } from "@webforge/model";
+import type { EditorMode, MediaId, PageId, SiteDoc } from "@webforge/model";
 // AbortSignal, as the renderer and Node both have it.
 import type {} from "./web-globals.js";
 
@@ -75,7 +75,7 @@ export type CommandHost = {
    */
   readonly editing: () => boolean;
   /** The editing mode: Content mode allows content edits only (1.26). */
-  readonly mode: () => "design" | "content";
+  readonly mode: () => EditorMode;
   /**
    * Whether the open site has been published: a page an AI app renames then keeps its old address
    * working, as the person's own rename does (#925).

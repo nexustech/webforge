@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sanitizeCustomCode } from "./custom-code.js";
 
 // Security audit: SVG presentation attributes must not carry web addresses in url().
-describe("sanitizeCustomCode: url() in SVG attributes", () => {
+describe("security review customcode-3: sanitizeCustomCode: url() in SVG attributes", () => {
   it.each([
     ["fill", '<svg><rect fill="url(https://evil.example/x.svg#a)"></rect></svg>'],
     ["stroke", '<svg><rect stroke="url(https://evil.example/s.svg#s)"></rect></svg>'],
