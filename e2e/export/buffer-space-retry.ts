@@ -26,15 +26,20 @@ export function bufferSpaceFailure(failed: readonly string[]): string | undefine
   );
 }
 
-/** What the notes need of Playwright's `TestInfo`: which test, and its project's output folder. */
+/**
+ * What the notes need of Playwright's `TestInfo`: which test, which of its repeats (`--repeat-each`
+ * gives each the same id), and its project's output folder.
+ */
 export type RetryingTest = {
   readonly testId: string;
+  readonly repeatEachIndex: number;
   readonly project: { readonly outputDir: string };
 };
 
 /** Where a test's first run notes the failure a retry is allowed for. */
 function notePath(testInfo: RetryingTest): string {
-  return join(testInfo.project.outputDir, "buffer-space-retries", `${testInfo.testId}.txt`);
+  const name = `${testInfo.testId}-${testInfo.repeatEachIndex}.txt`;
+  return join(testInfo.project.outputDir, "buffer-space-retries", name);
 }
 
 /** After a run that failed: notes `failure`, so the retry that follows may run. */

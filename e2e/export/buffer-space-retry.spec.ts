@@ -35,16 +35,18 @@ test("allows a retry only for the site's server refusing a request for want of b
   );
 });
 
-test("a retry runs only after its first run noted the cause, per test", () => {
+test("a retry runs only after its first run noted the cause, per test and per repeat", () => {
   const outputDir = mkdtempSync(join(tmpdir(), "buffer-space-retry-"));
   try {
-    const first = { testId: "abc123-first", project: { outputDir } };
-    const other = { testId: "abc123-other", project: { outputDir } };
+    const first = { testId: "abc123-first", repeatEachIndex: 0, project: { outputDir } };
+    const repeat = { ...first, repeatEachIndex: 1 };
+    const other = { ...first, testId: "abc123-other" };
     expect(retryCause(first)).toBeUndefined();
 
     noteRetryCause(first, `/index.html ${NO_BUFFER_SPACE}`);
 
     expect(retryCause(first)).toBe(`/index.html ${NO_BUFFER_SPACE}`);
+    expect(retryCause(repeat)).toBeUndefined();
     expect(retryCause(other)).toBeUndefined();
   } finally {
     rmSync(outputDir, { recursive: true, force: true });
