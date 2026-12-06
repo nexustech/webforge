@@ -494,7 +494,7 @@ describe("renderNodesToHtml", () => {
     expect(html.indexOf("Find us")).toBeLessThan(html.indexOf("Visit"));
     expect(html.indexOf("Visit")).toBeLessThan(html.indexOf("News"));
     // Contact details and a Newsletter signup in their column forms: no section, a small title,
-    // an h2 as every heading in a Footer column is (#1922).
+    // an h2 as a Footer column's title is (#1922).
     expect(html).not.toContain("<section");
     expect(html).toContain(
       '<div class="site-contact space-y-4"><h2 class="font-heading text-h3">Visit</h2>',
