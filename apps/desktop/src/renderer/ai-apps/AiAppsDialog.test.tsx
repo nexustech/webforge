@@ -217,6 +217,27 @@ describe("AI apps (4.9)", () => {
     expect(await dialog().findByText(KEY)).toBeTruthy();
   });
 
+  it("adds the app once while it's being added, Enter held down or Add pressed again (#1744)", async () => {
+    const { dialog, mcp, user } = setUp();
+    const added = mcp.add.getMockImplementation();
+    let pair: () => void = () => undefined;
+    mcp.add.mockImplementationOnce(
+      (name, kind) =>
+        new Promise((resolve) => {
+          pair = () => resolve(added?.(name, kind) ?? Promise.reject(new Error("no mock")));
+        }),
+    );
+    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
+    const name = dialog().getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "My laptop{Enter}{Enter}");
+    await user.click(dialog().getByRole("button", { name: "Add" }));
+    pair();
+
+    expect(await dialog().findByText(KEY)).toBeTruthy();
+    expect(mcp.add).toHaveBeenCalledTimes(1);
+  });
+
   it("adds Claude Desktop, with its key once to copy and its extension to install", async () => {
     const { dialog, mcp, copySecret, user } = setUp();
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));

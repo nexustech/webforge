@@ -212,12 +212,25 @@ function focusPastUnpublished(event: Event): void {
 /** The dialog's one primary (#1744): the Publish of the destination last published to. */
 const PRIMARY = "[data-publish-primary]:not(:disabled)";
 
+/** Whether a destination can be published to: its sign-in saved, and a Netlify one's site made (4.4b). */
+function ready({ destination, signIn }: ListedDestination): boolean {
+  return signIn === "saved" && (destination.kind !== "netlify" || destination.siteId !== undefined);
+}
+
 /**
- * The destination whose Publish is the dialog's primary (#1744, UR rules' one primary): the one
- * the site was last published to, or the first while none was (or it's been removed since).
+ * The destination whose Publish is the dialog's one primary (#1744): the one the site was last
+ * published to, even while it needs its password again, so the coloured Publish never moves to
+ * another host. While none was (or it's been removed since), the first that `canPublish`, else the first.
  */
-function primaryOf(listed: readonly ListedDestination[]): string | undefined {
-  return (listed.find(({ lastPublished }) => lastPublished === true) ?? listed[0])?.destination.id;
+function primaryOf(
+  listed: readonly ListedDestination[],
+  canPublish: (each: ListedDestination) => boolean,
+): string | undefined {
+  return (
+    listed.find(({ lastPublished }) => lastPublished === true) ??
+    listed.find(canPublish) ??
+    listed[0]
+  )?.destination.id;
 }
 
 /**
@@ -469,7 +482,12 @@ export function PublishDialog({
       ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
       : undefined;
 
-  const primaryId = Array.isArray(listed) ? primaryOf(listed) : undefined;
+  // A Netlify destination is published to here only with 4.2's IPC.
+  const canEdit = ({ destination }: ListedDestination) =>
+    destination.kind !== "netlify" || netlify !== undefined;
+  const primaryId = Array.isArray(listed)
+    ? primaryOf(listed, (each) => canEdit(each) && ready(each))
+    : undefined;
 
   return (
     <>
@@ -600,7 +618,7 @@ export function PublishDialog({
                         );
                       }}
                       onPublish={() => onPublish(each.destination)}
-                      canEdit={each.destination.kind !== "netlify" || netlify !== undefined}
+                      canEdit={canEdit(each)}
                       onEdit={() =>
                         edit(
                           { kind: each.destination.kind, listed: each },
@@ -701,7 +719,7 @@ export function PublishDialog({
 
 /** One destination: its name, where it is, whether its password is here, and its actions. */
 function DestinationRow({
-  listed: { destination, signIn },
+  listed,
   test,
   primary,
   republish,
@@ -724,10 +742,9 @@ function DestinationRow({
   readonly onEdit: () => void;
   readonly onRemove: () => void;
 }) {
+  const { destination, signIn } = listed;
   const { name } = destination;
-  // A Netlify destination is published to once it has its site (4.4b).
-  const ready =
-    signIn === "saved" && (destination.kind !== "netlify" || destination.siteId !== undefined);
+  const canPublish = ready(listed);
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border p-3">
       <div className="min-w-0 flex-1 basis-64 space-y-1 text-sm">
@@ -772,7 +789,7 @@ function DestinationRow({
                   ? t("publish.republish.button.label", { name })
                   : t("publish.run.publish.label", { name })
               }
-              disabled={!ready}
+              disabled={!canPublish}
               onClick={onPublish}
             >
               {republish ? t("publish.republish.button") : t("publish.run.publish")}
@@ -781,7 +798,7 @@ function DestinationRow({
               size="sm"
               variant="outline"
               aria-label={t("publish.destinations.test.label", { name })}
-              disabled={!ready || test === "testing"}
+              disabled={!canPublish || test === "testing"}
               onClick={onTest}
             >
               {t("publish.destinations.test")}

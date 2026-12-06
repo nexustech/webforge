@@ -68,7 +68,7 @@ Netlify can show visitors its sign-in page instead of your site. {appName} warns
 
 If anything on your site is set to **Don't publish**, the dialog says how many items won't be on your website. Click **Show** to select the first on its page; **Show** on its [Not published](editing-on-the-page.md#not-published) badge puts it back. When you republish an earlier version, the line counts that version's, without **Show**.
 
-Click **Publish** beside a destination. With more than one, the destination you last published to has the coloured **Publish**, and Enter as the dialog opens publishes there; before your first publish, the first destination has it. {appName}:
+Click **Publish** beside a destination. With more than one, the destination you last published to has the coloured **Publish**, and Enter as the dialog opens publishes there; before your first publish, the first one ready to publish to has it. {appName}:
 
 1. Runs [Site Check](site-check.md). If anything is _Must fix_, nothing is sent: Site Check opens to show what to fix first.
 2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working.

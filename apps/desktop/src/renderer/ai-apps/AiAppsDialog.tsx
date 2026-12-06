@@ -24,7 +24,7 @@ import {
   ToggleGroupItem,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AI_CLIENTS,
   type AiClientId,
@@ -464,9 +464,18 @@ export function AiAppsDialog({
 
   const act = (work: Promise<McpStatus>) => work.then(setStatus, () => notify(t("aiApps.failed")));
 
+  // An add under way, which another (Enter held down in the name, or Add pressed twice) leaves be:
+  // each would pair another app with a key of its own (#1744).
+  const addInFlight = useRef(false);
   const add = async () => {
-    if (adding === null) return;
-    const result = await mcp.add(adding.name, adding.kind).catch(() => null);
+    if (adding === null || addInFlight.current) return;
+    addInFlight.current = true;
+    const result = await mcp
+      .add(adding.name, adding.kind)
+      .catch(() => null)
+      .finally(() => {
+        addInFlight.current = false;
+      });
     if (result === null) return notify(t("aiApps.failed"));
     if (result.status !== "paired") return setAddError(t(`aiApps.add.failed.${result.status}`));
     setAdding(null);

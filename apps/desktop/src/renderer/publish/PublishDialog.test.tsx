@@ -202,6 +202,37 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     ]);
   });
 
+  it("gives the first destination that can be published to the primary, past one that needs its password (#1744)", async () => {
+    const { onPublish, user } = setUp([
+      { destination: live, signIn: "changed", trust: {} },
+      { destination: old, signIn: "saved", trust: {} },
+    ]);
+    const publishOld = await screen.findByRole("button", { name: "Publish to “Old host”" });
+
+    expect(
+      [...document.querySelectorAll("[data-publish-primary]")].map((button) =>
+        button.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Publish to “Old host”"]);
+    await waitFor(() => expect(document.activeElement).toBe(publishOld));
+    await user.keyboard("{Enter}");
+    expect(onPublish).toHaveBeenCalledWith(old);
+  });
+
+  it("keeps the primary on the destination last published to while it needs its password (#1744)", async () => {
+    setUp([
+      { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
+      { destination: old, signIn: "changed", trust: {}, lastPublished: true },
+    ]);
+    const publishOld = await screen.findByRole("button", { name: "Publish to “Old host”" });
+    const publishLive = screen.getByRole("button", { name: "Publish to “Live”" });
+
+    expect(publishOld.hasAttribute("data-publish-primary")).toBe(true);
+    expect(publishOld).toHaveProperty("disabled", true);
+    expect(publishLive.hasAttribute("data-publish-primary")).toBe(false);
+    expect(publishLive.className).toContain("bg-secondary");
+  });
+
   it("asks where the website is hosted when there are none yet, the usual answer chosen, with Close and Next (#1014, #1750)", async () => {
     setUp();
     // After the list has been read.
