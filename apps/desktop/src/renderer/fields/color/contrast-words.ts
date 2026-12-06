@@ -19,7 +19,7 @@ export type Shortfall = {
 };
 
 /** The four ways a colour falls short, each worded on its own. */
-export type ShortfallKind = "text" | "graphic" | "gradient" | "gradientSuggested";
+type ShortfallKind = "text" | "graphic" | "gradient" | "gradientSuggested";
 
 /** For each kind, its words in Simple mode (none, to say nothing more) and in Advanced mode. */
 export type ShortfallWords = {
@@ -30,7 +30,7 @@ export type ShortfallWords = {
 };
 
 /** Which of the four `shortfall` is: an icon's first, then text on a gradient, with a suggestion. */
-export function shortfallKind(shortfall: Shortfall): ShortfallKind {
+function shortfallKind(shortfall: Shortfall): ShortfallKind {
   if (shortfall.graphic === true) return "graphic";
   if (shortfall.gradient !== true) return "text";
   return shortfall.suggested === undefined ? "gradient" : "gradientSuggested";
