@@ -540,9 +540,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
-      '@types/ssh2':
-        specifier: 1.15.6
-        version: 1.15.6
       '@webforge/engine':
         specifier: workspace:*
         version: link:../packages/engine
@@ -573,9 +570,6 @@ importers:
       jsqr:
         specifier: 1.4.0
         version: 1.4.0
-      ssh2:
-        specifier: 1.17.0
-        version: 1.17.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
