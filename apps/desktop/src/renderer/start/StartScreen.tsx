@@ -521,6 +521,12 @@ function StartMessage({
   );
 }
 
+/** The help page that says what you get with the app (UC-5, #1526). */
+const WHAT_YOU_GET = "help.page.what-you-get";
+
+/** The welcome's three sentences (UC-5, #1526): `pnpm help-check` keeps their words the help's. */
+const OFFER = ["site.start.offer.files", "site.start.offer.kept", "site.start.offer.ai"] as const;
+
 /**
  * The first start, with no recent sites yet (SC-3): a welcome, and the ways in, each saying what
  * it does, instead of an empty list.
@@ -528,6 +534,8 @@ function StartMessage({
 function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: () => void }) {
   const registry = useCommandRegistry();
   const example = useCommand(COMMAND_IDS.tryExample);
+  // What you get (UC-5, #1526): its help page, once the help's commands are there.
+  const whatYouGet = useCommand(WHAT_YOU_GET);
   const choices = [
     {
       id: "quickStart",
@@ -563,6 +571,26 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
         </h2>
         <p className="m-0 text-lg text-muted-foreground">{t("site.start.welcomeText")}</p>
       </div>
+      {/*
+        What you get (UC-5, #1526), worded as the help page and the README are: one paragraph, with
+        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling.
+      */}
+      <p className="m-0 text-sm text-muted-foreground">
+        {OFFER.map((key) => t(key)).join(" ")}
+        {whatYouGet === undefined ? null : (
+          <>
+            {" "}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 align-baseline text-sm"
+              onClick={() => registry.run(whatYouGet.id)}
+            >
+              {t("site.start.offer.more")}
+            </Button>
+          </>
+        )}
+      </p>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
         {choices.map((choice) => (
           <li key={choice.id}>

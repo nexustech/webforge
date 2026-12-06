@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
@@ -7,9 +7,12 @@ import {
   appNameIn,
   checkHelp,
   checkHelpWords,
+  checkOfferWording,
   HELP_PATHS,
   HELP_WORD_EXCEPTIONS,
   main,
+  messageIn,
+  OFFER,
   proseOf,
 } from "./check-help.js";
 
@@ -20,7 +23,15 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-/** A repository with `pages` in docs/help, a catalogue of `types` and `app.name` set. */
+/** The start screen's three sentences, as the strings, the help page and the README say them. */
+const SAID = ["Your site is yours.", "Your work is kept.", "AI only if you turn {appName}'s on."];
+const offerPage = (said: readonly string[] = SAID) =>
+  `${front("what-you-get")}# What you get\n\n${said.map((each) => `- ${each}`).join("\n")}\n`;
+
+/**
+ * A repository with `pages` in docs/help, a catalogue of `types` and `app.name` set, and the
+ * start screen's three sentences in its strings, its help page what-you-get.md and its README.
+ */
 function repository(
   pages: Record<string, string>,
   types: string[] = [],
@@ -36,15 +47,22 @@ function repository(
   ]) {
     mkdirSync(join(root, folder), { recursive: true });
   }
-  for (const [name, text] of Object.entries(pages)) {
+  for (const [name, text] of Object.entries({ [OFFER.page]: offerPage(), ...pages })) {
     writeFileSync(join(root, HELP_PATHS.pages, name), text);
   }
+  writeFileSync(
+    join(root, OFFER.readme),
+    SAID.map((each) => each.replaceAll("{appName}", "Webforge")).join("\n"),
+  );
   const components = Object.fromEntries(types.map((type) => [type, { label: type, fields: {} }]));
   writeFileSync(join(root, HELP_PATHS.catalogue), JSON.stringify({ components }));
   writeFileSync(join(root, HELP_PATHS.links), JSON.stringify(links));
   writeFileSync(
     join(root, HELP_PATHS.strings, "app.ts"),
-    'export const app = { "app.name": "Webforge" };',
+    // Each sentence on the line after its key, as Biome writes a long one.
+    `export const app = {\n  "app.name": "Webforge",\n${OFFER.keys
+      .map((key, at) => `  "${key}":\n    "${SAID[at]}",`)
+      .join("\n")}\n};`,
   );
   return root;
 }
@@ -175,6 +193,54 @@ describe("the glossary's avoided words in the help's prose (#1933)", () => {
     const root = new URL("../../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
     expect(
       checkHelp(root, HELP_WORD_EXCEPTIONS).filter((problem) => /glossary|exception/.test(problem)),
+    ).toEqual([]);
+  });
+});
+
+describe("what you get, worded once (UC-5, #1526)", () => {
+  it("passes when the help page and the README say the start screen's three sentences", () => {
+    const root = repository({});
+    expect(checkOfferWording(root, [{ name: OFFER.page, text: offerPage() }])).toEqual([]);
+    // A message on its own line after its key is read whole.
+    expect(messageIn(join(root, HELP_PATHS.strings), OFFER.keys[2])).toBe(SAID[2]);
+  });
+
+  it("fails a sentence worded differently, by where and which", () => {
+    const root = repository({});
+    const reworded = SAID.with(1, "Your work is always kept.");
+    expect(checkOfferWording(root, [{ name: OFFER.page, text: offerPage(reworded) }])).toEqual([
+      `what-you-get.md: doesn't say "${SAID[1]}" as the start screen does (site.start.offer.kept); the three are worded once (#1526)`,
+    ]);
+    writeFileSync(join(root, OFFER.readme), "Your site is yours.");
+    expect(checkOfferWording(root, [{ name: OFFER.page, text: offerPage() }])).toEqual([
+      `README.md: doesn't say "${SAID[1]}" as the start screen does (site.start.offer.kept); the three are worded once (#1526)`,
+      // The README has the app's name written out.
+      `README.md: doesn't say "AI only if you turn Webforge's on." as the start screen does (site.start.offer.ai); the three are worded once (#1526)`,
+    ]);
+  });
+
+  it("fails a missing page, README or message", () => {
+    const root = repository({});
+    rmSync(join(root, OFFER.readme));
+    writeFileSync(
+      join(root, HELP_PATHS.strings, "app.ts"),
+      'export const app = { "app.name": "Webforge" };',
+    );
+    expect(checkOfferWording(root, [])).toEqual([
+      "what-you-get.md: isn't there to say what you get (#1526)",
+      "README.md: isn't there to say what you get (#1526)",
+      ...OFFER.keys.map(
+        (key) => `what you get: no "${key}" message in ${HELP_PATHS.strings} (#1526)`,
+      ),
+    ]);
+  });
+
+  it("finds the repository's three copies worded the same", () => {
+    const root = join(import.meta.dirname, "..", "..");
+    expect(
+      checkOfferWording(root, [
+        { name: OFFER.page, text: readFileSync(join(root, HELP_PATHS.pages, OFFER.page), "utf8") },
+      ]),
     ).toEqual([]);
   });
 });

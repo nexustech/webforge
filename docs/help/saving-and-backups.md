@@ -3,7 +3,7 @@
 id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
-related: [version-history, undo-and-history, export, getting-started]
+related: [version-history, undo-and-history, export, getting-started, what-you-get]
 updated: 2026-12-03
 ---
 
