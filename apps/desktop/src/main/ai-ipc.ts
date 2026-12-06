@@ -1,4 +1,3 @@
-import { APP_PARSE } from "@webforge/commands";
 import { t } from "@webforge/i18n/main";
 import type { IpcMain } from "electron";
 import { z } from "zod";
@@ -246,7 +245,7 @@ export function registerAiHandlers(
 
   return {
     ask(asked, appId, late) {
-      const parsed = aiRequestSchema.safeParse(asked, APP_PARSE);
+      const parsed = aiRequestSchema.safeParse(asked);
       if (!parsed.success) {
         return Promise.resolve({ status: "invalid", message: z.prettifyError(parsed.error) });
       }
@@ -341,7 +340,7 @@ export function registerAiHandlers(
       }
     },
     changeStatus(input, appId) {
-      const parsed = changeStatusSchema.safeParse(input, APP_PARSE);
+      const parsed = changeStatusSchema.safeParse(input);
       if (!parsed.success) return { status: "invalid", message: z.prettifyError(parsed.error) };
       const { changeId } = parsed.data;
       const open = waiting.get(changeId);
