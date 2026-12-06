@@ -89,6 +89,41 @@ const answer = (result: unknown) => {
   };
 };
 
+/** A brief's answer: `waiting` carries the id to ask `briefStatus` with. */
+type BriefAnswer = { status: string; data?: { briefId?: number } };
+
+/**
+ * What became of a brief sent with `createSiteFromBrief`, found out as an AI app does: its answer,
+ * or, where that's `waiting`, `briefStatus` asked about once a second until it isn't. The request
+ * answers `waiting` once the person hasn't decided within `ANSWER_WITHIN_MS` (25 s) of the brief
+ * being sent, which includes writing and opening the site: a slow Windows runner went past it
+ * (#2032).
+ */
+async function briefOutcome(client: Client, request: Promise<unknown>): Promise<unknown> {
+  const first = answer(await request) as unknown as BriefAnswer;
+  if (first.status !== "waiting") return first;
+  return briefStatusOnceDecided(client, first.data?.briefId);
+}
+
+/** What `briefStatus` says of brief `briefId` once the person has decided, asked once a second. */
+async function briefStatusOnceDecided(
+  client: Client,
+  briefId: number | undefined,
+): Promise<unknown> {
+  expect(briefId, "a waiting brief's id").toEqual(expect.any(Number));
+  let outcome: unknown;
+  await expect
+    .poll(
+      async () => {
+        outcome = answer(await client.callTool({ name: "briefStatus", arguments: { briefId } }));
+        return (outcome as { status: string }).status;
+      },
+      { timeout: 90_000, intervals: [1_000] },
+    )
+    .not.toBe("waiting");
+  return outcome;
+}
+
 test("an AI app paired in AI apps… changes the site, as undo steps named after it, until removed", async () => {
   test.skip(
     process.platform !== "win32" && process.platform !== "darwin",
@@ -353,6 +388,8 @@ async function pairAnotherApp(name: string): Promise<{ address: string; key: str
 }
 
 test("an AI app's brief opens the quick start filled in; Create makes the site, closing it nothing (4.12a)", async () => {
+  // A brief left open for the request's 25 s, to answer `waiting` (#2032).
+  test.setTimeout(120_000);
   test.skip(
     process.platform !== "win32" && process.platform !== "darwin",
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
@@ -389,7 +426,7 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
     const quickStart = page.getByRole("dialog", { name: "Start a site" });
     await expect(quickStart.getByRole("button", { name: "Create site" })).toBeVisible();
     await quickStart.getByRole("button", { name: "Create site" }).click();
-    expect(answer(await created)).toEqual({
+    expect(await briefOutcome(client, created)).toEqual({
       status: "done",
       data: { created: true, name: "Rapidfix Vehicle Repair" },
     });
@@ -407,15 +444,22 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
       businessKind: "AutoRepair",
     });
 
-    // Another, closed: declined, and nothing made.
+    // Another, left open past the request's wait (`ANSWER_WITHIN_MS`, 25 s): the app is answered
+    // `waiting` with the brief's id, and the quick start stays open. Closed, it's declined, nothing
+    // is made, and `briefStatus` tells the app so, as an app that asks again finds out (#2032).
     const declined = client.callTool(
       { name: "createSiteFromBrief", arguments: { ...brief, name: "Elsewhere" } },
       undefined,
       { timeout: 120_000 },
     );
     await expect(quickStart.getByRole("button", { name: "Cancel" })).toBeVisible();
+    const waited = answer(await declined) as unknown as BriefAnswer;
+    expect(waited).toMatchObject({ status: "waiting", data: { briefId: expect.any(Number) } });
+    await expect(quickStart.getByRole("button", { name: "Cancel" })).toBeVisible();
     await quickStart.getByRole("button", { name: "Cancel" }).click();
-    expect(answer(await declined)).toMatchObject({ status: "declined" });
+    expect(await briefStatusOnceDecided(client, waited.data?.briefId)).toMatchObject({
+      status: "declined",
+    });
     await expect(quickStart).toHaveCount(0);
   } finally {
     await client.close();
@@ -610,7 +654,6 @@ const drawn = (site: Page, css: string) =>
   }, css);
 
 test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with its refusals (4.12b, AIB-9)", async () => {
-  test.fixme(process.platform === "win32", "flaky on Windows CI: #2032");
   test.skip(
     process.platform !== "win32" && process.platform !== "darwin",
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
@@ -651,7 +694,12 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
     );
     const quickStart = page.getByRole("dialog", { name: "Start a site" });
     await quickStart.getByRole("button", { name: "Create site" }).click();
-    expect(answer(await created)).toMatchObject({ status: "done" });
+    // Made, and named as the brief named it, however long writing it took (#2032); then opened,
+    // before the plan works on it.
+    expect(await briefOutcome(client, created)).toEqual({
+      status: "done",
+      data: { created: true, name: RAPIDFIX.name },
+    });
     await waitForCanvas(page);
     await page
       .getByRole("region", { name: "Left panels" })
@@ -814,7 +862,7 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
       { timeout: 120_000 },
     );
     await quickStart.getByRole("button", { name: "Cancel" }).click();
-    expect(answer(await declined)).toMatchObject({ status: "declined" });
+    expect(await briefOutcome(client, declined)).toMatchObject({ status: "declined" });
     expect(answer(await client.callTool({ name: "outline", arguments: {} }))).toMatchObject({
       data: { name: RAPIDFIX.name },
     });
