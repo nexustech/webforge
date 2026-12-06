@@ -17,9 +17,9 @@ import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
 import { FORMAT_VERSION, ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, TEMPLATE_IDS } from "@webforge/templates";
+import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { desktopVersion } from "../app/launch.js";
-import { startSftpServer } from "./sftp-server.js";
 
 // Checks the packaged app (`pnpm e2e:packaged`): electron-builder output with asar, Fuses and the
 // unpacked better-sqlite3 binary. Fuses switch off --inspect, so Playwright's Electron launcher

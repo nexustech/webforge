@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { startSftpServer } from "../packaged/sftp-server.js";
+import { startSftpServer } from "@webforge/test-utils/sftp";
 import { UNTIL_SAVED } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";

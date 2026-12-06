@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PublishDestination } from "@webforge/model";
+import { startSftpServer } from "@webforge/test-utils/sftp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publisherFor } from "./publisher-for.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
 import type { PublishRunEvent } from "./run.js";
-import { startSftpServer } from "./sftp-server.test-helper.js";
+import { hostKeyFingerprint } from "./sftp.js";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const build = { files: new Map([["index.html", bytes("<p>Home</p>")]]) };
@@ -59,7 +60,12 @@ async function run(publishing: AsyncIterable<PublishRunEvent>) {
 
 describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
   it("tests and publishes an SFTP destination with its sign-in and trusted host key", async () => {
-    const publisher = publisherFor(sftp(), password, { hostKey: server.hostKey }, timeout);
+    const publisher = publisherFor(
+      sftp(),
+      password,
+      { hostKey: hostKeyFingerprint(server.hostPublicKey) },
+      timeout,
+    );
 
     expect(await publisher.test()).toEqual({ ok: true });
     const events = await run(publisher.publish(build, target, AbortSignal.timeout(20_000)));
@@ -74,7 +80,12 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
     const rules = "<IfModule mod_rewrite.c>\nRewriteEngine On\n</IfModule>";
     const output = { ...build, htaccess: rules };
     const htaccess = join(server.site, ".htaccess");
-    const off = publisherFor(sftp(), password, { hostKey: server.hostKey }, timeout);
+    const off = publisherFor(
+      sftp(),
+      password,
+      { hostKey: hostKeyFingerprint(server.hostPublicKey) },
+      timeout,
+    );
     await run(off.publish(output, target, AbortSignal.timeout(20_000)));
     expect(() => readFileSync(htaccess, "utf8")).toThrow();
 
@@ -83,7 +94,12 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
       destination.kind === "file-transfer"
         ? { ...destination, settings: { ...destination.settings, redirectRules: true } }
         : destination;
-    const on = publisherFor(asked, password, { hostKey: server.hostKey }, timeout);
+    const on = publisherFor(
+      asked,
+      password,
+      { hostKey: hostKeyFingerprint(server.hostPublicKey) },
+      timeout,
+    );
     await run(on.publish(output, target, AbortSignal.timeout(20_000)));
     expect(readFileSync(htaccess, "utf8")).toContain(`${rules}\n# END Webforge redirects`);
   });
@@ -91,7 +107,14 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
   it("refuses before connecting: no trusted key, or a sign-in of the wrong kind", async () => {
     const refusals = [
       [publisherFor(sftp(), password, {}), "untrusted-host"],
-      [publisherFor(sftp(), { token: "nfp_x" }, { hostKey: server.hostKey }), "unauthorized"],
+      [
+        publisherFor(
+          sftp(),
+          { token: "nfp_x" },
+          { hostKey: hostKeyFingerprint(server.hostPublicKey) },
+        ),
+        "unauthorized",
+      ],
       [publisherFor(ftps, { privateKey: "key" }, {}), "unauthorized"],
       [publisherFor(netlify, password, {}), "unauthorized"],
       [publisherFor(netlify, { token: "nfp_x" }, {}), "not-found"],

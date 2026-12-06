@@ -2,17 +2,18 @@ import { generateKeyPairSync } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
 import {
   describePrivateKey,
+  hostKeyFingerprint,
   readPrivateKey,
   readSftpHostKey,
   type SftpDestination,
   sftpPublisher,
 } from "./sftp.js";
-import { readableKeyPair, startSftpServer } from "./sftp-server.test-helper.js";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const build = (files: Record<string, string>): BuildOutput => ({
@@ -32,7 +33,7 @@ const destination = (): SftpDestination => ({
   port: server.port,
   user: "baker",
   folder: "/site",
-  hostKey: server.hostKey,
+  hostKey: hostKeyFingerprint(server.hostPublicKey),
   url: "https://bakery.example/",
   site: { projectId: "rosas-bakery", destinationId: "live" },
 });
@@ -81,7 +82,9 @@ describePublisherContract<SftpDestination>("sftpPublisher", () => ({
 // than a unit test's time, on a loaded CI runner especially.
 describe("sftpPublisher (0.3)", { timeout: 30_000 }, () => {
   it("shows the host key to trust, without signing in", async () => {
-    await expect(readSftpHostKey("127.0.0.1", server.port)).resolves.toBe(server.hostKey);
+    await expect(readSftpHostKey("127.0.0.1", server.port)).resolves.toBe(
+      hostKeyFingerprint(server.hostPublicKey),
+    );
   });
 
   it("refuses a host whose key isn't the trusted one, before the password is sent", async () => {
@@ -122,7 +125,7 @@ describe("signing in to SFTP with a private key (4.3)", { timeout: 30_000 }, () 
   const dest = (): SftpDestination => ({
     ...destination(),
     port: keyed.port,
-    hostKey: keyed.hostKey,
+    hostKey: hostKeyFingerprint(keyed.hostPublicKey),
   });
   const signIn = { privateKey: key.private, passphrase: "test-only-passphrase", timeoutMs: 10_000 };
 
@@ -281,13 +284,13 @@ describe("the tests' key pairs (#588, #901)", () => {
         }
         return path.endsWith(".ts") ? [path] : [];
       });
-    // Where tests import ssh2: this package and the packaged app's SFTP server.
-    const made = ["packages/publish/src", "e2e/packaged"]
+    // Where tests import ssh2: this package, the E2E suite and test-utils' SFTP server (#1977).
+    const made = ["packages/publish/src", "e2e", "packages/test-utils/src"]
       .flatMap(sources)
       .filter((path) =>
         /generateKeyPairSync\(\s*["']ed25519/.test(readFileSync(join(root, path), "utf8")),
       );
 
-    expect(made).toEqual(["packages/publish/src/sftp-server.test-helper.ts"]);
+    expect(made).toEqual(["packages/test-utils/src/sftp-server.ts"]);
   });
 });
