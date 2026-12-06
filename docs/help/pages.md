@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-12-03
+updated: 2026-12-06
 ---
 
 # Pages and the menu
@@ -28,7 +28,7 @@ Click a page to show it, from its top. To jump to a page from anywhere, press Ct
 
 Click **+** (**Add Page**):
 
-- **Blank Page…** asks for the page's name, and shows the file name it will have. The new page has only the Header and the Footer: click **Add Your First Section…** between them to choose its first section.
+- **Blank Page…** asks for the page's name, and in Advanced mode shows the file name it will have. The new page has only the Header and the Footer: click **Add Your First Section…** between them to choose its first section.
 - **Privacy Page** adds a page that tells visitors what your site collects and what you do with it. See [A privacy page](#a-privacy-page).
 - **Terms Page** adds your terms for using the site and for booking or buying from you. See [Terms and cookie pages](#terms-and-cookie-pages).
 - **Blog** adds a blog, with a first post. Its posts are listed in a group of their own, with **New Post**. See [Your blog](blog.md).
@@ -119,7 +119,7 @@ Like the privacy page, each starts with a reminder that it's a starting point, n
 
 Once your site is published, people and search engines know your pages by their addresses. If a page's address changes, links to the old address would stop working, and the page could lose its place in search results.
 
-So when you rename a page and its file name changes, **Keep the old address working** is ticked once you've published the site. Untick it if nobody uses the old address yet. Moving a page to a folder, making it the Home page or changing its file name in Page Settings keeps the old address too, once the site has been published, and so does an [AI app](ai-apps.md) that renames a page.
+So when you rename a page and its file name changes, **Keep the old address working** is ticked once you've published the site. Untick it if nobody uses the old address yet. Moving a page to a folder, making it the Home page, or changing its title in Page Settings or (in Advanced mode) its file name keeps the old address too, once the site has been published, and so does an [AI app](ai-apps.md) that renames a page.
 
 At each old address, your site gets a small page that sends visitors and search engines straight on to the page's new address. On Netlify, the old address redirects for good. On a host you publish to by FTP, FTPS or SFTP, it does too once you turn on **Redirect old addresses on Apache hosts** for that destination (see [Publish](publish.md#adding-your-web-host)), if your host runs Apache, as most do. Remove an old address and the next publish removes its redirect. Renaming and keeping the old address is one step, so **Undo** takes back both.
 
@@ -133,7 +133,7 @@ Open a page's **…** menu and choose **Page Settings…**. These settings decid
 
 - **Title:** shown in the browser tab and as the link in search results. Give each page its own.
 - **Date**, **Summary**, **Picture** and **Tags**, for a blog's post only. See [Your blog](blog.md#a-posts-date-summary-picture-and-tags).
-- **File name:** the end of the page's web address, such as `about.html`. The Home page is always `index.html`, and the Page not found page `404.html`.
+- **File name**, in Advanced mode: the end of the page's web address, such as `about.html`. The Home page is always `index.html`, and the Page not found page `404.html`. Until you change it, the file follows the page's name, when you rename the page or change its title here; in Simple mode it always does.
 - **Draft: don't publish this page yet:** keeps the page in your site but off your website. See [Draft pages](#draft-pages).
 - **Hide the Header on this page** and **Hide the Footer on this page**.
 - **Hide in menu:** takes the page off the menu.

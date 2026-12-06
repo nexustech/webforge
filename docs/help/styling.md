@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 
 # Styling
@@ -33,7 +33,7 @@ The items inside a section, such as a Feature, a Step, a Testimonial, a team mem
 
 ## Colours
 
-Colour pickers list your theme's colours one to a row, each with its whole name, by their role: Brand, Accent, Second accent, Surface and Text, and Neutral for backgrounds. Under them, **Your colours** lists the [colours you've added to your theme](themes.md#your-colours), by their names. Some have lighter and darker **shades**, as your colours do, and you can make any colour see-through with **Opacity**. If a colour would be hard to read against what's behind it, the picker warns you. Icons and social logos need less contrast than text. On an image, such as a section's background image or a Hero's image behind its text, it can't tell, so check that yourself.
+Colour pickers list your theme's colours one to a row, each with its whole name, by their role: Brand, Accent, Second accent, Surface and Text, and Neutral for backgrounds. Under them, **Your colours** lists the [colours you've added to your theme](themes.md#your-colours), by their names. Some have lighter and darker **shades**, as your colours do, and you can make any colour see-through with **Opacity**. If a colour would be hard to read against what's behind it, the picker warns you, and in Advanced mode says by how much, such as 4.4:1 where the text needs 4.5:1. Icons and social logos need less contrast than text. On an image, such as a section's background image or a Hero's image behind its text, it can't tell, so check that yourself.
 
 Choose **Another colour…** for a colour that isn't in your theme, in the [colour picker](themes.md#the-colour-picker). The picker also offers the other colours like this your site already uses, so you can use one again without typing its code. Such a colour is marked _off the theme_: it stays the same when you change the theme. If it would be hard to read, **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of it that reads well. To go back to the theme, choose one of its colours.
 

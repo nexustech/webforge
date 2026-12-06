@@ -17,7 +17,7 @@ export type NameDialogProps = {
    * A line under the field, updated as the person types: the file name the page will get. None
    * while it gives `undefined`.
    */
-  readonly describe?: (value: string) => string | undefined;
+  readonly describe?: ((value: string) => string | undefined) | undefined;
   /**
    * Lets the name be empty, and is the line under the field while it is: what an empty name does
    * (a version's Rename… puts back the name it was saved with, #1484). Without it, a name is
@@ -105,7 +105,7 @@ export function NameDialog({
     // The switch counts only while it's shown.
     toModel: ({ name, option: on }) => ({
       name: name.trim(),
-      option: on && option !== undefined && option.shown(name.trim()),
+      option: on && option?.shown(name.trim()),
     }),
     check: ({ name }) => {
       const typed = name.trim();

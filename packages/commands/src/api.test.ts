@@ -1825,3 +1825,66 @@ describe("links in an app's text to the site's own pages (#1374)", () => {
     );
   });
 });
+
+describe("ids that every object has, such as constructor (#1968)", () => {
+  const PROTOTYPE_NAMES = ["constructor", "toString", "hasOwnProperty", "valueOf"] as const;
+
+  it("finds no shared section by one, in a query or a command, and throws nothing", async () => {
+    const { history, host, confirm } = setup(true, withHours);
+    const api = createCommandApi(host);
+    for (const sharedSectionId of PROTOTYPE_NAMES) {
+      const location = { kind: "shared", sharedSectionId } as const;
+      expect(api.query("pageTree", { location }), sharedSectionId).toMatchObject({
+        status: "not-found",
+      });
+      expect(
+        api.query("fields", { location, nodeId: "hours-title" }),
+        sharedSectionId,
+      ).toMatchObject({ status: "not-found" });
+      expect(
+        await api.run(
+          "editText",
+          { location, nodeId: "hours-title", field: "text", text: "Open" },
+          app,
+        ),
+        sharedSectionId,
+      ).toMatchObject({ status: "not-found" });
+    }
+    // Nothing was asked, and the real one is as it was.
+    expect(confirm).not.toHaveBeenCalled();
+    expect(history.document.getState().sharedSections[HOURS]?.name).toBe("Opening hours");
+  });
+
+  it("finds no file in Media by one", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const location = home(history);
+    for (const mediaId of PROTOTYPE_NAMES) {
+      expect(
+        await api.run(
+          "updateFields",
+          { location, nodeId: "hero", values: { image: { mediaId } } },
+          app,
+        ),
+        mediaId,
+      ).toMatchObject({ status: "not-found", message: `There is no file "${mediaId}" in Media.` });
+    }
+  });
+
+  it("answers an id in the wrong form as invalid, saying what an id looks like", () => {
+    const { host } = setup();
+    const api = createCommandApi(host);
+    for (const id of ["__proto__", "a".repeat(65), "About us"]) {
+      for (const location of [
+        { kind: "page", pageId: id },
+        { kind: "shared", sharedSectionId: id },
+      ]) {
+        const answer = api.query("pageTree", { location });
+        expect(answer, id).toMatchObject({ status: "invalid" });
+        expect(answer.status === "invalid" ? answer.message : "", id).toContain(
+          "An id is 1 to 64 letters, digits, - or _",
+        );
+      }
+    }
+  });
+});

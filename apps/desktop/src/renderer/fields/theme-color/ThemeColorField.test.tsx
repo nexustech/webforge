@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FieldRendererProps } from "@webforge/editor-ui";
+import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { hexToOklch } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeColorField } from "./ThemeColorField.js";
@@ -10,11 +11,15 @@ afterEach(cleanup);
 
 const BLUE = hexToOklch("#1f6feb");
 
-/** The field showing `value`, with `warnings` and `more` of its spec, and what it reports. */
+/**
+ * The field showing `value`, with `warnings` and `more` of its spec, at the editor's `level`, and
+ * what it reports.
+ */
 function setUp(
   value: unknown = BLUE,
   warnings: readonly string[] = [],
   more: Pick<FieldRendererProps<"themeColor">["field"], "code" | "suggestion"> = {},
+  level: "simple" | "advanced" = "simple",
 ) {
   const onChange = vi.fn();
   const onCommit = vi.fn();
@@ -31,6 +36,7 @@ function setUp(
       <span id="brand-label">Brand</span>
       <ThemeColorField {...props} />
     </>,
+    { wrapper: atLevel(level) },
   );
   const hex = () => screen.getByRole("textbox", { name: "Brand hex code" }) as HTMLInputElement;
   return { onChange, onCommit, hex, user: userEvent.setup({ delay: null }) };
@@ -39,10 +45,15 @@ function setUp(
 /** The colour picker's swatch button, named by the field's label. */
 const swatch = () => screen.getByRole("button", { name: "Brand" });
 
-/** The code the swatch shows, as a screen reader hears it. */
-const swatchCode = () =>
-  document.getElementById(swatch().getAttribute("aria-describedby")?.split(" ")[0] ?? "")
-    ?.textContent;
+/** The colour the swatch shows. */
+const swatchColour = () =>
+  swatch().querySelector<HTMLElement>("[data-swatch]")?.style.getPropertyValue("--swatch");
+
+/** What the swatch is described by, as a screen reader hears it. */
+const described = () =>
+  (swatch().getAttribute("aria-describedby")?.split(" ") ?? []).map(
+    (id) => document.getElementById(id)?.textContent,
+  );
 
 /** Opens the picker, types `hex` in its code box, runs `meanwhile`, and closes it. */
 async function choose(
@@ -99,17 +110,20 @@ describe("a theme colour's field (2.3a)", () => {
 
     // The value it was given hasn't changed: the change was declined.
     expect(onChange).toHaveBeenCalledOnce();
-    expect(swatchCode()).toBe("#1f6feb");
+    expect(swatchColour()).toBe("#1f6feb");
     await choose(user, "#00ff00");
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
-  it("lists what its contrast lacks, which the picker is described by", () => {
-    setUp(BLUE, ["Hard to read with Surface: 2.1:1, needs 4.5:1."]);
+  it("lists what its contrast lacks, which the picker is described by, after its code in Advanced", () => {
+    const warning = "Hard to read with Surface: 2.1:1, needs 4.5:1.";
+    setUp(BLUE, [warning]);
+    // Simple mode's swatch says no code, as the picker's Before and Now don't (#1738).
+    expect(described()).toEqual([warning]);
+    cleanup();
 
-    const ids = swatch().getAttribute("aria-describedby")?.split(" ") ?? [];
-    const described = ids.map((id) => document.getElementById(id)?.textContent);
-    expect(described).toEqual(["#1f6feb", "Hard to read with Surface: 2.1:1, needs 4.5:1."]);
+    setUp(BLUE, [warning], {}, "advanced");
+    expect(described()).toEqual(["#1f6feb", warning]);
   });
 
   it("leaves its hex code out where it is asked to: Simple mode's Theme tab (LF-16)", async () => {

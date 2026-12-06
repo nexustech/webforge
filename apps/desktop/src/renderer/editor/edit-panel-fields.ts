@@ -290,11 +290,15 @@ export type FieldsOptions = {
 
 /**
  * A field's help line. In Advanced mode a `box` field's says the px its sides take too (#1945):
- * once for every side, whose controls all read it, so its px fields show only a problem.
+ * once for every side, whose controls all read it, so its px fields show only a problem; the range
+ * alone for one with no help line of its own.
  */
 function helpOf(field: FieldDef, advanced: boolean): string | undefined {
-  if (field.kind !== "box" || !advanced || field.help === undefined) return field.help;
-  return t("editPanel.box.pxHelp", { help: field.help, max: String(BOX_PX_MAX) });
+  if (field.kind !== "box" || !advanced) return field.help;
+  const max = String(BOX_PX_MAX);
+  return field.help === undefined
+    ? t("editPanel.box.pxHelpAlone", { max })
+    : t("editPanel.box.pxHelp", { help: field.help, max });
 }
 
 /**
@@ -392,7 +396,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
     const responsive = field.responsive === true;
     const unavailable = field.unavailable?.(values);
     const help = unavailable ?? helpOf(field, options.advanced);
-    const warning = overlayWarning(field, values, theme, component);
+    const warning = overlayWarning(field, values, theme, component, options.advanced);
     // A text field that can show a Site Settings value gets a choice of what it shows (1.17); in a
     // Blog's design, a text or picture that can show the post's (6.10a).
     return withBindingChoice(

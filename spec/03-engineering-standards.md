@@ -43,7 +43,7 @@ Versions checked on npm on 2026-10-19.
 - **No non-null assertions (`!`)** except in tests.
 - **Types:** prefer `type` aliases and discriminated unions for domain types; `interface` for public contracts (e.g. `CanvasEngine`).
 - **Exports:** named exports only. No default exports, except where a tool requires them (Storybook stories, Vite config).
-- **IDs:** branded types for IDs (`type PageId = string & { __brand: 'PageId' }`). An id comes from its zod schema or `newId`, and a plain string is checked against the site with the model's helpers (`isPageIn`, `pageEntryOf`, `pageIdsOf`, `isSharedSectionIn`, `sharedSectionOf`, `mediaItem`), never cast. Biome's `tools/biome/no-branded-id-cast.grit` plugin enforces that outside the model and test code (R10).
+- **IDs:** branded types for IDs (`type PageId = string & { __brand: 'PageId' }`). An id comes from its zod schema or `newId`, and a plain string is checked against the site with the model's helpers (`isPageIn`, `pageEntryOf`, `pageIdsOf`, `isSharedSectionIn`, `sharedSectionOf`, `mediaItem`), never cast, and never used to index a record through `as never` (#1968), which lets `constructor` find what every object has. Biome's `tools/biome/no-branded-id-cast.grit` plugin enforces both outside the model and test code (R10).
 - **Async:** `async`/`await`, no floating promises (convention + review, see §2a), `AbortSignal` for cancellable work (builds, publishing).
 - **Enums:** use `as const` objects or union literals instead.
 - **Optional properties** (`exactOptionalPropertyTypes`):
