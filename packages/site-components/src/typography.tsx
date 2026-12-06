@@ -47,21 +47,21 @@ const TITLE_TAG = { page: "h1", section: "h2", small: "h3" } as const;
 /**
  * A title of `size` (a section's unless said), at its heading level. A section's title is the
  * page's `<h1>` where {@link PageHeadingHere} says so, in a section title's look all the same, and
- * its small titles are then `<h2>`, the next level down, in a small title's look (#1922). `heading`
+ * its small titles are then `<h2>`, the next level down, in a small title's look (#1922). `level`
  * sets the level where the place decides it, not the size: a Footer column's title is an `<h2>`.
  */
 export function SectionTitle({
   children,
   size = "section",
-  heading,
+  level,
 }: {
   readonly children: ReactNode;
   readonly size?: keyof typeof TITLE_CLASSES;
-  readonly heading?: "h2";
+  readonly level?: "h2";
 }) {
   const promoted = useContext(PageHeadingHere);
   const Tag =
-    heading ??
+    level ??
     (promoted && size === "section" ? "h1" : promoted && size === "small" ? "h2" : TITLE_TAG[size]);
   const appearance = useContext(SectionTitleAppearance);
   const own = size === "small" || appearance === "" ? "" : ` ${appearance}`;

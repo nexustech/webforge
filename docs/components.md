@@ -141,7 +141,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 
 `src/typography.tsx` is the one source of the catalogue's title, body-text and button classes, where the theme's type scale (2.3) lands. A test renders every component in each layout and fails on any other title, running-text or button classes.
 
-- **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes. A level never skips one (#1922): in the section whose title is the page's h1, its small titles are h2, and a title in a Footer column is h2 (`heading="h2"`, as `FooterColumnTitle` sets it). Only the tag changes, never the classes.
+- **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes. A level never skips one (#1922): in the section whose title is the page's h1, its small titles are h2, and a title in a Footer column is h2 (`level="h2"`, as `FooterColumnTitle` sets it). Only the tag changes, never the classes.
 - **Running text:** `<BodyText>` for paragraphs (`BODY_TEXT_CLASSES`), with a placing class if needed (`className="mt-4"`).
 - **Buttons:** `<ButtonLink label link context kind>` for a link drawn as a button (nothing when its label is empty), or `BUTTON_CLASSES` for other buttons: `primary`, `primarySmall`, `primaryLarge`, and the icon buttons `icon`, `iconSmall` and `menu`. Placing classes come after them (`` `${BUTTON_CLASSES.primary} hidden md:inline-flex` ``).
 

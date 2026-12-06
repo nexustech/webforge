@@ -8,7 +8,7 @@ import { SectionTitle } from "./typography.js";
 export function FooterColumnTitle({ children }: { readonly children: ReactNode }) {
   if (typeof children === "string" && children.trim() === "") return null;
   return (
-    <SectionTitle size="small" heading="h2">
+    <SectionTitle size="small" level="h2">
       {children}
     </SectionTitle>
   );

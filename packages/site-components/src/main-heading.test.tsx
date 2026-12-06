@@ -253,7 +253,7 @@ describe("heading levels under the page's main heading (#1922)", () => {
   it("makes a Footer column's title an h2, in a small title's look", () => {
     expect(
       renderToStaticMarkup(
-        <SectionTitle size="small" heading="h2">
+        <SectionTitle size="small" level="h2">
           Visit
         </SectionTitle>,
       ),
