@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync, renameSync, utimesSync, writeFileSync } from "node:fs";
-
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";

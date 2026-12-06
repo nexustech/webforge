@@ -8,7 +8,6 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-
 import { basename, join } from "node:path";
 import {
   changedDocuments,
