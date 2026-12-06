@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
@@ -246,6 +247,34 @@ export const Help: Story = {
         ? undefined
         : true,
     );
+  },
+};
+
+/**
+ * A toast, in the appearance the screen shows (#1970): the start screen's message when its list
+ * can't be changed, kept until the screenshot. The person's appearance is the story's.
+ */
+export const Toast: Story = {
+  // In the app's smallest window, where the PR's before and after are shown.
+  tags: ["short-window"],
+  // Toasts are the page's: none stays for the next story.
+  beforeEach: () => () => {
+    toast.dismiss();
+  },
+  args: { project: project([recent("a", "Rosa's Bakery"), recent("b", "Hightown Plumbing")]) },
+  render: (args, { globals }) => (
+    <StartScreen
+      {...args}
+      preferences={{
+        ...DEFAULT_PREFERENCES,
+        theme: globals.theme === "light" ? "light" : "dark",
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => canvasElement.querySelector("main li"));
+    toast.error(t("site.start.listFailed"), { duration: Number.POSITIVE_INFINITY });
+    await waitFor(() => canvasElement.ownerDocument.querySelector("[data-sonner-toast]"));
   },
 };
 
