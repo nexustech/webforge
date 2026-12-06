@@ -10,6 +10,7 @@ import {
   TooltipProvider,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { OFFER_KEYS, OFFER_PAGE } from "@webforge/i18n/offer";
 import {
   CircleAlertIcon,
   FilePlusIcon,
@@ -507,12 +508,6 @@ function StartMessage({
   );
 }
 
-/** The help page that says what you get with the app (UC-5, #1526). */
-const WHAT_YOU_GET = "help.page.what-you-get";
-
-/** The welcome's three sentences (UC-5, #1526): `pnpm help-check` keeps their words the help's. */
-const OFFER = ["site.start.offer.files", "site.start.offer.kept", "site.start.offer.ai"] as const;
-
 /**
  * The first start, with no recent sites yet (SC-3): a welcome, and the ways in, each saying what
  * it does, instead of an empty list.
@@ -521,7 +516,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
   const registry = useCommandRegistry();
   const example = useCommand(COMMAND_IDS.tryExample);
   // What you get (UC-5, #1526): its help page, once the help's commands are there.
-  const whatYouGet = useCommand(WHAT_YOU_GET);
+  const whatYouGet = useCommand(`help.page.${OFFER_PAGE}`);
   const choices = [
     {
       id: "quickStart",
@@ -559,17 +554,18 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       </div>
       {/*
         What you get (UC-5, #1526), worded as the help page and the README are: one paragraph, with
-        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling.
+        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling. The
+        link is a button, so it takes the 24 px every control does (UI rules §3).
       */}
       <p className="m-0 text-sm text-muted-foreground">
-        {OFFER.map((key) => t(key)).join(" ")}
+        {OFFER_KEYS.map((key) => t(key)).join(" ")}
         {whatYouGet === undefined ? null : (
           <>
             {" "}
             <Button
               type="button"
               variant="link"
-              className="h-auto p-0 align-baseline text-sm"
+              className="h-auto min-h-6 p-0 align-baseline text-sm"
               onClick={() => registry.run(whatYouGet.id)}
             >
               {t("site.start.offer.more")}

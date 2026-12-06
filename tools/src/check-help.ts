@@ -18,10 +18,11 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkHelpPages, helpComponentsOf } from "@webforge/help/pages";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
+import { OFFER_KEYS, OFFER_PAGE } from "@webforge/i18n/offer";
 
 /** Where the pages, the catalogue and the strings are, from the repository root. */
 export const HELP_PATHS = {
@@ -32,13 +33,16 @@ export const HELP_PATHS = {
   links: "apps/desktop/src/renderer/help/help-links.json",
 } as const;
 
-/** `key`'s message in the string catalogue under `folder`, as written there; none if it has none. */
+/**
+ * `key`'s message in the string catalogue under `folder`, as the app shows it (an escaped quote
+ * read as the quote); none if it has none.
+ */
 export function messageIn(folder: string, key: string): string | undefined {
-  const pattern = new RegExp(`"${key.replaceAll(".", "\\.")}":\\s*"([^"]+)"`);
+  const pattern = new RegExp(`"${key.replaceAll(".", "\\.")}":\\s*"((?:[^"\\\\]|\\\\.)+)"`);
   for (const entry of readdirSync(folder).toSorted()) {
     if (!entry.endsWith(".ts") || entry.endsWith(".test.ts")) continue;
     const message = pattern.exec(readFileSync(join(folder, entry), "utf8"))?.[1];
-    if (message !== undefined) return message;
+    if (message !== undefined) return message.replace(/\\(.)/g, "$1");
   }
   return undefined;
 }
@@ -52,54 +56,45 @@ export function appNameIn(folder: string): string {
 
 /**
  * What you get with the app (UC-5, #1526), in three sentences worded once: the start screen's
- * welcome shows the messages `keys` name, and the help page `page` and the repository's `readme`
- * say them word for word, the README with the app's name written out.
+ * welcome shows the messages `OFFER_KEYS` names (`@webforge/i18n/offer`), and the help page `page`
+ * (`OFFER_PAGE`) and the repository's `readme` say them word for word, the README with the app's
+ * name written out.
  */
-export const OFFER = {
-  keys: ["site.start.offer.files", "site.start.offer.kept", "site.start.offer.ai"],
-  page: "what-you-get.md",
-  readme: "README.md",
-} as const;
+export const OFFER = { page: `${OFFER_PAGE}.md`, readme: "README.md" } as const;
 
 /**
- * Where the help page among `files` or the README under `root` says other than the start screen's
- * three sentences (`OFFER`); none when all three say the same.
+ * Where the help page or the README under `root`, the repository, says other than the start
+ * screen's three sentences (`OFFER`); none when all three say the same. Apart from `checkHelp`,
+ * which checks only the pages in docs/help.
  */
-export function checkOfferWording(
-  root: string,
-  files: readonly { readonly name: string; readonly text: string }[],
-): readonly string[] {
+export function checkOfferWording(root: string): readonly string[] {
   const strings = join(root, HELP_PATHS.strings);
   const appName = appNameIn(strings);
-  const readmeFile = join(root, OFFER.readme);
   const copies = [
     {
       where: OFFER.page,
-      text: files.find((file) => file.name === OFFER.page)?.text,
-      appName: "{appName}",
+      text: readFileSync(join(root, HELP_PATHS.pages, OFFER.page), "utf8"),
+      // The help writes the app's name as {appName}, as the string does.
+      say: (message: string) => message,
     },
     {
       where: OFFER.readme,
-      text: existsSync(readmeFile) ? readFileSync(readmeFile, "utf8") : undefined,
-      appName,
+      text: readFileSync(join(root, OFFER.readme), "utf8"),
+      say: (message: string) => message.replaceAll("{appName}", appName),
     },
   ];
   const problems: string[] = [];
-  for (const copy of copies) {
-    if (copy.text === undefined)
-      problems.push(`${copy.where}: isn't there to say what you get (#1526)`);
-  }
-  for (const key of OFFER.keys) {
+  for (const key of OFFER_KEYS) {
     const message = messageIn(strings, key);
     if (message === undefined) {
       problems.push(`what you get: no "${key}" message in ${HELP_PATHS.strings} (#1526)`);
       continue;
     }
-    for (const copy of copies) {
-      const sentence = message.replaceAll("{appName}", copy.appName);
-      if (copy.text !== undefined && !copy.text.includes(sentence)) {
+    for (const { where, text, say } of copies) {
+      const sentence = say(message);
+      if (!text.includes(sentence)) {
         problems.push(
-          `${copy.where}: doesn't say "${sentence}" as the start screen does (${key}); the three are worded once (#1526)`,
+          `${where}: doesn't say "${sentence}" as the start screen does (${key}); the three are worded once (#1526)`,
         );
       }
     }
@@ -251,7 +246,7 @@ export function checkHelp(
       >,
     ),
   });
-  return [...pages, ...checkHelpWords(files, exceptions), ...checkOfferWording(root, files)];
+  return [...pages, ...checkHelpWords(files, exceptions)];
 }
 
 /** Checks the help pages under `root` and says what it found; sets a failing exit code if any. */
@@ -259,7 +254,7 @@ export function main(
   root = process.cwd(),
   exceptions: readonly HelpWordException[] = HELP_WORD_EXCEPTIONS,
 ): void {
-  const problems = checkHelp(root, exceptions);
+  const problems = [...checkHelp(root, exceptions), ...checkOfferWording(root)];
   if (problems.length > 0) {
     console.error(`The help pages in ${HELP_PATHS.pages} have ${problems.length} problem(s):`);
     for (const problem of problems) console.error(`  ${problem}`);

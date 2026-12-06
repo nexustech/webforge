@@ -22,9 +22,10 @@ Each is described below, with the page that tells you more.
 - **Your site is a file on your computer.** Each site is one file, ending `.wforge`, saved where you choose. Its pages, images, files and settings are all inside it. See [Saving, copies and backups](saving-and-backups.md#your-sites-file).
 - **The website it makes is plain files.** [Export](export.md) saves your website as a folder of files, or one ZIP file. They work on any web host that serves files, and open from your own computer too.
 - **You choose where it goes.** Upload the files to your web host yourself, or [publish](publish.md) to your host or to Netlify from {appName}.
-- **What your website shows is in its files,** with two exceptions:
+- **What your website shows is in its files,** but for these:
   - A video or a map loads from YouTube, Vimeo or the map's website only when a visitor clicks it, or accepts all in the cookie banner ([Sections](sections.md#video)).
   - Google Analytics, if you turn it on in **Site Settings › Analytics**, loads from Google ([Site Settings](site-settings.md#analytics)).
+  - Code you add yourself in Advanced mode, such as a booking service's widget, loads whatever it asks for ([Custom Code](custom-code.md)).
 
 ## Your work is kept
 

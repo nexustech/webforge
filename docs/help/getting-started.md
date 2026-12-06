@@ -28,7 +28,7 @@ When no site is open, you see the start screen. On the left are {appName}'s icon
 - **Open a Site…** opens a site you've saved on this computer.
 - **Try an Example** opens the finished Café / Restaurant site to look around and change. {appName} asks where to save your copy.
 
-The first time, above the cards, three lines say what you get with {appName}, and **What you get with {appName}** opens [the page that says more](what-you-get.md).
+The first time, above the cards, a few sentences say what you get with {appName}, and **What you get with {appName}** opens [the page that says more](what-you-get.md).
 
 On the right, **Recent sites** lists the sites you've opened, newest first.
 

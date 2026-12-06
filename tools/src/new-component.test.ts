@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkHelp, HELP_PATHS, OFFER } from "./check-help.js";
+import { checkHelp, HELP_PATHS } from "./check-help.js";
 import {
   categoriesIn,
   main,
@@ -425,7 +425,6 @@ describe("new-component's output passes help-check (#979)", () => {
       HELP_PATHS.pages,
       HELP_PATHS.catalogue,
       HELP_PATHS.links,
-      OFFER.readme,
     ]) {
       cpSync(join(repo, path), join(root, path), { recursive: true });
     }

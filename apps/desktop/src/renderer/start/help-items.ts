@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { OFFER_PAGE } from "@webforge/i18n/offer";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 
 /** One entry of the start screen's Help tab: the command it runs, and what it is for. */
@@ -20,7 +21,7 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     description: () => t("site.start.help.gettingStarted"),
   },
   // What you get, and moving from another website builder (UC-5, #1526).
-  { command: "help.page.what-you-get", description: () => t("site.start.help.whatYouGet") },
+  { command: `help.page.${OFFER_PAGE}`, description: () => t("site.start.help.whatYouGet") },
   {
     command: "help.page.moving-from-another-builder",
     description: () => t("site.start.help.moving"),
