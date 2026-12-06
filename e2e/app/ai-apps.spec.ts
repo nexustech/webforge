@@ -89,6 +89,9 @@ const answer = (result: unknown) => {
   };
 };
 
+/** A brief's answer: `waiting` carries the id to ask `briefStatus` with. */
+type BriefAnswer = { status: string; data?: { briefId?: number } };
+
 /**
  * What became of a brief sent with `createSiteFromBrief`, found out as an AI app does: its answer,
  * or, where that's `waiting`, `briefStatus` asked about once a second until it isn't. The request
@@ -97,10 +100,7 @@ const answer = (result: unknown) => {
  * (#2032).
  */
 async function briefOutcome(client: Client, request: Promise<unknown>): Promise<unknown> {
-  const first = answer(await request) as unknown as {
-    status: string;
-    data?: { briefId?: number };
-  };
+  const first = answer(await request) as unknown as BriefAnswer;
   if (first.status !== "waiting") return first;
   return briefStatusOnceDecided(client, first.data?.briefId);
 }
@@ -453,10 +453,7 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
       { timeout: 120_000 },
     );
     await expect(quickStart.getByRole("button", { name: "Cancel" })).toBeVisible();
-    const waited = answer(await declined) as unknown as {
-      status: string;
-      data?: { briefId?: number };
-    };
+    const waited = answer(await declined) as unknown as BriefAnswer;
     expect(waited).toMatchObject({ status: "waiting", data: { briefId: expect.any(Number) } });
     await expect(quickStart.getByRole("button", { name: "Cancel" })).toBeVisible();
     await quickStart.getByRole("button", { name: "Cancel" }).click();
