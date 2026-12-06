@@ -121,7 +121,7 @@ export const publishArea: Area<WindowContext> = {
         outcomes.showLive(live, toFix.getState());
         // A Netlify site whose visitors get its log-in page, as a new project kept private does:
         // said on Your site is live, since the API reports it live all the same (ADR 0006
-        // decision 6). A check that fails says nothing.
+        // decision 6). A check that fails says nothing to the person, and is logged.
         if (destination.kind === "netlify" && destination.siteId !== undefined) {
           netlify
             .checkAccess({ saved: destination.id }, destination.siteId)
@@ -212,12 +212,11 @@ export const publishArea: Area<WindowContext> = {
         },
         showSiteCheck: () => panels.show(SITE_CHECK_PANEL_ID),
         copyLink: (url) => {
-          void callMain(() => api.clipboard.copyText(url), {
+          void callMain(() => api.clipboard.copyText(url).then(() => true), {
             context: "publish.copy",
             failed: t("publish.live.copyFailed"),
           }).then((copied) => {
-            // `copyText` resolves to null; callMain to undefined when it failed.
-            if (copied !== undefined) toast.success(t("publish.live.copied"));
+            if (copied === true) toast.success(t("publish.live.copied"));
           });
         },
       });

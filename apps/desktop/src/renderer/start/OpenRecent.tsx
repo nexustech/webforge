@@ -14,7 +14,6 @@ import { reason, t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import { callMain } from "../call-main.js";
-import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { openSiteWith } from "./open-site.js";
@@ -171,12 +170,10 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
 
   const clear = async () => {
     setConfirming(false);
-    try {
-      await projectApi(project).clearRecent();
-    } catch (error) {
-      reportFailure("site.recent", error);
-      toast.error(t("site.start.listFailed"));
-    }
+    await callMain(() => projectApi(project).clearRecent(), {
+      context: "site.recent",
+      failed: t("site.start.listFailed"),
+    });
     if (changed === undefined) {
       // Clear has said if it failed, so a list that can't be read again keeps what it showed.
       setListed(

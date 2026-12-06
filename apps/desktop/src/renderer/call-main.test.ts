@@ -68,8 +68,12 @@ describe("callMain (#1971)", () => {
   });
 });
 
-/** A failure dropped without a word: `.catch(() => undefined)` or `.catch(() => {})`. */
-const SILENT_CATCH = /\.catch\(\s*\(\)\s*=>\s*(?:undefined|\{\s*\})\s*\)/;
+/**
+ * A failure dropped without a word: `.catch(() => undefined)` or `.catch(() => {})`, or a
+ * `void …catch(() => null)` whose value nobody reads.
+ */
+const SILENT_CATCH =
+  /\.catch\(\s*\(\)\s*=>\s*(?:undefined|\{\s*\})\s*\)|^\s*void\b.*\.catch\(\s*\(\)\s*=>\s*null\s*\)/;
 
 /**
  * The silent catches in `text` with no `// silent: <why>` in the comment lines directly above, by
@@ -108,15 +112,19 @@ describe("a failure dropped without a word says why (#1971)", () => {
       "c().catch(() => {});",
       "// Something else.",
       "d().catch(() => {  });",
+      "void f().catch(() => null);",
+      "return g().catch(() => null);",
       'e().catch((error: unknown) => reportFailure("e", error));',
     ].join("\n");
-    expect(unexplainedSilentCatches(text)).toEqual([1, 8]);
+    expect(unexplainedSilentCatches(text)).toEqual([1, 8, 9]);
   });
 
   it("finds none in the renderer", () => {
     expect(Object.keys(SOURCES).length).toBeGreaterThan(100);
     const unexplained = Object.entries(SOURCES).flatMap(([file, text]) =>
-      unexplainedSilentCatches(text).map((line) => `${file}:${line}`),
+      (text.includes(".catch(") ? unexplainedSilentCatches(text) : []).map(
+        (line) => `${file}:${line}`,
+      ),
     );
     expect(unexplained).toEqual([]);
   });
