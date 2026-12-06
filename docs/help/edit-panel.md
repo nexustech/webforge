@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # The Edit panel
@@ -22,6 +22,7 @@ In Content mode, only the Content tab is shown. An item with no style of its own
 - **Search options**, at the top, finds an option by name, opens its group and highlights it.
 - Options sit in groups, such as _Text_, _Image_, _Spacing_ and _Appearance_. Click a group's title to fold or open it. Ctrl+Enter (Cmd+Enter on a Mac) on a title opens or folds every group.
 - A group's title turns the highlight colour when something in it has been changed from the usual.
+- In a narrow column, a choice too long for its box, such as _Page colours_, ends in "…". Point at it, or press Tab to reach it, to read it whole.
 
 ## Lists of items
 

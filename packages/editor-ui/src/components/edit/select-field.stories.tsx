@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { FieldStory, fieldStoryFrame } from "./field-story.js";
 
@@ -41,5 +42,48 @@ export const Overridden: Story = {
   args: {
     field: { ...field, responsive: true, overridden: true, changed: true },
     device: "Mobile",
+  },
+};
+
+/**
+ * In the right column at its narrowest, too narrow for its choice: it ends in an ellipsis, and
+ * shows whole in a tooltip, here opened by pointing at it (#1781).
+ */
+export const CutShort: Story = {
+  decorators: [
+    (Story) => (
+      <div className="h-40 w-48 bg-panel">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    field: {
+      name: "colors",
+      kind: "select",
+      label: "Colours",
+      group: "style",
+      value: "page",
+      options: [
+        { label: "Page colours", value: "page" },
+        { label: "Reversed", value: "inverse" },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const select = within(canvasElement).getByRole("combobox", { name: "Colours" });
+    // Measured as cut, once it's laid out: its tooltip says the choice whole.
+    await waitFor(() => expect(select).toHaveAttribute("data-tooltip-text", "Page colours"), {
+      timeout: 5000,
+    });
+    // Pointed at, as the other stories open a tooltip: a script's Tab isn't the keyboard's focus
+    // (`:focus-visible`) to the browser, so focus would open it on some runs and not others.
+    await userEvent.hover(select);
+    const tooltip = await within(canvasElement.ownerDocument.body).findByRole(
+      "tooltip",
+      {},
+      { timeout: 5000 },
+    );
+    await expect(tooltip).toHaveTextContent("Page colours");
   },
 };

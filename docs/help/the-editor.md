@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # The editor
@@ -25,7 +25,7 @@ When a site is open, the editor fills the window, and the window's title names t
   - **Preview**, **Export** and **Publish**, with **Publish** filled in colour. In a window narrower than about 1200 px, **Preview** and **Export** show only their icons, an eye and a down arrow; hover over one to see its name. **Publish** and Site Check's count keep their words at every width.
 - **Left column:** the [Add](add-panel.md) panel, [Undo History](undo-and-history.md), [Version History](version-history.md) and the [Assistant](assistant.md) as tabs, with [Layers](layers.md) underneath. These four tabs show icons: a square with a plus for Add, a clock with an arrow for Undo History, a box with an arrow for Version History and sparkles for the Assistant. Hover over one, or move to it with the keyboard, to see its name and what it's for.
 - **Middle:** your page, as visitors will see it. Above it are the canvas toolbar and a line showing where the selected item sits on the page. At that line's right end are the selected item's own buttons, if it has any (see [Toolbars for some elements](editing-on-the-page.md#toolbars-for-some-elements)). When the line is short of room, the steps between the page and the item fold into **…**: point at it to see them, or click it to choose one. A step with a long name ends in **…** too: point at it, or reach it with **Tab**, to see the whole name.
-- **Right column:** the [Edit panel](edit-panel.md) for whatever you've selected, with tabs beside it for **Site** ([Pages](pages.md) and the menu), [Media](media.md) and [Theme](themes.md).
+- **Right column:** the [Edit panel](edit-panel.md) for whatever you've selected, with tabs beside it for **Site** ([Pages](pages.md) and the menu), [Media](media.md) and [Theme](themes.md). When the column is too narrow for their names, its tabs show icons instead, as the left column's do: sliders for Edit, an image for Media, pages for Site and a palette for Theme. Hover over one, or move to it with the keyboard, to see its name; widen the column and the names come back.
 - **Bottom panel:** [Site Check](site-check.md). Show or hide it with Ctrl+J (Cmd+J on a Mac).
 
 In a narrower window still, such as a large **Text size** on a small screen, a few more fold to leave room: **New** and **Open** are only in the **Menu** button's **File**, the three panel buttons become one **Panels** button that lists them, ticked while each is shown, and _Saved_ shows as a tick, its words in its tooltip. While Advanced mode is on, its mark takes room too, so **New** and **Open** fold below about 1024 px, and in a very narrow window the arrow beside **Undo** folds away (its steps are in [Undo History](undo-and-history.md)). **Design | Content**, Site Check's count and **Publish** keep their words.
