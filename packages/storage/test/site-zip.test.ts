@@ -457,6 +457,10 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
     expect(named(`${"x".repeat(VERSION_NAME_MAX - 1)}🎂 and more`)).toBe(
       "x".repeat(VERSION_NAME_MAX - 1),
     );
+    // A flag, two code points of two halves each, whose second half would be cut: the whole goes.
+    expect(named(`${"x".repeat(VERSION_NAME_MAX - 2)}\u{1F1EC}\u{1F1E7} and more`)).toBe(
+      "x".repeat(VERSION_NAME_MAX - 2),
+    );
     // A cut mid-phrase leaves no space at the end.
     expect(named(`${"x".repeat(VERSION_NAME_MAX - 1)} and more`)).toBe(
       "x".repeat(VERSION_NAME_MAX - 1),

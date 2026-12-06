@@ -280,15 +280,20 @@ export async function writeSiteZip(store: ProjectStore, destination: string): Pr
 
 /**
  * A version's name as Version History takes it (#2038): a ZIP's may be up to 1000 characters, and
- * a longer one is cut rather than refused, so ZIPs that opened before still open. Cut at the
- * limit's code units, as zod counts them, never inside a character (an emoji's two halves), and
- * without the spaces a cut mid-phrase leaves at its end.
+ * a longer one is cut rather than refused, so ZIPs that opened before still open. Held to the
+ * limit's code units, as zod counts them, and cut between the characters a person sees, never
+ * inside one (an emoji's two halves, a flag, an accented letter), without the spaces a cut
+ * mid-phrase leaves at its end.
  */
 function listedName(name: string): string {
   if (name.length <= VERSION_NAME_MAX) return name;
-  const last = name.charCodeAt(VERSION_NAME_MAX - 1);
-  // A high surrogate, the first half of a character, would be left alone at the end.
-  const end = last >= 0xd800 && last <= 0xdbff ? VERSION_NAME_MAX - 1 : VERSION_NAME_MAX;
+  let end = 0;
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+    name,
+  )) {
+    if (end + segment.length > VERSION_NAME_MAX) break;
+    end += segment.length;
+  }
   return name.slice(0, end).trimEnd();
 }
 
