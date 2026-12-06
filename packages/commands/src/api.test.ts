@@ -1881,9 +1881,10 @@ describe("ids that every object has, such as constructor (#1968)", () => {
       ]) {
         const answer = api.query("pageTree", { location });
         expect(answer, id).toMatchObject({ status: "invalid" });
-        expect(answer.status === "invalid" ? answer.message : "", id).toContain(
-          "An id is 1 to 64 letters, digits, - or _",
-        );
+        const message = answer.status === "invalid" ? answer.message : "";
+        expect(message, id).toContain("An id is 1 to 64 letters, digits, - or _");
+        // In words for the app (#1974): where a real one comes from.
+        expect(message, id).toContain("Use one the site gives (outline, pageTree)");
       }
     }
   });

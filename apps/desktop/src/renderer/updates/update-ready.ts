@@ -9,10 +9,11 @@ const SHOWN_MS = 10_000;
 
 /**
  * The quiet notice that Webforge's update has downloaded (0.5a): "{appName} 1.2.0 is ready: it
- * installs when you close {appName}." Nothing to click, as nothing needs doing.
+ * installs when you close {appName}." Nothing to click, as nothing needs doing. Shown for
+ * `shownMs`: the app's 10 s, or as long as a story needs it (#2057).
  */
-export function showUpdateReady(version: string): void {
-  toast.info(t("updates.ready", { version }), { id: TOAST_ID, duration: SHOWN_MS });
+export function showUpdateReady(version: string, shownMs = SHOWN_MS): void {
+  toast.info(t("updates.ready", { version }), { id: TOAST_ID, duration: shownMs });
 }
 
 /**

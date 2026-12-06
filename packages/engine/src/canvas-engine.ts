@@ -1,6 +1,7 @@
 import type {
   BoxScope,
   BoxSide,
+  EditorMode,
   LayoutDoc,
   NodeDoc,
   PageDoc,
@@ -82,9 +83,6 @@ export type CanvasSize = {
   /** How the page is scaled on screen: 1 is its real size, 0.5 half of it. */
   readonly zoom: number;
 };
-
-/** Design mode edits everything; Content mode only text and images (M3). */
-export type EditorMode = "design" | "content";
 
 /**
  * What the canvas shows besides the page (F-ED-25, the View menu): outlines around every element,

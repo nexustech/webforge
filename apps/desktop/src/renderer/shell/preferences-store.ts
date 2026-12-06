@@ -1,5 +1,5 @@
-import type { EditorMode } from "@webforge/engine";
 import type { ReadonlyStore } from "@webforge/history";
+import type { EditorMode } from "@webforge/model";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { createStore } from "zustand/vanilla";
 import { applyPreferencesChange, DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
