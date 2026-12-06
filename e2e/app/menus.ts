@@ -40,12 +40,16 @@ function inMenuBar(
 
 /**
  * Opens the editor's menu `menu` ("File"…) in the title bar: from its title, or, while the title
- * bar is too narrow for the titles (#1166), from the Menu button they fold into.
+ * bar is too narrow for the titles (#1166), from the Menu button they fold into. It waits for the
+ * title bar to show one or the other first (#2060): asked before it's drawn, as a spec can straight
+ * after launch, it would otherwise wait for a title that, folded, never shows.
  */
 export async function openTitleBarMenu(page: Page, menu: string): Promise<void> {
-  const folded = page
-    .getByRole("menubar", { name: "App menu" })
-    .getByRole("menuitem", { name: "Menu", exact: true });
+  // The wide and the folded menu bar share the name; only one shows at a time.
+  const bar = page.getByRole("menubar", { name: "App menu" });
+  const folded = bar.getByRole("menuitem", { name: "Menu", exact: true });
+  const title = bar.getByRole("menuitem", { name: menu, exact: true });
+  await expect(folded.or(title).first()).toBeVisible();
   if (await folded.isVisible()) await folded.click();
   await page.getByRole("menuitem", { name: menu, exact: true }).click();
 }
