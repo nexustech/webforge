@@ -18,7 +18,6 @@ import {
   WandSparklesIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { shownTheme } from "../../shared/editor-theme.js";
 import type { AiApi } from "../../shared/ipc/ai.js";
 import type { AppApi } from "../../shared/ipc/app.js";
 import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
@@ -46,8 +45,8 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "../shell/commands.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
 import { ShortcutSheet } from "../shell/ShortcutSheet.js";
+import { useShownTheme } from "../shell/shown-theme.js";
 import { TitleBar } from "../shell/TitleBar.js";
-import { applyTheme, computerDark, onComputerThemeChange } from "../startup.js";
 import { watchUpdates } from "../updates/index.js";
 import {
   isSiteOpening,
@@ -172,22 +171,9 @@ export function StartScreen({
       ),
     [settings, preferenceStore, info.version, registry],
   );
-  // The theme chosen in Settings, and the computer's while the person follows it (#1169).
-  useEffect(() => {
-    const show = () =>
-      applyTheme(
-        shownTheme(preferenceStore.getState().preferences.theme, computerDark(window)),
-        window,
-      );
-    const stopFollowing = onComputerThemeChange(window, show);
-    const stopChoosing = preferenceStore.subscribe((state, before) => {
-      if (state.preferences.theme !== before.preferences.theme) show();
-    });
-    return () => {
-      stopFollowing();
-      stopChoosing();
-    };
-  }, [preferenceStore]);
+  // The theme chosen in Settings, and the computer's while the person follows it (#1169): the
+  // window's, and the toasts' too (#1970).
+  const theme = useShownTheme(preferenceStore);
 
   // Nothing to save here: answer at once, so closing the window never waits for a timeout.
   useEffect(() => (app ?? window.webforge.app).onFlushRequest(async () => undefined), [app]);
@@ -401,7 +387,7 @@ export function StartScreen({
         />
         <SettingsHost registry={settings} site={false} />
         <ShortcutSheet editor={false} />
-        <Toaster theme="dark" />
+        <Toaster theme={theme} />
       </TooltipProvider>
     </CommandRegistryProvider>
   );
