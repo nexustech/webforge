@@ -768,7 +768,16 @@ test.describe("exported site from disk", () => {
      */
     const readOn = async (page: Page) => {
       await page.evaluate(() => window.scrollTo(0, 2 * window.innerHeight));
-      await expect.poll(() => page.evaluate(() => window.scrollY >= window.innerHeight)).toBe(true);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const { scrollY, innerHeight } = window;
+            return scrollY >= innerHeight
+              ? "a screen down"
+              : `${scrollY} px down of a ${innerHeight} px screen`;
+          }),
+        )
+        .toBe("a screen down");
     };
 
     test("shows once the page has scrolled a screen, and not on a page that hides it", async ({

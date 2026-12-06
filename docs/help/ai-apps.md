@@ -3,7 +3,7 @@
 id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
-related: [undo-and-history, version-history, site-check]
+related: [undo-and-history, version-history, site-check, what-you-get]
 updated: 2026-12-04
 ---
 

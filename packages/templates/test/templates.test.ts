@@ -1,14 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEFAULT_THEME,
@@ -30,7 +21,7 @@ import {
   walkNodes,
 } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { overlayContrastIssue, THEME_PRESETS } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { businessDetailsSchema } from "../src/business.js";
@@ -363,22 +354,20 @@ describe("the Blank template (2.15c)", () => {
 });
 
 describe("readTemplate (2.14a)", () => {
+  const tempDir = tempDirFactory("webforge-templates-");
+
   it("reads a shipped template from the package's folder by default", () => {
     expect(readTemplate("cafe").template.id).toBe("cafe");
   });
 
   it("refuses a folder whose template says it is another, or that has none", () => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-templates-"));
-    try {
-      cpSync(join(TEMPLATES_DIR, "cafe"), join(dir, "other"), { recursive: true });
-      expect(() => readTemplate("other", dir)).toThrow("says it is cafe");
-      expect(() => readTemplate("missing", dir)).toThrow();
-      // A template.json that fails its schema.
-      writeFileSync(join(dir, "other", "template.json"), JSON.stringify({ id: "cafe" }));
-      expect(() => readTemplate("other", dir)).toThrow();
-    } finally {
-      rmSync(dir, TEST_DIR_REMOVAL);
-    }
+    const dir = tempDir();
+    cpSync(join(TEMPLATES_DIR, "cafe"), join(dir, "other"), { recursive: true });
+    expect(() => readTemplate("other", dir)).toThrow("says it is cafe");
+    expect(() => readTemplate("missing", dir)).toThrow();
+    // A template.json that fails its schema.
+    writeFileSync(join(dir, "other", "template.json"), JSON.stringify({ id: "cafe" }));
+    expect(() => readTemplate("other", dir)).toThrow();
   });
 });
 

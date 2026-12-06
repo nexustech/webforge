@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { APP_START_TIMEOUT_MS } from "./launch.js";
 
 // The editor's menus (File, Edit, View, Site, Help): in the title bar on Windows and Linux, in the
 // system's menu bar on macOS (LF-13), where a test chooses an item through Electron's own menu.
@@ -16,36 +17,54 @@ type ItemName = string | RegExp;
 const patternOf = (item: ItemName): RegExp =>
   typeof item === "string" ? new RegExp(`^${item.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : item;
 
-/** In the menu bar's menu `menu`, the item named `item`: clicked, or looked for. */
+/** What {@link inMenuBar} and {@link findMenuItem} give when they find the item. */
+const FOUND = "found";
+
+/**
+ * In the menu bar's menu `menu`, the item named `item`: clicked, or looked for. {@link FOUND} once
+ * it's there and on, or else what the menu holds.
+ */
 function inMenuBar(
   app: ElectronApplication,
   menu: string,
   item: ItemName,
   click: boolean,
-): Promise<boolean> {
+): Promise<string> {
   // A pattern crosses into the main process as its source and flags.
   const { source, flags } = patternOf(item);
   return app.evaluate(
-    ({ Menu }, [menuLabel, itemSource, itemFlags, clickIt]) => {
-      const named = (label: string) => new RegExp(itemSource, itemFlags).test(label);
+    ({ Menu }, [menuLabel, itemSource, itemFlags, clickIt, found]) => {
+      const pattern = new RegExp(itemSource, itemFlags);
       const top = Menu.getApplicationMenu()?.items.find((each) => each.label === menuLabel);
-      const found = top?.submenu?.items.find((each) => named(each.label));
-      if (found === undefined || !found.enabled) return false;
-      if (clickIt) found.click();
-      return true;
+      const items = top?.submenu?.items ?? [];
+      const named = items.find((each) => pattern.test(each.label));
+      if (named === undefined) {
+        const labels = items.map((each) => each.label).filter((label) => label !== "");
+        return top === undefined
+          ? `no menu ${menuLabel}`
+          : `no ${pattern} in ${menuLabel}: ${labels.join(", ")}`;
+      }
+      if (!named.enabled) return `${named.label} is off`;
+      if (clickIt) named.click();
+      return found;
     },
-    [menu, source, flags, click] as const,
+    [menu, source, flags, click, FOUND] as const,
   );
 }
 
 /**
  * Opens the editor's menu `menu` ("File"…) in the title bar: from its title, or, while the title
- * bar is too narrow for the titles (#1166), from the Menu button they fold into.
+ * bar is too narrow for the titles (#1166), from the Menu button they fold into. It waits for the
+ * title bar to show one or the other first (#2060): asked before it's drawn, as a spec can straight
+ * after launch, it would otherwise wait for a title that, folded, never shows. As long as the app
+ * may take to start, since it can be a test's first wait after a launch.
  */
 export async function openTitleBarMenu(page: Page, menu: string): Promise<void> {
-  const folded = page
-    .getByRole("menubar", { name: "App menu" })
-    .getByRole("menuitem", { name: "Menu", exact: true });
+  // The wide and the folded menu bar share the name; only one shows at a time.
+  const bar = page.getByRole("menubar", { name: "App menu" });
+  const folded = bar.getByRole("menuitem", { name: "Menu", exact: true });
+  const title = bar.getByRole("menuitem", { name: menu, exact: true });
+  await expect(folded.or(title).first()).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
   if (await folded.isVisible()) await folded.click();
   await page.getByRole("menuitem", { name: menu, exact: true }).click();
 }
@@ -66,11 +85,32 @@ async function closeTitleBarMenus(page: Page): Promise<void> {
 ): Promise<void> {
   if (nativeMenus) {
     // The renderer sends its menus once its commands are registered.
-    await expect.poll(() => inMenuBar(app, menu, item, true)).toBe(true);
+    await expect.poll(() => inMenuBar(app, menu, item, true)).toBe(FOUND);
     return;
   }
   await openTitleBarMenu(page, menu);
   await page.getByRole("menuitem", { name: patternOf(item) }).click();
+}
+
+/**
+ * "found" when the editor's menu `menu` lists an item whose label starts with `item`, or matches
+ * it, or else what the menu lists.
+ */
+export async function findMenuItem(
+  app: ElectronApplication,
+  page: Page,
+  menu: string,
+  item: ItemName,
+): Promise<string> {
+  if (nativeMenus) return inMenuBar(app, menu, item, false);
+  await openTitleBarMenu(page, menu);
+  const pattern = patternOf(item);
+  const found = (await page.getByRole("menuitem", { name: pattern }).count()) > 0;
+  const listed = found
+    ? []
+    : await page.getByRole("menu", { name: menu }).getByRole("menuitem").allInnerTexts();
+  await closeTitleBarMenus(page);
+  return found ? FOUND : `no ${pattern} in ${menu}: ${listed.join(", ")}`;
 }
 
 /** Whether the editor's menu `menu` lists an item whose label starts with `item`, or matches it. */
@@ -80,11 +120,7 @@ export async function hasMenuItem(
   menu: string,
   item: ItemName,
 ): Promise<boolean> {
-  if (nativeMenus) return inMenuBar(app, menu, item, false);
-  await openTitleBarMenu(page, menu);
-  const found = (await page.getByRole("menuitem", { name: patternOf(item) }).count()) > 0;
-  await closeTitleBarMenus(page);
-  return found;
+  return (await findMenuItem(app, page, menu, item)) === FOUND;
 }
 
 /** In the menu bar's menu `menu`, the labels of the submenu `submenu` opens, separators left out. */

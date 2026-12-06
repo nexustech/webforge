@@ -2,21 +2,20 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createBackups, KeepCopyError } from "./backups.js";
 
+const tempDir = tempDirFactory("webforge-backups-");
 let dir: string;
 let sitePath: string;
 let store: ProjectStore;
@@ -30,7 +29,7 @@ const site = createSite({
 });
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-backups-"));
+  dir = tempDir();
   sitePath = join(dir, "sites", "Bakery.wforge");
   mkdirSync(join(dir, "sites"));
   store = ProjectStore.create(sitePath, { name: "Bakery" });
@@ -40,7 +39,6 @@ beforeEach(() => {
 
 afterEach(() => {
   store.close();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 function backups(keep?: number) {

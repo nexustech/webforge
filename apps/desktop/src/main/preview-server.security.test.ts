@@ -1,4 +1,5 @@
-// Security review S9 (docs/reviews/2026-10-30-security-review.md), restored by #653.
+// Security review servers-1 (S9) and servers-3 (S24) (docs/reviews/2026-10-30-security-review.md),
+// restored by #653.
 import { request } from "node:http";
 import type { NetworkInterfaceInfo } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,9 +9,10 @@ import { createPreviewServer, type PreviewServer } from "./preview-server.js";
 const v4 = (address: string) =>
   ({ address, family: "IPv4", internal: false }) as NetworkInterfaceInfo;
 
-function status(port: number, path: string) {
+/** The status of a GET of `path`, with `headers`. */
+function status(port: number, path: string, headers: Record<string, string> = {}) {
   return new Promise<number>((resolve, reject) => {
-    const sent = request({ host: "127.0.0.1", port, path }, (response) => {
+    const sent = request({ host: "127.0.0.1", port, path, method: "GET", headers }, (response) => {
       response.resume();
       response.on("end", () => resolve(response.statusCode ?? 0));
     });
@@ -25,7 +27,7 @@ afterEach(async () => {
   server = undefined;
 });
 
-describe("security: phone preview secret and address choice", () => {
+describe("security review servers-1: phone preview secret and address choice", () => {
   it("a phone URL from an earlier Phone Preview stops working once it is stopped and restarted", async () => {
     server = createPreviewServer();
     server.update({
@@ -53,5 +55,23 @@ describe("security: phone preview secret and address choice", () => {
         en0: [v4("192.168.1.20")],
       }),
     ).toBe("192.168.1.20");
+  });
+});
+
+describe("security review servers-3: the preview server's Host check (DNS rebinding)", () => {
+  it("refuses a request whose Host is not the loopback address it listens on", async () => {
+    server = createPreviewServer();
+    const port = await server.listen("local");
+    const text = new TextEncoder();
+    server.update({
+      type: "previewed",
+      full: true,
+      changed: [{ path: "index.html", data: text.encode("<html><body>Home</body></html>") }],
+      removed: [],
+    });
+    expect(await status(port, server.base, { Host: `127.0.0.1:${port}` })).toBe(200);
+    expect([404, 421]).toContain(
+      await status(port, server.base, { Host: `attacker.example:${port}` }),
+    );
   });
 });

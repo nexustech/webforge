@@ -10,6 +10,7 @@ import {
   TooltipProvider,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { OFFER_KEYS, OFFER_PAGE } from "@webforge/i18n/offer";
 import {
   CircleAlertIcon,
   FilePlusIcon,
@@ -514,6 +515,8 @@ function StartMessage({
 function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: () => void }) {
   const registry = useCommandRegistry();
   const example = useCommand(COMMAND_IDS.tryExample);
+  // What you get (UC-5, #1526): its help page, once the help's commands are there.
+  const whatYouGet = useCommand(`help.page.${OFFER_PAGE}`);
   const choices = [
     {
       id: "quickStart",
@@ -549,6 +552,27 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
         </h2>
         <p className="m-0 text-lg text-muted-foreground">{t("site.start.welcomeText")}</p>
       </div>
+      {/*
+        What you get (UC-5, #1526), worded as the help page and the README are: one paragraph, with
+        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling. Its
+        link is a 24 px target in the line's own room, as every control is (LF-18).
+      */}
+      <p className="m-0 text-sm text-muted-foreground">
+        {OFFER_KEYS.map((key) => t(key)).join(" ")}
+        {whatYouGet === undefined ? null : (
+          <>
+            {" "}
+            <Button
+              type="button"
+              variant="link"
+              className="-my-1 h-auto min-h-7 p-0 align-baseline text-sm"
+              onClick={() => registry.run(whatYouGet.id)}
+            >
+              {t("site.start.offer.more")}
+            </Button>
+          </>
+        )}
+      </p>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
         {choices.map((choice) => (
           <li key={choice.id}>

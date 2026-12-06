@@ -228,14 +228,16 @@ test("links text and removes links in Content mode, which keeps text and links e
   // `aria-disabled`, so a test's click inside one waits for it to be enabled (1.26 removes that).
   // The dialog hands the focus back and Tiptap restores the selection a frame later; keys pressed
   // before that can lose the caret's move. Move it again until Remove link, which shows while the
-  // caret is in the link, can be clicked.
+  // caret is in the link, can be clicked. A click can remove the link and still outlast its second
+  // on a slow runner (#2065): the next try then finds the link gone, and stops.
   await expect(editor()).toBeFocused();
   await expect(async () => {
+    if ((await link.count()) === 0) return;
     await placeCaret(editor(), "start");
     await page.keyboard.press("ArrowRight");
     await toolbar.getByRole("button", { name: "Remove link" }).click({ timeout: 1_000 });
   }).toPass();
-  await expect(editor().locator("a")).toHaveCount(0);
+  await expect(link).toHaveCount(0);
   await leaveText();
   await expect(steps()).toHaveText(["Edited Text text", "Opened page"]);
 });

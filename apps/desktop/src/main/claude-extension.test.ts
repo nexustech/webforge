@@ -1,22 +1,13 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { BRIDGE_ENV } from "@webforge/mcp-bridge";
 import { buildBridge } from "@webforge/mcp-bridge/build";
-import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory, tempDirForFile } from "@webforge/test-utils/vitest";
 import { Ajv } from "ajv";
 import { unzipSync } from "fflate";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createClaudeExtensions,
   EXTENSION_KEPT_MS,
@@ -35,16 +26,15 @@ const CURSOR_ID = "1c1d9f5f-3b7e-4d2f-8f21-4a7c2c3d5e6f";
 /** When the app was paired: 7 Nov 2026, 09:00 UTC. */
 const PAIRED_AT = Date.UTC(2026, 10, 7, 9);
 
-let dir: string;
-let bridgeFile: string;
+const dir = tempDirForFile("webforge-extension-");
+const bridgeFile = join(dir, "bridge", "webforge-bridge.mjs");
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-extension-"));
-  bridgeFile = join(dir, "bridge", "webforge-bridge.mjs");
   await buildBridge(bridgeFile);
   // Bundling the bridge takes a few seconds when the run is busy.
 }, scaledTestTimeout(60_000));
-afterAll(() => rmSync(dir, TEST_DIR_REMOVAL));
 
+/** Where a test unpacks an extension; declared first, so it's removed after the cleanups below. */
+const installedDir = tempDirFactory("webforge-extension-installed-");
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -114,7 +104,7 @@ function commandOf(
 
 /** The `.mcpb` at `file`, unpacked into a folder of its own, as Claude Desktop installs it. */
 function unpack(file: string) {
-  const target = mkdtempSync(join(dir, "installed-"));
+  const target = installedDir();
   for (const [name, bytes] of Object.entries(unzipSync(readFileSync(file)))) {
     mkdirSync(dirname(join(target, name)), { recursive: true });
     writeFileSync(join(target, name), bytes);

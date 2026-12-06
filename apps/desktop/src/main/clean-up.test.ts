@@ -1,15 +1,14 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changedDocuments, createSite, type MediaId, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectSession } from "./project-session.js";
 
 // Version History's Clean up while the site is open (4.6, option B): it keeps what Undo can bring
 // back and what a publish holds, and gives the rest back to the disk.
 
+const tempDir = tempDirFactory("webforge-clean-up-");
 let dir: string;
 let path: string;
 let session: ProjectSession;
@@ -86,7 +85,7 @@ async function save(from: SiteDoc, to: SiteDoc): Promise<void> {
 }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-clean-up-"));
+  dir = tempDir();
   path = join(dir, "Bakery.wforge");
   session = new ProjectSession();
   // Failures are logged by design; keep test output clean.
@@ -96,7 +95,6 @@ beforeEach(() => {
 afterEach(async () => {
   await session.close();
   vi.restoreAllMocks();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 describe("Clean up while the site is open (4.6)", () => {

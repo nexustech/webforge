@@ -9,6 +9,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
+import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
 import { createSite, type NodeDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { boxOf, drag } from "./drag.js";
@@ -261,7 +262,7 @@ test("draws the columns last first on Mobile once set there, keeping their order
     .nth(3)
     .locator(".site-column")
     .nth(1)
-    .locator("[data-puck-dropzone]")
+    .locator(COMPONENT_DROP_ZONE)
     .first();
   await drag(
     page,

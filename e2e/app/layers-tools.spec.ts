@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { COMPONENT, componentSelector } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { settledFit } from "./canvas-click.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
@@ -312,7 +313,7 @@ test("scrolls where it's taller than the room, and the keyboard reaches its end 
   // (LF-14). At 100% it fits there now.
   await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
   await canvas()
-    .locator('[data-puck-component="header"]')
+    .locator(componentSelector("header"))
     .first()
     .click({ button: "right", position: { x: 40, y: 10 } });
   await expect(menu()).toBeVisible();
@@ -370,7 +371,7 @@ test("opens under the title bar with all the room below it, where it fits neithe
   // The Footer, in the middle of a 600 px window: its menu's items are taller than the room above
   // the pointer and the room below it. Puck's drag handle over it takes the click.
   await sizeWindow(app, page, { width: 960, height: 600 });
-  const footer = canvas().locator('[data-puck-component="footer"]').first();
+  const footer = canvas().locator(componentSelector("footer")).first();
   // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
   const box = await settled(footer, "the Footer", { at: false });
   const at = await rightClickOnCanvas(footer, { x: 40, y: box.height / 2 });
@@ -460,7 +461,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
     .getByRole("region", { name: "Right panels" })
     .getByRole("button", { name: "Hide Right Panels" })
     .click();
-  const footer = canvas().locator('[data-puck-component="footer"]').first();
+  const footer = canvas().locator(componentSelector("footer")).first();
   // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
   const box = await settled(footer, "the Footer", { at: false });
   const { x, y } = await rightClickOnCanvas(footer, { x: box.width - 20, y: box.height / 2 });
@@ -491,7 +492,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   await expect(zoom, "the canvas still at 200% with the Section selected").toHaveValue("2");
   // The outermost element holding the heading: the Section.
   const section = canvas()
-    .locator("[data-puck-component]", { has: canvas().getByText(STARTER_HEADING) })
+    .locator(COMPONENT, { has: canvas().getByText(STARTER_HEADING) })
     .first();
   // Waits for the zoom to be drawn, not only for a still box: a box that hasn't started to move
   // yet is still too (#1800, macOS CI: measured at 100%, its foot at 204 px).

@@ -30,8 +30,15 @@ test.afterAll(async () => {
   void removeWhenFree(userDataDir);
 });
 
-const isMaximized = () =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMaximized() ?? false);
+/** "maximised" while the window is, "not maximised" while it isn't, or "no window". */
+const windowState = () =>
+  app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window === undefined) return "no window";
+    return window.isMaximized() ? "maximised" : "not maximised";
+  });
+
+const isMaximized = async () => (await windowState()) === "maximised";
 
 const savedWindow = (): { maximized?: boolean; bounds?: { width: number } } | null => {
   const file = join(userDataDir, "preferences.json");
@@ -45,7 +52,7 @@ test.describe("window and canvas size", () => {
   test("starts maximised", async () => {
     // Without a window manager (Linux CI's virtual display) a window can't be maximised.
     test.skip(process.platform === "linux", "maximising needs a window manager");
-    await expect.poll(isMaximized).toBe(true);
+    await expect.poll(windowState).toBe("maximised");
   });
 
   test("shows one panel per side column, in a narrow column", async () => {
@@ -66,7 +73,7 @@ test.describe("window and canvas size", () => {
 
   test("keeps the canvas usable in a 1280 × 800 window, and remembers that size", async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
-    await expect.poll(isMaximized).toBe(false);
+    await expect.poll(windowState).not.toBe("maximised");
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0];
       window?.setBounds({ x: 40, y: 40, width: 1280, height: 800 });

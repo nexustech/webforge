@@ -1,19 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { describe, expect, it } from "vitest";
 import { fileLogSink } from "./log-file.js";
 
-const folders: string[] = [];
-afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, TEST_DIR_REMOVAL);
-});
+const tempDir = tempDirFactory("webforge-logs-");
 
 describe("the log file (standards §4, #655)", () => {
   it("writes main.log in the folder it's given, each line with its time and level", () => {
-    const dir = mkdtempSync(join(tmpdir(), "webforge-logs-"));
-    folders.push(dir);
+    const dir = tempDir();
 
     fileLogSink(true, dir)("warn", "export.failed code=EACCES");
 

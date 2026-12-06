@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { OVERLAY } from "@webforge/engine/puck-dom";
+import { OVERLAY, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
@@ -71,7 +71,7 @@ const steps = () => page.locator(".undo-history__step");
 const quickAction = (title: string) =>
   canvas()
     .locator(OVERLAY)
-    .filter({ has: canvas().locator('.wf-outline[data-state="selected"]') })
+    .filter({ has: canvas().locator(SELECTED_OUTLINE) })
     .getByRole("button", { name: title, exact: true });
 
 test("deleting a page says how many pages change, and undo brings it back", async () => {

@@ -12,6 +12,7 @@
     "perf",
     "visual",
     "card-rows.ts",
+    "cdp-app.ts",
     "no-motion.ts",
     "processes.ts",
     "stall-watch.reporter.ts",
