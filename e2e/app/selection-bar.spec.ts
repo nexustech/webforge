@@ -2,7 +2,12 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { ACTION_BAR, OVERLAY, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
+import {
+  ACTION_BAR,
+  COMPONENT_ATTRIBUTE,
+  OVERLAY,
+  SELECTED_COMPONENT,
+} from "@webforge/engine/puck-dom";
 import {
   APP_START_TIMEOUT_MS,
   launchDesktopApp,
@@ -90,7 +95,7 @@ const barProblem = () =>
   canvas()
     .locator("body")
     .evaluate(
-      (body, { selected, bar, overlay }) => {
+      (body, { selected, bar, overlay, component }) => {
         const doc = body.ownerDocument;
         const view = doc.defaultView;
         const shown = doc.querySelector(selected);
@@ -101,7 +106,7 @@ const barProblem = () =>
         const wrapper =
           id === null || id === undefined
             ? null
-            : doc.querySelector(`[data-puck-component="${CSS.escape(id)}"]`);
+            : doc.querySelector(`[${component}="${CSS.escape(id)}"]`);
         if (view === null || wrapper === null) return "nothing selected";
         const height = view.innerHeight;
         const element = (shown ?? wrapper).getBoundingClientRect();
@@ -150,7 +155,7 @@ const barProblem = () =>
           }
           return undefined;
         };
-        const parent = wrapper.parentElement?.closest("[data-puck-component]") ?? undefined;
+        const parent = wrapper.parentElement?.closest(`[${component}]`) ?? undefined;
         /** What `box` covers: the element's text, else its parent's, else nothing. */
         const textUnder = (box: Box, slack: number) => {
           const own = covers(wrapper, undefined, box, slack);
@@ -198,7 +203,12 @@ const barProblem = () =>
         }
         return "";
       },
-      { selected: SELECTED_COMPONENT, bar: ACTION_BAR, overlay: OVERLAY },
+      {
+        selected: SELECTED_COMPONENT,
+        bar: ACTION_BAR,
+        overlay: OVERLAY,
+        component: COMPONENT_ATTRIBUTE,
+      },
     );
 
 /** The Layers panel's rows, every element's, opened. */

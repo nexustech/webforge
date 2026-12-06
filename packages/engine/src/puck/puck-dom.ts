@@ -70,6 +70,12 @@ export function shownElementOf(wrapper: Element): Element | null {
 }
 
 /** Puck's overlay over a component on the canvas, which holds its outline and action bar. */
+/** The outline the canvas draws around the element pointed at (`chrome.tsx`, #1977). */
+export const HOVERED_OUTLINE = '.wf-outline[data-state="hover"]';
+
+/** The outline the canvas draws around the selected element (`chrome.tsx`, #1977). */
+export const SELECTED_OUTLINE = '.wf-outline[data-state="selected"]';
+
 export const OVERLAY = "[data-puck-overlay]";
 
 /** An item of Puck's drawer: the Add panel's drag sources are drawn as these. */
@@ -79,7 +85,10 @@ export const DRAWER_ITEM = "[data-puck-drawer-item]";
 export const ROOT_DROP_ZONE = '[data-puck-dropzone="root:default-zone"]';
 
 /** Any drop zone: the page's, or a slot's, which holds an element's elements (a Table's rows). */
-export const COMPONENT_DROP_ZONE = "[data-puck-dropzone]";
+/** The attribute Puck gives each drop zone, naming it (#1977). */
+export const DROP_ZONE_ATTRIBUTE = "data-puck-dropzone";
+
+export const COMPONENT_DROP_ZONE = `[${DROP_ZONE_ATTRIBUTE}]`;
 
 /**
  * A drop zone that holds something: Puck marks it so. Its class, rather than `:has()` on what's in

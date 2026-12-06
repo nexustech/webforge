@@ -545,3 +545,14 @@ async function slowWhenAsked(page: Page): Promise<void> {
 
 /** The pages `slowWhenAsked` has slowed. */
 const slowed = new WeakSet<Page>();
+
+/**
+ * Whether this system keeps secrets in an OS keychain Webforge supports: Windows' and macOS's
+ * (ADR 0006 §5). Linux's CI runners have none.
+ */
+export const HAS_KEYCHAIN = process.platform === "win32" || process.platform === "darwin";
+
+/** Skips the running test where there's no keychain, saying why it needs one (#1977). */
+export function needsKeychain(why: string): void {
+  test.skip(!HAS_KEYCHAIN, why);
+}

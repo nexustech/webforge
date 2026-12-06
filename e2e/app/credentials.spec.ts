@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
-import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";
+import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
 
 // Publish passwords and tokens are encrypted with Electron's safeStorage, whose key the OS keeps
 // (ADR 0006: Windows DPAPI, macOS Keychain), and the credential store keeps the encrypted bytes in
@@ -44,10 +44,7 @@ test.afterEach(async () => {
 });
 
 test("a secret encrypted by one run decrypts in the next, saved as before or now (safeStorage, 0.3, #843)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "Windows and macOS are the release platforms",
-  );
+  needsKeychain("Windows and macOS are the release platforms");
   // A made-up value: the test never touches a real credential.
   const secret = "test-only-ftp-password-ü";
 
