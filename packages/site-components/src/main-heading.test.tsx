@@ -5,6 +5,7 @@ import { siteLibrary } from "./catalogue/index.js";
 import { EDITOR_RENDER_CONTEXT } from "./library.js";
 import { type HeadingKind, mainHeadingsOf, pageHeadings } from "./main-heading.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
+import type { RenderContext } from "./schema.js";
 import { PageHeadingHere, SectionTitle } from "./typography.js";
 
 /** `<h1>` start tags in `html`. */
@@ -260,7 +261,7 @@ describe("heading levels under the page's main heading (#1922)", () => {
         showPicture: false,
       },
     };
-    const context = {
+    const context: RenderContext = {
       ...EDITOR_RENDER_CONTEXT,
       posts: () => ({
         id: "blog",
@@ -274,7 +275,7 @@ describe("heading levels under the page's main heading (#1922)", () => {
           },
         ],
       }),
-    } as const;
+    };
     const promoted = renderNodesToHtml([latest], siteLibrary, {
       ...context,
       pageHeading: "latest",
