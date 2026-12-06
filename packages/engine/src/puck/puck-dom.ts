@@ -43,9 +43,13 @@ export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even o
 /** Any component's wrapper on the canvas. */
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;
 
-/** The wrapper of the element `id` on the canvas. */
+/**
+ * The wrapper of the element `id` on the canvas. Inside the quoted value only `"` and `\` need
+ * escaping, so it needs no `CSS.escape`, which the page has and Node, where the E2E specs build
+ * their locators, hasn't (#1977).
+ */
 export function componentSelector(id: string): string {
-  return `[${COMPONENT_ATTRIBUTE}="${CSS.escape(id)}"]`;
+  return `[${COMPONENT_ATTRIBUTE}="${id.replace(/["\\]/g, "\\$&")}"]`;
 }
 
 /**
