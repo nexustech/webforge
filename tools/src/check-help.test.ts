@@ -207,7 +207,7 @@ describe("what you get, worded once (UC-5, #1526)", () => {
 
   it("fails a sentence worded differently, by where and which", () => {
     const root = repository({});
-    const reworded = [SAID[0], "Your work is always kept.", SAID[2]] as const;
+    const reworded = SAID.with(1, "Your work is always kept.");
     expect(checkOfferWording(root, [{ name: OFFER.page, text: offerPage(reworded) }])).toEqual([
       `what-you-get.md: doesn't say "${SAID[1]}" as the start screen does (site.start.offer.kept); the three are worded once (#1526)`,
     ]);

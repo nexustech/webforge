@@ -11,12 +11,9 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
-  BotIcon,
   CircleAlertIcon,
   FilePlusIcon,
   FolderOpenIcon,
-  HardDriveIcon,
-  HistoryIcon,
   SparklesIcon,
   WandSparklesIcon,
 } from "lucide-react";
@@ -527,12 +524,8 @@ function StartMessage({
 /** The help page that says what you get with the app (UC-5, #1526). */
 const WHAT_YOU_GET = "help.page.what-you-get";
 
-/** The welcome's three points (UC-5, #1526): `pnpm help-check` keeps their words the help's. */
-const OFFER = [
-  { key: "site.start.offer.files", icon: HardDriveIcon },
-  { key: "site.start.offer.kept", icon: HistoryIcon },
-  { key: "site.start.offer.ai", icon: BotIcon },
-] as const;
+/** The welcome's three sentences (UC-5, #1526): `pnpm help-check` keeps their words the help's. */
+const OFFER = ["site.start.offer.files", "site.start.offer.kept", "site.start.offer.ai"] as const;
 
 /**
  * The first start, with no recent sites yet (SC-3): a welcome, and the ways in, each saying what
@@ -578,27 +571,26 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
         </h2>
         <p className="m-0 text-lg text-muted-foreground">{t("site.start.welcomeText")}</p>
       </div>
-      {/* What you get (UC-5, #1526), worded as the help page and the README are. */}
-      <div className="flex flex-col gap-1">
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-muted-foreground">
-          {OFFER.map(({ key, icon: Icon }) => (
-            <li key={key} className="flex items-start gap-2">
-              <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>{t(key)}</span>
-            </li>
-          ))}
-        </ul>
+      {/*
+        What you get (UC-5, #1526), worded as the help page and the README are: one paragraph, with
+        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling.
+      */}
+      <p className="m-0 text-sm text-muted-foreground">
+        {OFFER.map((key) => t(key)).join(" ")}
         {whatYouGet === undefined ? null : (
-          <Button
-            type="button"
-            variant="link"
-            className="self-start px-0"
-            onClick={() => registry.run(whatYouGet.id)}
-          >
-            {t("site.start.offer.more")}
-          </Button>
+          <>
+            {" "}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 align-baseline text-sm"
+              onClick={() => registry.run(whatYouGet.id)}
+            >
+              {t("site.start.offer.more")}
+            </Button>
+          </>
         )}
-      </div>
+      </p>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
         {choices.map((choice) => (
           <li key={choice.id}>
