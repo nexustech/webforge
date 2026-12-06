@@ -38,6 +38,8 @@ pnpm e2e --project=export-setup --project=export-chromium
 
 An exported-site test that fails also says which of the site's own requests failed, with the browser's error, and on Windows how the machine's TCP connections stood: a count by state and the number of dynamic ports, never an address (`export/failure-report.ts`, #1892). It's attached to the test as "failed requests and connections" and printed in its output.
 
+In Chromium and Edge, an exported-site test runs once more only when its run failed and the site's own server refused a request with `net::ERR_NO_BUFFER_SPACE`, which Windows runners give now and then (#1892; product owner, 6 Dec 2026). Any other failure, a 404 or a page error fails it as before, and so does a second failure: a retry after any other failure fails at once, saying why (`export/buffer-space-retry.ts`). Each retry is a notice on the CI job, "Ran again on ERR_NO_BUFFER_SPACE (#1892)", and an annotation on the test in the report.
+
 Two guards stop a run going quiet until the job's time limit (#2043):
 
 - **The exported site's tests close each worker's browser within 30 s** (`browserClosesInTime`, `export/test.ts`). If it hasn't closed, they end the processes that worker launched, by their ids. Playwright's own close has no time limit, and a worker that is closing holds up the next project.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type BundledFile,
   cssNeedsTrust,
@@ -61,6 +62,20 @@ export const RUNS_ALL_CODE: RunsCode = () => true;
 
 /** Lets in none of it: a preview whose caller says nothing, as the editor runs none. */
 export const RUNS_NO_CODE: RunsCode = () => false;
+
+/**
+ * A piece of the site's code as the code trust record keeps it (#649): its SHA-256, in hex. Main
+ * records and checks it, and the publishing worker checks it, so both hash it here (#1969).
+ */
+export function codeHash(code: string): string {
+  return createHash("sha256").update(code).digest("hex");
+}
+
+/** Lets in the code whose {@link codeHash} is one of `hashes`: what the person has trusted. */
+export function runsTrustedCode(hashes: Iterable<string>): RunsCode {
+  const trusted = new Set(hashes);
+  return (code) => trusted.has(codeHash(code));
+}
 
 /**
  * `site` with only the code `runs` lets in: what it leaves out is blank, as if the person had

@@ -2,9 +2,16 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import {
+  fillFromSiteZip,
+  ProjectStore,
+  readSiteZip,
+  SITE_ZIP_MANIFEST,
+  siteZipEntries,
+} from "@webforge/storage";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../shared/ipc/versions.js";
 import { createOpenQueue } from "./open-queue.js";
@@ -330,6 +337,39 @@ describe("the versions IPC calls (4.6)", () => {
       invoke("versions:update", sessionId, id, { name: "x".repeat(VERSION_NAME_MAX + 1) }),
     ).rejects.toThrow();
     await expect(invoke("versions:update", sessionId, id, { kept: "yes" })).rejects.toThrow();
+  });
+
+  it("lists a site opened from a ZIP whose version has a long name and an id that isn't a UUID (#2038)", async () => {
+    // A ZIP edited by hand: its one version named 300 characters, with an id of "v1".
+    const source = ProjectStore.create(join(dir, "Source.wforge"), { name: "Rosa's Bakery" });
+    source.saveSite(site);
+    source.saveVersion("First", "manual");
+    const entries = Object.fromEntries(siteZipEntries(source));
+    source.close();
+    const manifest = JSON.parse(strFromU8(entries[SITE_ZIP_MANIFEST] as Uint8Array)) as {
+      versions: Record<string, unknown>[];
+    };
+    entries[SITE_ZIP_MANIFEST] = strToU8(
+      JSON.stringify({
+        ...manifest,
+        versions: manifest.versions.map((version) => ({
+          ...version,
+          id: "v1",
+          name: "x".repeat(300),
+        })),
+      }),
+    );
+    const zip = readSiteZip(zipSync(entries));
+    await session.create(join(dir, "From ZIP.wforge"), {
+      name: "Rosa's Bakery",
+      fill: async ({ store }) => fillFromSiteZip(store, zip),
+    });
+    await session.readSite();
+
+    const { invoke, sessionId } = setUp();
+    const [version] = await listed(invoke, sessionId);
+    expect(version?.name).toBe("x".repeat(VERSION_NAME_MAX));
+    expect(version?.id).not.toBe("v1");
   });
 
   it("does nothing for a renderer loaded for another opening of the site (R6)", async () => {
