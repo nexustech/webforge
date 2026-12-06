@@ -1,14 +1,13 @@
+import {
+  type VersionPublish,
+  versionKindSchema,
+  versionPublishSchema,
+  versionReasonSchema,
+} from "@webforge/model";
 import { z } from "zod";
 import { LIVE_SITE_VERSIONS, V1_REASON, V1_SITE_FORMAT } from "./schema.js";
 import { readRow } from "./schema-check.js";
-import {
-  type AssetInfo,
-  reasonOfKind,
-  VERSION_REASONS,
-  type VersionInfo,
-  type VersionPublish,
-  versionPublishSchema,
-} from "./store-types.js";
+import { type AssetInfo, reasonOfKind, type VersionInfo } from "./store-types.js";
 
 // The rows a project store reads, as it reads them (#986, out of `project-store.ts`): each checked,
 // as the file is untrusted.
@@ -18,7 +17,7 @@ export const blobRowSchema = z.object({ mime: z.string(), data: z.instanceof(Uin
 const versionRowSchema = z.object({
   id: z.string(),
   name: z.string(),
-  kind: z.enum(["manual", "auto"]),
+  kind: versionKindSchema,
   reason: z.string(),
   created_at: z.string(),
   site_format: z.number(),
@@ -33,7 +32,7 @@ const versionRowSchema = z.object({
 export function toVersionInfo(row: unknown): VersionInfo {
   const version = readRow(versionRowSchema, row);
   // A newer Webforge may save for a reason this one doesn't know: who saved it is still known.
-  const reason = z.enum(VERSION_REASONS).safeParse(version.reason);
+  const reason = versionReasonSchema.safeParse(version.reason);
   return {
     id: version.id,
     name: version.name,
