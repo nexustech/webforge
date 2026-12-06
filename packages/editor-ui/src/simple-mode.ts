@@ -21,6 +21,6 @@ export function simpleModeCodes(texts: readonly string[]): string[] {
  */
 export function atLevel(level: EditorLevel) {
   return function AtLevel({ children }: { readonly children: ReactNode }) {
-    return createElement(EditorLevelProvider, { level }, children);
+    return createElement(EditorLevelProvider, { level, children });
   };
 }
