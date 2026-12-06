@@ -251,8 +251,9 @@ export const Help: Story = {
 };
 
 /**
- * A toast, in the appearance the screen shows (#1970): the start screen's message when its list
- * can't be changed, kept until the screenshot. The person's appearance is the story's.
+ * A toast in the appearance the screen shows (#1970): the notice after a crash, which the start
+ * screen shows itself and keeps until it's closed, with its close button drawn light on a light
+ * screen. The person's appearance is the story's.
  */
 export const Toast: Story = {
   // In the app's smallest window, where the PR's before and after are shown.
@@ -261,7 +262,15 @@ export const Toast: Story = {
   beforeEach: () => () => {
     toast.dismiss();
   },
-  args: { project: project([recent("a", "Rosa's Bakery"), recent("b", "Hightown Plumbing")]) },
+  args: {
+    project: project([recent("a", "Rosa's Bakery"), recent("b", "Hightown Plumbing")]),
+    app: {
+      onFlushRequest: () => () => undefined,
+      hasCrashNotice: async () => true,
+      markCrashNoticeSeen: async () => null,
+      openCrashReports: async () => null,
+    },
+  },
   render: (args, { globals }) => (
     <StartScreen
       {...args}
@@ -273,8 +282,9 @@ export const Toast: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => canvasElement.querySelector("main li"));
-    toast.error(t("site.start.listFailed"), { duration: Number.POSITIVE_INFINITY });
-    await waitFor(() => canvasElement.ownerDocument.querySelector("[data-sonner-toast]"));
+    await waitFor(() =>
+      canvasElement.ownerDocument.querySelector("[data-sonner-toast] [data-close-button]"),
+    );
   },
 };
 
