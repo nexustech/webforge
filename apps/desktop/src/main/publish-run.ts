@@ -1,13 +1,14 @@
-import { createHash } from "node:crypto";
 import {
   allowListText,
   type PublishDestination,
   type SiteDoc,
   SiteFormatError,
   siteCodePieces,
+  type VersionPublish,
   withKeptCode,
 } from "@webforge/model";
-import type { ProjectStore, VersionManifest, VersionPublish } from "@webforge/storage";
+import { codeHash } from "@webforge/pipeline/light";
+import type { ProjectStore, VersionManifest } from "@webforge/storage";
 import type { IpcMain } from "electron";
 import type { PublishOutcome } from "../shared/export-worker-protocol.js";
 import type { PublishProgress, PublishResult } from "../shared/ipc/publish.js";
@@ -145,8 +146,6 @@ type Read = {
 /** How many publishes' addresses Open remembers. */
 const LIVE_KEPT = 5;
 
-const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
-
 /** A failed publish's result, from the worker's outcome. */
 function failedResult(outcome: Extract<PublishOutcome, { type: "failed" }>): PublishResult {
   return {
@@ -266,7 +265,7 @@ export function registerPublishRun(
             site: { projectId, destinationId },
             ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
           },
-          trustedCode: siteCodePieces(kept).map((piece) => hashOf(piece.text)),
+          trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
           ...(await deps.fontsOf(kept.theme)),
           ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
             ? { netlifyApi: deps.netlifyApi }

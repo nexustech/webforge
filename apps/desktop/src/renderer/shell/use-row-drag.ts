@@ -64,9 +64,10 @@ export type RowDrag<R> = {
 
 /**
  * The class a row that can be dragged needs: a touch or a pen on it drags the row, and doesn't
- * scroll the list (which would cancel the drag).
+ * scroll the list (which would cancel the drag), and the pointer over it shows it can be (#1744).
+ * While it's dragged, the cursor the drag sets on the whole page wins.
  */
-export const DRAGGABLE_ROW_CLASS = "touch-none";
+export const DRAGGABLE_ROW_CLASS = "touch-none cursor-grab";
 
 /** How far the pointer moves, held down on a row, before the row is picked up: a click is not. */
 const DRAG_DISTANCE = 4;

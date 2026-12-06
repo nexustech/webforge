@@ -6,6 +6,8 @@ const meta = {
   title: "Base/Toaster",
   component: Toaster,
   parameters: { layout: "fullscreen" },
+  // Each story passes the appearance it's drawn in, from the theme global.
+  args: { theme: "dark" },
 } satisfies Meta<typeof Toaster>;
 
 export default meta;

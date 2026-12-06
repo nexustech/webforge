@@ -4,14 +4,18 @@ import { restoreSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import { siteContentFor, siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectFailureReason } from "../../shared/ipc/project.js";
-import type { VersionSummary, VersionsApi, VersionUpdate } from "../../shared/ipc/versions.js";
+import type {
+  RequestedVersionReason,
+  VersionSummary,
+  VersionsApi,
+  VersionUpdate,
+} from "../../shared/ipc/versions.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
 import { reportFailure } from "../log.js";
 import { previewPageOf } from "../preview/index.js";
-import type { SiteWideAction } from "../shell/confirm-site-wide.js";
 import { openSiteWith } from "../start/index.js";
 import { fit, newSiteName, savedName, versionName } from "./version-words.js";
 
@@ -74,7 +78,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
   /** Saves a version for `reason`; the failure's message if it wasn't saved. */
   const saveFor = async (
     name: string,
-    reason: "manual" | "before-restore" | "before-site-wide",
+    reason: RequestedVersionReason,
   ): Promise<string | undefined> => {
     session.flush();
     try {
