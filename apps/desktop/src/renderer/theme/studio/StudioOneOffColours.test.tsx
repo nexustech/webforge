@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
+
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { EditorLevel } from "@webforge/editor-ui";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StudioOneOffColours, type StudioOneOffColoursProps } from "./StudioOneOffColours.js";
@@ -9,8 +12,8 @@ afterEach(cleanup);
 
 const SKY: OwnColor = { id: "csky", name: "Sky", color: { l: 0.6, c: 0.17, h: 260 } };
 
-/** The list with `props`, its callbacks recorded. */
-function shown(props: Partial<StudioOneOffColoursProps> = {}) {
+/** The list with `props`, its callbacks recorded: in Advanced mode, which names each by its hex. */
+function shown(props: Partial<StudioOneOffColoursProps> = {}, level: EditorLevel = "advanced") {
   const all: StudioOneOffColoursProps = {
     colours: [
       {
@@ -29,7 +32,7 @@ function shown(props: Partial<StudioOneOffColoursProps> = {}) {
     onShow: vi.fn(),
     ...props,
   };
-  render(<StudioOneOffColours {...all} />);
+  render(<StudioOneOffColours {...all} />, { wrapper: atLevel(level) });
   return { ...all, user: userEvent.setup({ delay: null }) };
 }
 
@@ -110,5 +113,14 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
     shown({ colours: [] });
     expect(screen.getByText("Your site uses only your theme's colours.")).toBeDefined();
     expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("names each by its place in Simple mode, with no hex code (UI rules §8.3, #1738)", () => {
+    shown({}, "simple");
+    const list = screen.getByRole("list", { name: "Colours outside your theme" });
+    expect(within(list).getByRole("listitem", { name: "Other colour 1" })).toBeTruthy();
+    expect(within(list).getByRole("listitem", { name: "Other colour 2" })).toBeTruthy();
+    expect(screen.getAllByRole("list", { name: "Where this colour is used" })).toHaveLength(2);
+    expect(simpleModeCodesIn(document.body)).toEqual([]);
   });
 });

@@ -19,10 +19,27 @@ export async function chooseColour(page: Page, swatch: Locator, hex: string): Pr
   await code.fill(hex);
   await code.press("Enter");
   await expect(code).toHaveValue(hex);
-  // Taken: the swatch shows the colour, and says its code to a screen reader.
-  await expect(swatch).toHaveAccessibleDescription(new RegExp(`^${hex}\\b`, "i"));
+  // Taken: the swatch shows the colour (#1581).
+  await expectSwatchShows(swatch, hex);
   await picker.getByRole("button", { name: "Done", exact: true }).click();
   // On Windows CI the closed picker stayed in the page past 5 s twice (#1671): this says why next
   // time it does.
   await expectGone(picker, "The Colour picker");
+}
+
+/**
+ * Waits until the colour picker's `swatch` shows `code`, a `#rrggbb`: its fill, which the picker
+ * sets from the colour it has taken. Not its screen-reader description, which says no code in
+ * Simple mode (#1738).
+ */
+export async function expectSwatchShows(
+  swatch: Locator,
+  code: string,
+  options?: { readonly timeout?: number },
+): Promise<void> {
+  await expect(swatch.locator("[data-swatch]")).toHaveAttribute(
+    "style",
+    new RegExp(`--swatch:\\s*${code}\\b`, "i"),
+    options,
+  );
 }

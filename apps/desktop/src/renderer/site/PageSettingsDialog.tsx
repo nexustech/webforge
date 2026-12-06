@@ -1,4 +1,4 @@
-import { FormDialog, type FormField, type FormSpec } from "@webforge/editor-ui";
+import { FormDialog, type FormField, type FormSpec, useEditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
   type CollectionField,
@@ -154,11 +154,14 @@ function postField(
 /**
  * Page Settings as a form (F-SET-2, 2.21): the title and description, the file name (fixed for
  * the Home page and "Page not found"), the share image, and what the page leaves out; with the page
- * as a search result and as a shared link (3.16).
+ * as a search result and as a shared link (3.16). Simple mode leaves the file name out, as a
+ * page's file follows its name (`slugAfterRename`), and the hints name no protocol (UI rules §8.3,
+ * #1738).
  */
 export function pageSettingsSpec(
   site: SiteDoc,
   page: PageEntry,
+  advanced: boolean,
   imageUrl: (image: ImageMeta) => string = thumbnailUrl,
 ): FormSpec<PageValues, z.infer<typeof pageSettingsFormSchema>> {
   const fixedFile =
@@ -172,6 +175,19 @@ export function pageSettingsSpec(
   // A post's fields come straight after its title, where they're easy to find (6.10a, M2-1).
   const postFields = collectionOf(site, page)?.fields ?? [];
   const isPost = page.collection !== undefined;
+  // The file it's written as, fixed for the Home page and "Page not found": Advanced mode's only.
+  const slugField = (slug: string): FormField => ({
+    kind: "text",
+    name: "slug",
+    label: t("pageSettings.fileName"),
+    help:
+      fixedFile ??
+      t("pages.fileName", {
+        path: fileNameFor(site, slug.trim() === "" ? page.slug : slug, page.folder, page.id),
+      }),
+    maxLength: PAGE_SLUG_MAX,
+    ...(fixedFile === undefined ? {} : { disabled: true }),
+  });
   return {
     // Its tabs (#1443): fewer fields at once in a wider dialog, under Settings' own headings.
     groups: [
@@ -188,18 +204,7 @@ export function pageSettingsSpec(
           maxLength: PAGE_TITLE_MAX,
         },
         ...postFields.map((field) => postField(field, images, imageUrl)),
-        {
-          kind: "text",
-          name: "slug",
-          label: t("pageSettings.fileName"),
-          help:
-            fixedFile ??
-            t("pages.fileName", {
-              path: fileNameFor(site, slug.trim() === "" ? page.slug : slug, page.folder, page.id),
-            }),
-          maxLength: PAGE_SLUG_MAX,
-          ...(fixedFile === undefined ? {} : { disabled: true }),
-        },
+        ...(advanced ? [slugField(slug)] : []),
         {
           kind: "text",
           name: "description",
@@ -253,7 +258,11 @@ export function pageSettingsSpec(
                 kind: "toggle" as const,
                 name: "hideFromSearch",
                 label: t("pageSettings.hideFromSearch"),
-                help: t("pageSettings.hideFromSearchHint"),
+                help: t(
+                  advanced
+                    ? "pageSettings.hideFromSearchHint"
+                    : "pageSettings.hideFromSearchHintSimple",
+                ),
               },
               // What Site Check looks for when the site collects visitors' details (#855).
               {
@@ -330,6 +339,7 @@ export function PageSettingsDialog({
   imageUrl = thumbnailUrl,
   initialTab = "general",
 }: PageSettingsDialogProps) {
+  const advanced = useEditorLevel() === "advanced";
   if (page === undefined) return null;
   const fixed = page.id === site.homePageId || page.kind === "not-found";
   return (
@@ -343,7 +353,7 @@ export function PageSettingsDialog({
       initialGroup={initialTab}
       description={t("pageSettings.description")}
       confirm={t("pageSettings.save")}
-      spec={pageSettingsSpec(site, page, imageUrl)}
+      spec={pageSettingsSpec(site, page, advanced, imageUrl)}
       initial={{
         title: page.title,
         // A fixed file name shows as it is ("index.html").

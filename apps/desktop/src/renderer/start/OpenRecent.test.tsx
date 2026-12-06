@@ -66,7 +66,7 @@ async function setUp(fake: ReturnType<typeof api>) {
       <TooltipProvider>
         <TitleBar siteName="Bloom Bakery" />
         <SiteCommands project={fake} templates={{ list: async () => [] }} restart={restart} />
-        <Toaster />
+        <Toaster theme="dark" />
       </TooltipProvider>
     </CommandRegistryProvider>,
   );

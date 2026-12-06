@@ -42,8 +42,9 @@ const comparable = (text: string) =>
     .toLowerCase();
 
 /**
- * The pages among `pages` whose `textOf` is the same as another's, each with the file of the first
- * other page it matches: what the panel names (`sameAs`). Empty texts are left to other rules.
+ * The pages among `pages` whose `textOf` is the same as another's, each with the first other page
+ * it matches: its file (`sameAs`), which Advanced mode names, and its ID (`samePage`), for Simple
+ * mode's name for it (#1738). Empty texts are left to other rules.
  */
 function samesIn(
   site: SiteDoc,
@@ -65,7 +66,7 @@ function samesIn(
           {
             key: page.id,
             place: pagePlace(page.id),
-            values: { sameAs: `${pagePath(other, site.homePageId)}.html` },
+            values: { sameAs: `${pagePath(other, site.homePageId)}.html`, samePage: other.id },
           },
         ];
   });

@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { scriptMistake } from "./script-mistake.js";
 import {
   codeCandidates,
+  codeHash,
   customHtml,
   RUNS_ALL_CODE,
+  runsTrustedCode,
   scriptStrings,
   siteCodeCandidates,
   withRunnableCode,
@@ -177,5 +179,23 @@ describe("withRunnableCode (#649)", () => {
 
     expect(withRunnableCode(withCss, () => false).code?.css).toBe("");
     expect(withRunnableCode(withCss, (text) => text === css).code?.css).toBe(css);
+  });
+});
+
+describe("codeHash and runsTrustedCode (#649, #1969)", () => {
+  const TRUSTED = "<script>trusted()</script>";
+
+  it("hashes code as the code trust record keeps it: its SHA-256, in hex", () => {
+    expect(codeHash(TRUSTED)).toBe(
+      "fd1c9c6cb59f0bfd9cd5e387d3e0b03bf5aecbc96afc9d1092fd81b0b19a2096",
+    );
+  });
+
+  it("lets in only the code whose hash it was given", () => {
+    const runs = runsTrustedCode([codeHash(TRUSTED)]);
+
+    expect(runs(TRUSTED)).toBe(true);
+    expect(runs("<script>untrusted()</script>")).toBe(false);
+    expect(runsTrustedCode([])(TRUSTED)).toBe(false);
   });
 });
