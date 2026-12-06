@@ -63,7 +63,7 @@ describe("itemHtml (3.14)", () => {
     });
 
     const html = itemHtml(site, siteLibrary, SIZES, "home", "visit") ?? "missing";
-    expect(flat(html)).toMatch(/^<div class="site-contact space-y-4"><h3/);
+    expect(flat(html)).toMatch(/^<div class="site-contact space-y-4"><h2/);
   });
 
   it("writes nothing for a hidden item, and gives up on an unknown page or item", () => {

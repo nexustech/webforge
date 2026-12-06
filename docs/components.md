@@ -141,7 +141,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 
 `src/typography.tsx` is the one source of the catalogue's title, body-text and button classes, where the theme's type scale (2.3) lands. A test renders every component in each layout and fails on any other title, running-text or button classes.
 
-- **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes.
+- **Titles:** `<SectionTitle>` (a section's h2), `size="page"` (the Hero's h1) or `size="small"` (h3), from `TITLE_CLASSES`. The Heading element uses the same classes. A level never skips one (#1922): in the section whose title is the page's h1, its small titles are h2, and a title in a Footer column is h2 (`level="h2"`, as `FooterColumnTitle` sets it). Only the tag changes, never the classes.
 - **Running text:** `<BodyText>` for paragraphs (`BODY_TEXT_CLASSES`), with a placing class if needed (`className="mt-4"`).
 - **Buttons:** `<ButtonLink label link context kind>` for a link drawn as a button (nothing when its label is empty), or `BUTTON_CLASSES` for other buttons: `primary`, `primarySmall`, `primaryLarge`, and the icon buttons `icon`, `iconSmall` and `menu`. Placing classes come after them (`` `${BUTTON_CLASSES.primary} hidden md:inline-flex` ``).
 
@@ -149,7 +149,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 
 Code outside the catalogue never names a component type (#982), so a new component is counted and shown as its definition says:
 
-- **`mainHeading`:** a component that writes the page's main heading, `<h1>`, says how, by its own fields. Site Check counts one per page by it (`mainHeadingsOf`). `pnpm catalogue-data` carries it into the catalogue as data. A component whose contents never write it sets `noMainHeading` (a Footer column), and `pageHeadings` counts nothing in it; what it holds draws a lower level there, as a large Heading draws `<h2>` in `FooterColumnContext`.
+- **`mainHeading`:** a component that writes the page's main heading, `<h1>`, says how, by its own fields. Site Check counts one per page by it (`mainHeadingsOf`). `pnpm catalogue-data` carries it into the catalogue as data. A component whose contents never write it sets `noMainHeading` (a Footer column), and `pageHeadings` counts nothing in it; what it holds draws a lower level there: in `FooterColumnContext` every Heading is an `<h2>`, whatever its size, so its size sets its look there but not its level (#1922).
   - The text in `field` is the heading while the fields in `when` have those values: `{ field: "text", when: { size: "large" } }` on the Heading, `{ field: "title" }` on the Hero.
   - With `html: true`, each `<h1>` in `field`'s own HTML counts: `{ field: "code", html: true }` on Custom Code.
 
