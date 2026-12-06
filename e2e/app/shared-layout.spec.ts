@@ -103,7 +103,8 @@ test("starts the Footer from Full, adds to a column from the Add panel, on every
 
   // Opening hours and contact in the second column, in its column form: selected by its title,
   // a Text goes in after it, by keyboard from the Add panel.
-  await clickOnCanvas(columns.nth(1).locator("h3").first());
+  // Its title is an <h2>, as a Footer column's is (#1922); its parts' titles are <h3>.
+  await clickOnCanvas(columns.nth(1).locator("h2").first());
   // Under Suggested too, as what a Footer column takes (SP-12): the first of the two.
   await left.getByRole("button", { name: "Text", exact: true }).first().focus();
   await page.keyboard.press("Enter");

@@ -493,13 +493,14 @@ describe("renderNodesToHtml", () => {
     expect(html).not.toContain("<aside>");
     expect(html.indexOf("Find us")).toBeLessThan(html.indexOf("Visit"));
     expect(html.indexOf("Visit")).toBeLessThan(html.indexOf("News"));
-    // Contact details and a Newsletter signup in their column forms: no section, a small title.
+    // Contact details and a Newsletter signup in their column forms: no section, a small title,
+    // an h2 as a Footer column's title is (#1922).
     expect(html).not.toContain("<section");
     expect(html).toContain(
-      '<div class="site-contact space-y-4"><h3 class="font-heading text-h3">Visit</h3>',
+      '<div class="site-contact space-y-4"><h2 class="font-heading text-h3">Visit</h2>',
     );
     expect(html).toContain(
-      '<div class="site-newsletter space-y-4"><h3 class="font-heading text-h3">News</h3>',
+      '<div class="site-newsletter space-y-4"><h2 class="font-heading text-h3">News</h2>',
     );
     expect(html).toContain("<form");
   });
@@ -1861,8 +1862,11 @@ describe("renderNodesToHtml", () => {
         /^<section class="site-gallery bg-base-100 px-4 py-16" data-wf-gallery="">/,
       );
       expect(html).toContain('<dialog class="modal" aria-label="Image viewer" data-wf-lightbox=""');
-      expect(html).toContain('<picture data-wf-lightbox-picture="">');
-      expect(html).toContain("touch-pan-y");
+      // Its picture empty until one is opened, as an `<img>` needs a `src` (#1924), the image's
+      // look set on it.
+      expect(html).toContain("[&amp;_img]:touch-pan-y [&amp;_img]:rounded-box");
+      expect(html).toMatch(/<picture class="[^"]*" data-wf-lightbox-picture=""><\/picture>/);
+      expect(html.slice(html.indexOf("<dialog"))).not.toContain("<img");
       expect(html).toContain('aria-label="Close"');
       const gallery = (images: readonly Record<string, unknown>[]): NodeDoc => ({
         type: "Gallery",

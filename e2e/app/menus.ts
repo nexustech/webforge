@@ -73,12 +73,12 @@ async function closeTitleBarMenus(page: Page): Promise<void> {
   await page.getByRole("menuitem", { name: patternOf(item) }).click();
 }
 
-/** Whether the editor's menu `menu` lists an item whose label starts with `item`. */
+/** Whether the editor's menu `menu` lists an item whose label starts with `item`, or matches it. */
 export async function hasMenuItem(
   app: ElectronApplication,
   page: Page,
   menu: string,
-  item: string,
+  item: ItemName,
 ): Promise<boolean> {
   if (nativeMenus) return inMenuBar(app, menu, item, false);
   await openTitleBarMenu(page, menu);

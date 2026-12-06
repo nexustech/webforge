@@ -150,7 +150,8 @@ test("takes a card dropped before or after another in a row of cards laid out as
       .filter({ has: canvas().getByText(title, { exact: true }) });
   const order = () =>
     canvas()
-      .locator(".site-feature h3")
+      // The cards' titles: <h2>, as the page's only section's title is its <h1> (#1922).
+      .locator(".site-feature h2")
       .allTextContents()
       .then((titles) => titles.map((title) => title.trim()));
   await expect.poll(order).toEqual(["Card 1", "Card 2", "Card 3", "Card 4"]);

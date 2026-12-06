@@ -769,7 +769,7 @@
                                 "props": {
                                   "id": "shop-0-name",
                                   "text": "Speckled planter",
-                                  "size": "small"
+                                  "size": "medium"
                                 }
                               },
                               {
@@ -805,7 +805,7 @@
                                 "props": {
                                   "id": "shop-1-name",
                                   "text": "Tea mug",
-                                  "size": "small"
+                                  "size": "medium"
                                 }
                               },
                               {
@@ -841,7 +841,7 @@
                                 "props": {
                                   "id": "shop-2-name",
                                   "text": "Seedling set",
-                                  "size": "small"
+                                  "size": "medium"
                                 }
                               },
                               {
@@ -892,7 +892,7 @@
                                 "props": {
                                   "id": "shop-3-name",
                                   "text": "Hanging pot",
-                                  "size": "small"
+                                  "size": "medium"
                                 }
                               },
                               {
@@ -928,7 +928,7 @@
                                 "props": {
                                   "id": "shop-4-name",
                                   "text": "Coffee cup",
-                                  "size": "small"
+                                  "size": "medium"
                                 }
                               },
                               {
@@ -964,7 +964,7 @@
                                 "props": {
                                   "id": "shop-5-name",
                                   "text": "Gift box",
-                                  "size": "small"
+                                  "size": "medium"
                                 }
                               },
                               {
