@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -9,9 +8,10 @@ import {
   statSync,
   utimesSync,
 } from "node:fs";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import type { ProjectStore, StoredFormats } from "@webforge/storage";
 import { appEvents } from "../shared/ipc/app.js";
+import { siteFileId } from "./site-paths.js";
 
 /**
  * A site's file kept as an older Webforge wrote it, before this one first wrote it in a newer
@@ -44,7 +44,7 @@ const KEPT_NAME = /^before-update-([0-9a-f]{12})-format-(\d+)-site-(\d+)\.wforge
 
 /** The short key of a site file's path that a kept copy is named by. */
 function keptKey(sitePath: string): string {
-  return pathKey(sitePath).slice(0, 12);
+  return siteFileId(sitePath).slice(0, 12);
 }
 
 /** A backup of a site, newest first in {@link Backups.list}. */
@@ -69,17 +69,6 @@ const BACKUP_NAME = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(\d{3})\.wforg
 /** A backup that never finished (the app was killed while writing it). */
 const UNFINISHED = /\.tmp$/;
 const UNFINISHED_AGE_MS = 60 * 60 * 1_000;
-
-/**
- * The folder name for a site file: a hash of its path, so a damaged file finds its backups
- * without being opened, and no path (which can name the user) is stored.
- */
-function pathKey(path: string): string {
-  const full = resolve(path);
-  // Windows and macOS paths are case-insensitive; one site must not get two backup folders.
-  const normalised = process.platform === "linux" ? full : full.toLowerCase();
-  return createHash("sha256").update(normalised).digest("hex").slice(0, 32);
-}
 
 function backupName(date: Date): string {
   const pad = (value: number, length = 2) => String(value).padStart(length, "0");
@@ -125,7 +114,7 @@ export function createBackups(options: BackupOptions) {
   return {
     /** Backs up the open site at `sourcePath`, then deletes all but its newest backups. */
     async take(store: ProjectStore, sourcePath: string): Promise<BackupInfo> {
-      const folder = join(options.root, store.info.projectId, pathKey(sourcePath));
+      const folder = join(options.root, store.info.projectId, siteFileId(sourcePath));
       mkdirSync(folder, { recursive: true });
       let date = now();
       // Two backups in the same millisecond (tests, a quick reopen) get distinct names.
@@ -154,7 +143,7 @@ export function createBackups(options: BackupOptions) {
       if (!existsSync(options.root)) {
         return [];
       }
-      const key = pathKey(sourcePath);
+      const key = siteFileId(sourcePath);
       return readdirSync(options.root, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .flatMap((entry) => backupsIn(join(options.root, entry.name, key)))
