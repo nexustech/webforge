@@ -73,7 +73,12 @@ export const VERSION_COLUMNS = (format: number) => {
        NULL AS thumbnail_hash, NULL AS published_to, ${own}, 0 AS live_site`;
 };
 
-/** The site format `documents`' `site` document records, or 1 when it records none. */
+/**
+ * The site format `documents`' `site` document records, or 1 when it records none: the one reader
+ * of it in storage's JavaScript (#1974), and `V1_SITE_FORMAT`'s rule in SQL. Model's
+ * `migrateSite` reads it more strictly, refusing a site without one, as it must know what to
+ * migrate from.
+ */
 export function siteFormatOf(
   documents: Iterable<{ readonly id: string; readonly content: unknown }>,
 ): number {

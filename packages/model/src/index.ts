@@ -177,6 +177,8 @@ export type {
 } from "./ids.js";
 export {
   collectionIdSchema,
+  ID_FORM,
+  isIdFormIssue,
   mediaIdSchema,
   menuItemIdSchema,
   newId,

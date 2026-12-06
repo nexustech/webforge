@@ -1,3 +1,4 @@
+import { ID_FORM, isIdFormIssue } from "@webforge/model";
 import { z } from "zod";
 
 /** Zod's own English words for a problem. */
@@ -9,10 +10,16 @@ const english = z.locales.en().localeError;
  * nothing. A missing value says what it should be, and `z.prettifyError` adds where; anything
  * else is zod's own English. A schema's own message still wins over these.
  */
-const forApps: z.core.$ZodErrorMap = (issue) =>
-  issue.code === "invalid_type" && issue.input === undefined
-    ? `Missing: give a value here (expected ${issue.expected})`
-    : english(issue);
+const forApps: z.core.$ZodErrorMap = (issue) => {
+  if (issue.code === "invalid_type" && issue.input === undefined) {
+    return `Missing: give a value here (expected ${issue.expected})`;
+  }
+  // An id an app made up (#1968): what one looks like, and where to get one.
+  if (isIdFormIssue(issue)) {
+    return `${ID_FORM} Use one the site gives (outline, pageTree), never a name or a title.`;
+  }
+  return english(issue);
+};
 
 /** The options every check of an AI app's input parses with: its problems worded for the app. */
 export const APP_PARSE = { error: forApps } as const;
