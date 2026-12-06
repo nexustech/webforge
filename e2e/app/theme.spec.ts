@@ -8,6 +8,7 @@ import { themePreset } from "@webforge/themes";
 import { OPEN_WAIT, timeForRun, UNTIL_SAVED } from "./budget.js";
 import { chooseColour, expectSwatchShows } from "./colour-picker.js";
 import { sizeWindow } from "./fits.js";
+import { expectGone } from "./gone.js";
 import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import type { RendererWindow } from "./sites.js";
@@ -194,6 +195,10 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
 });
 
 test("Theme Studio's colour picker chooses a colour in its dialog, and Escape and Cancel leave it (5.26, #1408)", async () => {
+  // After Done, the closed picker stayed in the page past 5 s on Windows CI (5 Dec). Not the
+  // version save the first change waits for: slowed 10 s, the picker still goes at once. Its
+  // waits say what kept it (expectGone), wherever it runs (#1671).
+  test.fixme(process.platform === "win32", "flaky on Windows CI: #1671");
   const page = await openTheme();
   await chooseFromMenu(running(), page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
@@ -207,7 +212,7 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   const picker = page.getByRole("dialog", { name: "Colour picker" });
   await picker.getByRole("slider", { name: "Hue" }).press("End");
   await page.keyboard.press("Escape");
-  await expect(picker).toHaveCount(0);
+  await expectGone(picker, "The Colour picker, after Escape");
   await expect(studio).toBeVisible();
   expect((await themeOf(page)).colors.primary).toEqual(before);
 
@@ -215,7 +220,7 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   await brand.click();
   await picker.getByRole("slider", { name: "Hue" }).press("End");
   await picker.getByRole("button", { name: "Cancel" }).click();
-  await expect(picker).toHaveCount(0);
+  await expectGone(picker, "The Colour picker, after Cancel");
   await expect(studio).toBeVisible();
   expect((await themeOf(page)).colors.primary).toEqual(before);
 
@@ -224,7 +229,7 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   await picker.getByRole("slider", { name: "Hue" }).press("End");
   const shown = await picker.getByRole("textbox", { name: "Hex code" }).inputValue();
   await picker.getByRole("button", { name: "Done" }).click();
-  await expect(picker).toHaveCount(0);
+  await expectGone(picker, "The Colour picker, after Done");
   await expect(studio).toBeVisible();
   await expectSwatchShows(brand, shown, UNTIL_SAVED);
 

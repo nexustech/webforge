@@ -26,7 +26,8 @@
     "e2e": {
       // The export-setup project (playwright.config.ts) runs before the exported-site tests.
       // The perf tests (perf/*.perf.ts, pnpm e2e:perf) use a custom testMatch.
-      "entry": ["export/*.setup.ts", "perf/*.perf.ts"]
+      // The configs name their CI reporters by path (stall-watch.reporter.ts, #2043).
+      "entry": ["export/*.setup.ts", "perf/*.perf.ts", "*.reporter.ts"]
     },
     "packages/*": {},
     "packages/storage": {

@@ -629,6 +629,10 @@ jobs:
 
       - name: Electron E2E tests
         if: runner.os != 'Linux'
+        env:
+          # Each browser's launch and close in the Windows export job's log, for #2043: the job
+          # once went quiet between WebKit's last test and Edge's first.
+          DEBUG: ${{ runner.os == 'Windows' && matrix.part == 'export' && 'pw:browser' || '' }}
         run: pnpm e2e ${{ steps.projects.outputs.args }}
 
       - name: Save Electron

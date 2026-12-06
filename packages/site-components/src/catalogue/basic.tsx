@@ -127,8 +127,12 @@ const heading = defineComponent({
   textStyle: (values) => HEADING_TAG[values.size],
   render: ({ values, context }) => {
     const size = values.size;
-    // In a Footer column a large Heading keeps its size but is no main heading (`noMainHeading`).
-    const Tag = size === "large" && use(FooterColumnContext) ? "h2" : HEADING_TAG[size];
+    // In a Footer column its size no longer sets its level: every Heading there is an <h2>, in its
+    // size's look (#1922). The Footer is a region of its own, so its headings start one level
+    // under the page's <h1>, as a section's title does, and a large one is no main heading
+    // (`noMainHeading`). A small one as an <h3> skipped a level after a page with only an <h1>.
+    // A medium one is an <h2> anywhere, so only a large or small one asks where it is.
+    const Tag = size !== "medium" && use(FooterColumnContext) ? "h2" : HEADING_TAG[size];
     const colour = colorClass("text", values.color);
     const content = boundText(values, "text", context);
     // Bound to an empty Site Settings value in the export: no empty heading.
