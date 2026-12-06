@@ -5,7 +5,7 @@ import { WINDOW_AREAS } from "../areas.js";
 import type { WindowContext } from "../editor/areas.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { updatesArea } from "./area.js";
-import { updateReadyNotices, watchUpdates } from "./update-ready.js";
+import { showUpdateReady, updateReadyNotices, watchUpdates } from "./update-ready.js";
 
 vi.mock("@webforge/editor-ui", async (original) => {
   const actual = await original<typeof import("@webforge/editor-ui")>();
@@ -48,6 +48,19 @@ describe("the Updates area (0.5a)", () => {
     );
     remove();
     expect(stop).toHaveBeenCalled();
+  });
+});
+
+describe("showUpdateReady", () => {
+  it("shows the notice for 10 s, or as long as it's asked to, as a story does (#2057)", () => {
+    vi.mocked(toast.info).mockClear();
+    showUpdateReady("1.2.0");
+    showUpdateReady("1.2.0", Number.POSITIVE_INFINITY);
+
+    expect(vi.mocked(toast.info).mock.calls.map(([, options]) => options)).toEqual([
+      { id: "update-ready", duration: 10_000 },
+      { id: "update-ready", duration: Number.POSITIVE_INFINITY },
+    ]);
   });
 });
 
