@@ -5,6 +5,7 @@ import {
   DISABLED_ATTRIBUTE,
   DRAGGING,
   DROP_PREVIEW,
+  DROP_ZONE_ATTRIBUTE,
   ENABLED_DROP_ZONE,
 } from "@webforge/engine/puck-dom";
 
@@ -164,8 +165,8 @@ async function whereDropping(page: Page, at: { x: number; y: number }): Promise<
   const canvas = page.frameLocator(".editor__canvas iframe");
   const zoneOf = (locator: Locator) =>
     locator.evaluate(
-      (element, zone) => element.closest(zone)?.getAttribute("data-puck-dropzone") ?? "(none)",
-      COMPONENT_DROP_ZONE,
+      (element, { zone, attribute }) => element.closest(zone)?.getAttribute(attribute) ?? "(none)",
+      { zone: COMPONENT_DROP_ZONE, attribute: DROP_ZONE_ATTRIBUTE },
     );
   const round = (box: Box | null) =>
     box === null
@@ -185,13 +186,13 @@ async function whereDropping(page: Page, at: { x: number; y: number }): Promise<
       at.y >= box.y &&
       at.y <= box.y + box.height
     ) {
-      under.push(`${await zone.getAttribute("data-puck-dropzone")} at ${round(box)}`);
+      under.push(`${await zone.getAttribute(DROP_ZONE_ATTRIBUTE)} at ${round(box)}`);
     }
   }
   const enabled: string[] = [];
   for (const zone of await canvas.locator(ENABLED_DROP_ZONE).all()) {
     enabled.push(
-      `${await zone.getAttribute("data-puck-dropzone")} at ${round(await zone.boundingBox())}`,
+      `${await zone.getAttribute(DROP_ZONE_ATTRIBUTE)} at ${round(await zone.boundingBox())}`,
     );
   }
   return [

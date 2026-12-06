@@ -127,16 +127,22 @@ function createSiteInTestScript(path: string): void {
 
 const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
 
-/** Whether the canvas loaded Test Script, through the main process's `webforge-font:` scheme. */
-const testScriptLoaded = (page: Page) =>
+/**
+ * The status of each of the canvas's faces of Test Script ("loaded"…), which it loads through the
+ * main process's `webforge-font:` scheme.
+ */
+const testScriptStatuses = (page: Page) =>
   canvas(page)
     .locator("body")
     .evaluate(async () => {
       await document.fonts.ready;
-      return [...document.fonts].some(
-        (font) => font.family.replaceAll('"', "") === "Test Script" && font.status === "loaded",
-      );
+      return [...document.fonts]
+        .filter((font) => font.family.replaceAll('"', "") === "Test Script")
+        .map((font) => font.status);
     });
+
+/** Whether the canvas loaded Test Script, through the main process's `webforge-font:` scheme. */
+const testScriptLoaded = async (page: Page) => (await testScriptStatuses(page)).includes("loaded");
 
 let dir: string;
 let app: ElectronApplication | undefined;
@@ -179,7 +185,7 @@ test("a downloaded font shows and exports offline, after a restart", async () =>
   await waitForCanvas(page);
 
   await expect(canvas(page).locator(".site-hero h1")).toHaveCSS("font-family", /Test Script/);
-  await expect.poll(() => testScriptLoaded(page)).toBe(true);
+  await expect.poll(() => testScriptStatuses(page)).toContain("loaded");
 
   const folder = join(dir, "export");
   await stubFileDialogs(app, folder);

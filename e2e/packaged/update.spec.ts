@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, createReadStream, existsSync, mkdtempSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -6,7 +6,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { appWindow, startOverCdp } from "../cdp-app.js";
 
 // Webforge updates itself (0.5a, ADR 0024): an unsigned 0.0.1, installed as a person installs it,
 // finds 0.0.2 on a local feed, downloads it in the background, says so, and installs it when it's
@@ -72,33 +73,14 @@ async function serve(dir: string): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }
 
-/** Resolves with the DevTools WebSocket URL Chromium prints to stderr on start-up. */
-async function devToolsUrl(started: ChildProcess): Promise<string> {
-  const stderr = started.stderr;
-  if (stderr === null) throw new Error("The app was started without a stderr pipe");
-  let output = "";
-  stderr.setEncoding("utf8");
-  for await (const chunk of stderr) {
-    output += String(chunk);
-    const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
-    if (match?.[1] !== undefined) return match[1];
-  }
-  throw new Error(`The app exited before DevTools started:\n${output}`);
-}
-
 /** Starts the installed Webforge with its own user data, and gives its window. */
 async function launch(env: NodeJS.ProcessEnv = {}): Promise<Page> {
-  child = spawn(
+  ({ child, browser } = await startOverCdp(
     join(installDir, "Webforge.exe"),
-    [`--user-data-dir=${join(workDir, "user-data")}`, "--remote-debugging-port=0"],
-    { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, ...env } },
-  );
-  browser = await chromium.connectOverCDP(await devToolsUrl(child));
-  await expect.poll(() => browser?.contexts().flatMap((context) => context.pages()).length).toBe(1);
-  const [page] = browser.contexts().flatMap((context) => context.pages());
-  if (page === undefined) throw new Error("Webforge has no window");
-  await page.waitForFunction(() => "webforge" in window);
-  return page;
+    [`--user-data-dir=${join(workDir, "user-data")}`],
+    env,
+  ));
+  return appWindow(browser);
 }
 
 type Webforge = {

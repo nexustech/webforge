@@ -175,6 +175,9 @@ export default {
           // scans with one `git grep`, #1566): Node only, so neither the root entry nor the
           // renderer's kit loads it.
           "^packages/test-utils/src/sources\\.ts$",
+          // Declared subpath export: @webforge/test-utils/sftp (a local SFTP server, which
+          // publish's tests and the E2E suite share, #1977).
+          "^packages/test-utils/src/sftp-server\\.ts$",
           // Declared subpath export: @webforge/site-components/catalogue-data (the catalogue as
           // plain data, without React, for the command layer, 4.8).
           "^packages/site-components/src/catalogue-data\\.(ts|json)$",
@@ -198,6 +201,10 @@ export default {
           // box's search and the checks of the strings and the help pages, without the catalogue
           // (#1933, #1938).
           "^packages/i18n/src/avoided-words\\.ts$",
+          // Declared subpath export: @webforge/i18n/offer (the keys of the welcome's three sentences
+          // on what you get, with no imports), for the start screen and `pnpm help-check`'s wording
+          // check, which Node runs with type stripping (#1526).
+          "^packages/i18n/src/offer\\.ts$",
           // Declared subpath export: @webforge/model/plain-text (text helpers, with no imports),
           // for the help's search, which Node runs with type stripping in `pnpm help-check` (#1938).
           "^packages/model/src/plain-text\\.ts$",

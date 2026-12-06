@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
+import { startSftpServer } from "@webforge/test-utils/sftp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ftpPublisher } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
 import { netlifyClient, netlifyPublisher } from "./netlify.js";
 import type { BuildOutput, Publisher } from "./publisher.js";
 import { type PublishRunEvent, publishSite, restoreSite } from "./run.js";
-import { sftpPublisher } from "./sftp.js";
-import { startSftpServer } from "./sftp-server.test-helper.js";
+import { hostKeyFingerprint, sftpPublisher } from "./sftp.js";
 import { verifyPublished } from "./verify.js";
 
 // Every publisher through the publish run (4.1), on the tests' own servers: a publish is checked
@@ -121,7 +121,7 @@ const harnesses: Record<string, () => Promise<Harness>> = {
       port: sftp.port,
       user: "baker",
       folder: "/site",
-      hostKey: sftp.hostKey,
+      hostKey: hostKeyFingerprint(sftp.hostPublicKey),
       url: "https://bakery.example/",
       site: { projectId: "rosas-bakery", destinationId: "live" },
     },

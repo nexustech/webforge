@@ -33,10 +33,12 @@ import {
   EXAMPLE_ATTRIBUTE,
   elementOf,
   HOVERED_COMPONENT,
+  HOVERED_OUTLINE,
   NOTE_ATTRIBUTE,
   OVERLAY,
   RICH_TEXT_MENU,
   SELECTED_COMPONENT,
+  SELECTED_OUTLINE,
   TABLE_ROW_WRAPPER,
   WRAPPING_ROW_ELEMENT,
 } from "./puck-dom.js";
@@ -75,10 +77,10 @@ const CHROME_CSS = `
   inset: 0;
   pointer-events: none;
 }
-.wf-outline[data-state="hover"] {
+${HOVERED_OUTLINE} {
   outline: calc(1px / var(--wf-zoom, 1)) solid var(--wf-outline-color);
 }
-.wf-outline[data-state="selected"] {
+${SELECTED_OUTLINE} {
   outline: calc(2px / var(--wf-zoom, 1)) solid var(--wf-outline-color);
 }
 /*

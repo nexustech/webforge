@@ -14,12 +14,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
-import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { FORMAT_VERSION, ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, TEMPLATE_IDS } from "@webforge/templates";
+import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { desktopVersion } from "../app/launch.js";
-import { startSftpServer } from "./sftp-server.js";
+import { appWindow, startOverCdp } from "../cdp-app.js";
 
 // Checks the packaged app (`pnpm e2e:packaged`): electron-builder output with asar, Fuses and the
 // unpacked better-sqlite3 binary. Fuses switch off --inspect, so Playwright's Electron launcher
@@ -61,36 +62,6 @@ function resourcesDir(): string | undefined {
     default:
       return undefined;
   }
-}
-
-/** Resolves with the DevTools WebSocket URL Chromium prints to stderr on start-up. */
-async function devToolsUrl(child: ChildProcess): Promise<string> {
-  const stderr = child.stderr;
-  if (stderr === null) {
-    throw new Error("The app was started without a stderr pipe");
-  }
-  let output = "";
-  stderr.setEncoding("utf8");
-  for await (const chunk of stderr) {
-    output += String(chunk);
-    const match = /DevTools listening on (ws:\/\/\S+)/.exec(output);
-    if (match?.[1] !== undefined) {
-      return match[1];
-    }
-  }
-  throw new Error(`The app exited before DevTools started:\n${output}`);
-}
-
-async function appPage(browser: Browser): Promise<Page> {
-  await expect.poll(() => browser.contexts().flatMap((context) => context.pages()).length).toBe(1);
-  const [page] = browser.contexts().flatMap((context) => context.pages());
-  if (page === undefined) {
-    throw new Error("The app has no window");
-  }
-  await page.waitForFunction(() => "webforge" in window);
-  // Fully loaded, so a later load event is a reload.
-  await page.waitForLoadState("load");
-  return page;
 }
 
 /** The renderer's `window.webforge.project`, as far as these tests call it. */
@@ -271,13 +242,12 @@ test("the packaged app opens a .wforge passed on the command line", async () => 
   const path = join(siteDir, "Packaged check.wforge");
   ProjectStore.create(path, { name: "Packaged check" }).close();
 
-  // Port 0: Chromium picks a free port and prints the URL.
-  child = spawn(executable, [path, `--user-data-dir=${userData}`, "--remote-debugging-port=0"], {
-    stdio: ["ignore", "ignore", "pipe"],
-    env: { ...process.env, WEBFORGE_E2E_DIALOGS: dialogAnswers },
-  });
-  browser = await chromium.connectOverCDP(await devToolsUrl(child));
-  page = await appPage(browser);
+  ({ child, browser } = await startOverCdp(executable, [path, `--user-data-dir=${userData}`], {
+    WEBFORGE_E2E_DIALOGS: dialogAnswers,
+  }));
+  page = await appWindow(browser);
+  // Fully loaded, so a later load event is a reload.
+  await page.waitForLoadState("load");
 
   // The main process opened the file at start-up (P1), so better-sqlite3 loaded from
   // app.asar.unpacked inside the packaged, fused app.

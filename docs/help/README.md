@@ -9,6 +9,8 @@ The pages describe `main` as it is. Each page's `updated` date says when it was 
 **Start here**
 
 - [Getting started](getting-started.md): the start screen, the quick start, your first site and updates
+- [What you get with {appName}](what-you-get.md): your site on your computer, your work kept, and AI only if you turn it on
+- [Moving from another website builder](moving-from-another-builder.md): what you can bring across, and how
 - [Templates and example sites](templates.md)
 - [The editor](the-editor.md): where everything is, Design and Content mode, Simple and Advanced mode, devices and zoom
 - [Glossary](glossary.md): the words {appName} uses, and what each one means

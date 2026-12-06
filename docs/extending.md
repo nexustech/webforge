@@ -312,6 +312,7 @@ A change to what a site file may hold (a new value in a select, a new component,
 ## Tests and stories
 
 - **The fake canvas engine** is `createFakeEngine()` from `@webforge/test-utils/renderer`.
+- **A local SFTP server** is `startSftpServer()` from `@webforge/test-utils/sftp` (#1977): one user signing in with a password or a key, a `site` folder to publish to, nothing above it reachable. Publish's tests and the E2E suite share it; `readableKeyPair()` there makes every test's ed25519 key. Only tests and `e2e/` may import test-utils (`test-utils-only-in-tests`).
 - **The app's fixtures** are in `renderer/testing/`:
   - `sessionWith(site?, pageId?)`: an editor session on a new site's starter page, unless given another;
   - `registriesForTest({ mac? })`: empty panel, command and toolbar registries, and preferences;

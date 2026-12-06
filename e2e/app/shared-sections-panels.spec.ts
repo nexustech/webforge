@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { OVERLAY } from "@webforge/engine/puck-dom";
+import { OVERLAY, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import { UNTIL_SAVED } from "./budget.js";
 import { selectSection } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
@@ -117,7 +117,7 @@ test("places a copy from the Add panel, asks before deleting inside one, marks c
   await copies().first().click();
   await canvas()
     .locator(OVERLAY)
-    .filter({ has: canvas().locator('.wf-outline[data-state="selected"]') })
+    .filter({ has: canvas().locator(SELECTED_OUTLINE) })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(copies()).toHaveCount(0);

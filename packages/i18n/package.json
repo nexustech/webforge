@@ -8,7 +8,8 @@
     "./components": "./src/components.ts",
     "./site-text": "./src/site-text.ts",
     "./main": "./src/main.ts",
-    "./avoided-words": "./src/avoided-words.ts"
+    "./avoided-words": "./src/avoided-words.ts",
+    "./offer": "./src/offer.ts"
   },
   "devDependencies": {
     "vitest": "catalog:"

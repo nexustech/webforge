@@ -2,6 +2,14 @@
 
 A desktop visual website builder for **DIY small-business owners**. Users drag and drop sections, click to edit text, choose a theme, and publish a fast, **self-contained static website** (plain HTML/CSS/JS, no server, no CDN), to a folder/ZIP, FTP/FTPS/SFTP or Netlify.
 
+## What you get
+
+- Your site is a file on your computer, and the website it makes works on any web host that serves files.
+- Your work is saved as you go, and Undo and Version History take you back.
+- AI helps only if you turn it on.
+
+The help explains each, in [What you get with Webforge](docs/help/what-you-get.md), and what someone moving from another website builder can bring across, in [Moving from another website builder](docs/help/moving-from-another-builder.md). The same three sentences are on the start screen; `pnpm help-check` keeps all three copies worded the same.
+
 **Status:** Phases 0–4 are complete and Phase 5 (beta hardening) is under way (13 Nov 2026). The live state is in the [GitHub milestones](https://github.com/nexustech/webforge/milestones) and the [implementation plan](spec/04-implementation-plan.md).
 
 ## Documentation
