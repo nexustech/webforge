@@ -810,8 +810,9 @@ test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with
 
     await openPreview(site, home.replace(/index\.html$/, "services.html"));
     // The page's first section, the services: the prices below it have headings of their own.
+    // Its title is the page's <h1>, so its services' titles are <h2>, one level under it (#1922).
     const offered = site.getByRole("main").locator("section").first();
-    await expect(offered.getByRole("heading", { level: 3 })).toHaveText([
+    await expect(offered.getByRole("heading", { level: 2 })).toHaveText([
       "MOTs",
       "Car repair",
       "Bodyshop",

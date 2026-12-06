@@ -1,10 +1,11 @@
 import { t } from "@webforge/i18n/components";
 import { listPath, type SiteCollectionItem } from "@webforge/model";
+import { use } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import { type ComponentDef, dateText, stringValue } from "../library.js";
 import type { RenderContext } from "../schema.js";
-import { SectionTitle } from "../typography.js";
+import { PageHeadingHere, SectionTitle } from "../typography.js";
 
 /** How many posts a Latest posts section shows. */
 const COUNTS = ["3", "6", "9", "12"] as const;
@@ -39,7 +40,7 @@ function PostCard({
   showDate,
   showSummary,
   layout,
-  level,
+  ownPage,
 }: {
   readonly item: SiteCollectionItem;
   readonly context: RenderContext;
@@ -47,10 +48,13 @@ function PostCard({
   readonly showDate: boolean;
   readonly showSummary: boolean;
   readonly layout: (typeof LAYOUTS)[number];
-  /** Its title's heading level: under the page's own title on the Blog's pages, else a section's. */
-  readonly level: "h2" | "h3";
+  /** On the Blog's own pages, whose main heading is the section's title. */
+  readonly ownPage: boolean;
 }) {
-  const Title = level;
+  // One level under the section's title: an <h2> where that is the page's <h1>, on the Blog's pages
+  // or where it is the page's main heading (#1922), else an <h3>. Read here, under the section's
+  // `PageHeadingHere`, which its render is called above.
+  const Title = ownPage || use(PageHeadingHere) ? "h2" : "h3";
   const { title, date, summary, picture } = item.values;
   const href = context.link(item.path);
   const image =
@@ -175,7 +179,7 @@ const latestPosts = defineSection({
                 showDate={values.showDate}
                 showSummary={values.showSummary}
                 layout={layout}
-                level={ownPage ? "h2" : "h3"}
+                ownPage={ownPage}
               />
             ))}
           </ul>

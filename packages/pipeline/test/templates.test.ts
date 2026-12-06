@@ -4,7 +4,7 @@ import { BUSINESS_KINDS, siteToSnapshot } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { siteFromTemplate } from "@webforge/templates";
 import { readTemplates } from "@webforge/templates/node";
-import { imagesWithoutSrc } from "@webforge/test-utils";
+import { headingSkips, imagesWithoutSrc } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { THEME_PRESETS, themePreset } from "@webforge/themes";
 import { transform } from "lightningcss";
@@ -166,6 +166,18 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
           if (!path.endsWith(".html")) continue;
           const html = new TextDecoder().decode(data);
           expect(html.match(/<h1[\s>]/g)?.length ?? 0, `${id}: ${path}`).toBe(1);
+        }
+      },
+      scaledTestTimeout(60_000),
+    );
+
+    it(
+      "never skips a heading level on any page, its small titles' and Footer's included (#1922)",
+      async () => {
+        const built = await build();
+        for (const [path, data] of built.files) {
+          if (!path.endsWith(".html")) continue;
+          expect(headingSkips(new TextDecoder().decode(data)), `${id}: ${path}`).toEqual([]);
         }
       },
       scaledTestTimeout(60_000),
