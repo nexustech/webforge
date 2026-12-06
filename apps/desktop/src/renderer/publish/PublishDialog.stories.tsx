@@ -87,6 +87,20 @@ type Story = StoryObj<typeof meta>;
 /** Two destinations: one ready to publish to, one whose password must be typed again. */
 export const Destinations: Story = {};
 
+/**
+ * Two destinations ready, the site last published to the second (#1744): its Publish is the
+ * dialog's one primary, the first's secondary.
+ */
+export const LastPublishedToTheSecond: Story = {
+  args: {
+    publish: publishWith(
+      SOME.map((each, index) =>
+        index === 1 ? { ...each, signIn: "saved", lastPublished: true } : each,
+      ),
+    ),
+  },
+};
+
 /** Elements set to Don't Publish (#1512): how many, and Show, which selects the first. */
 export const WithUnpublished: Story = {
   args: { unpublished: { count: 3, show: () => undefined } },

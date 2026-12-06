@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fieldControlClass } from "./components/edit/field-control.js";
 import { dialogStyles } from "./components/ui/dialog.js";
 import themeCss from "./theme.css?raw";
 
@@ -122,6 +123,15 @@ const DISABLED_PAIRS: Readonly<Record<string, readonly string[]>> = {
   disabled: ["background", "panel", "panel-group", "tabs", "titlebar", "card", "popover", "muted"],
 };
 
+/**
+ * A disabled field's edge → what the field sits on: under 3:1, so it never reads as a live
+ * control's (#1744), which WCAG 1.4.11 allows an inactive one. Its text is `disabled` on `muted`,
+ * above.
+ */
+const DISABLED_FIELD_EDGE_PAIRS: Readonly<Record<string, readonly string[]>> = {
+  border: ["background", "panel", "panel-group", "card", "popover", "toolbar", "titlebar"],
+};
+
 /** The surfaces either side of a divider: between the panels, the canvas and the title bar. */
 const BESIDE_DIVIDERS = [
   "background",
@@ -161,7 +171,12 @@ function colour(tokens: ReadonlyMap<string, Rgba>, name: string): Rgba | undefin
   return base === undefined ? undefined : over(top, base);
 }
 
-function failures(theme: Theme, pairs: Readonly<Record<string, readonly string[]>>, min: number) {
+function failures(
+  theme: Theme,
+  pairs: Readonly<Record<string, readonly string[]>>,
+  min: number,
+  max = Number.POSITIVE_INFINITY,
+) {
   const tokens = new Map([
     ...tokensOf(theme),
     ["page", [255, 255, 255, 1] as const],
@@ -176,7 +191,9 @@ function failures(theme: Theme, pairs: Readonly<Record<string, readonly string[]
         return [`${foreground} on ${background}: missing or translucent token`];
       }
       const ratio = contrast(fg, bg);
-      return ratio >= min ? [] : [`${foreground} on ${background}: ${ratio.toFixed(2)}:1`];
+      return ratio >= min && ratio < max
+        ? []
+        : [`${foreground} on ${background}: ${ratio.toFixed(2)}:1`];
     }),
   );
 }
@@ -215,6 +232,20 @@ describe("theme contrast (WCAG AA)", () => {
     "has disabled controls at 3:1 or more in the %s theme",
     (theme) => {
       expect(failures(theme, DISABLED_PAIRS, 3)).toEqual([]);
+    },
+  );
+
+  it.each(["dark", "light"] as const)(
+    "gives a disabled field a muted fill and an edge under 3:1 in the %s theme",
+    (theme) => {
+      for (const name of [
+        "disabled:bg-muted",
+        "disabled:border-border",
+        "disabled:text-disabled",
+      ]) {
+        expect(fieldControlClass.split(" ")).toContain(name);
+      }
+      expect(failures(theme, DISABLED_FIELD_EDGE_PAIRS, 1, 3)).toEqual([]);
     },
   );
 
