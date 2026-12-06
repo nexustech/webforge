@@ -102,9 +102,16 @@ async function briefOutcome(client: Client, request: Promise<unknown>): Promise<
     data?: { briefId?: number };
   };
   if (first.status !== "waiting") return first;
-  const briefId = first.data?.briefId;
+  return briefStatusOnceDecided(client, first.data?.briefId);
+}
+
+/** What `briefStatus` says of brief `briefId` once the person has decided, asked once a second. */
+async function briefStatusOnceDecided(
+  client: Client,
+  briefId: number | undefined,
+): Promise<unknown> {
   expect(briefId, "a waiting brief's id").toEqual(expect.any(Number));
-  let outcome: unknown = first;
+  let outcome: unknown;
   await expect
     .poll(
       async () => {
@@ -381,6 +388,8 @@ async function pairAnotherApp(name: string): Promise<{ address: string; key: str
 }
 
 test("an AI app's brief opens the quick start filled in; Create makes the site, closing it nothing (4.12a)", async () => {
+  // A brief left open for the request's 25 s, to answer `waiting` (#2032).
+  test.setTimeout(120_000);
   test.skip(
     process.platform !== "win32" && process.platform !== "darwin",
     "an app's key is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5, ADR 0021)",
@@ -435,15 +444,25 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
       businessKind: "AutoRepair",
     });
 
-    // Another, closed: declined, and nothing made.
+    // Another, left open past the request's wait (`ANSWER_WITHIN_MS`, 25 s): the app is answered
+    // `waiting` with the brief's id, and the quick start stays open. Closed, it's declined, nothing
+    // is made, and `briefStatus` tells the app so, as an app that asks again finds out (#2032).
     const declined = client.callTool(
       { name: "createSiteFromBrief", arguments: { ...brief, name: "Elsewhere" } },
       undefined,
       { timeout: 120_000 },
     );
     await expect(quickStart.getByRole("button", { name: "Cancel" })).toBeVisible();
+    const waited = answer(await declined) as unknown as {
+      status: string;
+      data?: { briefId?: number };
+    };
+    expect(waited).toMatchObject({ status: "waiting", data: { briefId: expect.any(Number) } });
+    await expect(quickStart.getByRole("button", { name: "Cancel" })).toBeVisible();
     await quickStart.getByRole("button", { name: "Cancel" }).click();
-    expect(await briefOutcome(client, declined)).toMatchObject({ status: "declined" });
+    expect(await briefStatusOnceDecided(client, waited.data?.briefId)).toMatchObject({
+      status: "declined",
+    });
     await expect(quickStart).toHaveCount(0);
   } finally {
     await client.close();
