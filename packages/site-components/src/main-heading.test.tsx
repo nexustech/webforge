@@ -250,6 +250,43 @@ describe("heading levels under the page's main heading (#1922)", () => {
     );
   });
 
+  it("makes Latest posts' post titles h2 where its title is the page's h1, else h3", () => {
+    const latest: NodeDoc = {
+      type: "LatestPosts",
+      props: {
+        ...structuredClone(siteLibrary.components.LatestPosts?.defaults ?? {}),
+        id: "latest",
+        title: "News",
+        showPicture: false,
+      },
+    };
+    const context = {
+      ...EDITOR_RENDER_CONTEXT,
+      posts: () => ({
+        id: "blog",
+        name: "Blog",
+        folder: "blog",
+        items: [
+          {
+            pageId: "p1",
+            path: "blog/opening",
+            values: { title: { kind: "text", text: "Opening day" } },
+          },
+        ],
+      }),
+    } as const;
+    const promoted = renderNodesToHtml([latest], siteLibrary, {
+      ...context,
+      pageHeading: "latest",
+    });
+    const plain = renderNodesToHtml([latest], siteLibrary, context);
+    expect(promoted).toMatch(/<h1 class="font-heading text-h2[^"]*">News<\/h1>/);
+    expect(promoted).toMatch(/<h2[^>]*>(<a[^>]*>)?Opening day/);
+    expect(promoted).not.toMatch(/<h3[\s>]/);
+    // Under its section's h2, as before.
+    expect(plain).toMatch(/<h3[^>]*>(<a[^>]*>)?Opening day/);
+  });
+
   it("makes a Footer column's title an h2, in a small title's look", () => {
     expect(
       renderToStaticMarkup(
