@@ -243,7 +243,7 @@ export function ColourField({
   graphic: isGraphic,
 }: FieldRendererProps<"color"> & ColourFieldContext) {
   const theme = useDocument(session, (site) => site.theme);
-  // Simple mode shows no ratio and no hex code (UI rules §8.3, #1738).
+  // Simple mode's warning has no ratio (UI rules §8.3, #1738).
   const advanced = useEditorLevel() === "advanced";
   const shadeLabelId = useId();
   const opacityId = useId();
@@ -404,7 +404,6 @@ export function ColourField({
             id={customId}
             className="w-16"
             value={hex}
-            code={advanced}
             colours={() => oneOffColours(session.history.document.getState())}
             onChoose={(next) => choose(withOpacity({ base: { hex: next } }))}
             onAddToColours={toOwn === undefined ? undefined : setAsked}

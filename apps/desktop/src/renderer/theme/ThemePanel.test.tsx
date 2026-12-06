@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
+import { simpleModeCodes } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -146,6 +147,8 @@ describe("the Theme tab (2.3a)", () => {
     const shown = container.cloneNode(true) as HTMLElement;
     for (const hidden of shown.querySelectorAll(".sr-only")) hidden.remove();
     expect(shown.textContent).not.toMatch(/#[0-9a-f]{6}|\d\s?px\b/i);
+    // Nor a ratio, a file name or a protocol (UI rules §8.3, #1738).
+    expect(simpleModeCodes([shown.textContent ?? ""])).toEqual([]);
     const size = screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement;
     expect([...size.options].map((option) => option.text)).toEqual([
       "Smaller",

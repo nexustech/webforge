@@ -105,7 +105,7 @@ export function NameDialog({
     // The switch counts only while it's shown.
     toModel: ({ name, option: on }) => ({
       name: name.trim(),
-      option: on && option !== undefined && option.shown(name.trim()),
+      option: on && option?.shown(name.trim()),
     }),
     check: ({ name }) => {
       const typed = name.trim();

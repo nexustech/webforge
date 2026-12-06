@@ -84,7 +84,7 @@ const SEARCH_FROM = 6;
  */
 export function StudioOwnColours(props: StudioOwnColoursProps) {
   const id = useId();
-  // Simple mode shows no ratio and no hex code (UI rules §8.3, #1738).
+  // Simple mode's warnings have no ratio (UI rules §8.3, #1738).
   const advanced = useEditorLevel() === "advanced";
   const { colors } = props;
   const [query, setQuery] = useState("");
@@ -149,7 +149,6 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
                   <div className="flex items-center gap-2">
                     <ColourPicker
                       value={hexOf(colour.color)}
-                      code={advanced}
                       aria-label={t("theme.studio.own.colour", { name: colour.name })}
                       onChoose={(hex) => props.onSetColor(colour.id, hexToOklch(hex))}
                       onPreview={(hex) => props.preview?.(colour.id).show(hexToOklch(hex))}

@@ -100,7 +100,10 @@ describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
     expect(items()[0]?.textContent).toContain(
       "As text, hard to read on Surface in reversed sections",
     );
-    expect(simpleModeCodes(items().map((item) => item.textContent ?? ""))).toEqual([]);
+    // The colour's own code stays, as Theme Studio shows codes in either mode (LF-16).
+    expect(simpleModeCodes([screen.getByText(/^As text, hard to read/).textContent ?? ""])).toEqual(
+      [],
+    );
   });
 
   it("finds a colour by name in a long list", async () => {

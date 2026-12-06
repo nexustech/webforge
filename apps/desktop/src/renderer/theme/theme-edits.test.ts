@@ -996,7 +996,7 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
       "Sky",
     );
     expect(said.at(-1)).toBe("“Sky” used in place of a colour outside your theme on 1 page");
-    expect(simpleModeCodes([said.at(-1) ?? "", labels().at(-1) ?? ""])).toEqual([]);
+    expect(simpleModeCodes([String(said.at(-1)), labels().at(-1) ?? ""])).toEqual([]);
   });
 
   it("counts the pages that show its uses, each once (PR 1324's review)", () => {

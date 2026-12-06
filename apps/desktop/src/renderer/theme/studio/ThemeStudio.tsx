@@ -42,7 +42,6 @@ import {
   setLook,
   setOwnColor,
   setPaletteColor,
-  setTextScale,
   setTextStep,
   setToken,
   switchPreset,
@@ -435,7 +434,6 @@ export function ThemeStudio({
             <StudioText
               theme={theme}
               onStep={(style, change) => void setTextStep(session, asks, style, change)}
-              onScale={(scale) => void setTextScale(session, asks, scale)}
               onLinks={(underline) => {
                 if (LINKS !== undefined) void setToken(session, asks, LINKS, underline);
               }}

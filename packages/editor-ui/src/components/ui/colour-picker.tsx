@@ -13,6 +13,7 @@ import {
   parseHex,
   shownHue,
 } from "../../lib/colour.js";
+import { useEditorLevel } from "../edit/editor-level.js";
 import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
 import { POPOVER_EDGE_ROOM, POPOVER_SURFACE_CLASSES } from "./point-popover.js";
@@ -67,12 +68,6 @@ export type ColourPickerProps = {
    * {@link onChoose} just before; else (Escape, or back where it began) the page shows its own again.
    */
   readonly onPreviewEnd?: ((chosen: boolean) => void) | undefined;
-  /**
-   * Its hex code: the box to type one in, and the codes a screen reader hears. Shown unless false,
-   * as Simple mode has it, which shows no codes (UI rules §8.3, #1738): the area, the hue, the
-   * eyedropper and the site's colours still choose one.
-   */
-  readonly code?: boolean | undefined;
 };
 
 /**
@@ -82,7 +77,9 @@ export type ColourPickerProps = {
  * beside the one shown, and goes back to it (#1408). The colour is chosen once, when it closes by
  * Done or a click away; Cancel and Escape leave it as it was. A hex code that isn't one is refused,
  * saying why. Where the page can show a colour at once, each one shown is offered to it while it's
- * chosen (5.30).
+ * chosen (5.30). Its hex box is there in either mode, so a brand colour's code can be typed (5.26,
+ * product/18); in Simple mode the colours it names for a screen reader have no code (UI rules §8.3,
+ * #1738).
  */
 export function ColourPicker({
   id,
@@ -97,8 +94,9 @@ export function ColourPicker({
   onChoose,
   onPreview,
   onPreviewEnd,
-  code = true,
 }: ColourPickerProps) {
+  // The codes said in the names of "before", "now" and the site's colours: Advanced mode's only.
+  const namesCode = useEditorLevel() === "advanced";
   const codeId = useId();
   const hexId = useId();
   const errorId = useId();
@@ -282,19 +280,15 @@ export function ColourPicker({
           type="button"
           aria-labelledby={labelledBy}
           aria-label={label}
-          aria-describedby={
-            [code ? codeId : undefined, describedBy].filter(Boolean).join(" ") || undefined
-          }
+          aria-describedby={[codeId, describedBy].filter(Boolean).join(" ")}
           disabled={disabled}
           data-slot="colour-picker-trigger"
           className={cn(fieldControlClass, "h-7 w-9 shrink-0 cursor-pointer p-0.5", className)}
         >
           <Swatch colour={open ? hex : value} className="block size-full" />
-          {code ? (
-            <span id={codeId} className="sr-only">
-              {open ? hex : value}
-            </span>
-          ) : null}
+          <span id={codeId} className="sr-only">
+            {open ? hex : value}
+          </span>
         </button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -327,7 +321,7 @@ export function ColourPicker({
             <button
               type="button"
               aria-label={
-                code
+                namesCode
                   ? t("ui.colourPicker.beforeName", { hex: opened })
                   : t("ui.colourPicker.beforeNameNoCode")
               }
@@ -340,7 +334,9 @@ export function ColourPicker({
             </button>
             <div
               role="img"
-              aria-label={code ? t("ui.colourPicker.nowName", { hex }) : t("ui.colourPicker.now")}
+              aria-label={
+                namesCode ? t("ui.colourPicker.nowName", { hex }) : t("ui.colourPicker.now")
+              }
               data-slot="colour-picker-now"
               className="flex flex-col gap-0.5"
             >
@@ -398,60 +394,54 @@ export function ColourPicker({
               style={{ left: `${(hue / 359) * 100}%` }}
             />
           </div>
-          {code || EyeDropper !== undefined ? (
-            <div className="flex items-start gap-1.5">
-              {code ? (
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <label htmlFor={hexId} className="sr-only">
-                    {t("ui.colourPicker.hex")}
-                  </label>
-                  <input
-                    id={hexId}
-                    className={cn(fieldControlClass, "h-7 w-full font-mono text-xs")}
-                    value={typed ?? hex}
-                    spellCheck={false}
-                    aria-invalid={refused || undefined}
-                    aria-describedby={refused ? errorId : undefined}
-                    onChange={(event) => {
-                      setTyped(event.currentTarget.value);
-                      setRefused(false);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        applyTyped();
-                      }
-                    }}
-                    onBlur={applyTyped}
-                  />
-                </div>
-              ) : null}
-              {EyeDropper === undefined ? null : (
-                <WithTooltip tooltip={t("ui.colourPicker.pick")}>
-                  <button
-                    type="button"
-                    aria-label={t("ui.colourPicker.pick")}
-                    className={cn(
-                      fieldControlClass,
-                      "flex size-7 shrink-0 items-center justify-center p-0 [&_svg]:size-4",
-                    )}
-                    onClick={pick}
-                  >
-                    <PipetteIcon aria-hidden />
-                  </button>
-                </WithTooltip>
-              )}
+          <div className="flex items-start gap-1.5">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <label htmlFor={hexId} className="sr-only">
+                {t("ui.colourPicker.hex")}
+              </label>
+              <input
+                id={hexId}
+                className={cn(fieldControlClass, "h-7 w-full font-mono text-xs")}
+                value={typed ?? hex}
+                spellCheck={false}
+                aria-invalid={refused || undefined}
+                aria-describedby={refused ? errorId : undefined}
+                onChange={(event) => {
+                  setTyped(event.currentTarget.value);
+                  setRefused(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    applyTyped();
+                  }
+                }}
+                onBlur={applyTyped}
+              />
             </div>
-          ) : null}
-          {code ? (
-            <p
-              id={errorId}
-              aria-live="polite"
-              className={cn("m-0 text-2xs text-destructive-text", refused ? undefined : "sr-only")}
-            >
-              {refused ? t("ui.colourPicker.hexRefused") : ""}
-            </p>
-          ) : null}
+            {EyeDropper === undefined ? null : (
+              <WithTooltip tooltip={t("ui.colourPicker.pick")}>
+                <button
+                  type="button"
+                  aria-label={t("ui.colourPicker.pick")}
+                  className={cn(
+                    fieldControlClass,
+                    "flex size-7 shrink-0 items-center justify-center p-0 [&_svg]:size-4",
+                  )}
+                  onClick={pick}
+                >
+                  <PipetteIcon aria-hidden />
+                </button>
+              </WithTooltip>
+            )}
+          </div>
+          <p
+            id={errorId}
+            aria-live="polite"
+            className={cn("m-0 text-2xs text-destructive-text", refused ? undefined : "sr-only")}
+          >
+            {refused ? t("ui.colourPicker.hexRefused") : ""}
+          </p>
           {offered.length === 0 ? null : (
             <div className="flex flex-col gap-1">
               <span id={coloursId} className="text-2xs text-muted-foreground">
@@ -462,7 +452,9 @@ export function ColourPicker({
                   <li key={each}>
                     <button
                       type="button"
-                      aria-label={code ? each : t("ui.colourPicker.usedColour", { n: index + 1 })}
+                      aria-label={
+                        namesCode ? each : t("ui.colourPicker.usedColour", { n: index + 1 })
+                      }
                       aria-pressed={each === hex}
                       className={cn(
                         fieldControlClass,

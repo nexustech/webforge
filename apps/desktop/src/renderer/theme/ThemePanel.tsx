@@ -17,7 +17,6 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import {
-  type ContrastIssue,
   catalogueFont,
   contrastIssues,
   FONT_PAIRINGS,
@@ -35,7 +34,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnThemes } from "../editor/own-themes.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../editor/theme-preview.js";
 import { useDocument } from "../editor/use-document.js";
-import { shownRatio, TEXT_PX, themeFieldRenderers } from "../fields/index.js";
+import { TEXT_PX, themeFieldRenderers } from "../fields/index.js";
 import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { useOwnThemeList } from "./own-themes-list.js";
@@ -45,7 +44,6 @@ import {
   COLOR_WORDS,
   presetName,
   QUICK_COLORS,
-  ROLE_NAMES,
   setColor,
   setFont,
   setPairing,
@@ -56,7 +54,7 @@ import {
   TEXT_SCALES,
   type ThemeAsks,
   type ThemeSiteWide,
-  textScaleChoice,
+  textScaleOf,
   themeName,
   withPaletteColor,
 } from "./theme-edits.js";
@@ -67,6 +65,9 @@ const FONT_ROLES = ["heading", "body", "accent"] as const;
 
 /** The pairing value of fonts that are no pairing: the person's own choice. */
 const OWN_PAIRING = "own";
+
+/** Simple mode's text size value of sizes set one by one, in Theme Studio or Advanced mode. */
+const OWN_SCALE = "own";
 
 /**
  * What shows the Theme tab's colour `name` (`color.primary`) while it's dragged (5.30, OL-18): the
@@ -231,13 +232,18 @@ function themeFields(
 
 /** Simple mode's one text size for the site (LF-16), "Your own" once sized style by style. */
 function textScaleField(theme: ThemeTokens): EditPanelField {
+  const scale = textScaleOf(theme);
   return {
     kind: "select",
     name: "textScale",
     group: "content",
     optionGroup: GROUPS.textSizes,
     label: t("theme.textScale"),
-    ...textScaleChoice(theme),
+    options: [
+      ...TEXT_SCALES.map((each) => ({ label: t(`theme.textScale.${each}`), value: each })),
+      ...(scale === undefined ? [{ label: t("theme.textScale.own"), value: OWN_SCALE }] : []),
+    ],
+    value: scale ?? OWN_SCALE,
   };
 }
 

@@ -68,7 +68,6 @@ export function ThemeColorField({
         <ColourPicker
           id={id}
           value={hex}
-          code={code}
           aria-labelledby={labelId}
           aria-describedby={warnings.length === 0 ? undefined : warningsId}
           disabled={disabled}

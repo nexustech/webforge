@@ -108,9 +108,8 @@ function ColourRow({
                 field={{
                   kind: "themeColor",
                   label: name,
+                  // Its hex code in either mode: Theme Studio is where Simple mode has them (LF-16).
                   warnings: contrastWarnings(issues, palette, role, advanced),
-                  // Simple mode shows no hex code (UI rules §8.3, #1738).
-                  code: advanced,
                 }}
                 value={color}
                 onChange={(next) => {

@@ -1,12 +1,21 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type EditorLevel, EditorLevelProvider } from "../edit/editor-level.js";
 import { ColourPicker } from "./colour-picker.js";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+/** Renders at the editor's `level`: the codes in its names are Advanced mode's only (#1738). */
+const atLevel =
+  (level: EditorLevel) =>
+  ({ children }: { readonly children: ReactNode }) => (
+    <EditorLevelProvider level={level}>{children}</EditorLevelProvider>
+  );
 
 /** The picker on `value`, named "Brand", and what it reports. */
 function setUp(value = "#1f6feb") {
@@ -226,6 +235,7 @@ describe("the colour picker (5.26, OL-19)", () => {
     const onChoose = vi.fn();
     render(
       <ColourPicker value="#1f6feb" aria-label="Brand" colours={colours} onChoose={onChoose} />,
+      { wrapper: atLevel("advanced") },
     );
     expect(colours).not.toHaveBeenCalled();
     const user = userEvent.setup({ delay: null });
@@ -359,6 +369,7 @@ describe("Done, Cancel, and the colour before beside the colour now (#1408)", ()
         onPreview={onPreview}
         onPreviewEnd={onPreviewEnd}
       />,
+      { wrapper: atLevel("advanced") },
     );
     const user = userEvent.setup({ delay: null });
     await user.click(screen.getByRole("button", { name: "Brand" }));
@@ -432,6 +443,29 @@ describe("Done, Cancel, and the colour before beside the colour now (#1408)", ()
     await user.type(hex(), "#abcdef");
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(onChoose).toHaveBeenCalledExactlyOnceWith("#abcdef");
+  });
+
+  it("names before, now and the site's colours with no code in Simple mode, its hex box kept (#1738)", async () => {
+    render(
+      <ColourPicker
+        value="#1f6feb"
+        aria-label="Brand"
+        colours={() => ["#c0392b"]}
+        onChoose={vi.fn()}
+      />,
+      { wrapper: atLevel("simple") },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Brand" }));
+
+    expect(screen.getByRole("button", { name: "Before. Go back to it" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Now" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Colour 1" })).toBeTruthy();
+    // The box stays, so a brand colour's code can be typed in either mode (5.26, product/18).
+    expect(screen.getByRole("textbox", { name: "Hex code" })).toBeTruthy();
+    const names = [...document.body.querySelectorAll("[aria-label]")].map(
+      (each) => each.getAttribute("aria-label") ?? "",
+    );
+    expect(names.filter((name) => /#[0-9a-f]{6}/i.test(name))).toEqual([]);
   });
 
   it("shows the colour before beside the colour now, each named, and goes back to it, staying open", async () => {

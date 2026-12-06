@@ -482,27 +482,6 @@ export function textScaleOf(theme: ThemeTokens): TextScale | undefined {
   });
 }
 
-/** The Text size choice for sizes set one by one, which none of {@link TEXT_SCALES} gives. */
-export const OWN_SCALE = "own";
-
-/**
- * Simple mode's Text size choice for `theme`, on the Theme tab and in Theme Studio alike (LF-16,
- * #1738): each of {@link TEXT_SCALES} by name, and *Your own* while the sizes are none of them.
- */
-export function textScaleChoice(theme: ThemeTokens): {
-  readonly options: readonly { readonly label: string; readonly value: string }[];
-  readonly value: string;
-} {
-  const scale = textScaleOf(theme);
-  return {
-    options: [
-      ...TEXT_SCALES.map((each) => ({ label: t(`theme.textScale.${each}`), value: each })),
-      ...(scale === undefined ? [{ label: t("theme.textScale.own"), value: OWN_SCALE }] : []),
-    ],
-    value: scale ?? OWN_SCALE,
-  };
-}
-
 /**
  * Sets every text style's size to `scale`'s (Simple mode's Text size, LF-16): one step, "Changed
  * text size", or none if they are that already.

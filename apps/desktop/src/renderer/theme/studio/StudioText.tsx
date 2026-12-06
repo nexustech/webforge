@@ -1,4 +1,4 @@
-import { cn, fieldControlClass, useEditorLevel } from "@webforge/editor-ui";
+import { cn, fieldControlClass } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
   LINK_UNDERLINES,
@@ -10,7 +10,6 @@ import {
 import { oklchCss } from "@webforge/themes";
 import { type CSSProperties, useId } from "react";
 import { previewFamily, TEXT_PX } from "../../fields/index.js";
-import { TEXT_SCALES, type TextScale, textScaleChoice } from "../theme-edits.js";
 
 /** A text style's step, as the type scale keeps it. */
 type TextStep = ThemeTokens["typeScale"][TextStyle];
@@ -62,23 +61,17 @@ function StepSelect<V extends string | number>({
 /**
  * Theme Studio's text (F-DS-7): each text style, Heading 1 to small text, shown in itself, with
  * its size, weight and line height; then links, their underline shown on a sample that underlines
- * them on hover too, as the site does. Each change is one step. Simple mode, which shows no px (UI
- * rules §8.3, #1738), sizes them all at once by the Theme tab's Text size (LF-16), in place of each
- * style's size.
+ * them on hover too, as the site does. Each change is one step.
  */
 export function StudioText({
   theme,
   onStep,
-  onScale,
   onLinks,
 }: {
   readonly theme: ThemeTokens;
   readonly onStep: (style: TextStyle, change: Partial<TextStep>) => void;
-  readonly onScale: (scale: TextScale) => void;
   readonly onLinks: (underline: ThemeTokens["links"]["underline"]) => void;
 }) {
-  const advanced = useEditorLevel() === "advanced";
-  const scaleId = useId();
   const sizeId = useId();
   const weightId = useId();
   const leadingId = useId();
@@ -99,33 +92,14 @@ export function StudioText({
   const textColour = oklchCss(theme.colors["base-content"]);
   return (
     <div className="flex flex-col gap-4">
-      {advanced ? null : (
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span id={scaleId} className="font-medium">
-            {t("theme.textScale")}
-          </span>
-          <div className="w-40">
-            <StepSelect
-              labelledBy={scaleId}
-              {...textScaleChoice(theme)}
-              onChange={(value) => {
-                const scale = TEXT_SCALES.find((each) => each === value);
-                if (scale !== undefined) onScale(scale);
-              }}
-            />
-          </div>
-        </div>
-      )}
       <table className="w-full border-collapse text-xs">
         <caption className="sr-only">{t("theme.studio.section.text")}</caption>
         <thead>
           <tr>
             <td />
-            {advanced ? (
-              <th id={sizeId} scope="col" className="w-24 pb-1 text-left font-medium">
-                {t("theme.studio.size")}
-              </th>
-            ) : null}
+            <th id={sizeId} scope="col" className="w-24 pb-1 text-left font-medium">
+              {t("theme.studio.size")}
+            </th>
             <th id={weightId} scope="col" className="w-28 pb-1 pl-2 text-left font-medium">
               {t("theme.studio.weight")}
             </th>
@@ -155,16 +129,14 @@ export function StudioText({
                 >
                   {t(`theme.textStyle.${style}`)}
                 </th>
-                {advanced ? (
-                  <td className="py-1.5">
-                    <StepSelect
-                      labelledBy={`${nameId} ${sizeId}`}
-                      value={step.size}
-                      options={sizes}
-                      onChange={(size) => onStep(style, { size })}
-                    />
-                  </td>
-                ) : null}
+                <td className="py-1.5">
+                  <StepSelect
+                    labelledBy={`${nameId} ${sizeId}`}
+                    value={step.size}
+                    options={sizes}
+                    onChange={(size) => onStep(style, { size })}
+                  />
+                </td>
                 <td className="py-1.5 pl-2">
                   <StepSelect
                     labelledBy={`${nameId} ${weightId}`}

@@ -178,8 +178,8 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(onChange).not.toHaveBeenLastCalledWith("[#000000]/50");
     cleanup();
 
-    // Its hex code is typed in Advanced mode; Simple mode shows none (#1738, below).
-    const custom = setUp("[#1f6feb]/50");
+    // Its hex code can be typed in either mode (5.26, product/18).
+    const custom = setUp("[#1f6feb]/50", { level: "simple" });
     expect(custom.swatch("Another colour…")).toBe("#1f6feb");
     expect(screen.getByText(/Off the theme/)).toBeTruthy();
     // Its opacity, as a theme colour's.
@@ -266,19 +266,11 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(screen.getByText(/less than the 4\.5:1 this text needs/)).toBeTruthy();
   });
 
-  it("warns with no ratio, and shows no hex code, in Simple mode (#1738)", async () => {
+  it("warns with no ratio in Simple mode (#1738)", () => {
     const simple = { level: "simple" as const };
     setUp("[#808080]", { ...simple, textStyles: ["body"] });
     expect(screen.getByText("Hard to read on the page.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Another colour" }));
-    expect(screen.queryByRole("textbox", { name: "Hex code" })).toBeNull();
-    const picker = screen.getByRole("dialog", { name: "Colour picker" });
-    const texts = [document.body.textContent ?? ""];
-    for (const named of document.body.querySelectorAll("[aria-label]")) {
-      texts.push(named.getAttribute("aria-label") ?? "");
-    }
-    expect(picker).toBeTruthy();
-    expect(simpleModeCodes(texts)).toEqual([]);
+    expect(simpleModeCodes([document.body.textContent ?? ""])).toEqual([]);
     cleanup();
     // An icon's or a logo's: in words too.
     setUp("primary/20", { ...simple, graphic: true });
