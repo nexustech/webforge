@@ -45,7 +45,12 @@ const meta = {
   args: { shown: "siteCreated" },
   render: (args, { globals }) => (
     <div className="h-48">
-      <Toaster theme={globals.theme === "light" ? "light" : "dark"} />
+      {/* Each notice stays until the story is left, however late its screenshot (#2057): those
+          that set no time of their own would close after Sonner's 4 s. */}
+      <Toaster
+        theme={globals.theme === "light" ? "light" : "dark"}
+        duration={Number.POSITIVE_INFINITY}
+      />
       <Notice {...args} />
     </div>
   ),
