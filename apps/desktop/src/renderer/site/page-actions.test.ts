@@ -473,6 +473,29 @@ describe("Page Settings (F-SET-2)", () => {
     expect(renamedFileName(site(), team, "Crew")).toBe("crew.html");
   });
 
+  it("moves a file left as it was with a new title, as a rename does, so it keeps following it (#1738)", () => {
+    const { session, site, add } = setUp();
+    const about = add("About");
+    const team = add("Team");
+
+    // Simple mode sends the file as it was: it follows the title.
+    changePageSettings(session, about, settingsOf(site(), about, { title: "Our story" }));
+    expect(site().pages[about]).toMatchObject({ title: "Our story", slug: "our-story" });
+    // So a rename in the Pages panel still moves it.
+    renamePage(session, about, "Who we are");
+    expect(site().pages[about]?.slug).toBe("who-we-are");
+
+    // Advanced mode: a file typed with a new title is the person's, and stays on the next rename.
+    changePageSettings(
+      session,
+      team,
+      settingsOf(site(), team, { title: "Our team", slug: "people" }),
+    );
+    expect(site().pages[team]).toMatchObject({ title: "Our team", slug: "people" });
+    changePageSettings(session, team, settingsOf(site(), team, { title: "Crew" }));
+    expect(site().pages[team]).toMatchObject({ title: "Crew", slug: "people" });
+  });
+
   it("keeps the title when it is emptied, and drops an empty description", () => {
     const { session, site, add } = setUp();
     const about = add("About");

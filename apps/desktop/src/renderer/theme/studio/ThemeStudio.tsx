@@ -7,6 +7,7 @@ import {
   TabsList,
   TabsTrigger,
   toast,
+  useEditorLevel,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type Oklch, type OneOffUse, oneOffUsesIn, type ThemeTokens } from "@webforge/model";
@@ -150,6 +151,7 @@ export function ThemeStudio({
   }));
   const theme = useDocument(session, (site) => site.theme);
   const media = useDocument(session, (site) => site.media);
+  const advanced = useEditorLevel() === "advanced";
   const own = useOwnThemeList(ownThemes, theme);
   const { library } = session;
   const groups = useMemo(() => lookKinds(library), [library]);
@@ -400,7 +402,9 @@ export function ThemeStudio({
               onAdd={async (hex, name) =>
                 (await addOneOffToOwnColors(session, asks, hex, name, isColorField)) !== undefined
               }
-              onUseNearest={(hex) => void applyNearestOwnColor(session, asks, hex, isColorField)}
+              onUseNearest={(hex) =>
+                void applyNearestOwnColor(session, asks, hex, isColorField, advanced)
+              }
               onShow={(hex, key) => {
                 const use = oneOffs
                   .find((each) => each.hex === hex)

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./theme.css": "./src/theme.css",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./simple-mode": "./src/simple-mode.ts"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006",

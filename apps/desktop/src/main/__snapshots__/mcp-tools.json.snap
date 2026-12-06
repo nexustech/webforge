@@ -25,8 +25,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -65,8 +64,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -101,8 +99,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -141,8 +138,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -263,8 +259,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -303,8 +298,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -393,8 +387,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -433,8 +426,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -492,8 +484,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -532,8 +523,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -588,8 +578,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -628,8 +617,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -702,8 +690,7 @@
                 },
                 "pageId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -742,8 +729,7 @@
                 },
                 "sharedSectionId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                 }
               },
               "required": [
@@ -793,8 +779,7 @@
       "properties": {
         "pageId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "A page's id, as the outline gives it."
         }
       },
@@ -812,8 +797,7 @@
       "properties": {
         "pageId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "A page's id, as the outline gives it."
         },
         "title": {
@@ -840,8 +824,7 @@
       "properties": {
         "pageId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "A page's id, as the outline gives it."
         },
         "direction": {
@@ -873,8 +856,7 @@
       "properties": {
         "pageId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "A page's id, as the outline gives it."
         },
         "title": {
@@ -1383,8 +1365,7 @@
       "properties": {
         "mediaId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
         }
       },
       "required": [

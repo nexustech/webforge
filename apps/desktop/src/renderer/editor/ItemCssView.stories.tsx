@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { EditorLevelProvider, FieldRenderersProvider } from "@webforge/editor-ui";
+import { FieldRenderersProvider } from "@webforge/editor-ui";
+import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
@@ -15,7 +16,7 @@ import type { ItemCssServices } from "./ItemCssView.js";
 // Advanced mode's CSS tab (3.14, CT-7), at the end of the Edit panel's Advanced tab, on a Heading
 // with a colour and a shadow of its own. Storybook has no canvas styles worker: a stand-in writes
 // the item and its rules as the export would.
-const meta = { title: "Edit/CSS tab" } satisfies Meta;
+const meta = { title: "Edit/CSS tab", decorators: [inAdvancedMode] } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -75,9 +76,7 @@ function Panel({
   return (
     <FieldRenderersProvider renderers={renderers}>
       <div className="h-[900px] w-80 bg-panel text-foreground">
-        <EditorLevelProvider level="advanced">
-          <EditPanelHost session={session} flush={() => undefined} itemCss={css} />
-        </EditorLevelProvider>
+        <EditPanelHost session={session} flush={() => undefined} itemCss={css} />
       </div>
     </FieldRenderersProvider>
   );

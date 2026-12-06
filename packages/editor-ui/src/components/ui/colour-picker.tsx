@@ -13,6 +13,7 @@ import {
   parseHex,
   shownHue,
 } from "../../lib/colour.js";
+import { useEditorLevel } from "../edit/editor-level.js";
 import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
 import { POPOVER_EDGE_ROOM, POPOVER_SURFACE_CLASSES } from "./point-popover.js";
@@ -76,7 +77,9 @@ export type ColourPickerProps = {
  * beside the one shown, and goes back to it (#1408). The colour is chosen once, when it closes by
  * Done or a click away; Cancel and Escape leave it as it was. A hex code that isn't one is refused,
  * saying why. Where the page can show a colour at once, each one shown is offered to it while it's
- * chosen (5.30).
+ * chosen (5.30). Its hex box is there in either mode, so a brand colour's code can be typed (5.26,
+ * product/18); in Simple mode the colours it names for a screen reader have no code (UI rules §8.3,
+ * #1738).
  */
 export function ColourPicker({
   id,
@@ -92,6 +95,8 @@ export function ColourPicker({
   onPreview,
   onPreviewEnd,
 }: ColourPickerProps) {
+  // The codes said in the names of "before", "now" and the site's colours: Advanced mode's only.
+  const namesCode = useEditorLevel() === "advanced";
   const codeId = useId();
   const hexId = useId();
   const errorId = useId();
@@ -275,15 +280,20 @@ export function ColourPicker({
           type="button"
           aria-labelledby={labelledBy}
           aria-label={label}
-          aria-describedby={[codeId, describedBy].filter(Boolean).join(" ")}
+          // Its code, as "before" and "now" say theirs: Advanced mode's only (#1738).
+          aria-describedby={
+            [namesCode ? codeId : undefined, describedBy].filter(Boolean).join(" ") || undefined
+          }
           disabled={disabled}
           data-slot="colour-picker-trigger"
           className={cn(fieldControlClass, "h-7 w-9 shrink-0 cursor-pointer p-0.5", className)}
         >
           <Swatch colour={open ? hex : value} className="block size-full" />
-          <span id={codeId} className="sr-only">
-            {open ? hex : value}
-          </span>
+          {namesCode && (
+            <span id={codeId} className="sr-only">
+              {open ? hex : value}
+            </span>
+          )}
         </button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -315,7 +325,11 @@ export function ColourPicker({
           <div className="grid grid-cols-2 gap-1.5 text-2xs text-muted-foreground">
             <button
               type="button"
-              aria-label={t("ui.colourPicker.beforeName", { hex: opened })}
+              aria-label={
+                namesCode
+                  ? t("ui.colourPicker.beforeName", { hex: opened })
+                  : t("ui.colourPicker.beforeNameNoCode")
+              }
               data-slot="colour-picker-before"
               className="flex cursor-pointer flex-col gap-0.5 rounded-sm text-left outline-none focus-visible:focus-ring"
               onClick={() => show(hsvFor(opened, undefined))}
@@ -325,7 +339,9 @@ export function ColourPicker({
             </button>
             <div
               role="img"
-              aria-label={t("ui.colourPicker.nowName", { hex })}
+              aria-label={
+                namesCode ? t("ui.colourPicker.nowName", { hex }) : t("ui.colourPicker.now")
+              }
               data-slot="colour-picker-now"
               className="flex flex-col gap-0.5"
             >
@@ -437,11 +453,11 @@ export function ColourPicker({
                 {t("ui.colourPicker.used")}
               </span>
               <ul aria-labelledby={coloursId} className="m-0 flex list-none flex-wrap gap-1 p-0">
-                {offered.map((each) => (
+                {offered.map((each, index) => (
                   <li key={each}>
                     <button
                       type="button"
-                      aria-label={each}
+                      aria-label={namesCode ? each : t("ui.otherColour", { n: index + 1 })}
                       aria-pressed={each === hex}
                       className={cn(
                         fieldControlClass,

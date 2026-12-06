@@ -26,6 +26,11 @@ const PROBES: readonly (readonly [string, boolean])[] = [
   ["raw as string", false],
   ["record as Record<string, Page>", false],
   ["raw as PageIdLike", false],
+  // A record indexed by a key cast to never (#1968), in brackets too; not a cast to never alone.
+  ["record[raw as never]", true],
+  ["record[(raw as never)]", true],
+  ["record[raw]", false],
+  ["raw as never", false],
 ];
 
 const folder = mkdtempSync(join(tmpdir(), "branded-id-cast-"));

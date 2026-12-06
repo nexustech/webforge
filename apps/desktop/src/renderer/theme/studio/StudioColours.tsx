@@ -1,4 +1,4 @@
-import { WithTooltip } from "@webforge/editor-ui";
+import { useEditorLevel, WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
   type ColorRole,
@@ -15,7 +15,8 @@ import {
   shadeOf,
 } from "@webforge/themes";
 import { type CSSProperties, useId } from "react";
-import { shownRatio, ThemeColorField, type ThemeColorPreview } from "../../fields/index.js";
+import { ThemeColorField, type ThemeColorPreview } from "../../fields/index.js";
+import { contrastWarnings } from "../contrast-warnings.js";
 import { ROLE_NAMES } from "../theme-edits.js";
 
 /** The palettes side by side (F-DS-7): the page's colours, and reversed sections'. */
@@ -53,22 +54,6 @@ const ROLES: readonly ColorRole[] = [
 
 const isShaded = (role: ColorRole) => (SHADED_ROLES as readonly string[]).includes(role);
 
-/** What `role`'s contrast lacks in `palette`, from the theme's `issues`, as its cell says it. */
-function warningsOf(issues: readonly ContrastIssue[], palette: Palette, role: ColorRole) {
-  return issues.flatMap((issue) => {
-    if (issue.palette !== palette) return [];
-    if (issue.background !== role && issue.foreground !== role) return [];
-    return [
-      t("theme.contrast.hardToReadRatio", {
-        foreground: t(ROLE_NAMES[issue.foreground]),
-        background: t(ROLE_NAMES[issue.background]),
-        ratio: shownRatio(issue.ratio),
-        needed: issue.required,
-      }),
-    ];
-  });
-}
-
 /** A colour's shades (2.1), lightest first, as small swatches named by their step. */
 function Shades({ name, color }: { readonly name: string; readonly color: Oklch }) {
   return (
@@ -103,6 +88,7 @@ function ColourRow({
   readonly preview?: ((palette: Palette, role: ColorRole) => ThemeColorPreview) | undefined;
 }) {
   const nameId = useId();
+  const advanced = useEditorLevel() === "advanced";
   const name = t(ROLE_NAMES[role]);
   const colours = { colors: theme.colors, inverse: inverseColors(theme) };
   return (
@@ -122,7 +108,9 @@ function ColourRow({
                 field={{
                   kind: "themeColor",
                   label: name,
-                  warnings: warningsOf(issues, palette, role),
+                  // The ratio in Advanced mode only (#1738). The field keeps its hex code in either
+                  // mode: Theme Studio is where Simple mode has them (LF-16).
+                  warnings: contrastWarnings(issues, palette, role, advanced),
                 }}
                 value={color}
                 onChange={(next) => {

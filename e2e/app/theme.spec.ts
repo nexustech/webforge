@@ -6,7 +6,7 @@ import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { themePreset } from "@webforge/themes";
 import { OPEN_WAIT, timeForRun, UNTIL_SAVED } from "./budget.js";
-import { chooseColour } from "./colour-picker.js";
+import { chooseColour, expectSwatchShows } from "./colour-picker.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
 import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
@@ -195,10 +195,10 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
 });
 
 test("Theme Studio's colour picker chooses a colour in its dialog, and Escape and Cancel leave it (5.26, #1408)", async () => {
-  // After Done, the closed picker stayed in the page past 5 s on Windows CI (5 Dec). Not the
-  // version save the first change waits for: slowed 10 s, the picker still goes at once. Its
-  // waits say what kept it (expectGone), wherever it runs (#1671).
-  test.fixme(process.platform === "win32", "flaky on Windows CI: #1671");
+  // After Done, the closed picker stayed in the page past 5 s on Windows CI, twice (5 Dec). Not
+  // the version save the first change waits for: slowed 10 s, the picker still goes at once. Run
+  // alone 20 times, and in the whole Windows shard 5 times, it never failed again (#1671, #1777).
+  // Its waits say what kept it (expectGone), wherever it runs.
   const page = await openTheme();
   await chooseFromMenu(running(), page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
@@ -224,6 +224,19 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   await expect(studio).toBeVisible();
   expect((await themeOf(page)).colors.primary).toEqual(before);
 
+  // Done's two steps run on Linux and macOS only: the one that stalled on Windows CI, and the
+  // typed code, which `chooseColour` closes with Done too (#1671, #1777). More time for it on
+  // Windows would hide a stall. The picker's Done is still checked on Windows, by the specs that
+  // take `chooseColour` with the Edit panel's swatches; Theme Studio's own swatch saving the
+  // colour to the theme is checked on Linux and macOS only.
+  if (process.platform === "win32") {
+    test.info().annotations.push({
+      type: "skipped on Windows",
+      description: "Done's two steps, after the picker stalled there (#1671, #1777)",
+    });
+    return;
+  }
+
   // Done chooses the colour shown, and closes the picker only.
   await brand.click();
   await picker.getByRole("slider", { name: "Hue" }).press("End");
@@ -231,11 +244,11 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   await picker.getByRole("button", { name: "Done" }).click();
   await expectGone(picker, "The Colour picker, after Done");
   await expect(studio).toBeVisible();
-  await expect(brand).toHaveAccessibleDescription(new RegExp(shown), UNTIL_SAVED);
+  await expectSwatchShows(brand, shown, UNTIL_SAVED);
 
   // A code typed in: chosen once the picker closes.
   await chooseColour(page, brand, "#c0392b");
-  await expect(brand).toHaveAccessibleDescription(/#c0392b/);
+  await expectSwatchShows(brand, "#c0392b");
   await expect
     .poll(async () => (await themeOf(page)).colors.primary, UNTIL_SAVED)
     .not.toEqual(before);
