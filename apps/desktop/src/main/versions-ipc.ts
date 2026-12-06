@@ -1,6 +1,6 @@
 import { fillFromSitePackage } from "@webforge/storage";
 import type { IpcMain } from "electron";
-import type { SaveVersionResult } from "../shared/ipc/versions.js";
+import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerIpcHandler } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
@@ -86,7 +86,7 @@ export function registerVersionsHandlers(
   const save = async (
     sessionId: string,
     name: string,
-    reason: "manual" | "before-restore" | "before-site-wide",
+    reason: RequestedVersionReason,
   ): Promise<SaveVersionResult> => {
     const site = session.forSession(sessionId);
     const stale = site.staleReason();

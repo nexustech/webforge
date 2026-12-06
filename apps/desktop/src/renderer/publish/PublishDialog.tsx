@@ -209,6 +209,30 @@ function focusPastUnpublished(event: Event): void {
   first.focus();
 }
 
+/** The dialog's one primary (#1744): the Publish of the destination last published to. */
+const PRIMARY = "[data-publish-primary]:not(:disabled)";
+
+/** Whether a destination can be published to: its sign-in saved, and a Netlify one's site made (4.4b). */
+function ready({ destination, signIn }: ListedDestination): boolean {
+  return signIn === "saved" && (destination.kind !== "netlify" || destination.siteId !== undefined);
+}
+
+/**
+ * The destination whose Publish is the dialog's one primary (#1744): the one the site was last
+ * published to, even while it needs its password again, so the coloured Publish never moves to
+ * another host. While none was (or it's been removed since), the first that `canPublish`, else the first.
+ */
+function primaryOf(
+  listed: readonly ListedDestination[],
+  canPublish: (each: ListedDestination) => boolean,
+): string | undefined {
+  return (
+    listed.find(({ lastPublished }) => lastPublished === true) ??
+    listed.find(canPublish) ??
+    listed[0]
+  )?.destination.id;
+}
+
 /**
  * Publish (F-PB-1, 4.4a): the site's publish destinations, several allowed, each with its name,
  * host and folder, and whether this computer has its password. Add one, edit it, test it or
@@ -245,6 +269,9 @@ export function PublishDialog({
   const returnTo = useRef<ReturnTo | undefined>(undefined);
   const reads = useRef(0);
   const content = useRef<HTMLDivElement>(null);
+  // Whether the focus is still where the dialog put it as it opened, to go to the primary once
+  // the list is read (#1744), so Enter publishes there; not once the person has moved it.
+  const focusPrimary = useRef(false);
   const [removing, setRemoving] = useState<ListedDestination | undefined>();
   const [tests, setTests] = useState<Tests>({});
   // A Netlify save under way, which a second Save leaves be; and the site the last one made, which
@@ -299,6 +326,19 @@ export function PublishDialog({
     }, 0);
     return () => clearTimeout(later);
   }, [editing, listed]);
+
+  // The first list read after opening puts the focus on the primary, as the first destination's
+  // card takes it (#1750): the dialog opened before the list was read. Enter then publishes there.
+  useEffect(() => {
+    if (!focusPrimary.current || !Array.isArray(listed) || returnTo.current !== undefined) {
+      return undefined;
+    }
+    const later = setTimeout(() => {
+      focusPrimary.current = false;
+      content.current?.querySelector<HTMLElement>(PRIMARY)?.focus();
+    }, 0);
+    return () => clearTimeout(later);
+  }, [listed]);
 
   // Read afresh each time the dialog opens, and after each change.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new `version` reads it again.
@@ -442,6 +482,13 @@ export function PublishDialog({
       ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
       : undefined;
 
+  // A Netlify destination is published to here only with 4.2's IPC.
+  const canEdit = ({ destination }: ListedDestination) =>
+    destination.kind !== "netlify" || netlify !== undefined;
+  const primaryId = Array.isArray(listed)
+    ? primaryOf(listed, (each) => canEdit(each) && ready(each))
+    : undefined;
+
   return (
     <>
       <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -450,7 +497,20 @@ export function PublishDialog({
           // One width for the list and a destination's form, so nothing jumps sideways between
           // them (#1456); a column while the form shows, so its fields can scroll.
           className={editing === undefined ? "sm:max-w-2xl" : "flex flex-col sm:max-w-2xl"}
-          onOpenAutoFocus={focusPastUnpublished}
+          onOpenAutoFocus={(event) => {
+            const primary = content.current?.querySelector<HTMLElement>(PRIMARY);
+            focusPrimary.current = primary === null || primary === undefined;
+            if (focusPrimary.current) return focusPastUnpublished(event);
+            event.preventDefault();
+            primary?.focus();
+          }}
+          // The person moved the focus: the list's arrival leaves it be.
+          onKeyDownCapture={() => {
+            focusPrimary.current = false;
+          }}
+          onPointerDownCapture={() => {
+            focusPrimary.current = false;
+          }}
           // Closed (from the form too, by Esc or the X), it opens on its list next time, with
           // nothing of the form kept: not as it closes, which would draw the list as it fades.
           onCloseAutoFocus={() => {
@@ -546,6 +606,7 @@ export function PublishDialog({
                     <DestinationRow
                       key={each.destination.id}
                       listed={each}
+                      primary={each.destination.id === primaryId}
                       test={tests[each.destination.id]}
                       republish={republishing !== undefined}
                       onTest={() => {
@@ -557,7 +618,7 @@ export function PublishDialog({
                         );
                       }}
                       onPublish={() => onPublish(each.destination)}
-                      canEdit={each.destination.kind !== "netlify" || netlify !== undefined}
+                      canEdit={canEdit(each)}
                       onEdit={() =>
                         edit(
                           { kind: each.destination.kind, listed: each },
@@ -658,8 +719,9 @@ export function PublishDialog({
 
 /** One destination: its name, where it is, whether its password is here, and its actions. */
 function DestinationRow({
-  listed: { destination, signIn },
+  listed,
   test,
+  primary,
   republish,
   canEdit,
   onPublish,
@@ -669,6 +731,8 @@ function DestinationRow({
 }: {
   readonly listed: ListedDestination;
   readonly test: ConnectionResult | "testing" | undefined;
+  /** Its Publish is the dialog's one primary (#1744); the others' are secondary. */
+  readonly primary: boolean;
   /** Its first action republishes a saved version, rather than publishing the site (4.6b). */
   readonly republish: boolean;
   /** Whether it can be published, tested and edited here: a Netlify one needs 4.2's IPC. */
@@ -678,10 +742,9 @@ function DestinationRow({
   readonly onEdit: () => void;
   readonly onRemove: () => void;
 }) {
+  const { destination, signIn } = listed;
   const { name } = destination;
-  // A Netlify destination is published to once it has its site (4.4b).
-  const ready =
-    signIn === "saved" && (destination.kind !== "netlify" || destination.siteId !== undefined);
+  const canPublish = ready(listed);
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border p-3">
       <div className="min-w-0 flex-1 basis-64 space-y-1 text-sm">
@@ -719,12 +782,14 @@ function DestinationRow({
           <>
             <Button
               size="sm"
+              variant={primary ? "default" : "secondary"}
+              data-publish-primary={primary ? "" : undefined}
               aria-label={
                 republish
                   ? t("publish.republish.button.label", { name })
                   : t("publish.run.publish.label", { name })
               }
-              disabled={!ready}
+              disabled={!canPublish}
               onClick={onPublish}
             >
               {republish ? t("publish.republish.button") : t("publish.run.publish")}
@@ -733,7 +798,7 @@ function DestinationRow({
               size="sm"
               variant="outline"
               aria-label={t("publish.destinations.test.label", { name })}
-              disabled={!ready || test === "testing"}
+              disabled={!canPublish || test === "testing"}
               onClick={onTest}
             >
               {t("publish.destinations.test")}

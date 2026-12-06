@@ -2,6 +2,7 @@ import {
   type ColorRole,
   findUnderlinedText,
   hasLink,
+  isResponsiveValue,
   type NodeDoc,
   type Responsive,
   resolveResponsive,
@@ -186,8 +187,8 @@ export const contrastRule: CheckRule = {
 /** Whether `value`, an Appearance toggle's value, is on for any device. */
 function onForAnyDevice(value: unknown): boolean {
   if (value === true) return true;
-  if (typeof value !== "object" || value === null || !("$responsive" in value)) return false;
-  return Object.values(value.$responsive as Record<string, unknown>).some((each) => each === true);
+  if (!isResponsiveValue(value)) return false;
+  return Object.values(value.$responsive).some((each) => each === true);
 }
 
 /**

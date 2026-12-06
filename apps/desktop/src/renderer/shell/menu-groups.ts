@@ -30,8 +30,9 @@ type GroupItem = string | Submenu;
  * - View: searching and moving about the window; the panels; the canvas's device and outlines; its
  *   zoom; the interface's zoom; appearance and modes.
  * - Site: its settings and its look; what it's checked for and its versions.
+ * - Help: learning the app; when something's wrong; about the app (#1744).
  */
-export const MENU_GROUPS: Partial<Record<MenuId, readonly (readonly GroupItem[])[]>> = {
+export const MENU_GROUPS: Record<MenuId, readonly (readonly GroupItem[])[]> = {
   file: [
     [
       COMMAND_IDS.newSite,
@@ -114,6 +115,18 @@ export const MENU_GROUPS: Partial<Record<MenuId, readonly (readonly GroupItem[])
     [COMMAND_IDS.note, COMMAND_IDS.resolveNote],
     [COMMAND_IDS.findReplace],
   ],
+  help: [
+    [
+      COMMAND_IDS.help,
+      COMMAND_IDS.shortcuts,
+      COMMAND_IDS.tour,
+      COMMAND_IDS.tryExample,
+      COMMAND_IDS.assistantExamples,
+    ],
+    // Open Crash Reports Folder's id is its own file's (`storage/crash-reports-command.ts`).
+    [COMMAND_IDS.reportProblem, COMMAND_IDS.diagnostics, "help.openCrashReports"],
+    [COMMAND_IDS.licences, COMMAND_IDS.about],
+  ],
 };
 
 /** An item of a menu, and whether a separator comes before it: it starts a group. */
@@ -141,12 +154,13 @@ function submenuEntry(submenu: Submenu, commands: ReadonlyMap<string, Command>):
 
 /**
  * `entries` of `menu` in its groups' order, a separator before each group but the first, and its
- * own submenus gathering their commands (#1016). A menu without groups keeps the registration
- * order, with no separators. A submenu none of whose commands are registered is left out.
+ * own submenus gathering their commands (#1016). The macOS app menu, which has no groups of its
+ * own, keeps the registration order, with no separators. A submenu none of whose commands are
+ * registered is left out.
  */
 export function inGroups(menu: MenuId | "app", entries: readonly MenuEntry[]): GroupedEntry[] {
-  const groups = menu === "app" ? undefined : MENU_GROUPS[menu];
-  if (groups === undefined) return entries.map((entry) => ({ ...entry, separated: false }));
+  if (menu === "app") return entries.map((entry) => ({ ...entry, separated: false }));
+  const groups = MENU_GROUPS[menu];
   const place = new Map<string, readonly [number, number]>();
   const inSubmenu = new Map<string, Command>();
   const submenuIds = new Set<string>();

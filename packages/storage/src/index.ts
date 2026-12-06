@@ -4,7 +4,13 @@ export {
   reachableBlobs,
   type VersionSpace,
 } from "./blob-reach.js";
-export { ProjectFileError, type ProjectFileErrorCode, ReadOnlyProjectError } from "./errors.js";
+export {
+  ProjectFileError,
+  type ProjectFileErrorCode,
+  ReadOnlyProjectError,
+  StoreWriteError,
+  type StoreWriteErrorCode,
+} from "./errors.js";
 export { ProjectStore, type StagedProject } from "./project-store.js";
 export { APPLICATION_ID, FORMAT_VERSION } from "./schema.js";
 export {
@@ -31,29 +37,23 @@ export {
   siteZipEntries,
   writeSiteZip,
 } from "./site-zip.js";
-export {
-  type AssetInfo,
-  type CreateProjectOptions,
-  type CreateProjectStep,
-  type CreateStepTimer,
-  type DocumentChange,
-  type NewAsset,
-  type NewVersion,
-  type OpenProjectOptions,
-  type ProjectInfo,
-  type SaveVersionOptions,
-  type SiteEditorMode,
-  type StoredBlob,
-  type StoredDocument,
-  type StoredFormats,
-  VERSION_REASONS,
-  type VersionInfo,
-  type VersionKind,
-  type VersionManifest,
-  type VersionPublish,
-  type VersionReason,
-  type VersionUpdate,
-  versionPublishSchema,
-  type WriteParts,
+export type {
+  AssetInfo,
+  CreateProjectOptions,
+  CreateProjectStep,
+  CreateStepTimer,
+  DocumentChange,
+  NewAsset,
+  NewVersion,
+  OpenProjectOptions,
+  ProjectInfo,
+  SaveVersionOptions,
+  StoredBlob,
+  StoredDocument,
+  StoredFormats,
+  VersionInfo,
+  VersionManifest,
+  VersionUpdate,
+  WriteParts,
 } from "./store-types.js";
 export { detectSyncFolder, type SyncService } from "./sync-folders.js";
