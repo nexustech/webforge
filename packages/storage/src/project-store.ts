@@ -245,9 +245,9 @@ export class ProjectStore {
    * `@webforge/model` for an invalid site or a newer site format.
    */
   readSite(): SiteDoc {
-    const raw = siteFromDocuments(this.readDocuments());
-    const site = migrateSite(raw);
-    const storedVersion = (raw as { formatVersion?: unknown }).formatVersion;
+    const documents = this.readDocuments();
+    const site = migrateSite(siteFromDocuments(documents));
+    const storedVersion = siteFormatOf(documents);
     // Migrated in memory only: the next commit writes it, with its changes (see #unsavedMigration).
     this.#unsavedMigration =
       storedVersion !== site.formatVersion && !this.#info.readOnly ? site : undefined;
