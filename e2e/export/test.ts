@@ -1,5 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
+import { descendants, killTree, listProcesses } from "../processes.js";
 import {
   failureReport,
   machineTcp,
@@ -18,13 +19,51 @@ type MotionOptions = {
   readonly motion: boolean;
 };
 
+/** How long a worker's browser may take to close before it's killed (#2043). */
+const BROWSER_CLOSE_LIMIT_MS = 30_000;
+
+/** Resolves `true` once `promise` has settled, or `false` after `ms`. */
+const settlesWithin = (promise: Promise<unknown>, ms: number): Promise<boolean> =>
+  Promise.race([
+    promise.then(
+      () => true,
+      () => true,
+    ),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref()),
+  ]);
+
 /**
  * Playwright's `test`, with motion off unless a test turns it on (#1493). The exported site's specs
  * import `test` from here, never from `@playwright/test` (biome.json says so).
  */
 export const test = base.extend<
-  MotionOptions & { readonly noMotion: undefined; readonly failureReport: undefined }
+  MotionOptions & { readonly noMotion: undefined; readonly failureReport: undefined },
+  { readonly browserClosesInTime: undefined }
 >({
+  // A worker's browser closes within BROWSER_CLOSE_LIMIT_MS, or its processes are killed (#2043).
+  // Playwright closes the browser it launched with no time limit, and its worker keeps the run
+  // waiting while it does: twice the Windows export job sat silent until its 26-minute limit, as
+  // WebKit's worker closed to make way for Edge's. This closes it first, before Playwright's own
+  // close, which then finds it closed.
+  browserClosesInTime: [
+    async ({ browser }, use, workerInfo) => {
+      await use(undefined);
+      const closing = browser.close({ reason: "Test ended." });
+      if (await settlesWithin(closing, BROWSER_CLOSE_LIMIT_MS)) return;
+      const left = descendants(await listProcesses(), process.pid).filter(
+        (each) => each.depth === 0,
+      );
+      console.error(
+        `${workerInfo.project.name}'s browser didn't close within ${BROWSER_CLOSE_LIMIT_MS / 1000} s` +
+          ` (#2043): ending the worker's processes: ${left.map((each) => `${each.name} (${each.id})`).join(", ") || "none listed"}.`,
+      );
+      for (const each of left) await killTree(each.id);
+      await settlesWithin(closing, 15_000);
+    },
+    // Its own limit, since Playwright's for a worker's fixtures is the test's: closing, listing,
+    // killing and closing again.
+    { scope: "worker", auto: true, timeout: 120_000 },
+  ],
   motion: [false, { option: true }],
   noMotion: [
     async ({ context, motion }, use) => {

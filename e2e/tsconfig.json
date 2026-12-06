@@ -13,6 +13,8 @@
     "visual",
     "card-rows.ts",
     "no-motion.ts",
+    "processes.ts",
+    "stall-watch.reporter.ts",
     "playwright.config.ts",
     "playwright.packaged.config.ts",
     "playwright.perf.config.ts",
