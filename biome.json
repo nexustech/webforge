@@ -146,6 +146,7 @@
     {
       "includes": [
         "**/*.config.ts",
+        "**/*.reporter.ts",
         "**/*.stories.tsx",
         "**/.storybook/*.{ts,tsx}",
         "**/*.d.ts",

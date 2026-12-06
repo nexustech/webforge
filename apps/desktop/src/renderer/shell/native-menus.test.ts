@@ -2,6 +2,7 @@ import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appChannels, type NativeMenus } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
+import { COMMAND_IDS } from "./command-ids.js";
 import { availability, createCommandRegistry, electronAccelerator } from "./commands.js";
 import { nativeMenusOf, syncNativeMenus } from "./native-menus.js";
 
@@ -233,6 +234,57 @@ describe("macOS's menu bar (LF-13)", () => {
     choose("site.settings");
     expect(settings).toHaveBeenCalledOnce();
     stop();
+  });
+
+  it("names Undo's step, sending the menus again for a new step and not for the same (#1739)", () => {
+    const { registry, app, doc } = setUp();
+    registry.register({ id: COMMAND_IDS.undo, label: "Undo", menu: "edit", run: vi.fn() });
+    const stop = syncNativeMenus(registry, app, doc);
+    const undoLabel = () =>
+      app.setNativeMenus.mock.lastCall?.[0]
+        .find((menu) => menu.id === "edit")
+        ?.items.find((item) => item.id === COMMAND_IDS.undo)?.label;
+    expect(undoLabel()).toBe("Undo");
+
+    registry.update(COMMAND_IDS.undo, { fullLabel: "Undo Edited Heading text" });
+    vi.runAllTimers();
+    expect(app.setNativeMenus).toHaveBeenCalledTimes(2);
+    expect(undoLabel()).toBe("Undo Edited Heading text");
+
+    // The same step again: nothing to send.
+    registry.update(COMMAND_IDS.undo, { fullLabel: "Undo Edited Heading text" });
+    vi.runAllTimers();
+    expect(app.setNativeMenus).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("sends the longest step whole, in a way the schema takes, and cuts only past it (#1739)", () => {
+    const { registry } = setUp();
+    const name = "N".repeat(100);
+    const longest = `Undo Renamed “${name}” to “${name}”`;
+    registry.register({
+      id: COMMAND_IDS.undo,
+      label: "Undo",
+      menu: "edit",
+      fullLabel: longest,
+      run: vi.fn(),
+    });
+    const label = () =>
+      nativeMenusOf(registry)
+        .find((menu) => menu.id === "edit")
+        ?.items.find((item) => item.id === COMMAND_IDS.undo)?.label;
+    expect(label()).toBe(longest);
+    expect(appChannels.setNativeMenus.request.safeParse([nativeMenusOf(registry)]).success).toBe(
+      true,
+    );
+
+    // An AI app's words past any step's length: cut, still taken.
+    registry.update(COMMAND_IDS.undo, { fullLabel: `Undo AI (App): ${"word ".repeat(80)}` });
+    expect(label()).toHaveLength(240);
+    expect(label()?.endsWith("…")).toBe(true);
+    expect(appChannels.setNativeMenus.request.safeParse([nativeMenusOf(registry)]).success).toBe(
+      true,
+    );
   });
 
   it("leaves a dialog its keys: no command runs, and Undo and Redo are its text's", () => {

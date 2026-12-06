@@ -9,5 +9,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   timeout: 60_000,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
+  reporter: process.env.CI
+    ? [["list"], ["./stall-watch.reporter.ts"], ["html", { open: "never" }]]
+    : "list",
 });

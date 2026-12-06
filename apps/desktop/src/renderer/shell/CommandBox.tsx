@@ -19,7 +19,7 @@ import { t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import { BookOpenIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CommandLabel, reasonOf, reasonRowProps } from "./CommandLabel.js";
+import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { type Command as AppCommand, type PaletteGroup, submenuOpeners } from "./commands.js";
@@ -97,15 +97,18 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
     <CommandItem
       key={command.id}
       value={command.id}
-      keywords={[command.paletteLabel ?? command.label, ...(command.keywords ?? [])]}
+      keywords={[
+        command.paletteLabel ?? command.fullLabel ?? command.label,
+        ...(command.keywords ?? []),
+      ]}
       disabled={command.enabled === false}
-      {...reasonRowProps(command)}
+      {...commandRowProps(command)}
       onSelect={() => {
         setOpen(false);
         registry.run(command.id);
       }}
     >
-      <CommandLabel command={command} label={command.paletteLabel ?? command.label} />
+      <CommandLabel command={command} label={command.paletteLabel} />
       {command.shortcut !== undefined && (
         <CommandShortcut>{formatShortcut(command.shortcut)}</CommandShortcut>
       )}
