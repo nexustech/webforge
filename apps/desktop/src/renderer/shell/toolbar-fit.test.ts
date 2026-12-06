@@ -29,4 +29,30 @@ describe("nextFitLevel (#1008)", () => {
     expect(nextFitLevel(0, { width: 800, content: 800 }, [], 3)).toBe(0);
     expect(nextFitLevel(1, { width: 800, content: 800 }, [], 3)).toBe(1);
   });
+
+  it("goes back down only with the margin to spare as well (#1781)", () => {
+    const needed = [240];
+    expect(nextFitLevel(1, { width: 279, content: 90 }, needed, 1, 40)).toBe(1);
+    expect(nextFitLevel(1, { width: 280, content: 90 }, needed, 1, 40)).toBe(0);
+  });
+
+  it("doesn't flicker as a tab strip is dragged back and forth across the point (#1781)", () => {
+    // Its names need 240 px; the column moves either side of it, 40 px the margin.
+    const needed: number[] = [];
+    let level = 0;
+    const changes: number[] = [];
+    for (const width of [250, 245, 240, 239, 238, 240, 245, 255, 270, 279, 280, 250, 239, 238]) {
+      // Measured as drawn: the names while they show, the icons' 90 px once folded.
+      const next = nextFitLevel(level, { width, content: level === 1 ? 90 : 240 }, needed, 1, 40);
+      if (next !== level) changes.push(next);
+      level = next;
+    }
+    // Folded at 238 (a pixel's leeway), open again only at 280 (240 + 40), folded again at 238.
+    expect(changes).toEqual([1, 0, 1]);
+  });
+
+  it("stays folded as a strip's search button comes and goes (#1781)", () => {
+    // Folded with the button shown; a selection's end takes it away, giving its 32 px back.
+    expect(nextFitLevel(1, { width: 210 + 32, content: 90 }, [240], 1, 40)).toBe(1);
+  });
 });

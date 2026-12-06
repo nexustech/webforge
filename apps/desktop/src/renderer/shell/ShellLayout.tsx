@@ -48,7 +48,15 @@ import { PanelErrorBoundary } from "./PanelErrorBoundary.js";
 import { usePanelRegistry, usePanels } from "./panel-context.js";
 import { type Panel, type PanelSlot, panelsInSlot } from "./panels.js";
 import { REGION_ATTRIBUTE } from "./regions.js";
-import { useStripFold } from "./strip-fold.js";
+import { useFitLevel } from "./toolbar-fit.js";
+
+/**
+ * How much more room than its names needed a folded tab strip must have before it shows them
+ * again, so a column dragged back and forth across the point doesn't flicker (#1781). More than
+ * the strip's search button takes (28 px and its 4 px margin), which comes and goes with the shown
+ * panel's search field: a selection, or another tab, mustn't flip the strip either.
+ */
+const TAB_UNFOLD_MARGIN_PX = 40;
 
 /** The panel groups whose sizes are remembered, by id. */
 export const PANEL_GROUPS = {
@@ -274,13 +282,15 @@ function PanelTabs({
   // The shown panel's search field, while it has one (the Edit panel's shows with a selection):
   // the strip's magnifier focuses it (LF-5), and is there only then.
   const [search, setSearch] = useState<HTMLInputElement | null>(null);
-  // The tabs' list, in state: measured for whether its names fit (#1781).
-  const [list, setList] = useState<HTMLDivElement | null>(null);
-  const folded = useStripFold(
-    list,
-    iconTabs === "when-narrow",
-    panels.map((panel) => panel.title).join("\n"),
-  );
+  // The tabs' list, measured for whether its names fit (#1781): level 1 is icons.
+  const list = useRef<HTMLDivElement>(null);
+  const folded =
+    useFitLevel(
+      list,
+      iconTabs === "when-narrow" ? 1 : 0,
+      panels.map((panel) => panel.title).join("\n"),
+      TAB_UNFOLD_MARGIN_PX,
+    ) === 1;
   const icons = iconTabs === true || folded;
   useEffect(() => {
     if (tabs === null || activeId === undefined) return;
@@ -325,7 +335,7 @@ function PanelTabs({
     <Tabs ref={setTabs} value={active.id} onValueChange={setChosen} className="h-full">
       <div className="flex shrink-0 items-center bg-tabs">
         {start === undefined ? null : <div className="ml-1 flex">{start}</div>}
-        <TabsList ref={setList} className="min-w-0 flex-1">
+        <TabsList ref={list} className="min-w-0 flex-1">
           {panels.map((panel) =>
             icons && panel.icon !== undefined ? (
               <IconTab key={panel.id} panel={panel} icon={panel.icon} />

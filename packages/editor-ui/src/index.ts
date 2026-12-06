@@ -236,6 +236,7 @@ export {
   FIELD_SELECT_CHROME_PX,
   isSelectTextCut,
   type SelectTextFit,
+  useSelectTextCut,
   useSelectTextFit,
 } from "./lib/select-text-fit.js";
 export {

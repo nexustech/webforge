@@ -119,15 +119,12 @@ export function CanvasToolbar({
   // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
   const pageSelect = useRef<HTMLSelectElement>(null);
   const shownTitle = pages.find((page) => page.id === shownPageId)?.title ?? "";
-  const title = useSelectTextFit(pageSelect, shownTitle, FIELD_SELECT_CHROME_PX);
-  const limit = title === null ? null : title.average * TITLE_CHARACTERS;
+  const title = useSelectTextFit(pageSelect, shownTitle, FIELD_SELECT_CHROME_PX, TITLE_CHARACTERS);
   // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
   // last fold, where nothing else can give way and it shrinks again (#1769).
-  const cutTitle = isSelectTextCut(title, limit ?? undefined);
+  const cutTitle = isSelectTextCut(title);
   const needed =
-    title === null || limit === null
-      ? null
-      : Math.ceil(Math.min(title.text, limit)) + FIELD_SELECT_CHROME_PX;
+    title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + FIELD_SELECT_CHROME_PX;
   // At the last fold, Desktop, Tablet and Mobile come first: the picker may be narrower.
   const keptWide = needed !== null && fit < FIT.zoom;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);

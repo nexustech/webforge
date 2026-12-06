@@ -1,10 +1,6 @@
 import { useRef } from "react";
 import { cn } from "../../lib/cn.js";
-import {
-  FIELD_SELECT_CHROME_PX,
-  isSelectTextCut,
-  useSelectTextFit,
-} from "../../lib/select-text-fit.js";
+import { FIELD_SELECT_CHROME_PX, useSelectTextCut } from "../../lib/select-text-fit.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import { describedBy, fieldControlClass } from "./field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
@@ -29,9 +25,9 @@ export function SelectField({
   // With no choice of its own, React shows the first option ("Same as theme"): that's what's read.
   const shown = (chosen ?? options[0])?.label ?? "";
   const select = useRef<HTMLSelectElement>(null);
-  const fit = useSelectTextFit(select, shown, FIELD_SELECT_CHROME_PX);
+  const cut = useSelectTextCut(select, shown, FIELD_SELECT_CHROME_PX);
   return (
-    <WithTooltip tooltip={isSelectTextCut(fit) ? shown : undefined}>
+    <WithTooltip tooltip={cut ? shown : undefined}>
       <select
         ref={select}
         id={id}
@@ -39,7 +35,7 @@ export function SelectField({
         disabled={disabled}
         aria-invalid={errorId !== undefined}
         aria-describedby={describedBy(errorId, helpId)}
-        value={chosen === undefined ? "" : (value as string)}
+        value={chosen?.value ?? ""}
         onChange={(event) => {
           onChange(event.target.value);
           onCommit();
