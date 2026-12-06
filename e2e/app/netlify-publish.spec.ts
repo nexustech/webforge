@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite, insertPage, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";
+import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
 import { type MockNetlify, startMockNetlify } from "./netlify-mock.js";
 
 // Publishing to Netlify (4.2, #70) through 4.5's flow, against a mock of Netlify's API on this
@@ -132,10 +132,7 @@ function publish(page: Page, sessionId: string, destinationId: string, versionId
 }
 
 test("publishes to Netlify sending only what changed, with its forms named, and republishes by restoring a deploy it keeps (4.2)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
   netlify = await startMockNetlify();
   const siteId = await netlify.addSite("rosas-bakery");
   const path = siteWithNetlifyForms();
@@ -227,10 +224,7 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
 });
 
 test("says whether visitors reach the Netlify site or Netlify's login (4.4b's warning, #723)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
   netlify = await startMockNetlify();
   const siteId = await netlify.addSite("rosas-bakery");
   app = await launchDesktopApp({
@@ -261,10 +255,7 @@ test("says whether visitors reach the Netlify site or Netlify's login (4.4b's wa
 });
 
 test("keeps a renamed page's old address working on Netlify, as one undo step with the rename (#862)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
   netlify = await startMockNetlify();
   const siteId = await netlify.addSite("rosas-bakery");
   const path = join(dir, "Rosa's Bakery.wforge");

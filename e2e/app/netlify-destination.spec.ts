@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { launchDesktopApp, newUserDataDir, removeWhenFree } from "./launch.js";
+import { launchDesktopApp, needsKeychain, newUserDataDir, removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { type MockNetlify, startMockNetlify } from "./netlify-mock.js";
 
@@ -95,10 +95,7 @@ async function addNetlify(page: Page, mock: MockNetlify) {
 }
 
 test("adds a Netlify destination by token, offers Netlify Forms, and publishes to it (4.4b)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
   netlify = await startMockNetlify();
   const siteId = await netlify.addSite("rosas-bakery");
   const staging = await netlify.addSite("rosas-staging");
@@ -174,10 +171,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
 });
 
 test("makes a new Netlify site for the destination, named as asked (4.4b)", async () => {
-  test.skip(
-    process.platform !== "win32" && process.platform !== "darwin",
-    "the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)",
-  );
+  needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
   netlify = await startMockNetlify();
   const path = siteWithContactForm();
   const page = await open(path, netlify);

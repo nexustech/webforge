@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
-import { chooseFromMenu, hasMenuItem } from "./menus.js";
+import { chooseFromMenu, findMenuItem, hasMenuItem } from "./menus.js";
 import { clickSettled } from "./settled.js";
 
 // Undo History panel and Undo toasts (1.11, D3, D4): deleting shows "Deleted … · Undo"; jumping to
@@ -76,11 +76,11 @@ test.describe("Undo History and Undo toasts", () => {
     await deleteHeading();
 
     // In the title bar's Edit menu, or macOS's menu bar, which the renderer sends it.
-    await expect.poll(() => hasMenuItem(app, page, "Edit", "Undo Deleted Heading")).toBe(true);
+    await expect.poll(() => findMenuItem(app, page, "Edit", "Undo Deleted Heading")).toBe("found");
     await chooseFromMenu(app, page, "Edit", "Undo Deleted Heading");
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 
-    await expect.poll(() => hasMenuItem(app, page, "Edit", "Redo Deleted Heading")).toBe(true);
+    await expect.poll(() => findMenuItem(app, page, "Edit", "Redo Deleted Heading")).toBe("found");
     await chooseFromMenu(app, page, "Edit", "Redo Deleted Heading");
     await expect(canvas().locator("h1")).toHaveCount(0);
   });

@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { ACTION_BAR_ACTION } from "@webforge/engine/puck-dom";
+import { ACTION_BAR_ACTION, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { hoverUntilShown } from "./hover.js";
@@ -80,7 +80,7 @@ test("shows the canvas's own controls' tooltips, and Puck's, in place of the bro
 
   // The selected Section's +, there while the pointer is on it: pointed at once.
   await canvas()
-    .locator('.wf-outline[data-state="selected"]')
+    .locator(SELECTED_OUTLINE)
     .getByRole("button", { name: "Add a section here" })
     .hover();
   await expect(frameTip()).toHaveText("Add a section here");

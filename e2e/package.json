@@ -15,7 +15,6 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@playwright/test": "1.64.1",
     "@types/node": "catalog:",
-    "@types/ssh2": "1.15.6",
     "@webforge/engine": "workspace:*",
     "@webforge/model": "workspace:*",
     "@webforge/pipeline": "workspace:*",
@@ -27,7 +26,6 @@
     "@webforge/themes": "workspace:*",
     "fflate": "0.8.3",
     "jsqr": "1.4.0",
-    "ssh2": "1.17.0",
     "zod": "catalog:"
   }
 }

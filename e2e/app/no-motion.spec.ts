@@ -59,8 +59,8 @@ test("turns motion off in the window and on the canvas, by default", async () =>
   // A page of its own reloaded keeps it.
   await page.reload();
   await waitForCanvas(page);
-  await expect.poll(async () => (await motionIn(await canvasFrame(page))).sheet).toBe(true);
-  await expect.poll(async () => (await motionIn(page.mainFrame())).sheet).toBe(true);
+  await expect.poll(async () => motionIn(await canvasFrame(page))).toMatchObject({ sheet: true });
+  await expect.poll(() => motionIn(page.mainFrame())).toMatchObject({ sheet: true });
 });
 
 test("leaves motion as people see it for a test that turns it on", async () => {
