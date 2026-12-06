@@ -226,9 +226,16 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
 
   // Done's two steps run on Linux and macOS only: the one that stalled on Windows CI, and the
   // typed code, which `chooseColour` closes with Done too (#1671, #1777). More time for it on
-  // Windows would hide a stall. Choosing a colour is checked on Windows by the other specs that
-  // take `chooseColour`.
-  if (process.platform === "win32") return;
+  // Windows would hide a stall. The picker's Done is still checked on Windows, by the specs that
+  // take `chooseColour` with the Edit panel's swatches; Theme Studio's own swatch saving the
+  // colour to the theme is checked on Linux and macOS only.
+  if (process.platform === "win32") {
+    test.info().annotations.push({
+      type: "skipped on Windows",
+      description: "Done's two steps, after the picker stalled there (#1671, #1777)",
+    });
+    return;
+  }
 
   // Done chooses the colour shown, and closes the picker only.
   await brand.click();
