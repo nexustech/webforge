@@ -4,4 +4,10 @@
 // runs: through the package's index, they would load with main at every start-up.
 
 export { PREVIEW_STYLESHEET } from "./preview-stylesheet.js";
-export { RUNS_ALL_CODE, type RunsCode, withRunnableCode } from "./site-code.js";
+export {
+  codeHash,
+  RUNS_ALL_CODE,
+  type RunsCode,
+  runsTrustedCode,
+  withRunnableCode,
+} from "./site-code.js";

@@ -18,10 +18,16 @@ export function inToasts(target: EventTarget | null): boolean {
 }
 
 /**
- * Where toasts appear (Undo toasts, "Site exported"). Pass the editor theme; Sonner styles the
- * toasts from the theme tokens. Show a toast with `toast()` from this package.
+ * Where toasts appear (Undo toasts, "Site exported"). Sonner styles the toasts from the theme
+ * tokens. Show a toast with `toast()` from this package.
+ *
+ * `theme` is the window's appearance, which every caller passes: a default would draw a screen's
+ * toasts in it whatever the person chose, as the start screen's were (#1970).
  */
-export function Toaster({ theme = "dark", ...props }: ComponentProps<typeof Sonner>) {
+export function Toaster({
+  theme,
+  ...props
+}: Omit<ComponentProps<typeof Sonner>, "theme"> & { readonly theme: "dark" | "light" }) {
   const host = useRef<HTMLDivElement>(null);
   useFocusBackFromNotices(host);
   return (

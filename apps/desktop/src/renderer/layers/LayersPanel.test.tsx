@@ -218,6 +218,7 @@ describe("LayersPanel (F-ED-12)", () => {
     const rows = screen.getAllByRole("treeitem");
 
     expect(rows.every((row) => row.getAttribute("data-row-draggable") === "false")).toBe(true);
+    expect(rows.some((row) => row.classList.contains("cursor-grab"))).toBe(false);
     fireEvent.keyDown(rows[1] as HTMLElement, { key: "ArrowDown", altKey: true, ...MOD });
     for (const eye of screen.getAllByRole("button", {
       name: /Choose whether .* shows…$/,
@@ -508,16 +509,19 @@ describe("LayersPanel (F-ED-12)", () => {
 
   it("doesn't drag a selected layer while others are selected too, but drags one that isn't (#262)", () => {
     setUp("a", true, false, ["b"]);
-    const draggable = screen
-      .getAllByRole("treeitem")
-      .map((row) => [row.getAttribute("data-layer"), row.getAttribute("data-row-draggable")]);
+    const draggable = screen.getAllByRole("treeitem").map((row) => [
+      row.getAttribute("data-layer"),
+      row.getAttribute("data-row-draggable"),
+      // The grab cursor on the rows that drag, and only on them (#1744).
+      row.classList.contains("cursor-grab"),
+    ]);
 
     expect(draggable).toEqual([
-      ["s1", "true"],
-      ["a", "false"],
-      ["b", "false"],
-      ["c", "true"],
-      ["s2", "true"],
+      ["s1", "true", true],
+      ["a", "false", false],
+      ["b", "false", false],
+      ["c", "true", true],
+      ["s2", "true", true],
     ]);
   });
 
