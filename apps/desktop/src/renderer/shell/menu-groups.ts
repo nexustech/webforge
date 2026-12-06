@@ -123,7 +123,10 @@ export const MENU_GROUPS: Record<MenuId, readonly (readonly GroupItem[])[]> = {
       COMMAND_IDS.tryExample,
       COMMAND_IDS.assistantExamples,
     ],
-    // Open Crash Reports Folder's id is its own file's (`storage/crash-reports-command.ts`).
+    // Open Crash Reports Folder's id is its own file's (`storage/crash-reports-command.ts`), named
+    // here as text: the shell imports no area, and COMMAND_IDS would count it in the usage summary
+    // (BD-1). Guarded by menu-groups.test.ts's "lists only commands the editor registers", which
+    // fails if it's renamed there (#2060).
     [COMMAND_IDS.reportProblem, COMMAND_IDS.diagnostics, "help.openCrashReports"],
     [COMMAND_IDS.licences, COMMAND_IDS.about],
   ],
