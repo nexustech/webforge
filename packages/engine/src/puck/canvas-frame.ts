@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
-import type { EditorMode, ViewOptions } from "../canvas-engine.js";
+import type { EditorMode } from "@webforge/model";
+import type { ViewOptions } from "../canvas-engine.js";
 import { keepElementsGroups } from "./element-roles.js";
 import { keepElementsEnabled } from "./enabled-elements.js";
 import { NO_VIEW_OPTIONS } from "./engine-support.js";

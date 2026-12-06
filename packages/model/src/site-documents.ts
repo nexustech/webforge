@@ -13,17 +13,20 @@ import {
   siteIssues,
 } from "./site-doc.js";
 
-/** The parts of a {@link SiteDoc} stored as one document each, under their own name. */
-const PARTS = [
-  "settings",
-  "theme",
-  "layout",
-  "media",
-  "code",
-  "menu",
-  "sharedSections",
-  "collections",
-] as const;
+/**
+ * The parts of a {@link SiteDoc} stored as one document each, under their own name: those
+ * {@link SITE_PART_SCHEMAS} checks, in its order (#1974).
+ */
+const PARTS = keysOf(SITE_PART_SCHEMAS);
+
+type Part = (typeof PARTS)[number];
+
+const isPart = (value: string): value is Part => isKeyOf(SITE_PART_SCHEMAS, value);
+
+/** The fields of the `site` document, those {@link SITE_FIELD_SCHEMAS} checks (#1974). */
+const SITE_FIELDS = keysOf(SITE_FIELD_SCHEMAS);
+
+type SiteField = (typeof SITE_FIELDS)[number];
 
 /**
  * What a {@link SiteDocument} can hold: the one list of document kinds, shared by storage and the
@@ -83,11 +86,7 @@ function siteDocument(site: SiteDoc): SiteDocument {
   return {
     id: "site",
     kind: "site",
-    content: {
-      formatVersion: site.formatVersion,
-      pageOrder: site.pageOrder,
-      homePageId: site.homePageId,
-    },
+    content: Object.fromEntries(SITE_FIELDS.map((field) => [field, site[field]])),
   };
 }
 
@@ -116,12 +115,11 @@ export function siteFromDocuments(
   const pages: Record<string, unknown> = Object.create(null);
   for (const { id, kind, content } of documents) {
     if (kind === "site" && id === "site" && typeof content === "object" && content !== null) {
-      // Only its own keys: anything else in it must not override another part's document.
-      const { formatVersion, pageOrder, homePageId } = content as Record<string, unknown>;
-      Object.assign(site, { formatVersion, pageOrder, homePageId });
+      // Only its own fields: anything else in it must not override another part's document.
+      for (const field of SITE_FIELDS) site[field] = (content as Record<string, unknown>)[field];
     } else if (kind === "page" && id.startsWith(PAGE_PREFIX)) {
       pages[id.slice(PAGE_PREFIX.length)] = content;
-    } else if ((PARTS as readonly string[]).includes(kind) && id === kind) {
+    } else if (isPart(kind) && id === kind) {
       site[kind] = content;
     }
   }
@@ -158,10 +156,6 @@ export type SiteChangesResult =
   | { readonly success: true; readonly data: SiteDoc }
   | { readonly success: false };
 
-type Part = (typeof PARTS)[number];
-
-const isPart = (value: string): value is Part => (PARTS as readonly string[]).includes(value);
-
 /**
  * The site `changes` leave `site` as, checked as `siteDocSchema` checks it, but parsing only the
  * changed documents (R13a). It never accepts what `siteDocSchema.safeParse(applySiteChanges(site,
@@ -189,7 +183,7 @@ export function validateSiteChanges(
   }
   const pages: Record<string, PageEntry> = { ...site.pages };
   const parts: Partial<Record<Part, unknown>> = {};
-  let fields: Partial<Pick<SiteDoc, keyof typeof SITE_FIELD_SCHEMAS>> = {};
+  let fields: Partial<Record<SiteField, unknown>> = {};
   const changedPages = new Set<string>();
   for (const [id, change] of latest) {
     const isPage = id.startsWith(PAGE_PREFIX);
@@ -228,22 +222,18 @@ export function validateSiteChanges(
       }
       // Only its own fields, as when the site is put back together.
       const content = put.content as Record<string, unknown>;
-      const formatVersion = SITE_FIELD_SCHEMAS.formatVersion.safeParse(content.formatVersion);
-      const pageOrder = SITE_FIELD_SCHEMAS.pageOrder.safeParse(content.pageOrder);
-      const homePageId = SITE_FIELD_SCHEMAS.homePageId.safeParse(content.homePageId);
-      if (
-        documentIssue(content.pageOrder, 1) !== undefined ||
-        !formatVersion.success ||
-        !pageOrder.success ||
-        !homePageId.success
-      ) {
+      if (documentIssue(content.pageOrder, 1) !== undefined) {
         return { success: false };
       }
-      fields = {
-        formatVersion: formatVersion.data,
-        pageOrder: pageOrder.data,
-        homePageId: homePageId.data,
-      };
+      const parsed: Partial<Record<SiteField, unknown>> = {};
+      for (const field of SITE_FIELDS) {
+        const value = SITE_FIELD_SCHEMAS[field].safeParse(content[field]);
+        if (!value.success) {
+          return { success: false };
+        }
+        parsed[field] = value.data;
+      }
+      fields = parsed;
     } else {
       const part = put.kind;
       if (documentIssue(put.content, 1) !== undefined) {
@@ -295,11 +285,7 @@ export function changedDocuments(
     return siteDocuments(next).map((document) => ({ type: "put", ...document }));
   }
   const changes: SiteDocumentChange[] = [];
-  if (
-    previous.formatVersion !== next.formatVersion ||
-    previous.pageOrder !== next.pageOrder ||
-    previous.homePageId !== next.homePageId
-  ) {
+  if (SITE_FIELDS.some((field) => previous[field] !== next[field])) {
     changes.push({ type: "put", ...siteDocument(next) });
   }
   for (const part of PARTS) {
@@ -330,9 +316,11 @@ export function changedDocuments(
 export function restoreSite(draft: SiteDoc, target: SiteDoc): void {
   // A copy, never the version's own objects: a site is JSON.
   const take = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-  if (draft.formatVersion !== target.formatVersion) draft.formatVersion = target.formatVersion;
-  if (!sameJson(draft.pageOrder, target.pageOrder)) draft.pageOrder = take(target.pageOrder);
-  if (draft.homePageId !== target.homePageId) draft.homePageId = target.homePageId;
+  for (const field of SITE_FIELDS) {
+    if (!sameJson(draft[field], target[field])) {
+      (draft as Record<SiteField, unknown>)[field] = take(target[field]);
+    }
+  }
   for (const part of PARTS) {
     if (!sameJson(draft[part], target[part])) {
       (draft as Record<Part, unknown>)[part] = take(target[part]);
