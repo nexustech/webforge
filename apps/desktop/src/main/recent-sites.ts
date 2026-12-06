@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -6,6 +5,7 @@ import { recentSiteIdSchema } from "../shared/ipc/project.js";
 import type { AppFeature } from "./app-feature.js";
 import { createJsonStore } from "./json-store.js";
 import { logFailure } from "./log.js";
+import { siteFileId } from "./site-paths.js";
 
 /** How many sites the start screen lists, besides those pinned, which stay however many there are. */
 const MAX_SITES = 12;
@@ -56,12 +56,8 @@ function capped(sites: readonly Entry[], max: number): Entry[] {
   return sites.filter((site) => site.pinned || unpinned++ < max);
 }
 
-/** The id of a site file: stable for one path, case-insensitive on Windows and macOS. */
-export function recentSiteId(path: string): string {
-  const full = resolve(path);
-  const normalised = process.platform === "linux" ? full : full.toLowerCase();
-  return createHash("sha256").update(normalised).digest("hex").slice(0, 32);
-}
+/** A site file's id in the Recent list: its {@link siteFileId}, the id its backups use too. */
+export const recentSiteId = (path: string): string => siteFileId(path);
 
 /**
  * The start screen's Recent list (F-SITE-2): `userData/recent.json` plus thumbnails in

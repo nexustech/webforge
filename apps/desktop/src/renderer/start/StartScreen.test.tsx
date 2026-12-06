@@ -216,6 +216,41 @@ describe("StartScreen", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
+  it("draws its toasts in the appearance it shows, light or dark, as it changes (#1970)", async () => {
+    prefs.set.mockClear();
+    // Same as my computer, which is light here.
+    await render(api([]));
+    try {
+      act(() => {
+        toast("Hello");
+      });
+      const toaster = () => document.querySelector("[data-sonner-theme]");
+      await vi.waitFor(() => expect(toaster()?.getAttribute("data-sonner-theme")).toBe("light"));
+      expect(document.documentElement.dataset.theme).toBe("light");
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", ctrlKey: true }));
+      });
+      const dialog = await vi.waitFor(() => {
+        const found = document.querySelector('[role="dialog"]');
+        if (found === null) throw new Error("No Settings dialog");
+        return found;
+      });
+      const appearance = dialog.querySelector<HTMLSelectElement>("select");
+      const save = [...dialog.querySelectorAll("button")].find(
+        (each) => each.textContent === "Save",
+      );
+      if (appearance === null || save === undefined) throw new Error("No Appearance or Save");
+      const user = userEvent.setup();
+      await user.selectOptions(appearance, "dark");
+      await user.click(save);
+      await vi.waitFor(() => expect(toaster()?.getAttribute("data-sonner-theme")).toBe("dark"));
+      expect(document.documentElement.dataset.theme).toBe("dark");
+    } finally {
+      act(() => toast.dismiss());
+    }
+  });
+
   it("opens AI apps from Settings before any site exists, to connect an app first (#1244)", async () => {
     mcp.status.mockClear();
     await render(api([]));
