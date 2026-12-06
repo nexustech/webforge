@@ -1,5 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
+/**
+ * Retries for Chromium and Edge's exported-site tests: one, which export/test.ts lets run only
+ * after the site's server refused a request with net::ERR_NO_BUFFER_SPACE (#1892).
+ */
+const BUFFER_SPACE_RETRIES = 1;
+
 // E2E tests against the production build in apps/desktop/out, so build the app first:
 // `pnpm e2e` at the repository root does both.
 //
@@ -41,6 +47,9 @@ export default defineConfig({
       testDir: "./export",
       testMatch: /\.spec\.ts$/,
       dependencies: ["export-setup"],
+      // One retry where the browser can name net::ERR_NO_BUFFER_SPACE, which export/test.ts
+      // allows for that error alone (#1892; product owner, 6 Dec 2026).
+      retries: browserName === "chromium" ? BUFFER_SPACE_RETRIES : 0,
       use: { browserName, reducedMotion: "reduce" as const },
     })),
     // Edge, installed with Windows, which has no other browser to try the exported site in (3.10).
@@ -51,6 +60,7 @@ export default defineConfig({
             testDir: "./export",
             testMatch: /\.spec\.ts$/,
             dependencies: ["export-setup"],
+            retries: BUFFER_SPACE_RETRIES,
             use: {
               browserName: "chromium" as const,
               channel: "msedge",
