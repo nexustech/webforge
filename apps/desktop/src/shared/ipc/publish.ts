@@ -135,6 +135,8 @@ const listedDestinationSchema = z.strictObject({
   signIn: signInStateSchema,
   /** What this computer trusts about it: kept beside the secret, never in the site file. */
   trust: fileTransferTrustSchema,
+  /** The site was last published here (#1744): its Publish is the dialog's primary. */
+  lastPublished: z.literal(true).optional(),
 });
 
 /** A destination as listed. */

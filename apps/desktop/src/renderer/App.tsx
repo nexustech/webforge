@@ -9,8 +9,7 @@ import {
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { shownTheme } from "../shared/editor-theme.js";
+import { useEffect, useState } from "react";
 import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.js";
 import { starterSite } from "../shared/starter-site.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
@@ -52,12 +51,12 @@ import { createPreferencesStore, usePreferences } from "./shell/preferences-stor
 import { ReportProblem } from "./shell/ReportProblem.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
 import { ShortcutSheet } from "./shell/ShortcutSheet.js";
+import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
 import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
 import { SiteCommands } from "./start/SiteCommands.js";
 import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
-import { applyTheme, computerDark, onComputerThemeChange } from "./startup.js";
 import { AutosaveStatus } from "./storage/AutosaveStatus.js";
 import type { LoadedSite } from "./storage/load-site.js";
 import { siteSession } from "./storage/site-session.js";
@@ -121,13 +120,8 @@ export function App({
     ),
   );
   const mode = usePreferences(preferences, (state) => state.mode);
-  const choice = usePreferences(preferences, (state) => state.preferences.theme);
-  // The computer's light or dark setting, followed as it changes for "Same as my computer" (#1169).
-  const dark = useSyncExternalStore(
-    (listener) => onComputerThemeChange(window, listener),
-    () => computerDark(window),
-  );
-  const theme = shownTheme(choice, dark);
+  // Dark or light, as chosen or as the computer is (#1169), shown in the window.
+  const theme = useShownTheme(preferences);
   const editorLevel = usePreferences(preferences, (state) => state.preferences.editorLevel);
   const panelLayout = usePreferences(preferences, (state) => state.preferences.panelLayout);
   const siteName = useDocument(session, (site) => site.settings.general.name);
@@ -147,10 +141,6 @@ export function App({
       reportFailure("spellcheck.language", error);
     });
   }, [api, siteLanguage]);
-
-  useEffect(() => {
-    applyTheme(theme, window);
-  }, [theme]);
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
   useEffect(() => pauseCommandsWhileAsking(siteWide, registry), [siteWide, registry]);
@@ -174,7 +164,8 @@ export function App({
   }));
   useEffect(() => connectAreas(WINDOW_AREAS, windowContext), [windowContext]);
 
-  // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the theme shown; it reads that when it runs.
+  // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the
+  // theme shown: registered again as that changes, so `theme` is the one shown when it runs.
   useEffect(
     () =>
       registry.register({
@@ -182,10 +173,7 @@ export function App({
         label: theme === "dark" ? t("command.lightAppearance") : t("command.darkAppearance"),
         menu: "view",
         // The other of the two shown, chosen: a person following the computer leaves it (#1169).
-        run: () => {
-          const shown = shownTheme(preferences.getState().preferences.theme, computerDark(window));
-          preferences.change({ theme: shown === "dark" ? "light" : "dark" });
-        },
+        run: () => preferences.change({ theme: theme === "dark" ? "light" : "dark" }),
       }),
     [registry, preferences, theme],
   );
