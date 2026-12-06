@@ -180,6 +180,49 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     expect(await secrets.signInFor(store.info.projectId, destination)).toBeUndefined();
   });
 
+  it("marks the destination the site was last published to, by the newest publish (#1744)", async () => {
+    const { save, invoke, list, store } = handlers();
+    const first = savedId(await save({ name: "Live", settings: sftp }, { password: PASSWORD }));
+    const second = savedId(
+      await save(
+        { name: "Old host", settings: { ...sftp, host: "ftp.old.example" } },
+        {
+          password: PASSWORD,
+        },
+      ),
+    );
+    const marked = async () =>
+      (
+        (await list()) as { destinations: { destination: { id: string }; lastPublished?: true }[] }
+      ).destinations
+        .filter(({ lastPublished }) => lastPublished === true)
+        .map(({ destination }) => destination.id);
+    const published = (destinationId: string, publishedAt: string) =>
+      store.saveVersion("", "on-publish", {
+        publishedTo: { destinationId, publishedAt, check: "live" },
+      });
+
+    // None before the first publish.
+    expect(await marked()).toEqual([]);
+    // The newest of several, whichever version was saved last.
+    published(second, "2026-12-05T09:00:00.000Z");
+    published(first, "2026-12-01T09:00:00.000Z");
+    expect(await marked()).toEqual([second]);
+    // A republish of an older version counts by when it went live.
+    const older = published(first, "2026-11-20T09:00:00.000Z");
+    store.recordPublish(older.id, {
+      destinationId: first,
+      publishedAt: "2026-12-06T09:00:00.000Z",
+      check: "live",
+    });
+    expect(await marked()).toEqual([first]);
+    // Removed since: no one is marked, and the dialog gives the first its primary.
+    expect(await invoke("publish:removeDestination", SESSION, first)).toEqual({
+      status: "removed",
+    });
+    expect(await marked()).toEqual([]);
+  });
+
   it("refuses more destinations than a site may have", async () => {
     const { save, store } = handlers();
     store.writePublishDestinations(

@@ -592,7 +592,15 @@ export function AiAppsDialog({
                 </Button>
               </section>
             ) : adding !== null ? (
-              <section aria-label={t("aiApps.add")} className="flex flex-col gap-2">
+              // A form, so Enter in its name adds the app, as its primary does (#1744).
+              <form
+                aria-label={t("aiApps.add")}
+                className="flex flex-col gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void add();
+                }}
+              >
                 <p id={whichId} className="text-sm font-medium">
                   {t("aiApps.add.which")}
                 </p>
@@ -627,9 +635,9 @@ export function AiAppsDialog({
                 {/* As a dialog's footer has them (#1444): Cancel, then Add, at the right. */}
                 <div className="flex justify-end gap-2">
                   <DialogCancel onClick={() => setAdding(null)}>{t("aiApps.cancel")}</DialogCancel>
-                  <Button onClick={() => void add()}>{t("aiApps.add.confirm")}</Button>
+                  <Button type="submit">{t("aiApps.add.confirm")}</Button>
                 </div>
-              </section>
+              </form>
             ) : null}
             <section aria-label={t("aiApps.list")}>
               {status.apps.length === 0 ? (

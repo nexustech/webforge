@@ -172,6 +172,36 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(onPublish).toHaveBeenCalledWith(live);
   });
 
+  it("has one primary, the destination last published to, and Enter as it opens publishes there (#1744)", async () => {
+    const { onPublish, user } = setUp([
+      { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
+      { destination: old, signIn: "saved", trust: {}, lastPublished: true },
+    ]);
+    const publishLive = await screen.findByRole("button", { name: "Publish to “Live”" });
+    const publishOld = screen.getByRole("button", { name: "Publish to “Old host”" });
+
+    expect(publishOld.hasAttribute("data-publish-primary")).toBe(true);
+    expect(publishLive.hasAttribute("data-publish-primary")).toBe(false);
+    expect(publishLive.className).toContain("bg-secondary");
+    expect(publishOld.className).toContain("bg-primary");
+    await waitFor(() => expect(document.activeElement).toBe(publishOld));
+    await user.keyboard("{Enter}");
+    expect(onPublish).toHaveBeenCalledWith(old);
+  });
+
+  it("gives the first destination the primary until one is published to (#1744)", async () => {
+    setUp([
+      { destination: live, signIn: "saved", trust: {} },
+      { destination: old, signIn: "saved", trust: {} },
+    ]);
+    await screen.findAllByRole("listitem");
+    const primaries = document.querySelectorAll("[data-publish-primary]");
+
+    expect([...primaries].map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Publish to “Live”",
+    ]);
+  });
+
   it("asks where the website is hosted when there are none yet, the usual answer chosen, with Close and Next (#1014, #1750)", async () => {
     setUp();
     // After the list has been read.

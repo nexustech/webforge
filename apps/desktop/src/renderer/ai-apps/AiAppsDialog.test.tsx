@@ -206,6 +206,17 @@ describe("AI apps (4.9)", () => {
     expect(screen.queryByText(/address for AI apps has changed/)).toBeNull();
   });
 
+  it("adds the app on Enter in its name, as Add does (#1744)", async () => {
+    const { dialog, mcp, user } = setUp();
+    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
+    const name = dialog().getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "My laptop{Enter}");
+
+    expect(mcp.add).toHaveBeenCalledWith("My laptop", "claude");
+    expect(await dialog().findByText(KEY)).toBeTruthy();
+  });
+
   it("adds Claude Desktop, with its key once to copy and its extension to install", async () => {
     const { dialog, mcp, copySecret, user } = setUp();
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));

@@ -199,6 +199,8 @@ describe("MenuPanel (F-ED-17)", () => {
     const { menu, rows, remove } = setUp();
     const row = (name: string) =>
       menu().getByRole("button", { name }).closest("li") as HTMLLIElement;
+    // Its rows show they drag (#1744).
+    expect(row("About, page").classList.contains("cursor-grab")).toBe(true);
     // happy-dom lays nothing out: a pointer below a row's top is after it.
     dragRow(row("My site, page"), row("About, page"), {}, "after");
 
