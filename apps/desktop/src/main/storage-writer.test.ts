@@ -1,10 +1,11 @@
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
 import { ProjectStore } from "@webforge/storage";
 import { TYPESCRIPT_HOOK } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { ProjectSession } from "./project-session.js";
 import { createStorageWriter, type WriterThread } from "./storage-writer.js";
@@ -255,6 +256,15 @@ describe("createStorageWriter", () => {
 });
 
 describe("the storage writer thread (R13b)", () => {
+  // Node 24's V8 can abort this file's process, now and then, as a thread that ran WebAssembly
+  // ends: "Check failed: jit_page_->allocations_.erase(addr) == 1" (nodejs/node#66366, #1656). The
+  // thread below loads TypeScript, which Node's type stripping (amaro) compiles with WebAssembly.
+  // Upstream's workaround is to leave wasm code uncollected, in this process only. Remove it once
+  // Node 24 ships the backport nodejs/node#66376 (#2062).
+  beforeAll(() => {
+    setFlagsFromString("--no-wasm-code-gc");
+  });
+
   const threads: Worker[] = [];
   afterEach(async () => {
     for (const thread of threads.splice(0)) await thread.terminate();
