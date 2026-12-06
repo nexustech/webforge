@@ -43,7 +43,7 @@ Versions checked on npm on 2026-10-19.
 - **No non-null assertions (`!`)** except in tests.
 - **Types:** prefer `type` aliases and discriminated unions for domain types; `interface` for public contracts (e.g. `CanvasEngine`).
 - **Exports:** named exports only. No default exports, except where a tool requires them (Storybook stories, Vite config).
-- **IDs:** branded types for IDs (`type PageId = string & { __brand: 'PageId' }`). An id comes from its zod schema or `newId`, and a plain string is checked against the site with the model's helpers (`isPageIn`, `pageEntryOf`, `pageIdsOf`, `isSharedSectionIn`, `sharedSectionOf`, `mediaItem`), never cast. Biome's `tools/biome/no-branded-id-cast.grit` plugin enforces that outside the model and test code (R10).
+- **IDs:** branded types for IDs (`type PageId = string & { __brand: 'PageId' }`). An id comes from its zod schema or `newId`, and a plain string is checked against the site with the model's helpers (`isPageIn`, `pageEntryOf`, `pageIdsOf`, `isSharedSectionIn`, `sharedSectionOf`, `mediaItem`), never cast, and never used to index a record through `as never` (#1968), which lets `constructor` find what every object has. Biome's `tools/biome/no-branded-id-cast.grit` plugin enforces both outside the model and test code (R10).
 - **Async:** `async`/`await`, no floating promises (convention + review, see §2a), `AbortSignal` for cancellable work (builds, publishing).
 - **Enums:** use `as const` objects or union literals instead.
 - **Optional properties** (`exactOptionalPropertyTypes`):
@@ -147,7 +147,7 @@ Enforced in CI by dependency-cruiser (`pnpm deps`). The main rules are below; `.
 - **Naming and structure:** `describe('<unit>')` + `it('does X when Y')`; Arrange-Act-Assert; no test interdependence.
 - **Fixtures:** `packages/test-utils/fixtures/`: sample sites and **one `.wforge` file per released format version** (never deleted, guaranteeing old files open).
 - **Mocking:** don't mock what you own; mock only boundaries (network via msw, clock via fake timers, filesystem via temp dirs).
-- **Flakiness:** no flaky tests on `main`. A flaky test is quarantined within 24 h with an issue, and fixed or deleted within a week.
+- **Flakiness:** no flaky tests on `main`. A flaky test is quarantined within 24 h with an issue, and fixed or deleted within a week. No test retries, with one exception the product owner allowed (6 Dec 2026, #1892): an exported-site test in Chromium or Edge runs once more when the site's own server refused a request with `net::ERR_NO_BUFFER_SPACE`, a Windows runner's shortage of socket buffers, and for nothing else (`e2e/export/buffer-space-retry.ts`). Each retry is a notice on the CI job, which the weekly look back counts. A retry of a test is never added anywhere else without the product owner's decision.
 - **Time in tests** ([ADR 0014](../docs/adr/0014-time-budgets-under-load.md)): measure the work itself where a clock isn't the point (CPU time, what was read or encoded). An E2E budget is a CPU budget set from CI's runners plus a loose wall-clock backstop (`measureWork`, `expectWorkWithin`), never retried; the spec's own targets, such as opening a site in under 3 s (F-SITE-1), are checked by `pnpm e2e:perf` on a quiet machine. Wait generously (`OPEN_WAIT`, `BACKGROUND_WAIT`), and scale unit timeouts to the run's workers (`vitest.load.ts`). Never a bare `Date.now()` comparison against a target from the spec.
 
 ## 6. Git workflow

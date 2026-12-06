@@ -2,11 +2,19 @@
 // `pageId`, and an id from elsewhere is checked against the site with the model's helpers
 // (`isPageIn`, `pageEntryOf`, `pageIdsOf`, `isSharedSectionIn`, `sharedSectionOf`,
 // `isCollectionIn`, `mediaItem`; `keysOf`, `entriesOf` and `isKeyOf` for any record): never cast,
-// not even in a union or a tuple (`as PageId | undefined`). biome.json leaves out `ids.ts`, which
+// not even in a union or a tuple (`as PageId | undefined`). Nor is a record indexed by a key cast
+// to `never` (`site.media[id as never]`, #1968): that gets past the type of its keys, and an id
+// such as `constructor` finds what every object has. biome.json leaves out `ids.ts`, which
 // defines the brands, and test code.
 language js
 
-`$value as $type` where {
-  $type <: r"(?s).*\b(?:PageId|MediaId|MenuItemId|SharedSectionId|CollectionId|ThemeId)\b.*|^keyof\s+SiteDoc\b.*",
-  register_diagnostic(span=$value, message="Don't cast to a branded id: parse it with its schema or pageId, or look it up with the model's helpers (isPageIn, pageEntryOf, pageIdsOf, isSharedSectionIn, sharedSectionOf, isCollectionIn, mediaItem, keysOf, entriesOf, isKeyOf).")
+or {
+  `$value as $type` where {
+    $type <: r"(?s).*\b(?:PageId|MediaId|MenuItemId|SharedSectionId|CollectionId|ThemeId)\b.*|^keyof\s+SiteDoc\b.*",
+    register_diagnostic(span=$value, message="Don't cast to a branded id: parse it with its schema or pageId, or look it up with the model's helpers (isPageIn, pageEntryOf, pageIdsOf, isSharedSectionIn, sharedSectionOf, isCollectionIn, mediaItem, keysOf, entriesOf, isKeyOf).")
+  },
+  `$record[$key]` where {
+    $key <: contains `$inner as never`,
+    register_diagnostic(span=$key, message="Don't index a record with a key cast to never: an id such as constructor finds what every object has. Look it up with the model's helpers (pageEntryOf, sharedSectionOf, mediaItem, isKeyOf).")
+  }
 }

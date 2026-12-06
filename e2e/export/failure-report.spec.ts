@@ -162,8 +162,11 @@ test("collects a request to the served site that fails", async ({ context, page 
     await context.route("**/assets/js/webforge.*.js", (route) => route.abort());
     await page.goto(`${site.origin}/index.html`);
 
-    await expect.poll(() => failed.length).toBe(1);
-    expect(failed[0]).toMatch(/^\/assets\/js\/webforge\.[0-9a-f]+\.js \S+/);
+    // Only the request it failed counts: on a runner short of sockets another of the page's own
+    // requests can fail too (#1892), and that one's report is right, not this test's fault.
+    const ownScript = (failure: string) =>
+      /^\/assets\/js\/webforge\.[0-9a-f]+\.js \S+/.test(failure);
+    await expect.poll(() => failed.filter(ownScript)).toHaveLength(1);
   } finally {
     await site.close();
   }

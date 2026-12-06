@@ -2,6 +2,14 @@ import { test as base, expect } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
 import { descendants, killTree, listProcesses } from "../processes.js";
 import {
+  bufferSpaceFailure,
+  NO_BUFFER_SPACE,
+  noteRetryCause,
+  RETRY_NOTICE_TITLE,
+  retryCause,
+  retryNotice,
+} from "./buffer-space-retry.js";
+import {
   failureReport,
   machineTcp,
   TCP_READ_LIMIT_MS,
@@ -75,12 +83,26 @@ export const test = base.extend<
   // A test that fails says which of the site's requests failed, and on Windows how the machine's
   // TCP connections stood (#1892), attached and in its output: no one need open its trace. Its own
   // timeout, apart from the test's, covers the reading (at most TCP_READ_LIMIT_MS, #1953) after a
-  // test that failed late or timed out.
+  // test that failed late or timed out. A test runs again only after the site's server refused a
+  // request with net::ERR_NO_BUFFER_SPACE (#1892; product owner, 6 Dec 2026): any other retry
+  // fails at once, saying why (buffer-space-retry.ts).
   failureReport: [
     async ({ context }, use, testInfo) => {
+      if (testInfo.retry > 0) {
+        const cause = retryCause(testInfo);
+        if (cause === undefined) {
+          throw new Error(
+            `Not run again: only a request to the site refused with ${NO_BUFFER_SPACE} is retried (#1892), and the run before had none.`,
+          );
+        }
+        testInfo.annotations.push({ type: RETRY_NOTICE_TITLE, description: cause });
+        console.log(retryNotice(testInfo.titlePath.join(" › "), cause));
+      }
       const failed = watchFailedRequests(context);
       await use(undefined);
       if (testInfo.status === testInfo.expectedStatus) return;
+      const cause = bufferSpaceFailure(failed);
+      if (cause !== undefined && testInfo.retry === 0) noteRetryCause(testInfo, cause);
       const report = failureReport(failed, await machineTcp());
       await testInfo.attach("failed requests and connections", {
         body: report,
