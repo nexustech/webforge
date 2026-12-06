@@ -14,6 +14,7 @@ import {
   styleFieldDetails,
   usableComponents,
 } from "./catalogue.js";
+import { nodeId } from "./command-checks.js";
 import { isSlot, type Location, locate, locationSchema, nodesAt } from "./locations.js";
 
 /** The most icon names one answer lists: a search narrows them (#1250). */
@@ -114,7 +115,7 @@ export const QUERIES = {
     description: `One element's fields: each of its own fields' kind, label, help, JSON Schema for its value, what it holds now, and where that comes from: "own" (set on the element), "look" (the theme's look for its kind, which every one of them takes unless it sets its own) or "default". The styling fields it shares with other types come in styleFields with what each holds and where from; their schemas are in the styleFields query, or here with styles. Read it before updateFields, which takes these names and values.`,
     input: z.strictObject({
       location: locationSchema,
-      nodeId: z.string().min(1).max(200),
+      nodeId,
       /** The shared styling fields in full too, as each own field is (#1250). */
       styles: z.boolean().optional(),
     }),

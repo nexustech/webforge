@@ -12,10 +12,12 @@ import {
   newId,
   type PageEntry,
   pageEntryOf,
+  pageIdSchema,
   parseColorRef,
   richTextFileLinks,
   richTextPageLinks,
   type SiteDoc,
+  sharedSectionOf,
   type ThemeTokens,
 } from "@webforge/model";
 import {
@@ -131,7 +133,7 @@ function missingReference(site: SiteDoc, value: unknown): string | undefined {
   }
   if (typeof value !== "object" || value === null) return undefined;
   const named = value as Record<string, unknown>;
-  if (typeof named.mediaId === "string" && site.media[named.mediaId as never] === undefined) {
+  if (typeof named.mediaId === "string" && mediaItem(site.media, named.mediaId) === undefined) {
     return `There is no file "${named.mediaId}" in Media.`;
   }
   if (
@@ -320,7 +322,7 @@ export function confirmationAt(site: SiteDoc, location: Location): Plan["confirm
       affectedPages: count,
     });
   }
-  const name = site.sharedSections[location.sharedSectionId as never]?.name ?? "";
+  const name = sharedSectionOf(site.sharedSections, location.sharedSectionId)?.name ?? "";
   return (app) => ({
     action: t("ai.confirm.shared", { app, name }),
     confirm,
@@ -609,7 +611,7 @@ export const placement = {
   index: z.int().min(0).optional(),
 };
 
-export const pageId = z.string().min(1).max(200).describe("A page's id, as the outline gives it.");
+export const pageId = pageIdSchema.describe("A page's id, as the outline gives it.");
 
 /** The list in `slot` of the node `parentId` among `nodes`, made if it isn't there yet. */
 export function childrenOf(

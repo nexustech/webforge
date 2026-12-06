@@ -1,4 +1,5 @@
 import type { ToolDef } from "@webforge/commands";
+import { mediaIdSchema } from "@webforge/model";
 import { z } from "zod";
 import { ANSWER_WITHIN_MS, siteBriefSchema } from "./ipc/ai.js";
 import { PREVIEW_OPEN_WAIT_MS } from "./ipc/preview.js";
@@ -21,7 +22,7 @@ export const requestMediaInput = z.strictObject({ reason: z.string().trim().min(
 export const mediaStatusInput = z.strictObject({ requestId: z.int().positive() });
 
 /** What `pictureColours` takes: a picture in Media, by the id the media query gives (#1373). */
-export const pictureColoursInput = z.strictObject({ mediaId: z.string().min(1).max(64) });
+export const pictureColoursInput = z.strictObject({ mediaId: mediaIdSchema });
 
 /**
  * The tools the window answers itself, beside the command layer's (4.9, #981). Run Site Check and

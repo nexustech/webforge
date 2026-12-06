@@ -1,4 +1,13 @@
-import { isNodeDoc, isSharedCopy, type NodeDoc, pageEntryOf, type SiteDoc } from "@webforge/model";
+import {
+  isNodeDoc,
+  isSharedCopy,
+  type NodeDoc,
+  pageEntryOf,
+  pageIdSchema,
+  type SiteDoc,
+  sharedSectionIdSchema,
+  sharedSectionOf,
+} from "@webforge/model";
 import { z } from "zod";
 
 /**
@@ -6,9 +15,9 @@ import { z } from "zod";
  * section's own section (which its linked copies on pages show).
  */
 export const locationSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("page"), pageId: z.string().min(1).max(64) }),
+  z.strictObject({ kind: z.literal("page"), pageId: pageIdSchema }),
   z.strictObject({ kind: z.literal("layout"), part: z.enum(["header", "footer"]) }),
-  z.strictObject({ kind: z.literal("shared"), sharedSectionId: z.string().min(1).max(64) }),
+  z.strictObject({ kind: z.literal("shared"), sharedSectionId: sharedSectionIdSchema }),
 ]);
 
 /** See {@link locationSchema}. */
@@ -25,7 +34,8 @@ export function nodesAt(site: SiteDoc, location: Location): NodeDoc[] | undefine
     case "layout":
       return site.layout[location.part];
     case "shared": {
-      const shared = site.sharedSections[location.sharedSectionId as never];
+      // Its own sections only: an id such as "constructor" finds none (#1968).
+      const shared = sharedSectionOf(site.sharedSections, location.sharedSectionId);
       return shared === undefined ? undefined : [shared.section];
     }
   }
