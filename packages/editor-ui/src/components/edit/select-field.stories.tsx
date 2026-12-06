@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { FieldStory, fieldStoryFrame } from "./field-story.js";
 
@@ -46,7 +47,7 @@ export const Overridden: Story = {
 
 /**
  * In the right column at its narrowest, too narrow for its choice: it ends in an ellipsis, and
- * shows whole in a tooltip, here opened by the keyboard's focus (#1781).
+ * shows whole in a tooltip, here opened by pointing at it (#1781).
  */
 export const CutShort: Story = {
   decorators: [
@@ -70,20 +71,19 @@ export const CutShort: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const select = canvasElement.querySelector("select");
-    if (select === null) throw new Error("No select");
-    for (let tries = 0; tries < 50; tries++) {
-      if (select.getAttribute("data-tooltip-text") !== null) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (select.getAttribute("data-tooltip-text") !== "Page colours") {
-      throw new Error("Its choice wasn't cut, or has no tooltip");
-    }
-    select.focus();
-    for (let tries = 0; tries < 50; tries++) {
-      if (document.querySelector('[data-slot="tooltip-content"]') !== null) return;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error("The tooltip never opened on focus");
+    const select = within(canvasElement).getByRole("combobox", { name: "Colours" });
+    // Measured as cut, once it's laid out: its tooltip says the choice whole.
+    await waitFor(() => expect(select).toHaveAttribute("data-tooltip-text", "Page colours"), {
+      timeout: 5000,
+    });
+    // Pointed at, as the other stories open a tooltip: a script's Tab isn't the keyboard's focus
+    // (`:focus-visible`) to the browser, so focus would open it on some runs and not others.
+    await userEvent.hover(select);
+    const tooltip = await within(canvasElement.ownerDocument.body).findByRole(
+      "tooltip",
+      {},
+      { timeout: 5000 },
+    );
+    await expect(tooltip).toHaveTextContent("Page colours");
   },
 };
