@@ -1,8 +1,9 @@
 import { generateKeyPairSync } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
+import { sourcesMatching } from "@webforge/test-utils/sources";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
@@ -275,21 +276,15 @@ describe("the tests' key pairs (#588, #901)", () => {
   it("is where every test's ed25519 key comes from (#1100)", () => {
     // ssh2 makes a malformed one about 1 in 250 times; only `readableKeyPair` makes another.
     const root = fileURLToPath(new URL("../../../", import.meta.url));
-    /** The TypeScript files under `folder`, past dependencies and hidden folders. */
-    const sources = (folder: string): string[] =>
-      readdirSync(join(root, folder), { withFileTypes: true }).flatMap((entry) => {
-        const path = `${folder}/${entry.name}`;
-        if (entry.isDirectory()) {
-          return entry.name === "node_modules" || entry.name.startsWith(".") ? [] : sources(path);
-        }
-        return path.endsWith(".ts") ? [path] : [];
-      });
-    // Where tests import ssh2: this package, the E2E suite and test-utils' SFTP server (#1977).
-    const made = ["packages/publish/src", "e2e", "packages/test-utils/src"]
-      .flatMap(sources)
-      .filter((path) =>
-        /generateKeyPairSync\(\s*["']ed25519/.test(readFileSync(join(root, path), "utf8")),
-      );
+    // Where tests use ssh2: this package, the E2E suite and test-utils' SFTP server (#1977),
+    // found with one `git grep` (#1566): reading the E2E folder file by file ran past the limit.
+    const made = sourcesMatching(root, `generateKeyPairSync\\([[:space:]]*["']ed25519`, [
+      "packages/publish/src",
+      "e2e",
+      "packages/test-utils/src",
+    ])
+      .map((file) => file.path)
+      .filter((path) => path.endsWith(".ts"));
 
     expect(made).toEqual(["packages/test-utils/src/sftp-server.ts"]);
   });
