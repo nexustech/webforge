@@ -11,9 +11,12 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
+  BotIcon,
   CircleAlertIcon,
   FilePlusIcon,
   FolderOpenIcon,
+  HardDriveIcon,
+  HistoryIcon,
   SparklesIcon,
   WandSparklesIcon,
 } from "lucide-react";
@@ -521,6 +524,16 @@ function StartMessage({
   );
 }
 
+/** The help page that says what you get with the app (UC-5, #1526). */
+const WHAT_YOU_GET = "help.page.what-you-get";
+
+/** The welcome's three points (UC-5, #1526): `pnpm help-check` keeps their words the help's. */
+const OFFER = [
+  { key: "site.start.offer.files", icon: HardDriveIcon },
+  { key: "site.start.offer.kept", icon: HistoryIcon },
+  { key: "site.start.offer.ai", icon: BotIcon },
+] as const;
+
 /**
  * The first start, with no recent sites yet (SC-3): a welcome, and the ways in, each saying what
  * it does, instead of an empty list.
@@ -528,6 +541,8 @@ function StartMessage({
 function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: () => void }) {
   const registry = useCommandRegistry();
   const example = useCommand(COMMAND_IDS.tryExample);
+  // What you get (UC-5, #1526): its help page, once the help's commands are there.
+  const whatYouGet = useCommand(WHAT_YOU_GET);
   const choices = [
     {
       id: "quickStart",
@@ -562,6 +577,27 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
           {t("site.start.welcome", { name: info.name })}
         </h2>
         <p className="m-0 text-lg text-muted-foreground">{t("site.start.welcomeText")}</p>
+      </div>
+      {/* What you get (UC-5, #1526), worded as the help page and the README are. */}
+      <div className="flex flex-col gap-1">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-muted-foreground">
+          {OFFER.map(({ key, icon: Icon }) => (
+            <li key={key} className="flex items-start gap-2">
+              <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>{t(key)}</span>
+            </li>
+          ))}
+        </ul>
+        {whatYouGet === undefined ? null : (
+          <Button
+            type="button"
+            variant="link"
+            className="self-start px-0"
+            onClick={() => registry.run(whatYouGet.id)}
+          >
+            {t("site.start.offer.more")}
+          </Button>
+        )}
       </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
         {choices.map((choice) => (

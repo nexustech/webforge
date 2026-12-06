@@ -19,6 +19,12 @@ export const HELP_ITEMS: readonly HelpItem[] = [
     command: "help.page.getting-started",
     description: () => t("site.start.help.gettingStarted"),
   },
+  // What you get, and moving from another website builder (UC-5, #1526).
+  { command: "help.page.what-you-get", description: () => t("site.start.help.whatYouGet") },
+  {
+    command: "help.page.moving-from-another-builder",
+    description: () => t("site.start.help.moving"),
+  },
   { command: "help.page.the-editor", description: () => t("site.start.help.editor") },
   {
     command: "help.page.keyboard-shortcuts",

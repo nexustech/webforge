@@ -3,13 +3,13 @@
 id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
-related: [the-editor, templates, pages, themes, preview, publish, export]
-updated: 2026-12-03
+related: [the-editor, templates, pages, themes, preview, publish, export, what-you-get, moving-from-another-builder]
+updated: 2026-12-06
 ---
 
 # Getting started
 
-With {appName} you make a website on your own computer and then export it for your web host. Your site is kept in one file (ending `.wforge`) that you own. The website it makes is a set of plain files that work on any web host, with nothing loaded from anywhere else.
+With {appName} you make a website on your own computer and then export it for your web host. Your site is kept in one file (ending `.wforge`) that you own. The website it makes is a set of plain files that work on any web host that serves files. See [What you get with {appName}](what-you-get.md).
 
 A site is made of **pages**. Each page is a stack of **sections**, such as a Hero, a Gallery or a Contact form. Each section holds **elements**, such as headings, text, images and buttons.
 
@@ -28,6 +28,8 @@ When no site is open, you see the start screen. On the left are {appName}'s icon
 - **Open a Site…** opens a site you've saved on this computer.
 - **Try an Example** opens the finished Café / Restaurant site to look around and change. {appName} asks where to save your copy.
 
+The first time, above the cards, three lines say what you get with {appName}, and **What you get with {appName}** opens [the page that says more](what-you-get.md).
+
 On the right, **Recent sites** lists the sites you've opened, newest first.
 
 - Each site's card shows the top of its home page as your visitors see it, taken when you last closed the site or opened another one.
@@ -39,7 +41,7 @@ On the right, **Recent sites** lists the sites you've opened, newest first.
 
 If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**. A site you double-clicked that can't be opened says the same in a message of its own, with **Choose Another File…** and **Close**; a site saved by a newer version of {appName} has **Close** only, as updating {appName} is what opens it.
 
-The **Help** tab lists the help pages to start with (this one, _The editor_ and _Keyboard shortcuts_), then the keyboard shortcuts and the example site.
+The **Help** tab lists the help pages to start with (this one, _What you get with {appName}_, _Moving from another website builder_, _The editor_ and _Keyboard shortcuts_), then the keyboard shortcuts and the example site.
 
 **File › Settings…** (Ctrl+,; on a Mac, **{appName} › Settings…** or Cmd+,) works here too, so you can choose {appName}'s appearance before you open a site. See [Settings](settings.md).
 

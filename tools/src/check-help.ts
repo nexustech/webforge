@@ -13,10 +13,12 @@
 // `apps/desktop/src/renderer/help/help-links.json`) to a page or heading that isn't there. It
 // also fails a word the glossary avoids in a page's prose (`AVOIDED_WORDS`, `@webforge/i18n`),
 // such as picture for Image, unless `HELP_WORD_EXCEPTIONS` lets that phrase through and says why.
+// And it fails when the help page what-you-get.md or the README doesn't say, word for word, the
+// three sentences the start screen's welcome shows (`OFFER`, UC-5, #1526): they're worded once.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkHelpPages, helpComponentsOf } from "@webforge/help/pages";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
@@ -30,14 +32,79 @@ export const HELP_PATHS = {
   links: "apps/desktop/src/renderer/help/help-links.json",
 } as const;
 
-/** The app's name, as `app.name` in the string catalogue under `folder` has it. */
-export function appNameIn(folder: string): string {
+/** `key`'s message in the string catalogue under `folder`, as written there; none if it has none. */
+export function messageIn(folder: string, key: string): string | undefined {
+  const pattern = new RegExp(`"${key.replaceAll(".", "\\.")}":\\s*"([^"]+)"`);
   for (const entry of readdirSync(folder).toSorted()) {
     if (!entry.endsWith(".ts") || entry.endsWith(".test.ts")) continue;
-    const name = /"app\.name":\s*"([^"]+)"/.exec(readFileSync(join(folder, entry), "utf8"))?.[1];
-    if (name !== undefined) return name;
+    const message = pattern.exec(readFileSync(join(folder, entry), "utf8"))?.[1];
+    if (message !== undefined) return message;
   }
-  throw new Error(`No "app.name" message in ${folder}`);
+  return undefined;
+}
+
+/** The app's name, as `app.name` in the string catalogue under `folder` has it. */
+export function appNameIn(folder: string): string {
+  const name = messageIn(folder, "app.name");
+  if (name === undefined) throw new Error(`No "app.name" message in ${folder}`);
+  return name;
+}
+
+/**
+ * What you get with the app (UC-5, #1526), in three sentences worded once: the start screen's
+ * welcome shows the messages `keys` name, and the help page `page` and the repository's `readme`
+ * say them word for word, the README with the app's name written out.
+ */
+export const OFFER = {
+  keys: ["site.start.offer.files", "site.start.offer.kept", "site.start.offer.ai"],
+  page: "what-you-get.md",
+  readme: "README.md",
+} as const;
+
+/**
+ * Where the help page among `files` or the README under `root` says other than the start screen's
+ * three sentences (`OFFER`); none when all three say the same.
+ */
+export function checkOfferWording(
+  root: string,
+  files: readonly { readonly name: string; readonly text: string }[],
+): readonly string[] {
+  const strings = join(root, HELP_PATHS.strings);
+  const appName = appNameIn(strings);
+  const readmeFile = join(root, OFFER.readme);
+  const copies = [
+    {
+      where: OFFER.page,
+      text: files.find((file) => file.name === OFFER.page)?.text,
+      appName: "{appName}",
+    },
+    {
+      where: OFFER.readme,
+      text: existsSync(readmeFile) ? readFileSync(readmeFile, "utf8") : undefined,
+      appName,
+    },
+  ];
+  const problems: string[] = [];
+  for (const copy of copies) {
+    if (copy.text === undefined)
+      problems.push(`${copy.where}: isn't there to say what you get (#1526)`);
+  }
+  for (const key of OFFER.keys) {
+    const message = messageIn(strings, key);
+    if (message === undefined) {
+      problems.push(`what you get: no "${key}" message in ${HELP_PATHS.strings} (#1526)`);
+      continue;
+    }
+    for (const copy of copies) {
+      const sentence = message.replaceAll("{appName}", copy.appName);
+      if (copy.text !== undefined && !copy.text.includes(sentence)) {
+        problems.push(
+          `${copy.where}: doesn't say "${sentence}" as the start screen does (${key}); the three are worded once (#1526)`,
+        );
+      }
+    }
+  }
+  return problems;
 }
 
 /** A phrase on a help page that uses a word the glossary avoids, rightly, and why (#1933). */
@@ -184,7 +251,7 @@ export function checkHelp(
       >,
     ),
   });
-  return [...pages, ...checkHelpWords(files, exceptions)];
+  return [...pages, ...checkHelpWords(files, exceptions), ...checkOfferWording(root, files)];
 }
 
 /** Checks the help pages under `root` and says what it found; sets a failing exit code if any. */

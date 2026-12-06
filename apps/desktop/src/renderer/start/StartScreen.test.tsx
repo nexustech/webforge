@@ -280,6 +280,21 @@ describe("StartScreen", () => {
     expect(project.open).toHaveBeenCalled();
   });
 
+  it("says what you get on the first start, and opens its help page (UC-5, #1526)", async () => {
+    helpWindow.open.mockClear();
+    await render(api([]));
+    const main = container.querySelector("main");
+    for (const sentence of [
+      "Your site is a file on your computer, and the website it makes works on any web host that serves files.",
+      "Your work is saved as you go, and Undo and Version History take you back.",
+      "AI helps only if you turn it on.",
+    ]) {
+      expect(main?.textContent).toContain(sentence);
+    }
+    await act(async () => button("What you get with Webforge")?.click());
+    expect(helpWindow.open).toHaveBeenCalledWith({ page: "what-you-get" });
+  });
+
   it("asks about the business while the assistant is on, and sends it with the site (QS-7)", async () => {
     vi.stubGlobal("webforge", { assistant: { status: async () => ({ enabled: true }) } });
     try {
@@ -677,6 +692,8 @@ Sites › Rosa's Bakery.wforge`;
     const panel = container.querySelector('[role="tabpanel"][data-state="active"]');
     expect([...(panel?.querySelectorAll("li") ?? [])].map((item) => item.textContent)).toEqual([
       expect.stringContaining("Getting started"),
+      expect.stringContaining("What you get with Webforge"),
+      expect.stringContaining("Moving from another website builder"),
       expect.stringContaining("The editor"),
       expect.stringMatching(/^Keyboard shortcutsEach keyboard shortcut explained/),
       expect.stringContaining("Keyboard Shortcuts"),
@@ -712,9 +729,10 @@ Sites › Rosa's Bakery.wforge`;
 
     expect(container.querySelector("h2")?.textContent).toBe("Get started");
     expect(container.textContent).toContain("Welcome to Webforge");
-    const choices = [...container.querySelectorAll('[role="tabpanel"] li')].map(
-      (item) => item.textContent,
-    );
+    // The cards, each a button, not the lines that say what you get (#1526).
+    const choices = [...container.querySelectorAll('[role="tabpanel"] li')]
+      .filter((item) => item.querySelector("button") !== null)
+      .map((item) => item.textContent);
     expect(choices).toEqual([
       expect.stringContaining("Answer a few questions about your business"),
       expect.stringContaining("A finished example site"),
