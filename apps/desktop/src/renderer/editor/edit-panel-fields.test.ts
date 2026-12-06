@@ -81,14 +81,14 @@ describe("fieldsFor in a Blog's design (#1541)", () => {
 });
 
 describe("fieldsFor's help lines (#1945)", () => {
-  /** The help of the field `name` of the home page's first section. */
-  const help = (name: string, advanced: boolean) => {
+  /** The help of the field `name` of the home page's first section, in `library`. */
+  const help = (name: string, advanced: boolean, library = siteLibrary) => {
     const site = starterSite();
     const section = site.pages[site.homePageId]?.doc.content[0];
     if (section === undefined) throw new Error("no section");
-    const target = fieldTarget(site, siteLibrary, site.homePageId, section.props.id as string);
+    const target = fieldTarget(site, library, site.homePageId, section.props.id as string);
     if (target === undefined) throw new Error("no target");
-    const options = { library: siteLibrary, theme: site.theme, breakpoint: "desktop" as const };
+    const options = { library, theme: site.theme, breakpoint: "desktop" as const };
     return fieldsFor(target, { ...options, advanced, anchors: [], appearanceOnly: false }).find(
       (field) => field.name === name,
     )?.help;
@@ -102,5 +102,25 @@ describe("fieldsFor's help lines (#1945)", () => {
     expect(help("padding", false)).toBe(
       "Space between the section's edges and its content (padding)",
     );
+  });
+
+  it("says the px range alone in Advanced mode for a space with no help line of its own", () => {
+    const site = starterSite();
+    const type = site.pages[site.homePageId]?.doc.content[0]?.type ?? "";
+    const section = siteLibrary.components[type];
+    if (section === undefined) throw new Error("no section component");
+    // The section's padding as a component might have it: with no help line.
+    const padding = section.fields.padding;
+    if (padding === undefined) throw new Error("no padding");
+    const { help: _help, ...withoutHelp } = padding;
+    const library = {
+      components: {
+        ...siteLibrary.components,
+        [type]: { ...section, fields: { ...section.fields, padding: withoutHelp } },
+      },
+    };
+
+    expect(help("padding", true, library)).toBe("In px, 0 to 400");
+    expect(help("padding", false, library)).toBeUndefined();
   });
 });

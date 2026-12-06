@@ -6,7 +6,7 @@ import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { themePreset } from "@webforge/themes";
 import { OPEN_WAIT, timeForRun, UNTIL_SAVED } from "./budget.js";
-import { chooseColour } from "./colour-picker.js";
+import { chooseColour, expectSwatchShows } from "./colour-picker.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
 import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
@@ -231,11 +231,11 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   await picker.getByRole("button", { name: "Done" }).click();
   await expectGone(picker, "The Colour picker, after Done");
   await expect(studio).toBeVisible();
-  await expect(brand).toHaveAccessibleDescription(new RegExp(shown), UNTIL_SAVED);
+  await expectSwatchShows(brand, shown, UNTIL_SAVED);
 
   // A code typed in: chosen once the picker closes.
   await chooseColour(page, brand, "#c0392b");
-  await expect(brand).toHaveAccessibleDescription(/#c0392b/);
+  await expectSwatchShows(brand, "#c0392b");
   await expect
     .poll(async () => (await themeOf(page)).colors.primary, UNTIL_SAVED)
     .not.toEqual(before);

@@ -51,6 +51,9 @@ export const panels = {
   "pages.keepOldAddress": "Keep the old address working",
   "pages.keepOldAddressHint":
     "Links and search results that use {path} go on to the page's new address. You can remove it in Site Settings › Search engines.",
+  // Simple mode's, with no file name (UI rules §8.3, #1738).
+  "pages.keepOldAddressHintSimple":
+    "Links and search results that use the old address go on to the page's new address. You can remove it in Site Settings › Search engines.",
   "pages.home": "Home page",
   "pages.notFound": "Shown when a page doesn't exist",
   "pages.hiddenFromNavigation": "Hidden in the menu",
@@ -308,6 +311,9 @@ export const panels = {
   "pageSettings.hideFromSearch": "Hide this page from search engines",
   "pageSettings.hideFromSearchHint":
     "Search engines won't show it, but it stays on your site: anyone with its address can open it, and its links still work. When you publish by FTP or SFTP, {appName} also lists it in a file it keeps with your site, so it sends only what changed. Hide in menu is for your menu; this is for search.",
+  // Simple mode's, with no protocols (UI rules §8.3, #1738).
+  "pageSettings.hideFromSearchHintSimple":
+    "Search engines won't show it, but it stays on your site: anyone with its address can open it, and its links still work. Hide in menu is for your menu; this is for search.",
   "pageSettings.hideBackToTop": "Hide the back-to-top button on this page",
   "pageSettings.privacy": "This is the site's privacy page",
   "pageSettings.privacyHint":

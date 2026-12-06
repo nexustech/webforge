@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 
 # Themes, colours and fonts
@@ -60,6 +60,7 @@ Clicking a colour's swatch opens {appName}'s colour picker, the same on Windows 
 - At the top, **Before** shows the colour you started with and **Now** the one you've made. Click **Before** to go back to it; the picker stays open.
 - Drag in the large square to make the colour paler or richer (left and right) and lighter or darker (up and down). Drag the strip under it to change the colour itself.
 - Type a colour's code, such as #1a7f5a, in the box under them, and press Enter. If your brand colour has a code, this is the easiest way to use it, in Simple mode too. A code has 6 digits and letters from a to f; {appName} says so if what you typed isn't one.
+- Under the code, the picker offers up to 12 colours your site already uses that aren't in your theme, the most used first. They're in the same order as [Colours outside your theme](#colours-outside-your-theme) in Theme Studio, so in Simple mode _Other colour 1_ is the same colour in both.
 - Click the eyedropper beside the code, then click a colour on your screen, such as your logo, to take it. Press Escape to stop without taking one.
 - With the keyboard, the arrow keys move in the square and along the strip; hold Shift to move further.
 
@@ -73,7 +74,7 @@ In Advanced mode (**View › Use Advanced Mode**), the Theme panel also shows:
 - how far off a colour that's hard to read is, such as "4.19:1, needs 4.5:1";
 - a size for each heading level, body text and small text, in place of **Text size**.
 
-Theme Studio always shows them.
+Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme panel does.
 
 ## Built-in themes and your own
 
@@ -114,7 +115,7 @@ Adding, renaming, changing and deleting a colour are each one step you can undo.
 
 ### Colours outside your theme
 
-Under your colours, **Colours outside your theme** lists every colour your site uses that isn't in your theme, such as one chosen with **Another colour…** ([Colours](styling.md#colours)), and how many times each is used. A setting that uses it on both Desktop and Mobile counts once. These colours stay the same when you change your theme.
+Under your colours, **Colours outside your theme** lists every colour your site uses that isn't in your theme, such as one chosen with **Another colour…** ([Colours](styling.md#colours)), and how many times each is used. Advanced mode names each by its code, such as #405f39; Simple mode numbers them, _Other colour 1_, _Other colour 2_ and so on, as the [colour picker](#the-colour-picker) does. A setting that uses it on both Desktop and Mobile counts once. These colours stay the same when you change your theme.
 
 - Click a place under a colour, such as _Heading on “Home”_, to close Theme Studio and select that element on the page. A place marked _(not on any page)_ is in a shared section that isn't on any page yet, or in a blog design with no posts, so there's nothing to show.
 - **Add to Your Colours…** adds the colour to [your colours](#your-colours), named as you like, and everything that uses it uses your colour from then on, each at its own opacity.

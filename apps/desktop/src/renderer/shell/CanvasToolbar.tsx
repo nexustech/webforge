@@ -7,12 +7,15 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  FIELD_SELECT_CHROME_PX,
   fieldControlClass,
+  isSelectTextCut,
   LabelWithReason,
   reasonRow,
   ToggleGroup,
   ToggleGroupItem,
   useMenuDialog,
+  useSelectTextFit,
   WithTooltip,
 } from "@webforge/editor-ui";
 import type { CanvasSize, Viewport } from "@webforge/engine";
@@ -29,7 +32,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { type CanvasPreferences, DEVICE_SIZE, MAX_DEVICES } from "../../shared/ipc/prefs.js";
 import {
   DESKTOP_SIZES,
@@ -87,61 +90,6 @@ const FIT = { readout: 1, width: 2, zoom: 3 } as const;
 /** The longest page title the page picker shows whole, in average characters (#1769). */
 const TITLE_CHARACTERS = 20;
 
-/**
- * The picker's own width beside its text: its padding, its edge and the browser's arrow. At 80 px
- * it showed "My sit" of "My site" (#1769), so it's 33 to 37 px; 36 keeps the toolbar's last fold
- * inside 960 px with the starter's page shown.
- */
-const PICKER_CHROME_PX = 36;
-
-/** How wide a page title is, the most the picker keeps room for, and the room it has, in px. */
-type TitleWidth = {
-  readonly text: number;
-  readonly limit: number;
-  /** The text's room in the picker as drawn; null before it's laid out (a test's page). */
-  readonly room: number | null;
-};
-
-/**
- * How wide `text` is in `select`'s font, in CSS pixels, how wide {@link TITLE_CHARACTERS} average
- * characters are, and the room `select` has for its text, kept up to date as it's resized:
- * measured with a canvas, as a select's text has no box of its own to measure (#1769). Null where
- * nothing can measure (a test's page).
- */
-function useTitleWidth(
-  select: RefObject<HTMLSelectElement | null>,
-  text: string,
-): TitleWidth | null {
-  const [width, setWidth] = useState<TitleWidth | null>(null);
-  useLayoutEffect(() => {
-    const element = select.current;
-    const context = element?.ownerDocument.createElement("canvas").getContext("2d");
-    if (element === null || element === undefined || context === null || context === undefined) {
-      return;
-    }
-    const measure = () => {
-      context.font = getComputedStyle(element).font;
-      const measured: TitleWidth = {
-        text: context.measureText(text).width,
-        limit: context.measureText("0").width * TITLE_CHARACTERS,
-        room: element.offsetWidth === 0 ? null : element.offsetWidth - PICKER_CHROME_PX,
-      };
-      setWidth((last) =>
-        last?.text === measured.text && last.limit === measured.limit && last.room === measured.room
-          ? last
-          : measured,
-      );
-    };
-    measure();
-    const View = element.ownerDocument.defaultView?.ResizeObserver;
-    if (View === undefined) return;
-    const resized = new View(measure);
-    resized.observe(element);
-    return () => resized.disconnect();
-  }, [select, text]);
-  return width;
-}
-
 /** A scale as a whole percentage: 0.64 → 64. */
 const percent = (zoom: number) => Math.round(zoom * 100);
 
@@ -171,12 +119,12 @@ export function CanvasToolbar({
   // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
   const pageSelect = useRef<HTMLSelectElement>(null);
   const shownTitle = pages.find((page) => page.id === shownPageId)?.title ?? "";
-  const title = useTitleWidth(pageSelect, shownTitle);
+  const title = useSelectTextFit(pageSelect, shownTitle, FIELD_SELECT_CHROME_PX, TITLE_CHARACTERS);
   // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
   // last fold, where nothing else can give way and it shrinks again (#1769).
-  const cutTitle = title !== null && title.text > (title.room ?? title.limit) + 1;
+  const cutTitle = isSelectTextCut(title);
   const needed =
-    title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + PICKER_CHROME_PX;
+    title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + FIELD_SELECT_CHROME_PX;
   // At the last fold, Desktop, Tablet and Mobile come first: the picker may be narrower.
   const keptWide = needed !== null && fit < FIT.zoom;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);

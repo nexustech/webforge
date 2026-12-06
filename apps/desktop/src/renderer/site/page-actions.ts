@@ -504,10 +504,11 @@ export function changePageSettings(
     return;
   }
   const title = pageTitle(change.title) || page.title;
-  // An emptied file name keeps the current one, as an emptied title does.
+  // A file name left as it was (always, in Simple mode, which doesn't show it) or emptied follows
+  // the title as a rename's does, so it keeps following it (#1738); a new one is the person's.
   const slug =
     change.slug.trim() === "" || slugify(change.slug) === page.slug
-      ? page.slug
+      ? slugAfterRename(site, page, title)
       : pageSlugFor(site, change.slug, page.folder, pageId);
   const description = change.description.trim().slice(0, PAGE_DESCRIPTION_MAX);
   const shareImage =

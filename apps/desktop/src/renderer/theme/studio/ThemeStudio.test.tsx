@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, type SharedSectionId, type Theme, themeIdSchema } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
@@ -137,6 +139,34 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       expect(labels()).toEqual(["Changed Information colour in reversed sections"]),
     );
     expect(theme().colors.info).toEqual(page);
+  });
+
+  it("says a colour is hard to read with no ratio in Simple mode, the ratio in Advanced (#1738)", () => {
+    const site = starterSite();
+    // The text the colour of the page: hard to read, in either palette.
+    site.theme.colors["base-content"] = site.theme.colors["base-100"];
+    const warnings = (level: "simple" | "advanced") => {
+      const studio = createStudio();
+      studio.setState({ open: true, section: "colors" });
+      render(<ThemeStudio session={sessionWith(site)} studio={studio} />, {
+        wrapper: atLevel(level),
+      });
+      const shown = screen.getAllByText(/ is hard to read on /);
+      const said = {
+        texts: shown.map((each) => each.textContent ?? ""),
+        codes: shown.flatMap(simpleModeCodesIn),
+      };
+      cleanup();
+      return said;
+    };
+
+    const simple = warnings("simple");
+    expect(simple.texts.length).toBeGreaterThan(0);
+    // Its colours' hex codes stay, as LF-16 places them in Theme Studio: only the words are checked.
+    expect(simple.codes).toEqual([]);
+    const advanced = warnings("advanced");
+    expect(advanced.texts).toHaveLength(simple.texts.length);
+    expect(advanced.texts.every((each) => /\d:1/.test(each))).toBe(true);
   });
 
   it("sets a text style's size, weight and line height, and the links' underline", async () => {
@@ -519,7 +549,8 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
 });
 
 describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
-  /** Studio on Colours, with a Heading on the home page in one-off `#1f6feb`. */
+  /** Studio on Colours, with a Heading on the home page in one-off `#1f6feb`: in Advanced mode,
+   * which names a one-off by its hex (#1738). */
   function withOneOff() {
     const site = starterSite();
     site.pages[site.homePageId]?.doc.content.push({
@@ -529,7 +560,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     const session = sessionWith(site);
     const studio = createStudio();
     studio.setState({ open: true, section: "colors" });
-    render(<ThemeStudio session={session} studio={studio} />);
+    render(<ThemeStudio session={session} studio={studio} />, { wrapper: atLevel("advanced") });
     return { session, studio, user: userEvent.setup({ delay: null }) };
   }
 
@@ -560,7 +591,9 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     };
     const studio = createStudio();
     studio.setState({ open: true, section: "colors" });
-    render(<ThemeStudio session={sessionWith(site)} studio={studio} />);
+    render(<ThemeStudio session={sessionWith(site)} studio={studio} />, {
+      wrapper: atLevel("advanced"),
+    });
 
     const where = within(screen.getByRole("listitem", { name: "#c0392b" })).getByRole("list", {
       name: "Where #c0392b is used",

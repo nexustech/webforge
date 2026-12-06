@@ -7,14 +7,16 @@ export type ToolbarMeasure = { readonly width: number; readonly content: number 
  * How compact a toolbar is drawn next (#1008): 0 shows everything, and each level up moves one
  * more group of its controls into a menu, up to `most`. A toolbar whose content is wider than it
  * goes up a level, noting in `needed` how wide the level it left needed; one with room again for
- * the level below goes back down. The content is measured as drawn, so another language's longer
- * words, or a longer size read-out, are fitted too.
+ * the level below goes back down, with `margin` to spare (a tab strip's, #1781). The content is
+ * measured as drawn, so another language's longer words, or a longer size read-out, are fitted
+ * too.
  */
 export function nextFitLevel(
   level: number,
   { width, content }: ToolbarMeasure,
   needed: number[],
   most: number,
+  margin = 0,
 ): number {
   // A pixel's leeway: widths are fractional at some interface zooms.
   if (content > width + 1) {
@@ -23,7 +25,7 @@ export function nextFitLevel(
     return level + 1;
   }
   const below = level > 0 ? needed[level - 1] : undefined;
-  return below !== undefined && width >= below ? level - 1 : level;
+  return below !== undefined && width >= below + margin ? level - 1 : level;
 }
 
 /**
@@ -31,12 +33,14 @@ export function nextFitLevel(
  * and whenever the toolbar is resized. The toolbar hides its overflow, so its scroll width is
  * what its content takes. A new `content` key (another trail of crumbs) starts afresh from
  * level 0: what the last content needed says nothing of the next, and the toolbar stays mounted,
- * keeping the focus in it (#1458).
+ * keeping the focus in it (#1458). A loaded font measures again too: it changes the content's
+ * width, not the toolbar's. `margin` as {@link nextFitLevel}'s.
  */
 export function useFitLevel(
   ref: RefObject<HTMLElement | null>,
   most: number,
   content?: string,
+  margin = 0,
 ): number {
   const [level, setLevel] = useState(0);
   const state = useRef({ level: 0, needed: [] as number[], content });
@@ -56,6 +60,7 @@ export function useFitLevel(
         { width: element.clientWidth, content: element.scrollWidth },
         state.current.needed,
         most,
+        margin,
       );
       if (next !== state.current.level) {
         state.current.level = next;
@@ -64,15 +69,37 @@ export function useFitLevel(
     };
     fit.current();
   });
-  // And whenever the toolbar is resized: a window or a side column resized.
+  // And whenever the toolbar is resized (a window or a side column resized), or a font loads:
+  // watched from when it's drawn, which may be after the first render (a column's tab strip,
+  // drawn once the column has a panel).
+  const watched = useRef<{ readonly element: HTMLElement; readonly stop: () => void } | null>(null);
   useLayoutEffect(() => {
     const element = ref.current;
-    if (element === null) return;
-    const observer = new ResizeObserver(() => fit.current());
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
+    if (watched.current?.element === element) return;
+    watched.current?.stop();
+    watched.current = element === null ? null : { element, stop: watch(element, fit) };
+  });
+  useLayoutEffect(
+    () => () => {
+      watched.current?.stop();
+      watched.current = null;
+    },
+    [],
+  );
   return level;
+}
+
+/** Calls `fit` as `element` is resized and as a font loads, until the returned stop. */
+function watch(element: HTMLElement, fit: RefObject<() => void>): () => void {
+  const changed = () => fit.current();
+  const observer = new ResizeObserver(changed);
+  observer.observe(element);
+  const fonts: FontFaceSet | undefined = element.ownerDocument.fonts;
+  fonts?.addEventListener("loadingdone", changed);
+  return () => {
+    observer.disconnect();
+    fonts?.removeEventListener("loadingdone", changed);
+  };
 }
 
 /**
