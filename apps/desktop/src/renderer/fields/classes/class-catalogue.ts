@@ -33,7 +33,10 @@ function classCatalogue(
         ? { classes: result.classes, variants: result.variants, variables: result.variables }
         : undefined,
     )
-    .catch((error: unknown) => reportFailure("classes.catalogue", error))
+    .catch((error: unknown) => {
+      reportFailure("classes.catalogue", error);
+      return undefined;
+    })
     .then((catalogue) => {
       // Not kept when it failed (a cold start that timed out): the next field asks again.
       if (catalogue === undefined && catalogues.get(key) === asked) catalogues.delete(key);
