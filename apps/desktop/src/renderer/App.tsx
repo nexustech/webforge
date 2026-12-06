@@ -10,7 +10,6 @@ import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { shownTheme } from "../shared/editor-theme.js";
 import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.js";
 import { starterSite } from "../shared/starter-site.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
@@ -58,7 +57,6 @@ import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
 import { SiteCommands } from "./start/SiteCommands.js";
 import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
-import { computerDark } from "./startup.js";
 import { AutosaveStatus } from "./storage/AutosaveStatus.js";
 import type { LoadedSite } from "./storage/load-site.js";
 import { siteSession } from "./storage/site-session.js";
@@ -166,7 +164,8 @@ export function App({
   }));
   useEffect(() => connectAreas(WINDOW_AREAS, windowContext), [windowContext]);
 
-  // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the theme shown; it reads that when it runs.
+  // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the
+  // theme shown: registered again as that changes, so `theme` is the one shown when it runs.
   useEffect(
     () =>
       registry.register({
@@ -174,10 +173,7 @@ export function App({
         label: theme === "dark" ? t("command.lightAppearance") : t("command.darkAppearance"),
         menu: "view",
         // The other of the two shown, chosen: a person following the computer leaves it (#1169).
-        run: () => {
-          const shown = shownTheme(preferences.getState().preferences.theme, computerDark(window));
-          preferences.change({ theme: shown === "dark" ? "light" : "dark" });
-        },
+        run: () => preferences.change({ theme: theme === "dark" ? "light" : "dark" }),
       }),
     [registry, preferences, theme],
   );
