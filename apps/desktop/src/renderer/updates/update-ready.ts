@@ -1,6 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { UpdateStatus, UpdatesApi } from "../../shared/ipc/updates.js";
+import { reportFailure } from "../log.js";
 
 /** One notice at a time, however often it's said. */
 const TOAST_ID = "update-ready";
@@ -46,6 +47,6 @@ export function watchUpdates(
   void updates
     .status()
     .then(notice)
-    .catch(() => undefined);
+    .catch((error: unknown) => reportFailure("updates.status", error));
   return stop;
 }

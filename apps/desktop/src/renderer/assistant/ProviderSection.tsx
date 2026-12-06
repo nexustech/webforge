@@ -158,7 +158,11 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void api.cancelSignIn().catch(() => undefined)}
+              onClick={() =>
+                void api
+                  .cancelSignIn()
+                  .catch((error: unknown) => reportFailure("assistant.signIn.cancel", error))
+              }
             >
               {t("assistant.signIn.cancel")}
             </Button>
@@ -195,7 +199,11 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void api.cancelSignIn().catch(() => undefined)}
+              onClick={() =>
+                void api
+                  .cancelSignIn()
+                  .catch((error: unknown) => reportFailure("assistant.signIn.cancel", error))
+              }
             >
               {t("assistant.signIn.cancel")}
             </Button>

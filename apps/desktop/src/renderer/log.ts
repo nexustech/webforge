@@ -16,6 +16,7 @@ export function setFailureLog(next: FailureLog | undefined): void {
  * hold a path or site content. Logging never fails the caller.
  */
 export function reportFailure(context: string, error: unknown): void {
+  // silent: this is the log, and logging never fails the caller.
   failureLog?.(context, errorCode(error)).catch(() => undefined);
 }
 

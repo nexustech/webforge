@@ -1,6 +1,7 @@
 import type { ThemeTokens } from "@webforge/model";
 import { useEffect, useState } from "react";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
+import { reportFailure } from "../../log.js";
 import type { ClassCatalogue } from "./class-match.js";
 
 /** How many themes' catalogues are kept: the site's, and the few before a change. */
@@ -32,7 +33,7 @@ function classCatalogue(
         ? { classes: result.classes, variants: result.variants, variables: result.variables }
         : undefined,
     )
-    .catch(() => undefined)
+    .catch((error: unknown) => reportFailure("classes.catalogue", error))
     .then((catalogue) => {
       // Not kept when it failed (a cold start that timed out): the next field asks again.
       if (catalogue === undefined && catalogues.get(key) === asked) catalogues.delete(key);

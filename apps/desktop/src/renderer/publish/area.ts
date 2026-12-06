@@ -4,6 +4,7 @@ import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webfor
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { createPublishRequests, type VersionToRepublish } from "../editor/publish-requests.js";
 import { provide } from "../editor/services.js";
@@ -129,7 +130,7 @@ export const publishArea: Area<WindowContext> = {
                 outcomes.markProtected(live.operationId);
               }
             })
-            .catch(() => undefined);
+            .catch((error: unknown) => reportFailure("publish.netlify.access", error));
         }
       },
       // Still for the version being republished, if it's one: its password is typed again there.
@@ -201,19 +202,23 @@ export const publishArea: Area<WindowContext> = {
       return createElement(PublishOutcomeDialogs, {
         state: outcomes.state,
         openLive: (operationId) => {
-          api.publish
-            .openLive(operationId)
-            .then((opened) => {
-              if (!opened) toast.error(t("publish.live.openFailed"));
-            })
-            .catch((error: unknown) => reportFailure("publish.open", error));
+          const failed = t("publish.live.openFailed");
+          void callMain(() => api.publish.openLive(operationId), {
+            context: "publish.open",
+            failed,
+          }).then((opened) => {
+            if (opened === false) toast.error(failed);
+          });
         },
         showSiteCheck: () => panels.show(SITE_CHECK_PANEL_ID),
         copyLink: (url) => {
-          api.clipboard
-            .copyText(url)
-            .then(() => toast.success(t("publish.live.copied")))
-            .catch((error: unknown) => reportFailure("publish.copy", error));
+          void callMain(() => api.clipboard.copyText(url), {
+            context: "publish.copy",
+            failed: t("publish.live.copyFailed"),
+          }).then((copied) => {
+            // `copyText` resolves to null; callMain to undefined when it failed.
+            if (copied !== undefined) toast.success(t("publish.live.copied"));
+          });
         },
       });
     }

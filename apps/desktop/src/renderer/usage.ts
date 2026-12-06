@@ -15,5 +15,6 @@ export function setUsageLog(next: UsageLog | undefined): void {
 
 /** Counts `usage` in the usage summary. Counting never fails the caller. */
 export function recordUsage(usage: EditorUsage): void {
+  // silent: counting never fails the caller, and isn't worth a failure of its own.
   usageLog?.(usage).catch(() => undefined);
 }

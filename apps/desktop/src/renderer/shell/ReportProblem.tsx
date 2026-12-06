@@ -240,7 +240,9 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
     keepNow(text);
     setOpen(false);
     setScreenshot(null);
-    void api.discardWindowCapture().catch(() => undefined);
+    void api
+      .discardWindowCapture()
+      .catch((error: unknown) => reportFailure("report.discardCapture", error));
   };
 
   return (
@@ -306,7 +308,9 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
       onRemoveScreenshot={() => {
         setScreenshot(null);
         setStatus(null);
-        void api.discardWindowCapture().catch(() => undefined);
+        void api
+          .discardWindowCapture()
+          .catch((error: unknown) => reportFailure("report.discardCapture", error));
       }}
       onClear={() => {
         setText("");

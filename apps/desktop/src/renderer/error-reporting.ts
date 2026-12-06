@@ -17,6 +17,7 @@ export function createErrorReporter(
   send: (kind: RendererErrorKind, error: ErrorDetails) => Promise<unknown>,
 ): ReportError {
   return (kind, error) => {
+    // silent: this is the reporter, and a report that fails must never cause another error.
     send(kind, errorDetailsOf(error)).catch(() => undefined);
   };
 }

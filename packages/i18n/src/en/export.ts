@@ -69,6 +69,9 @@ export const exportSite = {
   "export.report.done": "Done",
   "export.report.missing":
     "The exported site isn't there any more: it was moved or deleted. Export it again to open it.",
+  // Preview from disk or Show the Folder couldn't ask the system to open it (#1971).
+  "export.report.openFailed":
+    "The exported site couldn't be opened. Open the folder you exported it to, and open it from there.",
   "export.failed.folderNotEmpty":
     "That folder already contains other files. Choose an empty folder or a previous export.",
   "export.failed.buildFailed":

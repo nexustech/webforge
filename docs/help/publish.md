@@ -76,7 +76,7 @@ Click **Publish** beside a destination. With more than one, the destination you 
 
 If the folder already has another site that {appName} published, it asks before replacing it.
 
-When it's done, **Your Site Is Live** says where visitors can see it, and how many files were sent, unchanged and removed. If [Site Check](site-check.md) still lists anything to fix, it says how many: click **Show in Site Check** to see them. **Open in Browser** opens it and **Copy Link** copies its address. A new site can take a few minutes to appear.
+When it's done, **Your Site Is Live** says where visitors can see it, and how many files were sent, unchanged and removed. If [Site Check](site-check.md) still lists anything to fix, it says how many: click **Show in Site Check** to see them. **Open in Browser** opens it and **Copy Link** copies its address. If either can't, {appName} says so: select the address it shows, and copy it from there. A new site can take a few minutes to appear.
 
 Each publish is kept in [Version History](version-history.md) as _Published_. To put an earlier version back on your host, use its **Republish…** there: see [Publishing an earlier version](version-history.md#publishing-an-earlier-version).
 
