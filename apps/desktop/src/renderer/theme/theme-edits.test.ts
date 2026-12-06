@@ -1,3 +1,4 @@
+import { simpleModeCodes } from "@webforge/editor-ui/testing";
 import {
   countOneOffUses,
   DEFAULT_THEME,
@@ -6,7 +7,7 @@ import {
   type SiteDoc,
   themeIdSchema,
 } from "@webforge/model";
-import { simpleModeCodes } from "@webforge/test-utils";
+
 import { contrastRatio, FONT_PAIRINGS, hexOf, THEME_PRESETS, themePreset } from "@webforge/themes";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";

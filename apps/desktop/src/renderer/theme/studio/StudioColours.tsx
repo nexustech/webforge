@@ -108,7 +108,8 @@ function ColourRow({
                 field={{
                   kind: "themeColor",
                   label: name,
-                  // Its hex code in either mode: Theme Studio is where Simple mode has them (LF-16).
+                  // The ratio in Advanced mode only (#1738). The field keeps its hex code in either
+                  // mode: Theme Studio is where Simple mode has them (LF-16).
                   warnings: contrastWarnings(issues, palette, role, advanced),
                 }}
                 value={color}

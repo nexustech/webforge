@@ -1,15 +1,16 @@
+import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, type SharedSectionId, type Theme, themeIdSchema } from "@webforge/model";
-import { describedText, simpleModeCodes } from "@webforge/test-utils";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
-import { atLevel } from "../../testing/editor-level.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { OwnThemeDialogs } from "../OwnThemeDialogs.js";
 import { ThemePanel } from "../ThemePanel.js";

@@ -1,7 +1,7 @@
+import { simpleModeCodes } from "@webforge/editor-ui/testing";
 import type { MediaId, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
-import { simpleModeCodes } from "@webforge/test-utils";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { describeDetail, describePlace } from "./describe.js";

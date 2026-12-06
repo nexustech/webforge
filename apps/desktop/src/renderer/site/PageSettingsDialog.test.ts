@@ -1,3 +1,4 @@
+import { simpleModeCodes } from "@webforge/editor-ui/testing";
 import {
   type CollectionId,
   PAGE_DESCRIPTION_MAX,
@@ -5,7 +6,7 @@ import {
   PAGE_TITLE_MAX,
   type PageId,
 } from "@webforge/model";
-import { simpleModeCodes } from "@webforge/test-utils";
+
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";

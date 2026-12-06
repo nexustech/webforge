@@ -1,21 +1,13 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type EditorLevel, EditorLevelProvider } from "../edit/editor-level.js";
+import { atLevel, simpleModeCodes } from "../../simple-mode.js";
 import { ColourPicker } from "./colour-picker.js";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-
-/** Renders at the editor's `level`: the codes in its names are Advanced mode's only (#1738). */
-const atLevel =
-  (level: EditorLevel) =>
-  ({ children }: { readonly children: ReactNode }) => (
-    <EditorLevelProvider level={level}>{children}</EditorLevelProvider>
-  );
 
 /** The picker on `value`, named "Brand", and what it reports. */
 function setUp(value = "#1f6feb") {
@@ -465,7 +457,7 @@ describe("Done, Cancel, and the colour before beside the colour now (#1408)", ()
     const names = [...document.body.querySelectorAll("[aria-label]")].map(
       (each) => each.getAttribute("aria-label") ?? "",
     );
-    expect(names.filter((name) => /#[0-9a-f]{6}/i.test(name))).toEqual([]);
+    expect(simpleModeCodes(names)).toEqual([]);
   });
 
   it("shows the colour before beside the colour now, each named, and goes back to it, staying open", async () => {

@@ -163,7 +163,8 @@ export default {
           // loads Vitest (#539).
           "^packages/test-utils/src/vitest\\.ts$",
           // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
-          // test, #1487), for tests' setup files only, so the app's bundle doesn't carry it.
+          // test, #1487; Simple mode's codes and a render at either level, #1738), for tests only,
+          // so the app's bundle doesn't carry it.
           "^packages/editor-ui/src/testing\\.ts$",
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).

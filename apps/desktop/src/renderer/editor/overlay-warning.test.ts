@@ -1,6 +1,6 @@
+import { simpleModeCodes } from "@webforge/editor-ui/testing";
 import { DEFAULT_THEME } from "@webforge/model";
 import { BACKGROUND_FIELDS, siteLibrary } from "@webforge/site-components";
-import { simpleModeCodes } from "@webforge/test-utils";
 import { describe, expect, it } from "vitest";
 import { overlayWarning } from "./overlay-warning.js";
 

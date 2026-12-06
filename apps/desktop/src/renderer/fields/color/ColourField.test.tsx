@@ -1,14 +1,15 @@
+import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
+
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel, FieldSpec } from "@webforge/editor-ui";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
-import { describedText, simpleModeCodes } from "@webforge/test-utils";
+import { describedText } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
-import { atLevel } from "../../testing/editor-level.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { ColourField, colourRefName, type OneOffToOwn, shownRatio } from "./ColourField.js";
 

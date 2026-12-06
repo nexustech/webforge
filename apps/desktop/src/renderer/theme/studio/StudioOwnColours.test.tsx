@@ -1,10 +1,10 @@
+import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { OwnColor } from "@webforge/model";
-import { simpleModeCodes } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { atLevel } from "../../testing/editor-level.js";
 import { StudioOwnColours, type StudioOwnColoursProps } from "./StudioOwnColours.js";
 
 afterEach(cleanup);

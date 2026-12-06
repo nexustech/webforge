@@ -191,6 +191,9 @@ export function PagesPanel({
   // A page's file is named in Advanced mode only: Simple mode shows no file names (UI rules §8.3,
   // #1738), and a page's file follows its name.
   const advanced = useEditorLevel() === "advanced";
+  /** A name dialog's line under its field: the file `path` gives a name, in Advanced mode. */
+  const fileLine = (path: (name: string) => string) =>
+    advanced ? (name: string) => t("pages.fileName", { path: path(name) }) : undefined;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   // Closing keeps `dialog`, so a dialog keeps its text while it fades out.
   const [open, setOpen] = useState(false);
@@ -434,11 +437,7 @@ export function PagesPanel({
         maxLength={PAGE_TITLE_MAX}
         initialValue={t("pages.newPageName")}
         confirm={t("pages.addDialog.confirm")}
-        describe={
-          advanced
-            ? (name) => t("pages.fileName", { path: fileNameFor(site, name, undefined) })
-            : undefined
-        }
+        describe={fileLine((name) => fileNameFor(site, name, undefined))}
         onSubmit={(name) => {
           actions.add(name);
           close();
@@ -452,14 +451,9 @@ export function PagesPanel({
         maxLength={PAGE_TITLE_MAX}
         initialValue={dialogPage?.title ?? ""}
         confirm={t("pages.renameDialog.confirm")}
-        describe={
-          advanced
-            ? (name) =>
-                t("pages.fileName", {
-                  path: dialogPage === undefined ? "" : renamedFileName(site, dialogPage.id, name),
-                })
-            : undefined
-        }
+        describe={fileLine((name) =>
+          dialogPage === undefined ? "" : renamedFileName(site, dialogPage.id, name),
+        )}
         option={{
           label: t("pages.keepOldAddress"),
           help: () =>
@@ -487,14 +481,9 @@ export function PagesPanel({
         maxLength={PAGE_FOLDER_MAX}
         initialValue=""
         confirm={t("pages.folderDialog.confirm")}
-        describe={
-          advanced
-            ? (name) =>
-                t("pages.fileName", {
-                  path: dialogPage === undefined ? "" : fileNameInFolder(site, dialogPage.id, name),
-                })
-            : undefined
-        }
+        describe={fileLine((name) =>
+          dialogPage === undefined ? "" : fileNameInFolder(site, dialogPage.id, name),
+        )}
         onSubmit={(name) => {
           if (dialogPage !== undefined) {
             actions.moveToFolder(dialogPage.id, name);

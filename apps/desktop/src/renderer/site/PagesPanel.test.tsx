@@ -1,14 +1,13 @@
+import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
-import { simpleModeCodes } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { atLevel } from "../testing/editor-level.js";
 import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 
