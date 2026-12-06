@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { t } from "@webforge/i18n/main";
+import { sameJson } from "@webforge/model";
 import { z } from "zod";
 import { linkToOpen } from "../../shared/assistant-links.js";
 import {
@@ -589,7 +590,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
                   ).replace(/\/+$/, ""),
                 };
           // Another provider's models aren't this one's: the choice starts again.
-          if (JSON.stringify(provider) !== JSON.stringify(file.provider)) {
+          if (!sameJson(provider, file.provider)) {
             next = { ...next, provider, model: null };
             // A server's key was given for that server: it never goes to another address.
             forgetServerKey = file.provider.kind === "server";

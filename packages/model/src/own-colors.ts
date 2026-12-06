@@ -1,5 +1,7 @@
 import { type ColorRef, formatColorRef, parseColorRef } from "./color-ref.js";
 import type { NodeDoc } from "./documents.js";
+import { entriesOf } from "./records.js";
+import { isResponsiveValue } from "./responsive.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement } from "./site-elements.js";
 
@@ -93,10 +95,10 @@ function rewriteValue(value: unknown, matches: Matches, rewrite?: Rewrite): [unk
     if (ref === undefined || !matches(ref)) return [value, 0];
     return [rewrite === undefined ? value : rewrite(ref), 1];
   }
-  if (typeof value === "object" && value !== null && "$responsive" in value) {
-    const devices = (value as { $responsive: Record<string, unknown> }).$responsive;
+  if (isResponsiveValue(value)) {
+    const devices = value.$responsive;
     let uses = 0;
-    for (const [device, each] of Object.entries(devices)) {
+    for (const [device, each] of entriesOf(devices)) {
       const [next, found] = rewriteValue(each, matches, rewrite);
       uses += found;
       if (found > 0 && rewrite !== undefined) devices[device] = next;
@@ -231,10 +233,8 @@ function oneOffsIn(value: unknown): Set<string> {
     const ref = parseColorRef(each);
     if (ref !== undefined && "hex" in ref.base) found.add(ref.base.hex);
   };
-  if (typeof value === "object" && value !== null && "$responsive" in value) {
-    for (const each of Object.values(
-      (value as { $responsive: Record<string, unknown> }).$responsive,
-    )) {
+  if (isResponsiveValue(value)) {
+    for (const each of Object.values(value.$responsive)) {
       add(each);
     }
   } else {

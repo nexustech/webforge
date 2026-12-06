@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { collectGarbage, type GarbageReport } from "./blob-reach.js";
 import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./connection.js";
 import { stamped } from "./content-check.js";
-import { ProjectFileError } from "./errors.js";
+import { ProjectFileError, StoreWriteError } from "./errors.js";
 import { APPLICATION_ID } from "./schema.js";
 import type { NewAsset } from "./store-types.js";
 
@@ -131,7 +131,7 @@ export class SiteFileWriter {
       const hashes = blobs.map(({ data, mime, hash: expected }) => {
         const hash = sha256(data);
         if (expected !== undefined && hash !== expected) {
-          throw new Error("A file's bytes are not the ones expected");
+          throw new StoreWriteError("bytes-mismatch", "A file's bytes are not the ones expected");
         }
         insert.run(hash, mime, data.byteLength, data);
         return hash;
