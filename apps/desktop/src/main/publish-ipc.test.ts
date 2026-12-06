@@ -1,8 +1,8 @@
 import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { usablePort } from "@webforge/publish/ports";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterAll, describe, expect, it } from "vitest";
@@ -46,14 +46,11 @@ function file(name: string, text: string): string {
   return path;
 }
 
-/** A port nothing listens on: one a server had, closed again. */
-async function closedPort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-}
+/**
+ * A port nothing listens on: one a server had, closed again, and never one `fetch` refuses, which
+ * would fail as a bad port rather than as a refused connection (#1492).
+ */
+const closedPort = usablePort;
 
 const rsa = (passphrase?: string) =>
   generateKeyPairSync("rsa", {

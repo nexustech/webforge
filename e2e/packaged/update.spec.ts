@@ -3,10 +3,10 @@ import { once } from "node:events";
 import { copyFileSync, createReadStream, existsSync, mkdtempSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { listenOnUsablePort } from "@webforge/publish/ports";
 
 // Webforge updates itself (0.5a, ADR 0024): an unsigned 0.0.1, installed as a person installs it,
 // finds 0.0.2 on a local feed, downloads it in the background, says so, and installs it when it's
@@ -66,10 +66,10 @@ async function serve(dir: string): Promise<string> {
     response.writeHead(200, { "content-length": statSync(path).size });
     createReadStream(path).pipe(response);
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
+  // A port Electron's network stack reaches: never one it refuses (#1492).
+  const port = await listenOnUsablePort(server, "127.0.0.1");
   feed = server;
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  return `http://127.0.0.1:${port}/`;
 }
 
 /** Resolves with the DevTools WebSocket URL Chromium prints to stderr on start-up. */

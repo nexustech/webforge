@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { usablePort } from "@webforge/publish/ports";
 import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { runBridge } from "./bridge.js";
@@ -83,15 +83,6 @@ const initialize = {
 };
 const initialized = { jsonrpc: "2.0", method: "notifications/initialized" };
 const listTools = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/list" });
-
-/** A port nothing listens on. */
-async function freePort() {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const { port } = probe.address() as { port: number };
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  return port;
-}
 
 describe("the bridge (ADR 0021)", () => {
   it(
@@ -190,7 +181,7 @@ describe("the bridge (ADR 0021)", () => {
   });
 
   it("tells the app when nothing answers: Webforge is closed, or AI apps is off", async () => {
-    const relay = bridge(configFor(`http://127.0.0.1:${await freePort()}/mcp`));
+    const relay = bridge(configFor(`http://127.0.0.1:${await usablePort()}/mcp`));
     relay.send(initialize, initialized);
 
     expect(await relay.done()).toEqual([

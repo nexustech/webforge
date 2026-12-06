@@ -552,6 +552,9 @@ importers:
       '@webforge/pipeline':
         specifier: workspace:*
         version: link:../packages/pipeline
+      '@webforge/publish':
+        specifier: workspace:*
+        version: link:../packages/publish
       '@webforge/site-components':
         specifier: workspace:*
         version: link:../packages/site-components
@@ -822,6 +825,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      '@webforge/publish':
+        specifier: workspace:*
+        version: link:../publish
       '@webforge/test-utils':
         specifier: workspace:*
         version: link:../test-utils

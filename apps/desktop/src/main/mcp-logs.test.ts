@@ -1,6 +1,7 @@
 import { request } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { usablePort } from "@webforge/publish/ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../shared/ipc/ai.js";
 import { setLogSink } from "./log.js";
@@ -84,7 +85,8 @@ describe("what AI apps send and get, kept out of the logs (4.9, security review)
       return answer?.() ?? { status: "busy", message: "" };
     });
     listener = await startMcpListener({
-      port: 0,
+      // A port the MCP client's fetch reaches: never one it refuses (#1492).
+      port: await usablePort(),
       authenticate: async (key) => (key === KEY ? CLAUDE : undefined),
       proofOf: async () => null,
       serverFor: (app) =>
