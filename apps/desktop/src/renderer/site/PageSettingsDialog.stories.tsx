@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { ImageMeta, MediaId, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { starterSite } from "../../shared/starter-site.js";
 import { PageSettingsDialog } from "./PageSettingsDialog.js";
@@ -86,8 +87,14 @@ type Story = StoryObj<typeof meta>;
  */
 export const SearchPreview: Story = {};
 
-/** As it opens (#1443): the page's name, its file and what it leaves out, on General. */
+/** As it opens (#1443): the page's name and what it leaves out, on General. No file in Simple mode (#1738). */
 export const General: Story = { args: { initialTab: "general" } };
+
+/** General in Advanced mode: the page's file too, and the search hint's FTP and SFTP (#1738). */
+export const GeneralAdvanced: Story = {
+  args: { initialTab: "general" },
+  decorators: [inAdvancedMode],
+};
 
 /** As a shared link (3.16, #1443): the site's photo, on Social & sharing. */
 export const WhenShared: Story = { args: { initialTab: "social" } };

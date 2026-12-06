@@ -11,6 +11,7 @@ import {
   cn,
   fieldControlClass,
   LiveEmptyState,
+  useEditorLevel,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
@@ -37,16 +38,26 @@ export type StudioOwnColoursProps = {
   readonly issues?: readonly OwnColorIssue[] | undefined;
 };
 
-/** What colour `id`'s contrast lacks, as its row says it: the hardest surface to read it on. */
-function warningOf(issues: readonly OwnColorIssue[], id: string): string | undefined {
+/**
+ * What colour `id`'s contrast lacks, as its row says it: the hardest surface to read it on, with the
+ * ratio in Advanced mode only (UI rules §8.3, #1738).
+ */
+function warningOf(
+  issues: readonly OwnColorIssue[],
+  id: string,
+  advanced: boolean,
+): string | undefined {
   const [worst] = issues.filter((issue) => issue.id === id).sort((a, b) => a.ratio - b.ratio);
   if (worst === undefined) return undefined;
-  const values = {
-    background: t(ROLE_NAMES[worst.background]),
-    ratio: shownRatio(worst.ratio),
-    needed: worst.required,
-  };
-  return worst.palette === "inverse"
+  const background = t(ROLE_NAMES[worst.background]);
+  const reversed = worst.palette === "inverse";
+  if (!advanced) {
+    return reversed
+      ? t("theme.studio.own.hardToReadReversedSimple", { background })
+      : t("theme.studio.own.hardToReadSimple", { background });
+  }
+  const values = { background, ratio: shownRatio(worst.ratio), needed: worst.required };
+  return reversed
     ? t("theme.studio.own.hardToReadReversed", values)
     : t("theme.studio.own.hardToRead", values);
 }
@@ -73,6 +84,8 @@ const SEARCH_FROM = 6;
  */
 export function StudioOwnColours(props: StudioOwnColoursProps) {
   const id = useId();
+  // Simple mode's warnings have no ratio (UI rules §8.3, #1738).
+  const advanced = useEditorLevel() === "advanced";
   const { colors } = props;
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<{ readonly id: string; readonly uses: number } | null>(
@@ -130,7 +143,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
             className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0"
           >
             {shown.map((colour) => {
-              const warning = warningOf(props.issues ?? [], colour.id);
+              const warning = warningOf(props.issues ?? [], colour.id, advanced);
               return (
                 <li key={colour.id} className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-2">

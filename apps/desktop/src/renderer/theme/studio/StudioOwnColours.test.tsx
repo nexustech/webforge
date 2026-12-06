@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StudioOwnColours, type StudioOwnColoursProps } from "./StudioOwnColours.js";
@@ -85,14 +87,21 @@ describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
         { palette: "inverse", id: "csky", background: "base-100", ratio: 1.94, required: 3 },
       ],
     };
-    render(<StudioOwnColours {...props} />);
-    const items = within(screen.getByRole("list", { name: "Your colours" })).getAllByRole(
-      "listitem",
-    );
-    expect(items[0]?.textContent).toContain(
+    const items = () =>
+      within(screen.getByRole("list", { name: "Your colours" })).getAllByRole("listitem");
+    render(<StudioOwnColours {...props} />, { wrapper: atLevel("advanced") });
+    expect(items()[0]?.textContent).toContain(
       "As text, hard to read on Surface in reversed sections: 1.9:1, needs 3:1",
     );
-    expect(items[1]?.textContent).not.toContain("hard to read");
+    expect(items()[1]?.textContent).not.toContain("hard to read");
+    cleanup();
+    // In words alone in Simple mode (UI rules §8.3, #1738).
+    render(<StudioOwnColours {...props} />, { wrapper: atLevel("simple") });
+    expect(items()[0]?.textContent).toContain(
+      "As text, hard to read on Surface in reversed sections",
+    );
+    // The colour's own code stays, as Theme Studio shows codes in either mode (LF-16).
+    expect(simpleModeCodesIn(screen.getByText(/^As text, hard to read/))).toEqual([]);
   });
 
   it("finds a colour by name in a long list", async () => {

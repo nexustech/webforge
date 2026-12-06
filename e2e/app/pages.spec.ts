@@ -1,6 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { launchDesktopApp } from "./launch.js";
+import { chooseFromMenu } from "./menus.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
 // and undo brings it back.
@@ -82,7 +83,8 @@ test.describe("Pages panel", () => {
     await page.getByRole("menuitem", { name: "Blank Page…" }).click();
     const field = page.getByRole("textbox", { name: "Page name" });
     await field.fill("About us");
-    await expect(page.getByText("File name: about-us.html")).toBeVisible();
+    // Simple mode names no file: it follows the page's name (UI rules §8.3, #1738).
+    await expect(page.getByRole("dialog").getByText(/File name/)).toHaveCount(0);
     await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
 
     // The new, empty page is shown.
@@ -133,6 +135,8 @@ test.describe("Pages panel", () => {
   });
 
   test("changes a page's settings as one undo step (F-SET-2)", async () => {
+    // Its file is Advanced mode's to set (#1738).
+    await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await page.getByRole("button", { name: "Add Page" }).click();
     await page.getByRole("menuitem", { name: "Blank Page…" }).click();
     await page.getByRole("textbox", { name: "Page name" }).fill("About us");

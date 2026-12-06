@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -142,10 +144,8 @@ describe("the Theme tab (2.3a)", () => {
 
     expect(screen.queryByRole("textbox", { name: /hex code/ })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Heading 1" })).toBeNull();
-    // None shown: a colour's swatch tells a screen reader its code, out of sight.
-    const shown = container.cloneNode(true) as HTMLElement;
-    for (const hidden of shown.querySelectorAll(".sr-only")) hidden.remove();
-    expect(shown.textContent).not.toMatch(/#[0-9a-f]{6}|\d\s?px\b/i);
+    // Nor a ratio, px, a file name or a protocol, shown or said (UI rules §8.3, #1738).
+    expect(simpleModeCodesIn(container)).toEqual([]);
     const size = screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement;
     expect([...size.options].map((option) => option.text)).toEqual([
       "Smaller",

@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
+import { inAdvancedMode } from "../../simple-mode.js";
 import { EditPanel } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
-import { EditorLevelProvider } from "./editor-level.js";
 import type { ListChange } from "./field-spec.js";
 
 const meta = {
@@ -480,13 +480,7 @@ export const RepeatingList: Story = {
 
 /** The Advanced tab (Advanced mode): CSS classes, the anchor and attributes, checked as typed. */
 export const AdvancedTab: Story = {
-  decorators: [
-    (Story) => (
-      <EditorLevelProvider level="advanced">
-        <Story />
-      </EditorLevelProvider>
-    ),
-  ],
+  decorators: [inAdvancedMode],
   args: {
     heading: "Heading",
     fields: [

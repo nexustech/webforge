@@ -75,6 +75,11 @@ export const shell = {
   "ui.colourPicker.beforeName": "Before: {hex}. Go back to it",
   "ui.colourPicker.now": "Now",
   "ui.colourPicker.nowName": "Now: {hex}",
+  // Simple mode's names, with no hex code (UI rules §8.3, #1738): "Now" names itself.
+  "ui.colourPicker.beforeNameNoCode": "Before. Go back to it",
+  // Simple mode's name for a colour outside the theme, by its place in Theme Studio's list, which
+  // the picker shares (#1738). Not "Colour {n}", a new colour of the person's own.
+  "ui.otherColour": "Other colour {n}",
   "ui.colourPicker.cancel": "Cancel",
   "ui.colourPicker.done": "Done",
   // Makes the colour shown one of the person's colours (TC-3, #1221).

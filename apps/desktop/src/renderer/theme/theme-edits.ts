@@ -964,17 +964,19 @@ export async function addOneOffToOwnColors(
  * Gives every use of one-off colour `hex` the nearest of the person's colours (TC-4, #1222), each
  * keeping its opacity: one step, named for both, its toast saying how far it reached, with Undo
  * (LF-15). The colour's name, or undefined while they have none. Nothing in the theme changes, so
- * a built-in theme stays as it is.
+ * a built-in theme stays as it is. The step's label names no hex, as it's kept and shown in either
+ * mode; the toast names it in Advanced mode only (UI rules §8.3, #1738).
  */
 export async function applyNearestOwnColor(
   session: ThemeSession,
   asks: ThemeAsks,
   hex: string,
   isColorField: IsColorField,
+  advanced: boolean,
 ): Promise<string | undefined> {
   const nearest = nearestColour(hexToOklch(hex), theme(session).ownColors ?? []);
   if (nearest === undefined) return undefined;
-  const label = t("theme.history.oneOffToNearest", { name: nearest.name, hex });
+  const label = t("theme.history.oneOffToNearest", { name: nearest.name });
   const site = session.history.document.getState();
   const uses = oneOffUsesIn(site, isColorField).find((each) => each.hex === hex.toLowerCase());
   const pages = pagesShowing(site, uses?.uses ?? []);
@@ -990,7 +992,11 @@ export async function applyNearestOwnColor(
     (draft) => {
       rewriteOneOffUses(draft, hex, isColorField, toOwnColor(nearest.id));
     },
-    { announce: plural("theme.changed.oneOffToNearest", pages, { name: nearest.name, hex }) },
+    {
+      announce: advanced
+        ? plural("theme.changed.oneOffToNearest", pages, { name: nearest.name, hex })
+        : plural("theme.changed.oneOffToNearestSimple", pages, { name: nearest.name }),
+    },
   );
   return nearest.name;
 }

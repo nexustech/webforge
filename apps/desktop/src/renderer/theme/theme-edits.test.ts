@@ -1,3 +1,4 @@
+import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import {
   countOneOffUses,
   DEFAULT_THEME,
@@ -970,9 +971,12 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
     twoUses(session);
     const themeBefore = theme();
 
-    expect(await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField)).toBe("Sky");
+    expect(await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField, true)).toBe(
+      "Sky",
+    );
     expect(backgrounds(session)).toEqual([`own-${sky}/50`, `own-${sky}`]);
-    expect(labels().at(-1)).toBe("Used “Sky” in place of #1f6feb");
+    // No hex in the step: its label is kept, and shows in Simple mode too (#1738).
+    expect(labels().at(-1)).toBe("Used “Sky” in place of a colour outside your theme");
     // Its toast says how far it reached, with Undo (LF-15): both uses are on the home page.
     expect(said.at(-1)).toBe("“Sky” used in place of #1f6feb on 1 page");
     // Nothing in the theme changed.
@@ -980,6 +984,19 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
 
     session.history.undo();
     expect(backgrounds(session)).toEqual(["[#1f6feb]/50", "[#1f6feb]"]);
+  });
+
+  it("names no hex in Simple mode's toast (#1738)", async () => {
+    const { session, labels } = setUp();
+    const said = toastsOf(session);
+    await addOwnColor(session, undefined, "Sky", { l: 0.6, c: 0.17, h: 260 });
+    twoUses(session);
+
+    expect(await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField, false)).toBe(
+      "Sky",
+    );
+    expect(said.at(-1)).toBe("“Sky” used in place of a colour outside your theme on 1 page");
+    expect(simpleModeCodes([String(said.at(-1)), labels().at(-1) ?? ""])).toEqual([]);
   });
 
   it("counts the pages that show its uses, each once (PR 1324's review)", () => {
@@ -1001,7 +1018,9 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
   it("changes nothing while the person has none of their own colours", async () => {
     const { session, labels } = setUp();
     twoUses(session);
-    expect(await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField)).toBeUndefined();
+    expect(
+      await applyNearestOwnColor(session, undefined, "#1f6feb", isColorField, true),
+    ).toBeUndefined();
     expect(labels().at(-1)).toBe("Used a colour twice");
   });
 });

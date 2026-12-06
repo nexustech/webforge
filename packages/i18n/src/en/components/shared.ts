@@ -57,6 +57,9 @@ export const shared = {
   "field.overlay.80": "Very strong",
   "field.overlay.lowContrast":
     "The text may be hard to read on some images: its contrast can fall to {ratio}:1, below the {required}:1 most people need. Choose a stronger overlay.",
+  // Simple mode's words for it, with no ratio (UI rules §8.3, #1738).
+  "field.overlay.lowContrastSimple":
+    "The text may be hard to read on some images. Choose a stronger overlay.",
   "field.overlayColor": "Overlay colour",
   "field.overlayColor.base": "Page background",
   "field.overlayColor.neutral": "Neutral",
@@ -144,6 +147,12 @@ export const shared = {
     "Hard to read on the gradient: contrast {ratio}:1 at one end, less than the {needed}:1 this text needs.",
   "field.color.lowContrastGradientSuggested":
     "Hard to read on the gradient: contrast {ratio}:1 at one end, less than the {needed}:1 this text needs. {colour} reads on both ends.",
+  // The same four in Simple mode's words, with no ratio (UI rules §8.3, #1738).
+  "field.color.lowContrastSimple": "Hard to read on the page.",
+  "field.color.lowContrastGraphicSimple": "Hard to see on the page.",
+  "field.color.lowContrastGradientSimple": "Hard to read on one end of the gradient.",
+  "field.color.lowContrastGradientSuggestedSimple":
+    "Hard to read on one end of the gradient. {colour} reads on both ends.",
   // The Appearance group on every section and element (2.22, ST-1): theme tokens only, per device.
   // "Same as theme" leaves the item as it draws itself.
   // The theme's three fonts (3.22, PF-5), by the Theme tab's names; one for every device.
