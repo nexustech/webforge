@@ -554,8 +554,8 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
       </div>
       {/*
         What you get (UC-5, #1526), worded as the help page and the README are: one paragraph, with
-        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling. The
-        link is a button, so it takes the 24 px every control does (UI rules §3).
+        its page's link at the end, so the welcome fits a 960 × 600 window without scrolling. Its
+        link is a 24 px target in the line's own room, as every control is (LF-18).
       */}
       <p className="m-0 text-sm text-muted-foreground">
         {OFFER_KEYS.map((key) => t(key)).join(" ")}
@@ -565,7 +565,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
             <Button
               type="button"
               variant="link"
-              className="h-auto min-h-6 p-0 align-baseline text-sm"
+              className="-my-1 h-auto min-h-7 p-0 align-baseline text-sm"
               onClick={() => registry.run(whatYouGet.id)}
             >
               {t("site.start.offer.more")}
