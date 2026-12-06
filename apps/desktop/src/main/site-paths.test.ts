@@ -45,6 +45,11 @@ describe("samePath (#1969)", () => {
     expect(samePath(CAFE_TYPED, CAFE_FROM_FINDER, "darwin")).toBe(true);
   });
 
+  it("keeps the two accents apart on Windows and Linux, whose file systems keep two files", () => {
+    expect(samePath(CAFE_TYPED, CAFE_FROM_FINDER, "linux")).toBe(false);
+    expect(samePath(`C:${CAFE_TYPED}`, `C:${CAFE_FROM_FINDER}`, "win32")).toBe(false);
+  });
+
   it("tells two files apart", () => {
     expect(
       samePath("/Users/ann/Sites/Bakery.wforge", "/Users/ann/Sites/Cafe.wforge", "darwin"),

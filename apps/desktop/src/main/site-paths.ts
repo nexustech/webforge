@@ -33,23 +33,27 @@ export function normalisedPath(path: string, platform: NodeJS.Platform = process
 }
 
 /**
- * Whether two paths name the same file on `platform` ({@link normalisedPath}). Compared in Unicode's
- * composed form too: Finder and APFS give "Café" decomposed, a typed path is composed, and APFS
- * treats them as one file.
+ * Whether two paths name the same file on `platform` ({@link normalisedPath}). On macOS, compared in
+ * Unicode's composed form too: Finder and APFS give "Café" decomposed, a typed path is composed, and
+ * APFS treats them as one file. NTFS and Linux's file systems keep the two as two files, so there
+ * they're compared as written.
  */
 export function samePath(
   a: string,
   b: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const normalise = (path: string) => normalisedPath(path, platform).normalize("NFC");
+  const normalise = (path: string) => {
+    const full = normalisedPath(path, platform);
+    return platform === "darwin" ? full.normalize("NFC") : full;
+  };
   return normalise(a) === normalise(b);
 }
 
 /**
  * The id of a site file, for its backups' folder and its Recent entry: the first 32 hex characters
  * of its {@link normalisedPath}'s SHA-256, so no path (which can name the person) is stored. It
- * hashes the path as Unicode gives it, without {@link samePath}'s composed form, as it always has:
+ * hashes the path as Unicode gives it, without {@link samePath}'s composed form on macOS, as it always has:
  * a change would move every backup folder and Recent entry already made. A test pins it.
  */
 export function siteFileId(path: string, platform: NodeJS.Platform = process.platform): string {
