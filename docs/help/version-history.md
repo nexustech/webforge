@@ -3,7 +3,7 @@
 id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
-related: [undo-and-history, saving-and-backups, publish, settings]
+related: [undo-and-history, saving-and-backups, publish, settings, what-you-get]
 updated: 2026-12-05
 ---
 
