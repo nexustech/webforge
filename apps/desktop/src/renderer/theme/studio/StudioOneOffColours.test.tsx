@@ -5,7 +5,7 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import type { OwnColor } from "@webforge/model";
 import { simpleModeCodes } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { atLevel } from "../../testing/editor-level.test-helper.js";
+import { atLevel } from "../../testing/editor-level.js";
 import { StudioOneOffColours, type StudioOneOffColoursProps } from "./StudioOneOffColours.js";
 
 afterEach(cleanup);

@@ -8,7 +8,7 @@ import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webfor
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
-import { atLevel } from "../../testing/editor-level.test-helper.js";
+import { atLevel } from "../../testing/editor-level.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { ColourField, colourRefName, type OneOffToOwn, shownRatio } from "./ColourField.js";
 

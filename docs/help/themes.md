@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 
 # Themes, colours and fonts
@@ -73,7 +73,7 @@ In Advanced mode (**View › Use Advanced Mode**), the Theme panel also shows:
 - how far off a colour that's hard to read is, such as "4.19:1, needs 4.5:1";
 - a size for each heading level, body text and small text, in place of **Text size**.
 
-Theme Studio always shows them.
+Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme panel does.
 
 ## Built-in themes and your own
 
@@ -114,7 +114,7 @@ Adding, renaming, changing and deleting a colour are each one step you can undo.
 
 ### Colours outside your theme
 
-Under your colours, **Colours outside your theme** lists every colour your site uses that isn't in your theme, such as one chosen with **Another colour…** ([Colours](styling.md#colours)), and how many times each is used. A setting that uses it on both Desktop and Mobile counts once. These colours stay the same when you change your theme.
+Under your colours, **Colours outside your theme** lists every colour your site uses that isn't in your theme, such as one chosen with **Another colour…** ([Colours](styling.md#colours)), and how many times each is used. Advanced mode names each by its code, such as #405f39; Simple mode numbers them, _Colour 1_, _Colour 2_ and so on. A setting that uses it on both Desktop and Mobile counts once. These colours stay the same when you change your theme.
 
 - Click a place under a colour, such as _Heading on “Home”_, to close Theme Studio and select that element on the page. A place marked _(not on any page)_ is in a shared section that isn't on any page yet, or in a blog design with no posts, so there's nothing to show.
 - **Add to Your Colours…** adds the colour to [your colours](#your-colours), named as you like, and everything that uses it uses your colour from then on, each at its own opacity.

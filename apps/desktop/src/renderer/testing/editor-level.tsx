@@ -1,3 +1,4 @@
+import type { Decorator } from "@storybook/react-vite";
 import { type EditorLevel, EditorLevelProvider } from "@webforge/editor-ui";
 import type { ReactNode } from "react";
 
@@ -12,3 +13,10 @@ export function atLevel(level: EditorLevel) {
     return <EditorLevelProvider level={level}>{children}</EditorLevelProvider>;
   };
 }
+
+/** A story's decorator that draws it in Advanced mode, as {@link atLevel} does a test's render. */
+export const inAdvancedMode: Decorator = (Story) => (
+  <EditorLevelProvider level="advanced">
+    <Story />
+  </EditorLevelProvider>
+);

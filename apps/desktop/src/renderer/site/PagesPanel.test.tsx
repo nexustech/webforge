@@ -8,7 +8,7 @@ import { simpleModeCodes } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { atLevel } from "../testing/editor-level.test-helper.js";
+import { atLevel } from "../testing/editor-level.js";
 import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 

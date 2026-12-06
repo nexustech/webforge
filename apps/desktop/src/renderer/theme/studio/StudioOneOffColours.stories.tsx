@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { OwnColor } from "@webforge/model";
+import { inAdvancedMode } from "../../testing/editor-level.js";
 import { StudioOneOffColours } from "./StudioOneOffColours.js";
 
 // Theme Studio's Colours outside your theme (5.32, TC-4): every one-off the site uses, where, and
@@ -27,7 +28,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One-offs in use, the most used first, each with where it's used. */
+/** One-offs in use, the most used first, each with where it's used: numbered in Simple mode (#1738). */
 export const Some: Story = {
   args: {
     colours: [
@@ -43,6 +44,9 @@ export const Some: Story = {
     ],
   },
 };
+
+/** The same in Advanced mode: each named by its hex code (#1738). */
+export const SomeAdvanced: Story = { ...Some, decorators: [inAdvancedMode] };
 
 /** None: the site uses its theme's colours only. */
 export const None: Story = {};
