@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { WebforgeError } from "@webforge/errors";
 import {
   migrateSite,
@@ -278,6 +279,32 @@ export async function writeSiteZip(store: ProjectStore, destination: string): Pr
 }
 
 /**
+ * A version's name as Version History takes it (#2038): a ZIP's may be up to 1000 characters, and
+ * a longer one is cut rather than refused, so ZIPs that opened before still open. Held to the
+ * limit's code units, as zod counts them, and cut between the characters a person sees, never
+ * inside one (an emoji's two halves, a flag, an accented letter), without the spaces a cut
+ * mid-phrase leaves at its end.
+ */
+function listedName(name: string): string {
+  if (name.length <= VERSION_NAME_MAX) return name;
+  let end = 0;
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+    name,
+  )) {
+    if (end + segment.length > VERSION_NAME_MAX) break;
+    end += segment.length;
+  }
+  return name.slice(0, end).trimEnd();
+}
+
+/**
+ * A version's id as Version History takes it, a UUID (#2038): a ZIP's may be any string, and one
+ * that isn't a UUID gets a new one. Nothing else in a ZIP names a version by its id (its entry is
+ * found by its `path`), so no link breaks, and a new UUID can't be another version's.
+ */
+const listedId = (id: string): string => (z.uuid().safeParse(id).success ? id : randomUUID());
+
+/**
  * Reads the site in a ZIP's bytes (`data`), as the person chose it in the open dialog: untrusted.
  * Before unpacking anything, the ZIP's size and entries are checked; then only the entries its
  * manifest lists are unpacked, each file's bytes checked against its SHA-256, and the site and
@@ -374,9 +401,14 @@ export function readSiteZip(data: Uint8Array): SiteZip {
   };
 
   const site = siteAt(SITE_ENTRY, "The site");
-  const versions = manifest.versions.map(({ path, kind, reason, ...version }) => ({
-    version: { ...version, reason: reason ?? reasonOfKind(kind) },
-    site: siteAt(path, `Version "${version.name}"`),
+  const versions = manifest.versions.map(({ path, kind, reason, id, name, ...version }) => ({
+    version: {
+      ...version,
+      id: listedId(id),
+      name: listedName(name),
+      reason: reason ?? reasonOfKind(kind),
+    },
+    site: siteAt(path, `Version "${name}"`),
   }));
   return {
     name: manifest.name,

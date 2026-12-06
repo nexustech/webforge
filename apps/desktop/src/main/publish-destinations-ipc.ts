@@ -38,6 +38,21 @@ export type DestinationsDeps = {
   ) => Promise<ConnectionResult>;
 };
 
+/**
+ * The id of the destination the site was last published to: the newest publish any version
+ * records (4.6b), the site's own or a republish. None before its first publish.
+ */
+function lastPublishedTo(store: Pick<ProjectStore, "listVersions">): string | undefined {
+  let last: { readonly at: string; readonly id: string } | undefined;
+  for (const { publishedTo } of store.listVersions()) {
+    if (publishedTo === undefined) continue;
+    if (last === undefined || publishedTo.publishedAt > last.at) {
+      last = { at: publishedTo.publishedAt, id: publishedTo.destinationId };
+    }
+  }
+  return last?.id;
+}
+
 /** Why nothing was done for an opening that no longer has its site. */
 const gone = (reason: StaleReason) => ({ status: "failed", reason }) as const;
 
@@ -66,9 +81,12 @@ export function registerDestinationHandlers(
       "shared",
       async (store) => {
         const { projectId } = store.info;
+        // Its Publish is the dialog's one primary (#1744).
+        const last = lastPublishedTo(store);
         const listed = store.readPublishDestinations().map(async (destination) => ({
           destination,
           ...(await secrets.state(projectId, destination)),
+          ...(destination.id === last ? { lastPublished: true as const } : {}),
         }));
         return { status: "listed", destinations: await Promise.all(listed) } as const;
       },
