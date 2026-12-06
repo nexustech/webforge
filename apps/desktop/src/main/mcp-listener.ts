@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { NONCE, PROOF_PATH, proofFor } from "@webforge/mcp-bridge";
+import { BEARER, PROOF_PATH, proofFor, SECRET } from "@webforge/mcp-bridge";
 import { z } from "zod";
 import { AI_INPUT_MAX_CHARS } from "../shared/ipc/ai.js";
 import { MCP_HOST, MCP_PATH } from "./mcp-address.js";
@@ -18,7 +18,7 @@ const MAX_CHALLENGE_BYTES = 1024;
 /** A bridge's challenge: the app it's for, and a fresh nonce (ADR 0021). */
 const challengeSchema = z.strictObject({
   app: z.string().min(1).max(64),
-  nonce: z.string().regex(NONCE),
+  nonce: z.string().regex(SECRET),
 });
 
 /** The most connections one app keeps at once: a new one ends its least recently used. */
@@ -42,9 +42,6 @@ const MAX_CONNECTIONS = 64;
 /** How long a request's headers, and the whole request, may take to arrive (S28). */
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
-
-/** A key as `Authorization: Bearer` carries it: 256 bits or more, base64url (ADR 0021). */
-const BEARER = /^Bearer ([A-Za-z0-9_-]{43,128})$/;
 
 /** What the listener works with. */
 export type McpListenerOptions = {

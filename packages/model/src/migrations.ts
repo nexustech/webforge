@@ -714,7 +714,7 @@ function migrateAndValidate(raw: unknown): SiteDoc {
       .join("; ");
     // No `cause`: the zod error's messages would reach the logs with it.
     // migrateSiteWith has checked that `raw` has a valid format version.
-    const version = (raw as RawSite).formatVersion;
+    const version = readVersion(raw);
     throw new SiteFormatError("invalid", `The site fails validation: ${issues}`, version);
   }
   return result.data;

@@ -1,8 +1,7 @@
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
@@ -31,10 +30,9 @@ function emitter() {
   };
 }
 
-const folders: string[] = [];
+const tempDir = tempDirFactory("webforge-app-");
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const folder of folders.splice(0)) rmSync(folder, TEST_DIR_REMOVAL);
 });
 
 /**
@@ -42,8 +40,7 @@ afterEach(() => {
  * whether this launch gets the single-instance lock.
  */
 function fakeElectron(options: { primary?: boolean } = {}) {
-  const userData = mkdtempSync(join(tmpdir(), "webforge-app-"));
-  folders.push(userData);
+  const userData = tempDir();
   const appEvents = emitter();
   const handlers = new Map<string, Listener>();
   const windows: FakeWindow[] = [];

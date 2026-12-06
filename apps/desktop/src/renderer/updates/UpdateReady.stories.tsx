@@ -3,9 +3,12 @@ import { Toaster } from "@webforge/editor-ui";
 import { useEffect } from "react";
 import { showUpdateReady } from "./update-ready.js";
 
-/** Shows the notice as the window does once main says the update has downloaded. */
+/**
+ * Shows the notice as the window does once main says the update has downloaded, until the story is
+ * left: not the app's 10 s, which a busy screenshot run can outlast (#2057).
+ */
 function UpdateReadyNotice({ version }: { readonly version: string }) {
-  useEffect(() => showUpdateReady(version), [version]);
+  useEffect(() => showUpdateReady(version, Number.POSITIVE_INFINITY), [version]);
   return null;
 }
 

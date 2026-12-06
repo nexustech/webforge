@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** 256 random bits or more, base64url: a key or a proof (ADR 0021). */
-const SECRET = /^[A-Za-z0-9_-]{43,128}$/;
+import { SECRET } from "./proof.js";
 
 /** What the bridge says to the AI app when a message can't reach Webforge, in the app's language. */
 const messagesSchema = z.strictObject({

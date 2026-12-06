@@ -6,6 +6,7 @@ import {
   keepingOldAddresses,
   newId,
   PAGE_DESCRIPTION_MAX,
+  PAGE_TITLE_MAX,
   type PageId,
   pageNeighbour,
   pagesChangedByDeleting,
@@ -35,7 +36,7 @@ export const PAGE_COMMANDS = {
   addPage: {
     description:
       'Adds an empty page called title, before "Page not found", with a menu entry on every page: waits for the person to allow it. Answers with the new page\'s id.',
-    input: z.strictObject({ title: z.string().min(1).max(200) }),
+    input: z.strictObject({ title: z.string().min(1).max(PAGE_TITLE_MAX) }),
     summarize(summary: PlanSummary, _site: SiteDoc, input: { title: string }) {
       summary.pagesAdded.push(input.title.trim());
     },
@@ -116,7 +117,7 @@ export const PAGE_COMMANDS = {
       "Renames a page: its title, and its file name with it unless the person set that by hand. updatePageSettings changes the title alone. Once the site has been published, the page's old address keeps working (visitors and search engines are sent on to the new one); keepOldAddress true or false chooses. One undo step.",
     input: z.strictObject({
       pageId,
-      title: z.string().min(1).max(200),
+      title: z.string().min(1).max(PAGE_TITLE_MAX),
       keepOldAddress: z.boolean().optional(),
     }),
     summarize(summary: PlanSummary, site: SiteDoc, input: { pageId: string; title: string }) {
@@ -212,7 +213,7 @@ export const PAGE_COMMANDS = {
     input: z
       .strictObject({
         pageId,
-        title: z.string().min(1).max(200).optional(),
+        title: z.string().min(1).max(PAGE_TITLE_MAX).optional(),
         description: z.string().max(PAGE_DESCRIPTION_MAX).optional(),
         hideFromNavigation: z.boolean().optional(),
         hideFromSearch: z.boolean().optional(),

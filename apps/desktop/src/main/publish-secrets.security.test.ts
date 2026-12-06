@@ -17,7 +17,7 @@ const cipher: SecretCipher = {
   }),
 };
 
-describe("security: stored publish secret is bound to its destination", () => {
+describe("security review publish-1: stored publish secret is bound to its destination", () => {
   const tempDir = tempDirFactory();
 
   it("does not hand the real host's password to a destination whose host was edited in the file", async () => {

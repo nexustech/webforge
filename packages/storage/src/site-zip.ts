@@ -10,6 +10,8 @@ import {
   siteDocuments,
   siteFromDocuments,
   VERSION_NAME_MAX,
+  versionKindSchema,
+  versionReasonSchema,
 } from "@webforge/model";
 // Its browser build: the same synchronous API without the Node build's own `require`, which clashes
 // with the one the desktop app's main bundle declares in a chunk it shares.
@@ -24,7 +26,7 @@ import {
   type SitePackage,
   sitePackageProjectSchema,
 } from "./site-package.js";
-import { type NewVersion, reasonOfKind, VERSION_REASONS } from "./store-types.js";
+import { type NewVersion, reasonOfKind } from "./store-types.js";
 import { fitsInZip, writeZipAtomically, ZIP_MAX_ENTRIES } from "./zip-writer.js";
 
 // A site as a ZIP file (4.7, F-SITE-5): its site package (A26) and its versions as plain JSON and
@@ -117,9 +119,9 @@ const manifestShape = z.strictObject({
     z.strictObject({
       id: z.string().min(1).max(100),
       name: z.string().max(1000),
-      kind: z.enum(["manual", "auto"]),
+      kind: versionKindSchema,
       /** Why it was saved (version 2); a version 1 ZIP's say only who saved them. */
-      reason: z.enum(VERSION_REASONS).optional(),
+      reason: versionReasonSchema.optional(),
       createdAt: z.iso.datetime(),
       path: entryPathSchema,
       /**

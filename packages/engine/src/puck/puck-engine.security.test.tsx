@@ -29,7 +29,7 @@ const page: PageDoc = {
   content: [{ type: "Heading", props: { id: "a", text: "First" } }],
 };
 
-describe("canvas iframe isolation (spec 01 §9, ADR 0023)", () => {
+describe("security review customcode-2: canvas iframe isolation (spec 01 §9, ADR 0023)", () => {
   it("renders the canvas in a same-origin srcdoc iframe, the exception ADR 0023 documents", async () => {
     const element = document.createElement("div");
     document.body.append(element);

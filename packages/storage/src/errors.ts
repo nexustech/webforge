@@ -34,3 +34,22 @@ export class ReadOnlyProjectError extends WebforgeError<"read-only"> {
     super("read-only", "The project is open read-only");
   }
 }
+
+/**
+ * Why a write to a project stopped, when the file isn't damaged (#1974):
+ * - `unfinished-file`: a new site's file still has a journal beside it, so it isn't finished and
+ *   isn't moved into place.
+ * - `version-part-gone`: a version would name a stored part the file no longer has, such as one
+ *   dropped while a publish ran from documents read earlier.
+ * - `bytes-mismatch`: a file's bytes don't have the hash its caller gave.
+ */
+export type StoreWriteErrorCode = "unfinished-file" | "version-part-gone" | "bytes-mismatch";
+
+/** A write that stopped, storing nothing, with the file as it was. `code` says why. */
+export class StoreWriteError extends WebforgeError<StoreWriteErrorCode> {
+  override readonly name = "StoreWriteError";
+
+  constructor(code: StoreWriteErrorCode, message: string, options?: ErrorOptions) {
+    super(code, message, options);
+  }
+}

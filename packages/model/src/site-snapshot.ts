@@ -21,6 +21,7 @@ import {
   focalPointSchema,
   IMAGE_MIME_TYPES,
   type ImageCrop,
+  mediaNameSchema,
 } from "./media.js";
 import { type MenuDoc, menuDocSchema } from "./menu.js";
 import {
@@ -55,9 +56,6 @@ const pagePathSchema = z
 
 /** A Media item's id, as a page, the site or a file names it. */
 const mediaRefSchema = z.string().regex(/^[A-Za-z0-9_-]+$/);
-
-/** A Media item's name, in its exported file names: `shop-front`. */
-const mediaNameSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 /** One page of a {@link SiteSnapshot}. */
 export type SitePage = {
