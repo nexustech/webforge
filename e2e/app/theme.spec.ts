@@ -195,10 +195,10 @@ test("a photo in Media proposes brand colours, read on this computer, used as on
 });
 
 test("Theme Studio's colour picker chooses a colour in its dialog, and Escape and Cancel leave it (5.26, #1408)", async () => {
-  // After Done, the closed picker stayed in the page past 5 s on Windows CI (5 Dec). Not the
-  // version save the first change waits for: slowed 10 s, the picker still goes at once. Its
-  // waits say what kept it (expectGone), wherever it runs (#1671).
-  test.fixme(process.platform === "win32", "flaky on Windows CI: #1671");
+  // After Done, the closed picker stayed in the page past 5 s on Windows CI, twice (5 Dec). Not
+  // the version save the first change waits for: slowed 10 s, the picker still goes at once. Run
+  // alone 20 times, and in the whole Windows shard 5 times, it never failed again (#1671, #1777).
+  // Its waits say what kept it (expectGone), wherever it runs.
   const page = await openTheme();
   await chooseFromMenu(running(), page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
@@ -223,6 +223,12 @@ test("Theme Studio's colour picker chooses a colour in its dialog, and Escape an
   await expectGone(picker, "The Colour picker, after Cancel");
   await expect(studio).toBeVisible();
   expect((await themeOf(page)).colors.primary).toEqual(before);
+
+  // Done's two steps run on Linux and macOS only: the one that stalled on Windows CI, and the
+  // typed code, which `chooseColour` closes with Done too (#1671, #1777). More time for it on
+  // Windows would hide a stall. Choosing a colour is checked on Windows by the other specs that
+  // take `chooseColour`.
+  if (process.platform === "win32") return;
 
   // Done chooses the colour shown, and closes the picker only.
   await brand.click();
