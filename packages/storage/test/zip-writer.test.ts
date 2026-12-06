@@ -1,24 +1,14 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { unzipSync } from "fflate";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fitsInZip, writeZipAtomically, ZIP_MAX_ENTRIES } from "../src/zip-writer.js";
 
 // The ZIP writer the site's ZIP and the export's share (#987).
 
-let dir: string | undefined;
-afterEach(() => {
-  if (dir !== undefined) rmSync(dir, TEST_DIR_REMOVAL);
-  dir = undefined;
-});
-
-/** A folder of its own, emptied after the test. */
-const folder = () => {
-  dir = mkdtempSync(join(tmpdir(), "zip-writer-"));
-  return dir;
-};
+/** A folder of its own, removed after the test. */
+const folder = tempDirFactory("zip-writer-");
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const ENTRIES: [string, Uint8Array][] = [
@@ -50,15 +40,16 @@ describe("fitsInZip (#987)", () => {
 
 describe("writeZipAtomically (#987)", () => {
   it("writes each entry, stored or deflated, dated the same, and leaves nothing beside it", async () => {
-    const destination = join(folder(), "site.zip");
+    const dir = folder();
+    const destination = join(dir, "site.zip");
     await writeZipAtomically(ENTRIES, destination, STORED);
 
     const unzipped = unzipSync(readFileSync(destination));
     expect(Object.keys(unzipped)).toEqual(["index.html", "media/photo.jpg"]);
     expect(unzipped["index.html"]).toEqual(ENTRIES[0]?.[1]);
-    expect(readdirSync(dir ?? "")).toEqual(["site.zip"]);
+    expect(readdirSync(dir)).toEqual(["site.zip"]);
     // The same entries make the same ZIP.
-    const again = join(dir ?? "", "again.zip");
+    const again = join(dir, "again.zip");
     await writeZipAtomically(ENTRIES, again, STORED);
     expect(readFileSync(again)).toEqual(readFileSync(destination));
     // The page is deflated, smaller than it was; the picture stored as it is.
@@ -66,7 +57,8 @@ describe("writeZipAtomically (#987)", () => {
   });
 
   it("stops when its signal is aborted, removing what it wrote, with what was there kept", async () => {
-    const destination = join(folder(), "site.zip");
+    const dir = folder();
+    const destination = join(dir, "site.zip");
     writeFileSync(destination, "the earlier export");
     const cancel = new AbortController();
     cancel.abort(new Error("Cancelled"));
@@ -75,17 +67,18 @@ describe("writeZipAtomically (#987)", () => {
       writeZipAtomically(ENTRIES, destination, { ...STORED, signal: cancel.signal }),
     ).rejects.toThrow("Cancelled");
     expect(readFileSync(destination, "utf8")).toBe("the earlier export");
-    expect(readdirSync(dir ?? "")).toEqual(["site.zip"]);
+    expect(readdirSync(dir)).toEqual(["site.zip"]);
   });
 
   it("removes what it wrote when it can't move it into place", async () => {
-    const destination = join(folder(), "site.zip");
+    const dir = folder();
+    const destination = join(dir, "site.zip");
     const rename = async () => {
       throw new Error("held by another program");
     };
     await expect(writeZipAtomically(ENTRIES, destination, { ...STORED, rename })).rejects.toThrow(
       "held by another program",
     );
-    expect(readdirSync(dir ?? "")).toEqual([]);
+    expect(readdirSync(dir)).toEqual([]);
   });
 });

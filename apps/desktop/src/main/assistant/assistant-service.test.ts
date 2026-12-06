@@ -1,8 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ASSISTANT_CONSENT_VERSION,
   type AssistantEvent,
@@ -15,7 +14,7 @@ const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 /** The site's next opening. */
 const REOPENED = "2d3e4f5a-6b7c-4d8e-9fa0-b1c2d3e4f5a6";
 const PROJECT = "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e";
-const dirs: string[] = [];
+const tempDir = tempDirFactory("webforge-assistant-");
 
 /** Waits for a reply's events, as long as the run's waits last (`WAIT_MS`, #1052). */
 const until = (check: () => void) => vi.waitFor(check);
@@ -26,10 +25,6 @@ const until = (check: () => void) => vi.waitFor(check);
 beforeAll(async () => {
   await Promise.all([import("./assistant-loop.js"), import("./drafts.js")]);
 }, scaledTestTimeout(60_000));
-
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, TEST_DIR_REMOVAL);
-});
 
 /** OpenRouter's public lists: two tool models, one of them with a ZDR endpoint. */
 function openRouter(url: string, init?: RequestInit): Response {
@@ -81,8 +76,7 @@ function setUp(
     safety?: "saved" | "held" | "failed";
   } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), "webforge-assistant-"));
-  dirs.push(dir);
+  const dir = tempDir();
   const keys = new Map<string, string>();
   const events: AssistantEvent[] = [];
   const opened: string[] = [];

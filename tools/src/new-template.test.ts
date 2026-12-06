@@ -1,15 +1,6 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   businessTypesIn,
@@ -34,17 +25,15 @@ const FILES = [
   "docs/help/templates.md",
 ];
 
-let made: string | undefined;
+const tempDir = tempDirFactory("new-template-");
 afterEach(() => {
-  if (made !== undefined) rmSync(made, TEST_DIR_REMOVAL);
-  made = undefined;
   process.exitCode = undefined;
   vi.restoreAllMocks();
 });
 
 /** A repository holding {@link FILES}, as this one has them. */
 function repository(): string {
-  made = mkdtempSync(join(tmpdir(), "new-template-"));
+  const made = tempDir();
   for (const file of FILES) {
     mkdirSync(join(made, dirname(file)), { recursive: true });
     cpSync(join(ROOT, file), join(made, file));

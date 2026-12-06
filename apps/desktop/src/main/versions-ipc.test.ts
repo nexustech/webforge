@@ -1,5 +1,3 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import {
@@ -9,7 +7,7 @@ import {
   SITE_ZIP_MANIFEST,
   siteZipEntries,
 } from "@webforge/storage";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,12 +27,13 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknow
 const APP_URL = "file:///app/index.html";
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
+const tempDir = tempDirFactory("webforge-versions-");
 let dir: string;
 let session: ProjectSession;
 let site: SiteDoc;
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-versions-"));
+  dir = tempDir();
   session = new ProjectSession();
   site = createSite({
     name: "Rosa's Bakery",
@@ -54,7 +53,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await session.close();
   vi.restoreAllMocks();
-  rmSync(dir, TEST_DIR_REMOVAL);
 });
 
 function setUp(options: Partial<VersionsOptions> = {}) {
