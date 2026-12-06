@@ -26,10 +26,12 @@ export function SelectField({
 }: FieldRendererProps<"select">) {
   const { options } = field;
   const chosen = options.find((option) => option.value === value);
+  // With no choice of its own, React shows the first option ("Same as theme"): that's what's read.
+  const shown = (chosen ?? options[0])?.label ?? "";
   const select = useRef<HTMLSelectElement>(null);
-  const fit = useSelectTextFit(select, chosen?.label ?? "", FIELD_SELECT_CHROME_PX);
+  const fit = useSelectTextFit(select, shown, FIELD_SELECT_CHROME_PX);
   return (
-    <WithTooltip tooltip={isSelectTextCut(fit) ? chosen?.label : undefined}>
+    <WithTooltip tooltip={isSelectTextCut(fit) ? shown : undefined}>
       <select
         ref={select}
         id={id}

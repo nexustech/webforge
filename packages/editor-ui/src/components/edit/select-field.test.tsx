@@ -20,7 +20,7 @@ function laidOut(width: number) {
   } as unknown as CanvasRenderingContext2D);
 }
 
-function drawn() {
+function drawn(value: string | undefined = "page") {
   const { container } = render(
     <TooltipProvider>
       <SelectField
@@ -34,7 +34,7 @@ function drawn() {
             { label: "Reversed", value: "inverse" },
           ],
         }}
-        value="page"
+        value={value}
         onChange={() => undefined}
         onCommit={() => undefined}
       />
@@ -58,6 +58,12 @@ describe("SelectField's choice cut short (#1781)", () => {
   it("has no tooltip while the choice fits", () => {
     laidOut(140);
     expect(drawn().getAttribute("data-tooltip-text")).toBeNull();
+  });
+
+  it("measures the first choice, which the select shows, when nothing is chosen", () => {
+    // An unset Size shows "Same as theme", its first option, not an empty choice.
+    laidOut(120);
+    expect(drawn(undefined).getAttribute("data-tooltip-text")).toBe("Page colours");
   });
 
   it("has none where nothing can measure", () => {
