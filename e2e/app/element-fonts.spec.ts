@@ -58,16 +58,20 @@ function createSiteWithAccent(path: string): void {
 const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
 const panel = (page: Page) => page.getByRole("region", { name: "Right panels" });
 
-/** Whether the canvas has loaded `family`. */
-const loaded = (page: Page, family: string) =>
+/** The status of each of the canvas's faces of `family` ("loaded"…): none until it asks for one. */
+const statusesOf = (page: Page, family: string) =>
   canvas(page)
     .locator("body")
     .evaluate(async (_, name) => {
       await document.fonts.ready;
-      return [...document.fonts].some(
-        (font) => font.family.replaceAll('"', "") === name && font.status === "loaded",
-      );
+      return [...document.fonts]
+        .filter((font) => font.family.replaceAll('"', "") === name)
+        .map((font) => font.status);
     }, family);
+
+/** Whether the canvas has loaded `family`. */
+const loaded = async (page: Page, family: string) =>
+  (await statusesOf(page, family)).includes("loaded");
 
 test("a Heading set to the Accent font takes the theme's, exported with it, and the new theme's after a switch", async () => {
   const sitePath = join(dir, "Fonts.wforge");
@@ -89,7 +93,7 @@ test("a Heading set to the Accent font takes the theme's, exported with it, and 
   await panel(page).getByLabel("Font", { exact: true }).selectOption("accent");
 
   await expect(heading).toHaveCSS("font-family", /Pacifico/);
-  await expect.poll(() => loaded(page, "Pacifico")).toBe(true);
+  await expect.poll(() => statusesOf(page, "Pacifico")).toContain("loaded");
 
   // The export holds the accent font's files now that something uses it.
   const folder = join(dir, "export");

@@ -134,7 +134,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await open(page, "own-past");
 
-    await expect.poll(async () => (await placed(page)).barShown).toBe(false);
+    await expect.poll(() => placed(page)).toMatchObject({ barShown: false });
     await expect.poll(async () => (await placed(page)).heroBottom).toBeCloseTo(height, 0);
     const at = await placed(page);
     expect(at.heroTop).toBeCloseTo(at.headerBottom, 0);

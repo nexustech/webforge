@@ -61,9 +61,15 @@ async function selectHeroAwayFromText() {
     .toBe(false);
 }
 
-/** Whether the canvas's focus is in the Hero's heading. */
-const editingHeading = () =>
-  heroHeading().evaluate((heading) => heading.contains(heading.ownerDocument.activeElement));
+/** Where the canvas's focus is: "in the heading" when it's in the Hero's, or else the element. */
+const canvasFocus = () =>
+  heroHeading().evaluate((heading) => {
+    const active = heading.ownerDocument.activeElement;
+    if (heading.contains(active)) return "in the heading";
+    if (active === null) return "nowhere";
+    const classes = active.getAttribute("class");
+    return `on ${active.tagName.toLowerCase()}${classes === null ? "" : ` (${classes})`}`;
+  });
 
 test("types a letter into the selected element's text, as one undo step", async () => {
   await left().getByRole("tab", { name: "Undo History" }).click();
@@ -150,7 +156,7 @@ test("starts editing with an input method's composition, as with a letter", asyn
 test("places the caret with a second click on the selected element's text", async () => {
   await selectHeroAwayFromText();
   await heroHeading().click();
-  await expect.poll(editingHeading).toBe(true);
+  await expect.poll(canvasFocus).toBe("in the heading");
   // To the end of the whole text: End alone goes to the end of its line, and the heading wraps
   // onto two lines with Windows' fonts.
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
@@ -167,7 +173,7 @@ test("edits the selected layer's text with Enter in Layers", async () => {
   await expect(hero).toHaveAttribute("aria-selected", "true");
 
   await page.keyboard.press("Enter");
-  await expect.poll(editingHeading).toBe(true);
+  await expect.poll(canvasFocus).toBe("in the heading");
   await page.keyboard.type("!", { delay: 20 });
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand!");
 });

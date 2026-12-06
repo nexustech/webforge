@@ -50,11 +50,20 @@ async function bottomOf(menu: Locator): Promise<number> {
   return box === null ? Number.POSITIVE_INFINITY : box.y + box.height;
 }
 
-/** Whether all of `item` is in sight in `menu`, which scrolls when it doesn't fit (#1015). */
-async function isShownIn(item: Locator, menu: Locator): Promise<boolean> {
+/**
+ * "in sight" when all of `item` is in sight in `menu`, which scrolls when it doesn't fit (#1015), or
+ * else where each is, top to bottom.
+ */
+async function sightIn(item: Locator, menu: Locator): Promise<string> {
   const [inner, outer] = await Promise.all([item.boundingBox(), menu.boundingBox()]);
-  if (inner === null || outer === null) return false;
-  return inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height;
+  if (inner === null || outer === null) {
+    return `${inner === null ? "item" : "menu"} not shown`;
+  }
+  const top = inner.y;
+  const bottom = inner.y + inner.height;
+  return top >= outer.y && bottom <= outer.y + outer.height
+    ? "in sight"
+    : `item ${top}–${bottom} px, menu ${outer.y}–${outer.y + outer.height} px`;
 }
 
 /** Opens View and chooses Show or Hide Bottom Panel, which starts View's menu fading out. */
@@ -192,7 +201,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   await page.keyboard.press("End");
   const last = edit.locator('[role="menuitem"]:not([data-disabled])').last();
   await expect(last).toBeFocused();
-  await expect.poll(() => isShownIn(last, edit)).toBe(true);
+  await expect.poll(() => sightIn(last, edit)).toBe("in sight");
 
   // → opens a submenu, ← closes it; a disabled item there still says why.
   const styleItem = edit.getByRole("menuitem", { name: "Style", exact: true });
@@ -261,7 +270,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   await page.keyboard.press("End");
   const lastOfView = view.locator('[role="menuitem"]:not([data-disabled])').last();
   await expect(lastOfView).toBeFocused();
-  await expect.poll(() => isShownIn(lastOfView, view)).toBe(true);
+  await expect.poll(() => sightIn(lastOfView, view)).toBe("in sight");
   await view.getByRole("menuitem", { name: "Use Advanced Mode" }).click();
   await closingDone();
   await title("Site").click();
