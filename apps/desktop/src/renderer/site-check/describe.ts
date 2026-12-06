@@ -80,8 +80,9 @@ export function describePlace(
 }
 
 /**
- * Site Check's words for a contrast that falls short. Simple mode adds nothing but a colour that
- * reads, since the row's place already says the colour is hard to read (UI rules §8.3, #1738).
+ * Site Check's words for a contrast that falls short. Simple mode has no ratio (UI rules §8.3,
+ * #1738): a text's or an icon's row says no more, as its place says it's hard to read; a
+ * gradient's says it's at one end, and the colour that reads on both, as the colour field does.
  */
 const DETAIL_WORDS: ShortfallWords = {
   text: {
@@ -94,7 +95,7 @@ const DETAIL_WORDS: ShortfallWords = {
       t("siteCheck.detail.contrastGraphic", { ratio, required: needed }),
   },
   gradient: {
-    simple: () => undefined,
+    simple: () => t("siteCheck.detail.contrastGradientSimple"),
     advanced: ({ ratio, needed }) =>
       t("siteCheck.detail.contrastGradient", { ratio, required: needed }),
   },

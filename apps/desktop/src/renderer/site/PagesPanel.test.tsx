@@ -1,9 +1,9 @@
-import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { CollectionId, PageId, SiteDoc } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -142,17 +142,10 @@ describe("PagesPanel (F-ED-13)", () => {
 
   it("names no file in Simple mode, while adding, renaming or keeping an old address (#1738)", async () => {
     setUp({ published: true, level: "simple" });
-    const texts = () => [
-      document.body.textContent ?? "",
-      ...[...document.body.querySelectorAll("[aria-label]")].map(
-        (each) => each.getAttribute("aria-label") ?? "",
-      ),
-    ];
-
     await userEvent.click(screen.getByRole("button", { name: "Add Page" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Blank Page…" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Page name" }), " Times");
-    expect(simpleModeCodes(texts())).toEqual([]);
+    expect(simpleModeCodesIn(document.body)).toEqual([]);
     await userEvent.keyboard("{Enter}");
 
     await openMenu("Team");
@@ -161,7 +154,7 @@ describe("PagesPanel (F-ED-13)", () => {
     await userEvent.keyboard("Our team");
     // The old address kept, in words: no file named.
     expect(screen.getByText(/that use the old address go on/)).toBeTruthy();
-    expect(simpleModeCodes(texts())).toEqual([]);
+    expect(simpleModeCodesIn(document.body)).toEqual([]);
   });
 
   it("adds the privacy page from Add Page's menu (#855)", async () => {

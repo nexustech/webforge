@@ -1,4 +1,4 @@
-import { simpleModeCodes } from "@webforge/editor-ui/testing";
+import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import type { MediaId, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
@@ -221,7 +221,7 @@ describe("describeDetail", () => {
     expect(inAdvanced(at(place, { publishedYear: 2026 }))).toBe("Shows 2026");
   });
 
-  it("shows no ratio and no file name in Simple mode, keeping a colour that reads (#1738)", () => {
+  it("shows no ratio and no file name in Simple mode, saying where on a gradient (#1738)", () => {
     const theme = { kind: "theme" } as const;
     const doc = site();
     const home = doc.pages[doc.homePageId];
@@ -238,8 +238,9 @@ describe("describeDetail", () => {
     expect(details).toEqual([
       undefined,
       undefined,
-      undefined,
-      "Brand, shade 900 reads on both ends",
+      // A gradient's says where, as the colour field does.
+      "Hard to read at one end of its gradient",
+      "Hard to read at one end of its gradient; Brand, shade 900 reads on both ends",
       `The same as “${home.title}”`,
     ]);
     expect(simpleModeCodes(details.filter((each) => each !== undefined))).toEqual([]);

@@ -88,6 +88,3 @@ export function settleToastsAfterEachTest(): void {
     if (before !== undefined) await settleToasts(before, { wait });
   });
 }
-
-// Simple mode in tests (#1738): what it never shows, and a render at either level.
-export { atLevel, SIMPLE_MODE_CODES, simpleModeCodes } from "./simple-mode.js";

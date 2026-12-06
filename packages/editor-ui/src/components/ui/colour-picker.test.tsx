@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { atLevel, simpleModeCodes } from "../../simple-mode.js";
+import { atLevel, simpleModeCodesIn } from "../../simple-mode.js";
 import { ColourPicker } from "./colour-picker.js";
 
 afterEach(() => {
@@ -10,13 +10,15 @@ afterEach(() => {
 });
 
 /** The picker on `value`, named "Brand", and what it reports. */
-function setUp(value = "#1f6feb") {
+/** The picker as a field's, at the editor's `level`: Advanced mode says its code (#1738). */
+function setUp(value = "#1f6feb", level: "simple" | "advanced" = "simple") {
   const onChoose = vi.fn();
   render(
     <>
       <span id="label">Brand</span>
       <ColourPicker value={value} aria-labelledby="label" onChoose={onChoose} />
     </>,
+    { wrapper: atLevel(level) },
   );
   const swatch = () => screen.getByRole("button", { name: "Brand" });
   const hex = () => screen.getByRole("textbox", { name: "Hex code" }) as HTMLInputElement;
@@ -24,8 +26,8 @@ function setUp(value = "#1f6feb") {
 }
 
 describe("the colour picker (5.26, OL-19)", () => {
-  it("opens from its swatch, named by its field and described by its code", async () => {
-    const { swatch, hex, user } = setUp();
+  it("opens from its swatch, named by its field and described by its code in Advanced mode", async () => {
+    const { swatch, hex, user } = setUp("#1f6feb", "advanced");
     const describedBy = swatch().getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(describedBy.split(" ")[0] ?? "")?.textContent).toBe("#1f6feb");
 
@@ -80,7 +82,7 @@ describe("the colour picker (5.26, OL-19)", () => {
   });
 
   it("leaves the colour as it was on Escape, showing it again", async () => {
-    const { onChoose, swatch, user } = setUp();
+    const { onChoose, swatch, user } = setUp("#1f6feb", "advanced");
     await user.click(swatch());
     screen.getByRole("slider", { name: "Hue" }).focus();
     await user.keyboard("{End}");
@@ -447,17 +449,18 @@ describe("Done, Cancel, and the colour before beside the colour now (#1408)", ()
       />,
       { wrapper: atLevel("simple") },
     );
+    // Its swatch says no code either, as "before" and "now" don't.
+    expect(screen.getByRole("button", { name: "Brand" }).hasAttribute("aria-describedby")).toBe(
+      false,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Brand" }));
 
     expect(screen.getByRole("button", { name: "Before. Go back to it" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "Now" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Colour 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Other colour 1" })).toBeTruthy();
     // The box stays, so a brand colour's code can be typed in either mode (5.26, product/18).
     expect(screen.getByRole("textbox", { name: "Hex code" })).toBeTruthy();
-    const names = [...document.body.querySelectorAll("[aria-label]")].map(
-      (each) => each.getAttribute("aria-label") ?? "",
-    );
-    expect(simpleModeCodes(names)).toEqual([]);
+    expect(simpleModeCodesIn(document.body)).toEqual([]);
   });
 
   it("shows the colour before beside the colour now, each named, and goes back to it, staying open", async () => {

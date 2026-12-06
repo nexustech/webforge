@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIMPLE_MODE_CODES, simpleModeCodes } from "./simple-mode.js";
+import { SIMPLE_MODE_CODES, simpleModeCodes, simpleModeCodesIn } from "./simple-mode.js";
 
 describe("SIMPLE_MODE_CODES", () => {
   it.each([
@@ -31,5 +31,32 @@ describe("SIMPLE_MODE_CODES", () => {
 
   it("lists the texts that hold one", () => {
     expect(simpleModeCodes(["Larger", "16 px", "Colour 1"])).toEqual(["16 px"]);
+  });
+});
+
+describe("simpleModeCodesIn", () => {
+  /** An element holding `html`. */
+  const holding = (html: string) => {
+    const element = document.createElement("div");
+    element.innerHTML = html;
+    return element;
+  };
+
+  it("reads each text on its own, so a code touching the next word is found (#1738)", () => {
+    const element = holding(
+      "<span>#808080</span><p>Use a darker shade</p><a>about.html</a>Next<b>2.1:1</b>needs more",
+    );
+    // textContent runs them together, where the pattern's word ends find none.
+    expect(simpleModeCodes([element.textContent ?? ""])).toEqual([]);
+    expect(simpleModeCodesIn(element)).toEqual(["#808080", "about.html", "2.1:1"]);
+  });
+
+  it("reads the names attributes give, and finds none in plain words", () => {
+    expect(
+      simpleModeCodesIn(holding('<button aria-label="Now: #1f6feb"></button><img alt="16px">')),
+    ).toEqual(["Now: #1f6feb", "16px"]);
+    expect(simpleModeCodesIn(holding('<p title="Colour 1">Hard to read on the page.</p>'))).toEqual(
+      [],
+    );
   });
 });

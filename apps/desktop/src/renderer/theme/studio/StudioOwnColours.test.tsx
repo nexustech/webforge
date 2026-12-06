@@ -1,8 +1,8 @@
-import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StudioOwnColours, type StudioOwnColoursProps } from "./StudioOwnColours.js";
@@ -101,9 +101,7 @@ describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
       "As text, hard to read on Surface in reversed sections",
     );
     // The colour's own code stays, as Theme Studio shows codes in either mode (LF-16).
-    expect(simpleModeCodes([screen.getByText(/^As text, hard to read/).textContent ?? ""])).toEqual(
-      [],
-    );
+    expect(simpleModeCodesIn(screen.getByText(/^As text, hard to read/))).toEqual([]);
   });
 
   it("finds a colour by name in a long list", async () => {

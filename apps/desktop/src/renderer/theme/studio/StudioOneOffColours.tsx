@@ -59,7 +59,7 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
         >
           {colours.map(({ hex, uses }, index) => {
             const nearest = props.nearest(hex);
-            const name = advanced ? hex : t("theme.studio.oneOff.colour", { n: index + 1 });
+            const name = advanced ? hex : t("ui.otherColour", { n: index + 1 });
             return (
               <li
                 key={hex}

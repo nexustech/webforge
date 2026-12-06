@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { ImageMeta, MediaId, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { starterSite } from "../../shared/starter-site.js";
-import { inAdvancedMode } from "../testing/editor-level.js";
 import { PageSettingsDialog } from "./PageSettingsDialog.js";
 
 const CAKES = "cakes" as PageId;

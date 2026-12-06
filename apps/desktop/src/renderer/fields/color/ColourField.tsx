@@ -18,6 +18,7 @@ import {
   COLOR_ROLES,
   type ColorRef,
   type ColorRole,
+  colorFieldsIn,
   formatColorRef,
   type Oklch,
   OPACITY_STEPS,
@@ -76,7 +77,7 @@ export type OneOffToOwn = {
 
 /** What the colour field needs besides its field's props. */
 export type ColourFieldContext = {
-  readonly session: Pick<EditorSession, "history">;
+  readonly session: Pick<EditorSession, "history" | "library">;
   /**
    * Offers to make a one-off one of the person's colours (TC-3): the second time it's used, and
    * from the picker for any one-off. None where it can't be (a look, *Style this ‹kind›…*).
@@ -404,7 +405,12 @@ export function ColourField({
             id={customId}
             className="w-16"
             value={hex}
-            colours={() => oneOffColours(session.history.document.getState())}
+            colours={() =>
+              oneOffColours(
+                session.history.document.getState(),
+                colorFieldsIn(session.library.components),
+              )
+            }
             onChoose={(next) => choose(withOpacity({ base: { hex: next } }))}
             onAddToColours={toOwn === undefined ? undefined : setAsked}
           />

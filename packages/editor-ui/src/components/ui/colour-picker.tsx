@@ -280,15 +280,20 @@ export function ColourPicker({
           type="button"
           aria-labelledby={labelledBy}
           aria-label={label}
-          aria-describedby={[codeId, describedBy].filter(Boolean).join(" ")}
+          // Its code, as "before" and "now" say theirs: Advanced mode's only (#1738).
+          aria-describedby={
+            [namesCode ? codeId : undefined, describedBy].filter(Boolean).join(" ") || undefined
+          }
           disabled={disabled}
           data-slot="colour-picker-trigger"
           className={cn(fieldControlClass, "h-7 w-9 shrink-0 cursor-pointer p-0.5", className)}
         >
           <Swatch colour={open ? hex : value} className="block size-full" />
-          <span id={codeId} className="sr-only">
-            {open ? hex : value}
-          </span>
+          {namesCode && (
+            <span id={codeId} className="sr-only">
+              {open ? hex : value}
+            </span>
+          )}
         </button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -452,9 +457,7 @@ export function ColourPicker({
                   <li key={each}>
                     <button
                       type="button"
-                      aria-label={
-                        namesCode ? each : t("ui.colourPicker.usedColour", { n: index + 1 })
-                      }
+                      aria-label={namesCode ? each : t("ui.otherColour", { n: index + 1 })}
                       aria-pressed={each === hex}
                       className={cn(
                         fieldControlClass,

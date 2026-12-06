@@ -299,9 +299,11 @@ export const siteCheck = {
   "siteCheck.detail.contrastGradient": "{ratio}:1 at one end of its gradient, needs {required}:1",
   "siteCheck.detail.contrastGradientSuggested":
     "{ratio}:1 at one end of its gradient, needs {required}:1. {colour} reads on both ends",
-  // Simple mode shows no ratio (UI rules §8.3, #1738): the row's place already says it's hard to
-  // read, so only a colour that reads is added.
-  "siteCheck.detail.contrastGradientSuggestedSimple": "{colour} reads on both ends",
+  // Simple mode shows no ratio (UI rules §8.3, #1738). A text's or an icon's row already says it's
+  // hard to read; a gradient's says where, as the colour field does, and a colour that reads.
+  "siteCheck.detail.contrastGradientSimple": "Hard to read at one end of its gradient",
+  "siteCheck.detail.contrastGradientSuggestedSimple":
+    "Hard to read at one end of its gradient; {colour} reads on both ends",
   "siteCheck.detail.size": "{width} × {height} pixels",
   "siteCheck.detail.linkedPicture":
     "This image is a link, and without alt text its link has no name",

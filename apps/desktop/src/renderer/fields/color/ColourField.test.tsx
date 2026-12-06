@@ -1,9 +1,9 @@
-import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel, FieldSpec } from "@webforge/editor-ui";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
@@ -271,7 +271,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     const simple = { level: "simple" as const };
     setUp("[#808080]", { ...simple, textStyles: ["body"] });
     expect(screen.getByText("Hard to read on the page.")).toBeTruthy();
-    expect(simpleModeCodes([document.body.textContent ?? ""])).toEqual([]);
+    expect(simpleModeCodesIn(document.body)).toEqual([]);
     cleanup();
     // An icon's or a logo's: in words too.
     setUp("primary/20", { ...simple, graphic: true });

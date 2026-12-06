@@ -218,8 +218,6 @@ export const theme = {
   "theme.studio.oneOff.uses.one": "Used once",
   "theme.studio.oneOff.uses.other": "Used {count} times",
   "theme.studio.oneOff.where": "Where {hex} is used",
-  // Simple mode names a one-off colour by its place in the list, never by its hex (§8.3, #1738).
-  "theme.studio.oneOff.colour": "Colour {n}",
   "theme.studio.oneOff.whereSimple": "Where this colour is used",
   "theme.studio.oneOff.show": "Show {where} on the page",
   // A use that can't be shown: in a shared section placed on no page, or a design with no posts.

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { NodeDoc } from "./documents.js";
 import { oneOffColours } from "./one-off-colours.js";
+import { oneOffUsesIn } from "./own-colors.js";
 import { createSite } from "./site-doc.js";
+
+/** The fields these tests' elements hold colours in. */
+const isColorField = (_type: string, field: string) =>
+  ["color", "lookBackground", "lookColor"].includes(field);
 
 const node = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
   type: "Heading",
@@ -33,7 +38,7 @@ describe("the site's one-off colours (TC-2, #1219)", () => {
       [node("logo", { color: "[#222222]" })],
     );
 
-    expect(oneOffColours(site)).toEqual(["#1a7f5a", "#c0392b", "#222222"]);
+    expect(oneOffColours(site, isColorField)).toEqual(["#1a7f5a", "#c0392b", "#222222"]);
   });
 
   it("leaves out the theme's colours, the person's own, and anything that isn't a colour", () => {
@@ -47,7 +52,7 @@ describe("the site's one-off colours (TC-2, #1219)", () => {
       }),
     ]);
 
-    expect(oneOffColours(site)).toEqual([]);
+    expect(oneOffColours(site, isColorField)).toEqual([]);
   });
 
   it("offers at most 12", () => {
@@ -55,6 +60,18 @@ describe("the site's one-off colours (TC-2, #1219)", () => {
       node(`n${at}`, { color: `[#0000${(at + 16).toString(16)}]` }),
     );
 
-    expect(oneOffColours(siteWith(content))).toHaveLength(12);
+    expect(oneOffColours(siteWith(content), isColorField)).toHaveLength(12);
+  });
+
+  it("numbers them as Theme Studio does: a field counts once, a tie goes by code (#1738)", () => {
+    const site = siteWith([
+      node("a", { color: { $responsive: { desktop: "[#c0392b]", mobile: "[#c0392b]" } } }),
+      node("b", { color: "[#1a7f5a]" }),
+    ]);
+
+    expect(oneOffColours(site, isColorField)).toEqual(["#1a7f5a", "#c0392b"]);
+    expect(oneOffColours(site, isColorField)).toEqual(
+      oneOffUsesIn(site, isColorField).map(({ hex }) => hex),
+    );
   });
 });

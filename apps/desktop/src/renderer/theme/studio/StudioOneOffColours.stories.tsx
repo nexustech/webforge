@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
-import { inAdvancedMode } from "../../testing/editor-level.js";
 import { StudioOneOffColours } from "./StudioOneOffColours.js";
 
 // Theme Studio's Colours outside your theme (5.32, TC-4): every one-off the site uses, where, and

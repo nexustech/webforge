@@ -1,8 +1,8 @@
-import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
 
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, type SharedSectionId, type Theme, themeIdSchema } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
@@ -151,20 +151,22 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       render(<ThemeStudio session={sessionWith(site)} studio={studio} />, {
         wrapper: atLevel(level),
       });
-      const said = screen
-        .getAllByText(/ is hard to read on /)
-        .map((each) => each.textContent ?? "");
+      const shown = screen.getAllByText(/ is hard to read on /);
+      const said = {
+        texts: shown.map((each) => each.textContent ?? ""),
+        codes: shown.flatMap(simpleModeCodesIn),
+      };
       cleanup();
       return said;
     };
 
     const simple = warnings("simple");
-    expect(simple.length).toBeGreaterThan(0);
+    expect(simple.texts.length).toBeGreaterThan(0);
     // Its colours' hex codes stay, as LF-16 places them in Theme Studio: only the words are checked.
-    expect(simpleModeCodes(simple)).toEqual([]);
+    expect(simple.codes).toEqual([]);
     const advanced = warnings("advanced");
-    expect(advanced).toHaveLength(simple.length);
-    expect(advanced.every((each) => /\d:1/.test(each))).toBe(true);
+    expect(advanced.texts).toHaveLength(simple.texts.length);
+    expect(advanced.texts.every((each) => /\d:1/.test(each))).toBe(true);
   });
 
   it("sets a text style's size, weight and line height, and the links' underline", async () => {

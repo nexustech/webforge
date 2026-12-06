@@ -1,4 +1,8 @@
-import { createElement, type ReactNode } from "react";
+/**
+ * Simple mode for tests and stories (#1738), as `@webforge/editor-ui/simple-mode`: what it never
+ * shows, and a render or a story at either level. It loads no Vitest, so a story can take it.
+ */
+import { type ComponentType, createElement, type ReactElement, type ReactNode } from "react";
 import { type EditorLevel, EditorLevelProvider } from "./components/edit/editor-level.js";
 
 /**
@@ -13,6 +17,34 @@ export function simpleModeCodes(texts: readonly string[]): string[] {
   return texts.filter((text) => SIMPLE_MODE_CODES.test(text));
 }
 
+/** The attributes that name or describe an element to a person, as a screen reader says them. */
+const SAID_ATTRIBUTES = ["aria-label", "aria-description", "title", "alt", "placeholder"] as const;
+
+/**
+ * {@link simpleModeCodes} over what `root` shows and says: each text node on its own, and each
+ * name an attribute gives. Not `textContent`, which joins text nodes with no space between, so a
+ * code that touches the next word ("#808080Use a darker shade") would slip past the `\b`s.
+ */
+export function simpleModeCodesIn(root: Element): string[] {
+  const texts: string[] = [];
+  const walker = root.ownerDocument.createTreeWalker(
+    root,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+  );
+  for (let node: Node | null = walker.currentNode; node !== null; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent?.trim() ?? "";
+      if (text !== "") texts.push(text);
+    } else if (node instanceof Element) {
+      for (const name of SAID_ATTRIBUTES) {
+        const value = node.getAttribute(name);
+        if (value !== null && value.trim() !== "") texts.push(value);
+      }
+    }
+  }
+  return simpleModeCodes(texts);
+}
+
 /**
  * A wrapper for Testing Library's `render` that draws what it renders at the editor's `level`, as
  * the app gives it (#1738): Simple mode is the default, with no codes; Advanced shows them.
@@ -23,4 +55,9 @@ export function atLevel(level: EditorLevel) {
   return function AtLevel({ children }: { readonly children: ReactNode }) {
     return createElement(EditorLevelProvider, { level, children });
   };
+}
+
+/** A story's decorator that draws it in Advanced mode, as {@link atLevel} does a test's render. */
+export function inAdvancedMode(Story: ComponentType): ReactElement {
+  return createElement(EditorLevelProvider, { level: "advanced", children: createElement(Story) });
 }

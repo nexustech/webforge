@@ -1,4 +1,4 @@
-import { simpleModeCodes } from "@webforge/editor-ui/testing";
+import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import { DEFAULT_THEME } from "@webforge/model";
 import { BACKGROUND_FIELDS, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";

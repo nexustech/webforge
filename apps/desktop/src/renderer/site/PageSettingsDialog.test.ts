@@ -1,4 +1,4 @@
-import { simpleModeCodes } from "@webforge/editor-ui/testing";
+import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import {
   type CollectionId,
   PAGE_DESCRIPTION_MAX,
@@ -6,7 +6,6 @@ import {
   PAGE_TITLE_MAX,
   type PageId,
 } from "@webforge/model";
-
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -264,7 +263,8 @@ describe("Page Settings in Simple mode (#1738)", () => {
     ]);
   });
 
-  it("keeps the page's file as it is when saved", () => {
+  // The page's file then follows its title, as a rename's does (page-actions.test.ts).
+  it("sends the page's file as it is when saved", () => {
     const { site, about } = withAbout();
     const spec = pageSettingsSpec(site, about, false);
     const result = spec.schema["~standard"].validate(spec.toModel({ ...values, slug: about.slug }));

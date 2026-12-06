@@ -1,9 +1,9 @@
-import { atLevel, simpleModeCodes } from "@webforge/editor-ui/testing";
 // @vitest-environment happy-dom
 
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EditorLevel } from "@webforge/editor-ui";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StudioOneOffColours, type StudioOneOffColoursProps } from "./StudioOneOffColours.js";
@@ -118,12 +118,9 @@ describe("StudioOneOffColours (5.32, TC-4)", () => {
   it("names each by its place in Simple mode, with no hex code (UI rules §8.3, #1738)", () => {
     shown({}, "simple");
     const list = screen.getByRole("list", { name: "Colours outside your theme" });
-    expect(within(list).getByRole("listitem", { name: "Colour 1" })).toBeTruthy();
-    expect(within(list).getByRole("listitem", { name: "Colour 2" })).toBeTruthy();
+    expect(within(list).getByRole("listitem", { name: "Other colour 1" })).toBeTruthy();
+    expect(within(list).getByRole("listitem", { name: "Other colour 2" })).toBeTruthy();
     expect(screen.getAllByRole("list", { name: "Where this colour is used" })).toHaveLength(2);
-    const names = [...document.body.querySelectorAll("[aria-label]")].map(
-      (each) => each.getAttribute("aria-label") ?? "",
-    );
-    expect(simpleModeCodes([document.body.textContent ?? "", ...names])).toEqual([]);
+    expect(simpleModeCodesIn(document.body)).toEqual([]);
   });
 });

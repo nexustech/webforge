@@ -163,9 +163,11 @@ export default {
           // loads Vitest (#539).
           "^packages/test-utils/src/vitest\\.ts$",
           // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
-          // test, #1487; Simple mode's codes and a render at either level, #1738), for tests only,
-          // so the app's bundle doesn't carry it.
+          // test, #1487), for tests only, so the app's bundle doesn't carry it.
           "^packages/editor-ui/src/testing\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
+          // and a render or a story at either level, #1738), for tests and stories only.
+          "^packages/editor-ui/src/simple-mode\\.ts$",
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).
           "^packages/test-utils/src/netlify\\.ts$",
@@ -337,6 +339,15 @@ export default {
         "the Vitest it imports, never reach the app or its bundle.",
       from: { pathNot: ["\\.test\\.tsx?$", "(^|/)vitest\\.[^/]+\\.ts$"] },
       to: { path: "^packages/editor-ui/src/testing\\.ts$" },
+    },
+    {
+      name: "editor-ui-simple-mode-only-in-tests-and-stories",
+      severity: "error",
+      comment:
+        "@webforge/editor-ui/simple-mode (#1738) checks and draws Simple mode in tests and " +
+        "stories; the app takes the level from useEditorLevel.",
+      from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$", "(^|/)vitest\\.[^/]+\\.ts$"] },
+      to: { path: "^packages/editor-ui/src/simple-mode\\.ts$" },
     },
     {
       name: "no-orphans",
