@@ -432,6 +432,15 @@ describe("siteFromTemplate (2.14a)", () => {
     }
   });
 
+  it("keeps a theme's own Animations, when the theme it's given already says", () => {
+    const cafe = templates.find(({ template }) => template.id === "cafe");
+    if (cafe === undefined) throw new Error("no cafe template");
+    const theme = { ...DEFAULT_THEME, animations: "lively" as const };
+    expect(
+      siteFromTemplate(cafe.template, cafe.images, { name: "x", theme }).theme.animations,
+    ).toBe("lively");
+  });
+
   it("sets Subtle on a site, never on the theme it was given or its preset", () => {
     const cafe = templates.find(({ template }) => template.id === "cafe");
     if (cafe === undefined) throw new Error("no cafe template");

@@ -149,8 +149,9 @@ export function siteFromTemplate(
   // Its kind of business is its template's (3.15, SEO-1): what its structured data says it is.
   if (template.category !== null) site.settings.general.businessType ??= template.category;
   site.theme = copyTheme(options.theme);
-  // Blank starts still, in the theme as given (MO-2).
-  if (template.id !== BLANK_TEMPLATE_ID) site.theme.animations = NEW_SITE_ANIMATIONS;
+  // Blank starts still, in the theme as given (MO-2). A theme that already says, which no caller
+  // passes today, keeps its own choice.
+  if (template.id !== BLANK_TEMPLATE_ID) site.theme.animations ??= NEW_SITE_ANIMATIONS;
   for (const image of images) {
     const meta: ImageMeta = {
       id: image.mediaId,
