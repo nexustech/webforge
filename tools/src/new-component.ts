@@ -171,23 +171,19 @@ export function storyFile(names: Names): string {
   ].join("\n");
 }
 
-/** The family's test: it renders, with its starter text. Test what its render works out. */
+/**
+ * The family's test: it renders, with its starter text. Test what its render works out; the site
+ * components' test kit (`component-test-kit.test-helper.ts`, #1982) has the page and behaviour helpers.
+ */
 export function testFile(names: Names): string {
   return [
     'import { t } from "@webforge/i18n/components";',
     'import { describe, expect, it } from "vitest";',
-    'import { EDITOR_RENDER_CONTEXT } from "../library.js";',
-    'import { renderNodesToHtml } from "../render-static.js";',
-    'import { siteLibrary } from "./index.js";',
+    'import { renderComponent } from "../component-test-kit.test-helper.js";',
     "",
     `describe("the ${names.label}", () => {`,
     '  it("renders with its starter text, as the Add panel places it", () => {',
-    `    const defaults = siteLibrary.components.${names.pascal}?.defaults;`,
-    "    const html = renderNodesToHtml(",
-    `      [{ type: "${names.pascal}", props: { id: "${names.file}", ...defaults } }],`,
-    "      siteLibrary,",
-    "      EDITOR_RENDER_CONTEXT,",
-    "    );",
+    `    const html = renderComponent("${names.pascal}");`,
     "",
     `    expect(html).toContain('class="site-${names.file}');`,
     `    expect(html).toContain(t("starter.${names.camel}Text"));`,

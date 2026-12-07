@@ -1,21 +1,8 @@
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { pageOf } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary } from "./index.js";
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
-}
 
 const QUESTIONS = [
   { id: "q1", question: "Open on Sunday?", answer: "<p>No, we rest.</p>" },
@@ -24,7 +11,7 @@ const QUESTIONS = [
 
 /** An FAQ with two questions, with `props` over that. */
 const faq = (props: Record<string, unknown> = {}) =>
-  page(
+  pageOf(
     renderNodesToHtml(
       [{ type: "Faq", props: { id: "faq", title: "Questions", items: QUESTIONS, ...props } }],
       siteLibrary,
@@ -34,7 +21,7 @@ const faq = (props: Record<string, unknown> = {}) =>
 
 /** A Call to action's frame: its `<section>`'s classes and theme, with `props`. */
 const ctaFrame = (props: Record<string, unknown>) => {
-  const section = page(
+  const section = pageOf(
     renderNodesToHtml(
       [{ type: "CallToAction", props: { id: "cta", title: "Order a cake", ...props } }],
       siteLibrary,

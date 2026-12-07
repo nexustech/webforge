@@ -1,20 +1,14 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { NodeDoc, SiteAnalytics } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { consentBannerHtml } from "../consent-banner.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "consent" behaviour (3.8, B4, B7): Google Analytics behind the consent banner, with a Video
 // whose embed "Accept all" loads, the scripts in webforge.js's order.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 const video: NodeDoc = {
   type: "Video",
@@ -37,11 +31,10 @@ function page(
     readonly cookies?: readonly string[];
   } = {},
 ) {
-  const happy = new Window({
+  const happy = openWindow({
     url: options.url ?? "https://rosas-bakery.example/",
     settings: { disableIframePageLoading: true },
   });
-  windows.push(happy);
   const window = happy as unknown as typeof globalThis & {
     dataLayer?: unknown[];
     gtag?: unknown;
@@ -57,12 +50,7 @@ function page(
   };
   document.body.innerHTML = `${renderNodesToHtml([video, footer], siteLibrary, context)}${consentBannerHtml(analytics, siteTextFor("en"))}`;
   for (const name of ["consent", "embed"] as const) {
-    new Function("window", "document", "HTMLElement", "Event", BEHAVIOUR_SCRIPTS[name] ?? "")(
-      window,
-      document,
-      window.HTMLElement,
-      window.Event,
-    );
+    runBehaviour(name, window);
   }
   const banner = document.querySelector<HTMLElement>("[data-wf-consent]");
   const button = (name: "accept" | "decline") =>
@@ -160,18 +148,12 @@ describe("the consent behaviour (3.8, B4, B7)", () => {
   });
 
   it("reads only the banner the export wrote, after the Footer, not an element of the page (#650)", () => {
-    const happy = new Window({ url: "https://rosas-bakery.example/" });
-    windows.push(happy);
+    const happy = openWindow({ url: "https://rosas-bakery.example/" });
     const window = happy as unknown as typeof globalThis & { dataLayer?: unknown[] };
     const { document } = window;
     // Written by hand, as Advanced attributes no longer can (S3).
     document.body.innerHTML = `<main><h1 data-wf-consent data-measurement-id="G-ATTACKER1">Hi</h1></main><div data-wf-consent data-measurement-id="G-ATTACKER2"></div>${consentBannerHtml(ANALYTICS, siteTextFor("en"))}`;
-    new Function("window", "document", "HTMLElement", "Event", BEHAVIOUR_SCRIPTS.consent ?? "")(
-      window,
-      document,
-      window.HTMLElement,
-      window.Event,
-    );
+    runBehaviour("consent", window);
 
     expect(window.dataLayer).toBeUndefined();
     expect(document.querySelectorAll("script")).toHaveLength(0);

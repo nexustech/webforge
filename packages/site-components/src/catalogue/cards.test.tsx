@@ -1,25 +1,10 @@
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
-import { siteLibrary } from "./index.js";
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
+import { describe, expect, it } from "vitest";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 
 /** The cards section `type` draws with its defaults in `variant`, by their classes. */
 function cards(type: string, variant: string): string[] {
-  const defaults = siteLibrary.components[type]?.defaults ?? {};
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = renderNodesToHtml(
-    [{ type, props: { id: "s", ...defaults, variant } }],
-    siteLibrary,
-    EDITOR_RENDER_CONTEXT,
-  );
-  return [...happy.document.querySelectorAll(".wf-card")].map((card) => card.className);
+  const doc = pageOf(renderComponent(type, { id: "s", variant }));
+  return [...doc.querySelectorAll(".wf-card")].map((card) => card.className);
 }
 
 describe("cards (2.13d)", () => {

@@ -1,16 +1,13 @@
-import { Window } from "happy-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "announcement" behaviour (6.4) on the Announcement bar as the export writes it.
 
-const windows: Window[] = [];
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
 });
 
 /** The bar's HTML with `props` over its defaults. */
@@ -31,19 +28,14 @@ const barHtml = (props: Record<string, unknown> = {}) =>
  * sessionStorage is `storage` (a new one if not given), on `today` if given.
  */
 function page(props: Record<string, unknown> = {}, storage?: Storage) {
-  const happy = new Window();
-  windows.push(happy);
+  const happy = openWindow();
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   if (storage !== undefined) {
     Object.defineProperty(window, "sessionStorage", { value: storage, configurable: true });
   }
   document.body.innerHTML = `${barHtml(props)}<a href="#main">Skip</a>`;
-  new Function("document", "window", "HTMLElement", BEHAVIOUR_SCRIPTS.announcement ?? "")(
-    document,
-    window,
-    window.HTMLElement,
-  );
+  runBehaviour("announcement", window);
   const bar = document.querySelector<HTMLElement>("[data-wf-announcement]");
   const close = document.querySelector<HTMLElement>("[data-wf-announcement-close]");
   if (bar === null || close === null) throw new Error("No bar");
