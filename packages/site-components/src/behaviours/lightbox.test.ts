@@ -1,20 +1,14 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { ENLARGE_ATTRIBUTE, singleLightboxHtml } from "../lightbox.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 
 // The "lightbox" behaviour (2.7a) on a Gallery as the export renders it.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 /** Image `id` as the export resolves it: its full-size file is `assets/img/<id>-1600.jpg`. */
 const resolved = (id: string): ResolvedImage => ({
@@ -49,8 +43,7 @@ const galleryOf = (ids: readonly string[]): NodeDoc => ({
 
 /** A page of its own with `nodes` (a Gallery of `ids`), and `lightbox.js` run on it. */
 function page(ids = ["a", "b", "c"], nodes: readonly NodeDoc[] = [galleryOf(ids)]) {
-  const happy = new Window({ width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   const html = renderNodesToHtml(nodes, siteLibrary, context);
@@ -60,22 +53,7 @@ function page(ids = ["a", "b", "c"], nodes: readonly NodeDoc[] = [galleryOf(ids)
     ? singleLightboxHtml(siteTextFor("en"))
     : "";
   document.body.innerHTML = `<button id="before">Before</button>${html}${shared}`;
-  new Function(
-    "document",
-    "window",
-    "HTMLDialogElement",
-    "HTMLImageElement",
-    "HTMLAnchorElement",
-    "HTMLElement",
-    BEHAVIOUR_SCRIPTS.lightbox ?? "",
-  )(
-    document,
-    window,
-    window.HTMLDialogElement,
-    window.HTMLImageElement,
-    window.HTMLAnchorElement,
-    window.HTMLElement,
-  );
+  runBehaviour("lightbox", window);
   const dialog = document.querySelector<HTMLDialogElement>("dialog[data-wf-lightbox]");
   const items = [...document.querySelectorAll<HTMLAnchorElement>("a[data-wf-lightbox-item]")];
   const shown = () => document.querySelector<HTMLImageElement>("[data-wf-lightbox-image]");

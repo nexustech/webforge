@@ -1,21 +1,14 @@
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "header-hide" behaviour (HH-7) on a sticky Header as the export renders it.
 
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
 /** A page of its own with a sticky Header in `scrollStyle`, and `header-hide.js` run on it. */
 function page(scrollStyle = "hide") {
-  const happy = new Window({ width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   const [header] = starterLayout("Bakery").header;
@@ -30,11 +23,7 @@ function page(scrollStyle = "hide") {
     value: 5000,
     configurable: true,
   });
-  new Function("document", "window", "HTMLElement", BEHAVIOUR_SCRIPTS["header-hide"] ?? "")(
-    document,
-    window,
-    window.HTMLElement,
-  );
+  runBehaviour("header-hide", window);
   const element = document.querySelector<HTMLElement>("[data-wf-sticky]");
   if (element === null) throw new Error("No sticky header");
   const scrollTo = (y: number) => {

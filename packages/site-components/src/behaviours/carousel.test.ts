@@ -1,20 +1,17 @@
 import type { NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "carousel" behaviour (2.10) on a Carousel as the export renders it.
 
-const windows: Window[] = [];
 beforeEach(() => {
   vi.useFakeTimers();
 });
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
 });
 
 const slide = (n: number): NodeDoc => ({
@@ -24,8 +21,7 @@ const slide = (n: number): NodeDoc => ({
 
 /** A page of its own with a Carousel of `count` slides, and `carousel.js` run on it. */
 function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = false) {
-  const happy = new Window({ width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = renderNodesToHtml(
@@ -51,15 +47,7 @@ function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = fa
   if (track === null) throw new Error("No track");
   const scrolled = vi.fn();
   track.scrollTo = scrolled as typeof track.scrollTo;
-  new Function(
-    "document",
-    "window",
-    "HTMLElement",
-    "Node",
-    "setInterval",
-    "clearInterval",
-    BEHAVIOUR_SCRIPTS.carousel ?? "",
-  )(document, window, window.HTMLElement, window.Node, setInterval, clearInterval);
+  runBehaviour("carousel", window, { setInterval, clearInterval });
   const root = document.querySelector<HTMLElement>("[data-wf-carousel]");
   if (root === null) throw new Error("No carousel");
   const button = (name: string) => {

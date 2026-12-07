@@ -60,8 +60,14 @@ describe("new-component's files", () => {
   it("writes a story and a test that render it with its defaults, as the Add panel places it", () => {
     expect(storyFile(names)).toContain("...siteLibrary.components.PriceList?.defaults");
     expect(storyFile(names)).toContain('title: "Site components/Price list",');
-    expect(testFile(names)).toContain("...defaults } }],");
+    expect(testFile(names)).toContain('renderComponent("PriceList")');
     expect(testFile(names)).toContain('t("starter.priceListText")');
+    // What it imports from the package is there (#1982): the scaffold's test runs as written.
+    const catalogue = join(import.meta.dirname, "../../packages/site-components/src/catalogue");
+    for (const [, path] of testFile(names).matchAll(/from "(\.\.?\/[^"]+)\.js"/g)) {
+      const source = join(catalogue, path ?? "");
+      expect(existsSync(`${source}.ts`) || existsSync(`${source}.tsx`), source).toBe(true);
+    }
   });
 });
 

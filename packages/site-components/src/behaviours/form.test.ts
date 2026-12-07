@@ -1,13 +1,10 @@
-import { Window } from "happy-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 
 // The "form" behaviour (3.7, B6): a form sent in the page's first seconds is held, then sent.
 
-const windows: Window[] = [];
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
 });
 
 /**
@@ -16,8 +13,7 @@ afterEach(async () => {
  */
 function page() {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
-  const happy = new Window({ url: "https://rosas-bakery.example/contact.html" });
-  windows.push(happy);
+  const happy = openWindow({ url: "https://rosas-bakery.example/contact.html" });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = `
@@ -25,11 +21,7 @@ function page() {
       <button type="submit">Send</button>
       <p role="status" data-wf-form-status=""></p>
     </form>`;
-  new Function("document", "HTMLElement", "HTMLFormElement", BEHAVIOUR_SCRIPTS.form ?? "")(
-    document,
-    window.HTMLElement,
-    window.HTMLFormElement,
-  );
+  runBehaviour("form", window);
   const form = document.querySelector("form");
   if (form === null) throw new Error("No form");
   const sent: number[] = [];

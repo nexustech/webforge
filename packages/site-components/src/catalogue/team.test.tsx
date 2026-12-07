@@ -1,13 +1,9 @@
 import { t } from "@webforge/i18n/components";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
-import { siteLibrary } from "./index.js";
-
-const defaults = siteLibrary.components.Team?.defaults ?? {};
 
 const photo: ResolvedImage = {
   src: "media/sam.jpg",
@@ -25,25 +21,7 @@ const context: RenderContext = {
 };
 
 /** The Team section with `props` over its defaults, as the export renders it. */
-const render = (props: Record<string, unknown> = {}) =>
-  renderNodesToHtml(
-    [{ type: "Team", props: { id: "team", ...defaults, ...props } }],
-    siteLibrary,
-    context,
-  );
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
-}
+const render = (props: Record<string, unknown> = {}) => renderComponent("Team", props, context);
 
 /** Sam, with a photo, and `props` over that. */
 const sam = (props: Record<string, unknown> = {}) => [
@@ -55,7 +33,7 @@ const sam = (props: Record<string, unknown> = {}) => [
 
 describe("the Team section", () => {
   it("renders with its starter text and three people, as the Add panel places it", () => {
-    const doc = page(render());
+    const doc = pageOf(render());
 
     expect(doc.querySelector(".site-team h2")?.textContent).toBe(t("starter.teamTitle"));
     const people = doc.querySelectorAll(".site-team-member");
@@ -69,9 +47,9 @@ describe("the Team section", () => {
   });
 
   it("lays its people out as cards, round photos or a list", () => {
-    const cards = page(render({ variant: "cards", items: sam() }));
-    const round = page(render({ variant: "round", items: sam() }));
-    const list = page(render({ variant: "list", items: sam() }));
+    const cards = pageOf(render({ variant: "cards", items: sam() }));
+    const round = pageOf(render({ variant: "round", items: sam() }));
+    const list = pageOf(render({ variant: "list", items: sam() }));
 
     expect(cards.querySelector(".site-team-member")?.className).toContain("bg-base-200");
     expect(cards.querySelector(".site-team-member img")?.className).toContain("aspect-square");
@@ -83,9 +61,9 @@ describe("the Team section", () => {
   });
 
   it("shows a photo with its alt text here, else Media's, and nothing for one gone", () => {
-    const own = page(render({ items: sam({ photo: { mediaId: "sam", alt: "Sam smiling" } }) }));
-    const media = page(render({ items: sam() }));
-    const gone = page(render({ items: sam({ photo: { mediaId: "gone" } }) }));
+    const own = pageOf(render({ items: sam({ photo: { mediaId: "sam", alt: "Sam smiling" } }) }));
+    const media = pageOf(render({ items: sam() }));
+    const gone = pageOf(render({ items: sam({ photo: { mediaId: "gone" } }) }));
 
     expect(own.querySelector(".site-team-member img")?.getAttribute("alt")).toBe("Sam smiling");
     expect(media.querySelector(".site-team-member img")?.getAttribute("alt")).toBe(
@@ -95,8 +73,8 @@ describe("the Team section", () => {
   });
 
   it("grows every card under the pointer when the section says so, and none unless it does", () => {
-    const plain = page(render({ items: sam() }));
-    const growing = page(render({ hover: "grow" }));
+    const plain = pageOf(render({ items: sam() }));
+    const growing = pageOf(render({ hover: "grow" }));
 
     expect(plain.querySelector(".site-team-member")?.className).not.toContain("hover:");
     for (const person of growing.querySelectorAll(".site-team-member")) {

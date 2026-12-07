@@ -1,13 +1,9 @@
 import { t } from "@webforge/i18n/components";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
-import { siteLibrary } from "./index.js";
-
-const defaults = siteLibrary.components.Testimonials?.defaults ?? {};
 
 const photo: ResolvedImage = {
   src: "media/rosa.jpg",
@@ -26,24 +22,7 @@ const context: RenderContext = {
 
 /** The Testimonials section with `props` over its defaults, as the export renders it. */
 const render = (props: Record<string, unknown> = {}) =>
-  renderNodesToHtml(
-    [{ type: "Testimonials", props: { id: "testimonials", ...defaults, ...props } }],
-    siteLibrary,
-    context,
-  );
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
-}
+  renderComponent("Testimonials", props, context);
 
 /** One testimonial with Rosa's photo, and `alt` for it if given. */
 const withPhoto = (alt?: string) => [
@@ -61,7 +40,7 @@ const withPhoto = (alt?: string) => [
 
 describe("the Testimonials section", () => {
   it("renders with its title and three testimonials, as the Add panel places it", () => {
-    const doc = page(render());
+    const doc = pageOf(render());
 
     expect(doc.querySelector(".site-testimonials h2")?.textContent).toBe(
       t("starter.testimonialsTitle"),
@@ -79,9 +58,9 @@ describe("the Testimonials section", () => {
   });
 
   it("lays its testimonials out as cards, large quotes or a photo beside each", () => {
-    const cards = page(render({ variant: "cards" }));
-    const large = page(render({ variant: "large" }));
-    const photos = page(render({ variant: "photos" }));
+    const cards = pageOf(render({ variant: "cards" }));
+    const large = pageOf(render({ variant: "large" }));
+    const photos = pageOf(render({ variant: "photos" }));
 
     expect(cards.querySelector(".site-testimonial")?.className).toContain("bg-base-200");
     expect(cards.querySelector(".site-testimonial svg")).not.toBeNull();
@@ -92,8 +71,8 @@ describe("the Testimonials section", () => {
   });
 
   it("shows a photo with its alt text here, else Media's", () => {
-    const own = page(render({ items: withPhoto("Rosa smiling") }));
-    const media = page(render({ items: withPhoto() }));
+    const own = pageOf(render({ items: withPhoto("Rosa smiling") }));
+    const media = pageOf(render({ items: withPhoto() }));
 
     expect(own.querySelector(".site-testimonial img")?.getAttribute("alt")).toBe("Rosa smiling");
     expect(media.querySelector(".site-testimonial img")?.getAttribute("alt")).toBe(
@@ -102,7 +81,7 @@ describe("the Testimonials section", () => {
   });
 
   it("shows nothing for a photo no longer in Media", () => {
-    const doc = page(
+    const doc = pageOf(
       render({
         items: [
           {
@@ -118,8 +97,8 @@ describe("the Testimonials section", () => {
   });
 
   it("casts a shadow under every testimonial when the section says so, and none unless it does", () => {
-    const plain = page(render());
-    const shadowed = page(render({ hover: "shadow" }));
+    const plain = pageOf(render());
+    const shadowed = pageOf(render({ hover: "shadow" }));
 
     expect(plain.querySelector(".site-testimonial")?.className).not.toContain("hover:");
     for (const item of shadowed.querySelectorAll(".site-testimonial")) {

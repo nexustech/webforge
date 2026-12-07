@@ -5,26 +5,20 @@ import {
   SHARED_COPY_TYPE,
   type SharedSectionId,
 } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterAll, describe, expect, it } from "vitest";
-
-/** The sample site's service, Formspree, reads its honeypot by this name (B6). */
-const HONEYPOT_NAME = "_gotcha";
-
+import { describe, expect, it } from "vitest";
+import { pageOf } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
 import { createFieldNames, emailFieldName, fieldNameBase } from "./forms.js";
 import { siteLibrary } from "./index.js";
 
-const happy = new Window();
-afterAll(() => happy.happyDOM.close());
+/** The sample site's service, Formspree, reads its honeypot by this name (B6). */
+const HONEYPOT_NAME = "_gotcha";
 
 /** `node` as the export renders it, parsed. */
 function drawn(node: NodeDoc, context: RenderContext = EDITOR_RENDER_CONTEXT) {
-  const host = happy.document.createElement("div");
-  host.innerHTML = renderNodesToHtml([node], siteLibrary, context);
-  return host;
+  return pageOf(renderNodesToHtml([node], siteLibrary, context)).body;
 }
 
 const newsletter = (props: Record<string, unknown> = {}): NodeDoc => ({
@@ -178,12 +172,13 @@ describe("forms in linked copies (F-ED-23)", () => {
       type: SHARED_COPY_TYPE,
       props: { id, sharedSectionId: "shared-contact" },
     });
-    const host = happy.document.createElement("div");
-    host.innerHTML = renderNodesToHtml(
-      expandSharedCopies([copy("c1"), copy("c2")], shared),
-      siteLibrary,
-      EDITOR_RENDER_CONTEXT,
-    );
+    const host = pageOf(
+      renderNodesToHtml(
+        expandSharedCopies([copy("c1"), copy("c2")], shared),
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      ),
+    ).body;
 
     const ids = [...host.querySelectorAll("[id]")].map((element) => element.id);
     expect(ids.length).toBeGreaterThan(4);

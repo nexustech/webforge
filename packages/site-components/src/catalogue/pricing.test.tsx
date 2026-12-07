@@ -1,33 +1,11 @@
 import { t } from "@webforge/i18n/components";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { siteLibrary } from "./index.js";
 
-const defaults = siteLibrary.components.Pricing?.defaults ?? {};
-
 /** The Pricing section with `props` over its defaults, as the export renders it. */
-const render = (props: Record<string, unknown> = {}) =>
-  renderNodesToHtml(
-    [{ type: "Pricing", props: { id: "pricing", ...defaults, ...props } }],
-    siteLibrary,
-    EDITOR_RENDER_CONTEXT,
-  );
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
-}
+const render = (props: Record<string, unknown> = {}) => renderComponent("Pricing", props);
 
 /** A plan with `props`. */
 const plan = (id: string, props: Record<string, unknown> = {}) => ({
@@ -45,7 +23,7 @@ const plan = (id: string, props: Record<string, unknown> = {}) => ({
 
 describe("the Pricing section", () => {
   it("renders with three plans, the middle one highlighted, as the Add panel places it", () => {
-    const doc = page(render());
+    const doc = pageOf(render());
 
     expect(doc.querySelector(".site-pricing h2")?.textContent).toBe(t("starter.pricingTitle"));
     const plans = [...doc.querySelectorAll(".site-pricing-plan")];
@@ -62,7 +40,7 @@ describe("the Pricing section", () => {
   it("highlights each plan set to it, in either layout, with a primary button; the others an outline one", () => {
     const items = [plan("one", { featured: true }), plan("two"), plan("three", { featured: true })];
     for (const variant of ["cards", "list"]) {
-      const doc = page(render({ variant, items }));
+      const doc = pageOf(render({ variant, items }));
       const plans = [...doc.querySelectorAll(".site-pricing-plan")];
 
       expect(
@@ -77,8 +55,8 @@ describe("the Pricing section", () => {
   });
 
   it("lays its plans out as cards or as a price list", () => {
-    const cards = page(render({ variant: "cards", items: [plan("one")] }));
-    const list = page(render({ variant: "list", items: [plan("one")] }));
+    const cards = pageOf(render({ variant: "cards", items: [plan("one")] }));
+    const list = pageOf(render({ variant: "list", items: [plan("one")] }));
 
     // One plan centred, a column wide, as with three (#1372).
     expect(cards.querySelector(".flex-wrap")?.className).toBe(CARD_ROWS.threeGap6);
@@ -97,7 +75,7 @@ describe("the Pricing section", () => {
     ];
     for (const variant of ["cards", "list"]) {
       const headings = [
-        ...page(render({ variant, items })).querySelectorAll(".site-pricing-plan h3"),
+        ...pageOf(render({ variant, items })).querySelectorAll(".site-pricing-plan h3"),
       ];
 
       expect(
@@ -116,15 +94,15 @@ describe("the Pricing section", () => {
   });
 
   it("leaves the button out when its text is empty", () => {
-    const doc = page(render({ items: [plan("menu", { buttonLabel: "  " })] }));
+    const doc = pageOf(render({ items: [plan("menu", { buttonLabel: "  " })] }));
 
     expect(doc.querySelector(".site-pricing-plan a")).toBeNull();
     expect(doc.querySelector(".site-pricing-plan")?.textContent).toContain("£10");
   });
 
   it("casts a shadow under every plan when the section says so, and none unless it does", () => {
-    const plain = page(render({ items: [plan("one")] }));
-    const shadowed = page(render({ hover: "shadow" }));
+    const plain = pageOf(render({ items: [plan("one")] }));
+    const shadowed = pageOf(render({ hover: "shadow" }));
 
     expect(plain.querySelector(".site-pricing-plan")?.className).not.toContain("hover:");
     for (const each of shadowed.querySelectorAll(".site-pricing-plan")) {
