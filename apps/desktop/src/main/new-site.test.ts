@@ -8,13 +8,14 @@ import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWriterJobs } from "../worker/writer-jobs.js";
-import { fillNewSite, newSiteImporter, shippedTemplateReader } from "./new-site.js";
+import type { PreparedImport } from "../shared/storage-writer-protocol.js";
 import {
-  createInlineStorageWriter,
+  fillNewSite,
   type ImportItem,
-  type PreparedImport,
-} from "./storage-writer.js";
+  newSiteImporter,
+  shippedTemplateReader,
+} from "./new-site.js";
+import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
 const tempDir = tempDirFactory("webforge-new-site-");
 /** A folder with no templates in it. */
@@ -49,7 +50,7 @@ afterEach(() => {
 
 /** The new file as the session hands it to the fill: its images stored as the writer stores them. */
 const target = (into: ProjectStore = store, path: string = sitePath) => {
-  const imports = newSiteImporter(createInlineStorageWriter(createWriterJobs()), path);
+  const imports = newSiteImporter(inlineStorageWriter(), path);
   return {
     store: into,
     prepare: vi.fn(imports.prepare),
@@ -187,18 +188,21 @@ describe("fillNewSite (2.14a)", () => {
       // The old way: each prepared image stored in a transaction of its own.
       const oldPath = join(dir, "Old.wforge");
       const old = ProjectStore.create(oldPath, { name: "Site" });
-      const writer = createInlineStorageWriter(createWriterJobs());
+      const writer = inlineStorageWriter();
       const oneByOne = {
         store: old,
-        prepare: (fileName: string, path: string) => writer.prepare(fileName, { path }),
+        prepare: (fileName: string, path: string) =>
+          writer.ask("prepare", { fileName, source: { path } }),
         discard: (prepared: PreparedImport) => writer.discard(prepared),
         storeAll: async (items: readonly ImportItem[]) => {
+          const hashes: string[] = [];
           for (const { prepared, mediaId, originalName } of items) {
             const target = { sitePath: oldPath, mediaId, originalName };
-            const outcome = await writer.store(prepared, target);
+            const outcome = await writer.ask("store", { prepared: prepared.token, ...target });
             if (outcome.status !== "stored") return outcome;
+            hashes.push(...outcome.hashes);
           }
-          return { status: "stored" } as const;
+          return { status: "stored", hashes } as const;
         },
       };
       const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;

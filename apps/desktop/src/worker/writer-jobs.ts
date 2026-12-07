@@ -17,6 +17,9 @@ import type {
   PrepareOutcome,
   PutBlobsOutcome,
   StoreOutcome,
+  WriterJobType,
+  WriterOutcomeOf,
+  WriterRequestOf,
 } from "../shared/storage-writer-protocol.js";
 
 /** How much of a file is read at a time. */
@@ -149,7 +152,9 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
         })),
       ),
     );
-    return stored === undefined ? { status: "failed" } : { status: "stored" };
+    return stored === undefined
+      ? { status: "failed" }
+      : { status: "stored", hashes: ready.map(({ hash }) => hash) };
   };
   return {
     async prepare(id: number, fileName: string, source: ImportSource): Promise<PrepareOutcome> {
@@ -169,7 +174,7 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
       }
       const hash = createHash("sha256").update(data).digest("hex");
       prepared.set(id, { data, hash, media });
-      return { status: "prepared", hash, size: data.byteLength, media: { ...media } };
+      return { status: "prepared", token: id, hash, size: data.byteLength, media: { ...media } };
     },
     store(
       id: number,
@@ -196,3 +201,31 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
 
 /** See {@link createWriterJobs}. */
 export type WriterJobs = ReturnType<typeof createWriterJobs>;
+
+/**
+ * A handler for each job of the storage writer (`WRITER_JOBS`), answering the outcome it pairs
+ * with that job: one that answers another kind's fails to compile. Each is given its request, and
+ * the id of the message that asked, which `prepare` keeps the bytes under as their token: ids are
+ * the main process's, so a token outlives a thread that ended, and never names another's bytes.
+ */
+export type WriterHandlers = {
+  readonly [T in WriterJobType]: (
+    request: WriterRequestOf<T>,
+    id: number,
+  ) => WriterOutcomeOf<T> | Promise<WriterOutcomeOf<T>>;
+};
+
+/**
+ * The writer's jobs as handlers, by kind (#1989): the thread's and, in tests, the inline writer's
+ * (`inlineStorageWriter`), so both do a job the same way. A new job is one `WRITER_JOBS` entry and
+ * one handler here.
+ */
+export function writerHandlers(jobs: WriterJobs): WriterHandlers {
+  return {
+    prepare: ({ fileName, source }, id) => jobs.prepare(id, fileName, source),
+    store: ({ prepared, ...target }) => jobs.store(prepared, target),
+    "store-all": ({ sitePath, items }) => jobs.storeAll(sitePath, items),
+    "put-blobs": ({ sitePath, blobs, asset }) => jobs.putBlobs(sitePath, blobs, asset),
+    "clean-up": ({ sitePath, ...options }) => jobs.cleanUp(sitePath, options),
+  };
+}

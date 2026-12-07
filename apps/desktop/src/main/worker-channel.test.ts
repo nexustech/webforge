@@ -2,7 +2,7 @@ import { DEFAULT_THEME } from "@webforge/model";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
   ClassCatalogueJob,
-  ClassesOutcome,
+  ClassCatalogueOutcome,
   ThumbnailJob,
   ThumbnailOutcome,
 } from "../shared/export-worker-protocol.js";
@@ -156,7 +156,7 @@ describe("createWorkerChannel (A14)", () => {
       if (!result.ok) return;
       expectTypeOf(result.outcome).toEqualTypeOf<ThumbnailOutcome>();
       // @ts-expect-error a thumbnail job's outcome is never the class catalogue's
-      const wrong: ClassesOutcome = result.outcome;
+      const wrong: ClassCatalogueOutcome = result.outcome;
       void wrong;
     };
 
