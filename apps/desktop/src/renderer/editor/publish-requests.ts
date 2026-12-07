@@ -1,3 +1,5 @@
+import { emitter } from "@webforge/model/emitter";
+
 /** A saved version to republish (4.6b): its id, and its name as Version History shows it. */
 export type VersionToRepublish = { readonly id: string; readonly name: string };
 
@@ -20,7 +22,7 @@ export type PublishRequests = {
 /** A {@link PublishRequests}, one per window. */
 export function createPublishRequests(): PublishRequests {
   let handler: ((version: VersionToRepublish) => void) | undefined;
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   return {
     republish(version) {
       handler?.(version);
@@ -32,13 +34,10 @@ export function createPublishRequests(): PublishRequests {
       };
     },
     published() {
-      for (const listener of listeners) listener();
+      listeners.emit();
     },
     onPublished(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
   };
 }

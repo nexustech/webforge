@@ -1,3 +1,4 @@
+import { emitter } from "@webforge/model/emitter";
 import type { ComponentType } from "react";
 
 /**
@@ -35,12 +36,12 @@ export type ContextualToolbarRegistry = {
 /** Creates an empty registry. */
 export function createContextualToolbars(): ContextualToolbarRegistry {
   const toolbars = new Map<string, ContextualToolbar>();
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   let snapshot: readonly ContextualToolbar[] = [];
 
   const changed = () => {
     snapshot = [...toolbars.values()];
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 
   return {
@@ -60,10 +61,7 @@ export function createContextualToolbars(): ContextualToolbarRegistry {
     forType: (type) => snapshot.find((toolbar) => toolbar.types.includes(type)),
     list: () => snapshot,
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
   };
 }

@@ -214,6 +214,9 @@ export default {
           // Declared subpath export: @webforge/model/plain-text (text helpers, with no imports),
           // for the help's search, which Node runs with type stripping in `pnpm help-check` (#1938).
           "^packages/model/src/plain-text\\.ts$",
+          // Declared subpath export: @webforge/model/emitter (one kind of event and its listeners,
+          // with no imports), for the engine's canvas events and the editor's registries (#1973).
+          "^packages/model/src/emitter\\.ts$",
         ],
       },
     },
