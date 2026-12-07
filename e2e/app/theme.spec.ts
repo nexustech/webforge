@@ -318,7 +318,16 @@ test("Animations is one step for the whole site, Off until chosen, and leaves a 
     .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
     .toBeUndefined();
   await animations.selectOption("subtle");
-  await expect(animations).toHaveValue("subtle");
+  await expect
+    .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
+    .toBe("subtle");
+
+  // Kept with the site: closed and opened again, the row says so.
+  await running().close();
+  const reopened = await openTheme();
+  await expect(reopened.getByRole("combobox", { name: "Animations", exact: true })).toHaveValue(
+    "subtle",
+  );
 });
 
 /** What a Sections and elements preview shows, as drawn on screen (#1712). */

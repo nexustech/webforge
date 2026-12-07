@@ -485,6 +485,7 @@ describe("your own themes (2.23, PH2-17)", () => {
 
     // Off on a site that never set it: nothing to change, so no step.
     expect(await setToken(session, asks, animations, "off")).toBe(false);
+    expect(session.history.entries()).toEqual([]);
     expect(await setToken(session, asks, animations, "subtle")).toBe(true);
 
     expect(theme().animations).toBe("subtle");
@@ -497,10 +498,22 @@ describe("your own themes (2.23, PH2-17)", () => {
     session.history.undo();
     expect(theme().animations).toBeUndefined();
 
-    // The person's own theme keeps them, as any of its values.
+    // A look's change then saves the person's own copy, which keeps the site's Animations.
+    await setToken(session, asks, animations, "subtle");
     await setColor(session, asks, "primary", BRAND);
-    await setToken(session, asks, animations, "lively");
     expect(theme().own?.name).toBe("Light (yours)");
+    expect(theme().animations).toBe("subtle");
+    // On the person's own theme they're stored as any of its values, under the same label.
+    await setToken(session, asks, animations, "lively");
+    expect(theme().animations).toBe("lively");
+    expect(labels().slice(-3)).toEqual([
+      "Changed animations",
+      "Changed brand colour",
+      "Changed animations",
+    ]);
+    // Taking another theme keeps them (5.44).
+    await switchPreset(session, undefined, themePreset("bistro") ?? DEFAULT_THEME);
+    expect(theme().preset).toBe("bistro");
     expect(theme().animations).toBe("lively");
   });
 
