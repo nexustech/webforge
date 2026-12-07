@@ -22,6 +22,7 @@ import { launchDesktopApp } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { CARD_ROW_SECTIONS } from "../card-rows.js";
 import {
+  ANIMATED_SITE_DIR,
   ANNOUNCEMENT_SITE_DIR,
   BLOG_SITE_DIR,
   CARD_ROWS_SITE_DIR,
@@ -769,6 +770,37 @@ setup("export a site whose Header hides on the way down (HH-7)", async () => {
     HIDING_HEADER_SITE_DIR,
   );
   expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
+});
+
+setup("export a site whose theme moves its sections in (5.44, MO-1)", async () => {
+  const sample = sampleSite();
+  rmSync(ANIMATED_SITE_DIR, { recursive: true, force: true });
+  // No entrance of its own anywhere, so only the theme's moves a section; the FAQ stays still.
+  const following = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(following);
+    if (value === null || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    const own = Object.fromEntries(
+      Object.entries(value as object)
+        .filter(([key]) => key !== "entrance" && key !== "entranceDelay")
+        .map(([key, inner]) => [key, following(inner)]),
+    );
+    return own.type === "Faq"
+      ? { ...own, props: { ...(own.props as object), entrance: "none" } }
+      : own;
+  };
+  // Its pages without their files, through the pipeline alone: only the sections matter here.
+  const pages = await exportSnapshot(
+    {
+      ...sample,
+      media: [],
+      documents: [],
+      pages: following(sample.pages) as typeof sample.pages,
+      layout: following(sample.layout) as typeof sample.layout,
+      theme: { ...sample.theme, animations: "lively" },
+    },
+    ANIMATED_SITE_DIR,
+  );
+  expect(pages).toContain("index.html");
 });
 
 setup("export a site with Contact buttons after the Footer (6.16d)", async () => {

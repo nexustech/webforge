@@ -75,6 +75,13 @@ export const CARD_ROWS_SITE_DIR = join(EXPORTED_SITE_DIR, "card-rows");
 export const HIDING_HEADER_SITE_DIR = join(EXPORTED_SITE_DIR, "hiding-header");
 
 /**
+ * Where the setup exports the fixture's home page with no entrance of its own anywhere, its theme's
+ * Animations Lively and its FAQ set to None (5.44, MO-1), inside the fixture's folder so CI uploads
+ * it with it.
+ */
+export const ANIMATED_SITE_DIR = join(EXPORTED_SITE_DIR, "animated");
+
+/**
  * Where the setup exports the fixture's home and About pages with a logo and a logo for dark
  * backgrounds, the Header joined to each page's first section and staying at the top (HH-2),
  * inside the fixture's folder so CI uploads it with it.
