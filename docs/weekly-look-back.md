@@ -4,14 +4,14 @@ Each Monday the coordinating session reports to the product owner on the week be
 
 - estimates against `Actual days`, by type and size;
 - bugs by `found-by/*` label, and those `Introduced by` a recent PR;
-- for each PR, commits after its merge review, CI re-runs, failures on one system only, and the time from ready to merged;
+- for each PR, commits after its merge review (CI fixes pushed after a PR was sent count too), CI re-runs, failures on one system only, and the time from ready to merged;
 - CI runs that a merge to `main` cancelled or left behind it, and which merges did so (#1529);
 - PRs that waited: the pinned issue **Stuck pull requests**, which the Merge queue workflow rewrites each hour (#1523) with the PRs green with auto-merge off (labelled `awaiting merge review`), and any PR that stayed on it for more than a day;
 - tests that passed on a re-run, and those still quarantined;
 - the exported-site tests run again for `net::ERR_NO_BUFFER_SPACE` (#1892): the CI jobs' notices titled "Ran again on ERR_NO_BUFFER_SPACE (#1892)", by system and test, as the one retry allowed (standards §5);
 - faults found a second time;
 - the week ahead (product owner, 2026-11-28): each stream's next two or three items, with each one's `Implementation plan` read again against the week's merges, and any whose plan no longer holds, or that now needs a piece another open issue needs;
-- the merge stages (product owner, 2026-12-07, in place of #1698's metrics): for the week's code PRs, the median and p75 from ready to the first green "CI passed", from green to auto-merge on, and from auto-merge on to merged, against the week before (40, 3 and 42 minutes on 30 Nov–6 Dec). Commits after the merge review include CI fixes pushed after a PR was sent;
+- the merge stages (product owner, 2026-12-07, in place of #1698's metrics): for the week's code PRs, the median and p75 from ready to the first green "CI passed", from green to auto-merge on, and from auto-merge on to merged, against the week before (the first week measured, 30 Nov–6 Dec: 40, 3 and 42 minutes);
 - the machine's load, from the coordinating session's load monitor while it runs (product owner, 2026-12-07): the minutes at 90% CPU or more, and heavy runs that overlapped, with when and for how long.
 
 It proposes one or two changes from them. Those the product owner adopts go into `CLAUDE.md`, and a mistake found a second time goes into `docs/anti-patterns.md`.
