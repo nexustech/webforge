@@ -1,5 +1,6 @@
 import type { BrowserWindow, Rectangle, WebContents } from "electron";
 import { z } from "zod";
+import { SITE_PICTURE } from "../shared/site-picture.js";
 
 const areaSchema = z.object({
   x: z.number().transform(Math.round),
@@ -65,7 +66,7 @@ export async function captureArea(
   if (area === undefined) return undefined;
   const take = async () => {
     const image = await window.webContents.capturePage(area);
-    return image.isEmpty() ? undefined : image.resize({ width: 480 });
+    return image.isEmpty() ? undefined : image.resize({ width: SITE_PICTURE.savedWidth });
   };
   let picture = await take();
   const refuse = options.refuseOneColour;
@@ -76,12 +77,5 @@ export async function captureArea(
     if (!live(window)) return undefined;
     picture = await take();
   }
-  return picture?.toJPEG(75);
+  return picture?.toJPEG(SITE_PICTURE.quality);
 }
-
-/**
- * The editor's canvas as the window shows it, for a version's thumbnail in Version History (4.6):
- * see {@link captureArea}. The Recent list's picture is the home page's instead (`site-picture.ts`).
- */
-export const captureCanvas = (window: CapturedWindow | undefined) =>
-  captureArea(window, ".editor__canvas iframe");

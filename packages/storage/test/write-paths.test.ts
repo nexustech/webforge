@@ -75,6 +75,8 @@ const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
       check: "live",
     }),
   updateVersion: (store) => store.updateVersion("v-imported", { name: "Renamed", kept: true }),
+  setVersionThumbnail: (store) =>
+    store.setVersionThumbnail("v-imported", new Uint8Array([0xff, 0xd8, 0xff])),
   deleteVersion: (store) => store.deleteVersion("v-imported"),
   pruneAutoVersions: (store) => {
     store.saveVersion("Daily", "daily");

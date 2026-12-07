@@ -24,6 +24,7 @@ import {
   type VersionUpdate,
 } from "@webforge/storage";
 import type {
+  AddVersionPictureResult,
   CleanUpVersionsResult,
   DeleteVersionResult,
   ListVersionsResult,
@@ -61,6 +62,7 @@ import {
 import { samePath, withProjectExtension } from "./site-paths.js";
 import { type SiteStore, type StaleReason, storeFailure } from "./site-store.js";
 import {
+  addVersionPicture,
   deleteVersion,
   listVersions,
   readVersionSite,
@@ -112,6 +114,8 @@ export type SessionSite = {
   saveVersion(version: VersionToSave): Promise<SaveVersionResult>;
   /** Renames a version or keeps it (#1484, #1494). */
   updateVersion(id: string, update: VersionUpdate): Promise<UpdateVersionResult>;
+  /** Gives a version its picture, drawn after it was saved (#1561). */
+  addVersionPicture(id: string, picture: Uint8Array): Promise<AddVersionPictureResult>;
   /** Deletes a version (4.6). */
   deleteVersion(id: string): Promise<DeleteVersionResult>;
   /** A version's site, to preview or restore it (4.6). */
@@ -367,6 +371,7 @@ export class ProjectSession {
       listVersions: () => listVersions(site),
       saveVersion: (version) => saveVersion(site, version),
       updateVersion: (id, update) => updateVersion(site, id, update),
+      addVersionPicture: (id, picture) => addVersionPicture(site, id, picture),
       deleteVersion: (id) => deleteVersion(site, id),
       readVersionSite: async (id) => {
         const read = await readVersionSite(site, id);

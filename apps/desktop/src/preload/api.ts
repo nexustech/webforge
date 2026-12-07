@@ -50,7 +50,7 @@ export function createWebforgeApi(
     preview: previewApi(call, subscribe),
     publish: publishApi(call, subscribe),
     trust: trustApi(call),
-    versions: versionsApi(call),
+    versions: versionsApi(call, subscribe),
     mcp: mcpApi(call),
     help: helpApi(call),
     netlify: netlifyApi(call),

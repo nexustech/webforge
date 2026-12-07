@@ -174,7 +174,6 @@ describe("Clean up while the site is open (4.6)", () => {
       scoped().saveVersion({
         name: "",
         reason: "on-publish",
-        thumbnail: undefined,
         kept: 20,
         documents: published,
       });
