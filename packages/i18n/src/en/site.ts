@@ -195,9 +195,6 @@ export const site = {
   "site.binding.elementHint.webAddress":
     "Share buttons show once your site has its web address: add it in Site Settings › Web address",
   "site.settings.title": "Site Settings",
-  "site.settings.description": "Details that apply to the whole site, wherever they appear.",
-  "site.settings.sections": "Site Settings sections",
-  "site.settings.save": "Save",
   "site.settings.history": "Changed Site Settings",
   // Custom code in Settings (F-ED-15, C7, 3.9): Advanced mode only, where technical words may appear.
   "site.code.title": "Custom Code",

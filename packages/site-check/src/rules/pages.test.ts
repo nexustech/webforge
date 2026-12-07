@@ -1,6 +1,7 @@
 import type { PageId, SiteDoc } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
-import { findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import {
   deviceNamesRule,
   emptyPagesRule,
@@ -13,7 +14,7 @@ const ABOUT = "page-about" as PageId;
 
 /** A site with an About page at `slug` in `folder`, titled `title`. */
 function withAbout(slug: string, folder?: string, title = "About") {
-  const site = siteWith();
+  const site = testSite();
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
   return {
@@ -40,7 +41,7 @@ describe("device names (R16)", () => {
   });
 
   it("leaves the home page and the 'Page not found' page alone: they're index and 404", () => {
-    const site = siteWith();
+    const site = testSite();
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
     const named = {
@@ -54,11 +55,11 @@ describe("device names (R16)", () => {
 
 describe("home page", () => {
   it("passes for a site whose home page is a page", () => {
-    expect(findIn(homePageRule, siteWith())).toEqual([]);
+    expect(findIn(homePageRule, testSite())).toEqual([]);
   });
 
   it("fails when the home page is missing or is the 'Page not found' page", () => {
-    const site = siteWith();
+    const site = testSite();
     const notFound = site.pageOrder.find((id) => site.pages[id]?.kind === "not-found");
     if (notFound === undefined) throw new Error("no 'Page not found' page");
 
@@ -81,7 +82,7 @@ describe("page titles", () => {
 
 describe("web address", () => {
   it("asks for the web address until Site Settings has one", () => {
-    const site = siteWith();
+    const site = testSite();
     expect(findIn(webAddressRule, site)).toEqual([{ key: "address", place: { kind: "address" } }]);
     const withAddress = {
       ...site,

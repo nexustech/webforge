@@ -1,20 +1,21 @@
+import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { levelIn } from "../check.js";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { buttonLinksRule } from "./content.js";
 
 const PAGE_LINK = { kind: "url", href: "https://example.com/order" };
 
 describe("buttons without a link (#1256)", () => {
   it("finds each kind of button with text and no link: Should fix, even to publish", () => {
-    const site = siteWith([
-      element("Hero", "hero", { buttonLabel: "Book a table", buttonLink: "" }),
-      element("CallToAction", "cta", { buttonLabel: "Download for Windows" }),
-      element("Section", "box", {
-        content: [element("Button", "button", { label: "Order now", link: "   " })],
+    const site = testSite([
+      testNode("Hero", "hero", { buttonLabel: "Book a table", buttonLink: "" }),
+      testNode("CallToAction", "cta", { buttonLabel: "Download for Windows" }),
+      testNode("Section", "box", {
+        content: [testNode("Button", "button", { label: "Order now", link: "   " })],
       }),
-      element("Pricing", "plans", {
-        items: [element("PricingPlan", "plan", { name: "Basic", buttonLabel: "Choose" })],
+      testNode("Pricing", "plans", {
+        items: [testNode("PricingPlan", "plan", { name: "Basic", buttonLabel: "Choose" })],
       }),
     ]);
     const home = site.homePageId;
@@ -31,14 +32,14 @@ describe("buttons without a link (#1256)", () => {
   });
 
   it("finds a Hero's second button with text and no link, as its first (HH-5)", () => {
-    const site = siteWith([
-      element("Hero", "hero", {
+    const site = testSite([
+      testNode("Hero", "hero", {
         buttonLabel: "Book a table",
         buttonLink: PAGE_LINK,
         secondButtonLabel: "See the menu",
         secondButtonLink: "",
       }),
-      element("Hero", "empty", {
+      testNode("Hero", "empty", {
         buttonLabel: "Book",
         buttonLink: PAGE_LINK,
         secondButtonLabel: "",
@@ -55,11 +56,11 @@ describe("buttons without a link (#1256)", () => {
   });
 
   it("passes a button with a link, one with no text, and a hidden one", () => {
-    const site = siteWith([
-      element("Hero", "linked", { buttonLabel: "Book", buttonLink: PAGE_LINK }),
-      element("CallToAction", "typed", { buttonLabel: "Call", buttonLink: "tel:+441234567890" }),
-      element("CallToAction", "untitled", { buttonLabel: "  ", buttonLink: "" }),
-      element("Hero", "hidden", { buttonLabel: "Book", buttonLink: "", hidden: true }),
+    const site = testSite([
+      testNode("Hero", "linked", { buttonLabel: "Book", buttonLink: PAGE_LINK }),
+      testNode("CallToAction", "typed", { buttonLabel: "Call", buttonLink: "tel:+441234567890" }),
+      testNode("CallToAction", "untitled", { buttonLabel: "  ", buttonLink: "" }),
+      testNode("Hero", "hidden", { buttonLabel: "Book", buttonLink: "", hidden: true }),
     ]);
 
     expect(findIn(buttonLinksRule, site)).toEqual([]);

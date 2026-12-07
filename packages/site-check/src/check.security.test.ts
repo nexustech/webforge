@@ -1,12 +1,13 @@
 // Security review S1 (docs/reviews/2026-10-30-security-review.md), restored by #649.
+
+import { testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { checkSite } from "./check.js";
-import { siteWith } from "./test-site.test-helper.js";
 
 /** A site file from someone else: site code that loads a script, and its own allow-list for it. */
 const handedOver = (() => {
-  const site = siteWith();
+  const site = testSite();
   return {
     ...site,
     code: {

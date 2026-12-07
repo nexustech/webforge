@@ -1,7 +1,7 @@
+import { testSite } from "@webforge/model/testing";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { eachFieldValue } from "./fields.js";
-import { siteWith } from "./test-site.test-helper.js";
 
 /** A component with a text field, a list of items with text, and another text field after it. */
 const catalogue = {
@@ -19,7 +19,7 @@ const catalogue = {
 
 describe("eachFieldValue (#628)", () => {
   it("visits the fields of the kinds asked for in the component's order, list items in place", () => {
-    const site = siteWith([
+    const site = testSite([
       {
         type: "Plan",
         props: {
@@ -65,7 +65,7 @@ describe("eachFieldValue (#628)", () => {
       type: "Band",
       props: { id, title: id, backgroundImage: { mediaId: id } },
     });
-    const site = siteWith([
+    const site = testSite([
       band("on-page"),
       { type: "FooterColumn", props: { id: "column", content: [band("in-column")] } },
     ]);

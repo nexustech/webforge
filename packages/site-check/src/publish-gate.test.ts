@@ -1,9 +1,9 @@
 import type { SiteDoc } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { blockingCount, checkSite } from "./check.js";
 import { publishGate } from "./publish-gate.js";
-import { element, siteWith } from "./test-site.test-helper.js";
 
 /** `site` with a web address in Site Settings. */
 const addressed = (site: SiteDoc): SiteDoc => ({
@@ -13,7 +13,7 @@ const addressed = (site: SiteDoc): SiteDoc => ({
 
 describe("publishGate (ADR 0018 §4)", () => {
   it("counts what must be fixed to publish: stricter than an export", () => {
-    const site = siteWith();
+    const site = testSite();
     const exportBlocks = blockingCount(checkSite({ site, catalogue: CATALOGUE }, "export"));
 
     // No web address: only a tip for an export, a Must fix to publish.
@@ -22,10 +22,10 @@ describe("publishGate (ADR 0018 §4)", () => {
   });
 
   it("allows an allowed external address only once the owner confirmed the list (#649)", () => {
-    const widget = element("CustomCode", "widget", {
+    const widget = testNode("CustomCode", "widget", {
       code: '<script src="https://cdn.example.com/widget.js"></script>',
     });
-    const base = addressed(siteWith([widget]));
+    const base = addressed(testSite([widget]));
     const site: SiteDoc = {
       ...base,
       settings: { ...base.settings, allowedExternalUrls: ["https://cdn.example.com/"] },

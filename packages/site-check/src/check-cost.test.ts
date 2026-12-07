@@ -1,10 +1,10 @@
 import { insertPage, type PageId, type SiteDoc } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { largePage } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { SITE_CHECK_RULES } from "./check.js";
-import { siteWith } from "./test-site.test-helper.js";
 
 /** Node's, which Vitest runs in; the package itself has no Node types (it runs in the renderer). */
 declare const process: {
@@ -31,7 +31,7 @@ const CLEARLY_WITHIN = COPIES / 2;
 
 /** A site of `pages` large pages (ADR 0007's fixture: 225 elements each). */
 function largeSite(pages: number): SiteDoc {
-  const site = siteWith(largePage().content);
+  const site = testSite(largePage().content);
   for (let n = 2; n <= pages; n++) {
     const id = `page-${n}` as PageId;
     insertPage(site, id, `Page ${n}`);

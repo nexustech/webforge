@@ -12,6 +12,7 @@ import {
   type SiteDoc,
   siteDocSchema,
 } from "./site-doc.js";
+import { testHash } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 
 // Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
@@ -274,7 +275,7 @@ describe("siteDocSchema", () => {
     const image = {
       id: "a",
       kind: "image",
-      hash: "0".repeat(64),
+      hash: testHash("0"),
       name: "hero",
       fileName: "hero.jpg",
       mimeType: "image/jpeg",

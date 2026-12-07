@@ -279,7 +279,6 @@ export const canvas = {
   "editPanel.advanced": "Advanced",
   // Advanced mode's CSS tab (3.14): the selected item as the export writes it, read only.
   "itemCss.tab": "CSS",
-  "itemCss.title": "This item's CSS",
   "itemCss.note":
     "Read only: {appName} writes this from your choices each time the site changes, so changes here wouldn't last. For CSS of your own, use the Stylesheet panel.",
   "itemCss.openStylesheet": "Open Stylesheet",

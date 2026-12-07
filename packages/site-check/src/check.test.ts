@@ -1,8 +1,8 @@
+import { testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { blockingCount, checkSite, ignoreKey, levelIn, SITE_CHECK_RULES } from "./check.js";
 import { plainText } from "./fields.js";
-import { siteWith } from "./test-site.test-helper.js";
 import type { CheckRule } from "./types.js";
 
 /** A rule finding `keys`, at `level`. */
@@ -18,7 +18,7 @@ const rule = (
   check: () => keys.map((key) => ({ key, place: { kind: "address" } as const })),
 });
 
-const input = { site: siteWith(), catalogue: CATALOGUE };
+const input = { site: testSite(), catalogue: CATALOGUE };
 
 describe("checkSite (F-CHK-1, X5)", () => {
   it("runs every rule, unique by id, on a new site", () => {

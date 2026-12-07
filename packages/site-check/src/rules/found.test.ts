@@ -6,9 +6,10 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, type Catalogue } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import {
   businessDetailsRule,
   businessProfileRule,
@@ -39,7 +40,7 @@ function pageOf(site: SiteDoc, id: PageId) {
 
 /** A site with a home page holding `home`, an About page and a Menu page, each with a description. */
 function site(home: NodeDoc[] = [], about: NodeDoc[] = []): SiteDoc {
-  return changed(siteWith(home), (draft) => {
+  return changed(testSite(home), (draft) => {
     insertPage(draft, ABOUT, "About");
     insertPage(draft, MENU, "Menu");
     pageOf(draft, ABOUT).doc.content = about;
@@ -50,7 +51,7 @@ function site(home: NodeDoc[] = [], about: NodeDoc[] = []): SiteDoc {
 }
 
 const heading = (id: string, size = "large", text = "Fresh bread") =>
-  element("Heading", id, { size, text });
+  testNode("Heading", id, { size, text });
 
 /** Every finding's page, in order. */
 const pagesIn = (findings: readonly { readonly place: unknown }[]) =>
@@ -159,9 +160,11 @@ describe("main headings (3.17)", () => {
   });
 
   it("counts a Hero's title and Custom Code's own headings, at any depth", () => {
-    const hero = element("Hero", "hero", { title: "Rosa's Bakery" });
-    const code = element("CustomCode", "code", { code: "<h1>Prices</h1><H1 class='x'>Cakes</H1>" });
-    const nested = element("Section", "s", { content: [heading("deep")] });
+    const hero = testNode("Hero", "hero", { title: "Rosa's Bakery" });
+    const code = testNode("CustomCode", "code", {
+      code: "<h1>Prices</h1><H1 class='x'>Cakes</H1>",
+    });
+    const nested = testNode("Section", "s", { content: [heading("deep")] });
     expect(counts(site([hero], [nested, code]))).toEqual([
       [ABOUT, 3],
       [MENU, 0],
@@ -185,10 +188,10 @@ describe("main headings (3.17)", () => {
       draft.sharedSections[intro] = {
         id: intro,
         name: "Intro",
-        section: element("Section", "intro", { content: [heading("intro")] }),
+        section: testNode("Section", "intro", { content: [heading("intro")] }),
       };
       pageOf(draft, MENU).doc.content = [
-        element(SHARED_COPY_TYPE, "copy", { sharedSectionId: intro }),
+        testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: intro }),
       ];
       pageOf(draft, MENU).settings.hideHeader = true;
     });
@@ -196,10 +199,10 @@ describe("main headings (3.17)", () => {
   });
 
   it("never counts a large Heading in a Footer column, which is an h2 there (5.39)", () => {
-    const story = element("TextSection", "story", { title: "Our story" });
+    const story = testNode("TextSection", "story", { title: "Our story" });
     const withFooter = changed(site([story], [heading("a")]), (draft) => {
-      const column = element("FooterColumn", "column", { content: [heading("visit")] });
-      draft.layout.footer = [element("Footer", "footer", { columns: [column] })];
+      const column = testNode("FooterColumn", "column", { content: [heading("visit")] });
+      draft.layout.footer = [testNode("Footer", "footer", { columns: [column] })];
     });
     // Each page keeps its own: the home page its section title, About its Heading, and the empty
     // Menu page still has none.
@@ -207,10 +210,10 @@ describe("main headings (3.17)", () => {
   });
 
   it("counts a page's first section title as its main heading when it has none of its own (#1173)", () => {
-    const story = element("TextSection", "story", { title: "Our story" });
-    const untitled = element("TextSection", "untitled", { title: "" });
-    const features = element("Features", "features", { title: "Why people come back" });
-    const hero = element("Hero", "hero", { title: "Rosa's Bakery" });
+    const story = testNode("TextSection", "story", { title: "Our story" });
+    const untitled = testNode("TextSection", "untitled", { title: "" });
+    const features = testNode("Features", "features", { title: "Why people come back" });
+    const hero = testNode("Hero", "hero", { title: "Rosa's Bakery" });
     const hidden = { ...story, props: { ...story.props, id: "hidden", hidden: true } };
     // The home page's count, with About's one heading.
     const home = (nodes: NodeDoc[]) => {
@@ -235,8 +238,8 @@ describe("main headings (3.17)", () => {
 
   it("counts any component whose catalogue entry says it writes one, by no name of its own (#982)", () => {
     // A section added after the rule was written: its title is the page's `<h1>`.
-    const banner = element("PageBanner", "banner", { heading: "Opening soon", tone: "loud" });
-    const quiet = element("PageBanner", "quiet", { heading: "Opening soon", tone: "calm" });
+    const banner = testNode("PageBanner", "banner", { heading: "Opening soon", tone: "loud" });
+    const quiet = testNode("PageBanner", "quiet", { heading: "Opening soon", tone: "calm" });
     const catalogue = {
       ...CATALOGUE,
       PageBanner: {

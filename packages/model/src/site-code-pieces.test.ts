@@ -2,40 +2,27 @@ import { describe, expect, it } from "vitest";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, SharedSectionId } from "./ids.js";
 import { cssNeedsTrust, siteCodePieces, withKeptCode } from "./site-code-pieces.js";
-import { createSite } from "./site-doc.js";
+import { testNode, testSite } from "./testing.js";
 
 const HOURS = "shared-hours" as SharedSectionId;
 const BLOG = "blog" as CollectionId;
 
-const code = (id: string, text: string, extra: Record<string, unknown> = {}): NodeDoc => ({
-  type: "CustomCode",
-  props: { id, code: text, ...extra },
-});
+const code = (id: string, text: string, extra: Record<string, unknown> = {}): NodeDoc =>
+  testNode("CustomCode", id, { code: text, ...extra });
 
 /**
  * A site with code in Settings, in the Header, on the home page, hidden, in a shared section and in
  * the Blog's design.
  */
 function site() {
-  const base = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-    layout: { header: [code("top", "<b>top</b>")], footer: [code("blank", "  ")] },
-    homeDoc: {
-      root: { props: {} },
-      content: [
-        {
-          type: "Section",
-          props: {
-            id: "s",
-            content: [code("deep", "<script>skim()</script>"), code("off", "x", { hidden: true })],
-          },
-        },
-      ],
-    },
-  });
+  const base = testSite(
+    [
+      testNode("Section", "s", {
+        content: [code("deep", "<script>skim()</script>"), code("off", "x", { hidden: true })],
+      }),
+    ],
+    { layout: { header: [code("top", "<b>top</b>")], footer: [code("blank", "  ")] } },
+  );
   return {
     ...base,
     code: { css: ".x {}", js: "go()", head: "", bodyEnd: "<i>end</i>" },

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./plain-text": "./src/plain-text.ts",
-    "./escape": "./src/escape.ts"
+    "./escape": "./src/escape.ts",
+    "./testing": "./src/testing.ts"
   },
   "devDependencies": {
     "fast-check": "4.10.2",
