@@ -316,11 +316,6 @@ export class ProjectSession {
     return this.#path;
   }
 
-  /** The open site's project id, for the main process only: what its kept copy is found by. */
-  openProjectId(): string | undefined {
-    return this.#store?.info.projectId;
-  }
-
   /** The open site, or `null`. */
   current(): ProjectSummary | null {
     return this.#store === undefined || this.#path === undefined || this.#sessionId === undefined
@@ -731,7 +726,6 @@ export class ProjectSession {
     }
   }
 
-  /** The site in `store`, kept as the one commits build on. Inside the gate only. */
   /**
    * The daily version, before the first change of the day is saved (F-SITE-4): looked for once a
    * day for each opening. One that can't be saved never stops the change being saved.

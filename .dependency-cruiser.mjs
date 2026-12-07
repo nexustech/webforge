@@ -211,6 +211,9 @@ export default {
           // Declared subpath export: @webforge/model/plain-text (text helpers, with no imports),
           // for the help's search, which Node runs with type stripping in `pnpm help-check` (#1938).
           "^packages/model/src/plain-text\\.ts$",
+          // Declared subpath export: @webforge/model/escape (escaping text for HTML, with no imports),
+          // for main and the desktop app's build config, without the whole model (#1972).
+          "^packages/model/src/escape\\.ts$",
         ],
       },
     },

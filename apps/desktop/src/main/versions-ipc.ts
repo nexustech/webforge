@@ -2,6 +2,7 @@ import { fillFromSitePackage } from "@webforge/storage";
 import type { IpcMain } from "electron";
 import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
 import type { AppFeature } from "./app-feature.js";
+import { e2eValue } from "./e2e-hooks.js";
 import { registerIpcHandler } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
@@ -35,16 +36,12 @@ export type VersionsOptions = {
   readonly slowSaveMs?: number;
 };
 
-/** The variable E2E tests launch the app with to slow each version's save, in milliseconds. */
-const E2E_SLOW_SAVE_VARIABLE = "WEBFORGE_E2E_SLOW_VERSION_SAVE";
-
 /**
  * How long each version's save waits first: what `WEBFORGE_E2E_SLOW_VERSION_SAVE` says, up to 10
  * s, in an unpackaged app as the E2E tests launch it (#1949); never in the installed app.
  */
 export function e2eSlowSaveMs(packaged: boolean, env: NodeJS.ProcessEnv = process.env): number {
-  if (packaged) return 0;
-  const ms = Number(env[E2E_SLOW_SAVE_VARIABLE]);
+  const ms = Number(e2eValue("slowVersionSave", packaged, env));
   return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 10_000) : 0;
 }
 
