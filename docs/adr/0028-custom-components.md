@@ -46,6 +46,7 @@ A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was 
   - a request filter on its session that cancels anything not on its own origin.
 - **No code cache** on its scheme, as ADR 0023's amendment of 10 Nov requires of every scheme of the app's.
 - **The view is not one of the app's windows.** As a `BrowserWindow`, the trial's view was counted by single-instance, the menus, the theme and zoom, and broke dozens of unrelated tests until it was left out, as the Help window is (`isComponentView`). Anything that lists the app's windows, or counts a test's pages, leaves it out.
+  - **Nor does it keep the app running.** In the packaged trial, closing the editor's window no longer quit Webforge: the view was still an open window, so `window-all-closed` never fired. When the last of the app's own windows closes, main destroys the view, and quitting goes on as before.
 - **One view, kept alive,** started on the first draw and again after a failure. It takes 83–112 MB of memory, about the same with one component or twenty. Starting one takes 43 ms on Linux, 100–130 ms on Windows and 280–390 ms on macOS, so one view for each draw would pay that every time.
 - **Code that isn't kept yet** (an AI's, or an imported component's, until its owner keeps it, MO-10) **draws in a view of its own,** so it can't disturb the kept components' realm. In the trial, a component that replaced the page's `fetch` broke the way back for every other component until the timeout started a new view.
 - **Draws from different components are queued fairly,** so one slow component doesn't hold up the others behind it.
@@ -185,6 +186,6 @@ Nothing from the web and nothing that runs: X1 and S22's limits stand. The expor
   - `puck-engine.test.tsx`: a new render-context source is listed;
   - `scaffold.test.ts`: a new renderer folder with strings is registered;
   - dependency-cruiser, which can't resolve a Vite virtual module: the type check's library files need a rule or a real module;
-  - the packaged tests: `appWindow` and the `.wforge` tests count the app's pages, and the hidden view is one.
+  - the packaged tests: `appWindow` and the `.wforge` tests count the app's pages, and the hidden view is one; the quit test (R13d) fails if the view keeps the app running.
 - **Rebuilding Puck's config for a changed list doesn't reset the canvas.** With one more component, the canvas's document wasn't reloaded and the selection was kept, on all three systems. The Add panel didn't list the new component, as it reads the fixed list: F1's scope.
 - **The installers grow** by 2.1 MB on macOS and 1.7 MB on Windows, the type check included, and stay under the 150 MB budget (architecture §10).
