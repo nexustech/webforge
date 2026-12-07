@@ -194,6 +194,14 @@ The form engine's _Every kind_ story lists every kind, so a new one appears ther
 
 A colour shown to choose or compare, in a field or anywhere else, is editor-ui's `Swatch` (#1822). It has the raised edge at 3:1 on every surface, a mark for a choice with no colour, and the `data-swatch` that `e2e/visual/control-edges.ts` measures. Don't draw a swatch by hand.
 
+A control the person types in or chooses from is one of editor-ui's form controls (#2000):
+
+- `Input` and `Textarea`;
+- `Select`, which takes its choices as data, groups included, and shows a cut choice whole in a tooltip;
+- `Checkbox`, whose label is its target.
+
+Each takes its element's props and owns the look, so a field's focus ring, error edge and disabled state stay one. A `className` adds a width; it doesn't restyle the control. `fieldControlClass` is for the app's files that haven't moved yet (#2140), not for new code.
+
 ## Site Check rules
 
 A rule (`packages/site-check`, [ADR 0016](adr/0016-site-check-in-the-renderer.md)) is:

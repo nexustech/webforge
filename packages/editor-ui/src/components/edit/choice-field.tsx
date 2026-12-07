@@ -1,6 +1,6 @@
+import { describedBy } from "../ui/field-control.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import type { FieldRendererProps } from "./field-spec.js";
-import { describedBy } from "./text-field.js";
 
 /**
  * A short row of choices (Small · Medium · Large, the theme's colours): one click is one change.

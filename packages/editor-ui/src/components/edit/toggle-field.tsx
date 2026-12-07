@@ -1,6 +1,6 @@
 import { cn } from "../../lib/cn.js";
+import { describedBy } from "../ui/field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
-import { describedBy } from "./text-field.js";
 
 /** On or off, as a switch. One click is one change. */
 export function ToggleField({

@@ -507,7 +507,9 @@ export {
   SHADED_ROLES,
   TEXT_SIZES,
   TEXT_STYLES,
+  THEME_ANIMATIONS,
   THEME_NAME_MAX,
+  type ThemeAnimations,
   themeTokensSchema,
 } from "./theme.js";
 export { siteCollectionsOf, siteToSnapshot } from "./to-snapshot.js";

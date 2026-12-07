@@ -3,7 +3,8 @@ import { BOX_PX_MAX, boxPxOf } from "@webforge/model";
 import type { KeyboardEvent } from "react";
 import { cn } from "../../lib/cn.js";
 import { ErrorText } from "../form/form.js";
-import { describedBy, fieldControlClass } from "./field-control.js";
+import { describedBy } from "../ui/field-control.js";
+import { Input } from "../ui/input.js";
 import { useDraft } from "./use-draft.js";
 
 /**
@@ -72,11 +73,11 @@ export function BoxPxInput({
       <label id={labelId} htmlFor={id} className="text-2xs text-muted-foreground">
         {t("editPanel.box.pxLabel")}
       </label>
-      <input
+      <Input
         id={id}
         type="text"
         inputMode="numeric"
-        className={cn(fieldControlClass, "w-20")}
+        className="w-20"
         value={draft.text}
         aria-labelledby={labelledBy === undefined ? undefined : `${labelledBy} ${labelId}`}
         aria-invalid={draft.problem !== null || undefined}

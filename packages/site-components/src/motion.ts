@@ -4,6 +4,7 @@ import {
   isResponsiveValue,
   type Responsive,
   resolveResponsive,
+  type ThemeAnimations,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, DEVICES, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
@@ -40,6 +41,29 @@ export const ENTRANCE_FIELDS = {
   },
 } as const satisfies Readonly<Record<string, FieldDef>>;
 
+/**
+ * What a section's entrance is set to when it follows the theme's Animations (5.44, MO-1): what an
+ * unset one shows, as a select shows its first option. Only a section has it: an element doesn't
+ * follow the theme.
+ */
+const SAME_AS_THEME = "theme";
+
+/**
+ * A section's entrance fields (5.44, MO-1): an element's, with **Same as theme** first, which an
+ * unset section follows. **None** then means it stays still, whatever the theme says.
+ */
+export const SECTION_ENTRANCE_FIELDS = {
+  entrance: {
+    ...ENTRANCE_FIELDS.entrance,
+    help: t("field.entrance.sectionHelp"),
+    options: [
+      { label: t("field.entrance.theme"), value: SAME_AS_THEME },
+      ...ENTRANCE_FIELDS.entrance.options,
+    ],
+  },
+  entranceDelay: ENTRANCE_FIELDS.entranceDelay,
+} as const satisfies Readonly<Record<string, FieldDef>>;
+
 /** The names of {@link ENTRANCE_FIELDS}, which a component using them mustn't declare itself. */
 export const ENTRANCE_FIELD_NAMES = Object.keys(ENTRANCE_FIELDS) as readonly (
   | "entrance"
@@ -58,6 +82,31 @@ type Moving = Exclude<Entrance, "none">;
 
 const entranceOf = (values: EntranceValues): Moving | undefined =>
   ENTRANCES.find((each): each is Moving => each !== "none" && each === values.entrance);
+
+/** The entrance each of the theme's Animations gives a section that follows it (MO-1). */
+const THEME_ENTRANCE: Readonly<Record<ThemeAnimations, Entrance>> = {
+  off: "none",
+  subtle: "fade",
+  lively: "slideUp",
+};
+
+/** Whether the theme's Animations move anything: Subtle or Lively, not Off nor absent (5.44). */
+export function themeMoves(animations: ThemeAnimations | undefined): boolean {
+  return THEME_ENTRANCE[animations ?? "off"] !== "none";
+}
+
+/**
+ * A section's entrance values with the entrance it draws (5.44, MO-1): its own, if it moves; none
+ * for **None**; otherwise, unset or **Same as theme**, the theme's Animations (none when Off or
+ * absent). Its delay is its own either way. A Footer column's section draws no entrance at all.
+ */
+export function sectionEntrance<V extends EntranceValues>(
+  values: V,
+  animations: ThemeAnimations | undefined,
+): V {
+  if (entranceOf(values) !== undefined || values.entrance === "none") return values;
+  return { ...values, entrance: THEME_ENTRANCE[animations ?? "off"] };
+}
 
 /**
  * How each entrance starts, before it has moved in: drawn only under `motion-safe`, and only while

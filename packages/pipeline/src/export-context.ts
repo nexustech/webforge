@@ -232,6 +232,8 @@ export function pageRender(
     rawCustomCode: true,
     // Each kind's look from the theme (3.12, CT-1), under what an element sets itself.
     ...(site.theme.looks === undefined ? {} : { looks: site.theme.looks }),
+    // The theme's Animations (5.44, MO-1), which a section without an entrance of its own follows.
+    ...(site.theme.animations === undefined ? {} : { animations: site.theme.animations }),
     // A form with nowhere to send draws without an action (2.8), and the report says so (3.7).
     formHint: (reason) => {
       warnings.push({ code: "form-unset", page: page.path, detail: reason });

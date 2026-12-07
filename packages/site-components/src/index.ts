@@ -102,6 +102,7 @@ export {
   HOVER_FIELDS,
   hasEntrance,
   hoverClasses,
+  themeMoves,
 } from "./motion.js";
 export {
   highlightsSectionInView,

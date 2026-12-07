@@ -7,7 +7,7 @@ import type { MediaMeta } from "../src/media.js";
 import type { MenuItem } from "../src/menu.js";
 import type { SiteSettings } from "../src/settings.js";
 import { type PageEntry, SITE_FORMAT_VERSION, type SiteDoc } from "../src/site-doc.js";
-import { DEFAULT_THEME } from "../src/theme.js";
+import { DEFAULT_THEME, THEME_ANIMATIONS } from "../src/theme.js";
 
 const segment = fc.stringMatching(/^[a-z0-9]{1,8}(?:-[a-z0-9]{1,8})?$/);
 const slug = segment.filter((value) => !["index", "404", "assets"].includes(value));
@@ -260,6 +260,8 @@ export const siteDocArbitrary: fc.Arbitrary<SiteDoc> = fc
           { maxLength: 2 },
         ),
         looks,
+        // The site's Animations (MO-1): none (Off), or one of the three.
+        animations: fc.option(fc.constantFrom(...THEME_ANIMATIONS), { nil: undefined }),
         // The person's own colours (TC-1a, #1217): none, or a few, each id once.
         ownColors: fc.uniqueArray(
           fc.record({
@@ -287,6 +289,7 @@ export const siteDocArbitrary: fc.Arbitrary<SiteDoc> = fc
           settings: siteSettings,
           kept,
           looks: themeLooks,
+          animations,
           ownColors,
           order,
           posts,
@@ -301,6 +304,7 @@ export const siteDocArbitrary: fc.Arbitrary<SiteDoc> = fc
             preset: "cupcake",
             ownColors,
             ...(themeLooks === undefined ? {} : { looks: themeLooks }),
+            ...(animations === undefined ? {} : { animations }),
           },
           layout: {
             header: [],
