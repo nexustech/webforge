@@ -11,10 +11,9 @@ import { expect, test } from "./test.js";
 
 const url = (page: string) => pathToFileURL(join(ANIMATED_SITE_DIR, page)).href;
 
-/** The section holding the heading `name`. */
-const sectionWith = (page: Page, name: string) =>
-  page.locator("section", { has: page.getByRole("heading", { name }) });
-const opacity = (section: ReturnType<typeof sectionWith>) =>
+/** The section of kind `kind` (its `site-<kind>` class): the FAQ sits inside a Section. */
+const sectionOf = (page: Page, kind: "cta" | "faq") => page.locator(`section.site-${kind}`);
+const opacity = (section: ReturnType<typeof sectionOf>) =>
   section.evaluate((element) => getComputedStyle(element).opacity);
 
 test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => {
@@ -39,8 +38,8 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
   }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto(url("index.html"));
-    const order = sectionWith(page, "Order a cake");
-    const questions = sectionWith(page, "Questions");
+    const order = sectionOf(page, "cta");
+    const questions = sectionOf(page, "faq");
 
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
     await expect(order).toHaveAttribute("data-wf-entrance", "slideUp");
@@ -61,6 +60,6 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
     await page.goto(url("index.html"));
 
     await expect(page.locator("html")).not.toHaveAttribute("data-wf-animate");
-    expect(await opacity(sectionWith(page, "Order a cake"))).toBe("1");
+    expect(await opacity(sectionOf(page, "cta"))).toBe("1");
   });
 });
