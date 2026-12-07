@@ -133,8 +133,10 @@ describe("a Lively theme's cards (5.45, MO-1)", () => {
     // Hidden only on a page the script has marked, on screen, for visitors who welcome motion.
     expect(lively).toContain("@media screen and (prefers-reduced-motion: no-preference)");
     expect(lively).toMatch(
-      /:root\[data-wf-animate\] \[data-wf-entrance\]:not\(\[data-wf-shown\]\) :is\([^)]*\) \{\s*opacity: 0%;/,
+      /:root\[data-wf-animate\] \[data-wf-entrance\]:not\(\[data-wf-shown\]\) :is\([^)]*\):not\([^{]*\) \{\s*opacity: 0%;/,
     );
+    // Not the cards of a section that stays still inside a moving Section (5.44).
+    expect(lively).toContain(":not([data-wf-entrance] section:not([data-wf-entrance]) *)");
     // While its section moves in only: done, a card's hover keeps its own timing.
     expect(lively).toContain("[data-wf-shown]:not([data-wf-done])");
   });

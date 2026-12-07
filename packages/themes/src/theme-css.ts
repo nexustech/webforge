@@ -365,9 +365,12 @@ const STAGGER_MOST_MS = 500;
  * visitors who prefer less motion, every card shows. A section that doesn't move (None, or the
  * first in view, shown before the page is marked) never waits, so neither do its cards. Only while
  * the section moves in (`data-wf-done` ends it), so a card's hover keeps its own timing after.
+ * Never the cards of a section inside a moving Section that doesn't move itself (5.44: only a
+ * page's own sections follow the theme): they move with the Section, all at once. A browser that
+ * can't read the `:not()` drops the rules, and every card shows.
  */
 function staggerRules(): string[] {
-  const items = `:is(${STAGGERED.join(", ")})`;
+  const items = `:is(${STAGGERED.join(", ")}):not([data-wf-entrance] section:not([data-wf-entrance]) *)`;
   const waiting = `:root[data-wf-animate] [data-wf-entrance]:not([data-wf-shown]) ${items}`;
   const entering = `:root[data-wf-animate] [data-wf-entrance][data-wf-shown]:not([data-wf-done]) ${items}`;
   const steps = Math.round(STAGGER_MOST_MS / STAGGER_STEP_MS);

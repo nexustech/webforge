@@ -74,26 +74,34 @@ function page({ reduced = false, observer = true, loading = false, html = FADING
   return { window, document, watchers, shown, done, marked, stylesheet };
 }
 
+/** An animation on the page, still running: on `target`, or on the element `moving` is given. */
+type Running = { playState: string; endTime: number; target?: Element };
+
 /** An animation that ends, still running, as `getAnimations` gives it. */
-const finite = () => ({ playState: "running", endTime: 700 });
+const finite = (target?: Element): Running => ({
+  playState: "running",
+  endTime: 700,
+  ...(target === undefined ? {} : { target }),
+});
 
 /**
- * `element`'s animations and its subtree's, as `getAnimations({ subtree: true })` gives them (happy-
- * dom runs no transitions): the list returned, which a test empties as they end.
+ * The page's animations, as `document.getAnimations()` gives them (happy-dom runs no transitions),
+ * each on `element` unless it names its own target: the list returned, which a test empties as
+ * they end. Returns the list and how often the page's animations were read.
  */
-function moving(
-  element: Element,
-  animations: { playState: string; endTime: number }[],
-): { playState: string; endTime: number }[] {
-  Object.defineProperty(element, "getAnimations", {
+function moving(element: Element, animations: Running[]): Running[] & { reads: number } {
+  const list = Object.assign(animations, { reads: 0 });
+  Object.defineProperty(element.ownerDocument, "getAnimations", {
     configurable: true,
-    value: () =>
-      animations.map(({ playState, endTime }) => ({
+    value: () => {
+      list.reads += 1;
+      return list.map(({ playState, endTime, target = element }) => ({
         playState,
-        effect: { getComputedTiming: () => ({ endTime }) },
-      })),
+        effect: { target, getComputedTiming: () => ({ endTime }) },
+      }));
+    },
   });
-  return animations;
+  return list;
 }
 
 describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
@@ -178,6 +186,53 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     watcher.callback([{ target: middle, isIntersecting: true }]);
 
     moving(middle, [{ playState: "running", endTime: Number.POSITIVE_INFINITY }]);
+    middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+
+    expect(done()).toEqual(["top", "middle"]);
+  });
+
+  it("never waits on what moves outside it, the section after it coming in", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    const bottom = document.getElementById("bottom");
+    if (watcher === undefined || middle === null || bottom === null) throw new Error("not set up");
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+
+    moving(middle, [finite(bottom)]);
+    middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+
+    expect(done()).toEqual(["top", "middle"]);
+  });
+
+  it("stops looking once it's done, so a card's hover later costs nothing", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    if (watcher === undefined || middle === null) throw new Error("not set up");
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+    const running = moving(middle, []);
+    middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+    expect(done()).toEqual(["top", "middle"]);
+    expect(running.reads).toBe(1);
+
+    middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+
+    expect(running.reads).toBe(1);
+  });
+
+  it("without the page's animations, is done when its own transition ends, as before 5.45", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    const card = document.createElement("div");
+    middle?.append(card);
+    if (watcher === undefined || middle === null) throw new Error("not set up");
+    Object.defineProperty(document, "getAnimations", { configurable: true, value: undefined });
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+
+    card.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+    expect(done()).toEqual(["top"]);
     middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
 
     expect(done()).toEqual(["top", "middle"]);

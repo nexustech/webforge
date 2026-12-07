@@ -140,6 +140,29 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     expect(await opacities(pricing, ".site-pricing-plan")).toEqual(["1", "1", "1"]);
   });
 
+  test("leaves a still section's cards inside a moving Section to move with it (5.44)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(url("index.html"));
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    // Below the page, so neither is shown: a Section that moves in, with a section that doesn't
+    // inside it, and one that moves in too.
+    const waiting = await page.evaluate(() => {
+      const outer = document.createElement("section");
+      outer.setAttribute("data-wf-entrance", "slideUp");
+      outer.innerHTML =
+        '<section id="still"><div class="wf-card"></div></section>' +
+        '<section id="moves" data-wf-entrance="slideUp"><div class="wf-card"></div></section>';
+      document.body.append(outer);
+      return ["still", "moves"].map(
+        (id) => getComputedStyle(document.querySelector(`#${id} .wf-card`) as Element).opacity,
+      );
+    });
+
+    expect(waiting).toEqual(["1", "0"]);
+  });
+
   test("hides no card in a section in view as the page opens", async ({ page }) => {
     // Tall enough for every section to be in view at once.
     await page.setViewportSize({ width: 1280, height: 12_000 });

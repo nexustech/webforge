@@ -27,23 +27,35 @@
   const start = () => {
     /** Shows `target`, moving it in if `moving`, else at once (in view as the page loads, printed). */
     const show = (/** @type {Element} */ target, /** @type {boolean} */ moving) => {
-      const done = () => target.toggleAttribute("data-wf-done", true);
-      /** Whether it, or something in it, is still moving in: an animation that ends, running. */
+      /**
+       * Whether it, or something in it, is still moving in: an animation that ends, running. Read
+       * from the page's animations, not getAnimations({ subtree: true }) on it, which a browser that
+       * ignores the option would answer with its own alone, ending it before its cards.
+       */
       const moves = () =>
-        target
-          .getAnimations({ subtree: true })
-          .some(
-            (each) =>
-              each.playState === "running" &&
-              each.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
+        document.getAnimations().some((each) => {
+          const effect = /** @type {KeyframeEffect | null} */ (each.effect);
+          return (
+            each.playState === "running" &&
+            effect?.target instanceof Element &&
+            target.contains(effect.target) &&
+            effect.getComputedTiming().endTime !== Number.POSITIVE_INFINITY
           );
-      if (moving) {
-        target.addEventListener("transitionend", (event) => {
-          // Without getAnimations, only its own transition's end counts, as before 5.45.
-          if (typeof target.getAnimations === "function" ? !moves() : event.target === target) {
-            done();
-          }
         });
+      /** On each transition's end in it, until it's done. */
+      const ended = (/** @type {Event} */ event) => {
+        // Without getAnimations, only its own transition's end counts, as before 5.45.
+        if (typeof document.getAnimations === "function" ? !moves() : event.target === target) {
+          done();
+        }
+      };
+      const done = () => {
+        // A card's hover later ends a transition in it too: no need to look at the page's then.
+        target.removeEventListener("transitionend", ended);
+        target.toggleAttribute("data-wf-done", true);
+      };
+      if (moving) {
+        target.addEventListener("transitionend", ended);
         // In case no transition ends (the browser skipped it): its longest delay and run, and more.
         setTimeout(done, 2000);
       } else {
