@@ -346,7 +346,9 @@ export function registerAddPanel(
       }
       // With no element able to go anywhere, an element's Add says why not, as the panel's hint
       // does; with some able to, one that can't says it doesn't fit (#1677, #2037).
-      const someElement = shownElements.some((item) => isAddable(item));
+      const elementWhy = shownElements.some((item) => isAddable(item))
+        ? reason("add.notHere")
+        : noElementReason(session);
       for (const [type, entry] of registered) {
         if (!unique.has(type)) {
           entry.remove();
@@ -354,11 +356,7 @@ export function registerAddPanel(
         }
       }
       for (const [type, { item, element }] of unique) {
-        const why = isAddable(item)
-          ? undefined
-          : element && !someElement
-            ? noElementReason(session)
-            : reason("add.notHere");
+        const why = isAddable(item) ? undefined : element ? elementWhy : reason("add.notHere");
         const entry = registered.get(type);
         const id = `add.item.${type}`;
         // A shared section's name can change; a component's never does.
