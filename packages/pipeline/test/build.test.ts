@@ -12,7 +12,7 @@ import type {
 } from "@webforge/model";
 import { createSite, DEFAULT_THEME, newSharedCopy, siteToSnapshot } from "@webforge/model";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
-import { imagesWithoutSrc, sampleSite } from "@webforge/test-utils";
+import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
@@ -592,16 +592,7 @@ describe("buildSite: the theme's Animations (5.44, MO-1)", () => {
     "moves sections that follow the theme in, with animate in webforge.js, only when it's on",
     async () => {
       // The sample site with no entrance of its own anywhere, so only the theme's can move it.
-      const stillOf = (value: unknown): unknown => {
-        if (Array.isArray(value)) return value.map(stillOf);
-        if (value === null || Object.getPrototypeOf(value) !== Object.prototype) return value;
-        return Object.fromEntries(
-          Object.entries(value as object)
-            .filter(([key]) => key !== "entrance" && key !== "entranceDelay")
-            .map(([key, inner]) => [key, stillOf(inner)]),
-        );
-      };
-      const still = stillOf(sampleSite()) as SiteSnapshot;
+      const still = withEntrancesOnly(sampleSite());
       const withTheme = (animations: "off" | "lively" | undefined): SiteSnapshot => ({
         ...still,
         theme: { ...still.theme, ...(animations === undefined ? {} : { animations }) },

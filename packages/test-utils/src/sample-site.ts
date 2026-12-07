@@ -511,3 +511,28 @@ export function sampleSite(): SiteSnapshot {
 }
 
 const menuId = (name: string) => menuItemIdSchema.parse(name);
+
+/**
+ * `value` (a site, its pages or its layout) with no element's own entrance animation, so only the
+ * theme's Animations move it (5.44, MO-1); an element of a type `entrances` names is given that
+ * one instead (`{ Faq: "none" }`). What isn't a plain object or array, a file's bytes say, is kept.
+ */
+export function withEntrancesOnly<T>(
+  value: T,
+  entrances: Readonly<Record<string, string>> = {},
+): T {
+  const walk = (inner: unknown): unknown => {
+    if (Array.isArray(inner)) return inner.map(walk);
+    if (inner === null || Object.getPrototypeOf(inner) !== Object.prototype) return inner;
+    const own = Object.fromEntries(
+      Object.entries(inner as object)
+        .filter(([key]) => key !== "entrance" && key !== "entranceDelay")
+        .map(([key, each]) => [key, walk(each)]),
+    );
+    const given = typeof own.type === "string" ? entrances[own.type] : undefined;
+    return given === undefined
+      ? own
+      : { ...own, props: { ...(own.props as object), entrance: given } };
+  };
+  return walk(value) as T;
+}
