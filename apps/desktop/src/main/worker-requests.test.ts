@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vitest";
-import {
-  type ThumbnailJob,
-  type ThumbnailOutcome,
-  thumbnailOutcomeSchema,
-} from "../shared/export-worker-protocol.js";
+import { DEFAULT_THEME } from "@webforge/model";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { ClassesOutcome, ThumbnailOutcome } from "../shared/export-worker-protocol.js";
 import type { WorkerProcess } from "./worker-process.js";
 import { createWorkerRequests } from "./worker-requests.js";
 
@@ -27,9 +24,8 @@ function answeringWorker(answer: (job: unknown) => unknown): WorkerProcess {
 
 describe("createWorkerRequests", () => {
   it("sends a job, and gives the worker's answer to it", async () => {
-    const request = createWorkerRequests<ThumbnailOutcome, ThumbnailJob>(
+    const request = createWorkerRequests<"thumbnail">(
       () => answeringWorker(() => ({ type: "thumbnail", data: new Uint8Array([7]) })),
-      thumbnailOutcomeSchema,
       1_000,
     );
 
@@ -40,11 +36,11 @@ describe("createWorkerRequests", () => {
 
   it("takes only the jobs its worker takes: any other fails to compile (R13c)", () => {
     // Never run: what matters is that these lines don't typecheck.
-    const misuse = (
-      request: ReturnType<typeof createWorkerRequests<ThumbnailOutcome, ThumbnailJob>>,
-    ) => {
+    const misuse = (request: ReturnType<typeof createWorkerRequests<"thumbnail">>) => {
       // @ts-expect-error a job of another kind than this worker's
       void request({ type: "compile-css", css: "" });
+      // @ts-expect-error another kind's job, whole and valid: still not this worker's (#1989)
+      void request({ type: "class-catalogue", theme: DEFAULT_THEME });
       // @ts-expect-error a thumbnail job without its bytes
       void request({ type: "thumbnail", mimeType: "image/png" });
       // @ts-expect-error a field the job doesn't have
@@ -54,5 +50,20 @@ describe("createWorkerRequests", () => {
     };
 
     expect(misuse).toBeTypeOf("function");
+  });
+
+  it("types each answer as its own job's outcome (#1989)", () => {
+    // Never run: what matters is how these calls are typed.
+    const typed = (
+      request: ReturnType<typeof createWorkerRequests<"thumbnail" | "class-catalogue">>,
+    ) => {
+      const image = { type: "thumbnail", mimeType: "image/png", data: new Uint8Array() } as const;
+      expectTypeOf(request(image)).resolves.toEqualTypeOf<ThumbnailOutcome | null>();
+      expectTypeOf(
+        request({ type: "class-catalogue", theme: DEFAULT_THEME }),
+      ).resolves.toEqualTypeOf<ClassesOutcome | null>();
+    };
+
+    expect(typed).toBeTypeOf("function");
   });
 });

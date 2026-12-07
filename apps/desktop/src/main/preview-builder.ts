@@ -1,8 +1,4 @@
-import {
-  type PreviewJob,
-  type PreviewOutcome,
-  previewOutcomeSchema,
-} from "../shared/export-worker-protocol.js";
+import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { createWorkerChannel, type ReadMedia } from "./worker-channel.js";
 import type { WorkerProcess } from "./worker-process.js";
 
@@ -52,16 +48,14 @@ export function createPreviewBuilder(
     const job = waiting;
     waiting = undefined;
     building = true;
-    void channel
-      .run(job, { outcome: previewOutcomeSchema, timeoutMs, readMedia: options.readMedia })
-      .then((result) => {
-        building = false;
-        if (closed) return;
-        options.onBuilt(
-          result.ok ? result.outcome : { type: "preview-failed", detail: result.reason },
-        );
-        next();
-      });
+    void channel.run(job, { timeoutMs, readMedia: options.readMedia }).then((result) => {
+      building = false;
+      if (closed) return;
+      options.onBuilt(
+        result.ok ? result.outcome : { type: "preview-failed", detail: result.reason },
+      );
+      next();
+    });
   };
 
   return {
