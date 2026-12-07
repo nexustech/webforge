@@ -140,6 +140,37 @@ Nothing from the web and nothing that runs: X1 and S22's limits stand. The expor
 - **"No runtime plugin loader"** (plan item 2.19, and the [extensibility review of 24 Oct 2026](../reviews/2026-10-24-extensibility-review.md)). A site's own components are loaded while the editor runs. What made a loader wrong then still holds for any code with the editor's reach, so this is narrower: a component's code runs only in the hidden view, never in the editor's page, the worker or main.
 - **GA4's plugin API, "long-term,"** is brought forward in this narrower form: a component, not a plugin. A gallery or marketplace online is still long-term.
 
+## What the sandbox holds, and its limits
+
+**What it holds.** Tested in the trial on Linux, Windows and macOS, with hostile components (#2088):
+
+- **The editor, main and the person's files are out of reach.** A component's code runs only in the hidden view: a sandboxed renderer with no preload and no Node, on its own partition and scheme.
+- **The network is out of reach.** The page's policy and the session's request filter both refuse every request off the view's origin. A `fetch`, a `new Image()` and an `<img>` from the web sent nothing.
+- **No new windows and no navigation,** as for every window of the app's.
+- **Nothing runs from text, and nothing else is loaded.** `eval`, `Function`, `require` and `import()` of anything but the contract are refused at compile, and the page's policy refuses `eval` again.
+- **Only HTML comes back,** at most 2 MB, through the sanitiser. A script, handlers and `javascript:` links in a result ran nothing on the canvas.
+- **Nothing a component writes reaches a published site as script** (tiers 1 and 2). The export writes the sanitised HTML.
+
+**What it doesn't stop.** Each limit is accepted, or bounded by another part of this decision:
+
+- **Time and memory.** A component can hang or allocate.
+  - **Bounded by:** the 3 s timeout, the memory limit for each view, and marking it failing (point 3).
+  - **Not measured:** the memory limit wasn't built in the trial. C3 builds and measures it.
+- **The other components' draws.** Kept components share one view, so one of them can break the others' draws until the view starts again. In the trial, a component that replaced the page's `fetch` did.
+  - **Bounded by:** the timeout, a fresh view after a failure, and a view of its own for code not yet kept (point 2).
+  - **Accepted:** kept components share a realm, as their owner chose each.
+- **What its HTML says.** The sanitiser removes what runs or loads from the web, not what is misleading. A component can draw text that is false, or a link to a page the owner didn't mean. Its owner looks at it on the review card before keeping it, and Site Check's link rules apply to its links as to any other.
+- **An exploit of Chromium's renderer.** The view's boundary is Chromium's renderer sandbox, the one every browser tab relies on. Code that broke out of a renderer and then out of its sandbox would reach the computer.
+  - **Not tested:** the trial can't try it.
+  - **The defence:** Electron kept current, as for every page the app shows.
+- **What the compile check can't see.** It reads code, and a determined author can hide a call from a read. The hidden view, not the check, is what protects the editor; the check is there for clear errors and early refusals.
+- **What the trial didn't try:**
+  - timing side channels;
+  - WebAssembly, or the GPU through a canvas or WebGL;
+  - CPU work that slows the computer but finishes inside the 3 s.
+
+  C3 sets the view's other web preferences to switch off what a component doesn't need (WebGL among them), and the review of the build tries each.
+
 ## The build, proposed
 
 **For the product owner to decide, with its milestones** (MO-11 puts it after the first beta sessions). The estimates come from the trial; F1's from the places it found. The coordinator puts this to the product owner once this ADR has merged, and the plan change that adds the items follows that decision.
