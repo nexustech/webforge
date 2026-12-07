@@ -48,6 +48,13 @@ describe("My themes (2.23)", () => {
     expect(await createMyThemes({ dir }).list()).toEqual([theme]);
   });
 
+  it("keeps a theme's Animations with it (5.44, MO-1)", async () => {
+    const theme: OwnTheme = { ...own("theme0000000000a", "Bakery"), animations: "subtle" };
+    await createMyThemes({ dir }).keep(theme);
+
+    expect(await createMyThemes({ dir }).list()).toEqual([theme]);
+  });
+
   it("writes one at a time, in the order asked, and says when it's done (before the app exits)", async () => {
     const themes = createMyThemes({ dir });
     for (const letter of ["a", "b", "c", "d"]) {

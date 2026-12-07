@@ -23,10 +23,11 @@ import { type ComponentSpec, defineFramedSection } from "./define.js";
 import { boxClasses, type ComponentDef } from "./library.js";
 import {
   ENTRANCE_FIELD_NAMES,
-  ENTRANCE_FIELDS,
   entranceAttributes,
   entranceBehaviours,
   entranceClasses,
+  SECTION_ENTRANCE_FIELDS,
+  sectionEntrance,
 } from "./motion.js";
 import type { DefaultsOf, FieldDef, RenderContext, RenderPropsOf, ValuesOf } from "./schema.js";
 import {
@@ -174,7 +175,7 @@ type FrameFields = {
   readonly colors: typeof COLORS_FIELD;
   readonly padding: typeof PADDING_FIELD;
   readonly margin: typeof MARGIN_FIELD;
-} & typeof ENTRANCE_FIELDS &
+} & typeof SECTION_ENTRANCE_FIELDS &
   typeof APPEARANCE_FIELDS &
   typeof DIALOG_FIELDS &
   Partial<typeof DIALOG_TITLE_FIELDS> &
@@ -366,7 +367,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
     ...(titled === false ? {} : DIALOG_TITLE_FIELDS),
     padding: PADDING_FIELD,
     margin: MARGIN_FIELD,
-    ...ENTRANCE_FIELDS,
+    ...SECTION_ENTRANCE_FIELDS,
   };
   // Its column form draws its own fields alone (#1334): in a Footer column, its frame's fields and
   // its layout are hidden, and its entrance doesn't ship.
@@ -411,6 +412,8 @@ export function defineSection<const F extends Fields, const Variant extends stri
       const { values } = props;
       // Every section's values have the frame's fields, which generic types can't see through.
       const stored: Readonly<Record<string, unknown>> = values;
+      // Its own entrance, or the theme's Animations' where it follows them (5.44, MO-1).
+      const moving = sectionEntrance(stored, props.context.animations);
       // The section a Header is joined to (HH-1) makes room for it above its own padding.
       const underHeader = props.id === props.context.joinedHeader?.section;
       const place = { belowHeader: props.context.belowHeader === props.id, joined: underHeader };
@@ -424,7 +427,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
       const classes = [
         `site-${name}`,
         frame?.(values, place) ?? "",
-        `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(stored)}`.trim(),
+        `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
         backgroundClasses(stored),
       ].filter((part) => part !== "");
@@ -435,7 +438,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
           {...(frameAttributes?.(values, props.context) ?? {})}
           {...fills}
           {...theme}
-          {...entranceAttributes(stored)}
+          {...entranceAttributes(moving)}
         >
           {/* The background image and its overlay, behind what the section draws (2.26). */}
           <SectionBackground

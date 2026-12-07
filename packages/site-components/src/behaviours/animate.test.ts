@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
+import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { renderNodesToHtml } from "../render-static.js";
 
 // The "animate" behaviour (2.12, F-DS-5) on a page of three sections with an entrance: the first
 // in view as the page loads, the others below it.
@@ -14,17 +17,24 @@ type Watcher = {
   readonly shownFirst: readonly string[];
 };
 
+/** Three sections that fade in, by hand. */
+const FADING = ["top", "middle", "bottom"]
+  .map((id) => `<section id="${id}" data-wf-entrance="fade"></section>`)
+  .join("");
+
 /**
- * Runs `animate.js` on the page; `reduced` for a visitor who prefers less motion, `loading` with
- * the site's stylesheet still loading.
+ * Runs `animate.js` on a page of three sections, `html` (named top, middle and bottom in order
+ * where they have no id); `reduced` for a visitor who prefers less motion, `loading` with the
+ * site's stylesheet still loading.
  */
-function page({ reduced = false, observer = true, loading = false } = {}) {
+function page({ reduced = false, observer = true, loading = false, html = FADING } = {}) {
   const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
-  document.body.innerHTML = ["top", "middle", "bottom"]
-    .map((id) => `<section id="${id}" data-wf-entrance="fade"></section>`)
-    .join("");
+  document.body.innerHTML = html;
+  document.querySelectorAll("section").forEach((section, index) => {
+    section.id ||= ["top", "middle", "bottom"][index] ?? "";
+  });
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
   Object.defineProperty(stylesheet, "sheet", { value: loading ? null : {}, configurable: true });
@@ -145,5 +155,26 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
       expect(shown()).toEqual([]);
       expect(watchers).toEqual([]);
     }
+  });
+
+  it("never hides the first section in view on a page that follows the theme (5.44, MO-1)", () => {
+    const text = (id: string, props: Record<string, unknown> = {}) => ({
+      type: "TextSection",
+      props: { id, title: id, ...props },
+    });
+    const html = renderNodesToHtml(
+      [text("top"), text("middle", { entrance: "none" }), text("bottom")],
+      siteLibrary,
+      { ...EDITOR_RENDER_CONTEXT, animations: "subtle" },
+    );
+    const { watchers, shown, marked, document } = page({ html });
+
+    // The page's first section follows the theme too, and shows at once: a Hero's heading and
+    // picture never fade in.
+    expect(document.getElementById("top")?.getAttribute("data-wf-entrance")).toBe("fade");
+    expect(marked()).toBe(true);
+    expect(shown()).toEqual(["top"]);
+    // Only the others that move wait: the one set to None isn't watched.
+    expect([...(watchers[0]?.observed ?? [])].map((each) => each.id)).toEqual(["bottom"]);
   });
 });

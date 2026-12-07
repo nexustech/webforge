@@ -277,6 +277,25 @@ describe("the command API's commands (4.8)", () => {
     expect(history.document.getState().theme.ownColors).toEqual([sky]);
   });
 
+  it("sets the site's Animations in one step, and refuses one it doesn't know (5.44, MO-1)", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+
+    expect(
+      (await api.run("setThemeTokens", { tokens: { animations: "wiggly" } }, app)).status,
+    ).toBe("invalid");
+    expect(
+      (await api.run("setThemeTokens", { tokens: { animations: "lively" } }, app)).status,
+    ).toBe("done");
+
+    expect(history.document.getState().theme.animations).toBe("lively");
+    expect(history.state.getState().entries).toHaveLength(1);
+    expect(api.query("theme", {})).toMatchObject({
+      status: "done",
+      data: { animations: "lively" },
+    });
+  });
+
   it("lists your colours by id and name, and says how a colour field names one (TC-1b)", async () => {
     const { host } = setup();
     const api = createCommandApi(host);
