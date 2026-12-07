@@ -193,6 +193,13 @@ export const INVERSE_THEME = "wf_inverse";
  */
 export const HIDDEN_ATTRIBUTE = "data-webforge-hidden";
 
+/**
+ * How much the site moves (MO-1, 5.44): its sections move in as visitors scroll to them, Subtle
+ * fading and Lively sliding up, unless a section says otherwise. Off moves nothing.
+ */
+export const THEME_ANIMATIONS = ["off", "subtle", "lively"] as const;
+export type ThemeAnimations = (typeof THEME_ANIMATIONS)[number];
+
 /** The longest name one of the person's own themes may have (2.23). */
 export const THEME_NAME_MAX = 60;
 
@@ -276,6 +283,12 @@ export const themeTokensSchema = z.strictObject({
   looks: looksSchema.optional(),
   /** How a page's sections follow one another (2.13d). */
   sections: z.strictObject({ rhythm: z.enum(SECTION_RHYTHMS) }),
+  /**
+   * Animations for the whole site (MO-1, 5.44): every section without an entrance of its own moves
+   * in as the theme says. Absent, as on every site from before format 25, is Off. It is the site's,
+   * not the theme's look: switching theme keeps it.
+   */
+  animations: z.enum(THEME_ANIMATIONS).optional(),
   /**
    * The person's own theme (2.23, PH2-17): its id in their My themes and its name. A theme without
    * it is a built-in one, which is read-only: the first change to it makes it the person's own.

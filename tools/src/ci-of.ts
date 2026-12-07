@@ -21,7 +21,7 @@
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { commitSha, type Gh, gh } from "@webforge/tools/lib/gh";
-import { messageOf } from "@webforge/tools/lib/run";
+import { messageOf, sleepSync } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
 /** A CI run's state, as the merge queue reads it. */
@@ -181,9 +181,6 @@ export function waitForRun(
   return found;
 }
 
-/** Waits `ms` on this thread: the command line has nothing else to do meanwhile. */
-const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
 /** The line the workflow reads: "<run id> <state> <created>". */
 export function line({ id, state, created }: CiState): string {
   return `${id} ${state} ${created ?? "-"}`;
@@ -192,7 +189,7 @@ export function line({ id, state, created }: CiState): string {
 if (import.meta.main) {
   try {
     const [first = "", second = ""] = process.argv.slice(2);
-    const found = first === "--wait" ? waitForRun(second, gh, sleep) : ciOf(first, gh);
+    const found = first === "--wait" ? waitForRun(second, gh, sleepSync) : ciOf(first, gh);
     console.log(line(found));
   } catch (error) {
     console.error(messageOf(error));
