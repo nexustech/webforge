@@ -1,7 +1,8 @@
 import type { PuckAction } from "@puckeditor/core";
 import type { PageDoc } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import type { Unsubscribe } from "../canvas-engine.js";
-import { emitter, type PuckApi } from "./engine-support.js";
+import type { PuckApi } from "./engine-support.js";
 import { showAlsoSelected, watchAddingClicks } from "./selection-clicks.js";
 import { findNode } from "./tree.js";
 

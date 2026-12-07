@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { emitter } from "@webforge/model/emitter";
 import { useSyncExternalStore } from "react";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import { openFailureMessage } from "../../shared/open-failure.js";
@@ -18,18 +19,15 @@ let opening:
       readonly choosing: boolean;
     }
   | undefined;
-const listeners = new Set<() => void>();
+const listeners = emitter();
 
 const setOpening = (value: typeof opening) => {
   opening = value;
-  for (const listener of listeners) listener();
+  listeners.emit();
 };
 
 const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.add(listener);
 };
 
 /** Whether a site is being opened or made, now (#1745). */

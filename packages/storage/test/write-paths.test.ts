@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSite, DEFAULT_EXPORT_CHOICES } from "@webforge/model";
+import { DEFAULT_EXPORT_CHOICES } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
@@ -44,10 +45,7 @@ const READERS = [
 
 /** Every method that changes the file, with a call that does. */
 const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
-  saveSite: (store) =>
-    store.saveSite(
-      createSite({ name: "Paths", language: "en", homeTitle: "Home", notFoundTitle: "Oops" }),
-    ),
+  saveSite: (store) => store.saveSite(testSite()),
   commit: (store) =>
     store.commit([{ type: "put", id: "page:extra", kind: "page", content: { a: 1 } }]),
   putBlob: (store) => store.putBlob(new Uint8Array([1, 2, 3]), "application/octet-stream"),
@@ -77,6 +75,8 @@ const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
       check: "live",
     }),
   updateVersion: (store) => store.updateVersion("v-imported", { name: "Renamed", kept: true }),
+  setVersionThumbnail: (store) =>
+    store.setVersionThumbnail("v-imported", new Uint8Array([0xff, 0xd8, 0xff])),
   deleteVersion: (store) => store.deleteVersion("v-imported"),
   pruneAutoVersions: (store) => {
     store.saveVersion("Daily", "daily");

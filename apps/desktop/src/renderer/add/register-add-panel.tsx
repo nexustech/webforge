@@ -2,6 +2,7 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionsDoc } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import { SquarePlusIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { type AddPreferences, MAX_FAVOURITES, MAX_RECENT } from "../../shared/ipc/prefs.js";
@@ -106,10 +107,10 @@ export function registerAddPanel(
   const sections = addItems(library, "sections");
   const elements = addItems(library, "elements");
   let state: AddPanelState = { tab: "sections", point: null };
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   const setState = (next: Partial<AddPanelState>) => {
     state = { ...state, ...next };
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
   // The + button's place belongs to the page it was clicked on.
   let pageId = ui.getState().pageId;
@@ -225,12 +226,12 @@ export function registerAddPanel(
     return view;
   };
   const subscribe = (listener: () => void) => {
-    listeners.add(listener);
+    const stopListening = listeners.add(listener);
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
     const stopPreferences = preferences?.subscribe(listener);
     return () => {
-      listeners.delete(listener);
+      stopListening();
       stopDocument();
       stopUi();
       stopPreferences?.();

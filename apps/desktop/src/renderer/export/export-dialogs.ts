@@ -1,3 +1,4 @@
+import { emitter } from "@webforge/model/emitter";
 import type { ExportChoices } from "../../shared/ipc/site.js";
 
 /** How the person answered "Add your site's web address?" (X3); `cancel` closes it unanswered. */
@@ -52,18 +53,15 @@ export type ExportDialogs = {
 /** Creates the export's dialogs, none shown. */
 export function createExportDialogs(): ExportDialogs {
   let shown: ExportDialogShown | null = null;
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   const show = (next: ExportDialogShown | null) => {
     shown = next;
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
   return {
     shown: () => shown,
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
     askWebAddress: () =>
       new Promise((resolve) =>

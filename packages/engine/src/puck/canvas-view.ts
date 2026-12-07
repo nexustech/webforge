@@ -1,7 +1,8 @@
 import type { PuckAction } from "@puckeditor/core";
 import { DESKTOP_FROM } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import type { CanvasSize, Unsubscribe, Viewport } from "../canvas-engine.js";
-import { emitter, type PuckHandle, VIEWPORT_WIDTHS, viewportOf } from "./engine-support.js";
+import { type PuckHandle, VIEWPORT_WIDTHS, viewportOf } from "./engine-support.js";
 import { puckPrivateApi } from "./puck-dom.js";
 
 /**
