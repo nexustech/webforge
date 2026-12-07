@@ -12,7 +12,7 @@ const photo = testImage("media-photo", {
   focal: { x: 0.5, y: 0.5 },
 });
 
-const prices = { ...testFile("media-prices", 52_000), name: "prices", fileName: "prices.pdf" };
+const prices = testFile("media-prices", 52_000, { name: "prices", fileName: "prices.pdf" });
 
 describe("the media query (4.12b, AIB-7)", () => {
   it("lists each picture and file by id, with what an app needs to place it", () => {

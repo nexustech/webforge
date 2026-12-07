@@ -50,8 +50,8 @@ export function testImage(id: string, changes: Partial<ImageMeta> = {}): ImageMe
   };
 }
 
-/** A PDF in Media of `size` bytes. */
-export function testFile(id: string, size: number): FileMeta {
+/** A PDF in Media of `size` bytes; `changes` replace parts of it. */
+export function testFile(id: string, size: number, changes: Partial<FileMeta> = {}): FileMeta {
   return {
     id: mediaIdSchema.parse(id),
     kind: "file",
@@ -60,5 +60,6 @@ export function testFile(id: string, size: number): FileMeta {
     fileName: `${id}.pdf`,
     mimeType: "application/pdf",
     size,
+    ...changes,
   };
 }
