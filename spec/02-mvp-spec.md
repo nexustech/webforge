@@ -367,6 +367,8 @@ The detailed work breakdown (one GitHub issue per item), schedule, risks and ope
     - **Theme Studio v2** ([product/23](../research/product/23-theme-studio-from-scratch.md) §9): a view of the editor. Its foundation (TS-17, TS-20, TS-23) before v1.0; the view, one Design panel at three scopes, a lock and code tools in place of the two modes, and the rest after v1.0; TS-4 not adopted for now.
     - **A site from a description** ([product/09 §8](../research/product/09-quick-start-wizard.md#8-addendum-a-site-from-a-description), QS-9…QS-12): a third way in on the start screen, after v1.0, measured first.
     - **Claude or Copilot in the assistant** ([product/14 §11](../research/product/14-in-app-ai-assistant.md#11-addendum-claude-or-copilot-directly)): subscription sign-in is looked at again with a trial (AIA-17), which replaces AIA-14's "not now".
+    - **Ruled the same day, as the code was read:** an optional setting with a safe default is not a change of format for the beta's rule; TS-20's codes and sizes sit in folded groups and UI rule §8.3 is amended; TS-23 means the Theme tab and Theme Studio offer the same settings, before v1.0 unless the beta is ready first; an AI may propose a change to the style brief, which the quick start's description seeds; and the themes' descriptions are one set for people and for an AI.
+    - **Planned as PH5-7** in [`spec/04` §3](04-implementation-plan.md#3-timeline): eighteen items in Phase 5 (5.44 to 5.61, 26.5 days), with the after-v1.0 work listed in Phases 8 and 9.
     - The work items for animations and custom components, with the code each touches: [the implementation plan of 7 Dec 2026](../docs/reviews/2026-12-07-motion-and-ai-plan.md).
 
 ## 8. Business & licensing model (decided 2026-10-19)
