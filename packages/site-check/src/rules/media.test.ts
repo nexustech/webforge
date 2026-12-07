@@ -1,27 +1,28 @@
 import type { MediaMeta } from "@webforge/model";
+import { testFile, testHash, testImage, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
-import { element, file, findIn, image, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { largeFilesRule, largeImagesRule, templateImagesRule } from "./media.js";
 
 const media = (...items: MediaMeta[]) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 describe("large images", () => {
   it("lists each image the site shows that is over 4000 px wide or tall, once", () => {
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Image", "a", { image: { mediaId: "wide" } }),
-        element("Image", "b", { image: { mediaId: "wide" } }),
-        element("Image", "c", { image: { mediaId: "tall" } }),
-        element("Image", "d", { image: { mediaId: "fine" } }),
-        element("Image", "e", { image: { mediaId: "media-gone" } }),
+        testNode("Image", "a", { image: { mediaId: "wide" } }),
+        testNode("Image", "b", { image: { mediaId: "wide" } }),
+        testNode("Image", "c", { image: { mediaId: "tall" } }),
+        testNode("Image", "d", { image: { mediaId: "fine" } }),
+        testNode("Image", "e", { image: { mediaId: "media-gone" } }),
       ],
       {
         media: media(
-          image("wide", { width: 6000, height: 4000 }),
-          image("tall", { width: 3000, height: 4001 }),
-          image("fine", { width: 4000, height: 4000 }),
-          image("unused", { width: 8000, height: 6000 }),
+          testImage("wide", { width: 6000, height: 4000 }),
+          testImage("tall", { width: 3000, height: 4001 }),
+          testImage("fine", { width: 4000, height: 4000 }),
+          testImage("unused", { width: 8000, height: 6000 }),
         ),
       },
     );
@@ -40,19 +41,19 @@ describe("large images", () => {
 describe("large files (F-ED-24)", () => {
   it("tips files over 10 MB that pages or the menu link to, not unlinked ones", () => {
     const link = (mediaId: string) => ({ kind: "file", mediaId });
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Button", "menu", { label: "Menu", link: link("big") }),
-        element("Button", "price", { label: "Prices", link: link("small") }),
-        element("Button", "old", { label: "Old", link: link("hidden"), hidden: true }),
+        testNode("Button", "menu", { label: "Menu", link: link("big") }),
+        testNode("Button", "price", { label: "Prices", link: link("small") }),
+        testNode("Button", "old", { label: "Old", link: link("hidden"), hidden: true }),
       ],
       {
         media: media(
-          file("big", 12_000_000),
-          file("small", 10_000_000),
-          file("hidden", 50_000_000),
-          file("unlinked", 50_000_000),
-          image("photo"),
+          testFile("big", 12_000_000),
+          testFile("small", 10_000_000),
+          testFile("hidden", 50_000_000),
+          testFile("unlinked", 50_000_000),
+          testImage("photo"),
         ),
       },
     );
@@ -70,7 +71,7 @@ describe("large files (F-ED-24)", () => {
           },
         ],
       },
-      media: { ...site.media, ...media(file("brochure", 20_000_000)) },
+      media: { ...site.media, ...media(testFile("brochure", 20_000_000)) },
     };
 
     expect(findIn(largeFilesRule, withMenu)).toEqual([
@@ -85,20 +86,20 @@ describe("large files (F-ED-24)", () => {
 });
 
 describe("pictures from the template (4.12b, AIB-7)", () => {
-  const template = "c".repeat(64);
-  const site = siteWith(
+  const template = testHash("c");
+  const site = testSite(
     [
-      element("Image", "a", { image: { mediaId: "workshop" } }),
-      element("Image", "b", { image: { mediaId: "workshop" } }),
-      element("Image", "c", { image: { mediaId: "own" } }),
-      element("Image", "d", { image: { mediaId: "hidden" }, hidden: true }),
+      testNode("Image", "a", { image: { mediaId: "workshop" } }),
+      testNode("Image", "b", { image: { mediaId: "workshop" } }),
+      testNode("Image", "c", { image: { mediaId: "own" } }),
+      testNode("Image", "d", { image: { mediaId: "hidden" }, hidden: true }),
     ],
     {
       media: media(
-        image("workshop", { hash: template }),
-        image("own", { hash: "d".repeat(64) }),
-        image("hidden", { hash: template }),
-        image("unused", { hash: template }),
+        testImage("workshop", { hash: template }),
+        testImage("own", { hash: testHash("d") }),
+        testImage("hidden", { hash: template }),
+        testImage("unused", { hash: template }),
       ),
     },
   );

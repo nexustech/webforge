@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { testHash } from "@webforge/model/testing";
 import { copyWforgeFixture } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
@@ -37,8 +38,8 @@ const kept = (store: ProjectStore) =>
     documents: store.readVersion(version.id),
   }));
 
-const SITE_HASH = "1".repeat(64);
-const JUNK_HASH = "2".repeat(64);
+const SITE_HASH = testHash("1");
+const JUNK_HASH = testHash("2");
 
 /**
  * A format 1 file written by hand: an automatic version whose `site` document says format 7, and
@@ -157,7 +158,7 @@ describe("storage format 2 (#664)", () => {
     // A version of a document whose blob isn't in the file can't be saved.
     expect(() =>
       store.saveVersion("Broken", "manual", {
-        documents: [{ id: "site", kind: "site", hash: "3".repeat(64) }],
+        documents: [{ id: "site", kind: "site", hash: testHash("3") }],
       }),
     ).toThrow();
     expect(() =>

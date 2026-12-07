@@ -1,4 +1,5 @@
 import { isNodeDoc, type NodeDoc, type PageDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 
 /** Options of {@link largePage}. */
 export type LargePageOptions = {
@@ -19,35 +20,25 @@ export function largePage(options: LargePageOptions = {}): PageDoc {
   for (let s = 1; s <= sections; s++) {
     const questions: NodeDoc[] = [];
     for (let q = 1; q <= questionsPerSection; q++) {
-      questions.push({
-        type: "FaqItem",
-        props: {
-          id: `s${s}-q${q}`,
+      questions.push(
+        testNode("FaqItem", `s${s}-q${q}`, {
           question: `Question ${q} of section ${s}?`,
           answer: `<p>Answer ${q} of section ${s}, with enough words to wrap onto a second line.</p>`,
-        },
-      });
+        }),
+      );
     }
-    content.push({
-      type: "Section",
-      props: {
-        id: `s${s}`,
+    content.push(
+      testNode("Section", `s${s}`, {
         contentWidth: "medium",
         padding: { top: "m", bottom: "m" },
         content: [
-          { type: "Heading", props: { id: `s${s}-heading`, text: `Section ${s}`, size: "medium" } },
-          {
-            type: "Text",
-            props: { id: `s${s}-text-1`, text: `<p>First paragraph of section ${s}.</p>` },
-          },
-          {
-            type: "Text",
-            props: { id: `s${s}-text-2`, text: `<p>Second paragraph of section ${s}.</p>` },
-          },
-          { type: "Faq", props: { id: `s${s}-faq`, title: `FAQ ${s}`, items: questions } },
+          testNode("Heading", `s${s}-heading`, { text: `Section ${s}`, size: "medium" }),
+          testNode("Text", `s${s}-text-1`, { text: `<p>First paragraph of section ${s}.</p>` }),
+          testNode("Text", `s${s}-text-2`, { text: `<p>Second paragraph of section ${s}.</p>` }),
+          testNode("Faq", `s${s}-faq`, { title: `FAQ ${s}`, items: questions }),
         ],
-      },
-    });
+      }),
+    );
   }
   return { root: { props: {} }, content };
 }

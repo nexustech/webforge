@@ -1,21 +1,22 @@
 import type { PageId } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { blockingCount, checkSite, SITE_CHECK_RULES } from "../check.js";
 import { publishGate } from "../publish-gate.js";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import type { CheckReport } from "../types.js";
 import { unpublishedRule } from "./unpublished.js";
 
 /** A home page with a section left out, an element left out inside it, and one in a shown section. */
 const leftOut = () =>
-  siteWith([
-    element("Section", "kept", {
+  testSite([
+    testNode("Section", "kept", {
       hidden: true,
-      content: [element("Heading", "inner", { text: "Hi", hidden: true })],
+      content: [testNode("Heading", "inner", { text: "Hi", hidden: true })],
     }),
-    element("Section", "shown", {
-      content: [element("Heading", "own", { text: "Welcome", hidden: true })],
+    testNode("Section", "shown", {
+      content: [testNode("Heading", "own", { text: "Welcome", hidden: true })],
     }),
   ]);
 
@@ -35,7 +36,7 @@ describe("unpublished (#1512)", () => {
   });
 
   it("leaves out a draft page's, which isn't published anyway", () => {
-    const site = siteWith([element("Heading", "h", { text: "Hi" })]);
+    const site = testSite([testNode("Heading", "h", { text: "Hi" })]);
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
     const winter = "winter" as PageId;
@@ -46,7 +47,7 @@ describe("unpublished (#1512)", () => {
       settings: { ...home.settings, draft: true },
       doc: {
         root: { props: {} },
-        content: [element("Heading", "w", { text: "Soon", hidden: true })],
+        content: [testNode("Heading", "w", { text: "Soon", hidden: true })],
       },
     };
     site.pageOrder.push(winter);

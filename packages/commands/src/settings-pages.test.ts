@@ -5,6 +5,7 @@ import {
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
+import { testHash } from "@webforge/model/testing";
 import { CATALOGUE, SHARED_STYLE_FIELDS } from "@webforge/site-components/catalogue-data";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -375,7 +376,7 @@ const withMedia =
     doc.media["media-menu" as MediaId] = {
       id: "media-menu" as MediaId,
       kind: "file",
-      hash: "c".repeat(64),
+      hash: testHash("c"),
       name: "menu",
       fileName: "menu.pdf",
       mimeType: "application/pdf",

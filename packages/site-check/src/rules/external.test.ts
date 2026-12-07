@@ -1,7 +1,8 @@
 import type { SiteDoc } from "@webforge/model";
+import { testHash, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { externalResourcesRule } from "./external.js";
 
 /** `site` with code of its own and the addresses Settings allow. */
@@ -12,16 +13,16 @@ const withCode = (site: SiteDoc, code: Partial<SiteDoc["code"]>, allowed: string
 });
 
 describe("externalResources (C8, 3.9)", () => {
-  const widget = element("CustomCode", "widget", {
+  const widget = testNode("CustomCode", "widget", {
     code: '<script src="https://cdn.example.com/widget.js"></script><p>Hi</p>',
   });
-  const hidden = element("CustomCode", "old", {
+  const hidden = testNode("CustomCode", "old", {
     code: '<img src="https://img.example.com/old.png">',
     hidden: true,
   });
 
   it("finds each file Custom Code and the site's own code load from other websites", () => {
-    const site = withCode(siteWith([widget, hidden]), {
+    const site = withCode(testSite([widget, hidden]), {
       head: '<link rel="stylesheet" href="https://fonts.example.com/inter.css">',
       css: ".hero { background: url(https://img.example.com/hero.jpg); }",
       js: 'loadScript("https://cdn.example.com/chat.js");',
@@ -56,10 +57,10 @@ describe("externalResources (C8, 3.9)", () => {
     const kept = {
       url: "https://cdn.example.com/widget.js",
       file: "widget-1a2b3c4d.js",
-      hash: "c".repeat(64),
+      hash: testHash("c"),
       mime: "text/javascript",
     };
-    const site = withCode(siteWith([widget]), {
+    const site = withCode(testSite([widget]), {
       js: 'loadScript("//cdn.example.com/widget.js");',
       bundled: [kept],
     });
@@ -70,7 +71,7 @@ describe("externalResources (C8, 3.9)", () => {
   });
 
   it("finds nothing Settings allow, once confirmed, and stops the export for the rest", () => {
-    const site = withCode(siteWith([widget]), {}, ["https://cdn.example.com/"]);
+    const site = withCode(testSite([widget]), {}, ["https://cdn.example.com/"]);
 
     expect(
       externalResourcesRule.check({ site, catalogue: CATALOGUE, allowListConfirmed: true }),
@@ -79,7 +80,7 @@ describe("externalResources (C8, 3.9)", () => {
   });
 
   it("lets the site file's own allow-list allow nothing until the owner confirms it (#649)", () => {
-    const site = withCode(siteWith([widget]), {}, ["https://cdn.example.com/"]);
+    const site = withCode(testSite([widget]), {}, ["https://cdn.example.com/"]);
 
     expect(findIn(externalResourcesRule, site)).toHaveLength(1);
     expect(

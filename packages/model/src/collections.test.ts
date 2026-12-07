@@ -21,8 +21,9 @@ import type { CollectionId, MediaId, MenuItemId, PageId } from "./ids.js";
 import { syncMenuWithPages } from "./menu-sync.js";
 import { migrateSite, SiteFormatError } from "./migrations.js";
 import { rewriteRichTextLinks, richTextHref, richTextLinkValue } from "./rich-text-links.js";
-import { createSite, type PageEntry, type SiteDoc, siteDocSchema } from "./site-doc.js";
+import { type PageEntry, type SiteDoc, siteDocSchema } from "./site-doc.js";
 import { siteSnapshotSchema } from "./site-snapshot.js";
+import { testSite } from "./testing.js";
 import { siteToSnapshot } from "./to-snapshot.js";
 
 const BLOG = "blog000000000000" as CollectionId;
@@ -67,12 +68,7 @@ function post(id: string, slug: string, entry?: Record<string, string>): PageEnt
 
 /** A new site with the Blog and `posts`, before "Page not found". */
 function siteWith(...posts: PageEntry[]): SiteDoc {
-  const site = createSite({
-    name: "Rosa's Bakery",
-    language: "en-GB",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
-  });
+  const site = testSite();
   site.collections[BLOG] = blog();
   for (const each of posts) {
     site.pages[each.id] = each;
@@ -541,12 +537,7 @@ describe("a Blog's own pages (6.10b)", () => {
       kind: "tags",
       tags: [{ name: "News", path: "blog/tag/news" }],
     });
-    expect(
-      siteToSnapshot(
-        createSite({ name: "x", language: "en", homeTitle: "Home", notFoundTitle: "?" }),
-        new Map(),
-      ).collections,
-    ).toBeUndefined();
+    expect(siteToSnapshot(testSite(), new Map()).collections).toBeUndefined();
   });
 
   it("keeps pages out of the folders the export writes the Blog's pages to", () => {

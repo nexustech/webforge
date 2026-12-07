@@ -1,4 +1,5 @@
 import type { EditorLevel } from "@webforge/editor-ui";
+import { emitter } from "@webforge/model/emitter";
 import type { ComponentType } from "react";
 
 /**
@@ -61,13 +62,13 @@ export type PanelRegistry = {
 /** Creates an empty registry. */
 export function createPanelRegistry(): PanelRegistry {
   const panels = new Map<string, Panel>();
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   const showListeners = new Set<(id: string, reveal?: string) => void>();
   let snapshot: readonly Panel[] = [];
 
   const changed = () => {
     snapshot = [...panels.values()];
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 
   return {
@@ -86,10 +87,7 @@ export function createPanelRegistry(): PanelRegistry {
     },
     list: () => snapshot,
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
     show(id, reveal) {
       for (const listener of showListeners) {

@@ -1,3 +1,5 @@
+import { emitter } from "@webforge/model/emitter";
+
 /**
  * The first-time tips (OB-4, 5.4a), each shown the first time the person reaches its place:
  * - `selection`: the first element selected on the page;
@@ -43,16 +45,13 @@ export function whenClosed(
 
 /** A {@link FirstTips}, one per window. */
 export function createFirstTips(): FirstTips {
-  const listeners = new Set<(tip: TipId) => void>();
+  const listeners = emitter<TipId>();
   return {
     reached(tip) {
-      for (const listener of listeners) listener(tip);
+      listeners.emit(tip);
     },
     onReached(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
   };
 }
