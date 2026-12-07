@@ -12,7 +12,7 @@ export type CaptureKind = "png" | "pdf";
  * What a page is drawn as: a file it's saved as, or a version's picture (#1561), the top of the
  * page as a site's picture shows it (`SITE_PICTURE`), as a JPEG.
  */
-export type DrawKind = CaptureKind | "thumbnail";
+type DrawKind = CaptureKind | "thumbnail";
 
 /** The window a page is drawn in, as much of Electron's `BrowserWindow` as is used. */
 export type CaptureWindow = {
