@@ -107,7 +107,6 @@ export function MediaPanel({
     pages: number;
     shared: readonly string[];
   }>();
-  // Read when the panel acts, not as it draws: Storybook draws it without the preload API (2.16).
   const list = Object.values(items);
   // Undo or another change can take the chosen item away.
   const selected = selectedId === undefined ? undefined : items[selectedId];

@@ -1,5 +1,6 @@
 import { type FormPart, type FormSpec, type FormValues, formPart } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { emitter } from "@webforge/model/emitter";
 
 /** Where a part of Settings is listed (LF-12): the app's own, or the open site's. */
 export type SettingsHeading = "app" | "site";
@@ -55,10 +56,10 @@ export type SettingsRegistry = {
 /** Creates an empty registry. */
 export function createSettingsRegistry(): SettingsRegistry {
   const entries = new Map<string, SettingsEntry>();
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   let host: ((request: SettingsShowRequest) => void) | undefined;
   const changed = () => {
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
   const HEADINGS: readonly SettingsHeading[] = ["app", "site"];
   return {
@@ -75,10 +76,7 @@ export function createSettingsRegistry(): SettingsRegistry {
       };
     },
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
     show(part, group) {
       const shows = host;
