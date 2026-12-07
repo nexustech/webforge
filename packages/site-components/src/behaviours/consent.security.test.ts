@@ -2,18 +2,13 @@
 // restored by #650.
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { NodeDoc, SiteAnalytics } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { consentBannerHtml } from "../consent-banner.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 describe("security review export-1: an element's Advanced attributes and the consent banner", () => {
   it("an element's Advanced data attributes cannot stand in for the consent banner", () => {
@@ -28,8 +23,7 @@ describe("security review export-1: an element's Advanced attributes and the con
     const html =
       renderNodesToHtml([heading], siteLibrary, EDITOR_RENDER_CONTEXT) +
       consentBannerHtml({ measurementId: "G-OWNER12345", consentBanner: true }, siteTextFor("en"));
-    const happy = new Window({ url: "https://rosas-bakery.example/" });
-    windows.push(happy);
+    const happy = openWindow({ url: "https://rosas-bakery.example/" });
     happy.document.body.innerHTML = html;
     happy.eval(BEHAVIOUR_SCRIPTS.consent ?? "");
     const scripts = [...happy.document.head.querySelectorAll("script")].map((s) =>
@@ -45,18 +39,12 @@ describe("security review export-1: an element's Advanced attributes and the con
 
 describe("security review export-4: GA4 with the consent banner turned off", () => {
   it("keeps analytics_storage denied on first view when no banner asks", () => {
-    const happy = new Window({ url: "https://rosas-bakery.example/" });
-    windows.push(happy);
+    const happy = openWindow({ url: "https://rosas-bakery.example/" });
     const window = happy as unknown as typeof globalThis & { dataLayer?: unknown[] };
     const { document } = window;
     const analytics: SiteAnalytics = { measurementId: "G-ABC123DEF4", consentBanner: false };
     document.body.innerHTML = consentBannerHtml(analytics, siteTextFor("en"));
-    new Function("window", "document", "HTMLElement", "Event", BEHAVIOUR_SCRIPTS.consent ?? "")(
-      window,
-      document,
-      window.HTMLElement,
-      window.Event,
-    );
+    runBehaviour("consent", window);
     const commands = (window.dataLayer ?? []).map((e) => Array.from(e as ArrayLike<unknown>));
     const granted = commands.some(
       (c) =>

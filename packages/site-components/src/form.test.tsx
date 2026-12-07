@@ -1,20 +1,16 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { httpsAddress } from "@webforge/model";
-import { Window } from "happy-dom";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { pageOf } from "./component-test-kit.test-helper.js";
 import { FormField, formAction, netlifyFormName, SiteForm } from "./form.js";
 
 const siteText = siteTextFor("en");
-const happy = new Window();
-afterAll(() => happy.happyDOM.close());
 
 /** `node` rendered as the export renders it, parsed, so tests don't depend on attribute order. */
 function drawn(node: ReactElement) {
-  const host = happy.document.createElement("div");
-  host.innerHTML = renderToStaticMarkup(node);
-  return host;
+  return pageOf(renderToStaticMarkup(node)).body;
 }
 
 /** An element's attributes by name (happy-dom's elements, typed by what's read). */

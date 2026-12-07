@@ -1,23 +1,15 @@
 import { t } from "@webforge/i18n/components";
 import type { NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CATALOGUE, hiddenFieldsOf } from "../catalogue-data.js";
+import { pageOf } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary } from "./index.js";
 
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
 /** A page of `nodes`, to query. */
 function page(nodes: readonly NodeDoc[]) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT);
-  return happy.document;
+  return pageOf(renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT));
 }
 
 /** A price list of three columns, with `props` over that. */

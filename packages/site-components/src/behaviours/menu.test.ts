@@ -1,7 +1,6 @@
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
@@ -32,31 +31,20 @@ const CONTEXT: RenderContext = {
   ],
 };
 
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
 /**
  * A page of its own with the Header, and `menu.js` run on it unless `script` is false: each test
  * gets a fresh document, so no test's listeners reach another's. The menu and dropdowns are those
  * of small screens, where the dropdowns sit inside the menu.
  */
 function page(script = true) {
-  const happy = new Window();
-  windows.push(happy);
+  const happy = openWindow();
   // Seen through the DOM's own types, which the script is checked against.
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = renderNodesToHtml(starterLayout("Bakery").header, siteLibrary, CONTEXT);
   if (script) {
     // A classic script, as webforge.js runs it, given this page's globals.
-    new Function("document", "Node", "Element", "HTMLDetailsElement", BEHAVIOUR_SCRIPTS.menu ?? "")(
-      document,
-      window.Node,
-      window.Element,
-      window.HTMLDetailsElement,
-    );
+    runBehaviour("menu", window);
   }
   const find = <T extends Element>(selector: string) => {
     const element = document.querySelector<T>(selector);
