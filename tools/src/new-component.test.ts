@@ -1,14 +1,13 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { type Names, namesOf } from "@webforge/tools/lib/names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkHelp, HELP_PATHS } from "./check-help.js";
 import {
   categoriesIn,
   main,
   moduleFile,
-  type Names,
-  namesOf,
   newComponent,
   registerInCatalogue,
   registerInHelpPage,
@@ -21,25 +20,7 @@ import {
 // `pnpm new-component` (2.19). These check what it writes and where; the last checks that the help
 // pages pass `pnpm help-check` with new components on them (#979).
 
-const names = namesOf("PriceList") as Names;
-
-describe("new-component's names", () => {
-  it("names a family after its component type", () => {
-    expect(namesOf("PriceList")).toEqual({
-      type: "PriceList",
-      file: "price-list",
-      camel: "priceList",
-      label: "Price list",
-    });
-    expect(namesOf("Badge")).toMatchObject({ file: "badge", camel: "badge", label: "Badge" });
-  });
-
-  it("refuses a type that isn't PascalCase", () => {
-    for (const bad of ["priceList", "Price-List", "Price List", ""]) {
-      expect(namesOf(bad), bad).toMatch(/isn't a component type/);
-    }
-  });
-});
+const names = namesOf("PriceList", { what: "a component type", example: "PriceList" }) as Names;
 
 describe("new-component's files", () => {
   it("writes a section with defineSection and the primitives, its strings by key", () => {
@@ -103,10 +84,36 @@ describe("new-component's registration", () => {
     expect(registered).toContain("  basicComponents,\n  priceListComponents,\n);");
   });
 
-  it("refuses a catalogue index without createLibrary", () => {
+  it("refuses a catalogue index without createLibrary( … ), or one it never closes", () => {
     expect(() => registerInCatalogue('import { a } from "./a.js";\n', names)).toThrow(
-      "createLibrary",
+      'can\'t find "createLibrary("',
     );
+    expect(() => registerInCatalogue("export const siteLibrary = createLibrary(\n", names)).toThrow(
+      'can\'t find the end of "createLibrary("',
+    );
+  });
+
+  it("refuses a strings index without the families' list or the components' object", () => {
+    const index = [
+      'import { basic } from "./basic.js";',
+      "",
+      "export const componentFamilies = { basic } as const;",
+      "",
+      "export const components = {",
+      "  ...basic,",
+      "} as const;",
+      "",
+    ].join("\n");
+
+    expect(() => registerInStrings(index.replace("componentFamilies", "families"), names)).toThrow(
+      'can\'t find "export const componentFamilies = {"',
+    );
+    expect(() =>
+      registerInStrings(index.replace("export const components", "const all"), names),
+    ).toThrow('can\'t find "export const components = {"');
+    expect(() =>
+      registerInStrings(index.replace("  ...basic,\n} as const;", "  ...basic,\n};"), names),
+    ).toThrow('can\'t find the end of "export const components = {"');
   });
 
   it("adds the family's strings, the families' list on one line or wrapped", () => {
@@ -319,7 +326,7 @@ describe("newComponent", () => {
 
   it("refuses a name that isn't a component type", () => {
     expect(() => newComponent(request({ type: "price" }), repository(), NO_STEPS)).toThrow(
-      "isn't a component type",
+      '"price" isn\'t a component type: use PascalCase, such as PriceList',
     );
   });
 });

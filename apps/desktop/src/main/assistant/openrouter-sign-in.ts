@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { errnoOf } from "@webforge/errors";
+import { onUsablePort } from "@webforge/publish/ports";
 import { z } from "zod";
 
 /**
@@ -107,8 +108,15 @@ async function listenOnLoopback(
       });
     });
   for (let attempt = 1; ; attempt++) {
-    const first = await listen("127.0.0.1", 0);
-    const { port } = first.address() as AddressInfo;
+    // A port the browser is sent to: never one it refuses (#1492).
+    const { server: first, port } = await onUsablePort(async () => {
+      const server = await listen("127.0.0.1", 0);
+      return {
+        server,
+        port: (server.address() as AddressInfo).port,
+        close: () => void server.close(),
+      };
+    });
     try {
       const second = await listen("::1", port);
       return {

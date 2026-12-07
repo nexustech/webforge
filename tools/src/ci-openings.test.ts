@@ -1,10 +1,10 @@
+import type { GhAsync } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
 import {
   BUDGET,
   BudgetSpent,
   counted,
   cutShort,
-  type Gh,
   isE2eJob,
   linesOf,
   main,
@@ -67,7 +67,7 @@ describe("counted (#1903)", () => {
   it("tries a 502 again after each pause, counting every try", async () => {
     const answers = [failure("Server Error (HTTP 502)"), "the log"];
     const pauses: number[] = [];
-    const gh: Gh = async () => {
+    const gh: GhAsync = async () => {
       const next = answers.shift();
       if (next instanceof Error) throw next;
       return next ?? "";
@@ -81,7 +81,7 @@ describe("counted (#1903)", () => {
 
   it("gives up after its retries, and never retries a refusal", async () => {
     let tries = 0;
-    const always502: Gh = async () => {
+    const always502: GhAsync = async () => {
       tries++;
       throw failure("Server Error (HTTP 502)");
     };
@@ -90,7 +90,7 @@ describe("counted (#1903)", () => {
     expect(tries).toBe(1 + RETRY_PAUSES_MS.length);
 
     tries = 0;
-    const notFound: Gh = async () => {
+    const notFound: GhAsync = async () => {
       tries++;
       throw failure("Not Found (HTTP 404)");
     };
@@ -115,7 +115,7 @@ describe("main's budget (#1903)", () => {
   /** A `gh` answering as GitHub would for `runs` runs of `jobs` E2E jobs each, counting calls. */
   function fakeGh(runs: number, jobs: number, remaining = 5000) {
     const asked: string[][] = [];
-    const gh: Gh = async (args) => {
+    const gh: GhAsync = async (args) => {
       asked.push([...args]);
       const [command, path = ""] = args;
       if (path === "rate_limit") return `${remaining}\n1796261837\n`;

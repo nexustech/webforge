@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { type Gh, parseArgs, stageRollout, withStagingPercentage } from "./stage-rollout.js";
+import { parseArgs, stageRollout, withStagingPercentage } from "./stage-rollout.js";
 
 const FEED = `version: 1.2.0
 files:

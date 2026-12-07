@@ -20,39 +20,26 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { optionIn } from "@webforge/tools/lib/args";
+import { type Names, namesOf } from "@webforge/tools/lib/names";
+import { formatWritten } from "@webforge/tools/lib/run";
+import {
+  addEntry,
+  addImport,
+  addImportLine,
+  insertAfter,
+  insertBefore,
+} from "@webforge/tools/lib/text-edits";
 
 /** What can be scaffolded. */
 export type What = "area" | "panel" | "commands" | "field-kind" | "ipc-domain";
 
 const WHATS: readonly What[] = ["area", "panel", "commands", "field-kind", "ipc-domain"];
 
-/** Something's names, from its PascalCase name: `OpeningTimes`. */
-export type Names = {
-  /** "OpeningTimes": components, types and functions (`OpeningTimesPanel`). */
-  readonly pascal: string;
-  /** "opening-times": files and folders. */
-  readonly file: string;
-  /** "openingTimes": values, keys and ids. */
-  readonly camel: string;
-  /** "Opening times": its English name, until someone words it. */
-  readonly label: string;
-};
-
-/** The names of `name`, or why it can't be one. */
-export function namesOf(name: string): Names | string {
-  if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
-    return `"${name}" isn't a name: use PascalCase, such as OpeningTimes`;
-  const words = name.split(/(?=[A-Z])/);
-  return {
-    pascal: name,
-    file: words.map((word) => word.toLowerCase()).join("-"),
-    camel: name.charAt(0).toLowerCase() + name.slice(1),
-    label: [words[0], ...words.slice(1).map((word) => word.toLowerCase())].join(" "),
-  };
-}
+/** What scaffold names: in its refusal of a name that isn't PascalCase. */
+const NAME = { what: "a name", example: "OpeningTimes" } as const;
 
 /** The camelCase name of folder `folder`: "opening-times" → "openingTimes". */
 const camelOf = (folder: string) =>
@@ -88,65 +75,6 @@ export type Plan = {
   readonly edits: Readonly<Record<string, readonly ((text: string) => string)[]>>;
   readonly next: readonly string[];
 };
-
-// Text edits. Each finds its place by what's there and throws when it isn't: the scaffold's tests
-// run them on the repository's files, so a moved anchor fails a test before anyone runs it.
-
-/** `text` with `insertion` before `anchor`'s first occurrence (after `from`, if given). */
-export function insertBefore(text: string, anchor: string, insertion: string, from = 0): string {
-  const at = text.indexOf(anchor, from);
-  if (at === -1) throw new Error(`can't find ${JSON.stringify(anchor.trim())}`);
-  return `${text.slice(0, at)}${insertion}${text.slice(at)}`;
-}
-
-/** `text` with `insertion` after `anchor`'s first occurrence. */
-export function insertAfter(text: string, anchor: string, insertion: string): string {
-  const at = text.indexOf(anchor);
-  if (at === -1) throw new Error(`can't find ${JSON.stringify(anchor.trim())}`);
-  return `${text.slice(0, at + anchor.length)}${insertion}${text.slice(at + anchor.length)}`;
-}
-
-/** `text` with `line` after its last import. */
-export function addImportLine(text: string, line: string): string {
-  const imports = [...text.matchAll(/^import [^;]*;$/gm)];
-  const last = imports.at(-1);
-  if (last === undefined) return `${line}\n${text}`;
-  const end = last.index + last[0].length + 1;
-  return `${text.slice(0, end)}${line}\n${text.slice(end)}`;
-}
-
-/**
- * `text` importing `name` from `module`: added to an import of that module if there is one (a
- * type-only import if `type`), else a new import.
- */
-export function addImport(text: string, module: string, name: string, type = false): string {
-  const escaped = module.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const existing = new RegExp(`import ${type ? "type " : ""}\\{([^}]*)\\} from "${escaped}";`).exec(
-    text,
-  );
-  if (existing !== null) {
-    const names =
-      existing[1]
-        ?.split(",")
-        .map((each) => each.trim())
-        .filter((each) => each !== "") ?? [];
-    if (names.includes(name)) return text;
-    const replaced = `import ${type ? "type " : ""}{ ${[...names, name].join(", ")} } from "${module}";`;
-    return text.replace(existing[0], replaced);
-  }
-  return addImportLine(text, `import ${type ? "type " : ""}{ ${name} } from "${module}";`);
-}
-
-/** `text` with `entry` last in the list or object that `opening` starts and `closing` ends. */
-export function addEntry(text: string, opening: string, closing: string, entry: string): string {
-  const start = text.indexOf(opening);
-  if (start === -1) throw new Error(`can't find ${JSON.stringify(opening)}`);
-  const end = text.indexOf(closing, start);
-  if (end === -1) throw new Error(`can't find the end of ${JSON.stringify(opening)}`);
-  // A closing on a line of its own ("\n}") stays there: the entry goes on the line before it.
-  const at = closing.startsWith("\n") ? end + 1 : end;
-  return `${text.slice(0, at)}  ${entry}\n${text.slice(at)}`;
-}
 
 // Strings: each area's in packages/i18n/src/en/<area>.ts, registered in en.ts.
 
@@ -1138,7 +1066,7 @@ export function planFor(
     today = new Date().toISOString().slice(0, 10),
   }: { root?: string; folder?: string; scope?: Scope; reach?: IpcReach; today?: string } = {},
 ): Plan {
-  const names = namesOf(name);
+  const names = namesOf(name, NAME);
   if (typeof names === "string") throw new Error(names);
   // Without --area, the name's own folder: `panel Notes` makes the notes area.
   const area = () => {
@@ -1169,16 +1097,6 @@ export type ScaffoldResult = {
   readonly next: readonly string[];
 };
 
-/** Formats `files` in the repository at `root` with Biome; false if it couldn't. */
-function formatWithBiome(files: readonly string[], root: string): boolean {
-  const biome = spawnSync("pnpm", ["exec", "biome", "check", "--write", ...files], {
-    cwd: root,
-    stdio: "ignore",
-    shell: true,
-  });
-  return biome.status === 0;
-}
-
 /**
  * Carries out `plan` in the repository at `root`, then formats what it wrote and changed as the
  * repository formats its files (`format`, Biome unless given; `false` not at all). Everything is
@@ -1187,7 +1105,7 @@ function formatWithBiome(files: readonly string[], root: string): boolean {
 export function scaffold(
   plan: Plan,
   root = ".",
-  format: ((files: readonly string[], root: string) => boolean) | false = formatWithBiome,
+  format: ((files: readonly string[], root: string) => boolean) | false = formatWritten,
 ): ScaffoldResult {
   for (const path of Object.keys(plan.files)) {
     if (existsSync(join(root, path))) throw new Error(`${path} exists already: pick another name`);
@@ -1227,12 +1145,6 @@ export function applyEdits(plan: Plan, root = "."): Record<string, string> {
   return changed;
 }
 
-/** `--name`'s value in `args`, if there is one. */
-const option = (args: readonly string[], name: string) => {
-  const at = args.indexOf(name);
-  return at === -1 ? undefined : args[at + 1];
-};
-
 const USAGE = [
   "Usage:",
   "  pnpm scaffold area <Name> [--window]",
@@ -1248,7 +1160,7 @@ export function main(
   args: readonly string[] = process.argv.slice(2),
   {
     root = ".",
-    format = formatWithBiome,
+    format = formatWritten,
   }: {
     readonly root?: string;
     readonly format?: ((files: readonly string[], root: string) => boolean) | false;
@@ -1261,8 +1173,8 @@ export function main(
     return;
   }
   try {
-    const folder = option(args, "--area");
-    const why = option(args, "--app");
+    const folder = optionIn(args, "--area");
+    const why = optionIn(args, "--app");
     const reach: IpcReach | undefined = args.includes("--site")
       ? { site: true }
       : why === undefined

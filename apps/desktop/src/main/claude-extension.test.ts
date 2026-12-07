@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { BRIDGE_ENV } from "@webforge/mcp-bridge";
 import { buildBridge } from "@webforge/mcp-bridge/build";
+import { usablePort } from "@webforge/publish/ports";
 import { scaledTestTimeout, tempDirFactory, tempDirForFile } from "@webforge/test-utils/vitest";
 import { Ajv } from "ajv";
 import { unzipSync } from "fflate";
@@ -223,7 +224,8 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
     "connects Claude to Webforge once installed with the key, as Claude Desktop runs it",
     async () => {
       const listener: McpListener = await startMcpListener({
-        port: 0,
+        // A port the MCP client's fetch reaches: never one it refuses (#1492).
+        port: await usablePort(),
         authenticate: async (key) => (key === KEY ? CLAUDE : undefined),
         proofOf: async (id) => (id === CLAUDE.id ? PROOF : null),
         serverFor: (app) =>

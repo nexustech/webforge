@@ -1,6 +1,7 @@
 import { request } from "node:http";
 import { type AddressInfo, Server } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { refuseFirstPort } from "../refused-port.test-helper.js";
 import { challengeFor, createOpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /** A fake OpenRouter: hands out `key` for `code` with the right verifier, keeping what it got. */
@@ -167,6 +168,18 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
     expect(Number(callback.port)).toBe(ports[2]);
     const page = await get(`${callback}?code=the-code&state=${url.searchParams.get("state")}`);
     expect(page.status).toBe(200);
+    expect(await signedIn).toEqual({ status: "signed-in", key: "sk-or-v1-new" });
+  });
+
+  it("never sends the browser to a port it refuses, which the system may give (#1492)", async () => {
+    refuseFirstPort();
+    const fake = openRouter();
+    const signedIn = signInWith(fake).start("browser");
+    const callback = new URL((await authUrl(fake)).searchParams.get("callback_url") ?? "");
+    expect(Number(callback.port)).not.toBe(6000);
+    vi.restoreAllMocks();
+    const state = (await authUrl(fake)).searchParams.get("state");
+    expect((await get(`${callback}?code=the-code&state=${state}`)).status).toBe(200);
     expect(await signedIn).toEqual({ status: "signed-in", key: "sk-or-v1-new" });
   });
 
