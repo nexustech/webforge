@@ -1,17 +1,7 @@
 import type { Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
 import type { IpcMain } from "electron";
-import {
-  type ClassCatalogueJob,
-  type ClassCssJob,
-  type ClassesOutcome,
-  type CompileCssJob,
-  type CompileCssOutcome,
-  canvasStylesOutcomeSchema,
-  type ItemHtmlJob,
-  type ItemHtmlOutcome,
-  type ItemHtmlRequest,
-} from "../shared/export-worker-protocol.js";
+import type { ItemHtmlRequest } from "../shared/export-worker-protocol.js";
 import type {
   CanvasCssRequest,
   CanvasCssResult,
@@ -58,9 +48,8 @@ export function createCanvasStyles(
   families?: (theme: ThemeTokens) => Promise<CatalogueFont[]>,
 ): CanvasStyles {
   const request = createWorkerRequests<
-    CompileCssOutcome | ClassesOutcome | ItemHtmlOutcome,
-    CompileCssJob | ClassCatalogueJob | ClassCssJob | ItemHtmlJob
-  >(startWorker, canvasStylesOutcomeSchema, timeoutMs);
+    "compile-css" | "class-catalogue" | "class-css" | "item-html"
+  >(startWorker, timeoutMs);
   return {
     start: request.start,
     compileCss: async (css) => {

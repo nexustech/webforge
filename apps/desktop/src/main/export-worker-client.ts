@@ -1,10 +1,8 @@
-import {
-  type ExportJob,
-  type ExportOutcome,
-  exportOutcomeSchema,
-  type PublishJob,
-  type PublishOutcome,
-  publishOutcomeSchema,
+import type {
+  ExportJob,
+  ExportOutcome,
+  PublishJob,
+  PublishOutcome,
 } from "../shared/export-worker-protocol.js";
 import { type PublishProgress, publishProgressSchema } from "../shared/ipc/publish.js";
 import { type ExportProgress, exportProgressSchema } from "../shared/ipc/site.js";
@@ -73,7 +71,6 @@ export function createExportRunner(
 
   const runOne = async (job: ExportJob, options: ExportOptions): Promise<ExportOutcome> => {
     const result = await channel.run(job, {
-      outcome: exportOutcomeSchema,
       timeoutMs,
       signal: options.signal,
       // An export's own stages: the worker sends nothing else for an export.
@@ -103,7 +100,6 @@ export function createExportRunner(
     publish: (job, options) =>
       queued(async (): Promise<PublishOutcome> => {
         const result = await channel.run(job, {
-          outcome: publishOutcomeSchema,
           timeoutMs: publishTimeoutMs,
           signal: options.signal,
           // A publish's own stages: the worker sends nothing else for a publish.

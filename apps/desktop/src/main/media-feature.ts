@@ -1,9 +1,4 @@
 import type { Protocol } from "electron";
-import {
-  type ThumbnailJob,
-  type ThumbnailOutcome,
-  thumbnailOutcomeSchema,
-} from "../shared/export-worker-protocol.js";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import type { AppFeature } from "./app-feature.js";
 import { registerIpcHandler } from "./ipc.js";
@@ -37,11 +32,7 @@ export type MediaFeatureDeps = {
  * when the site closes or another opens.
  */
 export function mediaFeature(deps: MediaFeatureDeps): AppFeature {
-  const requestThumbnail = createWorkerRequests<ThumbnailOutcome, ThumbnailJob>(
-    deps.startWorker,
-    thumbnailOutcomeSchema,
-    60_000,
-  );
+  const requestThumbnail = createWorkerRequests<"thumbnail">(deps.startWorker, 60_000);
   const respond = createMediaResponder({
     readMedia: (hash) => deps.session.readOpenMedia(hash),
     makeThumbnail: async (data, mimeType) => {
