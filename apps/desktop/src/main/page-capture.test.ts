@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SITE_PICTURE } from "../shared/site-picture.js";
 import {
   CaptureTimeout,
   type CaptureWindow,
@@ -116,6 +117,35 @@ describe("createPageCapture (5.22)", () => {
     expect(params.get("Page.captureScreenshot")).toMatchObject({
       clip: { height: MAX_IMAGE_HEIGHT },
     });
+  });
+
+  it("draws a version's picture as the top of the page, a JPEG at the saved width (#1561)", async () => {
+    const tall = windowOf(3200);
+    const drawn = await createPageCapture(() => tall.window as unknown as CaptureWindow)(
+      "http://x/",
+      SITE_PICTURE.width,
+      "thumbnail",
+    );
+    expect(drawn.cut).toBe(false);
+    expect(tall.params.get("Page.captureScreenshot")).toEqual({
+      format: "jpeg",
+      quality: SITE_PICTURE.quality,
+      clip: {
+        x: 0,
+        y: 0,
+        width: SITE_PICTURE.width,
+        height: SITE_PICTURE.height,
+        scale: SITE_PICTURE.savedWidth / SITE_PICTURE.width,
+      },
+    });
+    // A page shorter than the picture: all of it.
+    const short = windowOf(500);
+    await createPageCapture(() => short.window as unknown as CaptureWindow)(
+      "http://x/",
+      SITE_PICTURE.width,
+      "thumbnail",
+    );
+    expect(short.params.get("Page.captureScreenshot")).toMatchObject({ clip: { height: 500 } });
   });
 
   it("prints a PDF as wide as the device, with its backgrounds and no margins", async () => {

@@ -1,5 +1,7 @@
 import { fillFromSitePackage } from "@webforge/storage";
 import type { IpcMain } from "electron";
+import type { PreviewPage } from "../shared/ipc/preview.js";
+import type { SiteContent } from "../shared/ipc/site.js";
 import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
 import type { AppFeature } from "./app-feature.js";
 import { e2eValue } from "./e2e-hooks.js";
@@ -12,8 +14,18 @@ import type { ProjectSession } from "./project-session.js";
 export type VersionsOptions = {
   readonly session: Pick<ProjectSession, "forSession" | "create" | "cleanUp">;
   readonly dialogs: Pick<ProjectDialogs, "chooseNewProjectPath">;
-  /** A JPEG of the canvas as it is now, for a version's picture; none when it can't be taken. */
-  readonly captureCanvas: () => Promise<Uint8Array | undefined>;
+  /**
+   * A version's picture (#1561): page `page` of `site`, drawn off screen as the export draws it,
+   * the top of it as a JPEG; none when it can't be drawn. Never the editor's canvas, with its
+   * outlines, badges and grips (anti-pattern 26).
+   */
+  readonly pictureOf: (
+    sessionId: string,
+    site: SiteContent,
+    page: PreviewPage,
+  ) => Promise<Uint8Array | undefined>;
+  /** Tells the window version `id` of opening `sessionId` is saved, which then asks for its picture. */
+  readonly saved?: (sessionId: string, id: string) => void;
   /** How many of Webforge's own versions the person keeps (P3). */
   readonly versionsKept: () => Promise<number>;
   /** Runs before another site replaces the open one, as for Open Site (the Recent list's picture). */
@@ -73,13 +85,16 @@ export function registerVersionsHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   options: VersionsOptions,
 ): Versions {
-  const { session, dialogs, captureCanvas, versionsKept, beforeSwitch, flush } = options;
+  const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
   const { queue } = options;
   const now = options.now ?? Date.now;
   const slowSaveMs = options.slowSaveMs ?? 0;
   /** When each opening's last version before a change to every page was saved. */
   const lastBeforeSiteWide = new Map<string, number>();
-  /** Saves the site's file as it is as a version of the opening `sessionId`, with its picture. */
+  /**
+   * Saves the site's file as it is as a version of the opening `sessionId`. Its picture comes
+   * after (#1561): drawing it takes a build, which the save doesn't wait for.
+   */
   const save = async (
     sessionId: string,
     name: string,
@@ -99,8 +114,8 @@ export function registerVersionsHandlers(
     if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
     // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
     await flush?.();
-    const [thumbnail, kept] = await Promise.all([captureCanvas(), versionsKept()]);
-    const saved = await site.saveVersion({ name, reason, thumbnail, kept });
+    const saved = await site.saveVersion({ name, reason, kept: await versionsKept() });
+    if (saved.status === "saved") options.saved?.(sessionId, saved.version.id);
     // One that wasn't saved doesn't count: the next change tries again.
     if (throttled && saved.status !== "saved") lastBeforeSiteWide.delete(sessionId);
     return saved;
@@ -124,6 +139,20 @@ export function registerVersionsHandlers(
     await flush?.();
     return session.cleanUp(sessionId);
   });
+  // A version's picture (#1561), from its site as the renderer gives it: drawn, then added.
+  registerIpcHandler(
+    ipc,
+    "addVersionPicture",
+    isTrustedSender,
+    async (sessionId, id, content, page) => {
+      const site = session.forSession(sessionId);
+      const stale = site.staleReason();
+      if (stale !== undefined) return { status: "failed", reason: stale };
+      const picture = await pictureOf(sessionId, content, page);
+      if (picture === undefined) return { status: "failed", reason: "draw" };
+      return site.addVersionPicture(id, picture);
+    },
+  );
   registerIpcHandler(ipc, "readVersionSite", isTrustedSender, (sessionId, id) =>
     session.forSession(sessionId).readVersionSite(id),
   );

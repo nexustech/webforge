@@ -50,16 +50,16 @@ The trial is thrown away. Its job is to settle the design the foundation issue b
 
 ### 3.3 Before the custom-components build
 
-| Issue                                                                                                                                            | Days      | Stream | Why                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No issue yet: a site's own component list** (F1, section 5.4)                                                                                  | not sized | –      | Nine places import `siteLibrary` and ten files import `CATALOGUE` as a constant; the only code that turns a list into catalogue data is in a test (`catalogue-data.test.ts:51`) |
-| [#1643](https://github.com/nexustech/webforge/issues/1643) → [#1995](https://github.com/nexustech/webforge/issues/1995) Component facts as flags | 0.75 + 1  | B      | Site Check and the export find forms, embeds and code by type name. A custom component has a name nobody wrote down                                                             |
-| [#1991](https://github.com/nexustech/webforge/issues/1991) One rule for slots, one tree walker                                                   | 3         | C      | **Large.** 44 lines in about 30 files disagree on whether an empty list is a slot. It gates #1990                                                                               |
-| [#1990](https://github.com/nexustech/webforge/issues/1990) `defineCommand` and `defineQuery`                                                     | 2         | B      | The AI's two new tools are new commands                                                                                                                                         |
-| [#1989](https://github.com/nexustech/webforge/issues/1989) Worker jobs paired with their outcomes                                                | 2         | B      | Compiling is a new worker job; a wrong outcome today compiles and kills the worker at run time                                                                                  |
-| [#2013](https://github.com/nexustech/webforge/issues/2013), then [#1994](https://github.com/nexustech/webforge/issues/1994)                      | 1 + 1.5   | C      | `component-def.ts` and the package's exports become what a custom component may import                                                                                          |
-| [#1480](https://github.com/nexustech/webforge/issues/1480) A link's schema once                                                                  | 0.5       | –      | Each custom component makes the AI's catalogue answer longer                                                                                                                    |
-| [#1983](https://github.com/nexustech/webforge/issues/1983) One module per export fixture                                                         | 1.5       | B      | A fixture site with a custom component, opened with the network blocked                                                                                                         |
+| Issue                                                                                                                                            | Days      | Stream | Why                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No issue yet: a site's own component list** (F1, section 5.4)                                                                                  | not sized | –      | Nine places import `siteLibrary` and eleven places read `CATALOGUE` as a constant (ten import it, and the usage summary loads it later); the only code that turns a list into catalogue data is in a test (`catalogue-data.test.ts:51`) |
+| [#1643](https://github.com/nexustech/webforge/issues/1643) → [#1995](https://github.com/nexustech/webforge/issues/1995) Component facts as flags | 0.75 + 1  | B      | Site Check and the export find forms, embeds and code by type name. A custom component has a name nobody wrote down                                                                                                                     |
+| [#1991](https://github.com/nexustech/webforge/issues/1991) One rule for slots, one tree walker                                                   | 3         | C      | **Large.** 44 lines in about 30 files disagree on whether an empty list is a slot. It gates #1990                                                                                                                                       |
+| [#1990](https://github.com/nexustech/webforge/issues/1990) `defineCommand` and `defineQuery`                                                     | 2         | B      | The AI's two new tools are new commands                                                                                                                                                                                                 |
+| [#1989](https://github.com/nexustech/webforge/issues/1989) Worker jobs paired with their outcomes                                                | 2         | B      | Compiling is a new worker job; a wrong outcome today compiles and kills the worker at run time                                                                                                                                          |
+| [#2013](https://github.com/nexustech/webforge/issues/2013), then [#1994](https://github.com/nexustech/webforge/issues/1994)                      | 1 + 1.5   | C      | `component-def.ts` and the package's exports become what a custom component may import                                                                                                                                                  |
+| [#1480](https://github.com/nexustech/webforge/issues/1480) A link's schema once                                                                  | 0.5       | –      | Each custom component makes the AI's catalogue answer longer                                                                                                                                                                            |
+| [#1983](https://github.com/nexustech/webforge/issues/1983) One module per export fixture                                                         | 1.5       | B      | A fixture site with a custom component, opened with the network blocked                                                                                                                                                                 |
 
 About 13.25 days. Helpful and not blocking: [#1987](https://github.com/nexustech/webforge/issues/1987) (IPC, 4 days, large), [#2003](https://github.com/nexustech/webforge/issues/2003), and [#2004](https://github.com/nexustech/webforge/issues/2004) (the assistant's service, moved to Phase 9 on 6 Dec because nothing waited for it; the consent wording of MO-10 lands in that file).
 
@@ -71,7 +71,7 @@ About 13.25 days. Helpful and not blocking: [#1987](https://github.com/nexustech
 
 Each item below is written to become one issue. "Before v1.0" and "after v1.0" are the product owner's placings of 7 Dec 2026.
 
-### M1. The theme's movement setting, and sections that follow it (MO-1) — before v1.0, 2 days, stream C
+### M1. The theme's Animations setting, and sections that follow it (MO-1) — before v1.0, 2 days, stream C
 
 **Scope.** The theme gains one setting with three values called **Animations** (Off, Subtle, Lively). With it on, a section with no entrance of its own moves in: Subtle fades, Lively slides up. A section's or element's own entrance still wins, and a section can be told not to move.
 
@@ -148,7 +148,7 @@ Each item below is written to become one issue. "Before v1.0" and "after v1.0" a
 
 **Depends on:** M1.
 
-### M5. Movement in what an AI is told (MO-3) — before v1.0, 0.5 days, stream B
+### M5. Animations in what an AI is told (MO-3) — before v1.0, 0.5 days, stream B
 
 **Scope.** Both texts say: set the site's movement, not each section; less is more. _Things you can ask_ gains an example that asks for it.
 
@@ -319,7 +319,9 @@ Filed on 7 Dec 2026 from the items above. M6 (blocked on AS-9), F1 (written from
 | M7c A headline revealed word by word                    | [#2094](https://github.com/nexustech/webforge/issues/2094) | Phase 8   | 1.5  |
 | M8 Transitions between pages (BS9-9)                    | [#2095](https://github.com/nexustech/webforge/issues/2095) | Phase 8   | 1.5  |
 
-Phase 5 gains 11.5 days and Phase 8 gains 5. Neither is in `spec/04`'s lists or totals yet.
+Phase 5 gains 11.5 days and Phase 8 gains 5. They are in `spec/04` as PH5-7: the Phase 5 issues are plan items 5.44 to 5.53, in the order above.
+
+**Filed later the same day,** from two further code reads and not from this plan: AI styling ([#2108](https://github.com/nexustech/webforge/issues/2108), [#2109](https://github.com/nexustech/webforge/issues/2109), [#2110](https://github.com/nexustech/webforge/issues/2110)), the Theme Studio foundation ([#2111](https://github.com/nexustech/webforge/issues/2111)–[#2114](https://github.com/nexustech/webforge/issues/2114)) and the subscription sign-in trial ([#2115](https://github.com/nexustech/webforge/issues/2115)), all in Phase 5 as 5.54 to 5.61; and one issue for each later group, [#2116](https://github.com/nexustech/webforge/issues/2116)–[#2123](https://github.com/nexustech/webforge/issues/2123) in Phase 8 and [#2124](https://github.com/nexustech/webforge/issues/2124) in Phase 9.
 
 ## 9. The product owner's answers
 

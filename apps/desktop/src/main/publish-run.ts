@@ -304,7 +304,6 @@ export function registerPublishRun(
               await site.saveVersion({
                 name: "",
                 reason: "on-publish",
-                thumbnail: undefined,
                 kept: deps.versionsKept(),
                 documents: manifest,
                 publishedTo,
