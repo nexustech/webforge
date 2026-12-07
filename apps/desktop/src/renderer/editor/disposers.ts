@@ -1,3 +1,5 @@
+import { reportFailure } from "../log.js";
+
 /** What a `register` collects as it goes, to undo it all at the end (#1973). */
 export type Disposers = {
   /** Keeps `stop` to run at the end, and gives it back, so it can be added where it's made. */
@@ -5,7 +7,7 @@ export type Disposers = {
   /**
    * Runs everything added, newest first: what was added last may use what came before it, so it
    * goes first, as `connectAreas` removes areas. One that throws doesn't stop the rest; the first
-   * error is thrown once all have run. A second call does nothing.
+   * error is thrown once all have run, and any after it are logged. A second call does nothing.
    */
   dispose(): void;
 };
@@ -31,6 +33,7 @@ export function disposers(...first: readonly (() => void)[]): Disposers {
           errors.push(error);
         }
       }
+      for (const error of errors.slice(1)) reportFailure("dispose", error);
       if (errors.length > 0) throw errors[0];
     },
   };

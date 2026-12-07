@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { setFailureLog } from "../log.js";
 import { disposers } from "./disposers.js";
 
 describe("disposers (#1973)", () => {
@@ -24,8 +25,13 @@ describe("disposers (#1973)", () => {
       throw new Error("third");
     });
     add(() => ran.push("fourth"));
+    const log = vi.fn(async () => null);
+    setFailureLog(log);
     expect(() => dispose()).toThrow("third");
     expect(ran).toEqual(["fourth", "first"]);
+    // The first is thrown; the rest are logged by their code, not lost.
+    expect(log).toHaveBeenCalledWith("dispose", "Error");
+    setFailureLog(undefined);
   });
 
   it("starts with the removers it's given, as if added in that order", () => {
