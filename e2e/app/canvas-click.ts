@@ -63,6 +63,9 @@ export async function settledFit(page: Page): Promise<string> {
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";
 }
 
+/** How long a canvas click settles its target again, at most, if it moves just before the press. */
+const STILL_MS = 15_000;
+
 /** What a canvas click takes: Playwright's click options, but never `force`, which this decides. */
 type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial">;
 
@@ -103,10 +106,16 @@ export async function clickOnCanvas(
       "the click's target",
       options.position === undefined ? {} : { at: options.position },
     );
+  // One deadline for settling again, well inside a test's time, so its own message is the one a
+  // failure gives.
+  const until = Date.now() + timeForRun(STILL_MS);
   let box = await settle();
-  for (let tries = 1; !(await stillForFrames(target)); tries += 1) {
-    if (tries === 10)
-      throw new Error("the click's target kept moving as it was about to be clicked");
+  while (!(await stillForFrames(target))) {
+    if (Date.now() > until) {
+      throw new Error(
+        `the click's target kept moving as it was about to be clicked, for ${timeForRun(STILL_MS)} ms`,
+      );
+    }
     console.log("[settle] the click's target moved as it was about to be clicked (#2130)");
     box = await settle();
   }

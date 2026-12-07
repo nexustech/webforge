@@ -179,32 +179,56 @@ export async function settled(
   }
 }
 
+/** How long {@link stillForFrames} waits for two frames before it looks without them. */
+const FRAMES_MS = 1_000;
+
 /**
  * Whether `target` stays in the same place and the same size across two animation frames, looked
- * at just before a press (#2130). {@link settled}'s looks are 100 ms apart, and a press follows
- * them: on a slow runner the canvas once moved in between, and a click on the FAQ's title landed on
- * its item below. This narrows that window to the press's own few milliseconds.
+ * at just before a press (#2130), with the canvas frame it's in too, if any. {@link settled}'s
+ * looks are 100 ms apart, and a press follows them: on a slow runner the canvas once moved in
+ * between, and a click on the FAQ's title landed on its item below. This narrows that window to
+ * the press's own few milliseconds.
+ *
+ * Boxes are compared to a tenth of a pixel, as {@link settled} compares them. A window that draws
+ * no frame for {@link FRAMES_MS} (covered or throttled, as Windows CI's have been, #1671) is looked
+ * at again then, without the frames, and says so in the log, rather than waiting for a frame that
+ * may not come.
  */
-export function stillForFrames(target: Locator): Promise<boolean> {
-  return target.evaluate(
-    (element) =>
-      new Promise<boolean>((resolve) => {
+export async function stillForFrames(target: Locator): Promise<boolean> {
+  const { still, framed } = await target.evaluate(
+    (element, waitMs) =>
+      new Promise<{ still: boolean; framed: boolean }>((resolve) => {
+        const tenth = (value: number) => Math.round(value * 10) / 10;
+        const boxes = () =>
+          [element, element.ownerDocument.defaultView?.frameElement ?? null]
+            .map((each) => {
+              const rect = each?.getBoundingClientRect();
+              return rect === undefined
+                ? ""
+                : [rect.x, rect.y, rect.width, rect.height].map(tenth).join(",");
+            })
+            .join(" ");
+        const before = boxes();
         const view = element.ownerDocument.defaultView;
-        const before = element.getBoundingClientRect();
-        const same = (after: DOMRect) =>
-          after.x === before.x &&
-          after.y === before.y &&
-          after.width === before.width &&
-          after.height === before.height;
         if (view === null) {
-          resolve(true);
+          resolve({ still: true, framed: true });
           return;
         }
+        const timer = setTimeout(
+          () => resolve({ still: boxes() === before, framed: false }),
+          waitMs,
+        );
         view.requestAnimationFrame(() =>
-          view.requestAnimationFrame(() => resolve(same(element.getBoundingClientRect()))),
+          view.requestAnimationFrame(() => {
+            clearTimeout(timer);
+            resolve({ still: boxes() === before, framed: true });
+          }),
         );
       }),
+    FRAMES_MS,
   );
+  if (!framed) console.log(`[settle] no frame came in ${FRAMES_MS} ms: looked again without one`);
+  return still;
 }
 
 /**
