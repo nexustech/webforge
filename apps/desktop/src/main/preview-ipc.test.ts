@@ -244,10 +244,35 @@ describe("createPreview (3.2)", () => {
       `http://127.0.0.1:5001${BASE}__webforge/capture/services/about.html`,
     );
     expect(builder.request.mock.calls[0]?.[0].snapshot.name).toBe("Now");
-    expect(builder.close).toHaveBeenCalledOnce();
     expect(server.showCapture).toHaveBeenLastCalledWith(undefined);
     expect(server.update).not.toHaveBeenCalled();
     expect(deps.openInBrowser).not.toHaveBeenCalled();
+    // No preview was open: what the drawing started stops with it, its own build's builder and
+    // the preview's (#1561).
+    expect(builder.close).toHaveBeenCalledTimes(2);
+    expect(server.close).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a preview open before a drawing, or opened while it draws, running (#1561)", async () => {
+    const build: PreviewOutcome = { type: "previewed", full: true, changed: [], removed: [] };
+    const draw = vi.fn(async () => "drawn");
+
+    const before = previewOf();
+    await before.preview.open(SITE_A, site("Bakery"), "index.html");
+    const drawn = before.preview.render(SITE_A, site("Now"), "index.html", draw);
+    // The preview's own build, then the drawing's.
+    await vi.waitFor(() => expect(before.builder.request).toHaveBeenCalledTimes(2));
+    before.finish(build);
+    expect(await drawn).toBe("drawn");
+    expect(before.server.close).not.toHaveBeenCalled();
+
+    const during = previewOf();
+    const drawing = during.preview.render(SITE_A, site("Now"), "index.html", draw);
+    await vi.waitFor(() => expect(during.builder.request).toHaveBeenCalledOnce());
+    await during.preview.open(SITE_A, site("Bakery"), "index.html");
+    during.finish(build);
+    expect(await drawing).toBe("drawn");
+    expect(during.server.close).not.toHaveBeenCalled();
   });
 
   it("draws nothing whose build failed, nor for another opening, and takes it away after a failed drawing (5.22)", async () => {
@@ -276,9 +301,9 @@ describe("createPreview (3.2)", () => {
     const { preview, builder, finish } = previewOf({ renderMs: 200 });
     const draw = vi.fn(async () => "drawn");
 
-    // Its build never answers.
+    // Its build never answers: its builder closes, and the preview it started stops.
     expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toBeUndefined();
-    expect(builder.close).toHaveBeenCalledOnce();
+    expect(builder.close).toHaveBeenCalledTimes(2);
     expect(draw).not.toHaveBeenCalled();
 
     // The next isn't held behind it.

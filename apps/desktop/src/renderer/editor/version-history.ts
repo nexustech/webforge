@@ -1,3 +1,4 @@
+import type { PageId } from "@webforge/model";
 import type { StoreApi } from "zustand/vanilla";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import type { SiteWideAction } from "../shell/confirm-site-wide.js";
@@ -32,6 +33,13 @@ export type VersionActions = {
    * its home page); true once opened.
    */
   preview(version: VersionSummary): Promise<boolean>;
+  /**
+   * Gives version `id`, just saved, its picture (#1561): page `pageId`, the one shown as it was
+   * saved, or the version's home page if it has no such page, from the top, drawn from the
+   * version's own site as the export draws it. Says nothing if it can't: the version is saved,
+   * without a picture. True once added.
+   */
+  addPicture(id: string, pageId: PageId): Promise<boolean>;
   /** Saves the person's own version, named `name` (Save Version…); true once saved. */
   save(name: string): Promise<boolean>;
   /**

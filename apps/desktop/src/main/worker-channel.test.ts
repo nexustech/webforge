@@ -1,9 +1,10 @@
 import { DEFAULT_THEME } from "@webforge/model";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  type ThumbnailJob,
-  thumbnailOutcomeSchema,
-  type WorkerJob,
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type {
+  ClassCatalogueJob,
+  ClassesOutcome,
+  ThumbnailJob,
+  ThumbnailOutcome,
 } from "../shared/export-worker-protocol.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { createWorkerChannel } from "./worker-channel.js";
@@ -13,8 +14,8 @@ const thumbnail: ThumbnailJob = {
   mimeType: "image/png",
   data: new Uint8Array([1]),
 };
-const catalogue: WorkerJob = { type: "class-catalogue", theme: DEFAULT_THEME };
-const options = { outcome: thumbnailOutcomeSchema, timeoutMs: 1_000 };
+const catalogue: ClassCatalogueJob = { type: "class-catalogue", theme: DEFAULT_THEME };
+const options = { timeoutMs: 1_000 };
 
 /** A channel over workers the test makes, one per start. */
 function channelOf() {
@@ -131,6 +132,35 @@ describe("createWorkerChannel (A14)", () => {
 
     expect(await result).toEqual({ ok: false, reason: "invalid-worker-message" });
     expect(latest().worker.kill).toHaveBeenCalled();
+  });
+
+  it("refuses another kind's outcome, one the same worker gives other jobs (#1989)", async () => {
+    const { channel, latest, workers } = channelOf();
+
+    const result = channel.run(catalogue, options);
+    const other = channel.run(thumbnail, options);
+    // A compile-css job's answer: the canvas styles worker gives it, but not to this job.
+    latest().answer({ id: latest().jobs[0]?.id, type: "css", css: ".btn{}", bodyClass: "" });
+
+    expect(await result).toEqual({ ok: false, reason: "invalid-worker-message" });
+    expect(await other).toEqual({ ok: false, reason: "invalid-worker-message" });
+    expect(workers[0]?.worker.kill).toHaveBeenCalledOnce();
+    void channel.run(catalogue, options);
+    expect(workers).toHaveLength(2);
+  });
+
+  it("types each job's outcome as its own kind's (#1989)", () => {
+    // Never run: what matters is how these calls are typed.
+    const typed = async (channel: ReturnType<typeof createWorkerChannel>) => {
+      const result = await channel.run(thumbnail, options);
+      if (!result.ok) return;
+      expectTypeOf(result.outcome).toEqualTypeOf<ThumbnailOutcome>();
+      // @ts-expect-error a thumbnail job's outcome is never the class catalogue's
+      const wrong: ClassesOutcome = result.outcome;
+      void wrong;
+    };
+
+    expect(typed).toBeTypeOf("function");
   });
 
   it("fails every job of a worker that exits, and of one that takes too long", async () => {

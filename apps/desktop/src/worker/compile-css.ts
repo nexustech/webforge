@@ -5,9 +5,9 @@ import {
   type StyleCompiler,
   type StyleResources,
 } from "@webforge/pipeline";
-import { FONT_CATALOGUE } from "@webforge/themes";
 import type { CompileCssJob, CompileCssOutcome } from "../shared/export-worker-protocol.js";
 import { CANVAS_FONT_URL } from "../shared/ipc/canvas.js";
+import { fontsOf } from "./build-resources.js";
 
 /**
  * The canvas styles worker's `compile-css` jobs: each compiles the site CSS for the canvas exactly
@@ -40,7 +40,7 @@ export function createCompileCss(
         theme: job.theme,
         candidates: [...BODY_CLASS.split(" "), ...job.candidates],
         fontsUrl: CANVAS_FONT_URL,
-        fonts: [...FONT_CATALOGUE, ...job.families],
+        fonts: fontsOf(job),
         evenSections: [CANVAS_EVEN_SECTIONS],
         keptVariables: job.variables ?? [],
       });
