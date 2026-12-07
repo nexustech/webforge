@@ -39,9 +39,9 @@ export function createOperations(): Operations {
 }
 
 /** The open site as an export or a publish reads it: whether it's been replaced, and its Media. */
-type ReadableSite<Blob> = {
+type ReadableSite<Bytes> = {
   staleReason(): unknown;
-  readMedia(hash: string): Promise<Blob | undefined>;
+  readMedia(hash: string): Promise<Bytes | undefined>;
 };
 
 /**
@@ -49,10 +49,10 @@ type ReadableSite<Blob> = {
  * and that aborts the run, as Cancel would, so nothing is written without its images. Checked
  * again once a read comes back empty: a hand-off can take the gate between the check and the read.
  */
-export function readMediaOrAbort<Blob>(
-  site: ReadableSite<Blob>,
+export function readMediaOrAbort<Bytes>(
+  site: ReadableSite<Bytes>,
   abort: () => void,
-): (hash: string) => Promise<Blob | undefined> {
+): (hash: string) => Promise<Bytes | undefined> {
   return async (hash) => {
     const blob = site.staleReason() === undefined ? await site.readMedia(hash) : undefined;
     if (blob === undefined && site.staleReason() !== undefined) abort();
