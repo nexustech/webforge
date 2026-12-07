@@ -22,6 +22,10 @@
 //   wake its stream's Auto-fix. It then waits a few minutes for the merge and, once it has merged,
 //   makes the next move in the same run: a merge by the job's token starts no workflow, this one's
 //   `push` trigger included.
+// - A hold, or a green PR whose re-arm isn't due yet, would otherwise wait for whatever starts the
+//   workflow next, the hourly run at worst. So the run watches that PR, its CI and `main` once a
+//   minute (a few calls each time), for up to {@link FAILED_CI_HOLD_MINUTES} minutes in all, and
+//   looks at the whole queue again when the time is up or as soon as one of them changes.
 // - With none in flight, it updates the next candidate (docs-only PRs first, as their CI takes
 //   seconds, then the oldest arming): `main` merged in, and the CI run that starts approved. One
 //   GitHub can't merge `main` into has a conflict, and the next is tried.
@@ -72,6 +76,9 @@ export const REARM_MEMORY_HOURS = 24;
 
 /** How the queue waits for a re-armed PR to merge: 18 looks, 10 s apart, three minutes. */
 export const MERGE_WAIT = { tries: 18, pauseMs: 10_000 } as const;
+
+/** How often the queue looks at a PR it watches for a hold or a re-arm that isn't due yet. */
+export const WATCH_PAUSE_MS = 60_000;
 
 /** How the queue waits for an updated branch's new head: 30 looks, 2 s apart. */
 export const HEAD_WAIT = { tries: 30, pauseMs: 2000 } as const;
@@ -138,7 +145,13 @@ export interface Candidate {
  * order: the first GitHub can merge `main` into is updated.
  */
 export type Move = (
-  | { readonly kind: "wait"; readonly number: number; readonly why: string }
+  | {
+      readonly kind: "wait";
+      readonly number: number;
+      readonly why: string;
+      /** When its re-arm falls due, for a green PR that isn't merging. */
+      readonly dueAt?: string;
+    }
   | {
       readonly kind: "hold";
       readonly number: number;
@@ -200,7 +213,8 @@ function afterSuccess(
   const minutes = minutesSince(greenSince, context.now);
   if (minutes < REARM_AFTER_MINUTES) {
     const why = `${waiting} CLEAN, green and armed for ${minutes} min: re-armed at ${REARM_AFTER_MINUTES}.`;
-    return { kind: "wait", number, why, notes };
+    const dueAt = new Date(Date.parse(greenSince) + REARM_AFTER_MINUTES * MINUTE).toISOString();
+    return { kind: "wait", number, why, dueAt, notes };
   }
   return { kind: "rearm", number, head, greenSince, notes };
 }
@@ -630,6 +644,43 @@ function rearm(
   return false;
 }
 
+/**
+ * What the queue watches of PR `number` while it waits on a timed move: its state, head and
+ * arming, its head's CI, and `main`.
+ */
+function lookAt(number: number, io: Io): string {
+  const pr = io
+    .gh([
+      ...["pr", "view", String(number), "--json", "state,headRefOid,autoMergeRequest"],
+      ...["--jq", '[.state, .headRefOid, (.autoMergeRequest != null)] | map(tostring) | join(" ")'],
+    ])
+    .trim();
+  const head = pr.split(" ")[1];
+  const ci = head === undefined ? "" : io.ciOf(head).state;
+  const main = io.gh(["api", `${REPO}/commits/main`, "--jq", ".sha"]).trim();
+  return `${pr} ${ci} ${main}`;
+}
+
+/**
+ * Watches PR `number` once every {@link WATCH_PAUSE_MS} until `until`, returning early when it,
+ * its CI or `main` changes, so the queue looks again at once. A failed look fails the run, as a
+ * failed read of the queue does.
+ */
+function watch(number: number, until: number, io: Io, say: (line: string) => void): void {
+  say(
+    `Watching #${number} until ${utc(new Date(until).toISOString())}: the queue looks again then, ` +
+      "or as soon as it, its CI or main changes.",
+  );
+  const first = lookAt(number, io);
+  while (io.now().getTime() < until) {
+    io.pause(Math.min(WATCH_PAUSE_MS, until - io.now().getTime()));
+    if (io.now().getTime() < until && lookAt(number, io) !== first) {
+      say(`#${number}, its CI or main has changed: looking at the queue again.`);
+      return;
+    }
+  }
+}
+
 /** The hold, in words. */
 function holdLine(move: Extract<Move, { kind: "hold" }>, now: Date): string {
   const ago = minutesSince(move.failedAt, now);
@@ -641,8 +692,9 @@ function holdLine(move: Extract<Move, { kind: "hold" }>, now: Date): string {
 }
 
 /**
- * Reads the queue, makes its move (or, on a dry run, says what it would be) and, after a re-arm
- * that merged, the next. Gives what it said, line by line.
+ * Reads the queue, makes its move (or, on a dry run, says what it would be) and looks again: after
+ * a re-arm that merged, and after watching a hold or a re-arm not yet due for up to
+ * {@link FAILED_CI_HOLD_MINUTES} minutes in all. Gives what it said, line by line.
  */
 export function runQueue(options: { readonly dryRun: boolean }, io: Io): string[] {
   const lines: string[] = [];
@@ -650,8 +702,9 @@ export function runQueue(options: { readonly dryRun: boolean }, io: Io): string[
     lines.push(line);
     io.log(line);
   };
-  // A second round only after a re-arm that merged.
-  for (let round = 0; round < 2; round++) {
+  const watchEnds = io.now().getTime() + FAILED_CI_HOLD_MINUTES * MINUTE;
+  let waitedForMerge = false;
+  for (;;) {
     const rearmed = parseRearms(readStuckIssue(io.gh)?.body ?? "");
     const prs = gatherQueue(io.gh, io.ciOf);
     for (const pr of prs) {
@@ -663,11 +716,16 @@ export function runQueue(options: { readonly dryRun: boolean }, io: Io): string[
     for (const note of move.notes) say(note);
     switch (move.kind) {
       case "wait":
+      case "hold": {
+        say(move.kind === "hold" ? holdLine(move, io.now()) : move.why);
+        const due = move.kind === "hold" ? move.until : move.dueAt;
+        // Each watch ends by `watchEnds` and each look passes time, so this ends.
+        if (options.dryRun || due === undefined || io.now().getTime() >= watchEnds) return lines;
+        watch(move.number, Math.min(Date.parse(due), watchEnds), io, say);
+        continue;
+      }
       case "nothing":
         say(move.why);
-        return lines;
-      case "hold":
-        say(holdLine(move, io.now()));
         return lines;
       case "approve":
         say(`#${move.number}'s CI is held for approval: approving it.`);
@@ -681,11 +739,14 @@ export function runQueue(options: { readonly dryRun: boolean }, io: Io): string[
       case "update":
         update(move.candidates, options.dryRun, io, say);
         return lines;
-      case "rearm":
-        if (!rearm(move, { dryRun: options.dryRun, waitAfter: round === 0 }, io, say)) return lines;
+      case "rearm": {
+        // One wait for a merge a run: a second re-arm is left to the next run.
+        const merged = rearm(move, { dryRun: options.dryRun, waitAfter: !waitedForMerge }, io, say);
+        waitedForMerge = true;
+        if (!merged) return lines;
+      }
     }
   }
-  return lines;
 }
 
 /** The run's summary: what the queue said, and its two waits. */

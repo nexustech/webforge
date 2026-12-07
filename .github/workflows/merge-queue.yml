@@ -14,6 +14,9 @@ name: Merge queue
 #   release PR. The re-arm is listed in the run's summary and in "Stuck pull requests", not on the
 #   PR. If it merges within three minutes, the same run makes the next move, as a merge by this
 #   job's token starts no workflow.
+# - Nothing starts this workflow when a hold or a re-arm's 10 minutes run out, so the run that finds
+#   one watches that PR, its CI and `main` once a minute, for up to 15 minutes, and makes its move
+#   when the time is up or as soon as one of them changes.
 # - Otherwise the next PR that is behind `main`, and whose CI hasn't failed, gets `main` merged in
 #   and a fresh CI run: docs-only PRs first (their CI takes seconds), then the oldest auto-merge.
 # - PRs with conflicts or failing CI are skipped. Their stream's Auto-fix resolves the conflict or
@@ -57,9 +60,10 @@ jobs:
   next:
     name: Bring the next pull request up to date
     runs-on: ubuntu-latest
-    # Setting up Node and the tools takes about a minute of it, and waiting for a re-armed PR to
-    # merge up to three more.
-    timeout-minutes: 12
+    # Setting up Node and the tools takes about a minute of it, watching a hold or a re-arm not yet
+    # due up to 15 more, waiting for a re-armed PR to merge up to three, and updating the next PR
+    # (its new head, then its CI run) up to two.
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write
@@ -114,7 +118,8 @@ jobs:
   # a scheduled run replaced by a later one while another runs skips that hour, and the report's
   # time shows it.
   # It runs after the `next` job, whatever that did: jobs of one run don't share the concurrency
-  # group, and `next` may add a re-arm to the issue's body this rewrites.
+  # group, and `next` may add a re-arm to the issue's body this rewrites. So the report comes up to
+  # 20 minutes late when `next` watches a PR.
   report:
     name: Report the pull requests that are waiting
     needs: next

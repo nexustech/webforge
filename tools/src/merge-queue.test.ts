@@ -409,13 +409,26 @@ interface FakeState {
   newHead?: string;
   failing?: RegExp;
   env?: Record<string, string>;
+  /** Each PR's head, as the queue's watch reads it. */
+  heads?: Record<number, string>;
+  /** CI states that replace `ci`'s from a time on: a re-run, say. */
+  ciFrom?: { at: string; ci: Record<string, CiState> };
   now: string;
 }
 
-/** An {@link Io} answering from `state`, recording every call that changes GitHub, with its env. */
+/**
+ * An {@link Io} answering from `state`, recording every call that changes GitHub, with its env.
+ * Its clock moves on only as it pauses.
+ */
 function fakeIo(state: FakeState): { io: Io; writes: string[]; logs: string[] } {
   const writes: string[] = [];
   const logs: string[] = [];
+  let clock = Date.parse(state.now);
+  const ciOf = (head: string): CiState => {
+    const later = state.ciFrom;
+    const ci = later !== undefined && clock >= Date.parse(later.at) ? later.ci : state.ci;
+    return ci[head] ?? { id: 0, state: "NONE" };
+  };
   const answer = (args: readonly string[], env?: Readonly<Record<string, string>>): string => {
     const line = args.join(" ");
     const changes = /^(pr merge|issue create|issue edit)| -X /.test(line);
@@ -447,17 +460,23 @@ function fakeIo(state: FakeState): { io: Io; writes: string[]; logs: string[] } 
     }
     const files = /pulls\/(\d+)\/files/.exec(line);
     if (files) return (state.files?.[Number(files[1])] ?? ["src/a.ts"]).join("\n");
+    if (line.startsWith("pr view") && line.includes("headRefOid")) {
+      return `OPEN ${state.heads?.[Number(args[2])] ?? "head"} true\n`;
+    }
     if (line.startsWith("pr view")) return `${state.states?.shift() ?? "OPEN"}\n`;
+    if (line.startsWith("api repos/{owner}/{repo}/commits/main ")) return "main\n";
     if (/pulls\/\d+ --jq \.head\.sha/.test(line)) return `${state.newHead ?? NEW_HEAD}\n`;
     throw new Error(`Unexpected gh call: ${line}`);
   };
   const io: Io = {
     gh: (args) => answer(args),
     ghWith: (env) => (args) => answer(args, env),
-    ciOf: (head) => state.ci[head] ?? { id: 0, state: "NONE" },
-    waitForCi: (head) => state.ci[head] ?? { id: 0, state: "NONE" },
-    now: () => new Date(state.now),
-    pause: () => undefined,
+    ciOf,
+    waitForCi: ciOf,
+    now: () => new Date(clock),
+    pause: (ms) => {
+      clock += ms;
+    },
     env: state.env ?? {},
     log: (line) => logs.push(line),
   };
@@ -586,11 +605,14 @@ describe("making the move on GitHub", () => {
     expect(logs.at(-1)).toMatch(/^::warning::A CI run for b{40} is held for approval/);
   });
 
-  it("holds without a call that changes GitHub, reading when the failed run ended", () => {
+  /** 7 Dec: 2107 failed at 10:35:06, and the queue looks at 10:36:06. */
+  function heldAt2107(ciFrom?: FakeState["ciFrom"]) {
     const { io, writes, logs } = fakeIo({
       lists: [[listed(pr2107), listed(pr2106)]],
       behind: { [HEAD_2107]: 0, [HEAD_2106]: 1 },
       ci: { [HEAD_2107]: { id: 47793700660, state: "FAILURE" }, [HEAD_2106]: green },
+      heads: { 2107: HEAD_2107 },
+      ...(ciFrom === undefined ? {} : { ciFrom }),
       now: "2026-12-07T10:36:06Z",
     });
     const gh = io.gh;
@@ -598,11 +620,54 @@ describe("making the move on GitHub", () => {
       args[1] === "repos/{owner}/{repo}/actions/runs/47793700660"
         ? "2026-12-07T10:35:06Z\n"
         : gh(args);
-    runQueue({ dryRun: false }, { ...io, gh: withRun });
-    expect(writes).toEqual([]);
-    expect(logs.at(-1)).toBe(
+    return { io: { ...io, gh: withRun }, writes, logs };
+  }
+
+  it("holds, reading when the failed run ended, and updates the next PR once the hold is over", () => {
+    const { io, writes, logs } = heldAt2107();
+    runQueue({ dryRun: false }, io);
+    expect(logs).toContain(
       "#2107 failed CI (FAILURE) 1 min ago on an up-to-date head: holding the queue 14 more min for its stream (15 min after a failure).",
     );
+    expect(logs).toContain(
+      "Watching #2107 until 2026-12-07 10:50 UTC: the queue looks again then, or as soon as it, its CI or main changes.",
+    );
+    // Nothing changes GitHub until 10:50:06, when the hold is over.
+    expect(writes).toEqual([
+      `api -X PUT repos/{owner}/{repo}/pulls/2106/update-branch -f expected_head_sha=${HEAD_2106}`,
+    ]);
+    expect(io.now().toISOString()).toBe("2026-12-07T10:50:06.000Z");
+  });
+
+  it("looks again as soon as a held PR's CI is re-run, and waits for it", () => {
+    const rerun = { [HEAD_2107]: { id: 47793700660, state: "RUNNING" as const } };
+    const { io, writes, logs } = heldAt2107({ at: "2026-12-07T10:44:00Z", ci: rerun });
+    runQueue({ dryRun: false }, io);
+    expect(logs).toContain("#2107, its CI or main has changed: looking at the queue again.");
+    expect(logs.at(-1)).toBe("#2107 is in flight (RUNNING): waiting for its CI.");
+    expect(writes).toEqual([]);
+    expect(io.now().toISOString()).toBe("2026-12-07T10:44:06.000Z");
+  });
+
+  it("watches a green PR until its re-arm is due, then re-arms it", () => {
+    const { io, writes, logs } = fakeIo({
+      lists: [[listed(pr2128)]],
+      behind: { [HEAD_2128]: 0 },
+      ci: { [HEAD_2128]: green },
+      passed: { [HEAD_2128]: "2026-12-07T11:53:42Z" },
+      issueBody: "The report.",
+      states: ["MERGED"],
+      now: "2026-12-07T11:58:42Z",
+    });
+    runQueue({ dryRun: false }, io);
+    expect(logs).toContain(
+      "Watching #2128 until 2026-12-07 12:03 UTC: the queue looks again then, or as soon as it, its CI or main changes.",
+    );
+    expect(writes.slice(0, 2)).toEqual([
+      "pr merge 2128 --disable-auto",
+      "pr merge 2128 --auto --squash",
+    ]);
+    expect(logs).toContain("#2128 merged: the queue's next move follows.");
   });
 
   it("reads the release pull request by its label as well as its branch", () => {
