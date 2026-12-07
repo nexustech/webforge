@@ -3,6 +3,7 @@ import type { NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { ownLookRefusal } from "../../clipboard/index.js";
+import { disposers } from "../../editor/disposers.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
@@ -88,7 +89,7 @@ export function registerStyleDialog(
       release = undefined;
     }
   };
-  const removers = [
+  const removers = disposers(
     state.subscribe(follow),
     () => follow({ ...state.getState(), open: false }),
     dialogs.register({
@@ -112,9 +113,9 @@ export function registerStyleDialog(
       locked = next;
       update();
     }),
-  ];
+  );
   update();
   return () => {
-    for (const remove of removers.toReversed()) remove();
+    removers.dispose();
   };
 }

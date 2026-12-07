@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import { useEffect, useState } from "react";
+import { disposers } from "../editor/disposers.js";
 import type { OpenSettings, SettingsRegistry } from "../editor/settings-registry.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -52,7 +53,7 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
         ...(part === undefined ? {} : { group: `${part.form.id}:${group}` }),
       });
     };
-    const stops = [
+    const stops = disposers(
       commands.register({
         id: COMMAND_IDS.settings,
         label: t("settings.command"),
@@ -84,9 +85,9 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
         }
         setShown({ open: true, parts, group: `${part}:${group}`, closed });
       }),
-    ];
+    );
     return () => {
-      for (const stop of stops) stop();
+      stops.dispose();
     };
   }, [commands, registry, site]);
 

@@ -5,8 +5,8 @@ import { describedText } from "@webforge/test-utils";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
+import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
-import { createFakeAssistant, FAKE_STATUS } from "./fake-assistant.js";
 import { registerAssistantSettings } from "./register-assistant-settings.js";
 
 afterEach(cleanup);

@@ -3,6 +3,7 @@ import { t } from "@webforge/i18n";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { fieldTarget } from "../editor/field-target.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { openHelpWith } from "./HelpCommands.js";
@@ -41,7 +42,7 @@ export const helpForElementArea: Area<WindowContext> = {
       enabled = now;
       commands.update(COMMAND_IDS.helpForElement, { enabled });
     };
-    const removers = [
+    const removers = disposers(
       commands.register({
         id: COMMAND_IDS.helpForElement,
         label: t("command.helpForElement"),
@@ -53,10 +54,10 @@ export const helpForElementArea: Area<WindowContext> = {
       }),
       session.ui.subscribe(update),
       session.history.document.subscribe(update),
-    ];
+    );
     update();
     return () => {
-      for (const remove of removers.toReversed()) remove();
+      removers.dispose();
     };
   },
 };

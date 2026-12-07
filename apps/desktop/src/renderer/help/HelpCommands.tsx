@@ -3,6 +3,7 @@ import { t } from "@webforge/i18n";
 import { graphemes } from "@webforge/model";
 import { useEffect } from "react";
 import { HELP_SEARCH_MOST, type HelpApi, type HelpTarget } from "../../shared/ipc/help.js";
+import { disposers } from "../editor/disposers.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -54,7 +55,7 @@ export function HelpCommands({ help, library }: HelpCommandsProps) {
   const registry = useCommandRegistry();
   useEffect(() => {
     const open = (target: HelpTarget) => openHelpWith(help, target);
-    const removers = [
+    const removers = disposers(
       registry.register({
         id: COMMAND_IDS.help,
         label: t("command.help"),
@@ -71,9 +72,9 @@ export function HelpCommands({ help, library }: HelpCommandsProps) {
           run: () => open({ page: page.id }),
         }),
       ),
-    ];
+    );
     return () => {
-      for (const remove of removers) remove();
+      removers.dispose();
     };
   }, [registry, help, library]);
   return null;
