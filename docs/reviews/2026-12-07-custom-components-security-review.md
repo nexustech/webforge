@@ -4,7 +4,7 @@
 
 Custom components (MO-7) put code a person or an AI wrote into the editor, where until now no code of the site's ran (ADR 0023). This review reads the design of [ADR 0028](../adr/0028-custom-components.md) and the trial that tested it against the earlier reviews' findings it touches, and adds what the trial found.
 
-**No finding blocks the design.** The trial's hostile components reached neither the network nor the editor, opened no window, and ran nothing on the canvas. Three new findings change what the build must do (S41–S43); the ADR answers each. The rest are conditions for the build, each tied to a build item (C1–C16, ADR 0028), to be checked again in the review of the build.
+**No finding blocks the design.** The trial's hostile components reached neither the network nor the editor, opened no window, and ran nothing on the canvas. Four new findings change what the build must do (S41–S44); the ADR answers each. The rest are conditions for the build, each tied to a build item (C1–C16, ADR 0028), to be checked again in the review of the build.
 
 **Method.**
 

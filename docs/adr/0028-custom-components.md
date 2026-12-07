@@ -129,7 +129,7 @@ Nothing from the web and nothing that runs: X1 and S22's limits stand. The expor
 ### 8. The type check: TypeScript 6, in a process of its own
 
 - **TypeScript 6.0.3** (Apache-2.0, as the npm alias `typescript6`), with its standard library, React's types and the contract's hand-written `.d.ts` in memory, in a utility process of its own.
-- **It starts with the code view and stops when it closes.** The first check takes 0.6–0.8 s on Linux and Windows and 1.5 s on macOS, loading included. Later checks take 20–50 ms, as long as a draw. The process holds 248–268 MB while it runs, and adds 12.9 MB to `out/main`.
+- **It starts with the code view and stops when it closes.** The first check takes 0.6–0.8 s on Linux and Windows and 1.5 s on macOS, loading included. Later checks take 20–50 ms (85 ms once, on macOS), about as long as a draw. The process holds 248–268 MB while it runs, and adds 12.9 MB to `out/main`.
 - **Type errors, not only syntax errors:** a misspelt field, a default of the wrong kind, a choice not among the options. These are the mistakes an AI's code makes too.
 - **Worded for people.** TypeScript's text names `ValuesOf<…>`. The code view maps the common errors to sentences that name the field, and shows TypeScript's text behind _Details_.
 - **TypeScript 6 is the last major version in JavaScript.** It will get fixes and no new language features. The contract is small and changes rarely, so that is acceptable here; TypeScript 7 is a native binary (ADR 0017).
