@@ -26,7 +26,6 @@ function setUp(packaged: boolean) {
     session: {},
     dialogs: {},
     pictureOf: async () => undefined,
-    saved: () => undefined,
     beforeSwitch: async () => undefined,
     flush: async () => undefined,
     userData: "/user",

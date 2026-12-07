@@ -56,6 +56,8 @@ const SITE_CHANNELS = [
   "versions:update",
   "versions:delete",
   "versions:read-site",
+  // A version's picture (#1561): drawn from this opening's version only.
+  "versions:add-picture",
   "versions:clean-up",
   "preview:version",
   "versions:open-as-new-site",
