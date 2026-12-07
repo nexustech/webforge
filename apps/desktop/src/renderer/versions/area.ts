@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import { Publishing, VersionHistory } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -77,7 +78,7 @@ export const versionHistoryArea: Area<WindowContext> = {
       });
     }
 
-    const stops = [
+    const stops = disposers(
       windowDialogs.register({ id: "saveVersion", component: SaveVersion, close }),
       commands.register({
         id: COMMAND_IDS.saveVersion,
@@ -101,9 +102,9 @@ export const versionHistoryArea: Area<WindowContext> = {
       publishing.onPublished(() => {
         void list.refresh();
       }),
-    ];
+    );
     return () => {
-      for (const stop of stops.toReversed()) stop();
+      stops.dispose();
     };
   },
 };

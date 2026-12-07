@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { panelStory } from "../testing/stories.js";
 import {
   createFakeAssistant,
   FAKE_STATUS,
   type FakeAssistantOptions,
   type FakeReply,
-} from "./fake-assistant.js";
+} from "../testing/fake-assistant.js";
+import { panelStory } from "../testing/stories.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 // The assistant's panel (6.9c, UX-28) on 6.9a's stand-in for main: what it shows off, on a site not

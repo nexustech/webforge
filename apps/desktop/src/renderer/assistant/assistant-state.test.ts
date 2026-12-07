@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { createAssistantPanel, questionWaiting } from "./assistant-state.js";
-import { createFakeAssistant, FAKE_STATUS } from "./fake-assistant.js";
 
 /** Lets the fake's events, sent a tick apart, all arrive. */
 const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => setTimeout(r, 20)));

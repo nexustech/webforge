@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { watchLogs } from "../testing/log-watch.test-helper.js";
-import { FAKE_MODEL, FAKE_STATUS } from "./fake-assistant.js";
 import { ModelSection } from "./ModelSection.js";
 
 afterEach(cleanup);

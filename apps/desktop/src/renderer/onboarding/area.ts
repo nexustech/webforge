@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { createFirstTips } from "../editor/first-tips.js";
 import { provide } from "../editor/services.js";
 import { TipPlaces, TourShowing } from "../editor/window-services.js";
@@ -34,7 +35,7 @@ export const onboardingArea: Area<WindowContext> = {
     const tips = createTips(preferences, () => tour.stage.getState() !== "closed");
     const Cards = () => createElement(TourCards, { tour, help: api.help });
     const Tip = () => createElement(TipCard, { tips, session });
-    const removers = [
+    const removers = disposers(
       commands.register({
         id: COMMAND_IDS.tour,
         label: t("command.tour"),
@@ -65,9 +66,9 @@ export const onboardingArea: Area<WindowContext> = {
         tips.dismiss();
         if (state.mode === "content") tips.reached("contentMode");
       }),
-    ];
+    );
     return () => {
-      for (const remove of removers.toReversed()) remove();
+      removers.dispose();
     };
   },
 };

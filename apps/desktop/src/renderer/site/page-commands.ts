@@ -1,3 +1,4 @@
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type PageListEntry, pageListOf, samePages } from "../editor/use-document.js";
 import type { CommandRegistry } from "../shell/commands.js";
@@ -14,26 +15,28 @@ export function registerPageCommands(
 ): () => void {
   const { document } = session.history;
   let shown: readonly PageListEntry[] | undefined;
-  let removers: (() => void)[] = [];
+  let removers = disposers();
   const update = () => {
     const list = pageListOf(document.getState());
     if (shown !== undefined && samePages(list, shown)) return;
     shown = list;
-    for (const remove of removers) remove();
-    removers = list.map((page) =>
-      registry.register({
-        id: `page.goto.${page.id}`,
-        label: page.title,
-        palette: "pages",
-        keywords: [page.slug],
-        run: () => session.showPage(page.id),
-      }),
+    removers.dispose();
+    removers = disposers(
+      ...list.map((page) =>
+        registry.register({
+          id: `page.goto.${page.id}`,
+          label: page.title,
+          palette: "pages",
+          keywords: [page.slug],
+          run: () => session.showPage(page.id),
+        }),
+      ),
     );
   };
   update();
   const stop = document.subscribe(update);
   return () => {
     stop();
-    for (const remove of removers) remove();
+    removers.dispose();
   };
 }

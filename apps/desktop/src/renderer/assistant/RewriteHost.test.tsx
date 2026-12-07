@@ -8,7 +8,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftResult } from "../../shared/ipc/assistant.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
-import { createFakeAssistant, FAKE_STATUS, type FakeAssistantOptions } from "./fake-assistant.js";
+import {
+  createFakeAssistant,
+  FAKE_STATUS,
+  type FakeAssistantOptions,
+} from "../testing/fake-assistant.js";
 import { RewriteHost } from "./RewriteHost.js";
 
 afterEach(cleanup);

@@ -6,8 +6,8 @@ import { FONT_CATALOGUE } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FontsApi } from "../../../shared/ipc/fonts.js";
 import { setFailureLog } from "../../log.js";
+import { fakeFonts } from "../../testing/fake-fonts.js";
 import { FontField } from "./FontField.js";
-import { fakeFonts } from "./fake-fonts.js";
 import { addFontPreviews, fontPreviewCss, previewFamily } from "./font-previews.js";
 
 afterEach(() => {

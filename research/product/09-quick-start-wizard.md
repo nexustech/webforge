@@ -1,6 +1,6 @@
 # A quick start for a new site
 
-**Status:** ✅ Decided (QS-1…QS-8, product owner, 27 Oct 2026): QS-1…QS-4 are plan item 3.11 ([#516](https://github.com/nexustech/webforge/issues/516), 5.5 days, stream A in Phase 3), QS-5 and QS-6 are rules, QS-7 is v1.1 in place of G25c's "Later", QS-8 is noted on 5.4. The product owner's question of 27 Oct 2026: a wizard to create a site that asks for the site's name, a description, information about the business, the pages wanted and the preferred colours. This note compares how other builders run that first conversation, records where Webforge already stands and proposes a shape.
+**Status:** ✅ Decided (QS-1…QS-8, product owner, 27 Oct 2026); an addendum of 7 Dec 2026 ([§8](#8-addendum-a-site-from-a-description)) proposed QS-9 to QS-14, of which QS-9 to QS-12 were decided the same day ([§8.8](#88-decisions)): QS-1…QS-4 are plan item 3.11 ([#516](https://github.com/nexustech/webforge/issues/516), 5.5 days, stream A in Phase 3), QS-5 and QS-6 are rules, QS-7 is v1.1 in place of G25c's "Later", QS-8 is noted on 5.4. The product owner's question of 27 Oct 2026: a wizard to create a site that asks for the site's name, a description, information about the business, the pages wanted and the preferred colours. This note compares how other builders run that first conversation, records where Webforge already stands and proposes a shape.
 
 **Goal:** a first-time user answers a few questions and opens the editor on a site that is already theirs: their name, their pages, their colours, their phone number, instead of a template's sample business. Within F-SITE-1's limits (the editor opens in under three seconds) and the product's: no server, no account, nothing sent anywhere (C8, B2 deferred).
 
@@ -133,3 +133,80 @@ Durable, Framer, Mobirise:
 Webforge:
 
 - [New Site and the start screen](08-start-screen-comparison.md) (SC-1…SC-4), [the look-and-feel pass](07-look-and-feel-pass.md) (LF-10, LF-11), [the gap analysis](05-feature-gap-analysis.md) (G25a–d, GA2, GA9), [the Webflow review](../competitors/01-webflow.md) (WF-2), [the Pinegrow review](../competitors/02-pinegrow.md) (PG-2, PG-3), and [the MVP spec](../../spec/02-mvp-spec.md) (F-SITE-1, F-SET-1, F-EX-5, §5 v1.1).
+
+## 8. Addendum: a site from a description
+
+**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 for QS-9 to QS-12 ([§8.8](#88-decisions)); QS-13 is still for decision. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`).
+
+**The idea,** from the product owner (7 Dec 2026): creating a website from an AI prompt, as an option when creating a new site.
+
+### 8.1 What exists
+
+- **The quick start** (QS-1 to QS-4): four steps of answers, with no generated text unless the assistant is on.
+- **With the assistant on,** the first step has _Tell us about your business_, and the assistant drafts the home and About pages' copy, reviewed before it's kept (QS-7, 6.9d).
+- **An AI app from outside** builds a whole site from a brief: `createSiteFromBrief` opens the quick start filled in, the person creates the site, and the app adds the pages as one approved plan ([product/16](16-ai-site-from-a-brief.md), AIB-5 to AIB-9).
+- **An invented detail** in generated content is always marked as an example (WN-3, 5.33).
+
+### 8.2 What is missing
+
+- **A way in for the built-in assistant.** It works on an open site only, so the start screen has nowhere to describe a site.
+- **A whole site in one go.** The built-in step drafts two pages' copy. It doesn't choose the template, the theme and the pages, or fill the rest.
+
+### 8.3 What others do
+
+Starting from a description is ordinary in 2026: Mobirise AI (one sentence, four designs), WebSite X5 and WYSIWYG Web Builder among the desktop builders, and Hostinger, Wix, Durable and Framer among the hosted ones ([§2](#2-what-others-ask); [product/33 §3](33-motion-and-ai.md#3-other-desktop-builders)). Elements does it through the person's own AI app.
+
+### 8.4 How it could work
+
+A third way in on the start screen, beside the quick start and _Choose a template yourself_:
+
+1. The person writes a few sentences about the business and the look they want.
+2. The assistant chooses a template, a theme and a palette, picks pages from the page recipes (QS-3), drafts the copy with examples marked, and runs Site Check.
+3. The site opens with one card: **Keep** or **Start Over**. Until **Keep**, nothing is saved under the person's name for the site.
+
+It is built from what exists: `siteChoices` and the brief (AIB-5), plans as one step (AIB-6), the page recipes, the review card (AIA-5) and marked examples. It uses the day's decisions too: the description becomes the style brief (AS-1), the described themes guide the choice (AS-2), contrast is answered in the same step (AS-6), and the site's movement is one setting (MO-1).
+
+### 8.5 What stands in the way
+
+- **A new person has no AI account.** The assistant is off by default and runs on the person's own OpenRouter account or a local model; Webforge sells no credits (AIA-3). The person most drawn to "describe your site" is the one least likely to have that ready.
+- **How good the result is isn't measured.** Nothing says how good an AI's Webforge site is today ([product/32 §7](32-design-guidance-for-ai.md#7-what-isnt-known)); DG-4's briefs would.
+- **Cost and limits.** A whole site is many steps, against 25 tool calls a reply and a $5 monthly limit by default. One plan should keep within both; not tried.
+- **Time.** The editor opens in under three seconds today (F-SITE-1). A site from a description takes as long as the model does, so the wait needs something honest to show.
+- **QS-5** says the quick start never asks for what Webforge can't use. A description is now usable, but only with the assistant on.
+
+### 8.6 Proposals
+
+Sizes are rough ideal days.
+
+| #         | Proposal                                                                                                                                                                 | Builds on, or needs                                                      | Size    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ------- |
+| **QS-9**  | **_Describe your site_ as a way to start,** as section 8.4 has it: a description, a whole site, **Keep** or **Start Over**                                               | The assistant (6.9); AIB-5, AIB-6; QS-3's recipes                        | 5       |
+| **QS-10** | **Where it sits:** a third way in on the start screen, or a first step of the quick start that fills the other steps for the person to change                            | SC-3; QS-4                                                               | In QS-9 |
+| **QS-11** | **With no AI account:** the option is shown to everyone and leads to setting the assistant up, or is shown only once the assistant is on                                 | Settings › Assistant; consent (AIA-6)                                    | 0.5     |
+| **QS-12** | **Measure before it is the first thing a person sees:** DG-4's set of briefs, run through this route, before QS-9 ships                                                  | DG-4 of [product/32](32-design-guidance-for-ai.md) (1.5 days, undecided) | 1.5     |
+| **QS-13** | **The wait:** each step named as it happens (_Choosing a look_, _Writing your Home page_), with **Stop**, and the site opening as soon as its first page is ready        | The assistant's streaming and **Stop**                                   | 1       |
+| **QS-14** | **Not proposed: more than one design to choose from** at this step, as Mobirise AI gives four. AS-3 (choose from three looks, after v1.0) covers it once the site exists | AS-3                                                                     | 0       |
+
+About 8 days with QS-12.
+
+**What I'd recommend:** QS-9 after v1.0, with QS-12 first, since a poor first site costs more than a missing option; the option shown to everyone, leading to setup (QS-11), so a new person learns it exists; and the start screen as its place (QS-10).
+
+### 8.7 What isn't known
+
+- How good a site the assistant builds today, with a large model and with a small local one.
+- Whether one plan for a whole site fits in 25 tool calls and what it costs.
+- How many people who try it have an AI account, or will make one.
+- Whether **Start Over** should keep the description for another try.
+
+### 8.8 Decisions
+
+Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No items or issues exist yet.
+
+| #     | Decision                                                                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QS-9  | ✅ **After v1.0:** _Describe your site_ as a way to start a new site                                                                                          |
+| QS-10 | ✅ **On the start screen,** a third way in beside the quick start and _Choose a template yourself_. Amends SC-3 and QS-4 when it is built                     |
+| QS-11 | ✅ **Shown to everyone;** without the assistant on, it leads to the assistant's setup first                                                                   |
+| QS-12 | ✅ **Measured before it ships:** DG-4's set of briefs, run through this route with two models. This adopts DG-4 of [product/32](32-design-guidance-for-ai.md) |
+
+QS-13 (the wait) was not put and is still for decision. QS-14 proposes nothing.

@@ -4,7 +4,7 @@ id: add-panel
 title: The Add panel
 summary: Find sections and elements and add them to your page.
 related: [sections, elements, header-and-footer, editing-on-the-page]
-updated: 2026-12-03
+updated: 2026-12-07
 ---
 
 # The Add panel
@@ -36,4 +36,4 @@ The Header and Footer aren't in the Add panel: every page already has them.
 
 The Add panel is hidden in Content mode, which is for changing words and images only. See [The editor](the-editor.md#design-and-content-mode).
 
-You can also add anything from **Search Commands…** (Ctrl+P): type "Add" and its name.
+You can also add anything from **Search Commands…** (Ctrl+P): type "Add" and its name. One that can't go anywhere at the moment is greyed out there too, and says why under its name, as the panel does.

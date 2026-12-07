@@ -407,7 +407,14 @@ export const Palette: Story = {
         { id: "page.goto.home", label: "Home", palette: "pages", keywords: ["index"], run: noop },
         { id: "page.goto.about", label: "About", palette: "pages", keywords: ["about"], run: noop },
         { id: "add.item.Hero", label: "Add Hero", palette: "add", run: noop },
-        { id: "add.item.Text", label: "Add Text", palette: "add", enabled: false, run: noop },
+        // Off where it can't go, saying why as the Add panel does (#2037).
+        {
+          id: "add.item.Text",
+          label: "Add Text",
+          palette: "add",
+          ...availability(reason("add.notHere")),
+          run: noop,
+        },
       ]}
     />
   ),
