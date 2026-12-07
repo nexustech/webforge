@@ -689,7 +689,9 @@ const escapeForPattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "
 /**
  * A comment, a string or a template literal, taken in order, so a quote in a comment or `//` in a
  * string reads right. A lexer, not a parser: swc over every tracked file took 17 s, this well under
- * one, and a key is a plain string or a template's fixed text either way.
+ * one, and a key is a plain string or a template's fixed text either way. It doesn't know regex
+ * literals: a `//` in one reads as a comment, so a key later on that line goes unseen and is
+ * reported unread. Put the key on a line of its own.
  */
 const TOKENS =
   /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
