@@ -13,6 +13,7 @@
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@types/node": "catalog:",
+    "@webforge/publish": "workspace:*",
     "@webforge/test-utils": "workspace:*",
     "esbuild": "0.28.2",
     "vitest": "catalog:"

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import { listenOnUsablePort } from "@webforge/publish/ports";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -51,9 +52,8 @@ export async function serveSite(dir: string): Promise<ServedSite> {
         ),
     );
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  const port = typeof address === "object" && address !== null ? address.port : 0;
+  // A port the browser opens: never one it refuses (#1492).
+  const port = await listenOnUsablePort(server, "127.0.0.1");
   return {
     origin: `http://127.0.0.1:${port}`,
     // The browser keeps its connections open for its next request, and `close` would wait for

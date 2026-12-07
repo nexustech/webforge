@@ -7,6 +7,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
+import { watchLogs } from "../testing/log-watch.test-helper.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
 
 afterEach(cleanup);
@@ -407,6 +408,37 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
       live.kind === "file-transfer" ? live.settings : undefined,
       { hostKey: HOST_KEY },
     );
+  });
+
+  it("logs a test or a Save whose call fails, by code, never the password (#1971)", async () => {
+    const logs = watchLogs();
+    const listed = fakePublish([
+      { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
+    ]);
+    listed.testSavedDestination.mockRejectedValueOnce(new Error("ECONNRESET sftp://rosa@live"));
+    const tested = setUp(undefined, listed);
+    await tested.user.click(
+      await screen.findByRole("button", { name: "Test the connection to “Live”" }),
+    );
+    await waitFor(() => expect(logs.holds("publish.test")).toBe(true));
+    cleanup();
+
+    const publish = fakePublish([]);
+    publish.saveDestination.mockRejectedValueOnce(new Error("test-only-password"));
+    const { user } = setUp([], publish);
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
+    await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+    await user.type(form.getByLabelText("User name", { exact: true }), "rosa");
+    await user.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect((await form.findByRole("alert")).textContent).toBe(
+      "The destinations couldn't be changed. Try again.",
+    );
+    expect(logs.holds("publish.save")).toBe(true);
+    expect(logs.holds("test-only-password")).toBe(false);
+    expect(logs.holds("rosa@live")).toBe(false);
+    logs.stop();
   });
 
   it("removes a destination once the person confirms", async () => {

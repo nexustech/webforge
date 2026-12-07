@@ -295,7 +295,10 @@ export function registerPreviewCommands(
               });
             // Declined: no open follows, and an AI app waiting for its address hears so at once.
           },
-          () => void api.cancelNext(sessionId()).catch(() => undefined),
+          () =>
+            void api
+              .cancelNext(sessionId())
+              .catch((error: unknown) => reportFailure("preview.cancel", error)),
         ),
     }),
     registry.register({

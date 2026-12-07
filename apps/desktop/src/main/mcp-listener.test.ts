@@ -4,6 +4,7 @@ import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { PROOF_PATH, proofFor, runBridge } from "@webforge/mcp-bridge";
+import { usablePort } from "@webforge/publish/ports";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MCP_HOST, MCP_PATH } from "./mcp-address.js";
 import {
@@ -37,7 +38,8 @@ afterEach(async () => {
 
 async function start(): Promise<McpListener> {
   listener = await startMcpListener({
-    port: 0,
+    // A port the MCP client's fetch reaches: never one it refuses (#1492).
+    port: await usablePort(),
     now: () => time,
     authenticate: async (key) => (Object.hasOwn(KEYS, key) ? KEYS[key] : undefined),
     proofOf: async (id) => PROOFS[id] ?? null,
@@ -321,7 +323,8 @@ describe("the listener under a flood of keyless requests (S28, #794)", () => {
     const releases: (() => void)[] = [];
     let holding = true;
     listener = await startMcpListener({
-      port: 0,
+      // A port the MCP client's fetch reaches: never one it refuses (#1492).
+      port: await usablePort(),
       now: () => time,
       authenticate: async (key) => (Object.hasOwn(KEYS, key) ? KEYS[key] : undefined),
       // Each challenge's proof is looked up slowly, until the test lets it go.
