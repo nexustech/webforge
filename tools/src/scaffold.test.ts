@@ -11,19 +11,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { listEditorPanel } from "@webforge/tools/scaffold/panel";
 import {
   addHelpTopic,
-  applyEdits,
   folderProblem,
-  listEditorPanel,
-  main,
-  planFor,
   registerStrings,
   STRINGS_FILES,
-  scaffold,
   stringKeys,
-} from "./scaffold.js";
+} from "@webforge/tools/scaffold/plan";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyEdits, main, planFor, scaffold } from "./scaffold.js";
 
 // `pnpm scaffold` (2.20, B7). That what it writes passes `pnpm check` and draws in Storybook was
 // checked by running every kind on the repository; these check what it writes, where, and that
