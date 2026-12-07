@@ -31,8 +31,16 @@ export function cutShort(listed: number): boolean {
   return listed >= RUN_LIMIT;
 }
 
-/** A run as `gh run list --json databaseId,conclusion` gives it. */
-const runsSchema = z.array(z.object({ databaseId: z.number(), conclusion: z.string() }));
+/** A run as `gh run list --json databaseId,conclusion,createdAt,event` gives it. */
+const runSchema = z.object({
+  databaseId: z.number(),
+  conclusion: z.string(),
+  createdAt: z.iso.datetime().optional(),
+  event: z.string().optional(),
+});
+
+/** A completed run of ci.yml, as {@link listRuns} gives it. */
+export type Run = z.infer<typeof runSchema>;
 const jobSchema = z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable() });
 
 /** A run's job, as {@link readJobsPage} reads it. */
@@ -170,19 +178,27 @@ export async function checkReserve(gh: GhAsync, budget: number): Promise<void> {
 export async function listRuns(
   spent: Counted,
   options: { readonly limit: number; readonly created?: string },
-): Promise<{ readonly databaseId: number; readonly conclusion: string }[]> {
+): Promise<Run[]> {
   const created = options.created === undefined ? [] : ["--created", options.created];
-  return runsSchema.parse(
-    JSON.parse(
-      await spent.call(
-        [
-          ...["run", "list", "--workflow", "ci.yml", "--status", "completed"],
-          ...["--limit", String(options.limit), ...created, "--json", "databaseId,conclusion"],
-        ],
-        Math.ceil(options.limit / 100),
+  return z
+    .array(runSchema)
+    .parse(
+      JSON.parse(
+        await spent.call(
+          [
+            ...["run", "list", "--workflow", "ci.yml", "--status", "completed"],
+            ...[
+              "--limit",
+              String(options.limit),
+              ...created,
+              "--json",
+              "databaseId,conclusion,createdAt,event",
+            ],
+          ],
+          Math.ceil(options.limit / 100),
+        ),
       ),
-    ),
-  );
+    );
 }
 
 /** Every job of CI run `run`, a page of {@link JOBS_PAGE} at a time. */
