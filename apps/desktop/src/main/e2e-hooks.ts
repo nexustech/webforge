@@ -7,9 +7,9 @@ import { app } from "electron";
  * never in the installed app, nor in `pnpm dev`.
  *
  * Two more, read only in `--mode e2e` builds so normal builds don't contain them, stay with their
- * modules: `WEBFORGE_E2E_DIALOGS` (`e2e-dialogs.ts`, which only an e2e build loads, and the smoke
- * test checks isn't shipped) and `WEBFORGE_E2E_UPDATE_FEED` (`updates.ts`, read behind
- * `import.meta.env.MODE`).
+ * modules and aren't named here, as this module ships in every build: the native dialogs' answers
+ * file (`e2e-dialogs.ts`, which only an e2e build loads; the smoke test checks its name isn't
+ * shipped) and the packaged update test's feed (`updates.ts`, read behind `import.meta.env.MODE`).
  */
 export const E2E_SWITCHES = {
   /** AI apps' bridge on main's globals, to ask Webforge as an AI app would (`ai-ipc.ts`). */
