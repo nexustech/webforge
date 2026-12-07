@@ -11,6 +11,7 @@ import { Publishing, VersionHistory } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
+import { siteSession } from "../storage/index.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
@@ -32,13 +33,23 @@ function setUp() {
   const settings = createSettingsRegistry();
   const siteWide = createSiteWideConfirm();
   const session = sessionWith();
+  // Main's word that a version was saved (#1561), as the area listens for it.
+  const savedListeners = new Set<(sessionId: string, id: string) => void>();
+  const tellSaved = (sessionId: string, id: string) => {
+    for (const listener of savedListeners) listener(sessionId, id);
+  };
   const api = fakePreloadApi({
     preview: { openVersion: vi.fn() } as never,
     versions: {
       list: vi.fn(async () => ({ status: "ok" as const, versions: [], bytes: 0 })),
       save: vi.fn(async () => ({ status: "saved" as const, version: saved })),
       delete: vi.fn(),
-      readSite: vi.fn(),
+      readSite: vi.fn(async () => ({ status: "not-found" as const })),
+      addPicture: vi.fn(),
+      onSaved: vi.fn((listener: (sessionId: string, id: string) => void) => {
+        savedListeners.add(listener);
+        return () => savedListeners.delete(listener);
+      }),
       openAsNewSite: vi.fn(),
       cleanUp: vi.fn(),
     },
@@ -64,7 +75,7 @@ function setUp() {
   } as unknown as WindowContext;
   const remove = versionHistoryArea.register(context);
   render(<WindowDialogs registry={windowDialogs} />);
-  return { registries, settings, siteWide, api, remove, publishing };
+  return { registries, settings, siteWide, api, remove, publishing, tellSaved };
 }
 
 describe("versionHistoryArea (4.6)", () => {
@@ -147,11 +158,21 @@ describe("versionHistoryArea (4.6)", () => {
     expect(api.versions.list).toHaveBeenCalledOnce();
   });
 
+  it("gives each version saved in this opening its picture, and none of another's (#1561)", () => {
+    const { api, tellSaved } = setUp();
+    tellSaved("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d", saved.id);
+    expect(api.versions.readSite).not.toHaveBeenCalled();
+    tellSaved(siteSession(), saved.id);
+    expect(api.versions.readSite).toHaveBeenCalledWith(siteSession(), saved.id);
+  });
+
   it("removes all it added, and the hook too", async () => {
-    const { registries, settings, siteWide, api, remove, publishing } = setUp();
+    const { registries, settings, siteWide, api, remove, publishing, tellSaved } = setUp();
     remove();
     publishing.published();
     expect(api.versions.list).not.toHaveBeenCalled();
+    tellSaved(siteSession(), saved.id);
+    expect(api.versions.readSite).not.toHaveBeenCalled();
 
     expect(registries.commands.get(COMMAND_IDS.saveVersion)).toBeUndefined();
     expect(registries.panels.list()).toEqual([]);

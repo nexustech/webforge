@@ -25,7 +25,8 @@ function setUp(packaged: boolean) {
   const deps = {
     session: {},
     dialogs: {},
-    captureCanvas: async () => undefined,
+    pictureOf: async () => undefined,
+    saved: () => undefined,
     beforeSwitch: async () => undefined,
     flush: async () => undefined,
     userData: "/user",

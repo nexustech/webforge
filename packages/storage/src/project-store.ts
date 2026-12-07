@@ -493,6 +493,20 @@ export class ProjectStore {
   }
 
   /**
+   * Gives version `id` its picture, `data` (a JPEG), drawn after it was saved (#1561), and gives
+   * whether there is such a version. The picture's blob and the version's row are written in one
+   * transaction, so a version never names a picture the file doesn't hold.
+   */
+  setVersionThumbnail(id: string, data: Uint8Array): boolean {
+    return this.#write(() => {
+      if (this.#prepare("SELECT 1 FROM versions WHERE id = ?").get(id) === undefined) return false;
+      const hash = this.#insertBlob(data, "image/jpeg");
+      this.#prepare("UPDATE versions SET thumbnail_hash = ? WHERE id = ?").run(hash, id);
+      return true;
+    });
+  }
+
+  /**
    * Deletes version `id`, and gives whether there was one. The space it alone kept is freed once
    * the site closes and its file is cleaned up.
    */

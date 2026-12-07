@@ -14,8 +14,9 @@ import { ProjectFileError } from "./errors.js";
  * versions there are. A version's content is never changed once saved, so its id is enough;
  * hashing every manifest (each lists every document) would slow down every save. Its publish
  * record can change (`recordPublish`), and so can the person's name for it and whether they keep
- * it (`updateVersion`, #1484, #1494); none is covered: a copy torn as one was written shows the
- * one before, which is no damage to the site. A missing picture is caught below.
+ * it (`updateVersion`, #1484, #1494), and its picture can come after it (`setVersionThumbnail`,
+ * #1561); none is covered: a copy torn as one was written shows the one before, which is no damage
+ * to the site. A missing picture is caught below.
  */
 const FINGERPRINT_ROWS = `
   SELECT 'document', id, kind, blob_hash, NULL, NULL, NULL FROM documents

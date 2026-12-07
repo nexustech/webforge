@@ -102,12 +102,20 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
    * Version `version`'s site, its rich text as this Webforge stores it, never a version's own
    * markup (S23); none, said why, when it can't be read.
    */
-  const siteOf = async (version: VersionSummary): Promise<SiteDoc | undefined> => {
-    let read: Awaited<ReturnType<VersionsApi["readSite"]>>;
+  /** Version `id`'s site as main reads it; none if the call failed, which is logged. */
+  const readSite = async (id: string) => {
     try {
-      read = await versions.readSite(sessionId(), version.id);
+      return await versions.readSite(sessionId(), id);
     } catch (error) {
       reportFailure("versions.readSite", error);
+      return undefined;
+    }
+  };
+
+  /** `version`'s site, or none once the person is told why it can't be read. */
+  const siteOf = async (version: VersionSummary): Promise<SiteDoc | undefined> => {
+    const read = await readSite(version.id);
+    if (read === undefined) {
       notify.error(t("versionHistory.unreadable.invalid"));
       return undefined;
     }
@@ -165,6 +173,28 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         description: t("versionHistory.savedNext"),
         action: { label: t("versionHistory.savedOpen"), onClick: deps.showHistory },
       });
+      return true;
+    },
+
+    async addPicture(id) {
+      // Quietly: the version is saved, and a version without a picture is listed as before.
+      const read = await readSite(id);
+      if (read?.status !== "ok") return false;
+      const site = siteWithCleanRichText(read.site, session.library);
+      const page = previewPageOf(site, session.ui.getState().pageId);
+      try {
+        const added = await versions.addPicture(
+          sessionId(),
+          id,
+          siteContentFor(site, session.library),
+          page,
+        );
+        if (added.status !== "added") return false;
+      } catch (error) {
+        reportFailure("versions.addPicture", error);
+        return false;
+      }
+      void list.refresh();
       return true;
     },
 

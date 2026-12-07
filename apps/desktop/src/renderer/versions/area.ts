@@ -24,7 +24,7 @@ import { workingNotice } from "./working-notice.js";
  * (Ctrl/Cmd+Alt+S) with its name dialog, the automatic version before a change to every page
  * (`setBeforeSiteWideAction`, A21), and Versions kept in the app's Settings. Each version's
  * Republish… asks Publish to republish it, and the list is read again once a publish goes live
- * (4.6b). Registered once, with the window, on the opening of the site it was loaded for (R6).
+ * (4.6b). Each version main saves is given its picture once it's drawn (#1561). Registered once, with the window, on the opening of the site it was loaded for (R6).
  */
 export const versionHistoryArea: Area<WindowContext> = {
   id: "versionHistory",
@@ -52,7 +52,7 @@ export const versionHistoryArea: Area<WindowContext> = {
       return { list, actions };
     }),
   ],
-  register: ({ commands, panels, siteWide, windowDialogs, settings, preferences, use }) => {
+  register: ({ api, commands, panels, siteWide, windowDialogs, settings, preferences, use }) => {
     const publishing = use(Publishing);
     const { list, actions } = use(VersionHistory);
 
@@ -100,6 +100,10 @@ export const versionHistoryArea: Area<WindowContext> = {
       // A publish saves a version, and a republish records where one went.
       publishing.onPublished(() => {
         void list.refresh();
+      }),
+      // Each version saved, the person's or main's own, is given its picture after (#1561).
+      api.versions.onSaved((sessionId, id) => {
+        if (sessionId === siteSession()) void actions.addPicture(id);
       }),
     ];
     return () => {

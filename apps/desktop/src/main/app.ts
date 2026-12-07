@@ -2,6 +2,7 @@ import { join, resolve } from "node:path";
 import { t } from "@webforge/i18n/main";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
 import { updatesEvents } from "../shared/ipc/updates.js";
+import { versionsEvents } from "../shared/ipc/versions.js";
 import { updateChannelFor } from "../shared/update-channel.js";
 import { aiFeatures } from "./ai-features.js";
 import { appCallsFeature } from "./app-calls.js";
@@ -12,7 +13,6 @@ import { appPageUrl } from "./app-scheme.js";
 import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from "./app-setup.js";
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
-import { captureCanvas } from "./canvas-capture.js";
 import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
@@ -219,7 +219,9 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const ai = aiFeatures({
     session: projectSession,
     dialogs: dialogs.project,
-    captureCanvas: () => captureCanvas(lifecycle.mainWindow()),
+    pictureOf: output.pictureOf,
+    saved: (sessionId, id) =>
+      lifecycle.mainWindow()?.webContents.send(versionsEvents.saved.channel, sessionId, id),
     versionsKept,
     ...siteSwitch.switches,
     flush: requestFlush,

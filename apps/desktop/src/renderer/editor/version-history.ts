@@ -32,6 +32,12 @@ export type VersionActions = {
    * its home page); true once opened.
    */
   preview(version: VersionSummary): Promise<boolean>;
+  /**
+   * Gives version `id`, just saved, its picture (#1561): the page the editor shows, or its home
+   * page, from the top, drawn from the version's own site as the export draws it. Says nothing if it
+   * can't: the version is saved, without a picture. True once added.
+   */
+  addPicture(id: string): Promise<boolean>;
   /** Saves the person's own version, named `name` (Save Version…); true once saved. */
   save(name: string): Promise<boolean>;
   /**

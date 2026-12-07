@@ -12,7 +12,7 @@ export type AiFeaturesDeps = Pick<
   Required<
     Pick<
       VersionsOptions,
-      "session" | "dialogs" | "captureCanvas" | "beforeSwitch" | "queue" | "chosen" | "flush"
+      "session" | "dialogs" | "pictureOf" | "saved" | "beforeSwitch" | "queue" | "chosen" | "flush"
     >
   > & {
     readonly site: AiAppsFeatureDeps["site"] & AssistantFeatureDeps["site"];
@@ -37,7 +37,8 @@ export function aiFeatures(deps: AiFeaturesDeps) {
   const versions = versionsFeature({
     session: deps.session,
     dialogs: deps.dialogs,
-    captureCanvas: deps.captureCanvas,
+    pictureOf: deps.pictureOf,
+    saved: deps.saved,
     versionsKept: async () => deps.versionsKept(),
     beforeSwitch: deps.beforeSwitch,
     queue: deps.queue,
