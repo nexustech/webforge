@@ -209,6 +209,22 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(theme().ownColors).toEqual([moss, { ...sky, name: "Sky blue" }]);
   });
 
+  it("keeps the site's Animations when switching theme, and brings none of its own (5.44, MO-1)", async () => {
+    const site = starterSite();
+    site.theme = { ...site.theme, animations: "lively" };
+    const { session, theme } = setUp(site);
+    const bistro = themePreset("bistro");
+    if (bistro === undefined) throw new Error("no Bistro");
+
+    await switchPreset(session, answering(true), { ...bistro, animations: "off" });
+    expect(theme()).toEqual({ ...bistro, animations: "lively" });
+
+    // A site that never set them doesn't get the theme's: switching never turns movement on.
+    const still = setUp(starterSite());
+    await switchPreset(still.session, answering(true), { ...bistro, animations: "subtle" });
+    expect(still.theme().animations).toBeUndefined();
+  });
+
   it("changes a brand colour in reversed sections too, at their lightness (#200)", async () => {
     const { session, labels, theme } = setUp();
     const before = theme();

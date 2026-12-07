@@ -376,6 +376,11 @@ export async function* buildEvents(
     if (site.pages.some((page) => showsBackToTop(site, page))) {
       behaviours = [...behaviours, "back-to-top" as const].sort();
     }
+    // The theme's Animations (5.44, MO-1): its sections move in, whether or not one sets its own.
+    const moves = site.theme.animations !== undefined && site.theme.animations !== "off";
+    if (moves && !behaviours.includes("animate")) {
+      behaviours = [...behaviours, "animate" as const].sort();
+    }
     if (analytics !== undefined) {
       behaviours = [...behaviours, "consent" as const].sort();
     }

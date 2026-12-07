@@ -30,6 +30,11 @@ export const shared = {
   "field.entrance": "Entrance animation",
   "field.entrance.help":
     "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+  // A section's entrance (5.44, MO-1): first, the theme's Animations (Off, Subtle or Lively), which
+  // an unset one follows; None then stays still whatever the theme says.
+  "field.entrance.theme": "Same as theme",
+  "field.entrance.sectionHelp":
+    "Plays once as visitors scroll to it. Same as theme follows the theme's Animations; None never moves. Visitors who prefer less motion never see it move.",
   "field.entrance.none": "None",
   "field.entrance.fade": "Fade in",
   "field.entrance.slideUp": "Slide up",

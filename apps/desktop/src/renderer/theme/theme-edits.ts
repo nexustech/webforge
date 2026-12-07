@@ -625,6 +625,7 @@ export async function setBrandColours(
  * "Changed theme to “Bistro”". The preset's tokens replace the theme's, colours and fonts too, but
  * not the person's own colours (TC-1a, #1217): those are the business's, and the site uses them.
  * One of their own themes brings its own with it, and keeps those the site had that it hasn't.
+ * The site's Animations stay as they were (5.44, MO-1): they're the site's choice, not the look's.
  */
 export async function switchPreset(
   session: ThemeSession,
@@ -646,8 +647,11 @@ export async function switchPreset(
       ...brought,
       ...kept.filter(({ id }) => !brought.some((each) => each.id === id)),
     ];
+    const { animations: _brought, ...look } = next;
+    const animations = draft.theme.animations;
+    const theme = { ...look, ...(animations === undefined ? {} : { animations }) };
     draft.theme =
-      ownColors.length === 0 && next.ownColors === undefined ? next : { ...next, ownColors };
+      ownColors.length === 0 && next.ownColors === undefined ? theme : { ...theme, ownColors };
   });
   return true;
 }

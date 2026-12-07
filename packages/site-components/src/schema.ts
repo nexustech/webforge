@@ -19,6 +19,7 @@ import type {
   Responsive,
   SiteCollection,
   SocialProfile,
+  ThemeAnimations,
 } from "@webforge/model";
 import type { ComponentType, ReactNode } from "react";
 import type { EditPreviews } from "./previews.js";
@@ -538,6 +539,12 @@ export type RenderContext = SiteBindings & {
    * doesn't set itself (`withLook`). None for a theme without looks.
    */
   readonly looks?: Looks;
+  /**
+   * The theme's Animations (5.44, MO-1): a section that doesn't set its own entrance moves in as
+   * they say (`sectionEntrance`). Set by the export only: the canvas never plays an entrance, and
+   * the editor's Preview is an export build. None is Off.
+   */
+  readonly animations?: ThemeAnimations;
   /**
    * The theme's dark colours (HH-2), where the Header shows Site Settings' logo for dark
    * backgrounds. None left out: every colour counts as light, and the Header shows the logo.
