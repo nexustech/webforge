@@ -587,6 +587,39 @@ function siteWith(content: NodeDoc[], overrides: Partial<SiteSnapshot> = {}): Si
   };
 }
 
+describe("buildSite: the theme's Animations (5.44, MO-1)", () => {
+  it(
+    "moves sections that follow the theme in, with animate in webforge.js, only when it's on",
+    async () => {
+      // The sample site with no entrance of its own anywhere, so only the theme's can move it.
+      const stillOf = (value: unknown): unknown => {
+        if (Array.isArray(value)) return value.map(stillOf);
+        if (value === null || Object.getPrototypeOf(value) !== Object.prototype) return value;
+        return Object.fromEntries(
+          Object.entries(value as object)
+            .filter(([key]) => key !== "entrance" && key !== "entranceDelay")
+            .map(([key, inner]) => [key, stillOf(inner)]),
+        );
+      };
+      const still = stillOf(sampleSite()) as SiteSnapshot;
+      const withTheme = (animations: "off" | "lively" | undefined): SiteSnapshot => ({
+        ...still,
+        theme: { ...still.theme, ...(animations === undefined ? {} : { animations }) },
+      });
+
+      for (const animations of [undefined, "off"] as const) {
+        const output = await buildSite(withTheme(animations), siteLibrary, resources);
+        expect(text(output, "index.html")).not.toContain("data-wf-entrance");
+        expect(text(output, fileNamed(output, /^assets\/js\//))).not.toContain("data-wf-animate");
+      }
+      const lively = await buildSite(withTheme("lively"), siteLibrary, resources);
+      expect(text(lively, "index.html")).toContain('data-wf-entrance="slideUp"');
+      expect(text(lively, fileNamed(lively, /^assets\/js\//))).toContain("data-wf-animate");
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
 describe("buildSite: Images that open larger (3.20, #646)", () => {
   it("adds one single-picture lightbox to a page with several, and none to a page without", async () => {
     const base = sampleSite();

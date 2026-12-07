@@ -1,3 +1,4 @@
+import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { EDITOR_RENDER_CONTEXT } from "./library.js";
@@ -9,6 +10,7 @@ import {
   HOVER_FIELDS,
   hoverClasses,
   PICTURE_HOVER_FIELDS,
+  sectionEntrance,
 } from "./motion.js";
 import { renderNodesToHtml } from "./render-static.js";
 
@@ -75,6 +77,83 @@ describe("entrance animations (2.12, F-DS-5)", () => {
     expect(behavioursOf("Heading", { entrance: "fade" })).toEqual(["animate"]);
     expect(behavioursOf("Gallery", {})).toEqual(["lightbox"]);
     expect(behavioursOf("Gallery", { entrance: "zoom" })).toEqual(["lightbox", "animate"]);
+  });
+});
+
+describe("the theme's Animations (5.44, MO-1)", () => {
+  it("draws a section's own entrance, none for None, and the theme's otherwise", () => {
+    // Its own wins, delay and all, whatever the theme says.
+    const own = { entrance: "zoom", entranceDelay: "long" };
+    expect(sectionEntrance(own, "lively")).toBe(own);
+    // None stays still even when the theme moves (before 5.44, None and unset were the same).
+    expect(sectionEntrance({ entrance: "none" }, "lively").entrance).toBe("none");
+    // Unset, Same as theme or a value this build doesn't know: the theme's, its delay its own.
+    for (const entrance of [undefined, "theme", "spin"]) {
+      expect(sectionEntrance({ entrance }, "subtle").entrance).toBe("fade");
+      expect(sectionEntrance({ entrance }, "lively").entrance).toBe("slideUp");
+      expect(sectionEntrance({ entrance }, "off").entrance).toBe("none");
+      expect(sectionEntrance({ entrance }, undefined).entrance).toBe("none");
+    }
+    expect(sectionEntrance({ entranceDelay: "short" }, "subtle")).toEqual({
+      entranceDelay: "short",
+      entrance: "fade",
+    });
+  });
+
+  it("moves a section that follows the theme in, and no element, Footer column or section set to None", () => {
+    const moving = { ...EDITOR_RENDER_CONTEXT, animations: "lively" as const };
+    const drawn = (node: NodeDoc) => renderNodesToHtml([node], siteLibrary, moving);
+    const lively = 'data-wf-entrance="slideUp"';
+
+    expect(drawn({ type: "TextSection", props: { id: "s", title: "Hi" } })).toContain(lively);
+    expect(
+      drawn({ type: "TextSection", props: { id: "s", title: "Hi", entrance: "theme" } }),
+    ).toContain(lively);
+    expect(
+      drawn({ type: "TextSection", props: { id: "s", title: "Hi", entrance: "none" } }),
+    ).not.toContain("data-wf-entrance");
+    // Elements don't follow the theme (an element's field has no Same as theme).
+    expect(drawn({ type: "Heading", props: { id: "h", text: "Hi" } })).not.toContain(
+      "data-wf-entrance",
+    );
+    expect(
+      siteLibrary.components.Heading?.fields.entrance?.kind === "select" &&
+        siteLibrary.components.Heading.fields.entrance.options.map(({ value }) => value),
+    ).not.toContain("theme");
+    // A section in a Footer column draws its column form, without an entrance.
+    const contact: NodeDoc = { type: "ContactDetails", props: { id: "c" } };
+    const footer: NodeDoc = {
+      type: "Footer",
+      props: {
+        id: "footer",
+        text: "Thanks.",
+        columns: [{ type: "FooterColumn", props: { id: "a", content: [contact] } }],
+      },
+    };
+    expect(drawn(footer)).not.toContain("data-wf-entrance");
+    // Without the theme's Animations, a section without its own draws as it did.
+    expect(
+      renderNodesToHtml(
+        [{ type: "TextSection", props: { id: "s", title: "Hi" } }],
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      ),
+    ).not.toContain("data-wf-entrance");
+  });
+
+  it("offers a section Same as theme first, which an unset one shows", () => {
+    const field = siteLibrary.components.TextSection?.fields.entrance;
+    const options = field?.kind === "select" ? field.options.map(({ value }) => value) : [];
+
+    expect(options).toEqual([
+      "theme",
+      "none",
+      "fade",
+      "slideUp",
+      "slideLeft",
+      "slideRight",
+      "zoom",
+    ]);
   });
 });
 
