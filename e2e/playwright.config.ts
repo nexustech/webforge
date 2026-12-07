@@ -40,7 +40,9 @@ export default defineConfig({
   // a test never reads a page mid-change (#1493). The app's windows get the same from
   // launchDesktopApp, as Playwright's options don't reach Electron's. A test about motion opts out.
   projects: [
-    { name: "app", testDir: "./app" },
+    // Spec files only, as CI's groups take them (tools/src/e2e-groups.ts, #2133): with Playwright's
+    // default, an `app/*.test.ts` would run here and never on CI.
+    { name: "app", testDir: "./app", testMatch: /\.spec\.ts$/ },
     { name: "export-setup", testDir: "./export", testMatch: /\.setup\.ts$/ },
     ...(["chromium", "firefox", "webkit"] as const).map((browserName) => ({
       name: `export-${browserName}`,

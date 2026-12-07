@@ -150,6 +150,21 @@ describe("stagesOf", () => {
     });
   });
 
+  it("counts a PR as merged without auto-merge when it was turned off after its last arming", () => {
+    const stages = stagesOf(
+      pull(6, {
+        created: "2026-12-01T09:00:00Z",
+        merged: "2026-12-01T12:00:00Z",
+        events: [
+          [ARMED, "2026-12-01T10:00:00Z"],
+          ["AutoMergeDisabledEvent", "2026-12-01T11:00:00Z"],
+        ],
+        passed: [["2026-12-01T09:30:00Z"]],
+      }),
+    );
+    expect(stages).toMatchObject({ armed: false, armedToMerged: undefined });
+  });
+
   it("takes the last arming before the merge, once auto-merge was turned off and on", () => {
     const stages = stagesOf(
       pull(5, {

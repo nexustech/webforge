@@ -140,13 +140,14 @@ export const QUERY = `query($owner: String!, $name: String!, $number: Int!) {
       createdAt
       mergedAt
       files(first: 100) { totalCount nodes { path } }
-      timelineItems(last: 100, itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT, AUTO_MERGE_ENABLED_EVENT, AUTO_SQUASH_ENABLED_EVENT]) {
+      timelineItems(last: 100, itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT, AUTO_MERGE_ENABLED_EVENT, AUTO_SQUASH_ENABLED_EVENT, AUTO_MERGE_DISABLED_EVENT]) {
         nodes {
           __typename
           ... on ReadyForReviewEvent { createdAt }
           ... on ConvertToDraftEvent { createdAt }
           ... on AutoMergeEnabledEvent { createdAt }
           ... on AutoSquashEnabledEvent { createdAt }
+          ... on AutoMergeDisabledEvent { createdAt }
         }
       }
       commits(last: 50) {
@@ -210,7 +211,13 @@ export function stagesOf(pull: Pull): Stages {
     .map((run) => run.completedAt ?? "")
     .filter((done) => done >= ready && done <= pull.mergedAt)
     .toSorted()[0];
-  const armed = lastBy(at("AutoMergeEnabledEvent", "AutoSquashEnabledEvent"), pull.mergedAt);
+  const lastArmed = lastBy(at("AutoMergeEnabledEvent", "AutoSquashEnabledEvent"), pull.mergedAt);
+  // Turned off after it was last turned on: merged by hand.
+  const disarmed = lastBy(at("AutoMergeDisabledEvent"), pull.mergedAt);
+  const armed =
+    lastArmed !== undefined && (disarmed === undefined || disarmed < lastArmed)
+      ? lastArmed
+      : undefined;
   const armedBeforeGreen = armed !== undefined && green !== undefined && armed < green;
   return {
     number: pull.number,

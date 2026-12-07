@@ -159,6 +159,13 @@ describe("the command line", () => {
   });
 });
 
+describe("Playwright's app project", () => {
+  it("takes the spec files the groups take, and nothing else", () => {
+    const config = readFileSync(join(ROOT, "e2e/playwright.config.ts"), "utf8");
+    expect(config).toContain('{ name: "app", testDir: "./app", testMatch: /\\.spec\\.ts$/ }');
+  });
+});
+
 describe("ci.yml", () => {
   const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
 
