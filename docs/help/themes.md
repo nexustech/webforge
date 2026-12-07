@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Themes, colours and fonts
@@ -34,6 +34,8 @@ The **Theme** list at the top of the Theme panel shows your own themes first, th
   - **Playground:** children's activities and parties.
 
 Switching theme changes the colours, fonts and styles on every page. Anything you've styled yourself with a theme colour picks up the new theme's version of that colour.
+
+Switching theme never turns movement on or off: the site keeps its **Animations** setting. A site made from a template or an example starts with it on _Subtle_, and a Blank site starts with it _Off_ (see [Styling](styling.md#entrance-animation)).
 
 ## Changing the theme
 

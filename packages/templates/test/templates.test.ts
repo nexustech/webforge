@@ -30,6 +30,7 @@ import { insertRecipePage, PAGE_RECIPES, recipesFor } from "../src/recipes.js";
 import {
   BLANK_TEMPLATE_ID,
   imageManifestSchema,
+  NEW_SITE_ANIMATIONS,
   siteFromTemplate,
   TEMPLATE_IDS,
   templateImageSchema,
@@ -416,6 +417,30 @@ describe("the image-licence manifest (S5)", () => {
 });
 
 describe("siteFromTemplate (2.14a)", () => {
+  it("starts every template but Blank on Subtle, examples included, and Blank still (MO-2, 5.47)", () => {
+    expect(NEW_SITE_ANIMATIONS).toBe("subtle");
+    const examples = templates.filter(({ template }) => template.example);
+    expect(examples.length).toBeGreaterThan(0);
+    for (const { template, images } of templates) {
+      const site = siteFromTemplate(template, images, { name: "x", theme: DEFAULT_THEME });
+      const { animations, ...rest } = site.theme;
+      expect(animations, template.id).toBe(
+        template.id === BLANK_TEMPLATE_ID ? undefined : NEW_SITE_ANIMATIONS,
+      );
+      // Nothing else of the chosen theme changes, and the template's own theme isn't used.
+      expect(rest, template.id).toEqual(DEFAULT_THEME);
+    }
+  });
+
+  it("sets Subtle on a site, never on the theme it was given or its preset", () => {
+    const cafe = templates.find(({ template }) => template.id === "cafe");
+    if (cafe === undefined) throw new Error("no cafe template");
+    const theme = structuredClone(DEFAULT_THEME);
+    siteFromTemplate(cafe.template, cafe.images, { name: "x", theme });
+    expect(theme).toEqual(DEFAULT_THEME);
+    expect("animations" in DEFAULT_THEME).toBe(false);
+  });
+
   it("leaves AI tools' copies off, as every new site has them (3.15, SEO-12)", () => {
     for (const { template, images } of templates) {
       const site = siteFromTemplate(template, images, { name: "x", theme: DEFAULT_THEME });
@@ -472,7 +497,8 @@ describe("siteFromTemplate (2.14a)", () => {
 
     expect(siteDocSchema.parse(site)).toEqual(site);
     expect(site.settings.general.name).toBe("Rosa's Bakery");
-    expect(site.theme).toEqual(theme);
+    // The chosen theme, with Animations on Subtle, as every template but Blank starts (MO-2).
+    expect(site.theme).toEqual({ ...theme, animations: NEW_SITE_ANIMATIONS });
     expect(site.theme).not.toBe(theme);
     expect(Object.keys(site.media).toSorted()).toEqual(
       images.map((image) => image.mediaId).toSorted(),
