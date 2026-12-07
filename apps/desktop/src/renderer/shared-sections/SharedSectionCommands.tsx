@@ -6,6 +6,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementName } from "../editor/labels.js";
 import { SHARED_REGIONS } from "../editor/shared-layout.js";
@@ -107,7 +108,7 @@ export function registerSharedSectionCommands(
     const { pageId, nodeId } = session.ui.getState();
     return copySelection(session.history.document.getState(), pageId, nodeId);
   };
-  const removers = [
+  const removers = disposers(
     registry.register({
       id: SHARED_SECTION_COMMANDS.save,
       label: t("canvas.saveSharedSection"),
@@ -155,7 +156,7 @@ export function registerSharedSectionCommands(
         if (selected !== undefined) removeSharedSection(session, selected.shared.id, siteWide);
       },
     }),
-  ];
+  );
   const update = () => {
     const site = session.history.document.getState();
     const { pageId, nodeId, others = [] } = session.ui.getState();
@@ -188,7 +189,7 @@ export function registerSharedSectionCommands(
     remove: () => {
       stopUi();
       stopDocument();
-      for (const remove of removers) remove();
+      removers.dispose();
     },
     setLayoutLocked: (next) => {
       locked = next;

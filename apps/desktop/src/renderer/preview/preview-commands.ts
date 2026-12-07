@@ -10,6 +10,7 @@ import type {
   SavePageResult,
 } from "../../shared/ipc/preview.js";
 import type { CodeDecision } from "../editor/code-trust.js";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
@@ -155,7 +156,7 @@ export function registerPreviewCommands(
   const phoneOn = (address: Extract<PhoneState, { status: "ready" }>) => {
     // A new address replaces the last: the commands show the one a phone can open now.
     phoneOff();
-    const removers = [
+    const removers = disposers(
       registry.register({
         id: COMMAND_IDS.stopPhonePreview,
         label: t("command.stopPhonePreview"),
@@ -175,9 +176,9 @@ export function registerPreviewCommands(
         label: t("command.showPhonePreview"),
         run: () => phone.setState(address, true),
       }),
-    ];
+    );
     stopping = () => {
-      for (const remove of removers) remove();
+      removers.dispose();
     };
   };
   // Main stops the phone's listener by itself once no phone has used it for a while, or the
@@ -254,7 +255,7 @@ export function registerPreviewCommands(
       });
   };
 
-  const removers = [
+  const removers = disposers(
     registry.register({
       id: COMMAND_IDS.savePageImage,
       label: t("command.savePageImage"),
@@ -325,9 +326,9 @@ export function registerPreviewCommands(
             });
         }),
     }),
-  ];
+  );
   return () => {
-    for (const remove of removers) remove();
+    removers.dispose();
     stopPhoneStopped();
     phoneOff();
     following?.();

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
+import { disposers } from "../editor/disposers.js";
 import { type SettingsRegistry, settingsPart } from "../editor/settings-registry.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
@@ -47,7 +48,7 @@ export function registerAssistantSettings(
       />
     );
   }
-  const stops = [
+  const stops = disposers(
     dialogs.register({
       id: "assistantSettings",
       component: Dialog,
@@ -69,11 +70,11 @@ export function registerAssistantSettings(
           save: () => undefined,
         }),
     }),
-  ];
+  );
   return {
     open,
     remove: () => {
-      for (const stop of stops) stop();
+      stops.dispose();
     },
   };
 }

@@ -19,6 +19,7 @@ import { t } from "@webforge/i18n";
 import type { PageDoc, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
+import { disposers } from "./disposers.js";
 import { labelFor } from "./labels.js";
 import { datePages, localDay } from "./page-updated.js";
 import {
@@ -391,7 +392,7 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
 
   const pageDoc = (site: SiteDoc, pageId: PageId): PageDoc | undefined => site.pages[pageId]?.doc;
 
-  const unsubscribers = [
+  const unsubscribers = disposers(
     session.onFlush(() => flush()),
     engine.onUserEdit((edit) => {
       const { pageId, viewport } = ui.getState();
@@ -536,13 +537,13 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
       engine.select(state.nodeId);
       if (state.others !== previous.others) engine.showSelected(state.others ?? []);
     }),
-  ];
+  );
 
   return {
     flush,
     disconnect: () => {
       endTextSession();
-      for (const unsubscribe of unsubscribers) unsubscribe();
+      unsubscribers.dispose();
     },
   };
 }

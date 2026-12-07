@@ -7,5 +7,4 @@
 export { assistantLabel } from "./assistant-step.js";
 export { DraftDialog } from "./DraftDialog.js";
 // A stand-in for main's assistant, for other areas' tests of what asks it (#873).
-export { createFakeAssistant, type FakeAssistantOptions } from "./fake-assistant.js";
 export { type DraftApi, type DraftState, useAssistantStatus, useDraft } from "./use-draft.js";

@@ -1,6 +1,7 @@
 import type { ReadonlyStore } from "@webforge/history";
 import { plural, t } from "@webforge/i18n";
 import type { CheckReport } from "@webforge/site-check";
+import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -60,8 +61,5 @@ export function registerSiteCheckCommand(
       commands.update(COMMAND_IDS.siteCheck, siteCheckStatus(report));
     }
   });
-  return () => {
-    stop();
-    remove();
-  };
+  return disposers(remove, stop).dispose;
 }

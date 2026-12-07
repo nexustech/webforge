@@ -51,8 +51,8 @@ import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {
   readonly session: EditorSession;
-  /** The preload API's Media calls; injectable for tests and stories. */
-  readonly media?: Pick<MediaApi, "import" | "importFiles" | "choose">;
+  /** The preload API's Media calls (`ctx.api.media`), or a stand-in in tests and stories. */
+  readonly media: Pick<MediaApi, "import" | "importFiles" | "choose">;
   /** Shows a message, e.g. why a file wasn't added; a toast by default. */
   readonly notify?: (message: string) => void;
   /** Where an image shows; the `webforge-media:` scheme by default, data URLs in stories. */
@@ -108,7 +108,6 @@ export function MediaPanel({
     shared: readonly string[];
   }>();
   // Read when the panel acts, not as it draws: Storybook draws it without the preload API (2.16).
-  const api = () => media ?? window.webforge.media;
   const list = Object.values(items);
   // Undo or another change can take the chosen item away.
   const selected = selectedId === undefined ? undefined : items[selectedId];
@@ -141,7 +140,7 @@ export function MediaPanel({
       run: (onProgress) =>
         importOutcome(
           () =>
-            importDrop(files, api(), { onProgress: quarterly(onProgress), signal: stop.signal }),
+            importDrop(files, media, { onProgress: quarterly(onProgress), signal: stop.signal }),
           notify,
         ),
       failed: { items: [], complete: false },
@@ -196,7 +195,7 @@ export function MediaPanel({
           type="button"
           size="sm"
           variant="outline"
-          onClick={() => void importWith(() => api().choose(siteSession()))}
+          onClick={() => void importWith(() => media.choose(siteSession()))}
         >
           <ImagePlusIcon />
           {t("site.media.add")}
@@ -251,7 +250,7 @@ export function MediaPanel({
             imageUrl={imageUrl}
             onReplace={() =>
               // The first chosen file takes the item's place; it isn't added as an item of its own.
-              void importItems(() => api().choose(siteSession()), notify).then(([replacement]) => {
+              void importItems(() => media.choose(siteSession()), notify).then(([replacement]) => {
                 if (replacement !== undefined) replaceMedia(session, selected.id, replacement);
               })
             }

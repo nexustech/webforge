@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import { Publishing, VersionHistory } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -80,7 +81,7 @@ export const versionHistoryArea: Area<WindowContext> = {
 
     // Each version saved, the person's or main's own, is given its picture after (#1561).
     const pictures = versionPictures((id) => actions.addPicture(id));
-    const stops = [
+    const stops = disposers(
       windowDialogs.register({ id: "saveVersion", component: SaveVersion, close }),
       commands.register({
         id: COMMAND_IDS.saveVersion,
@@ -108,9 +109,9 @@ export const versionHistoryArea: Area<WindowContext> = {
         if (sessionId === siteSession()) pictures.add(id);
       }),
       () => pictures.stop(),
-    ];
+    );
     return () => {
-      for (const stop of stops.toReversed()) stop();
+      stops.dispose();
     };
   },
 };

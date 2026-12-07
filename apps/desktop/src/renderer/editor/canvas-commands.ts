@@ -2,6 +2,7 @@ import type { CanvasAction, CanvasEngine } from "@webforge/engine";
 import type { MessageKey } from "@webforge/i18n";
 import { reason, t } from "@webforge/i18n";
 import { availability, type CommandRegistry, type MenuId } from "../shell/commands.js";
+import { disposers } from "./disposers.js";
 
 /**
  * The canvas's keyboard actions (1.12, 1.30), in the order the Edit menu and command box list
@@ -161,32 +162,32 @@ export function registerCanvasCommands(
       }
     }
   };
-  const removers = CANVAS_COMMANDS.map((command) =>
-    registry.register({
-      id: command.id,
-      label: t(command.label),
-      ...(command.menu === undefined ? {} : { menu: command.menu }),
-      ...availability(
-        NEEDS_SELECTION.has(command.action) ? reason("shell.disabled.noSelection") : undefined,
-      ),
-      run: () => {
-        beforeAction();
-        if (several && bulk !== undefined && isBulk(command.action)) {
-          bulk(command.action);
-          return;
-        }
-        // Backspace on an element with no text of its own (a Section, an image) deletes it, as
-        // Delete does: a Mac's delete key is Backspace (decision of 23 Oct 2026).
-        if (!engine.perform(command.action) && command.action === "clearText" && !locked) {
-          engine.perform("delete");
-        }
-      },
-    }),
+  const removers = disposers(
+    ...CANVAS_COMMANDS.map((command) =>
+      registry.register({
+        id: command.id,
+        label: t(command.label),
+        ...(command.menu === undefined ? {} : { menu: command.menu }),
+        ...availability(
+          NEEDS_SELECTION.has(command.action) ? reason("shell.disabled.noSelection") : undefined,
+        ),
+        run: () => {
+          beforeAction();
+          if (several && bulk !== undefined && isBulk(command.action)) {
+            bulk(command.action);
+            return;
+          }
+          // Backspace on an element with no text of its own (a Section, an image) deletes it, as
+          // Delete does: a Mac's delete key is Backspace (decision of 23 Oct 2026).
+          if (!engine.perform(command.action) && command.action === "clearText" && !locked) {
+            engine.perform("delete");
+          }
+        },
+      }),
+    ),
   );
   return {
-    remove: () => {
-      for (const remove of removers) remove();
-    },
+    remove: removers.dispose,
     setHasSelection: (next) => {
       selected = next;
       update();

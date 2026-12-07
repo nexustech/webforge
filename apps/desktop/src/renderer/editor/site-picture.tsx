@@ -4,6 +4,7 @@ import type { SiteDoc } from "@webforge/model";
 import { useEffect, useState } from "react";
 import type { AppApi } from "../../shared/ipc/app.js";
 import { SITE_PICTURE } from "../../shared/site-picture.js";
+import { disposers } from "./disposers.js";
 import { canvasLayout } from "./shared-layout.js";
 import { type CompileCanvasCss, classesOfHtml } from "./site-css.js";
 import { canvasNavigation } from "./site-navigation.js";
@@ -182,10 +183,7 @@ export function SitePictureStage({
         });
       });
     }, done);
-    return () => {
-      stop();
-      done();
-    };
+    return disposers(done, stop).dispose;
   }, [app, draw]);
   return shown === undefined ? null : <PictureFrame html={shown.html} onDrawn={shown.onDrawn} />;
 }

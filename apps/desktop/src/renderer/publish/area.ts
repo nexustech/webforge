@@ -6,6 +6,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { createPublishRequests, type VersionToRepublish } from "../editor/publish-requests.js";
 import { provide } from "../editor/services.js";
 import { showElement } from "../editor/show-element.js";
@@ -238,11 +239,6 @@ export const publishArea: Area<WindowContext> = {
       countVersion(version);
       opened.setState({ open: true, version }, true);
     });
-    return () => {
-      removeRepublish();
-      removeCommand();
-      removeOutcomes();
-      removeDialog();
-    };
+    return disposers(removeDialog, removeOutcomes, removeCommand, removeRepublish).dispose;
   },
 };

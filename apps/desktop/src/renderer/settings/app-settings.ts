@@ -17,6 +17,7 @@ import {
 } from "../../shared/update-channel.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import "../shell/form-messages.js";
+import { disposers } from "../editor/disposers.js";
 import { type SettingsRegistry, settingsPart } from "../editor/settings-registry.js";
 
 type InterfaceValues = {
@@ -252,7 +253,7 @@ export function registerAppSettings(
 ): () => void {
   const now = () => preferences.getState().preferences;
   const channel = () => updateChannelFor(now().updateChannel, appVersion);
-  const stops = [
+  const stops = disposers(
     registry.register({
       id: "interface",
       heading: "app",
@@ -343,8 +344,8 @@ export function registerAppSettings(
               }),
           }),
         ]),
-  ];
+  );
   return () => {
-    for (const stop of stops) stop();
+    stops.dispose();
   };
 }
