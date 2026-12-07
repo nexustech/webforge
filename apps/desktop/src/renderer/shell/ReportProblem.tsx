@@ -236,11 +236,17 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
     [registry, api],
   );
 
+  const discardCapture = () => {
+    void api
+      .discardWindowCapture()
+      .catch((error: unknown) => reportFailure("report.discardCapture", error));
+  };
+
   const close = () => {
     keepNow(text);
     setOpen(false);
     setScreenshot(null);
-    void api.discardWindowCapture().catch(() => undefined);
+    discardCapture();
   };
 
   return (
@@ -306,7 +312,7 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
       onRemoveScreenshot={() => {
         setScreenshot(null);
         setStatus(null);
-        void api.discardWindowCapture().catch(() => undefined);
+        discardCapture();
       }}
       onClear={() => {
         setText("");

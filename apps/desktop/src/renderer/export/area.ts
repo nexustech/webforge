@@ -2,10 +2,10 @@ import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import type { SiteApi } from "../../shared/ipc/site.js";
+import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { SiteCheckToFix, TipPlaces, TrustedCode } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import { SITE_CHECK_PANEL_ID } from "../site-check/index.js";
 import { siteSession } from "../storage/index.js";
 import { exportDialogsFor } from "./ExportDialogs.js";
@@ -31,6 +31,22 @@ const exportThrough =
     }
   };
 
+/** Main's Preview from disk or Show the Folder, for the site open in `sessionId`. */
+type OpenExported = (sessionId: string) => Promise<"opened" | "none" | "missing">;
+
+/**
+ * Preview from disk, and Show the Folder (#1171): main opens or shows what it exported itself, or
+ * says it isn't there any more. A call that fails says so, and is logged (#1971).
+ */
+export function openExported(open: OpenExported, sessionId: string): void {
+  void callMain(() => open(sessionId), {
+    context: "export.open",
+    failed: t("export.report.openFailed"),
+  }).then((opened) => {
+    if (opened === "missing") toast.error(t("export.report.missing"));
+  });
+}
+
 /**
  * File → Export Site, of the site as it is when the command runs (2.20, B1), with its dialogs
  * (3.3): the web address prompt, the options and the report, drawn in the window.
@@ -50,18 +66,7 @@ export const exportCommandArea: Area<WindowContext> = {
       () => dialogs.shown()?.kind === "report",
       () => tips.reached("export"),
     );
-    // Preview from disk, and Show the Folder (#1171): main opens or shows what it exported
-    // itself, or says it isn't there any more.
-    const fromDisk =
-      (open: (sessionId: string) => Promise<"opened" | "none" | "missing">) => () => {
-        open(siteSession())
-          .then((opened) => {
-            if (opened === "missing") toast.error(t("export.report.missing"));
-          })
-          .catch((error: unknown) => {
-            reportFailure("export.open", error);
-          });
-      };
+    const fromDisk = (open: OpenExported) => () => openExported(open, siteSession());
     const showSiteCheck = () => panels.show(SITE_CHECK_PANEL_ID);
     const removeDialogs = windowDialogs.register({
       id: "export",

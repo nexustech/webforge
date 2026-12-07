@@ -36,6 +36,7 @@ import type {
   PublishApi,
 } from "../../shared/ipc/publish.js";
 import { HelpButton } from "../help/index.js";
+import { reportFailure } from "../log.js";
 import {
   connectionMessage,
   FileTransferDestinationForm,
@@ -413,7 +414,10 @@ export function PublishDialog({
     if (netlify === undefined || netlifySaving.current) return;
     netlifySaving.current = true;
     saveNetlifyNow(netlify, saved)
-      .catch(() => refuse(failureMessage("unknown")))
+      .catch((error: unknown) => {
+        reportFailure("publish.netlify.save", error);
+        refuse(failureMessage("unknown"));
+      })
       .finally(() => {
         netlifySaving.current = false;
       });
@@ -556,7 +560,10 @@ export function PublishDialog({
               }
               refused={refused}
               onSave={(saved) => {
-                save(saved).catch(() => refuse(failureMessage("unknown")));
+                save(saved).catch((error: unknown) => {
+                  reportFailure("publish.save", error);
+                  refuse(failureMessage("unknown"));
+                });
               }}
               onBack={leave}
             />
@@ -610,12 +617,13 @@ export function PublishDialog({
                       test={tests[each.destination.id]}
                       republish={republishing !== undefined}
                       onTest={() => {
-                        test(each).catch(() =>
+                        test(each).catch((error: unknown) => {
+                          reportFailure("publish.test", error);
                           setTests((all) => ({
                             ...all,
                             [each.destination.id]: { ok: false, code: "failed" },
-                          })),
-                        );
+                          }));
+                        });
                       }}
                       onPublish={() => onPublish(each.destination)}
                       canEdit={canEdit(each)}

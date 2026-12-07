@@ -265,6 +265,9 @@ export const publish = {
   "publish.live.open": "Open in Browser",
   "publish.live.copy": "Copy Link",
   "publish.live.copied": "Link copied",
+  // Copy Link failed (#1971): the address is in the dialog, in publish.live.at.
+  "publish.live.copyFailed":
+    "The link couldn't be copied. Select the address above, and copy it from there.",
   "publish.live.openFailed":
     "Your site couldn't be opened in your browser. Open your browser and go to your site's address.",
   "publish.live.done": "Done",

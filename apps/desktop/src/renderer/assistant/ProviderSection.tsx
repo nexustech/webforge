@@ -63,6 +63,11 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
    * Starts OpenRouter's sign-in (ADR 0026 §3): it waits, in main, for the browser's callback or a
    * pasted code, and ends signed in, cancelled, timed out or failed.
    */
+  const cancelSignIn = () => {
+    void api
+      .cancelSignIn()
+      .catch((error: unknown) => reportFailure("assistant.signIn.cancel", error));
+  };
   const startSignIn = (mode: "browser" | "code") => {
     setSaid(undefined);
     setWaiting(mode);
@@ -155,11 +160,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             <p role="status" className="m-0 flex-1 text-xs">
               {t("assistant.signIn.waiting")}
             </p>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void api.cancelSignIn().catch(() => undefined)}
-            >
+            <Button size="sm" variant="ghost" onClick={cancelSignIn}>
               {t("assistant.signIn.cancel")}
             </Button>
           </div>
@@ -192,11 +193,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             >
               {t("assistant.signIn.finish")}
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void api.cancelSignIn().catch(() => undefined)}
-            >
+            <Button size="sm" variant="ghost" onClick={cancelSignIn}>
               {t("assistant.signIn.cancel")}
             </Button>
           </form>
