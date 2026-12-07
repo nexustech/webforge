@@ -375,7 +375,8 @@ export type PreviewOutcome = z.infer<typeof previewOutcomeSchema>;
 /**
  * Each job the worker takes, by its `type`, with the outcome it answers (#1989): main checks an
  * answer against its own job's outcome, and the worker's handler for a job must return that
- * outcome, so an answer of another kind is refused at both ends. A new job is one entry here.
+ * outcome, so a handler answering another kind's fails to compile, and an answer of another kind
+ * that comes all the same is refused in main. A new job is one entry here and its handler.
  */
 export const WORKER_JOBS = {
   export: { job: exportJobSchema, outcome: exportOutcomeSchema },
