@@ -13,7 +13,7 @@ import {
 import { reason, t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
-import { reportFailure } from "../log.js";
+import { callMain } from "../call-main.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { openSiteWith } from "./open-site.js";
@@ -41,6 +41,16 @@ export type OpenRecentProps = {
 
 /** The calls File › Open Recent makes: `project`, or the preload API's. */
 const projectApi = (project: OpenRecentProps["project"]) => project ?? window.webforge.project;
+
+/**
+ * The recent sites, read when called, as SiteCommands' are. A list that can't be read is an empty
+ * one, as on the start screen, and says so (#1971).
+ */
+const readRecent = (project: OpenRecentProps["project"]) =>
+  callMain(() => projectApi(project).listRecent(), {
+    context: "site.recent",
+    failed: t("site.start.listUnreadable"),
+  }).then((sites) => sites ?? []);
 
 /** `text`, cut short with an ellipsis past `max` characters, as a menu item's label stays short. */
 const clip = (text: string, max: number) =>
@@ -76,18 +86,9 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
   useEffect(() => {
     if (!owned) return;
     let current = true;
-    // Read when called, as SiteCommands' are: a window without the preload API lists none.
-    Promise.resolve()
-      .then(() => projectApi(project).listRecent())
-      .then(
-        (sites) => {
-          if (current) setListed(sites);
-        },
-        // A list that can't be read is an empty one, as on the start screen.
-        () => {
-          if (current) setListed([]);
-        },
-      );
+    void readRecent(project).then((sites) => {
+      if (current) setListed(sites);
+    });
     return () => {
       current = false;
     };
@@ -113,9 +114,7 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
       changed();
       return;
     }
-    projectApi(project)
-      .listRecent()
-      .then(setListed, () => setListed([]));
+    void readRecent(project).then(setListed);
   });
 
   useEffect(() => {
@@ -171,17 +170,16 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
 
   const clear = async () => {
     setConfirming(false);
-    try {
-      await projectApi(project).clearRecent();
-    } catch (error) {
-      reportFailure("site.recent", error);
-      toast.error(t("site.start.listFailed"));
-    }
+    await callMain(() => projectApi(project).clearRecent(), {
+      context: "site.recent",
+      failed: t("site.start.listFailed"),
+    });
     if (changed === undefined) {
+      // Clear has said if it failed, so a list that can't be read again keeps what it showed.
       setListed(
-        await projectApi(project)
-          .listRecent()
-          .catch(() => listed ?? []),
+        (await callMain(() => projectApi(project).listRecent(), { context: "site.recent" })) ??
+          listed ??
+          [],
       );
     } else {
       changed();

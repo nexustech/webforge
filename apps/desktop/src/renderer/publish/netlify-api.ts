@@ -1,4 +1,5 @@
 import type { NetlifyApi } from "../../shared/ipc/netlify.js";
+import { reportFailure } from "../log.js";
 import type { NetlifyPublishApi } from "./PublishDialog.js";
 
 /**
@@ -25,11 +26,17 @@ export function netlifyThrough(
       }
     },
     cancelSignIn: () => {
-      if (signingIn !== undefined) void netlify.cancelSignIn(signingIn).catch(() => null);
+      if (signingIn !== undefined) {
+        void netlify
+          .cancelSignIn(signingIn)
+          .catch((error: unknown) => reportFailure("publish.netlify.cancel", error));
+      }
     },
     // Nothing to wait for: main lets the sign-in go, or drops it after 30 minutes anyway.
     forgetSignIn: (handle) => {
-      void netlify.forgetSignIn(handle).catch(() => null);
+      void netlify
+        .forgetSignIn(handle)
+        .catch((error: unknown) => reportFailure("publish.netlify.forget", error));
     },
     signInWithToken: (token) => netlify.signInWithToken(token),
     sites: (account) => netlify.sites(sessionId(), account),

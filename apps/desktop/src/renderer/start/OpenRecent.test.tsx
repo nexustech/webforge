@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Toaster, TooltipProvider } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { reportFailure } from "../log.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
@@ -340,5 +341,18 @@ describe("File › Open Recent (3.18, PF-1)", () => {
     expect(
       await screen.findByText("The list of recent sites couldn't be changed. Try again."),
     ).toBeTruthy();
+  });
+  it("says when the list can't be read, lists none, and logs it (#1971)", async () => {
+    const fake = api([]);
+    const failure = new Error("EPERM: 'C:Usersana\recent.json'");
+    fake.listRecent.mockRejectedValue(failure);
+    const { registry } = await setUp(fake);
+    expect(
+      await screen.findByText(
+        "The list of recent sites couldn't be read. Open your site with Open Site… instead.",
+      ),
+    ).toBeTruthy();
+    expect(submenu(registry).map((command) => command.id)).toEqual([COMMAND_IDS.noRecent]);
+    expect(vi.mocked(reportFailure)).toHaveBeenCalledWith("site.recent", failure);
   });
 });

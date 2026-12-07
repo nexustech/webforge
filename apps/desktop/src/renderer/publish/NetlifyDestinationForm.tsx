@@ -8,6 +8,7 @@ import {
 import { reason, t } from "@webforge/i18n";
 import { DESTINATION_NAME_MAX, SECRET_MAX } from "@webforge/model";
 import { useEffect, useRef, useState } from "react";
+import { callMain } from "../call-main.js";
 import "../shell/form-messages.js";
 
 /**
@@ -205,10 +206,11 @@ export function NetlifyDestinationForm({
 
   const signIn = async (via: "browser" | "token", token = "") => {
     setSigning({ status: "waiting", via });
-    const result = await (via === "browser"
-      ? netlify.signIn()
-      : netlify.signInWithToken(token)
-    ).catch(() => ({ status: "failed" as const, reason: "failed" as const }));
+    // A call that fails is logged, and the form says it failed (#1971).
+    const result = (await callMain(
+      () => (via === "browser" ? netlify.signIn() : netlify.signInWithToken(token)),
+      { context: "publish.netlify.signIn" },
+    )) ?? { status: "failed" as const, reason: "failed" as const };
     if (closed.current) {
       if (result.status === "signed-in") netlify.forgetSignIn(result.handle);
       return;

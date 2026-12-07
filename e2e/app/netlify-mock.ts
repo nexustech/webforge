@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
+import { listenOnUsablePort } from "@webforge/publish/ports";
 import { FAKE_CLIENT_ID, FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
 
 // A mock of Netlify's API on this computer (4.2, #70), for the app to publish to as it would to
@@ -107,8 +107,8 @@ export async function startMockNetlify(): Promise<MockNetlify> {
       response.end();
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
+  // A port main's fetch reaches: never one it refuses (#1492).
+  const port = await listenOnUsablePort(server, "127.0.0.1");
   origin = `http://127.0.0.1:${port}`;
   const apiBase = `${origin}/api/v1`;
 

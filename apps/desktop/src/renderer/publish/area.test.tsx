@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "@webforge/editor-ui";
 import { createSite } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -14,6 +15,7 @@ import {
   SiteCheckToFix,
   TrustedCode,
 } from "../editor/window-services.js";
+import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
@@ -235,6 +237,39 @@ describe("publishArea (4.4a)", () => {
     expect(live.queryByText(/Version History/)).toBeNull();
     await user.click(live.getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog", { name: "Your Site Is Live" })).toBeNull();
+  });
+
+  it("says when Copy Link or Open in Browser fails, and logs the code, never the address (#1971)", async () => {
+    const { registries, api } = setUp();
+    const log = vi.fn(async () => null);
+    setFailureLog(log);
+    const shown = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const copied = vi.spyOn(toast, "success").mockImplementation(() => "");
+    vi.mocked(api.clipboard.copyText).mockRejectedValueOnce(
+      new Error("Clipboard denied for https://www.rosasbakery.co.uk/"),
+    );
+    vi.mocked(api.publish.openLive).mockRejectedValueOnce(new TypeError("no browser"));
+    const user = await publishToRosas(registries);
+    const live = within(await screen.findByRole("dialog", { name: "Your Site Is Live" }));
+
+    await user.click(live.getByRole("button", { name: "Copy Link" }));
+    await vi.waitFor(() =>
+      expect(shown).toHaveBeenCalledWith(
+        "The link couldn't be copied. Select the address above, and copy it from there.",
+      ),
+    );
+    expect(copied).not.toHaveBeenCalled();
+    await user.click(live.getByRole("button", { name: "Open in Browser" }));
+    await vi.waitFor(() =>
+      expect(shown).toHaveBeenLastCalledWith(
+        "Your site couldn't be opened in your browser. Open your browser and go to your site's address.",
+      ),
+    );
+    expect(log).toHaveBeenCalledWith("publish.copy", "Error");
+    expect(log).toHaveBeenCalledWith("publish.open", "TypeError");
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/rosasbakery/);
+    setFailureLog(undefined);
+    vi.restoreAllMocks();
   });
 
   it("still says the site is live when its version couldn't be kept, quietly", async () => {

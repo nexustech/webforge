@@ -14,6 +14,7 @@ import { hexOf, imageColours, oklchCss } from "@webforge/themes";
 import { z } from "zod";
 import { pictureColoursInput } from "../../shared/ai-tools.js";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
+import { reportFailure } from "../log.js";
 
 /** How long after one Open Preview another opens nothing more, so an app can't flood the browser. */
 export const PREVIEW_AGAIN_MS = 10_000;
@@ -100,7 +101,8 @@ export function openPreviewFor(preview: {
   readonly cancel: () => Promise<unknown>;
 }): Promise<string | null> {
   const next = preview.next();
-  if (!preview.run()) void preview.cancel().catch(() => undefined);
+  if (!preview.run())
+    void preview.cancel().catch((error: unknown) => reportFailure("ai.preview.cancel", error));
   return next.catch(() => null);
 }
 
