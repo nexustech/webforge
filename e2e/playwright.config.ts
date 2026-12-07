@@ -25,9 +25,9 @@ export default defineConfig({
   // all (#1161). The E2E jobs allow 35 (ci.yml), and the 9 minutes between cover what the job does
   // besides Playwright: its setup (about 1.5), `pnpm e2e`'s build before the tests, uncached on a
   // slow runner, and the report's upload after. CI runs the tests in parts (#1286): the app's in
-  // shards and the exported site's in a job of their own. Over 40 runs to 1 Dec 2026 (#1808), the
-  // slowest shard's tests took at most 16.5 minutes on Windows (3 shards) and Linux (2), but 22.8 to
-  // 26.5 on macOS's three, so macOS now has four, about 14 minutes each at the median.
+  // groups balanced by each spec's time (#2133) and the exported site's in a job of their own. On
+  // the times of 7 Dec 2026, a group's tests take about 11 minutes on Linux (3 groups), 15 on
+  // Windows (3) and 15 on macOS (4).
   globalTimeout: process.env.CI ? 26 * 60_000 : 0,
   // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
   reporter: process.env.CI
@@ -40,7 +40,9 @@ export default defineConfig({
   // a test never reads a page mid-change (#1493). The app's windows get the same from
   // launchDesktopApp, as Playwright's options don't reach Electron's. A test about motion opts out.
   projects: [
-    { name: "app", testDir: "./app" },
+    // Spec files only, as CI's groups take them (tools/src/e2e-groups.ts, #2133): with Playwright's
+    // default, an `app/*.test.ts` would run here and never on CI.
+    { name: "app", testDir: "./app", testMatch: /\.spec\.ts$/ },
     { name: "export-setup", testDir: "./export", testMatch: /\.setup\.ts$/ },
     ...(["chromium", "firefox", "webkit"] as const).map((browserName) => ({
       name: `export-${browserName}`,

@@ -1,4 +1,4 @@
-import { Check, cn, fieldControlClass, ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
+import { Check, Select, ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
 import type { ThemeTokens } from "@webforge/model";
 import { radiusCss, shadowCss } from "@webforge/themes";
 import { type CSSProperties, type ReactNode, useId } from "react";
@@ -68,18 +68,13 @@ export function TokenRow({
     );
   } else {
     drawn = (
-      <select
+      <Select
         aria-labelledby={labelId}
-        className={cn(fieldControlClass, "h-7 w-44 text-xs")}
+        className="h-7 w-44 text-xs"
+        options={control.values.map((each) => ({ value: each, label: valueLabel(each) }))}
         value={String(value)}
         onChange={(event) => onChange(control, event.currentTarget.value)}
-      >
-        {control.values.map((each) => (
-          <option key={each} value={each}>
-            {valueLabel(each)}
-          </option>
-        ))}
-      </select>
+      />
     );
   }
   return (
