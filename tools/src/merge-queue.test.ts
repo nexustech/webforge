@@ -16,6 +16,7 @@ import {
   recentRearms,
   runQueue,
   summary,
+  withoutRearm,
   withRearm,
 } from "./merge-queue.js";
 
@@ -404,11 +405,15 @@ interface FakeState {
   ci: Record<string, CiState>;
   passed?: Record<string, string>;
   files?: Record<number, string[]>;
-  issueBody?: string;
+  issueBody?: string | undefined;
   states?: string[];
   newHead?: string;
   failing?: RegExp;
+  /** A call that fails the first time only. */
+  failingOnce?: RegExp | undefined;
   env?: Record<string, string>;
+  /** PRs whose auto-merge is off when the queue looks again just before a re-arm. */
+  disarmed?: number[];
   /** Each PR's head, as the queue's watch reads it. */
   heads?: Record<number, string>;
   /** CI states that replace `ci`'s from a time on: a re-run, say. */
@@ -420,10 +425,23 @@ interface FakeState {
  * An {@link Io} answering from `state`, recording every call that changes GitHub, with its env.
  * Its clock moves on only as it pauses.
  */
-function fakeIo(state: FakeState): { io: Io; writes: string[]; logs: string[] } {
+function fakeIo(state: FakeState): {
+  io: Io;
+  writes: string[];
+  logs: string[];
+  failed: () => boolean;
+} {
   const writes: string[] = [];
   const logs: string[] = [];
   let clock = Date.parse(state.now);
+  let failed = false;
+  // Each PR's head as its listing gives it, for `gh pr view`.
+  const listedHeads = new Map(
+    state.lists
+      .flat()
+      .map((each) => each as { number: number; headRefOid: string })
+      .map((each) => [each.number, each.headRefOid]),
+  );
   const ciOf = (head: string): CiState => {
     const later = state.ciFrom;
     const ci = later !== undefined && clock >= Date.parse(later.at) ? later.ci : state.ci;
@@ -433,6 +451,10 @@ function fakeIo(state: FakeState): { io: Io; writes: string[]; logs: string[] } 
     const line = args.join(" ");
     const changes = /^(pr merge|issue create|issue edit)| -X /.test(line);
     if (changes) {
+      if (state.failingOnce?.test(line)) {
+        state.failingOnce = undefined;
+        throw new Error("GraphQL: refused\nmore");
+      }
       if (state.failing?.test(line)) throw new Error("GraphQL: refused\nmore");
       const token = env?.GH_TOKEN === undefined ? "" : ` [GH_TOKEN=${env.GH_TOKEN}]`;
       writes.push(`${line.split("\n")[0] ?? ""}${token}`);
@@ -461,10 +483,17 @@ function fakeIo(state: FakeState): { io: Io; writes: string[]; logs: string[] } 
     const files = /pulls\/(\d+)\/files/.exec(line);
     if (files) return (state.files?.[Number(files[1])] ?? ["src/a.ts"]).join("\n");
     if (line.startsWith("pr view") && line.includes("headRefOid")) {
-      return `OPEN ${state.heads?.[Number(args[2])] ?? "head"} true\n`;
+      const number = Number(args[2]);
+      return JSON.stringify({
+        state: "OPEN",
+        headRefOid: state.heads?.[number] ?? listedHeads.get(number),
+        autoMergeRequest: state.disarmed?.includes(number) ? null : { mergeMethod: "SQUASH" },
+      });
     }
-    if (line.startsWith("pr view")) return `${state.states?.shift() ?? "OPEN"}\n`;
-    if (line.startsWith("api repos/{owner}/{repo}/commits/main ")) return "main\n";
+    if (line.startsWith("pr view")) {
+      return JSON.stringify({ state: state.states?.shift() ?? "OPEN" });
+    }
+    if (line.startsWith("api repos/{owner}/{repo}/commits/main ")) return `${"c".repeat(40)}\n`;
     if (/pulls\/\d+ --jq \.head\.sha/.test(line)) return `${state.newHead ?? NEW_HEAD}\n`;
     throw new Error(`Unexpected gh call: ${line}`);
   };
@@ -479,8 +508,11 @@ function fakeIo(state: FakeState): { io: Io; writes: string[]; logs: string[] } 
     },
     env: state.env ?? {},
     log: (line) => logs.push(line),
+    fail: () => {
+      failed = true;
+    },
   };
-  return { io, writes, logs };
+  return { io, writes, logs, failed: () => failed };
 }
 
 describe("making the move on GitHub", () => {
@@ -500,10 +532,11 @@ describe("making the move on GitHub", () => {
     });
     runQueue({ dryRun: false }, io);
     const record = rearmBlock([{ pr: 2128, head: HEAD_2128, at: "2026-12-07T12:05:42.000Z" }]);
+    // Recorded first, then off, then on pinned to the head it checked.
     expect(writes).toEqual([
-      "pr merge 2128 --disable-auto [GH_TOKEN=rearm-token]",
-      "pr merge 2128 --auto --squash [GH_TOKEN=rearm-token]",
       `api -X PATCH repos/{owner}/{repo}/issues/1523 -f body=The report.`,
+      "pr merge 2128 --disable-auto [GH_TOKEN=rearm-token]",
+      `pr merge 2128 --auto --squash --match-head-commit ${HEAD_2128} [GH_TOKEN=rearm-token]`,
       `api -X PUT repos/{owner}/{repo}/pulls/2106/update-branch -f expected_head_sha=${HEAD_2106}`,
       "api -X POST repos/{owner}/{repo}/actions/runs/77/approve",
     ]);
@@ -531,9 +564,9 @@ describe("making the move on GitHub", () => {
       now: "2026-12-07T12:05:42Z",
     });
     runQueue({ dryRun: false }, io);
-    expect(writes.slice(0, 2)).toEqual([
+    expect(writes.slice(1, 3)).toEqual([
       "pr merge 2128 --disable-auto [GH_TOKEN=job-token]",
-      "pr merge 2128 --auto --squash [GH_TOKEN=job-token]",
+      `pr merge 2128 --auto --squash --match-head-commit ${HEAD_2128} [GH_TOKEN=job-token]`,
     ]);
     expect(logs.at(-1)).toBe(
       '#2128 hasn\'t merged 3 minutes after its re-arm: the pinned issue "Stuck pull requests" lists it for people.',
@@ -553,21 +586,81 @@ describe("making the move on GitHub", () => {
     expect(writes).toEqual([]);
   });
 
-  it("makes the issue when there's none, and says so when it can't turn auto-merge back on", () => {
-    const { io, writes, logs } = fakeIo({
+  /** PR 2128, CLEAN and green for 12 minutes: due its re-arm. */
+  const due = (more: Partial<FakeState> = {}) =>
+    fakeIo({
       lists: [[listed(pr2128)]],
       behind: { [HEAD_2128]: 0 },
       ci: { [HEAD_2128]: green },
       passed: { [HEAD_2128]: "2026-12-07T11:53:42Z" },
-      failing: /--auto --squash/,
+      issueBody: "The report.",
       now: "2026-12-07T12:05:42Z",
+      ...more,
     });
+
+  it("makes the issue when there's none, before it re-arms", () => {
+    const { io, writes } = due({ issueBody: undefined });
     runQueue({ dryRun: false }, io);
-    expect(writes[0]).toBe("pr merge 2128 --disable-auto");
-    expect(writes[1]).toMatch(/^issue create --title Stuck pull requests --body Written each hour/);
+    expect(writes[0]).toMatch(/^issue create --title Stuck pull requests --body Written each hour/);
+    expect(writes[1]).toBe("pr merge 2128 --disable-auto");
+  });
+
+  it("doesn't re-arm when it can't record the re-arm, as the next run would re-arm it again", () => {
+    const { io, writes, logs } = due({ failing: /issues\/1523/ });
+    runQueue({ dryRun: false }, io);
+    expect(writes).toEqual([]);
     expect(logs).toContain(
-      "::error::#2128's auto-merge is off and couldn't be turned on again: GraphQL: refused. Turn it on: gh pr merge 2128 --auto --squash",
+      `::warning::Couldn't record #2128's re-arm in "Stuck pull requests", so it isn't re-armed: GraphQL: refused`,
     );
+  });
+
+  it("tries turning auto-merge on once more, and fails the run and takes the record back if it can't", () => {
+    const { io, writes, logs, failed } = due({ failing: /--auto --squash/ });
+    runQueue({ dryRun: false }, io);
+    expect(writes).toEqual([
+      "api -X PATCH repos/{owner}/{repo}/issues/1523 -f body=The report.",
+      "pr merge 2128 --disable-auto",
+      // The record taken back out: the body as it was, with an empty block.
+      "api -X PATCH repos/{owner}/{repo}/issues/1523 -f body=The report.",
+    ]);
+    expect(logs).toContain(
+      "::warning::#2128's auto-merge didn't go on again: GraphQL: refused. Trying once more.",
+    );
+    expect(logs).toContain(
+      "::error::#2128's auto-merge didn't go on again: GraphQL: refused. Turn it on: gh pr merge 2128 --auto --squash",
+    );
+    expect(failed()).toBe(true);
+  });
+
+  it("re-arms when auto-merge goes on at the second try", () => {
+    const { io, writes, failed } = due({ failingOnce: /--auto --squash/ });
+    runQueue({ dryRun: false }, io);
+    expect(writes.slice(0, 3)).toEqual([
+      "api -X PATCH repos/{owner}/{repo}/issues/1523 -f body=The report.",
+      "pr merge 2128 --disable-auto",
+      `pr merge 2128 --auto --squash --match-head-commit ${HEAD_2128}`,
+    ]);
+    expect(failed()).toBe(false);
+  });
+
+  it("leaves a PR whose head or arming changed since the queue looked, as a reviewer's may have", () => {
+    for (const more of [{ heads: { 2128: NEW_HEAD } }, { disarmed: [2128] }]) {
+      const { io, writes, logs } = due(more);
+      runQueue({ dryRun: false }, io);
+      expect(writes).toEqual([]);
+      expect(logs).toContain(
+        "#2128 changed since the queue looked (its head, arming or state): it isn't re-armed.",
+      );
+    }
+  });
+
+  it("takes a re-arm back out of the block, and leaves a body without one as it is", () => {
+    const one = { pr: 2128, head: HEAD_2128, at: "2026-12-07T12:05:42Z" };
+    const other = { pr: 2106, head: HEAD_2106, at: "2026-12-07T11:05:42Z" };
+    expect(withoutRearm(`The report.\n\n${rearmBlock([one, other])}\n`, one)).toBe(
+      `The report.\n\n${rearmBlock([other])}\n`,
+    );
+    expect(withoutRearm("The report.", one)).toBe("The report.");
   });
 
   it("changes nothing on a dry run, and says what it would do", () => {
@@ -663,9 +756,9 @@ describe("making the move on GitHub", () => {
     expect(logs).toContain(
       "Watching #2128 until 2026-12-07 12:03 UTC: the queue looks again then, or as soon as it, its CI or main changes.",
     );
-    expect(writes.slice(0, 2)).toEqual([
+    expect(writes.slice(1, 3)).toEqual([
       "pr merge 2128 --disable-auto",
-      "pr merge 2128 --auto --squash",
+      `pr merge 2128 --auto --squash --match-head-commit ${HEAD_2128}`,
     ]);
     expect(logs).toContain("#2128 merged: the queue's next move follows.");
   });
@@ -694,6 +787,14 @@ describe("the workflow that runs it", () => {
     expect(workflow).toContain("node tools/src/merge-queue.ts $DRY_RUN");
     expect(workflow).toContain(
       'node tools/src/merge-queue.ts --report-section "$RUNNER_TEMP/re-armed.md"',
+    );
+  });
+
+  it("gives the report a concurrency group of its own, so a replaced run doesn't skip its hour", () => {
+    expect(workflow).not.toMatch(/^concurrency:/m);
+    expect(workflow).toMatch(/\n {2}next:\n(?:.*\n)*? {4}concurrency:\n {6}group: merge-queue\n/);
+    expect(workflow).toMatch(
+      /\n {2}report:\n(?:.*\n)*? {4}concurrency:\n {6}group: merge-queue-report\n/,
     );
   });
 

@@ -11,9 +11,9 @@ name: Merge queue
 #   stream is usually about to re-run a flaky job or push a fix. After that it's skipped.
 # - One left CLEAN with "CI passed" green for 10 minutes (REARM_AFTER_MINUTES) hasn't been merged
 #   by GitHub's auto-merge, so it's re-armed (auto-merge off and on), once per head and never the
-#   release PR. The re-arm is listed in the run's summary and in "Stuck pull requests", not on the
-#   PR. If it merges within three minutes, the same run makes the next move, as a merge by this
-#   job's token starts no workflow.
+#   release PR, pinned to the head it checked. The re-arm is recorded in "Stuck pull requests"
+#   first (and listed in the run's summary), never on the PR. If it merges within three minutes,
+#   the same run makes the next move at once, rather than wait for the run its merge starts.
 # - Nothing starts this workflow when a hold or a re-arm's 10 minutes run out, so the run that finds
 #   one watches that PR, its CI and `main` once a minute, for up to 15 minutes, and makes its move
 #   when the time is up or as soon as one of them changes.
@@ -51,15 +51,16 @@ permissions:
   pull-requests: write
   actions: write
 
-concurrency:
-  # One at a time, and none dropped: each run looks at the queue afresh.
-  group: merge-queue
-  cancel-in-progress: false
-
 jobs:
   next:
     name: Bring the next pull request up to date
     runs-on: ubuntu-latest
+    # One at a time, and none dropped: each run looks at the queue afresh. The group is the job's,
+    # not the workflow's: a run's `next` can hold it for over 20 minutes while it watches a PR, and
+    # a waiting run replaced by a later one would otherwise take its hourly report with it (#2132).
+    concurrency:
+      group: merge-queue
+      cancel-in-progress: false
     # Setting up Node and the tools takes about a minute of it, watching a hold or a re-arm not yet
     # due up to 15 more, waiting for a re-armed PR to merge up to three, and updating the next PR
     # (its new head, then its CI run) up to two.
@@ -114,18 +115,20 @@ jobs:
   # with auto-merge on, no conflict and no failed CI; any other waits for someone, and this says
   # who. Written to the run's summary and, unless a dry run, as the body of the pinned issue
   # "Stuck pull requests" (an edit notifies nobody). The runs a merge, a CI run or auto-merge
-  # starts don't write it. It shares the workflow's concurrency group, which keeps one run waiting:
-  # a scheduled run replaced by a later one while another runs skips that hour, and the report's
-  # time shows it.
-  # It runs after the `next` job, whatever that did: jobs of one run don't share the concurrency
-  # group, and `next` may add a re-arm to the issue's body this rewrites. So the report comes up to
-  # 20 minutes late when `next` watches a PR.
+  # starts don't write it. It has a concurrency group of its own, so the report goes out each hour
+  # even when that run's `next` was replaced while it waited behind another run's.
+  # It runs after its run's `next`, whatever that did (cancelled included), as `next` may add a
+  # re-arm to the issue's body this rewrites, so it can come up to 20 minutes late when `next`
+  # watches a PR. It reads the block of re-arms just before it writes the body.
   report:
     name: Report the pull requests that are waiting
     needs: next
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: merge-queue-report
+      cancel-in-progress: false
     permissions:
       contents: read
       # Labels and comments on the PRs green with auto-merge off.

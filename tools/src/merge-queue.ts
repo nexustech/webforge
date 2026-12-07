@@ -17,11 +17,14 @@
 //   it runs or hasn't started. Once it's green, the queue waits for auto-merge; but if it's been
 //   CLEAN for {@link REARM_AFTER_MINUTES} minutes with "CI passed" green (and armed), GitHub's
 //   auto-merge hasn't fired (PRs 1962 and 2021 on 5 Dec, 2128 on 7 Dec), so it re-arms it: auto-merge
-//   off, then on with `--squash`. Once per head, never the release pull request; it records each
-//   re-arm in the pinned issue "Stuck pull requests" (below), never on the PR, as a comment would
-//   wake its stream's Auto-fix. It then waits a few minutes for the merge and, once it has merged,
-//   makes the next move in the same run: a merge by the job's token starts no workflow, this one's
-//   `push` trigger included.
+//   off, then on with `--squash`, pinned to the head it checked. Once per head, never the release
+//   pull request: it records the re-arm in the pinned issue "Stuck pull requests" (below) first,
+//   and doesn't re-arm if it can't, never on the PR, as a comment would wake its stream's Auto-fix.
+//   It looks at the PR again just before, and leaves it if its head or its arming has changed (a
+//   reviewer turning auto-merge off to review new commits). If auto-merge won't go on again, it
+//   tries once more, then fails the run and takes the record back. It then waits a few minutes for
+//   the merge and, once it has merged, makes the next move in the same run, without waiting for
+//   the run the merge starts.
 // - A hold, or a green PR whose re-arm isn't due yet, would otherwise wait for whatever starts the
 //   workflow next, the hourly run at worst. So the run watches that PR, its CI and `main` once a
 //   minute (a few calls each time), for up to {@link FAILED_CI_HOLD_MINUTES} minutes in all, and
@@ -79,6 +82,9 @@ export const MERGE_WAIT = { tries: 18, pauseMs: 10_000 } as const;
 
 /** How often the queue looks at a PR it watches for a hold or a re-arm that isn't due yet. */
 export const WATCH_PAUSE_MS = 60_000;
+
+/** How long the queue waits before turning auto-merge on a second time, when the first failed. */
+export const REARM_RETRY_MS = 5000;
 
 /** How the queue waits for an updated branch's new head: 30 looks, 2 s apart. */
 export const HEAD_WAIT = { tries: 30, pauseMs: 2000 } as const;
@@ -460,7 +466,8 @@ export function gatherQueue(gh: Gh, ci: (head: string) => CiState): QueuedPr[] {
         upToDate && found.state === "SUCCESS" && pr.mergeStateStatus === "CLEAN"
           ? ciPassedAt(head, gh)
           : undefined,
-      docsOnly: behind > 0 && clear ? docsOnly(pr.number, gh) : undefined,
+      docsOnly:
+        behind > 0 && clear && !FAILED.has(found.state) ? docsOnly(pr.number, gh) : undefined,
       isReleasePr:
         RELEASE_BRANCH.test(pr.headRefName) || pr.labels.some((l) => l.name === RELEASE_LABEL),
       autoMergeEnabledAt: pr.autoMergeRequest.enabledAt,
@@ -498,6 +505,8 @@ export interface Io {
   readonly pause: (ms: number) => void;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly log: (line: string) => void;
+  /** Fails the run once it ends: a PR it left unarmed. */
+  readonly fail: () => void;
 }
 
 /** The real {@link Io}. */
@@ -510,6 +519,9 @@ export const realIo: Io = {
   pause: sleepSync,
   env: process.env,
   log: (line) => console.log(line),
+  fail: () => {
+    process.exitCode = 1;
+  },
 };
 
 /** The first line of a failed call's message. */
@@ -563,8 +575,47 @@ function update(
   say("Nothing to update: every queued pull request is waiting on its stream.");
 }
 
-/** Adds `rearm` to the Stuck pull requests issue's block, making the issue if there's none. */
-function recordRearm(rearm: Rearm, io: Io, say: (line: string) => void): void {
+/** A PR as `gh pr view --json state,headRefOid,autoMergeRequest` gives it. */
+const viewSchema = z.object({
+  state: z.string(),
+  headRefOid: commitSha,
+  autoMergeRequest: z.object({}).loose().nullable(),
+});
+
+/** PR `number`'s state, head and arming, now. */
+function viewPr(number: number, gh: Gh): z.infer<typeof viewSchema> {
+  return viewSchema.parse(
+    JSON.parse(gh(["pr", "view", String(number), "--json", "state,headRefOid,autoMergeRequest"])),
+  );
+}
+
+/** `body` without `rearm` in its block: a re-arm that didn't happen after all. */
+export function withoutRearm(body: string, rearm: Rearm): string {
+  if (!BLOCK.test(body)) return body;
+  const kept = parseRearms(body).filter((each) => each.pr !== rearm.pr || each.head !== rearm.head);
+  return body.replace(BLOCK, () => rearmBlock(kept));
+}
+
+/** Takes `rearm` back out of the Stuck pull requests issue's block, saying if it can't. */
+function forgetRearm(rearm: Rearm, io: Io, say: (line: string) => void): void {
+  try {
+    const issue = readStuckIssue(io.gh);
+    if (issue === undefined) return;
+    const body = withoutRearm(issue.body, rearm);
+    io.gh(["api", "-X", "PATCH", `${REPO}/issues/${issue.number}`, "-f", `body=${body}`]);
+  } catch (error) {
+    say(
+      `::warning::Couldn't take #${rearm.pr}'s re-arm back out of "${STUCK_ISSUE}": ${firstLine(error)}`,
+    );
+  }
+}
+
+/**
+ * Adds `rearm` to the Stuck pull requests issue's block, making the issue if there's none.
+ * Whether it could: the queue re-arms a head only once that's recorded, as the re-arm's own
+ * `auto_merge_enabled` event starts the next run, which would otherwise re-arm it again.
+ */
+function recordRearm(rearm: Rearm, io: Io, say: (line: string) => void): boolean {
   try {
     const issue = readStuckIssue(io.gh);
     const now = io.now();
@@ -580,10 +631,12 @@ function recordRearm(rearm: Rearm, io: Io, say: (line: string) => void): void {
       io.gh(["api", "-X", "PATCH", `${REPO}/issues/${issue.number}`, "-f", `body=${body}`]);
     }
     say(`Recorded the re-arm in the pinned issue "${STUCK_ISSUE}".`);
+    return true;
   } catch (error) {
     say(
-      `::warning::Couldn't record #${rearm.pr}'s re-arm in "${STUCK_ISSUE}": ${firstLine(error)}`,
+      `::warning::Couldn't record #${rearm.pr}'s re-arm in "${STUCK_ISSUE}", so it isn't re-armed: ${firstLine(error)}`,
     );
+    return false;
   }
 }
 
@@ -591,15 +644,18 @@ function recordRearm(rearm: Rearm, io: Io, say: (line: string) => void): void {
 function waitForMerge(number: number, io: Io): boolean {
   for (let look = 0; look < MERGE_WAIT.tries; look++) {
     io.pause(MERGE_WAIT.pauseMs);
-    const out = io.gh(["pr", "view", String(number), "--json", "state", "--jq", ".state"]);
-    if (out.trim() === "MERGED") return true;
+    const { state } = z
+      .object({ state: z.string() })
+      .parse(JSON.parse(io.gh(["pr", "view", String(number), "--json", "state"])));
+    if (state === "MERGED") return true;
   }
   return false;
 }
 
 /**
- * Turns PR `number`'s auto-merge off and on again (`--squash`), with `REARM_TOKEN` if it's set,
- * records it, and waits for the merge when `waitAfter`. Whether it merged.
+ * Turns PR `number`'s auto-merge off and on again (`--squash`, pinned to `head`), with
+ * `REARM_TOKEN` if it's set, once the PR is as the queue saw it and the re-arm is recorded, and
+ * waits for the merge when `waitAfter`. Whether it merged.
  */
 function rearm(
   move: { readonly number: number; readonly head: string; readonly greenSince: string },
@@ -614,24 +670,51 @@ function rearm(
       "re-arming it (auto-merge off, then on with --squash).",
   );
   if (options.dryRun) return false;
+  // Just before: a reviewer may have turned auto-merge off to review new commits since.
+  const now = viewPr(number, io.gh);
+  if (now.state !== "OPEN" || now.headRefOid !== head || now.autoMergeRequest === null) {
+    say(
+      `#${number} changed since the queue looked (its head, arming or state): it isn't re-armed.`,
+    );
+    return false;
+  }
+  const record = { pr: number, head, at: io.now().toISOString() };
+  if (!recordRearm(record, io, say)) return false;
   // `||`: an unset secret reaches the step as an empty string.
   const token = io.env.REARM_TOKEN || io.env.GH_TOKEN;
   const gh = token === undefined || token === "" ? io.gh : io.ghWith({ GH_TOKEN: token });
   try {
     gh(["pr", "merge", String(number), "--disable-auto"]);
   } catch (error) {
-    say(`::warning::Couldn't turn #${number}'s auto-merge off: ${firstLine(error)}`);
+    say(
+      `::warning::Couldn't turn #${number}'s auto-merge off, so it's still armed: ${firstLine(error)}. ` +
+        "The queue doesn't try this head again.",
+    );
     return false;
   }
-  try {
-    gh(["pr", "merge", String(number), "--auto", "--squash"]);
-  } catch (error) {
-    say(
-      `::error::#${number}'s auto-merge is off and couldn't be turned on again: ${firstLine(error)}. ` +
-        `Turn it on: gh pr merge ${number} --auto --squash`,
-    );
+  // Pinned to the head checked above: never arms commits pushed since.
+  const enable = ["pr", "merge", String(number), "--auto", "--squash", "--match-head-commit", head];
+  let enabled = false;
+  for (let attempt = 0; attempt < 2 && !enabled; attempt++) {
+    if (attempt > 0) io.pause(REARM_RETRY_MS);
+    try {
+      gh(enable);
+      enabled = true;
+    } catch (error) {
+      say(
+        `::${attempt === 0 ? "warning" : "error"}::#${number}'s auto-merge didn't go on again: ${firstLine(error)}.` +
+          (attempt === 0
+            ? " Trying once more."
+            : ` Turn it on: gh pr merge ${number} --auto --squash`),
+      );
+    }
   }
-  recordRearm({ pr: number, head, at: io.now().toISOString() }, io, say);
+  if (!enabled) {
+    // Unarmed, it leaves the queue: the record is taken back, and the run fails so it's seen.
+    forgetRearm(record, io, say);
+    io.fail();
+    return false;
+  }
   if (!options.waitAfter) return false;
   if (waitForMerge(number, io)) {
     say(`#${number} merged: the queue's next move follows.`);
@@ -649,16 +732,10 @@ function rearm(
  * arming, its head's CI, and `main`.
  */
 function lookAt(number: number, io: Io): string {
-  const pr = io
-    .gh([
-      ...["pr", "view", String(number), "--json", "state,headRefOid,autoMergeRequest"],
-      ...["--jq", '[.state, .headRefOid, (.autoMergeRequest != null)] | map(tostring) | join(" ")'],
-    ])
-    .trim();
-  const head = pr.split(" ")[1];
-  const ci = head === undefined ? "" : io.ciOf(head).state;
-  const main = io.gh(["api", `${REPO}/commits/main`, "--jq", ".sha"]).trim();
-  return `${pr} ${ci} ${main}`;
+  const pr = viewPr(number, io.gh);
+  const ci = io.ciOf(pr.headRefOid).state;
+  const main = one(commitSha, io.gh(["api", `${REPO}/commits/main`, "--jq", ".sha"]));
+  return `${pr.state} ${pr.headRefOid} ${pr.autoMergeRequest !== null} ${ci} ${main}`;
 }
 
 /**
