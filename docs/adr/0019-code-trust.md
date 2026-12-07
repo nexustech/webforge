@@ -47,3 +47,10 @@ An export wrote it as it stood, and Preview ran it in the owner's everyday brows
 - **4.5 (publish):** its job carries a `SiteDoc` (ADR 0018 §3). Main must filter it with `withKeptCode` and the site's `trusted` predicate before the job, and the renderer must ask through `codeTrust.confirm` before publishing, as the export does.
 - **4.6 (Version History):** a restore must not call `codeWritten`, so the code a version brings back is asked about like any other the owner hasn't confirmed. Whatever kind of step it records, it trusts nothing.
 - The Site Check panel shows the allow-list as unconfirmed until main answers, a moment after the site opens.
+
+## Amendment, 7 Dec 2026 (ADR 0028): a custom component's source
+
+- **A custom component's source is a piece of code, trusted or not,** like a Custom Code element. Its trust is recorded in `code-trust.json` by the SHA-256 of its text, never in the site file.
+- **Code an AI wrote is untrusted until its owner keeps it** (MO-10). The review card shows it drawn, in a view of its own; _Keep_ trusts it. An imported component, or one in someone else's site file, is untrusted until its owner confirms it, as other code is.
+- **Untrusted code may be drawn in the hidden view, for its owner to look at** (ADR 0028, points 2 and 3). That view has no preload, no network and no route to the editor. It goes into an export, a preview or a publish only once trusted, as `withTrustedCode` decides for other code.
+- **A fix by the owner to someone else's component** leaves the whole component to the prompt, as for any other piece.

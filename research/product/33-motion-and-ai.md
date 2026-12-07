@@ -288,6 +288,15 @@ MO-4 to MO-6 were chosen from a list that proposed v1.1 for MO-5 and MO-6; where
 - **An optional setting with a safe default is not a change of format** for the rule above (product owner, 7 Dec 2026). MO-1's value still takes a version step, as an older build would otherwise refuse the file; it merges before the beta starts.
 - **A format floor** just before the beta starts: formats older than the beta's are no longer read, as only the product owner has sites made with the prereleases.
 
+**Decided from the trial** (7 Dec 2026, [ADR 0028](../../docs/adr/0028-custom-components.md), from the results on [#2088](https://github.com/nexustech/webforge/issues/2088) and [#2089](https://github.com/nexustech/webforge/issues/2089)). Architecture decisions, recorded in the ADR rather than given product decision IDs:
+
+- **sucrase compiles,** in the export worker: 0.7–1 ms a component, against 2.6–4.7 ms for TypeScript 6's `transpileModule`, and 519 kB against 9 MB in the worker.
+- **The way back is a request to the hidden view's own scheme,** read up to 2 MB. Not the debugger, which holds a result of any size in main's memory.
+- **No draw holds up start-up or the opening of a site.** Each component's label, fields and defaults are kept in the site file, and a placeholder shows until it is drawn. As first built, one hostile component held up the editor's start for 6.7 s on Windows and 50 s on macOS.
+- **The draw timeout and a memory limit for each view bound a component,** not the renderer, which let one allocate for 3 minutes on Linux. A component whose view dies or hangs is marked failing and not drawn again.
+- **Type errors from TypeScript 6,** in a process of its own that starts with the code view, worded for people.
+- **The build (section 8.3's phases 1 to 4) is proposed at about 37 days with F1,** after the beta, for the product owner to decide. Its new part of the site file can't merge during the beta.
+
 ## Sources
 
 - **Elements:** [AI is coming to Elements](https://forums.realmacsoftware.com/t/ai-is-coming-to-elements/56621) · [AI custom components](https://forums.realmacsoftware.com/t/build-anything-with-ai-custom-components-coming-soon/57521) · [AI Writing Assistant](https://forums.realmacsoftware.com/t/introducing-elements-ai-writing-assistant/55201) · [product page](https://www.realmacsoftware.com/rapidweaver/) · [MotionForge](https://www.realmacsoftware.com/rapidweaver/add-ons/motionforge/) · [Custom Scroll](https://forums.realmacsoftware.com/t/custom-scroll-speed-inertia-and-navigation-response/56254)
