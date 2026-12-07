@@ -127,7 +127,8 @@ jobs:
           shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[^/]*\.json|patches/.*|\.github/workflows/ci\.yml)$'
           # E2E isn't needed when a PR changes only unit tests, stories, screenshots, the repo's
           # tooling (tools/) or lint and test configuration; except the tool that splits the app's
-          # specs into the E2E parts, which those parts run (#2133).
+          # specs into the E2E parts, which those parts run, and the package.json it's imported
+          # through (#2133).
           unit_only='(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx|\.snap|vitest\.config\.ts)$|^packages/[^/]+/test/|^e2e/visual/|^tools/|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs|lefthook\.yml)$'
           # What the exported sites are made from: the fixture and every template (3.10), which
           # Firefox and WebKit open in the export tests.
@@ -152,7 +153,7 @@ jobs:
           if matches "$secrets"; then secrets=true; else secrets=false; fi
           echo "secrets=$secrets" >> "$GITHUB_OUTPUT"
           if matches "$shared" || matches "$transfer"; then transfer=true; else transfer=false; fi
-          e2e_groups='^tools/src/(e2e-groups|lib/stats)\.ts$'
+          e2e_groups='^tools/(src/(e2e-groups|lib/stats)\.ts|package\.json)$'
           if matches "$shared" || matches "$e2e_groups" || grep -Evq "$unit_only" <<< "$files"; then e2e=true; else e2e=false; fi
           measured=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx)$' <<< "$files" || true)
           if matches "$shared" || grep -Eq "$bench" <<< "$measured"; then bench=true; else bench=false; fi

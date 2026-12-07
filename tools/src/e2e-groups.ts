@@ -44,13 +44,19 @@ const SPEC = /^app\/[\w./-]+\.spec\.ts$/;
 
 /** `e2e/app-durations.json`: each spec's seconds on each system, and what they were measured from. */
 export const durationsSchema = z.object({
-  measured: z.object({
-    /** The first and last CI runs read, by when they started. */
-    from: z.iso.datetime(),
-    to: z.iso.datetime(),
-    /** How many runs each system's medians are taken over. */
-    runs: z.record(z.enum(SYSTEMS), z.number().int().nonnegative()),
-  }),
+  /**
+   * What each system's times were measured from: how many runs its medians are taken over, and
+   * the first and last of them by when they started. A system can be older than the others, as
+   * `pnpm e2e-durations` keeps one that had no fully passed run this time.
+   */
+  measured: z.record(
+    z.enum(SYSTEMS),
+    z.object({
+      runs: z.number().int().positive(),
+      from: z.iso.datetime(),
+      to: z.iso.datetime(),
+    }),
+  ),
   /** Each spec's median seconds, its tests summed, by system. */
   seconds: z.record(z.enum(SYSTEMS), z.record(z.string().regex(SPEC), z.number().nonnegative())),
 });

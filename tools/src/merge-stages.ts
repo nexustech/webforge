@@ -27,7 +27,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { BudgetSpent, checkReserve, counted, wouldPass } from "@webforge/tools/lib/ci-runs";
+import { BudgetSpent, counted, wouldPass } from "@webforge/tools/lib/ci-runs";
 import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
 import { spread } from "@webforge/tools/lib/stats";
@@ -87,6 +87,9 @@ async function slowedDown(
     }
   }
 }
+
+/** What `gh pr list --search` costs of GraphQL's points, at most: a page of 100 a point. */
+export const LIST_POINTS = 10;
 
 /** The GraphQL points a run leaves for every other session. */
 export const POINTS_RESERVE = 1000;
@@ -314,43 +317,54 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     .positive()
     .parse(values["max-calls"] ?? MAX_CALLS);
   const gh = options.gh ?? ghAsync;
-  await checkReserve(gh, budget);
-  const spent = counted(gh, budget, options.pause);
-  const listed = z
-    .array(z.object({ number: z.number().int().positive() }))
-    .parse(
-      JSON.parse(
-        await spent.call([
-          ...["pr", "list", "--state", "merged", "--base", "main", "--limit", String(PR_LIMIT)],
-          ...["--search", `merged:${since}..${until}`, "--json", "number"],
-        ]),
-      ),
-    );
-  if (listed.length >= PR_LIMIT) {
-    throw new Error(`The window holds ${PR_LIMIT} or more pull requests: give a shorter one.`);
-  }
-  wouldPass(spent, listed.length, budget, `Reading ${listed.length} pull requests`, ADVICE);
-  // GraphQL has its own hour's points, which a week's queries could otherwise spend. Read from
-  // GraphQL's own `rateLimit`: on 7 Dec the REST `rate_limit` said 4,646 left while GraphQL
-  // refused every query and said 0.
+  const spent = counted(gh, budget, ADVICE, options.pause);
+  const pause = options.pause ?? sleep;
+  // Every call here is GraphQL's (`gh pr list --search` too), so the quota checked is GraphQL's
+  // own `rateLimit`, read first: on 7 Dec the REST `rate_limit` said 4,646 left while GraphQL
+  // refused every query and said 0. It makes no REST call, so it keeps no REST reserve.
   const { remaining: points, resetAt } = z
     .object({
       data: z.object({ rateLimit: z.object({ remaining: z.number(), resetAt: time }) }),
     })
     .parse(
       JSON.parse(
-        await spent.call(["api", "graphql", "-f", "query={ rateLimit { remaining resetAt } }"]),
+        await slowedDown(
+          () => spent.call(["api", "graphql", "-f", "query={ rateLimit { remaining resetAt } }"]),
+          pause,
+          print,
+        ),
       ),
     ).data.rateLimit;
-  const cost = listed.length * QUERY_POINTS;
-  if (points < cost + POINTS_RESERVE) {
-    throw new BudgetSpent(
-      `${points} of the hour's GraphQL points are left, shared by every session here: ${listed.length} pull requests take about ${cost}, which would leave fewer than ${POINTS_RESERVE}. Wait until ${resetAt}, or give a shorter window.`,
+  const tooFew = (needed: number, what: string) =>
+    new BudgetSpent(
+      `${points} of the hour's GraphQL points are left, shared by every session here: ${what} takes about ${needed}, which would leave fewer than ${POINTS_RESERVE}. Wait until ${resetAt}, or give a shorter window.`,
     );
+  if (points < LIST_POINTS + POINTS_RESERVE) throw tooFew(LIST_POINTS, "listing the pull requests");
+  const listed = z
+    .array(z.object({ number: z.number().int().positive() }))
+    .parse(
+      JSON.parse(
+        await slowedDown(
+          () =>
+            spent.call([
+              ...["pr", "list", "--state", "merged", "--base", "main", "--limit", String(PR_LIMIT)],
+              ...["--search", `merged:${since}..${until}`, "--json", "number"],
+            ]),
+          pause,
+          print,
+        ),
+      ),
+    );
+  if (listed.length >= PR_LIMIT) {
+    throw new Error(`The window holds ${PR_LIMIT} or more pull requests: give a shorter one.`);
+  }
+  wouldPass(spent, listed.length, budget, `Reading ${listed.length} pull requests`, ADVICE);
+  const cost = LIST_POINTS + listed.length * QUERY_POINTS;
+  if (points < cost + POINTS_RESERVE) {
+    throw tooFew(cost, `listing and reading ${listed.length} pull requests`);
   }
   // One at a time, a pause apart: GitHub's secondary limits count requests in flight and points a
   // minute, and they refuse every session on the account, not this one alone.
-  const pause = options.pause ?? sleep;
   const pulls: Pull[] = [];
   for (const [at, { number }] of listed.entries()) {
     if (at > 0) await pause(QUERY_PAUSE_MS);

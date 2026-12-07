@@ -144,8 +144,11 @@ describe("medians", () => {
 });
 
 describe("main", () => {
-  /** A run with every system's app parts passed, each part's log timing one spec. */
-  function fakeGh(runs: number, seconds: (run: number) => number) {
+  /**
+   * `runs` runs with every system's app parts passed but `failing`'s, each part's log timing one
+   * spec.
+   */
+  function fakeGh(runs: number, seconds: (run: number) => number, failing?: string) {
     const calls: string[] = [];
     const systems = [
       ["ubuntu-latest", 3],
@@ -178,7 +181,7 @@ describe("main", () => {
               at +
               (runner === "ubuntu-latest" ? 0 : runner === "windows-latest" ? 10 : 20),
             name: `E2E (${runner}, app-${at + 1})`,
-            conclusion: "success",
+            conclusion: runner === failing ? "failure" : "success",
           })),
         );
         return JSON.stringify({ total: list.length, jobs: list });
@@ -209,11 +212,8 @@ describe("main", () => {
         written = durations;
       },
     });
-    expect(written?.measured).toEqual({
-      from: "2026-12-01T02:35:00Z",
-      to: "2026-12-03T02:35:00Z",
-      runs: { linux: 3, windows: 3, macos: 3 },
-    });
+    const threeRuns = { runs: 3, from: "2026-12-01T02:35:00Z", to: "2026-12-03T02:35:00Z" };
+    expect(written?.measured).toEqual({ linux: threeRuns, windows: threeRuns, macos: threeRuns });
     // Runs 100, 101 and 102 time each spec at 10, 20 and 30 s: the median is 20.
     expect(written?.seconds.linux).toEqual({
       "app/s0.spec.ts": 20,
@@ -237,10 +237,54 @@ describe("main", () => {
     expect(calls.some((call) => call.includes("/logs"))).toBe(false);
   });
 
-  it("stops when no run had a system's parts all pass", async () => {
-    const { gh } = fakeGh(0, () => 10);
-    await expect(main([], { gh, print: () => undefined, write: () => undefined })).rejects.toThrow(
-      "No run of the last 100 had every linux app part pass",
+  /** The file as it was: Windows measured on 1 Nov. */
+  const before: Durations = {
+    measured: {
+      linux: { runs: 10, from: "2026-11-01T02:35:00Z", to: "2026-11-01T02:35:00Z" },
+      windows: { runs: 10, from: "2026-11-01T02:35:00Z", to: "2026-11-01T02:35:00Z" },
+      macos: { runs: 10, from: "2026-11-01T02:35:00Z", to: "2026-11-01T02:35:00Z" },
+    },
+    seconds: { linux: {}, windows: { "app/old.spec.ts": 42 }, macos: {} },
+  };
+
+  it("keeps a system's times when none of its runs passed, and measures the others", async () => {
+    const { gh } = fakeGh(3, () => 10, "windows-latest");
+    let written: Durations | undefined;
+    const printed: string[] = [];
+    await main(["--runs", "3"], {
+      gh,
+      print: (text) => printed.push(text),
+      write: (durations) => {
+        written = durations;
+      },
+      existing: () => before,
+    });
+    expect(written?.seconds.windows).toEqual({ "app/old.spec.ts": 42 });
+    expect(written?.measured.windows).toEqual(before.measured.windows);
+    expect(written?.measured.linux.runs).toBe(3);
+    expect(printed).toContain(
+      "windows: no run of the last 100 had every app part pass; its times are kept, from 2026-11-01 to 2026-11-01.",
     );
+  });
+
+  it("writes nothing when no system was measured, or one has nothing to keep", async () => {
+    const none = fakeGh(0, () => 10);
+    let written = false;
+    const write = () => {
+      written = true;
+    };
+    await expect(
+      main([], { gh: none.gh, print: () => undefined, write, existing: () => before }),
+    ).rejects.toThrow("nothing measured, and the file is unchanged");
+    const noWindows = fakeGh(3, () => 10, "windows-latest");
+    await expect(
+      main(["--runs", "3"], {
+        gh: noWindows.gh,
+        print: () => undefined,
+        write,
+        existing: () => undefined,
+      }),
+    ).rejects.toThrow("had every windows app part pass, and the file has no times for it to keep");
+    expect(written).toBe(false);
   });
 });

@@ -64,7 +64,7 @@ describe("counted (#1903)", () => {
       if (next instanceof Error) throw next;
       return next ?? "";
     };
-    const spent = counted(gh, 10, async (ms) => pauses.push(ms));
+    const spent = counted(gh, 10, "advice", async (ms) => pauses.push(ms));
 
     await expect(spent.call(["api", "x"])).resolves.toBe("the log");
     expect(pauses).toEqual([RETRY_PAUSES_MS[0]]);
@@ -77,7 +77,7 @@ describe("counted (#1903)", () => {
       tries++;
       throw failure("Server Error (HTTP 502)");
     };
-    const spent = counted(always502, 10, noPause);
+    const spent = counted(always502, 10, "advice", noPause);
     await expect(spent.call(["api", "x"])).rejects.toThrow("HTTP 502");
     expect(tries).toBe(1 + RETRY_PAUSES_MS.length);
 
@@ -86,16 +86,22 @@ describe("counted (#1903)", () => {
       tries++;
       throw failure("Not Found (HTTP 404)");
     };
-    await expect(counted(notFound, 10, noPause).call(["api", "x"])).rejects.toThrow("404");
+    await expect(counted(notFound, 10, "advice", noPause).call(["api", "x"])).rejects.toThrow(
+      "404",
+    );
     expect(tries).toBe(1);
   });
 
   it("refuses a call past its budget, a weighted one and retries included", async () => {
-    const spent = counted(async () => "ok", 12, noPause);
+    const spent = counted(async () => "ok", 12, "give fewer runs", noPause);
     await spent.call(["run", "list"], 10);
     await spent.call(["api", "x"]);
     await spent.call(["api", "x"]);
-    await expect(spent.call(["api", "x"])).rejects.toBeInstanceOf(BudgetSpent);
+    const refused = spent.call(["api", "x"]);
+    await expect(refused).rejects.toBeInstanceOf(BudgetSpent);
+    await expect(refused).rejects.toThrow(
+      "Stopped at the budget of 12 GitHub API calls, retries included: give fewer runs.",
+    );
     expect(spent.used()).toBe(12);
   });
 });

@@ -233,7 +233,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   const gh = options.gh ?? ghAsync;
 
   await checkReserve(gh, budget);
-  const spent = counted(gh, budget, options.pause);
+  const spent = counted(gh, budget, ADVICE, options.pause);
   const listed = await listRuns(spent, { limit: RUN_LIMIT, created: `${since}..${until}` });
   const runs = listed
     .filter((run) => run.conclusion === "success" || run.conclusion === "failure")

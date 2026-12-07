@@ -86,18 +86,19 @@ export type Counted = {
 /**
  * `gh`, counting every call against `budget`, each retry included, and trying a
  * {@link retryable} failure again after each of {@link RETRY_PAUSES_MS}. It refuses a call past
- * the budget, with {@link BudgetSpent}.
+ * the budget, with {@link BudgetSpent}, saying what to do: `advice`, in the script's own options.
  */
 export function counted(
   gh: GhAsync,
   budget: number,
+  advice: string,
   pause: (ms: number) => Promise<unknown> = sleep,
 ): Counted {
   let used = 0;
   const charge = (calls: number) => {
     if (used + calls > budget) {
       throw new BudgetSpent(
-        `Stopped at the budget of ${budget} GitHub API calls, retries included: give a shorter window, --os, or --max-calls.`,
+        `Stopped at the budget of ${budget} GitHub API calls, retries included: ${advice}.`,
       );
     }
     used += calls;

@@ -230,18 +230,21 @@ describe("main", () => {
   const isQuery = (call: readonly string[]) => call.some((arg) => arg.startsWith("number="));
 
   /** A `gh` answering for PRs 7, 8 and 9 (docs only), with `points` of GraphQL's hour left. */
-  function fakeGh(points = 5000, refusals: string[] = []) {
+  function fakeGh(points = 5000, refusals: string[] = [], listRefusals: string[] = []) {
     const calls: string[][] = [];
     const gh: GhAsync = async (args) => {
       calls.push([...args]);
-      // The REST quota, for checkReserve, and GraphQL's own, as GraphQL gives it.
-      if (args[1] === "rate_limit") return "5000\n1796261837\n";
+      // GraphQL's own quota, as GraphQL gives it; there's no REST call.
       if (args.at(-1)?.includes("rateLimit")) {
         return JSON.stringify({
           data: { rateLimit: { remaining: points, resetAt: "2026-12-07T17:40:15Z" } },
         });
       }
-      if (args[0] === "pr") return JSON.stringify([{ number: 7 }, { number: 8 }, { number: 9 }]);
+      if (args[0] === "pr") {
+        const refused = listRefusals.shift();
+        if (refused !== undefined) throw new Error(refused);
+        return JSON.stringify([{ number: 7 }, { number: 8 }, { number: 9 }]);
+      }
       const refusal = refusals.shift();
       if (refusal !== undefined) throw new Error(refusal);
       const number = Number(args.find((arg) => arg.startsWith("number="))?.slice(7));
@@ -328,12 +331,32 @@ describe("main", () => {
   });
 
   it("stops before its first query when the window would leave too few GraphQL points", async () => {
-    // Three PRs at 4 points each, and 1,000 left for everyone else: 1,011 isn't enough.
-    const { gh, calls } = fakeGh(1011);
+    // The list's 10 and three PRs at 4 points each, and 1,000 left for everyone else: 1,021 isn't enough.
+    const { gh, calls } = fakeGh(1021);
     await expect(main(["--since", "2026-11-30"], { gh, print: () => undefined })).rejects.toThrow(
-      "1011 of the hour's GraphQL points are left, shared by every session here: 3 pull requests take about 12",
+      "1021 of the hour's GraphQL points are left, shared by every session here: listing and reading 3 pull requests takes about 22",
     );
     expect(calls.some(isQuery)).toBe(false);
+  });
+
+  it("reads GraphQL's points before anything else, and doesn't list at none", async () => {
+    const { gh, calls } = fakeGh(0);
+    await expect(main(["--since", "2026-11-30"], { gh, print: () => undefined })).rejects.toThrow(
+      "0 of the hour's GraphQL points are left, shared by every session here: listing the pull requests takes about 10",
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.at(-1)).toContain("rateLimit");
+  });
+
+  it("waits as GitHub asks when it refuses the list too", async () => {
+    const { gh } = fakeGh(5000, [], ["gh: You have exceeded a secondary rate limit (HTTP 403)"]);
+    const pauses: number[] = [];
+    await main(["--since", "2026-11-30"], {
+      gh,
+      print: () => undefined,
+      pause: async (ms) => pauses.push(ms),
+    });
+    expect(pauses[0]).toBe(SLOW_DOWN.waitMs);
   });
 
   it("asks for --since as a date", async () => {

@@ -22,8 +22,10 @@
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
 // What it costs: the run list (one call a hundred runs), one call for each run's jobs, eight at a
-// time until it has enough runs, and one for each part's log: about 200 calls. It counts each
-// against --max-calls, as `lib/ci-runs.ts` says.
+// time until it has enough runs, and one for each part's log (10 runs of 10 parts is 100): about
+// 110 calls when most recent runs passed (107 on 7 Dec), and up to about 200 when it must look
+// through many runs with a failed part. It counts each against --max-calls (400), as
+// `lib/ci-runs.ts` says.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
@@ -35,6 +37,7 @@ import {
   DURATIONS_FILE,
   type Durations,
   durationsSchema,
+  readDurations,
   SYSTEMS,
   type System,
 } from "@webforge/tools/e2e-groups";
@@ -198,10 +201,21 @@ export type MainOptions = {
   readonly pause?: (ms: number) => Promise<unknown>;
   readonly print?: (line: string) => void;
   readonly write?: (durations: Durations) => void;
+  /** The durations as they are, which a system with no run this time keeps. */
+  readonly existing?: () => Durations | undefined;
 };
 
 /** The repository's root. */
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+
+/** The durations file as it is, or nothing when there's none or it doesn't read. */
+function readExisting(): Durations | undefined {
+  try {
+    return readDurations(ROOT);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Writes the durations file, formatted as the repository formats it. */
 function writeDurations(durations: Durations): void {
@@ -225,7 +239,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   const budget = count("--max-calls").parse(values["max-calls"] ?? MAX_CALLS);
   const gh = options.gh ?? ghAsync;
   await checkReserve(gh, budget);
-  const spent = counted(gh, budget, options.pause);
+  const spent = counted(gh, budget, ADVICE, options.pause);
 
   // The runs whose parts all passed, newest first, until each system has enough.
   // Pull requests' runs and the nightly runs of main: a run started by hand may be of any branch.
@@ -263,12 +277,17 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     log: await readLog(spent, String(read.job.id)),
   }));
 
-  // Each run's specs summed over its parts; a run with a part whose log is gone is left out.
+  // Each run's specs summed over its parts; a run with a part whose log is gone is left out. A
+  // system with no run left keeps the times it has (while Windows and macOS run only nightly, a
+  // day's runs may have none of theirs), so the others are still measured.
+  const before = (options.existing ?? readExisting)();
   const seconds = {} as Record<System, Record<string, number>>;
-  const runs = {} as Record<System, number>;
-  const started: string[] = [];
+  const measured = {} as Durations["measured"];
+  const fresh: System[] = [];
+  const missing: System[] = [];
   for (const system of SYSTEMS) {
     const perRun: RunSeconds[] = [];
+    const started: string[] = [];
     for (const { run } of taken.get(system) ?? []) {
       const parts = logs.filter((each) => each.system === system && each.run === run);
       if (parts.some((each) => each.log === undefined)) {
@@ -287,22 +306,39 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
         for (const [spec, time] of each ?? []) total.set(spec, (total.get(spec) ?? 0) + time);
       }
       perRun.push(total);
-      if (run.createdAt !== undefined) started.push(run.createdAt);
+      started.push(run.createdAt ?? "");
     }
-    if (perRun.length === 0) {
-      throw new Error(
-        `No run of the last ${RUNS_LOOKED_AT} had every ${system} app part pass: nothing to measure.`,
-      );
+    if (perRun.length > 0) {
+      const sorted = started.toSorted();
+      seconds[system] = medians(perRun);
+      measured[system] = { runs: perRun.length, from: sorted[0] ?? "", to: sorted.at(-1) ?? "" };
+      fresh.push(system);
+      print(`${system}: ${perRun.length} runs, ${Object.keys(seconds[system]).length} specs.`);
+      continue;
     }
-    seconds[system] = medians(perRun);
-    runs[system] = perRun.length;
-    print(`${system}: ${perRun.length} runs, ${Object.keys(seconds[system]).length} specs.`);
+    const kept = before?.seconds[system];
+    const keptFrom = before?.measured[system];
+    if (kept === undefined || keptFrom === undefined) {
+      missing.push(system);
+      continue;
+    }
+    seconds[system] = kept;
+    measured[system] = keptFrom;
+    print(
+      `${system}: no run of the last ${RUNS_LOOKED_AT} had every app part pass; its times are kept, from ${keptFrom.from.slice(0, 10)} to ${keptFrom.to.slice(0, 10)}.`,
+    );
   }
-  const sorted = started.toSorted();
-  const durations = durationsSchema.parse({
-    measured: { from: sorted[0], to: sorted.at(-1), runs },
-    seconds,
-  });
+  if (fresh.length === 0) {
+    throw new Error(
+      `No run of the last ${RUNS_LOOKED_AT} had every app part pass on any system: nothing measured, and the file is unchanged.`,
+    );
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `No run of the last ${RUNS_LOOKED_AT} had every ${missing.join(" and ")} app part pass, and the file has no times for it to keep: the file is unchanged.`,
+    );
+  }
+  const durations = durationsSchema.parse({ measured, seconds });
   (options.write ?? writeDurations)(durations);
   print(`Wrote ${DURATIONS_FILE}, in ${spent.used()} GitHub API calls.`);
 }
