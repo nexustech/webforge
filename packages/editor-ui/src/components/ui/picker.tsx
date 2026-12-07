@@ -2,7 +2,6 @@ import { plural, t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
-import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
 } from "./dialog.js";
 import { EmptyState } from "./empty-state.js";
 import { FileName } from "./file-name.js";
+import { Input } from "./input.js";
 import { ScrollArea } from "./scroll-area.js";
 import { WithTooltip } from "./tooltip.js";
 
@@ -251,13 +251,13 @@ export function Picker<Item extends PickerItem>({
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <Input
             ref={search}
             type="search"
             aria-label={t("ui.picker.search")}
             aria-controls={listId}
             placeholder={t("ui.picker.search")}
-            className={cn(fieldControlClass, "h-8 w-full pl-8")}
+            className="h-8 pl-8"
             value={query}
             onChange={(event) => searchFor(event.currentTarget.value)}
             onKeyDown={(event) => {

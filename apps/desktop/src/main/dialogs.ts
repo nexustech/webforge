@@ -141,7 +141,9 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
     media: {
       // No test answer: the answers file has one "open" answer, which Open Site uses, and a test
       // that opens a site and then adds files would get the site's path. The E2E tests stub this
-      // dialog in main instead (`stubFileDialogs`).
+      // dialog in main instead (`stubFileDialogs`). Import Posts' files and the publish key file
+      // are asked for in an open site too, but no E2E test reaches them; one that does takes
+      // their test answer out the same way, or stubs the dialog.
       chooseMediaFiles: async () => {
         const result = await open({
           title: t("site.media.chooseTitle"),

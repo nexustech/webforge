@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn.js";
 import { ActionField } from "../form/form-fields.js";
 import { Button } from "../ui/button.js";
 import { EmptyState } from "../ui/empty-state.js";
+import { Input } from "../ui/input.js";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
 import { BoxField } from "./box-field.js";
 import type { EditPanelField, EditPanelProps, FieldGroup } from "./edit-panel-types.js";
@@ -15,7 +16,6 @@ import { resettable } from "./field-row.js";
 import type { FieldKind, FieldRenderers } from "./field-spec.js";
 import { ListField } from "./list-field.js";
 import { PLAIN_RENDERERS } from "./plain-renderers.js";
-import { fieldControlClass } from "./text-field.js";
 
 /**
  * The renderers every Edit panel has; the ones the app gives it ({@link FieldRenderersProvider})
@@ -186,12 +186,12 @@ export function EditPanel({
           </div>
         )}
         <div className="px-3 pt-2">
-          <input
+          <Input
             type="search"
             aria-label={t("editPanel.search")}
             placeholder={t("editPanel.searchPlaceholder")}
             value={query}
-            className={cn(fieldControlClass, "h-7 w-full px-2 text-xs")}
+            className="text-xs"
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Escape" && query !== "") {

@@ -1652,9 +1652,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -3520,9 +3524,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -3774,9 +3782,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -3983,9 +3995,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -4213,9 +4229,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -4437,9 +4457,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -4776,9 +4800,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -5151,9 +5179,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -5381,9 +5413,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -5796,9 +5832,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -6074,9 +6114,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -6321,9 +6365,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -6904,9 +6952,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -7276,9 +7328,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -7658,9 +7714,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -8041,9 +8101,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -8733,9 +8797,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -9007,9 +9075,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -9315,9 +9387,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -9556,9 +9632,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -9762,9 +9842,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -9974,9 +10058,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"
@@ -10391,9 +10479,13 @@
         "entrance": {
           "kind": "select",
           "label": "Entrance animation",
-          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "help": "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says, which an AI app can turn on; until then it stays still. None never moves. Visitors who prefer less motion never see it move.",
           "group": "style",
           "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
             {
               "label": "None",
               "value": "none"

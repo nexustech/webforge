@@ -12,7 +12,7 @@ import type {
 } from "@webforge/model";
 import { createSite, DEFAULT_THEME, newSharedCopy, siteToSnapshot } from "@webforge/model";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
-import { imagesWithoutSrc, sampleSite } from "@webforge/test-utils";
+import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
@@ -586,6 +586,30 @@ function siteWith(content: NodeDoc[], overrides: Partial<SiteSnapshot> = {}): Si
     ...overrides,
   };
 }
+
+describe("buildSite: the theme's Animations (5.44, MO-1)", () => {
+  it(
+    "moves sections that follow the theme in, with animate in webforge.js, only when it's on",
+    async () => {
+      // The sample site with no entrance of its own anywhere, so only the theme's can move it.
+      const still = withEntrancesOnly(sampleSite());
+      const withTheme = (animations: "off" | "lively" | undefined): SiteSnapshot => ({
+        ...still,
+        theme: { ...still.theme, ...(animations === undefined ? {} : { animations }) },
+      });
+
+      for (const animations of [undefined, "off"] as const) {
+        const output = await buildSite(withTheme(animations), siteLibrary, resources);
+        expect(text(output, "index.html")).not.toContain("data-wf-entrance");
+        expect(text(output, fileNamed(output, /^assets\/js\//))).not.toContain("data-wf-animate");
+      }
+      const lively = await buildSite(withTheme("lively"), siteLibrary, resources);
+      expect(text(lively, "index.html")).toContain('data-wf-entrance="slideUp"');
+      expect(text(lively, fileNamed(lively, /^assets\/js\//))).toContain("data-wf-animate");
+    },
+    scaledTestTimeout(60_000),
+  );
+});
 
 describe("buildSite: Images that open larger (3.20, #646)", () => {
   it("adds one single-picture lightbox to a page with several, and none to a page without", async () => {

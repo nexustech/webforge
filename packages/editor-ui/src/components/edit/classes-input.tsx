@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
-import { fieldControlClass } from "./text-field.js";
+import { Input } from "../ui/input.js";
 
 /** The word under the caret in a list of classes: where it starts and ends, and what it is. */
 export type WordAt = { readonly start: number; readonly end: number; readonly word: string };
@@ -125,7 +125,7 @@ export function ClassesInput({
   const optionId = (index: number) => `${listId}-${index}`;
   return (
     <div className="relative">
-      <input
+      <Input
         ref={input}
         id={id}
         role="combobox"
@@ -135,7 +135,6 @@ export function ClassesInput({
         aria-activedescendant={open === undefined ? undefined : optionId(active)}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={fieldControlClass}
         value={value}
         placeholder={placeholder}
         spellCheck={false}
