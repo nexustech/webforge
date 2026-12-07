@@ -1,6 +1,16 @@
 import type { GhAsync } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { docsOnly, main, type Pull, report, shownMinutes, stagesOf } from "./merge-stages.js";
+import {
+  docsOnly,
+  main,
+  type Pull,
+  QUERY_PAUSE_MS,
+  report,
+  SLOW_DOWN,
+  shownMinutes,
+  slowDownFor,
+  stagesOf,
+} from "./merge-stages.js";
 
 /** A PR's records as the query gives them: its events, and each head's "CI passed" runs. */
 function pull(
@@ -202,7 +212,7 @@ describe("report", () => {
 
 describe("main", () => {
   /** A `gh` answering for PRs 7, 8 and 9 (docs only), with `points` of GraphQL's hour left. */
-  function fakeGh(points = 5000) {
+  function fakeGh(points = 5000, refusals: string[] = []) {
     const calls: string[][] = [];
     const gh: GhAsync = async (args) => {
       calls.push([...args]);
@@ -210,6 +220,8 @@ describe("main", () => {
         return `${args.at(-1)?.includes("graphql") ? points : 5000}\n1796261837\n`;
       }
       if (args[0] === "pr") return JSON.stringify([{ number: 7 }, { number: 8 }, { number: 9 }]);
+      const refusal = refusals.shift();
+      if (refusal !== undefined) throw new Error(refusal);
       const number = Number(args.find((arg) => arg.startsWith("number="))?.slice(7));
       return JSON.stringify({
         data: {
@@ -232,15 +244,65 @@ describe("main", () => {
   it("reads each PR merged in the window in one query, and prints the code PRs' report", async () => {
     const { gh, calls } = fakeGh();
     const printed: string[] = [];
+    const pauses: number[] = [];
     await main(["--since", "2026-11-30", "--until", "2026-12-06"], {
       gh,
       print: (text) => printed.push(text),
+      pause: async (ms) => pauses.push(ms),
     });
     expect(calls[1]).toContain("merged:2026-11-30..2026-12-06");
     expect(calls.filter((call) => call[1] === "graphql")).toHaveLength(3);
+    // One at a time, a second apart.
+    expect(pauses).toEqual([QUERY_PAUSE_MS, QUERY_PAUSE_MS]);
     expect(printed[0]).toContain("1 docs-only ones left out");
     expect(printed[0]).toContain("| Ready → merged | 2 | 1 h 00 min | 1 h 00 min |");
     expect(printed[1]).toBe("Read in 5 GitHub API calls.");
+  });
+
+  it("waits as GitHub asks when a secondary limit refuses a query, then tries it again", async () => {
+    const { gh, calls } = fakeGh(5000, [
+      "Command failed: gh api graphql\nGraphQL: API rate limit already exceeded for user ID 1.",
+      "Command failed: gh api graphql\ngh: You have exceeded a secondary rate limit (HTTP 403)\nretry-after: 30",
+    ]);
+    const printed: string[] = [];
+    const pauses: number[] = [];
+    await main(["--since", "2026-11-30"], {
+      gh,
+      print: (text) => printed.push(text),
+      pause: async (ms) => pauses.push(ms),
+    });
+    expect(pauses.slice(0, 2)).toEqual([SLOW_DOWN.waitMs, 30_000]);
+    expect(printed[0]).toBe("GitHub asked to slow down: waiting 60 s.");
+    expect(calls.filter((call) => call[1] === "graphql")).toHaveLength(5);
+  });
+
+  it("gives up after its tries, and never waits on another failure", async () => {
+    const limited = "gh: You have exceeded a secondary rate limit (HTTP 403)";
+    const tooMany = fakeGh(5000, [limited, limited, limited]);
+    await expect(
+      main(["--since", "2026-11-30"], {
+        gh: tooMany.gh,
+        print: () => undefined,
+        pause: async () => undefined,
+      }),
+    ).rejects.toThrow("secondary rate limit");
+    const other = fakeGh(5000, ["gh: Not Found (HTTP 404)"]);
+    const pauses: number[] = [];
+    await expect(
+      main(["--since", "2026-11-30"], {
+        gh: other.gh,
+        print: () => undefined,
+        pause: async (ms) => pauses.push(ms),
+      }),
+    ).rejects.toThrow("404");
+    expect(pauses).toEqual([]);
+  });
+
+  it("reads how long GitHub asks it to wait", () => {
+    expect(slowDownFor(new Error("secondary rate limit\nRetry-After: 45"))).toBe(45_000);
+    expect(slowDownFor(new Error("API rate limit already exceeded"))).toBe(SLOW_DOWN.waitMs);
+    expect(slowDownFor(new Error("Forbidden (HTTP 403)"))).toBe(SLOW_DOWN.waitMs);
+    expect(slowDownFor(new Error("Server Error (HTTP 502)"))).toBeUndefined();
   });
 
   it("stops before its first query when the window would leave too few GraphQL points", async () => {

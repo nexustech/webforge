@@ -19,12 +19,15 @@
 // It reads, for each PR, one GraphQL query: its files, its timeline's ready, draft and auto-merge
 // events, and its last 50 commits' "CI passed" runs. A query costs about 4 of the hour's 5,000
 // GraphQL points, which every session here shares, so it stops before its first query unless the
-// window's would leave 1,000. It prints Markdown that can go in the look back as it is.
+// window's would leave 1,000. It sends them one at a time, a second apart, and waits as GitHub asks
+// when its secondary limits refuse one (its `retry-after`, or a minute). It prints Markdown that
+// can go in the look back as it is.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { BudgetSpent, checkReserve, counted, pooled, wouldPass } from "@webforge/tools/lib/ci-runs";
+import { BudgetSpent, checkReserve, counted, wouldPass } from "@webforge/tools/lib/ci-runs";
 import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
 import { spread } from "@webforge/tools/lib/stats";
@@ -45,6 +48,45 @@ const DOCS_FILE = /^(docs|spec|research)\/|\.md$/;
  * CI, the Merge queue, Awaiting merge review…). Measured with `rateLimit { cost }`.
  */
 export const QUERY_POINTS = 4;
+
+/** The pause between two queries. */
+export const QUERY_PAUSE_MS = 1000;
+
+/** How long it waits when GitHub says to slow down without saying how long, and how often. */
+export const SLOW_DOWN = { waitMs: 60_000, tries: 3 } as const;
+
+/**
+ * How long GitHub asks a refused call to wait, in ms, when it's a rate limit (a secondary limit,
+ * "rate limit already exceeded", or a 403): its `retry-after` when the message has one, else
+ * {@link SLOW_DOWN}'s minute. `undefined` for any other failure.
+ */
+export function slowDownFor(error: unknown): number | undefined {
+  const text = messageOf(error);
+  if (!/secondary rate limit|rate limit (already )?exceeded|HTTP 403/i.test(text)) return undefined;
+  const after = /retry-after:?\s*(\d+)/i.exec(text)?.[1];
+  return after === undefined ? SLOW_DOWN.waitMs : Number(after) * 1000;
+}
+
+/**
+ * `call`, waiting as GitHub asks ({@link slowDownFor}) and trying again, up to
+ * {@link SLOW_DOWN}'s tries; any other failure, or the last, is thrown.
+ */
+async function slowedDown(
+  call: () => Promise<string>,
+  pause: (ms: number) => Promise<unknown>,
+  print: (line: string) => void,
+): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      const wait = slowDownFor(error);
+      if (wait === undefined || attempt >= SLOW_DOWN.tries) throw error;
+      print(`GitHub asked to slow down: waiting ${Math.round(wait / 1000)} s.`);
+      await pause(wait);
+    }
+  }
+}
 
 /** The GraphQL points a run leaves for every other session. */
 export const POINTS_RESERVE = 1000;
@@ -297,21 +339,29 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
       `${points} of the hour's GraphQL points are left, shared by every session here: ${listed.length} pull requests take about ${cost}, which would leave fewer than ${POINTS_RESERVE}. Wait until ${new Date(reset * 1000).toISOString()}, or give a shorter window.`,
     );
   }
-  // Four at a time: GitHub's secondary limit refuses GraphQL that comes too fast.
-  const pulls = await pooled(listed, 4, async ({ number }) =>
-    pullSchema.parse(
-      z
-        .object({ data: z.object({ repository: z.object({ pullRequest: z.unknown() }) }) })
-        .parse(
-          JSON.parse(
-            await spent.call([
-              ...["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}"],
-              ...["-F", `number=${number}`, "-f", `query=${QUERY}`],
-            ]),
-          ),
-        ).data.repository.pullRequest,
-    ),
-  );
+  // One at a time, a pause apart: GitHub's secondary limits count requests in flight and points a
+  // minute, and they refuse every session on the account, not this one alone.
+  const pause = options.pause ?? sleep;
+  const pulls: Pull[] = [];
+  for (const [at, { number }] of listed.entries()) {
+    if (at > 0) await pause(QUERY_PAUSE_MS);
+    const answer = await slowedDown(
+      () =>
+        spent.call([
+          ...["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}"],
+          ...["-F", `number=${number}`, "-f", `query=${QUERY}`],
+        ]),
+      pause,
+      print,
+    );
+    pulls.push(
+      pullSchema.parse(
+        z
+          .object({ data: z.object({ repository: z.object({ pullRequest: z.unknown() }) }) })
+          .parse(JSON.parse(answer)).data.repository.pullRequest,
+      ),
+    );
+  }
   const code = pulls.filter((each) => !docsOnly(each));
   print(report(code.map(stagesOf), { since, until, docsOnly: pulls.length - code.length }));
   print(`Read in ${spent.used()} GitHub API calls.`);
