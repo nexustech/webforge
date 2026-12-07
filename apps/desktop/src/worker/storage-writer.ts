@@ -1,6 +1,6 @@
 import { parentPort } from "node:worker_threads";
-import { storageWriterMessageSchema } from "../shared/storage-writer-protocol.js";
-import { createWriterJobs } from "./writer-jobs.js";
+import { idOf, storageWriterMessageSchema } from "../shared/storage-writer-protocol.js";
+import { createWriterJobs, writerHandlers } from "./writer-jobs.js";
 
 // The storage writer thread (R13b, ADR 0013): a worker thread of the main process that prepares
 // imports (reads, checks and hashes them) and stores them through a connection of its own, as the
@@ -13,12 +13,7 @@ if (port === null) {
   throw new Error("The storage writer runs as a worker thread");
 }
 const jobs = createWriterJobs();
-
-/** The id of a message that isn't a job this thread knows, when it has one. */
-function idOf(message: unknown): number | undefined {
-  if (typeof message !== "object" || message === null || !("id" in message)) return undefined;
-  return typeof message.id === "number" ? message.id : undefined;
-}
+const handlers = writerHandlers(jobs);
 
 port.on("message", (message: unknown) => {
   const parsed = storageWriterMessageSchema.safeParse(message);
@@ -29,34 +24,18 @@ port.on("message", (message: unknown) => {
     if (id !== undefined) port.postMessage({ id, outcome: { status: "failed" } });
     return;
   }
-  const job = parsed.data;
-  switch (job.type) {
-    case "prepare":
-      void jobs.prepare(job.id, job.fileName, job.source).then(
-        (outcome) => port.postMessage({ id: job.id, outcome }),
-        () => port.postMessage({ id: job.id, outcome: { status: "failed" } }),
-      );
-      return;
-    case "store":
-      port.postMessage({ id: job.id, outcome: jobs.store(job.prepared, job) });
-      return;
-    case "store-all":
-      port.postMessage({ id: job.id, outcome: jobs.storeAll(job.sitePath, job.items) });
-      return;
-    case "discard":
-      jobs.discard(job.prepared);
-      return;
-    case "put-blobs":
-      port.postMessage({ id: job.id, outcome: jobs.putBlobs(job.sitePath, job.blobs, job.asset) });
-      return;
-    case "clean-up":
-      port.postMessage({
-        id: job.id,
-        outcome: jobs.cleanUp(job.sitePath, {
-          ...(job.keep === undefined ? {} : { keep: job.keep }),
-          ...(job.vacuum === undefined ? {} : { vacuum: job.vacuum }),
-        }),
-      });
-      return;
+  if (parsed.data.type === "discard") {
+    jobs.discard(parsed.data.prepared);
+    return;
   }
+  const { id, type, ...request } = parsed.data;
+  // TypeScript can't link the handler looked up to its request; `WriterHandlers` types each one.
+  const handle = handlers[type] as (each: typeof request, id: number) => unknown;
+  // A job that throws, sync or not, is answered as failed, as one that can't be read is.
+  void Promise.resolve()
+    .then(() => handle(request, id))
+    .then(
+      (outcome) => port.postMessage({ id, outcome }),
+      () => port.postMessage({ id, outcome: { status: "failed" } }),
+    );
 });

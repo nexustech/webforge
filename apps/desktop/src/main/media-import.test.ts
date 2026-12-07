@@ -5,10 +5,8 @@ import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { importMediaFiles } from "./media-import.js";
-import { ProjectSession } from "./project-session.js";
-
-/** The open site, as a call for its opening reaches it (R6, #663). */
-const scoped = (session: ProjectSession) => session.forSession(session.current()?.sessionId ?? "");
+import type { ProjectSession } from "./project-session.js";
+import { scoped, sessionForTest } from "./project-session.test-helper.js";
 
 const tempDir = tempDirFactory("webforge-media-import-");
 const sessions: ProjectSession[] = [];
@@ -18,7 +16,7 @@ afterEach(async () => {
 });
 
 async function openSession(): Promise<ProjectSession> {
-  const session = new ProjectSession();
+  const session = sessionForTest();
   await session.create(join(tempDir(), "Bakery.wforge"));
   sessions.push(session);
   return session;
@@ -141,7 +139,7 @@ describe("importMediaFiles", () => {
 
   it("fails without an open site", async () => {
     expect(
-      await importMediaFiles(scoped(new ProjectSession()), [{ fileName: "prices.pdf", data: pdf }]),
+      await importMediaFiles(scoped(sessionForTest()), [{ fileName: "prices.pdf", data: pdf }]),
     ).toEqual({ status: "failed", reason: "no-site" });
   });
 });
@@ -152,12 +150,12 @@ describe("ProjectSession.readMedia", () => {
     const writing = ProjectStore.create(path, { name: "Documents" });
     const hash = writing.putBlob(new TextEncoder().encode("{}"), "application/json");
     writing.close();
-    const session = new ProjectSession();
+    const session = sessionForTest();
     sessions.push(session);
     await session.open(path);
 
     expect(await scoped(session).readMedia(hash)).toBeUndefined();
     expect(await scoped(session).readMedia("0".repeat(64))).toBeUndefined();
-    expect(await scoped(new ProjectSession()).readMedia("0".repeat(64))).toBeUndefined();
+    expect(await scoped(sessionForTest()).readMedia("0".repeat(64))).toBeUndefined();
   });
 });

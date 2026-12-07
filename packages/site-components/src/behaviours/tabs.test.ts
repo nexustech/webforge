@@ -1,17 +1,11 @@
 import type { NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "tabs" behaviour (2.11, WAI-ARIA tabs) on Tabs as the export renders them.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 const tab = (id: string, label: string, content: NodeDoc[] = []): NodeDoc => ({
   type: "Tab",
@@ -27,8 +21,7 @@ const text = (id: string, words: string): NodeDoc => ({
  * at `hash` if given.
  */
 function page(tabs: NodeDoc[], { script = true, hash = "" } = {}) {
-  const happy = new Window({ url: `https://example.com/page.html${hash}` });
-  windows.push(happy);
+  const happy = openWindow({ url: `https://example.com/page.html${hash}` });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = renderNodesToHtml(
@@ -37,13 +30,7 @@ function page(tabs: NodeDoc[], { script = true, hash = "" } = {}) {
     EDITOR_RENDER_CONTEXT,
   );
   if (script) {
-    new Function(
-      "document",
-      "window",
-      "HTMLElement",
-      "HTMLTemplateElement",
-      BEHAVIOUR_SCRIPTS.tabs ?? "",
-    )(document, window, window.HTMLElement, window.HTMLTemplateElement);
+    runBehaviour("tabs", window);
   }
   const buttons = () => [...document.querySelectorAll("[role=tab]")] as HTMLElement[];
   const panels = () => [...document.querySelectorAll("[data-wf-tab]")] as HTMLElement[];

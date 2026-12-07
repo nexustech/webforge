@@ -1,32 +1,9 @@
 import { t } from "@webforge/i18n/components";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
-import { siteLibrary } from "./index.js";
-
-const defaults = siteLibrary.components.Stats?.defaults ?? {};
+import { describe, expect, it } from "vitest";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 
 /** The Stats section with `props` over its defaults, as the export renders it. */
-const render = (props: Record<string, unknown> = {}) =>
-  renderNodesToHtml(
-    [{ type: "Stats", props: { id: "stats", ...defaults, ...props } }],
-    siteLibrary,
-    EDITOR_RENDER_CONTEXT,
-  );
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
-}
+const render = (props: Record<string, unknown> = {}) => renderComponent("Stats", props);
 
 /** A stat of `number` and `label`. */
 const stat = (id: string, number: string, label: string) => ({
@@ -36,7 +13,7 @@ const stat = (id: string, number: string, label: string) => ({
 
 describe("the Stats section", () => {
   it("renders a title, an introduction and three stats, as the Add panel places it", () => {
-    const doc = page(render());
+    const doc = pageOf(render());
 
     expect(doc.querySelector(".site-stats h2")?.textContent).toBe(t("starter.statsTitle"));
     expect(doc.querySelector(".site-stats")?.textContent).toContain(t("starter.statsText"));
@@ -52,7 +29,7 @@ describe("the Stats section", () => {
   });
 
   it("shows each number as written, with nothing to count it up", () => {
-    const doc = page(render({ items: [stat("one", "1,200+", "jobs done")] }));
+    const doc = pageOf(render({ items: [stat("one", "1,200+", "jobs done")] }));
 
     expect(doc.querySelector(".site-stat .text-4xl")?.textContent).toBe("1,200+");
     expect(doc.querySelector("[data-count], [data-behaviour]")).toBeNull();
@@ -60,9 +37,9 @@ describe("the Stats section", () => {
 
   it("lays its stats out in a row, as cards, or beside the title and introduction", () => {
     const items = [stat("one", "15", "years")];
-    const row = page(render({ variant: "row", items }));
-    const cards = page(render({ variant: "cards", items }));
-    const split = page(render({ variant: "split", items }));
+    const row = pageOf(render({ variant: "row", items }));
+    const cards = pageOf(render({ variant: "cards", items }));
+    const split = pageOf(render({ variant: "split", items }));
 
     expect(row.querySelector(".site-stat")?.className).toContain("text-center");
     expect(row.querySelector(".site-stat")?.className).not.toContain("bg-base-200");

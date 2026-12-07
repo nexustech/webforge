@@ -199,23 +199,8 @@ const thumbnailJobSchema = z.strictObject({
 /** Makes the editor's preview of a Media image. */
 export type ThumbnailJob = z.infer<typeof thumbnailJobSchema>;
 
-/** Any job the worker accepts. */
-export const workerJobSchema = z.discriminatedUnion("type", [
-  exportJobSchema,
-  previewJobSchema,
-  publishJobSchema,
-  compileCssJobSchema,
-  classCatalogueJobSchema,
-  classCssJobSchema,
-  itemHtmlJobSchema,
-  thumbnailJobSchema,
-]);
-
-/** Any job the worker accepts. */
-export type WorkerJob = z.infer<typeof workerJobSchema>;
-
 /** The worker's answer to a {@link ThumbnailJob}: a WebP, or a failure without details. */
-export const thumbnailOutcomeSchema = z.discriminatedUnion("type", [
+const thumbnailOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("thumbnail"),
     data: bytesSchema,
@@ -239,23 +224,34 @@ const compileCssOutcomeSchema = z.discriminatedUnion("type", [
 /** The worker's answer to a {@link CompileCssJob}. */
 export type CompileCssOutcome = z.infer<typeof compileCssOutcomeSchema>;
 
-/** The worker's answer to a {@link ClassCatalogueJob} or a {@link ClassCssJob}. */
-const classesOutcomeSchema = z.discriminatedUnion("type", [
+/** Either class job's failure, with no details. */
+const classesFailedSchema = z.strictObject({ type: z.literal("classes-failed") });
+
+/** The worker's answer to a {@link ClassCatalogueJob}: the classes there are, or a failure. */
+const classCatalogueOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("class-catalogue"),
     classes: z.array(classNameSchema).max(100_000),
     variants: z.array(classNameSchema).max(1_000),
     variables: cssVariableNamesSchema.max(10_000),
   }),
+  classesFailedSchema,
+]);
+
+/** The worker's answer to a {@link ClassCatalogueJob}. */
+export type ClassCatalogueOutcome = z.infer<typeof classCatalogueOutcomeSchema>;
+
+/** The worker's answer to a {@link ClassCssJob}: the CSS each class makes, or a failure. */
+const classCssOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("class-css"),
     css: z.array(z.string().max(100_000).nullable()).max(MAX_CLASS_CSS),
   }),
-  z.strictObject({ type: z.literal("classes-failed") }),
+  classesFailedSchema,
 ]);
 
-/** The worker's answer to a {@link ClassCatalogueJob} or a {@link ClassCssJob}. */
-export type ClassesOutcome = z.infer<typeof classesOutcomeSchema>;
+/** The worker's answer to a {@link ClassCssJob}. */
+export type ClassCssOutcome = z.infer<typeof classCssOutcomeSchema>;
 
 /** An item's HTML as the export writes it (3.14), or a failure: always without details. */
 const itemHtmlOutcomeSchema = z.discriminatedUnion("type", [
@@ -271,20 +267,10 @@ const itemHtmlOutcomeSchema = z.discriminatedUnion("type", [
 export type ItemHtmlOutcome = z.infer<typeof itemHtmlOutcomeSchema>;
 
 /**
- * Everything the canvas styles worker answers: CSS for the canvas, the class catalogue, and an
- * item's HTML for the CSS tab.
- */
-export const canvasStylesOutcomeSchema = z.union([
-  compileCssOutcomeSchema,
-  classesOutcomeSchema,
-  itemHtmlOutcomeSchema,
-]);
-
-/**
  * What the export worker reports back. Failures carry only a code: no paths, no site content
  * (standards §4, logging).
  */
-export const exportOutcomeSchema = z.discriminatedUnion("type", [
+const exportOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("exported"),
     pages: z.int().nonnegative(),
@@ -337,7 +323,7 @@ export const PUBLISH_FAILURES = [
  * publisher's version of it (Netlify's deploy id), for main to record; cancelled, the previous site
  * left as it was; or why it failed, by its code only (standards §4).
  */
-export const publishOutcomeSchema = z.discriminatedUnion("type", [
+const publishOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("published"),
     /** The address the live site was checked at: none for a destination without one. */
@@ -382,7 +368,7 @@ const MAX_PREVIEW_FILES = 50_000;
  * build and those gone, or every file (`full`) when it has none from before. A failure carries only
  * a code, as an export's does.
  */
-export const previewOutcomeSchema = z.discriminatedUnion("type", [
+const previewOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("previewed"),
     full: z.boolean(),
@@ -396,3 +382,60 @@ export const previewOutcomeSchema = z.discriminatedUnion("type", [
 
 /** The preview worker's answer to a {@link PreviewJob}. */
 export type PreviewOutcome = z.infer<typeof previewOutcomeSchema>;
+
+/**
+ * Each job the worker takes, by its `type`, with the outcome it answers (#1989): main checks an
+ * answer against its own job's outcome, and the worker's handler for a job must return that
+ * outcome, so a handler answering another kind's fails to compile, and an answer of another kind
+ * that comes all the same is refused in main. A new job is one entry here and its handler.
+ */
+export const WORKER_JOBS = {
+  export: { job: exportJobSchema, outcome: exportOutcomeSchema },
+  preview: { job: previewJobSchema, outcome: previewOutcomeSchema },
+  publish: { job: publishJobSchema, outcome: publishOutcomeSchema },
+  "compile-css": { job: compileCssJobSchema, outcome: compileCssOutcomeSchema },
+  "class-catalogue": { job: classCatalogueJobSchema, outcome: classCatalogueOutcomeSchema },
+  "class-css": { job: classCssJobSchema, outcome: classCssOutcomeSchema },
+  "item-html": { job: itemHtmlJobSchema, outcome: itemHtmlOutcomeSchema },
+  thumbnail: { job: thumbnailJobSchema, outcome: thumbnailOutcomeSchema },
+} as const;
+
+/** The kinds of job the worker takes. */
+export type WorkerJobType = keyof typeof WORKER_JOBS;
+
+/** A job of kind `T`; its `type` named again, for a call to infer `T` from the job it's given. */
+export type JobOf<T extends WorkerJobType> = z.infer<(typeof WORKER_JOBS)[T]["job"]> & {
+  readonly type: T;
+};
+
+/** What the worker answers a job of kind `T`. */
+export type OutcomeOf<T extends WorkerJobType> = z.infer<(typeof WORKER_JOBS)[T]["outcome"]>;
+
+/**
+ * Any job the worker accepts: {@link WORKER_JOBS}' jobs, as one union to check a message with.
+ * zod builds it from a tuple, which can't be made from the map's values without losing its types.
+ */
+export const workerJobSchema = z.discriminatedUnion("type", [
+  WORKER_JOBS.export.job,
+  WORKER_JOBS.preview.job,
+  WORKER_JOBS.publish.job,
+  WORKER_JOBS["compile-css"].job,
+  WORKER_JOBS["class-catalogue"].job,
+  WORKER_JOBS["class-css"].job,
+  WORKER_JOBS["item-html"].job,
+  WORKER_JOBS.thumbnail.job,
+]);
+
+/** Any job the worker accepts. */
+export type WorkerJob = z.infer<typeof workerJobSchema>;
+
+/** `true` when `A` and `B` are the same types, else `false`. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+// Checked as it compiles: the union takes every job of the map and no other, and each job's
+// `type` is its key there, which is how main and the worker find its outcome and its handler.
+true satisfies Same<WorkerJob, JobOf<WorkerJobType>>;
+true satisfies Same<
+  { [T in WorkerJobType]: z.infer<(typeof WORKER_JOBS)[T]["job"]>["type"] },
+  { [T in WorkerJobType]: T }
+>;

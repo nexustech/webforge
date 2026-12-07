@@ -1,12 +1,9 @@
 import { t } from "@webforge/i18n/components";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { siteLibrary } from "./index.js";
-
-const defaults = siteLibrary.components.Logos?.defaults ?? {};
 
 const acme: ResolvedImage = {
   src: "media/acme.png",
@@ -31,24 +28,7 @@ const canvas: RenderContext = { ...context, emptyImage: () => "" };
 
 /** The Logos section with `props` over its defaults, as the export (or `on`) renders it. */
 const render = (props: Record<string, unknown> = {}, on: RenderContext = context) =>
-  renderNodesToHtml(
-    [{ type: "Logos", props: { id: "logos", ...defaults, ...props } }],
-    siteLibrary,
-    on,
-  );
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
-}
+  renderComponent("Logos", props, on);
 
 /** A logo with `props`. */
 const logo = (id: string, props: Record<string, unknown> = {}) => ({
@@ -60,7 +40,7 @@ const website = { kind: "url", href: "https://www.acme.example/about" };
 
 describe("the Logos section", () => {
   it("renders a title and four spaces for logos on the canvas, as the Add panel places it", () => {
-    const doc = page(render({}, canvas));
+    const doc = pageOf(render({}, canvas));
 
     expect(doc.querySelector(".site-logos h2")?.textContent).toBe(t("starter.logosTitle"));
     expect(doc.querySelectorAll(".site-logo")).toHaveLength(4);
@@ -74,19 +54,19 @@ describe("the Logos section", () => {
       logo("gone", { image: { mediaId: "gone" } }),
       logo("shown", { image: { mediaId: "acme" } }),
     ];
-    const doc = page(render({ items }));
+    const doc = pageOf(render({ items }));
 
     expect(doc.querySelectorAll(".site-logo")).toHaveLength(1);
     expect(doc.querySelector(".site-logo img")?.getAttribute("alt")).toBe("Acme Ltd");
     expect(doc.querySelector("a")).toBeNull();
-    expect(page(render()).querySelector(".site-logo")).toBeNull();
+    expect(pageOf(render()).querySelector(".site-logo")).toBeNull();
   });
 
   it("lays its logos out in a row that wraps or in a grid of tiles", () => {
-    const row = page(
+    const row = pageOf(
       render({ variant: "row", items: [logo("one", { image: { mediaId: "acme" } })] }),
     );
-    const grid = page(
+    const grid = pageOf(
       render({ variant: "grid", items: [logo("one", { image: { mediaId: "acme" } })] }),
     );
 
@@ -102,7 +82,7 @@ describe("the Logos section", () => {
       logo("media", { image: { mediaId: "acme" }, name: "Unused" }),
       logo("name", { image: { mediaId: "plain" }, name: " Acme " }),
     ];
-    const images = [...page(render({ items })).querySelectorAll(".site-logo img")];
+    const images = [...pageOf(render({ items })).querySelectorAll(".site-logo img")];
 
     expect(images.map((each) => each.getAttribute("alt"))).toEqual([
       "Acme, our partner",
@@ -128,7 +108,7 @@ describe("the Logos section", () => {
       logo("empty", { link: website }),
       logo("unlinked", { image: { mediaId: "plain" } }),
     ];
-    const tiles = [...page(render({ items }, canvas)).querySelectorAll(".site-logo")];
+    const tiles = [...pageOf(render({ items }, canvas)).querySelectorAll(".site-logo")];
 
     expect(tiles.map((each) => each.tagName)).toEqual([
       ...["A", "A", "A", "A", "A", "A", "A"],

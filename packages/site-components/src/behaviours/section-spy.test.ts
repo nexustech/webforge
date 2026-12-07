@@ -1,18 +1,12 @@
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { NavItem } from "../schema.js";
 
 // The "section-spy" behaviour (5.10, GA10) on a one-page site's Header as the export renders it:
 // its menu's links to the page's own sections, in the row and in the small screens' menu.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 /** An IntersectionObserver the test drives: what it watches, how, and what crosses its band. */
 class FakeObserver {
@@ -72,8 +66,7 @@ function page({
   observer?: boolean;
   scrollPadding?: string;
 } = {}) {
-  const happy = new Window({ url, width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ url, width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   const [header] = starterLayout("Bakery").header;
@@ -86,22 +79,10 @@ function page({
     .join("")}</main>`;
   document.documentElement.style.scrollPaddingTop = scrollPadding;
   FakeObserver.made = [];
-  new Function(
-    "document",
-    "window",
-    "HTMLAnchorElement",
-    "Node",
-    "IntersectionObserver",
-    "ResizeObserver",
-    BEHAVIOUR_SCRIPTS["section-spy"] ?? "",
-  )(
-    document,
-    window,
-    window.HTMLAnchorElement,
-    window.Node,
-    observer ? FakeObserver : undefined,
-    undefined,
-  );
+  runBehaviour("section-spy", window, {
+    IntersectionObserver: observer ? FakeObserver : undefined,
+    ResizeObserver: undefined,
+  });
   const section = (id: string) => {
     const found = document.getElementById(id);
     if (found === null) throw new Error(`No section ${id}`);

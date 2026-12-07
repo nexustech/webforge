@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { createWriterJobs } from "./writer-jobs.js";
+import { createWriterJobs, type WriterHandlers, writerHandlers } from "./writer-jobs.js";
 
 // The storage writer's two steps (R13b): preparing reads, checks and hashes a file without
 // touching the site; storing writes what was prepared.
@@ -37,10 +37,11 @@ describe("createWriterJobs", () => {
 
     const prepared = await jobs.prepare(7, "shop.jpg", { path: photo });
 
-    expect(prepared).toMatchObject({ status: "prepared", media: { kind: "image" } });
+    expect(prepared).toMatchObject({ status: "prepared", token: 7, media: { kind: "image" } });
     expect(writer.open).not.toHaveBeenCalled();
     const target = { sitePath: "site.wforge", mediaId: "shop", originalName: "shop.jpg" };
-    expect(jobs.store(7, target)).toEqual({ status: "stored" });
+    const hash = prepared.status === "prepared" ? prepared.hash : "";
+    expect(jobs.store(7, target)).toEqual({ status: "stored", hashes: [hash] });
     expect(writer.open).toHaveBeenCalledWith("site.wforge");
     expect(writer.putAll).toHaveBeenCalledWith([
       {
@@ -66,7 +67,10 @@ describe("createWriterJobs", () => {
       { prepared: 1, mediaId: "shop", originalName: "shop.jpg" },
     ];
 
-    expect(jobs.storeAll("site.wforge", items)).toEqual({ status: "stored" });
+    expect(jobs.storeAll("site.wforge", items)).toEqual({
+      status: "stored",
+      hashes: [oven, shop].map((each) => (each.status === "prepared" ? each.hash : "")),
+    });
 
     // One connection, one call: one transaction.
     expect(writer.open).toHaveBeenCalledOnce();
@@ -182,4 +186,46 @@ describe("createWriterJobs", () => {
     },
     scaledTestTimeout(5_000),
   );
+
+  it("does each job of the protocol through its handler, by kind (#1989)", async () => {
+    const writer = recordingWriter();
+    const handlers = writerHandlers(createWriterJobs(writer.open));
+
+    const prepared = await handlers.prepare(
+      { fileName: "shop.jpg", source: { data: heroPhoto() } },
+      4,
+    );
+    expect(prepared).toMatchObject({ status: "prepared", token: 4 });
+    const target = { sitePath: "site.wforge", mediaId: "shop", originalName: "shop.jpg" };
+    expect(handlers.store({ prepared: 4, ...target }, 5)).toMatchObject({ status: "stored" });
+    const blobs = [{ data: new Uint8Array([1]), mime: "image/png" }];
+    expect(handlers["put-blobs"]({ sitePath: "site.wforge", blobs }, 6)).toEqual({
+      status: "put",
+      hashes: ["b".repeat(64)],
+    });
+    // Its options as the request gives them, with nothing in between.
+    handlers["clean-up"]({ sitePath: "site.wforge", vacuum: "always" }, 7);
+    expect(writer.cleanUp).toHaveBeenLastCalledWith({ vacuum: "always" });
+  });
+
+  it("takes for each kind only a handler that answers its outcome (#1989)", () => {
+    // Never run: what matters is that these lines don't typecheck.
+    const misuse = (): Partial<WriterHandlers> => ({
+      // @ts-expect-error a put's answer to a store
+      store: () => ({ status: "put", hashes: [] }),
+      // @ts-expect-error a clean-up's answer to a prepare
+      prepare: async () => ({
+        status: "cleaned",
+        blobs: 0,
+        bytes: 0,
+        assets: 0,
+        vacuumed: false,
+        freedBytes: 0,
+      }),
+      // @ts-expect-error a prepared import's answer to put-blobs
+      "put-blobs": () => ({ status: "skipped" }),
+    });
+
+    expect(misuse).toBeTypeOf("function");
+  });
 });

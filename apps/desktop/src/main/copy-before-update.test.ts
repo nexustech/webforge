@@ -6,7 +6,7 @@ import { copyWforgeFixture } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createBackups, KeepCopyError } from "./backups.js";
-import { ProjectSession } from "./project-session.js";
+import { sessionForTest } from "./project-session.test-helper.js";
 
 // A site opened from an older Webforge (#1525, UC-2): its file is kept as it was before the first
 // change writes it in a newer format, and a change that can't be preceded by its copy isn't saved.
@@ -32,7 +32,7 @@ describe("the copy kept from before an update, as the session saves (#1525)", ()
     const original = readFileSync(path);
     const backups = createBackups({ root: join(dir, "backups") });
     const kept: string[] = [];
-    const session = new ProjectSession(
+    const session = sessionForTest(
       {},
       {
         beforeFormatChange: (sitePath, info) => {
@@ -63,7 +63,7 @@ describe("the copy kept from before an update, as the session saves (#1525)", ()
   it("saves nothing, and says why, when the copy can't be kept", async () => {
     const path = copyWforgeFixture(1, dir);
     const original = readFileSync(path);
-    const session = new ProjectSession(
+    const session = sessionForTest(
       {},
       {
         beforeFormatChange: () => {
@@ -89,7 +89,7 @@ describe("the copy kept from before an update, as the session saves (#1525)", ()
   it("tries the day's version again with the change that keeps the copy, after one that failed", async () => {
     const path = copyWforgeFixture(1, dir);
     let full = true;
-    const session = new ProjectSession(
+    const session = sessionForTest(
       {},
       {
         dailyVersion: { kept: () => 5 },

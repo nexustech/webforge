@@ -1,18 +1,13 @@
 import type { NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
 import { siteLibrary } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EMBED_SOURCES } from "../embed.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 
 // The "embed" behaviour (F-CM-4, 2.8) on a Video and a Map as the export renders them.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 const video: NodeDoc = {
   type: "Video",
@@ -29,21 +24,17 @@ const map: NodeDoc = {
  */
 function page(nodes: NodeDoc[], script = true, consented = false) {
   // No real request from the test: the frame stays empty.
-  const happy = new Window({
+  const happy = openWindow({
     width: 1024,
     height: 768,
     settings: { disableIframePageLoading: true },
   });
-  windows.push(happy);
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT);
   document.documentElement.toggleAttribute("data-wf-consent-all", consented);
   if (script) {
-    new Function("document", "HTMLElement", BEHAVIOUR_SCRIPTS.embed ?? "")(
-      document,
-      window.HTMLElement,
-    );
+    runBehaviour("embed", window);
   }
   const embeds = [...document.querySelectorAll<HTMLElement>("[data-wf-embed]")];
   const button = (embed: HTMLElement | undefined) =>

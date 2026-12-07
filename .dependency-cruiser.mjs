@@ -90,7 +90,7 @@ export default {
       name: "worker-not-to-main",
       severity: "error",
       comment:
-        "The utility processes' code never imports the main process's (A14): what both need is in shared/. main/ may start a worker's jobs inline (the storage writer's, in tests).",
+        "The utility processes' code never imports the main process's (A14): what both need is in shared/. main/'s tests may run a worker's jobs inline (the storage writer's, `storage-writer.test-helper.ts`, #1989); the app runs them in their thread.",
       from: { path: "^apps/desktop/src/worker/" },
       to: { path: "^apps/desktop/src/main/" },
     },
@@ -214,6 +214,9 @@ export default {
           // Declared subpath export: @webforge/model/plain-text (text helpers, with no imports),
           // for the help's search, which Node runs with type stripping in `pnpm help-check` (#1938).
           "^packages/model/src/plain-text\\.ts$",
+          // Declared subpath export: @webforge/model/escape (escaping text for HTML, with no imports),
+          // for main and the desktop app's build config, without the whole model (#1972).
+          "^packages/model/src/escape\\.ts$",
           // Declared subpath export: @webforge/model/emitter (one kind of event and its listeners,
           // with no imports), for the engine's canvas events and the editor's registries (#1973).
           "^packages/model/src/emitter\\.ts$",
@@ -365,6 +368,25 @@ export default {
         ],
       },
       to: { path: "^packages/model/src/testing\\.ts$" },
+    },
+    {
+      name: "test-helpers-only-in-tests",
+      severity: "error",
+      comment:
+        "A `*.test-helper.ts` is for tests (#1989): tests, other test helpers, stories, Vitest's " +
+        "config, test-utils and the E2E suite may take one, and nothing the app ships, so a " +
+        "stand-in such as the inline storage writer never comes back into main.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "\\.test-helper\\.tsx?$",
+          "\\.stories\\.tsx?$",
+          "(^|/)vitest\\.[^/]+\\.ts$",
+          "^packages/test-utils/",
+          "^e2e/",
+        ],
+      },
+      to: { path: "\\.test-helper\\.tsx?$" },
     },
     {
       name: "editor-ui-testing-only-in-tests",

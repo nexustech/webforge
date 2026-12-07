@@ -6,6 +6,7 @@ import type { ExportProgress, SiteContent } from "../shared/ipc/site.js";
 import type { ExportResult } from "../shared/ipc-contract.js";
 import { registerIpcHandler } from "./ipc.js";
 import { log, logFailure } from "./log.js";
+import { createOperations, readMediaOrAbort } from "./operations.js";
 import type { SessionSite } from "./project-session.js";
 import { recordUsage } from "./usage.js";
 
@@ -138,7 +139,7 @@ export function registerExportHandlers(
   deps: ExportDeps,
 ): void {
   // The exports under way (or waiting for the one before), by operation: a cancel stops its own.
-  const underWay = new Map<string, AbortController>();
+  const operations = createOperations();
   // The last export written, and the opening of the site it was of, for Preview from disk.
   let last: { readonly target: ExportTarget; readonly sessionId: string } | undefined;
   registerIpcHandler(
@@ -148,72 +149,61 @@ export function registerExportHandlers(
     async (sessionId, request, operationId) => {
       // The site the export is of, taken once: it reads that site's Media only (#663).
       const site = deps.site(sessionId);
-      // One name, one export.
-      if (site.staleReason() !== undefined || underWay.has(operationId)) {
-        return { status: "canceled" };
-      }
+      if (site.staleReason() !== undefined) return { status: "canceled" };
       // Under way from the start, the id with it: a Cancel while the dialog is open, or while the
-      // choices wait at the store gate, stops it before anything is written.
-      const controller = new AbortController();
-      underWay.set(operationId, controller);
-      try {
-        const { choices } = request;
-        const destination =
-          choices.format === "zip"
-            ? await deps.dialogs.chooseExportZip(request.snapshot.name)
-            : await deps.dialogs.chooseExportFolder();
-        // Cancelled, or a hand-off replaced the site while the dialog was open: nothing is
-        // written, and its choices aren't kept with the next site.
-        if (
-          destination === undefined ||
-          controller.signal.aborted ||
-          site.staleReason() !== undefined
-        ) {
-          return { status: "canceled" };
-        }
-        // Remembered once the person has gone ahead; a site that can't save them still exports,
-        // and the failure is logged by its code (#990).
-        await site
-          .setExportChoices(choices)
-          .catch((error: unknown) =>
-            logFailure("Webforge could not keep the site's export choices", error),
-          );
-        if (controller.signal.aborted) return { status: "canceled" };
-        const target: ExportTarget = {
-          destination,
-          format: choices.format,
-          output: request.output,
-        };
-        const began = performance.now();
-        const outcome = await deps.runExport(snapshotOf(request), target, {
-          // A site replaced while the export runs cancels it, as Cancel would: nothing changes on
-          // disk, rather than a site written without its images. Checked again once a read comes
-          // back empty: a hand-off can take the gate between the check and the read.
-          readMedia: async (hash) => {
-            const blob = site.staleReason() === undefined ? await site.readMedia(hash) : undefined;
-            if (blob === undefined && site.staleReason() !== undefined) controller.abort();
-            return blob;
-          },
-          signal: controller.signal,
-          onProgress: (progress) => deps.sendProgress(operationId, progress),
-        });
-        if (outcome.type === "exported") last = { target, sessionId };
-        const result = toExportResult(outcome, target);
-        if (result.status === "exported") {
-          recordUsage({
-            kind: "exported",
-            ms: performance.now() - began,
-            pages: request.snapshot.pages.length,
-            // The images only: documents are `documents`.
-            pictures: request.media.length,
+      // choices wait at the store gate, stops it before anything is written. One name, one export.
+      const canceled: ExportResult = { status: "canceled" };
+      return operations.run(
+        operationId,
+        () => canceled,
+        async (signal, abort): Promise<ExportResult> => {
+          const { choices } = request;
+          const destination =
+            choices.format === "zip"
+              ? await deps.dialogs.chooseExportZip(request.snapshot.name)
+              : await deps.dialogs.chooseExportFolder();
+          // Cancelled, or a hand-off replaced the site while the dialog was open: nothing is
+          // written, and its choices aren't kept with the next site.
+          if (destination === undefined || signal.aborted || site.staleReason() !== undefined) {
+            return canceled;
+          }
+          // Remembered once the person has gone ahead; a site that can't save them still exports,
+          // and the failure is logged by its code (#990).
+          await site
+            .setExportChoices(choices)
+            .catch((error: unknown) =>
+              logFailure("Webforge could not keep the site's export choices", error),
+            );
+          if (signal.aborted) return canceled;
+          const target: ExportTarget = {
+            destination,
+            format: choices.format,
+            output: request.output,
+          };
+          const began = performance.now();
+          const outcome = await deps.runExport(snapshotOf(request), target, {
+            // A site replaced while the export runs cancels it, as Cancel would: nothing changes on
+            // disk, rather than a site written without its images.
+            readMedia: readMediaOrAbort(site, abort),
+            signal,
+            onProgress: (progress) => deps.sendProgress(operationId, progress),
           });
-        } else if (result.status === "failed") {
-          recordUsage({ kind: "exportFailed", reason: result.reason });
-        }
-        return result;
-      } finally {
-        underWay.delete(operationId);
-      }
+          if (outcome.type === "exported") last = { target, sessionId };
+          const result = toExportResult(outcome, target);
+          if (result.status === "exported") {
+            recordUsage({
+              kind: "exported",
+              ms: performance.now() - began,
+              pages: request.snapshot.pages.length,
+              // The images only: documents are `documents`.
+              pictures: request.media.length,
+            });
+          } else if (result.status === "failed") {
+            recordUsage({ kind: "exportFailed", reason: result.reason });
+          }
+          return result;
+        },
+      );
     },
   );
   registerIpcHandler(ipc, "exportChoices", isTrustedSender, (sessionId) =>
@@ -239,7 +229,7 @@ export function registerExportHandlers(
     return target === undefined ? "none" : deps.show(target);
   });
   registerIpcHandler(ipc, "cancelExport", isTrustedSender, (operationId) => {
-    underWay.get(operationId)?.abort();
+    operations.cancel(operationId);
     return null;
   });
 }

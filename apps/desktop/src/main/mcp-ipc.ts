@@ -1,4 +1,5 @@
 import type { IpcMain } from "electron";
+import { clientOf } from "../shared/ai-clients/index.js";
 import type { McpAddResult, McpInstallResult, McpStatus } from "../shared/ipc/mcp.js";
 import type { ClientInstalls } from "./ai-clients/index.js";
 import { registerIpcHandler } from "./ipc.js";
@@ -45,7 +46,7 @@ export function registerMcpHandlers(
       await service.setEnabled(enabled);
     } catch (error) {
       // No free port, or the listener couldn't start: the status says it isn't listening.
-      logFailure("mcp set enabled", error);
+      logFailure("Webforge could not turn AI apps on or off", error);
     }
     return statusOf(service);
   });
@@ -77,7 +78,7 @@ export function registerMcpHandlers(
       };
     } catch (error) {
       // The credential store couldn't keep the key (CredentialError): nothing is paired.
-      logFailure("mcp add", error);
+      logFailure("Webforge could not pair an AI app", error);
       return { status: "failed" };
     }
   });
@@ -88,7 +89,7 @@ export function registerMcpHandlers(
     const app = (await service.list()).find((each) => each.id === id);
     const proof = app === undefined ? null : await service.proofOf(id);
     // A kind main doesn't install, such as an app set up by hand, is none it knows to install.
-    const install = app === undefined ? undefined : installs[app.kind ?? "other"];
+    const install = app === undefined ? undefined : installs[clientOf(app.kind).id];
     if (app === undefined || proof === null || install === undefined) return { status: "unknown" };
     try {
       const outcome = await install.install({
@@ -100,7 +101,7 @@ export function registerMcpHandlers(
       return { status: outcome };
     } catch (error) {
       // The extension couldn't be written, or nothing opens VS Code's link: not installed?
-      logFailure("mcp install", error);
+      logFailure("Webforge could not set up an AI app's connection", error);
       return { status: "failed" };
     }
   });
@@ -109,7 +110,11 @@ export function registerMcpHandlers(
     // What its install left goes too, such as an extension with its proof: whichever kind it was,
     // as an app paired before kinds were kept has none (#794).
     for (const install of Object.values(installs)) {
-      await install.remove?.(id).catch((error: unknown) => logFailure("mcp remove install", error));
+      await install
+        .remove?.(id)
+        .catch((error: unknown) =>
+          logFailure("Webforge could not remove what an AI app's setup left", error),
+        );
     }
     return statusOf(service);
   });

@@ -190,7 +190,11 @@ export function createMcpService(options: McpServiceOptions): McpService {
         .saveVersionBefore(t("ai.version.before", { app: app.name }))
         .catch(() => "failed" as const)
         .then((result) => {
-          if (result === "failed") logFailure("mcp safety version", new Error("failed"));
+          if (result === "failed")
+            logFailure(
+              "Webforge could not save a version before an AI app's changes",
+              new Error("failed"),
+            );
           return result === "saved";
         });
     const versionFirst = async () => {
