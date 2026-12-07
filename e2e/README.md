@@ -29,10 +29,13 @@ pnpm e2e
 
 This builds `apps/desktop` and runs the tests against the production build (`out/`, loaded from `file://`), with the Electron version that `apps/desktop` depends on. On Linux, run it under a virtual display (`xvfb-run --auto-servernum pnpm e2e`); CI does this.
 
-CI runs the tests in parts side by side on each OS (#1286): the app's (`--project=app`) in shards, two on Linux and three on Windows and macOS, and the exported site's (`--project=export-setup` and the browsers) in a job of its own, whose exported site Linux's Firefox and WebKit job opens. Playwright's `--shard` splits by test count, and an app test takes several times an export test, so the two are sharded apart. To run one part locally:
+CI runs the tests in parts side by side on each OS (#1286): the app's (`--project=app`) in groups, three on Linux and Windows and four on macOS, and the exported site's (`--project=export-setup` and the browsers) in a job of its own, whose exported site Linux's Firefox and WebKit job opens.
+
+The app's groups take about the same time (#2133). Playwright's `--shard` splits by test count, and the app's specs differ a lot (a drag spec runs for minutes, a menu spec for seconds), so `tools/src/e2e-groups.ts` splits them by each spec's time on that system instead, from `e2e/app-durations.json`: the longest spec first, to the group with the least time so far. A spec the file doesn't have yet counts as the median. `pnpm e2e-durations` measures the file again from CI's logs; run it after adding, removing or splitting a spec, and commit the result (`docs/commands.md`). To run one part locally, or see the groups:
 
 ```sh
-pnpm e2e --project=app --shard=2/3
+pnpm e2e --project=app $(node tools/src/e2e-groups.ts windows 2/3)
+pnpm e2e-groups macos --summary
 pnpm e2e --project=export-setup --project=export-chromium
 ```
 
