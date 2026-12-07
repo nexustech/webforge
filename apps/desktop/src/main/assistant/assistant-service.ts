@@ -380,7 +380,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       await options.credentials.set(name, key);
       return true;
     } catch (error) {
-      logFailure("assistant key", error);
+      logFailure("Webforge could not keep the assistant's key", error);
       return false;
     }
   };
@@ -488,7 +488,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
         await tools.close().catch(() => undefined);
       }
     } catch (error) {
-      logFailure("assistant reply", error);
+      logFailure("Webforge could not finish the assistant's reply", error);
       outcome = { status: "failed", error: "failed", costUsd: null, steps: [], held: [] };
     }
     turn.costUsd = outcome.costUsd;
@@ -763,7 +763,9 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
         signal: stop.signal,
         staged,
       })
-        .catch((error: unknown) => logFailure("assistant reply", error))
+        .catch((error: unknown) =>
+          logFailure("Webforge could not finish the assistant's reply", error),
+        )
         .finally(() => {
           replies.delete(replyId);
           // Its question, if one still waits, can't be answered now.

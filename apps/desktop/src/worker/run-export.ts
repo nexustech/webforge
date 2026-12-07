@@ -6,10 +6,10 @@ import {
   writeSiteFolder,
   writeSiteZip,
 } from "@webforge/pipeline";
-import { FONT_CATALOGUE } from "@webforge/themes";
 import type { ExportJob, ExportOutcome } from "../shared/export-worker-protocol.js";
 import { type ExportProgress, MAX_REPORTED_WARNINGS } from "../shared/ipc/site.js";
 import { buildFailureOf } from "./build-failure.js";
+import { resourcesFor } from "./build-resources.js";
 
 /** What an export reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
 export type ExportChannel = {
@@ -31,15 +31,7 @@ export async function runExport(
 ): Promise<ExportOutcome> {
   const started = performance.now();
   try {
-    // The site's fonts come with the job, the downloaded families it uses too: the main process
-    // read and checked them (2.2).
-    const fonts = new Map(job.fonts.map((font) => [font.file, font.data]));
-    const resources = {
-      ...(await loadResources()),
-      readFont: async (face: { readonly file: string }) => fonts.get(face.file),
-      fonts: [...FONT_CATALOGUE, ...job.families],
-      readMedia: channel.readMedia,
-    };
+    const resources = await resourcesFor(job, loadResources, channel.readMedia);
     const events = channel.pipeline.build(job.snapshot, resources, {
       mode: "export",
       signal: channel.signal,
