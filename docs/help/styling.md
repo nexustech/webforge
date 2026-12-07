@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Styling
@@ -54,6 +54,10 @@ Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when h
 ## Entrance animation
 
 **Entrance animation** sets how an item appears as visitors scroll to it: _Fade in_, _Slide up_, _Slide in from the left_, _Slide in from the right_ or _Zoom in_. Add a **Delay** to make items appear one after another. It plays once, and never for visitors whose device asks for less motion.
+
+A section's list starts with _Same as theme_, which is what a section shows until you choose: it moves in as the site's **Animations** setting says. That setting is _Off_ on every site, so nothing moves, until an AI app connected to {appName} turns it on: _Subtle_ fades sections in, and _Lively_ slides them up. A section's own choice always wins. _None_ keeps it still, even when the Animations are on; before there was an Animations setting, _None_ and an unset section were the same. Only the page's own sections follow the setting: a section inside a Section moves only with an entrance of its own. The first section a visitor sees never moves in, so the top of the page shows at once. Elements don't follow the theme: an element moves only with an entrance of its own.
+
+The page in the editor stays still while you work on it. Open **Preview** to see the sections move.
 
 ## Style this
 
