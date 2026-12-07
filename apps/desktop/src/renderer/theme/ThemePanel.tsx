@@ -214,6 +214,7 @@ function themeFields(
           label: named(`theme.group.${control.group}`) ?? control.group,
         },
         label: named(`theme.token.${key}`) ?? key,
+        ...helpOf(key),
         value: tokenValue(theme, control),
       };
       return control.values === "toggle"
@@ -228,6 +229,12 @@ function themeFields(
           });
     }),
   ];
+}
+
+/** A token's help line, where it has one (`theme.token.<path>.help`): Animations' (5.46). */
+function helpOf(key: string): { help?: string } {
+  const help = named(`theme.token.${key}.help`);
+  return help === undefined ? {} : { help };
 }
 
 /** Simple mode's one text size for the site (LF-16), "Your own" once sized style by style. */

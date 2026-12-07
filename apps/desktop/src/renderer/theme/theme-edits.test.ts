@@ -478,6 +478,32 @@ describe("your own themes (2.23, PH2-17)", () => {
     expect(theme().colors.primary).not.toEqual(BRAND);
   });
 
+  it("leaves a built-in theme built in when the site's Animations change: they're the site's (5.46)", async () => {
+    const { session, labels, theme } = setUp();
+    const asks = naming();
+    const animations = control("animations");
+
+    // Off on a site that never set it: nothing to change, so no step.
+    expect(await setToken(session, asks, animations, "off")).toBe(false);
+    expect(await setToken(session, asks, animations, "subtle")).toBe(true);
+
+    expect(theme().animations).toBe("subtle");
+    expect(theme().own).toBeUndefined();
+    expect(labels()).toEqual(["Changed animations"]);
+    // Off again is a step of its own, kept as "off".
+    await setToken(session, asks, animations, "off");
+    expect(theme().animations).toBe("off");
+    session.history.undo();
+    session.history.undo();
+    expect(theme().animations).toBeUndefined();
+
+    // The person's own theme keeps them, as any of its values.
+    await setColor(session, asks, "primary", BRAND);
+    await setToken(session, asks, animations, "lively");
+    expect(theme().own?.name).toBe("Light (yours)");
+    expect(theme().animations).toBe("lively");
+  });
+
   it("saves the same version again after an undo, so trying colours keeps one theme (LF-15)", async () => {
     const { session, theme } = setUp();
     // My themes as the window keeps them: each saved theme is listed from then on.

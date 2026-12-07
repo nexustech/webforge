@@ -5,7 +5,9 @@ import {
   type PageId,
   SHARED_COPY_TYPE,
   type SharedSectionId,
+  type SharedSectionsDoc,
   type SiteDoc,
+  type ThemeAnimations,
 } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
@@ -134,6 +136,57 @@ describe("layersOf (F-ED-12)", () => {
 
     expect(footer?.children[0]?.children[0]?.animated).toBeUndefined();
     expect(layersOf([contact], siteLibrary)[0]?.animated).toBe(true);
+  });
+
+  it("marks a page's own section that follows the theme's Animations, as the export moves it (5.46)", () => {
+    const section = (id: string, extra: Record<string, unknown> = {}): NodeDoc => ({
+      type: "Section",
+      props: { id, content: [], ...extra },
+    });
+    const nodes: NodeDoc[] = [
+      section("unset"),
+      section("theme", { entrance: "theme" }),
+      section("still", { entrance: "none" }),
+      section("own", { entrance: "zoom" }),
+      // What a section holds never follows the theme: only its own entrance moves it (5.44).
+      section("outer", { content: [section("inner"), heading("h")] }),
+      { type: SHARED_COPY_TYPE, props: { id: "copy", sharedSectionId: HOURS } },
+    ];
+    const shared = {
+      [HOURS]: { id: HOURS, name: "Opening hours", section: section("hours") },
+    } as SharedSectionsDoc;
+    const marked = (animations?: ThemeAnimations) => {
+      const layers = layersOf(nodes, siteLibrary, shared, undefined, animations);
+      const all = [...layers, ...layers.flatMap((layer) => layer.children)];
+      return all.filter((layer) => layer.animated === true).map((layer) => layer.id);
+    };
+    const copy = copiedNodeId("copy", "hours");
+
+    expect(marked("subtle")).toEqual(["unset", "theme", "own", "outer", copy]);
+    expect(marked("lively")).toEqual(["unset", "theme", "own", "outer", copy]);
+    // Off, or absent, moves none that doesn't set its own.
+    expect(marked("off")).toEqual(["own"]);
+    expect(marked()).toEqual(["own"]);
+  });
+
+  it("follows the theme in the page's own sections and a design's, never the Header or Footer (5.46)", () => {
+    const site = starterSite();
+    const moving = { ...site, theme: { ...site.theme, animations: "subtle" as const } };
+    const layers = pageLayers(moving, site.homePageId, siteLibrary);
+    const own = new Set(site.pages[site.homePageId]?.doc.content.map((node) => node.props.id));
+    const regions = layers.filter((layer) => layer.region !== undefined);
+
+    expect(regions.length).toBeGreaterThan(0);
+    expect(regions.every((layer) => layer.animated === undefined)).toBe(true);
+    // The starter's own sections set no entrance, so each follows the theme.
+    expect(own.size).toBeGreaterThan(0);
+    expect(layers.filter((layer) => own.has(layer.id)).every((layer) => layer.animated)).toBe(true);
+    // With the theme still, none of them moves.
+    expect(
+      pageLayers(site, site.homePageId, siteLibrary).some(
+        (layer) => own.has(layer.id) && layer.animated === true,
+      ),
+    ).toBe(false);
   });
 });
 

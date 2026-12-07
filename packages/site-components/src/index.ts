@@ -99,9 +99,11 @@ export {
   ENTRANCE_FIELDS,
   entranceAttributes,
   entranceClasses,
+  followsThemeAnimations,
   HOVER_FIELDS,
   hasEntrance,
   hoverClasses,
+  sectionEntrance,
   themeMoves,
 } from "./motion.js";
 export {

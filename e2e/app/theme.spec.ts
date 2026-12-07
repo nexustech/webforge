@@ -297,6 +297,30 @@ test("a change to a built-in theme saves the person's own, which another site ca
     .toMatchObject({ own: { name: "Light (yours)" } });
 });
 
+test("Animations is one step for the whole site, Off until chosen, and leaves a built-in theme built in (5.46)", async () => {
+  const page = await openTheme();
+  const animations = page.getByRole("combobox", { name: "Animations", exact: true });
+  // Absent is Off, which the row shows for a site that never set it.
+  await expect(animations).toHaveValue("off");
+
+  await animations.selectOption("lively");
+  await expect
+    .poll(async () => (await themeOf(page)) as unknown, UNTIL_SAVED)
+    .toMatchObject({ preset: "light", animations: "lively" });
+  // The site's choice, not the look's: no copy of Light is saved as the person's own.
+  await expect(page.getByRole("heading", { name: "Theme: Light", exact: true })).toBeVisible();
+  expect(((await themeOf(page)) as { own?: unknown }).own).toBeUndefined();
+
+  // One step, named, that Undo takes back.
+  await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(animations).toHaveValue("off");
+  await expect
+    .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
+    .toBeUndefined();
+  await animations.selectOption("subtle");
+  await expect(animations).toHaveValue("subtle");
+});
+
 /** What a Sections and elements preview shows, as drawn on screen (#1712). */
 type Drawn = {
   /** Its box's height. */

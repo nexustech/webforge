@@ -53,7 +53,7 @@ import {
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
-import { setTokenValue, type TokenControl, tokenValue } from "./theme-controls.js";
+import { isSiteWide, setTokenValue, type TokenControl, tokenValue } from "./theme-controls.js";
 
 /** What the theme's edits change the site through: its history, as labelled undo steps. */
 type ThemeSession = Pick<EditorSession, "edit"> & {
@@ -330,7 +330,8 @@ export function setToken(
   const change = t(`theme.history.${control.group}` as ComponentMessageKey);
   return changeTheme(
     session,
-    asks,
+    // The site's own choice (Animations) leaves a built-in theme built in: no copy of it is saved.
+    isSiteWide(control) && asks !== undefined ? { ...asks, names: undefined } : asks,
     change,
     {
       toast: (pages) => plural("theme.changed.style", pages, { change }),

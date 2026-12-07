@@ -7,6 +7,7 @@ import {
   entranceAttributes,
   entranceBehaviours,
   entranceClasses,
+  followsThemeAnimations,
   HOVER_FIELDS,
   hoverClasses,
   PICTURE_HOVER_FIELDS,
@@ -82,6 +83,19 @@ describe("entrance animations (2.12, F-DS-5)", () => {
 });
 
 describe("the theme's Animations (5.44, MO-1)", () => {
+  it("says which components follow them: a section, never an element, the Header or the Footer (5.46)", () => {
+    const follows = (type: string) => {
+      const def = siteLibrary.components[type];
+      if (def === undefined) throw new Error(`no ${type}`);
+      return followsThemeAnimations(def.fields);
+    };
+    expect(follows("Section")).toBe(true);
+    expect(follows("ContactDetails")).toBe(true);
+    expect(follows("Heading")).toBe(false);
+    expect(follows("Header")).toBe(false);
+    expect(follows("Footer")).toBe(false);
+  });
+
   it("draws a section's own entrance, none for None, and the theme's otherwise", () => {
     // Its own wins, delay and all, whatever the theme says.
     const own = { entrance: "zoom", entranceDelay: "long" };

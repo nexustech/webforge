@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Themes, colours and fonts
@@ -47,6 +47,7 @@ The Theme panel lists the theme's settings:
   - Or choose **Headings**, **Body text** and **Accent** fonts yourself. The Accent font is for text whose Font is set to _Accent_.
   - Until you choose an Accent font of its own, it's the same as your Headings font and changes with it, and with a font pairing. Once you've chosen one, it stays.
 - **Text size:** **Smaller**, **Standard** or **Larger**, for all the text on your site at once. **Standard** is the size your theme comes with. It says **Your own** when you've sized kinds of text one by one.
+- **Animations:** how your sections move in as visitors scroll to them (see [Animations](#animations)).
 - **Headings:** capitals or small capitals, and letter spacing.
 - **Buttons:** shape (_Square_, _Rounded_ or _Pill_), size and style.
 - **Links:** underlined always, or only when pointed at.
@@ -75,6 +76,18 @@ In Advanced mode (**View › Use Advanced Mode**), the Theme panel also shows:
 - a size for each heading level, body text and small text, in place of **Text size**.
 
 Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme panel does.
+
+### Animations
+
+**Animations** moves your whole site's sections in as visitors scroll to them, in one choice:
+
+- _Off_: nothing moves, unless a section has an entrance of its own.
+- _Subtle_: sections fade in.
+- _Lively_: sections slide up.
+
+A section's own **Entrance animation** always wins, and _None_ keeps a section still whatever Animations says. Only a page's own sections follow it, never a section inside a Section, nor the Header or Footer. The first section a visitor sees never moves in, and nothing moves for visitors whose device asks for less motion. Layers marks each section that moves with sparkles.
+
+Animations belongs to your site rather than its look. Choosing it doesn't save your own version of a built-in theme, and switching to another theme keeps it. The page in the editor stays still while you work: open **Preview** to see the sections move. It's in Theme Studio's **Styles** too. See [Entrance animation](styling.md#entrance-animation) for a section's own.
 
 ## Built-in themes and your own
 
