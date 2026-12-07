@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
-import { settled } from "./settled.js";
+import { settled, stillForFrames } from "./settled.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -63,6 +63,9 @@ export async function settledFit(page: Page): Promise<string> {
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";
 }
 
+/** How long a canvas click settles its target again, at most, if it moves just before the press. */
+const STILL_MS = 15_000;
+
 /** What a canvas click takes: Playwright's click options, but never `force`, which this decides. */
 type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial">;
 
@@ -77,6 +80,8 @@ type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "fo
  *   click that something else would catch (another element's bar) still fails; and in the
  *   editor's window that point is the canvas, not a dialog or panel over it nor off its edge
  *   (#1850), once any dialog that has just closed is gone (#1478).
+ * - and still across two animation frames just before the click, or settled again
+ *   ({@link stillForFrames}, #2130).
  */
 export async function clickOnCanvas(
   target: Locator,
@@ -95,11 +100,25 @@ export async function clickOnCanvas(
   ).toHaveCount(0);
   await expect(target).toBeVisible();
   await expect(target).toBeEnabled();
-  const box = await settled(
-    target,
-    "the click's target",
-    options.position === undefined ? {} : { at: options.position },
-  );
+  const settle = () =>
+    settled(
+      target,
+      "the click's target",
+      options.position === undefined ? {} : { at: options.position },
+    );
+  // One deadline for settling again, well inside a test's time, so its own message is the one a
+  // failure gives.
+  const until = Date.now() + timeForRun(STILL_MS);
+  let box = await settle();
+  while (!(await stillForFrames(target))) {
+    if (Date.now() > until) {
+      throw new Error(
+        `the click's target kept moving as it was about to be clicked, for ${timeForRun(STILL_MS)} ms`,
+      );
+    }
+    console.log("[settle] the click's target moved as it was about to be clicked (#2130)");
+    box = await settle();
+  }
   const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
   await target.click({ ...options, position, force: true });
 }
