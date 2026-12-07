@@ -1,5 +1,5 @@
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
-import type { BrowsableFont, FontsApi, InstalledFont } from "../../../shared/ipc/fonts.js";
+import type { BrowsableFont, FontsApi, InstalledFont } from "../../shared/ipc/fonts.js";
 
 /** The bundled fonts, as main lists them. */
 const BUNDLED: readonly InstalledFont[] = FONT_CATALOGUE.map((font) => {

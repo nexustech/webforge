@@ -1,6 +1,7 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
+import { disposers } from "../editor/disposers.js";
 import type { SharedPlace } from "../editor/shared-confirmations.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
@@ -30,7 +31,7 @@ export function registerClipboardCommands(
 } {
   let selected = session.ui.getState().nodeId !== null;
   let locked = false;
-  const removers = [
+  const removers = disposers(
     registry.register({
       id: "edit.cut",
       label: t("edit.cut"),
@@ -69,7 +70,7 @@ export function registerClipboardCommands(
         await pasteElements(session, clipboard, notify, true, level());
       },
     }),
-  ];
+  );
   const update = () => {
     registry.update("edit.cut", { enabled: selected && !locked });
     registry.update("edit.copy", { enabled: selected });
@@ -78,7 +79,7 @@ export function registerClipboardCommands(
   };
   return {
     remove: () => {
-      for (const remove of removers) remove();
+      removers.dispose();
     },
     setHasSelection: (next) => {
       selected = next;

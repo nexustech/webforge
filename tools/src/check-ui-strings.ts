@@ -23,10 +23,11 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseSync } from "@swc/core";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
+import { checkFolders as checkEach, listFiles, repoPath } from "@webforge/tools/lib/files";
 
 /**
  * Last words of attribute or prop names whose value is shown to (or read out for) people: `title`,
@@ -341,16 +342,11 @@ export function checkTitleFolders(
   root: string,
   propertyFolders: readonly string[] = [],
 ): UiStringViolation[] {
-  const check = (folder: string, properties: boolean) =>
-    listCheckedFiles(folder, isTitleCheckedFile).flatMap((path) =>
-      findTitleAttributes(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/"), {
-        properties,
-      }),
+  const check = (within: readonly string[], properties: boolean) =>
+    checkEach(within, root, isTitleCheckedFile, (text, path) =>
+      findTitleAttributes(text, path, { properties }),
     );
-  return [
-    ...folders.flatMap((folder) => check(folder, false)),
-    ...propertyFolders.flatMap((folder) => check(folder, true)),
-  ];
+  return [...check(folders, false), ...check(propertyFolders, true)];
 }
 
 /** One line per `title` attribute, for the terminal. */
@@ -383,21 +379,27 @@ export function findAppNames(source: string, file: string, name: string): UiStri
  * from its `app.name`. Paths in the result are relative to `root`.
  */
 export function checkCatalogue(folder: string, root: string): UiStringViolation[] {
-  const files = readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter(
-      (entry) => entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts"),
-    )
-    .map((entry) => join(entry.parentPath, entry.name))
-    .toSorted();
-  const name = files
+  const name = listFiles(folder, isCatalogueFile)
     .flatMap((path) => messagesIn(readFileSync(path, "utf8")))
     .find((message) => message.key === APP_NAME_KEY)?.text;
   if (name === undefined) {
     throw new Error(`No "${APP_NAME_KEY}" message in ${folder}`);
   }
-  return files.flatMap((path) =>
-    findAppNames(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/"), name),
-  );
+  return checkEach([folder], root, isCatalogueFile, (text, path) => findAppNames(text, path, name));
+}
+
+/** Whether a file is one of the string catalogue's: its messages, not their tests. */
+function isCatalogueFile(name: string): boolean {
+  return name.endsWith(".ts") && !name.endsWith(".test.ts");
+}
+
+/**
+ * The string catalogue's files under `folder` but its own `main.ts`, which `pnpm main-strings`
+ * copies from the others.
+ */
+function catalogueFilesButMain(folder: string): string[] {
+  const main = resolve(folder, "main.ts");
+  return listFiles(folder, isCatalogueFile).filter((path) => resolve(path) !== main);
 }
 
 /**
@@ -426,15 +428,7 @@ export function findQuotedNames(source: string, file: string): UiStringViolation
 
 /** Checks every file of the string catalogue under `folder` with {@link findQuotedNames}. */
 export function checkCatalogueQuotes(folder: string, root: string): UiStringViolation[] {
-  return readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter(
-      (entry) => entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts"),
-    )
-    .map((entry) => join(entry.parentPath, entry.name))
-    .toSorted()
-    .flatMap((path) =>
-      findQuotedNames(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
-    );
+  return checkEach([folder], root, isCatalogueFile, findQuotedNames);
 }
 
 /**
@@ -562,19 +556,9 @@ export function findUnquotedNames(source: string, file: string): UnquotedNameVio
 
 /** Checks every file of the string catalogue under `folder` with {@link findUnquotedNames}. */
 export function checkCatalogueNames(folder: string, root: string): UnquotedNameViolation[] {
-  return readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter(
-      (entry) =>
-        entry.isFile() &&
-        entry.name.endsWith(".ts") &&
-        !entry.name.endsWith(".test.ts") &&
-        !(entry.name === "main.ts" && resolve(entry.parentPath) === resolve(folder)),
-    )
-    .map((entry) => join(entry.parentPath, entry.name))
-    .toSorted()
-    .flatMap((path) =>
-      findUnquotedNames(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
-    );
+  return catalogueFilesButMain(folder).flatMap((path) =>
+    findUnquotedNames(readFileSync(path, "utf8"), repoPath(root, path)),
+  );
 }
 
 /** Whether `violation` fails the check: a name with no quotes or reason, or an unneeded escape. */
@@ -653,19 +637,9 @@ export function findAvoidedWords(source: string, file: string): AvoidedWordViola
  * `main.ts`, which `pnpm main-strings` copies from the others. Paths are relative to `root`.
  */
 export function checkCatalogueWords(folder: string, root: string): AvoidedWordViolation[] {
-  return readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter(
-      (entry) =>
-        entry.isFile() &&
-        entry.name.endsWith(".ts") &&
-        !entry.name.endsWith(".test.ts") &&
-        !(entry.name === "main.ts" && resolve(entry.parentPath) === resolve(folder)),
-    )
-    .map((entry) => join(entry.parentPath, entry.name))
-    .toSorted()
-    .flatMap((path) =>
-      findAvoidedWords(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
-    );
+  return catalogueFilesButMain(folder).flatMap((path) =>
+    findAvoidedWords(readFileSync(path, "utf8"), repoPath(root, path)),
+  );
 }
 
 /** Whether `violation` fails the check: an avoided word with no reason, or an unneeded escape. */
@@ -954,11 +928,7 @@ export function checkEmptyStateFolders(
   folders: readonly string[],
   root: string,
 ): EmptyStateViolation[] {
-  return folders.flatMap((folder) =>
-    listCheckedFiles(folder).flatMap((path) =>
-      findEmptyStates(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
-    ),
-  );
+  return checkEach(folders, root, isCheckedFile, findEmptyStates);
 }
 
 /** One line per hand-written empty state, for the terminal. */
@@ -976,14 +946,7 @@ export function isClassCheckedFile(path: string): boolean {
 
 /** Checks every file under `folders` against {@link CLASS_RULES}. Paths are relative to `root`. */
 export function checkClassFolders(folders: readonly string[], root: string): ClassRuleViolation[] {
-  return folders.flatMap((folder) =>
-    listCheckedFiles(folder, isClassCheckedFile).flatMap((path) =>
-      findClassRuleViolations(
-        readFileSync(path, "utf8"),
-        relative(root, path).replaceAll("\\", "/"),
-      ),
-    ),
-  );
+  return checkEach(folders, root, isClassCheckedFile, findClassRuleViolations);
 }
 
 /** One line per broken rule, for the terminal. */
@@ -1002,25 +965,9 @@ export function isCheckedFile(path: string): boolean {
   return path.endsWith(".tsx") && !/\.(test|stories)\.tsx$/.test(path);
 }
 
-/** Every checked file under `folder`, recursively, skipping `node_modules`. */
-export function listCheckedFiles(
-  folder: string,
-  checked: (path: string) => boolean = isCheckedFile,
-): string[] {
-  return readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter((entry) => entry.isFile() && checked(entry.name))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !path.split(/[\\/]/).includes("node_modules"))
-    .toSorted();
-}
-
 /** Checks every file under `folders`. Paths in the result are relative to `root`. */
 export function checkFolders(folders: readonly string[], root: string): UiStringViolation[] {
-  return folders.flatMap((folder) =>
-    listCheckedFiles(folder).flatMap((path) =>
-      findUiStrings(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
-    ),
-  );
+  return checkEach(folders, root, isCheckedFile, findUiStrings);
 }
 
 /** One line per violation, for the terminal. */

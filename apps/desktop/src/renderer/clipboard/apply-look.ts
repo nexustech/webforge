@@ -20,6 +20,7 @@ import {
   type ComponentLibrary,
   withLook,
 } from "@webforge/site-components";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
@@ -492,7 +493,7 @@ export function registerLookCommands(
       });
     }
   };
-  const removers = [
+  const removers = disposers(
     ...(["page", "site"] as const).map((scope) =>
       registry.register({
         id: LOOK_COMMANDS[scope],
@@ -508,11 +509,11 @@ export function registerLookCommands(
     ),
     session.ui.subscribe(update),
     session.history.document.subscribe(update),
-  ];
+  );
   update();
   return {
     remove: () => {
-      for (const remove of removers) remove();
+      removers.dispose();
     },
     setLayoutLocked: (next) => {
       locked = next;

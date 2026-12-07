@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
@@ -28,7 +29,7 @@ export function registerAssistantExamples(
       />
     );
   }
-  const stops = [
+  const stops = disposers(
     dialogs.register({
       id: "assistantExamples",
       component: Dialog,
@@ -40,11 +41,11 @@ export function registerAssistantExamples(
       menu: "help",
       run: open,
     }),
-  ];
+  );
   return {
     open,
     remove: () => {
-      for (const stop of stops) stop();
+      stops.dispose();
     },
   };
 }

@@ -15,23 +15,8 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-/** The templates' folders, from the repository root. */
-const TEMPLATES_FOLDER = "packages/templates/templates";
-
-/** Where the business types are listed, in their order, from the repository root. */
-const BUSINESS_TYPES_FILE = "packages/model/src/settings.ts";
-
-/**
- * The business types, as the model lists them in `root`: as `build-template-index.ts` reads them,
- * since a tool Node runs directly can't import another.
- */
-function businessTypesIn(root: string): string[] {
-  const text = readFileSync(join(root, BUSINESS_TYPES_FILE), "utf8");
-  const list = /export const BUSINESS_TYPES = \[([^\]]*)\]/.exec(text)?.[1];
-  if (list === undefined) throw new Error(`No BUSINESS_TYPES in ${BUSINESS_TYPES_FILE}`);
-  return [...list.matchAll(/"([a-z]+)"/g)].map((match) => match[1] ?? "");
-}
+import { optionIn } from "@webforge/tools/lib/args";
+import { businessTypesIn, TEMPLATES_FOLDER } from "@webforge/tools/lib/templates";
 
 /** Runs `command` in the repository at `root`; false if it failed. */
 const run = (command: string, root: string) =>
@@ -154,13 +139,6 @@ export function newTemplate(
   ];
   const finished = finish !== false && finish([`${folder}/template.json`, STRINGS], root);
   return { written, finished };
-}
-
-/** The value of option `name` in `args`, if it has one. */
-function optionIn(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  const value = at === -1 ? undefined : args[at + 1];
-  return value === undefined || value.startsWith("--") ? undefined : value;
 }
 
 const USAGE = "Usage: pnpm new-template <id> --type <business type>\n";

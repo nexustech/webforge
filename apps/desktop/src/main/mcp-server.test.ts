@@ -3,6 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { AI_TOOLS, toMcpTool } from "@webforge/commands";
 import { t } from "@webforge/i18n";
+import { usablePort } from "@webforge/publish/ports";
 import { TEMPLATE_IDS } from "@webforge/templates";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../shared/ai-tools.js";
@@ -40,7 +41,8 @@ afterEach(async () => {
 /** A client connected through the loopback listener, with {@link KEY} (ADR 0021). */
 async function overHttp(): Promise<Client> {
   listener = await startMcpListener({
-    port: 0,
+    // A port the MCP client's fetch reaches: never one it refuses (#1492).
+    port: await usablePort(),
     authenticate: async (key) => (key === KEY ? CLAUDE : undefined),
     proofOf: async () => null,
     serverFor: (app) => createMcpServer(INFO, app, ask),

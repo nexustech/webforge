@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
+import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
 import {
   type CiRun,
   comment,
   flagAwaitingReview,
-  type Gh,
   isCandidate,
   LABEL,
   marker,

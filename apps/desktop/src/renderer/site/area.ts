@@ -1,5 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import type { Area, EditorContext, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import { PageSettings, PublishedYear } from "../editor/window-services.js";
 import { connectCanvasItem } from "./canvas-item.js";
@@ -15,10 +16,7 @@ export const canvasItemArea: Area<EditorContext> = {
     engine.whileMounted(({ engine: canvas }) => {
       const stopItem = connectCanvasItem(canvas, session);
       const stopPosts = connectCanvasPosts(canvas, session);
-      return () => {
-        stopPosts();
-        stopItem();
-      };
+      return disposers(stopItem, stopPosts).dispose;
     }),
 };
 
@@ -50,9 +48,6 @@ export const pageCommandsArea: Area<WindowContext> = {
       () => publishedYear.getState() !== undefined,
       use(PageSettings),
     );
-    return () => {
-      removeSettings();
-      removeGoTo();
-    };
+    return disposers(removeGoTo, removeSettings).dispose;
   },
 };

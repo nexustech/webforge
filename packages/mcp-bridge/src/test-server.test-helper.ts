@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
@@ -8,6 +7,7 @@ import {
   isInitializeRequest,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { listenOnUsablePort } from "@webforge/publish/ports";
 import { PROOF_PATH, proofFor } from "./proof.js";
 
 export const KEY = "k".repeat(43);
@@ -110,8 +110,8 @@ export async function startTestServer(mode: ProofMode = "right") {
   const http = createServer((req, res) => {
     void handle(req, res);
   });
-  await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
-  const port = (http.address() as AddressInfo).port;
+  // A port the bridge's fetch reaches: never one it refuses (#1492).
+  const port = await listenOnUsablePort(http, "127.0.0.1");
 
   return {
     address: `http://127.0.0.1:${port}/mcp`,

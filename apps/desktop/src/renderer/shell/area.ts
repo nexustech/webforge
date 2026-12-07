@@ -1,4 +1,5 @@
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { registerRegionCommands } from "./regions.js";
 import {
   registerInterfaceZoomCommands,
@@ -17,11 +18,6 @@ export const viewCommandsArea: Area<WindowContext> = {
     const removeOptions = registerViewOptionCommands(commands, preferences);
     const removeInterfaceZoom = registerInterfaceZoomCommands(commands, preferences);
     const removeRegions = registerRegionCommands(commands, document);
-    return () => {
-      removeRegions();
-      removeInterfaceZoom();
-      removeOptions();
-      removeView();
-    };
+    return disposers(removeView, removeOptions, removeInterfaceZoom, removeRegions).dispose;
   },
 };

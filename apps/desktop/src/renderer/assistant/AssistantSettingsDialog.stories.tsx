@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
-import { createFakeAssistant, FAKE_STATUS } from "./fake-assistant.js";
 
 // The assistant's settings (6.9c, AIA-6, AIA-8), opened from Settings › Assistant, on 6.9a's
 // stand-in for main.

@@ -14,6 +14,7 @@ import { reason, t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import { callMain } from "../call-main.js";
+import { disposers } from "../editor/disposers.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { openSiteWith } from "./open-site.js";
@@ -119,8 +120,8 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
 
   useEffect(() => {
     const submenu = COMMAND_IDS.openRecent;
-    const removes =
-      latest.length === 0
+    const removes = disposers(
+      ...(latest.length === 0
         ? [
             registry.register({
               id: COMMAND_IDS.noRecent,
@@ -162,10 +163,9 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
               enabled: anyUnpinned,
               run: () => setConfirming(true),
             }),
-          ];
-    return () => {
-      for (const remove of removes) remove();
-    };
+          ]),
+    );
+    return removes.dispose;
   }, [registry, project, restart, latest, anyUnpinned]);
 
   const clear = async () => {

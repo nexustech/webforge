@@ -1,6 +1,7 @@
 import type { CanvasEngine } from "@webforge/engine";
 import { sameJson } from "@webforge/model";
 import type { NavItem, NavLink } from "@webforge/site-components";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { canvasNavigation, canvasPageLinks } from "../editor/site-navigation.js";
 
@@ -34,8 +35,5 @@ export function connectCanvasNavigation(
   show();
   const stopDocument = document.subscribe(show);
   const stopUi = session.ui.subscribe(show);
-  return () => {
-    stopDocument();
-    stopUi();
-  };
+  return disposers(stopUi, stopDocument).dispose;
 }

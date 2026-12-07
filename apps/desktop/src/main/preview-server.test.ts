@@ -11,6 +11,7 @@ import {
   type PreviewServer,
   VERSION_PATH,
 } from "./preview-server.js";
+import { refuseFirstPort } from "./refused-port.test-helper.js";
 
 const text = new TextEncoder();
 const page = (body: string) => text.encode(`<!doctype html><html><body>${body}</body></html>`);
@@ -128,6 +129,18 @@ describe("the preview server (3.2)", () => {
     expect(port).toBeGreaterThan(0);
     // The same port again for the same scope.
     expect(await preview.listen("local")).toBe(port);
+  });
+
+  it("never listens on a port browsers refuse, which the system may give it (#1492)", async () => {
+    refuseFirstPort();
+    try {
+      const { port } = await started();
+      expect(port).not.toBe(6000);
+      // Listening there: a request without the build's base is answered, and refused.
+      expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(404);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("listens for a phone on the one address given, and stops that listener alone", async () => {

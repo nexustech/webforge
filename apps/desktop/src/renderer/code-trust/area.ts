@@ -5,6 +5,7 @@ import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { createCodeTrust } from "../editor/code-trust.js";
+import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import { TrustedCode } from "../editor/window-services.js";
 import { describePlace, jumpTo } from "../site-check/index.js";
@@ -66,9 +67,6 @@ export const codeTrustArea: Area<WindowContext> = {
         }),
       close: () => codeTrust.question.getState().question?.answer("cancel"),
     });
-    return () => {
-      removeDialog();
-      disconnect();
-    };
+    return disposers(disconnect, removeDialog).dispose;
   },
 };

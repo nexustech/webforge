@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import type { PageId } from "@webforge/model";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import type { PageSettingsOpener, PageSettingsTab } from "../editor/window-services.js";
@@ -95,8 +96,5 @@ export function registerPageSettingsCommand(
     label: t("pageSettings.open"),
     run: () => pageSettings.show(),
   });
-  return () => {
-    removeCommand();
-    removeDialog();
-  };
+  return disposers(removeDialog, removeCommand).dispose;
 }

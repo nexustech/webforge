@@ -47,6 +47,8 @@ export const DISABLED_REASON_KEYS = [
   "editPanel.group.locked",
   "layers.shown.editorHidden.region",
   "add.notHere",
+  "add.reason.noSection",
+  "add.reason.noHolder",
   "export.running",
   "notes.resolve.none",
   "stylesheet.target.none",
