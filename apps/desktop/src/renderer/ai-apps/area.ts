@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
 
@@ -26,7 +27,7 @@ export const aiAppsArea: Area<WindowContext> = {
           action: { label: t("aiApps.command"), onClick: () => opened.setState({ open: true }) },
         });
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => reportFailure("aiApps.status", error));
 
     function AiApps() {
       const { open } = useStore(opened);

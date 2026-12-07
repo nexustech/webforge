@@ -326,6 +326,22 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     );
   });
 
+  it("logs a sign-in whose call fails, by its code and never the token (#1971)", async () => {
+    const logs = watchLogs();
+    const failing = setUp(
+      fakeNetlify({
+        signInWithToken: vi.fn(async (token: string) => {
+          throw new Error(`rejected ${token}`);
+        }),
+      }),
+    );
+    await failing.connect("nfp_test-only-1971");
+    await waitFor(() => expect(logs.holds("publish.netlify.signIn")).toBe(true));
+    expect(logs.holds("nfp_test-only-1971")).toBe(false);
+    expect(failing.netlify.sites).not.toHaveBeenCalled();
+    logs.stop();
+  });
+
   it("says why it couldn't sign in or list the sites, in Test Connection's words", async () => {
     const refused = setUp(
       fakeNetlify({

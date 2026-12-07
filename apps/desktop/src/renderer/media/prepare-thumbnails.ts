@@ -84,7 +84,7 @@ export function prepareThumbnailsOnceDrawn(
         asked = true;
         const hashes = thumbnailOrder(media());
         if (hashes.length > 0) {
-          // Nothing to say if it fails: the thumbnails are then made as they're asked for.
+          // silent: the thumbnails are then made as they're asked for.
           api.prepareThumbnails(siteSession(), hashes).catch(() => undefined);
         }
       });
