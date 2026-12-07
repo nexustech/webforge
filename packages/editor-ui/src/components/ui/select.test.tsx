@@ -65,6 +65,17 @@ describe("Select's choice cut short (#1781, #2000)", () => {
     expect(drawn("gone").getAttribute("data-tooltip-text")).toBe("Page colours");
   });
 
+  it("shows the choice it measured when the value matches none, whatever the choices' values", () => {
+    // Were the select given "", it would show "Same as theme" while "Small" was measured.
+    laidOut(60);
+    const select = drawn("gone", [
+      { label: "Small", value: "sm" },
+      { label: "Same as theme", value: "" },
+    ]);
+    expect(select).toHaveProperty("value", "sm");
+    expect(select.getAttribute("data-tooltip-text")).toBe("Small");
+  });
+
   it("has none where nothing can measure", () => {
     expect(drawn().getAttribute("data-tooltip-text")).toBeNull();
   });

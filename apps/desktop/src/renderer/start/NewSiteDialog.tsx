@@ -1,6 +1,5 @@
 import {
   Button,
-  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -9,8 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
-  fieldControlClass,
   ScrollArea,
+  Select,
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
@@ -190,20 +189,18 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                   <label htmlFor={sortId} className="text-xs text-muted-foreground">
                     {t("newSite.sort")}
                   </label>
-                  <select
+                  <Select
                     id={sortId}
-                    className={cn(fieldControlClass, "w-auto")}
+                    className="w-auto"
+                    options={SORTS.map((each) => ({
+                      value: each,
+                      label: t(`newSite.sort.${each}`),
+                    }))}
                     value={sort}
                     onChange={(event) =>
                       setSort(SORTS.find((each) => each === event.target.value) ?? "name")
                     }
-                  >
-                    {SORTS.map((each) => (
-                      <option key={each} value={each}>
-                        {t(`newSite.sort.${each}`)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </span>
               </div>
               {shown.length === 0 ? (

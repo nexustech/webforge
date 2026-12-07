@@ -12,6 +12,7 @@ import {
   isSelectTextCut,
   LabelWithReason,
   reasonRow,
+  Select,
   ToggleGroup,
   ToggleGroupItem,
   useMenuDialog,
@@ -176,26 +177,28 @@ export function CanvasToolbar({
       <label htmlFor={zoomId} className="sr-only">
         {t("canvasToolbar.zoom")}
       </label>
-      <select
+      <Select
         id={zoomId}
-        className={cn(fieldControlClass, "w-28 shrink-0")}
+        className="w-28 shrink-0"
+        options={[
+          {
+            value: "fit",
+            label:
+              size === null
+                ? t("canvasToolbar.zoomFit")
+                : t("canvasToolbar.zoomFitAt", { zoom: percent(size.zoom) }),
+          },
+          ...ZOOM_LEVELS.map((level) => ({
+            value: String(level),
+            label: t("canvasToolbar.zoomLevel", { zoom: percent(level) }),
+          })),
+        ]}
         value={String(zoom)}
         onChange={(event) => {
           const { value } = event.currentTarget;
           onZoomChange(value === "fit" ? "fit" : Number(value));
         }}
-      >
-        <option value="fit">
-          {size === null
-            ? t("canvasToolbar.zoomFit")
-            : t("canvasToolbar.zoomFitAt", { zoom: percent(size.zoom) })}
-        </option>
-        {ZOOM_LEVELS.map((level) => (
-          <option key={level} value={String(level)}>
-            {t("canvasToolbar.zoomLevel", { zoom: percent(level) })}
-          </option>
-        ))}
-      </select>
+      />
 
       <ViewMenu
         compact={fit >= FIT.zoom}
@@ -231,7 +234,8 @@ export function CanvasToolbar({
         {/* As wide as its page's title, up to TITLE_CHARACTERS: the toolbar folds its other
             controls into the View menu first. Only at its last fold, where Desktop, Tablet and
             Mobile must stay, is it narrower. A title it cuts ends in an ellipsis, and shows
-            whole in a tooltip (#1769). */}
+            whole in a tooltip (#1769). So it's a select of its own, not editor-ui's `Select`,
+            whose width is its caller's: this one's follows the title it measures (#2050). */}
         <WithTooltip tooltip={cutTitle ? shownTitle : undefined}>
           <select
             ref={pageSelect}

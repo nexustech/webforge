@@ -1,11 +1,10 @@
 import {
   Button,
-  cn,
   EditPanel,
   type EditPanelField,
   type FieldRenderers,
   FieldRenderersProvider,
-  fieldControlClass,
+  Select,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { LOOK_FIELDS, type NodeDoc, type ThemeTokens } from "@webforge/model";
@@ -154,24 +153,21 @@ type KindChoiceProps = {
  */
 export function KindChoice({ groups, shown, changed, onKind }: KindChoiceProps) {
   return (
-    <select
+    <Select
       aria-label={t("theme.components.kinds")}
+      options={groups.map(({ category, kinds }) => ({
+        group: category,
+        options: kinds.map((each) => ({
+          value: each.type,
+          label: changed.has(each.type)
+            ? t("theme.components.kindChanged", { item: each.label })
+            : each.label,
+        })),
+      }))}
       value={shown.type}
       onChange={(event) => onKind(event.currentTarget.value)}
-      className={cn(fieldControlClass, "w-auto min-w-48")}
-    >
-      {groups.map(({ category, kinds }) => (
-        <optgroup key={category} label={category}>
-          {kinds.map((each) => (
-            <option key={each.type} value={each.type}>
-              {changed.has(each.type)
-                ? t("theme.components.kindChanged", { item: each.label })
-                : each.label}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+      className="w-auto min-w-48"
+    />
   );
 }
 

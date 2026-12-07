@@ -10,6 +10,7 @@ import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { timeForRun } from "./budget.js";
 import { overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
+import { cutSelects } from "./cut-text.js";
 import {
   type Fit,
   type FitFault,
@@ -41,7 +42,8 @@ import { stubFileDialogs } from "./sites.js";
 // - 3: nothing in it scrolls sideways;
 // - 4: when something inside it scrolls, it doesn't scroll itself as well;
 // - 5: its top stays put through each change of state driven here;
-// - 6: the title bar fits with every optional control showing.
+// - 6: the title bar fits with every optional control showing;
+// - 9: a select's choice cut short shows whole in its tooltip (#2050), in every round.
 // A dialog, panel or title bar control added later is added to CASES (`docs/extending.md`).
 //
 // One broken dialog doesn't hide the rest: each case is a step whose rules are soft, and a case
@@ -71,7 +73,7 @@ const ROUNDS: readonly Round[] = [
     theme: "dark",
     // Tab round each dialog at a person's pace (8) once, here: its tooltips' waits make it about
     // 30 s a round, and the Tab order doesn't change with the window's size or colours.
-    rules: [2, 3, 4, 5, 6, 8],
+    rules: [2, 3, 4, 5, 6, 8, 9],
     changes: true,
   },
   // Appearance changes colours, not layout: Light skips the changes of state, which Dark covers.
@@ -81,7 +83,7 @@ const ROUNDS: readonly Round[] = [
     height: 600,
     zoom: 1,
     theme: "light",
-    rules: [2, 3, 4, 6],
+    rules: [2, 3, 4, 6, 9],
     changes: false,
   },
   {
@@ -91,7 +93,7 @@ const ROUNDS: readonly Round[] = [
     zoom: 1,
     theme: "dark",
     // The keyboard's ends (7) once, here: they don't change with the window's size or colours.
-    rules: [2, 3, 4, 5, 6, 7],
+    rules: [2, 3, 4, 5, 6, 7, 9],
     changes: true,
   },
   {
@@ -100,7 +102,7 @@ const ROUNDS: readonly Round[] = [
     height: 768,
     zoom: 1,
     theme: "light",
-    rules: [2, 3, 4, 6],
+    rules: [2, 3, 4, 6, 9],
     changes: false,
   },
   // At 125% the smallest window allowed, 1200 × 750, lays out as 960 × 600 does, so the round at
@@ -111,7 +113,7 @@ const ROUNDS: readonly Round[] = [
     height: 768,
     zoom: 1.25,
     theme: "dark",
-    rules: [2, 3, 4, 5, 6],
+    rules: [2, 3, 4, 5, 6, 9],
     changes: true,
   },
   // Dialogs below the title bar at 150% text (#1411): Theme Studio's X was under the window's own
@@ -122,7 +124,7 @@ const ROUNDS: readonly Round[] = [
     height: 900,
     zoom: 1.5,
     theme: "dark",
-    rules: [2, 6],
+    rules: [2, 6, 9],
     changes: false,
     dialogsOnly: true,
   },
@@ -1345,6 +1347,12 @@ async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFault[]> 
   }
 }
 
+/** Rule 9: each select drawn in `target` whose choice is cut short with no tooltip saying it. */
+async function selectFaults(target: Locator): Promise<FitFault[]> {
+  const { cut } = await cutSelects(target);
+  return cut.map((says) => ({ rule: 9, says: `a select's choice cut short: ${says}` }));
+}
+
 /** Opens `each`, measures it, drives its changes, and checks what it found. */
 async function checkCase(context: Context, each: FitCase): Promise<void> {
   const { page, round } = context;
@@ -1355,6 +1363,7 @@ async function checkCase(context: Context, each: FitCase): Promise<void> {
   const overlap = each.kind === "menu" ? 2 : 0;
   let fit: Fit = await fitOf(target);
   const faults = fitFaults(fit, rules, overlap);
+  if (rules.includes(9)) faults.push(...(await selectFaults(target)));
   if (rules.includes(7) && each.kind === "dialog")
     faults.push(...(await keyboardFaults(page, target)));
   if (rules.includes(8) && each.kind === "dialog")
@@ -1366,7 +1375,11 @@ async function checkCase(context: Context, each: FitCase): Promise<void> {
       for (const fault of movedFaults(fit, after, change.name)) {
         faults.push({ ...fault, change: change.name });
       }
-      for (const fault of fitFaults(after, rules, overlap)) {
+      const changed = [
+        ...fitFaults(after, rules, overlap),
+        ...(rules.includes(9) ? await selectFaults(target) : []),
+      ];
+      for (const fault of changed) {
         faults.push({ ...fault, says: `after ${change.name}, ${fault.says}`, change: change.name });
       }
       fit = after;
