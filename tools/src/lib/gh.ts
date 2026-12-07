@@ -16,14 +16,6 @@ export type Gh = (args: readonly string[]) => string;
 /** {@link Gh}, for a script that runs its calls side by side. */
 export type GhAsync = (args: readonly string[]) => Promise<string>;
 
-/** {@link Gh} on the real `gh`, never through a shell; it throws when the command fails. */
-export const gh: Gh = (args) =>
-  execFileSync("gh", args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: MAX_OUTPUT,
-  });
-
 /**
  * {@link gh} with `env` over the process's environment: a call made with another token, say
  * (`{ GH_TOKEN: … }`), as the merge queue re-arms a pull request.
@@ -37,6 +29,9 @@ export function ghWith(env: Readonly<Record<string, string>>): Gh {
       env: { ...process.env, ...env },
     });
 }
+
+/** {@link Gh} on the real `gh`, never through a shell; it throws when the command fails. */
+export const gh: Gh = ghWith({});
 
 /** {@link GhAsync} on the real `gh`, never through a shell; it rejects when the command fails. */
 export const ghAsync: GhAsync = (args) =>
