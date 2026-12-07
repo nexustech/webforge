@@ -65,6 +65,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   21: logoOnDark,
   22: boxSidesInPixels,
   23: galleryAcrossKept,
+  24: themeAnimations,
 };
 
 type RawNode = { type: string; props: Record<string, unknown> };
@@ -563,6 +564,15 @@ function galleryAcrossKept(site: RawSite): RawSite {
     if (!Object.hasOwn(node.props, "across")) node.props.across = "3";
   });
   return { ...site, formatVersion: 24 };
+}
+
+/**
+ * Format 24 → 25 (MO-1, 5.44): a theme may set the site's Animations (`animations`). No older
+ * site's theme has it, so nothing changes but the version: a build that reads only format 24
+ * refuses a site with it as from a newer version, rather than drop it.
+ */
+function themeAnimations(site: RawSite): RawSite {
+  return { ...site, formatVersion: 25 };
 }
 
 /**
