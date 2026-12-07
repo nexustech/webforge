@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { BUNDLE_MAX_NESTED } from "../shared/ipc/site.js";
+import { e2eSwitch } from "./e2e-hooks.js";
 
 /**
  * Download and bundle (C8, 3.9): a file the site's code loads from another website, fetched once on
@@ -424,9 +425,6 @@ export async function downloadForBundle(
 export const resolveHost: BundleResolve = async (host) =>
   (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
 
-/** The environment variable E2E tests launch Webforge with, to stand in for the network (3.9). */
-const E2E_BUNDLE_VARIABLE = "WEBFORGE_E2E_BUNDLE";
-
 /**
  * `network`, or in an unpackaged app launched with `WEBFORGE_E2E_BUNDLE=1`, as the E2E tests launch
  * it, the stand-ins they put on main's globals (`webforgeBundleFetch`, `webforgeBundleResolve`), so
@@ -438,7 +436,7 @@ export function bundleNetworkFor(
   packaged: boolean,
   env: NodeJS.ProcessEnv = process.env,
 ): BundleNetwork {
-  if (packaged || env[E2E_BUNDLE_VARIABLE] !== "1") return network;
+  if (!e2eSwitch("bundle", packaged, env)) return network;
   const stand = globalThis as {
     webforgeBundleFetch?: BundleFetch;
     webforgeBundleResolve?: BundleResolve;

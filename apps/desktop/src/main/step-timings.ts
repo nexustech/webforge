@@ -1,4 +1,5 @@
 import type { CreateProjectStep, WriteParts } from "@webforge/storage";
+import { e2eSwitch } from "./e2e-hooks.js";
 
 /**
  * How long each step of opening a site takes, for the E2E tests (#1560): an opening once waited
@@ -30,8 +31,8 @@ export type StepName =
  */
 export type TimedStep = { readonly step: StepName; readonly ms: number; readonly at: number };
 
-/** Whether the E2E launch asked for the steps' times. */
-const ON = process.env.WEBFORGE_STEP_TIMINGS === "1";
+/** Whether the E2E launch asked for the steps' times: never in the installed app (#1972). */
+const ON = e2eSwitch("stepTimings");
 
 /** Whether the steps are recorded: for what is only set up to record them. */
 export const STEP_TIMINGS_ON = ON;
