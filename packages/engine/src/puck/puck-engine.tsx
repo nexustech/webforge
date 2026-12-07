@@ -8,6 +8,7 @@ import {
   SHARED_COPY_TYPE,
   type SharedSectionsDoc,
 } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import {
   belowHeaderOf,
   type ComponentLibrary,
@@ -52,7 +53,6 @@ import { elementNames } from "./element-names.js";
 import {
   CONTENT_MODE_PERMISSIONS,
   DESIGN_MODE_PERMISSIONS,
-  emitter,
   flushRichText,
   memoByDocs,
   NoBoundary,

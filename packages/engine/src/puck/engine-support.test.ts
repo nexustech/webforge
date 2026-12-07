@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { emitter, memoByDocs, viewportOf } from "./engine-support.js";
+import { memoByDocs, viewportOf } from "./engine-support.js";
 
 describe("the Puck engine's helpers (R8)", () => {
   it("makes a value again only when the page, layout or shared sections change", () => {
@@ -18,17 +18,5 @@ describe("the Puck engine's helpers (R8)", () => {
     expect(viewportOf(900)).toBe(900);
     // Desktop fills the canvas: 1280 is a fixed width like any other (PH2-18).
     expect(viewportOf(1280)).toBe(1280);
-  });
-
-  it("calls each listener until it is removed", () => {
-    const events = emitter<number>();
-    const heard: number[] = [];
-    const remove = events.add((value) => heard.push(value));
-
-    events.emit(1);
-    remove();
-    events.emit(2);
-
-    expect(heard).toEqual([1]);
   });
 });

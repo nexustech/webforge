@@ -80,25 +80,6 @@ export function toPuckData(page: PageDoc): Data {
   return page as unknown as Data;
 }
 
-/** Listeners to one kind of event. */
-export type Emitter<T> = { add(listener: (value: T) => void): () => void; emit(value: T): void };
-
-/** A new {@link Emitter}, with no listeners. */
-export function emitter<T>(): Emitter<T> {
-  const listeners = new Set<(value: T) => void>();
-  return {
-    add(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    emit(value) {
-      for (const listener of listeners) listener(value);
-    },
-  };
-}
-
 /** The canvas without an error boundary: see `MountOptions.errorBoundary`. */
 export function NoBoundary({ children }: { readonly children: ReactNode }) {
   return children;
