@@ -221,8 +221,8 @@ export function Check({
     <Checkbox
       label={label}
       checked={checked}
-      {...(disabled === undefined ? {} : { disabled })}
-      {...(hint === undefined ? {} : { "aria-describedby": hintId })}
+      disabled={disabled}
+      aria-describedby={hint === undefined ? undefined : hintId}
       onChange={(event) => onChange(event.currentTarget.checked)}
     />
   );

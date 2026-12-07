@@ -1,11 +1,9 @@
+import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
-import { describedBy, fieldControlClass } from "./field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { PasswordInput } from "./password-input.js";
 import { useDraft } from "./use-draft.js";
-
-export { describedBy, fieldControlClass };
 
 /**
  * A one-line text field. Every keystroke is a change; leaving the field ends the run.

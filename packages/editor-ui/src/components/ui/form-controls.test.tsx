@@ -40,12 +40,10 @@ describe("Checkbox (#2000)", () => {
     expect(box).toHaveProperty("checked", true);
   });
 
-  it("points its label at an id it's given, and is disabled with its label muted", () => {
+  it("is disabled with its label muted", () => {
     render(<Checkbox id="sitemap" label="Include a sitemap" disabled />);
     const box = screen.getByRole("checkbox", { name: "Include a sitemap" });
     expect(box).toHaveProperty("disabled", true);
-    const label = box.closest("label");
-    expect(label?.htmlFor).toBe("sitemap");
-    expect(label?.className).toContain("has-[:disabled]:text-disabled");
+    expect(box.closest("label")?.className).toContain("has-[:disabled]:text-disabled");
   });
 });

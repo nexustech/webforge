@@ -3,8 +3,8 @@ import { BOX_PX_MAX, boxPxOf } from "@webforge/model";
 import type { KeyboardEvent } from "react";
 import { cn } from "../../lib/cn.js";
 import { ErrorText } from "../form/form.js";
+import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
-import { describedBy } from "./field-control.js";
 import { useDraft } from "./use-draft.js";
 
 /**

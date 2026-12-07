@@ -14,8 +14,8 @@ import {
   shownHue,
 } from "../../lib/colour.js";
 import { useEditorLevel } from "../edit/editor-level.js";
-import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
+import { fieldControlClass } from "./field-control.js";
 import { Input } from "./input.js";
 import { POPOVER_EDGE_ROOM, POPOVER_SURFACE_CLASSES } from "./point-popover.js";
 import { Swatch } from "./swatch.js";

@@ -1,7 +1,7 @@
 import { type ComponentProps, useRef } from "react";
 import { cn } from "../../lib/cn.js";
 import { FIELD_SELECT_CHROME_PX, useSelectTextCut } from "../../lib/select-text-fit.js";
-import { fieldControlClass } from "../edit/field-control.js";
+import { fieldControlClass } from "./field-control.js";
 import { WithTooltip } from "./tooltip.js";
 
 /** One choice of a {@link Select}: its value, and what it says (already translated). */
@@ -17,8 +17,14 @@ export type SelectGroup = {
   readonly options: readonly SelectOption[];
 };
 
-/** Props of {@link Select}: a `<select>`'s, with its choices given as data rather than children. */
-export type SelectProps = Omit<ComponentProps<"select">, "children" | "value" | "multiple"> & {
+/**
+ * Props of {@link Select}: a `<select>`'s, with its choices given as data rather than children. No
+ * `ref`: the select's own measures it, and would replace a caller's.
+ */
+export type SelectProps = Omit<
+  ComponentProps<"select">,
+  "children" | "value" | "multiple" | "ref"
+> & {
   /** Its choices, in order: each an option, or a group of them. */
   readonly options: readonly (SelectOption | SelectGroup)[];
   /** The chosen option's value; the first option shows when it matches none, as React shows it. */
@@ -26,9 +32,7 @@ export type SelectProps = Omit<ComponentProps<"select">, "children" | "value" | 
 };
 
 /** Every option of `options`, groups opened, in order. */
-export function selectOptions(
-  options: readonly (SelectOption | SelectGroup)[],
-): readonly SelectOption[] {
+function selectOptions(options: readonly (SelectOption | SelectGroup)[]): readonly SelectOption[] {
   return options.flatMap((each) => ("group" in each ? each.options : [each]));
 }
 
@@ -54,7 +58,7 @@ export function Select({ options, value, className, ...props }: SelectProps) {
       >
         {options.map((each) =>
           "group" in each ? (
-            <optgroup key={each.group} label={each.group}>
+            <optgroup key={`group:${each.group}`} label={each.group}>
               {each.options.map(optionOf)}
             </optgroup>
           ) : (

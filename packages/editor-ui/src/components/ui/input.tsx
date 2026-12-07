@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
-import { fieldControlClass } from "../edit/field-control.js";
+import { fieldControlClass } from "./field-control.js";
 
 /**
  * A one-line control the person types in: compact (28 px), on the input colour, the focus ring,

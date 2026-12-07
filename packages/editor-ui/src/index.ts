@@ -45,7 +45,7 @@ export {
   type SwatchFieldProps,
   type SwatchOption,
 } from "./components/edit/swatch-field.js";
-export { describedBy, fieldControlClass, TextField } from "./components/edit/text-field.js";
+export { TextField } from "./components/edit/text-field.js";
 export { ToggleField } from "./components/edit/toggle-field.js";
 export {
   combineForms,
@@ -172,6 +172,7 @@ export {
   ErrorFallback,
   type ErrorFallbackProps,
 } from "./components/ui/error-boundary.js";
+export { describedBy, fieldControlClass } from "./components/ui/field-control.js";
 export { clipFileName, FileName, fileNameParts } from "./components/ui/file-name.js";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/ui/hover-card.js";
 export { Input } from "./components/ui/input.js";
@@ -225,7 +226,6 @@ export {
   type SelectGroup,
   type SelectOption,
   type SelectProps,
-  selectOptions,
 } from "./components/ui/select.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
 export { Swatch, type SwatchProps } from "./components/ui/swatch.js";

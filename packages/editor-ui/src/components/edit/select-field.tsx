@@ -1,5 +1,5 @@
+import { describedBy } from "../ui/field-control.js";
 import { Select } from "../ui/select.js";
-import { describedBy } from "./field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
 
 /**

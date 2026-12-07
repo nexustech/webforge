@@ -15,10 +15,7 @@ export type CheckboxProps = Omit<ComponentProps<"input">, "type" | "children"> &
  */
 export function Checkbox({ label, className, ...props }: CheckboxProps) {
   return (
-    <label
-      {...(props.id === undefined ? {} : { htmlFor: props.id })}
-      className="flex min-h-7 items-center gap-2 text-sm has-[:disabled]:text-disabled"
-    >
+    <label className="flex min-h-7 items-center gap-2 text-sm has-[:disabled]:text-disabled">
       <input {...props} type="checkbox" className={cn("size-4 accent-primary", className)} />
       {label}
     </label>

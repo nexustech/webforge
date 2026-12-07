@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
-import { fieldControlClass } from "../edit/field-control.js";
+import { fieldControlClass } from "./field-control.js";
 
 /**
  * Several lines the person types in (a description, a postal address): {@link Input}'s look, four

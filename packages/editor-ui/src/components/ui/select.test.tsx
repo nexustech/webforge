@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Select, type SelectGroup, type SelectOption, selectOptions } from "./select.js";
+import { Select, type SelectGroup, type SelectOption } from "./select.js";
 import { TooltipProvider } from "./tooltip.js";
 
 afterEach(() => {
@@ -96,14 +96,5 @@ describe("Select's choices (#2000)", () => {
     expect(select).toHaveProperty("disabled", true);
     expect(select.classList).toContain("w-24");
     expect(select.classList).not.toContain("w-full");
-  });
-
-  it("lists every option, groups opened, in order", () => {
-    expect(
-      selectOptions([
-        { label: "A", value: "a" },
-        { group: "More", options: [{ label: "B", value: "b" }] },
-      ]).map((option) => option.value),
-    ).toEqual(["a", "b"]);
   });
 });

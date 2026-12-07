@@ -1,8 +1,8 @@
 import { cn } from "../../lib/cn.js";
-import { describedBy } from "../edit/field-control.js";
 import type { FieldRendererProps } from "../edit/field-spec.js";
 import { Button } from "../ui/button.js";
 import { Checkbox } from "../ui/checkbox.js";
+import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
 import { choiceChipClass } from "./choice-chip.js";
 import { ImageChoice } from "./form.js";
