@@ -4,16 +4,16 @@ Repository scripts. Each script is a TypeScript file that Node 24 runs directly 
 
 **Scripts share code through the package's own name** (#1985): what two scripts need lives in `src/lib/` and is imported as `@webforge/tools/lib/<name>`, which Node resolves through `package.json`'s `exports` to the `.ts` file, with nothing installed. The scaffolds' kinds are `@webforge/tools/scaffold/<kind>` the same way.
 
-| Module                  | What                                                                                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/gh.ts`             | `gh` and `ghAsync`: GitHub's CLI, never through a shell; `commitSha`                                                                                       |
-| `lib/args.ts`           | `optionIn`: an option's value from the command line                                                                                                        |
-| `lib/files.ts`          | `listFiles`, `repoPath` and `checkFolders`: the checks' walk of a folder, each file named from the root                                                    |
-| `lib/text-edits.ts`     | `insertBefore`, `insertAfter`, `addImportLine`, `addImport` and `addEntry`, which throw when their anchor is missing                                       |
-| `lib/names.ts`          | `namesOf`: a PascalCase name's file, camel and label forms                                                                                                 |
-| `lib/templates.ts`      | `businessTypesIn` and `TEMPLATES_FOLDER`                                                                                                                   |
-| `lib/run.ts`            | `messageOf` (an error as text) and `formatWritten` (Biome over what a generator wrote)                                                                     |
-| `lib/heavy-run-lock.ts` | The machine's heavy-run lock (#2131): `claim`, `waitAndClaim` and `holderOf` on port 28733 of 127.0.0.1, and `runClaimed`, which runs a command holding it |
+| Module                  | What                                                                                                                                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/gh.ts`             | `gh` and `ghAsync`: GitHub's CLI, never through a shell; `commitSha`                                                                                                                                                 |
+| `lib/args.ts`           | `optionIn`: an option's value from the command line                                                                                                                                                                  |
+| `lib/files.ts`          | `listFiles`, `repoPath` and `checkFolders`: the checks' walk of a folder, each file named from the root                                                                                                              |
+| `lib/text-edits.ts`     | `insertBefore`, `insertAfter`, `addImportLine`, `addImport` and `addEntry`, which throw when their anchor is missing                                                                                                 |
+| `lib/names.ts`          | `namesOf`: a PascalCase name's file, camel and label forms                                                                                                                                                           |
+| `lib/templates.ts`      | `businessTypesIn` and `TEMPLATES_FOLDER`                                                                                                                                                                             |
+| `lib/run.ts`            | `messageOf` (an error as text) and `formatWritten` (Biome over what a generator wrote)                                                                                                                               |
+| `lib/heavy-run-lock.ts` | The machine's heavy-run lock (#2131): `claim`, `waitAndClaim`, `holderOf` and `holderOfAny` on the first usable of five fixed ports of 127.0.0.1 (28733 to 28773), and `runClaimed`, which runs a command holding it |
 
 `gitleaks.ts` stays self-contained: CI's Secrets job runs it with nothing installed. A script run with the `ts-imports.ts` hook can import the app's TypeScript, as `pnpm main-strings` does.
 

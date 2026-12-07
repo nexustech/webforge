@@ -11,7 +11,8 @@
 // output and exit code straight through. While it waits it says whom for, at once and every 3
 // minutes, and never gives up. On CI (`CI` set), and inside a run that holds the machine already
 // (`WEBFORGE_HEAVY_RUN`, which it sets for its child), it runs the script without claiming.
-// It exits 2 when the lock's port is taken by something else (`tools/src/lib/heavy-run-lock.ts`).
+// It exits 2 when every one of the lock's ports is taken by something else, saying what to do
+// (`tools/src/lib/heavy-run-lock.ts`).
 
 import { pnpmCommand, runClaimed, thisWorktree } from "@webforge/tools/lib/heavy-run-lock";
 import { messageOf } from "@webforge/tools/lib/run";

@@ -21,14 +21,31 @@ export function readProbe(file: string): Probe {
   return JSON.parse(readFileSync(file, "utf8")) as Probe;
 }
 
+/** Ports nothing listens on, each a different one, from the system's own pick. */
+export async function freePorts(count: number): Promise<number[]> {
+  const servers = Array.from({ length: count }, () => createServer());
+  // All are open at once while their ports are read, so no two get the same one.
+  await Promise.all(
+    servers.map(
+      (server) => new Promise<void>((done) => server.listen({ host: "127.0.0.1", port: 0 }, done)),
+    ),
+  );
+  const ports = servers.map((server) => {
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("no port");
+    return address.port;
+  });
+  await Promise.all(
+    servers.map((server) => new Promise<void>((done) => server.close(() => done()))),
+  );
+  return ports;
+}
+
 /** A port nothing listens on, from the system's own pick. */
 export async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen({ host: "127.0.0.1", port: 0 }, done));
-  const address = server.address();
-  await new Promise<void>((done) => server.close(() => done()));
-  if (address === null || typeof address === "string") throw new Error("no port");
-  return address.port;
+  const [port] = await freePorts(1);
+  if (port === undefined) throw new Error("no port");
+  return port;
 }
 
 /**

@@ -9,16 +9,26 @@ import { z } from "zod";
 // machine_). Imported as `@webforge/tools/lib/heavy-run-lock` by `heavy-run.ts`, which each heavy
 // script in the root package.json starts, and by `machine-busy.ts`.
 //
-// The lock is a listening port on 127.0.0.1, not a file. Only one process can listen on it, and
-// the system closes it however that process ends (exit, Ctrl+C, a crash, being killed outright),
-// so a lock whose owner has gone can't happen and there's nothing to take over. Whoever connects
-// is told who holds it: the greeting line `webforge-heavy-run 1`, then one line of JSON, `{ run,
-// worktree, pid, started }`, the worktree by its folder name only. A listener that doesn't answer
-// that way within 2 seconds is something else, and the claim stops (exit 2) instead of waiting
-// on it. Nothing is written to disk.
+// The lock is a listening port on 127.0.0.1, not a file. Only one process can listen on a port,
+// and the system closes it however that process ends (exit, Ctrl+C, a crash, being killed
+// outright), so a lock whose owner has gone can't happen and there's nothing to take over. Whoever
+// connects is told who holds it: the greeting line `webforge-heavy-run 1`, then one line of JSON,
+// `{ run, worktree, pid, started }`, the worktree by its folder name only. Nothing is written to
+// disk.
+//
+// The port is the first of a fixed list of five, the same for every claimer, that can be listened
+// on. One that's reserved (Windows reserves ranges for Hyper-V and WSL, which change on restart,
+// and its dynamic range can start at 1024) or used by another program is skipped: a listener that
+// doesn't answer as a holder does within 2 seconds is something else. A claimer that gets a port
+// then looks at the others, and lets go if a holder sits on one of them, so two claimers that a
+// passing stranger sent to different ports can't both run. With all five unusable the claim stops
+// (exit 2), saying what to do.
 
-/** The port the lock listens on: private, below every system's ephemeral range (#2131). */
-export const HEAVY_RUN_PORT = 28733;
+/**
+ * The ports the lock may listen on, in order, on 127.0.0.1 (#2131): the first that can be listened
+ * on is the lock. None is a port browsers refuse (`@webforge/publish`'s `REFUSED_PORTS`).
+ */
+export const HEAVY_RUN_PORTS: readonly number[] = [28733, 28743, 28753, 28763, 28773];
 
 /** The first line a holder sends to whoever connects. */
 export const GREETING = "webforge-heavy-run 1";
@@ -31,45 +41,76 @@ export type Holder = {
   readonly started: Date;
 };
 
-/** What the port says. */
+/** What a port says. */
 export type Holding =
   | { readonly kind: "free" }
   | { readonly kind: "held"; readonly holder: Holder }
   | { readonly kind: "stranger"; readonly why: string };
 
-/** A claim that's held until it's released (or its process ends). */
-export type Lock = { readonly holder: Holder; readonly release: () => Promise<void> };
+/** A port that's something else's, and why it's taken for one. */
+export type Stranger = { readonly port: number; readonly why: string };
 
-/** What a claim found: the machine is ours, someone else's, or the port is something else's. */
+/** What the lock's ports say: who holds it and on which port, or nobody; and which are strangers. */
+export type PortsHolding =
+  | { readonly kind: "free"; readonly strangers: readonly Stranger[] }
+  | {
+      readonly kind: "held";
+      readonly holder: Holder;
+      readonly port: number;
+      readonly strangers: readonly Stranger[];
+    }
+  | { readonly kind: "stranger"; readonly strangers: readonly Stranger[] };
+
+/** A claim that's held until it's released (or its process ends). */
+export type Lock = {
+  readonly holder: Holder;
+  readonly port: number;
+  readonly release: () => Promise<void>;
+};
+
+/**
+ * What a claim found: the machine is ours, someone else's, or every port is something else's.
+ * `backedOff` says it got a port and let go of it again, having found another holder on one.
+ */
 export type Claim =
   | { readonly kind: "claimed"; readonly lock: Lock }
-  | { readonly kind: "held"; readonly holder: Holder }
-  | { readonly kind: "stranger"; readonly why: string };
+  | { readonly kind: "held"; readonly holder: Holder; readonly backedOff?: true }
+  | { readonly kind: "stranger"; readonly strangers: readonly Stranger[] };
 
-/** The claim found the port taken by something that isn't a heavy run's lock. */
+/** The claim found every port the lock may use taken by something that isn't a heavy run's lock. */
 export class StrangerOnPortError extends Error {
-  readonly port: number;
+  readonly strangers: readonly Stranger[];
 
-  constructor(port: number, why: string) {
+  constructor(strangers: readonly Stranger[]) {
+    const [only] = strangers;
+    const found =
+      strangers.length === 1 && only !== undefined
+        ? `Port ${only.port} is taken by something else (${only.why}).`
+        : "Every port the heavy-run lock can use is taken by something else: " +
+          `${strangers.map((each) => `${each.port} (${each.why})`).join(", ")}.`;
     super(
-      `Port ${port} is taken by something else (${why}); set WEBFORGE_HEAVY_RUN_PORT to a free ` +
-        "port, the same one in every session on this machine.",
+      `${found} On Windows, \`netsh int ipv4 show excludedportrange protocol=tcp\` lists the ` +
+        "ports the system has reserved. Set WEBFORGE_HEAVY_RUN_PORT to a free port, the same one " +
+        "in every session on this machine.",
     );
-    this.port = port;
+    this.strangers = strangers;
   }
 }
 
 const portSchema = z.coerce.number().int().min(1).max(65_535);
 
-/** The lock's port: {@link HEAVY_RUN_PORT}, or `WEBFORGE_HEAVY_RUN_PORT` (for the tests). */
-export function heavyRunPort(env: NodeJS.ProcessEnv): number {
+/**
+ * The lock's ports: {@link HEAVY_RUN_PORTS}, or only `WEBFORGE_HEAVY_RUN_PORT` when it's set (for
+ * a machine where all five are unusable, and for the tests).
+ */
+export function heavyRunPorts(env: NodeJS.ProcessEnv): readonly number[] {
   const given = env.WEBFORGE_HEAVY_RUN_PORT;
-  if (given === undefined || given === "") return HEAVY_RUN_PORT;
+  if (given === undefined || given === "") return HEAVY_RUN_PORTS;
   const parsed = portSchema.safeParse(given);
   if (!parsed.success) {
     throw new Error(`WEBFORGE_HEAVY_RUN_PORT must be a port number (1 to 65535), not ${given}.`);
   }
-  return parsed.data;
+  return [parsed.data];
 }
 
 /** True when a variable is set to something other than "", "0" or "false". */
@@ -183,6 +224,30 @@ export function holderOf(port: number, times: AskTimes = {}): Promise<Holding> {
   });
 }
 
+/**
+ * Who holds the lock, asking each of `ports` at once: the holder on the first port that has one (a
+ * holder may sit on a later port when earlier ones were unusable as it claimed), else nobody when
+ * any port is free, else that every one is a stranger. Every stranger is listed either way.
+ */
+export async function holderOfAny(
+  ports: readonly number[],
+  times: AskTimes = {},
+): Promise<PortsHolding> {
+  const holdings = await Promise.all(
+    ports.map(async (port) => ({ port, holding: await holderOf(port, times) })),
+  );
+  const strangers: Stranger[] = [];
+  let held: { readonly holder: Holder; readonly port: number } | undefined;
+  let free = false;
+  for (const { port, holding } of holdings) {
+    if (holding.kind === "stranger") strangers.push({ port, why: holding.why });
+    else if (holding.kind === "free") free = true;
+    else held ??= { holder: holding.holder, port };
+  }
+  if (held !== undefined) return { kind: "held", ...held, strangers };
+  return free ? { kind: "free", strangers } : { kind: "stranger", strangers };
+}
+
 /** Listens on the port as `holder`: the lock, or the error code that stopped it. */
 function listen(holder: Holder, port: number): Promise<Lock | string> {
   const answer = `${GREETING}\n${JSON.stringify({ ...holder, started: holder.started.toISOString() })}\n`;
@@ -203,6 +268,7 @@ function listen(holder: Holder, port: number): Promise<Lock | string> {
       let released: Promise<void> | undefined;
       done({
         holder,
+        port,
         release: () => {
           released ??= new Promise((closed) => {
             for (const socket of sockets) socket.resetAndDestroy();
@@ -223,14 +289,14 @@ function sleep(ms: number): Promise<void> {
 export type Claimant = { readonly run: string; readonly worktree: string; readonly pid: number };
 
 /**
- * Claims the machine for `claimant` once: the lock (dated now), or who holds it, or that the port
- * is something else's. A holder that lets go while it's asked is tried again.
+ * Claims one port for `claimant` once: the lock (dated now), or who holds it, or that the port is
+ * something else's. A holder that lets go while it's asked is tried again.
  */
-export async function claim(
+async function claimPort(
   claimant: Claimant,
   port: number,
-  times: AskTimes = {},
-): Promise<Claim> {
+  times: AskTimes,
+): Promise<{ readonly kind: "claimed"; readonly lock: Lock } | Exclude<Holding, { kind: "free" }>> {
   const holder = (): Holder => ({
     run: claimant.run,
     worktree: folderName(claimant.worktree),
@@ -253,35 +319,73 @@ export async function claim(
   return { kind: "stranger", why: "it's in use, yet nothing answers on it" };
 }
 
+/**
+ * Claims the machine for `claimant` once, on the first of `ports` that isn't something else's: the
+ * lock, or who holds it, or that every port is something else's. Having got a port, it looks at
+ * the others and lets go if a holder sits on one. Each listens before it looks, so of two claimers
+ * on different ports the later one always sees the other: they never both run (both may let go,
+ * which is why {@link waitAndClaim} waits a random while after letting go).
+ */
+export async function claim(
+  claimant: Claimant,
+  ports: readonly number[],
+  times: AskTimes = {},
+): Promise<Claim> {
+  const strangers: Stranger[] = [];
+  for (const port of ports) {
+    const result = await claimPort(claimant, port, times);
+    if (result.kind === "held") return result;
+    if (result.kind === "stranger") {
+      strangers.push({ port, why: result.why });
+      continue;
+    }
+    const others = await Promise.all(
+      ports.filter((other) => other !== port).map((other) => holderOf(other, times)),
+    );
+    const other = others.find((holding) => holding.kind === "held");
+    if (other === undefined) return result;
+    await result.lock.release();
+    return { ...other, backedOff: true };
+  }
+  return { kind: "stranger", strangers };
+}
+
 /** How {@link waitAndClaim} waits. */
 export type WaitOptions = AskTimes & {
-  readonly port: number;
+  readonly ports: readonly number[];
   /** Told whom it waits for: at once, when the holder changes, and every `remindMs`. */
   readonly onWait: (holder: Holder) => void;
   /** How often to try again (3 seconds). */
   readonly pollMs?: number;
   /** How often to say again whom it waits for (3 minutes). */
   readonly remindMs?: number;
+  /**
+   * How long to wait, at random between the two, after letting go of a port because another
+   * holder sat on one (half a second to 3 seconds): two claimers that saw each other and both let
+   * go then try again at different moments.
+   */
+  readonly backOffMs?: readonly [number, number];
 };
 
 /**
  * Claims the machine, waiting for as long as another run holds it: it never gives up (a wait
  * that times out would start a heavy run beside another). Throws {@link StrangerOnPortError}
- * when the port is something else's.
+ * when every port is something else's.
  */
 export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Promise<Lock> {
-  const { port, onWait, pollMs = 3_000, remindMs = 180_000 } = options;
+  const { ports, onWait, pollMs = 3_000, remindMs = 180_000, backOffMs = [500, 3_000] } = options;
   let told: { readonly key: string; readonly at: number } | undefined;
   for (;;) {
-    const result = await claim(claimant, port, options);
+    const result = await claim(claimant, ports, options);
     if (result.kind === "claimed") return result.lock;
-    if (result.kind === "stranger") throw new StrangerOnPortError(port, result.why);
+    if (result.kind === "stranger") throw new StrangerOnPortError(result.strangers);
     const key = `${result.holder.pid} ${result.holder.started.toISOString()}`;
     if (told === undefined || told.key !== key || Date.now() - told.at >= remindMs) {
       onWait(result.holder);
       told = { key, at: Date.now() };
     }
-    await sleep(pollMs);
+    const [least, most] = backOffMs;
+    await sleep(result.backedOff ? least + Math.random() * (most - least) : pollMs);
   }
 }
 
@@ -411,7 +515,7 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
   const lock = await waitAndClaim(
     { run: run.run, worktree: run.worktree, pid: process.pid },
     {
-      port: heavyRunPort(run.env),
+      ports: heavyRunPorts(run.env),
       onWait: (holder) => run.log(waitingLine(holder)),
       ...(run.pollMs === undefined ? {} : { pollMs: run.pollMs }),
     },

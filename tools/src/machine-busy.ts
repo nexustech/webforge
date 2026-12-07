@@ -3,14 +3,14 @@
 //
 // Usage (the root "machine-busy" script):
 //   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs, 0 when none,
-//                          and 2 when it can't list the processes or the lock's port is something
-//                          else's
+//                          and 2 when it can't list the processes or every one of the lock's ports
+//                          is something else's (one that is gets a warning line)
 //   pnpm machine-busy --claim -- <command…>
 //                          claims the machine as a heavy script does (waiting its turn), runs the
 //                          command, and exits with its code: for a heavy command that isn't a script
 //
-// The heavy scripts claim the machine themselves (`tools/src/heavy-run.ts`, #2131): the lock's port
-// names its holder, which this asks first. The machine is busy while the port is held or the
+// The heavy scripts claim the machine themselves (`tools/src/heavy-run.ts`, #2131): the lock's
+// ports name its holder, which this asks first. The machine is busy while the lock is held or the
 // process list shows a heavy run, so a run started outside the scripts (`npx playwright test`), or
 // a container that outlived its run, still counts.
 //
@@ -34,9 +34,9 @@ import { basename, join, resolve } from "node:path";
 import {
   clock,
   type Holder,
-  type Holding,
-  heavyRunPort,
-  holderOf,
+  heavyRunPorts,
+  holderOfAny,
+  type PortsHolding,
   runClaimed,
   StrangerOnPortError,
   thisWorktree,
@@ -566,12 +566,22 @@ export function claimedRunName(command: string, args: readonly string[]): string
 }
 
 /**
- * What the port says, as the report needs it: its holder, or none. Throws
- * {@link StrangerOnPortError} when it's something else's.
+ * What the lock's ports say, as the report needs it: the holder, or none, and a warning for each
+ * port that's something else's. Throws {@link StrangerOnPortError} when every one is.
  */
-export function holderIn(holding: Holding, port: number): Holder | undefined {
-  if (holding.kind === "stranger") throw new StrangerOnPortError(port, holding.why);
-  return holding.kind === "held" ? holding.holder : undefined;
+export function holderIn(found: PortsHolding): {
+  readonly holder: Holder | undefined;
+  readonly warnings: readonly string[];
+} {
+  if (found.kind === "stranger") throw new StrangerOnPortError(found.strangers);
+  return {
+    holder: found.kind === "held" ? found.holder : undefined,
+    warnings: found.strangers.map(
+      ({ port, why }) =>
+        `Warning: port ${port}, one of the heavy-run lock's, is taken by something else (${why}); ` +
+        "the lock uses another.",
+    ),
+  };
 }
 
 if (import.meta.main) {
@@ -603,8 +613,8 @@ if (import.meta.main) {
         }),
       );
     }
-    const port = heavyRunPort(process.env);
-    const holder = holderIn(await holderOf(port), port);
+    const { holder, warnings } = holderIn(await holderOfAny(heavyRunPorts(process.env)));
+    for (const warning of warnings) console.error(warning);
     const now = new Date();
     const processes = listProcesses(process.platform, exec, now);
     const fromProcesses = heavyRuns(processes, {

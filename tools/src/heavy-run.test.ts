@@ -91,7 +91,7 @@ describe("heavy-run.ts", () => {
   it("names itself after its script while it holds the machine, in this process too", async () => {
     const port = await freePort();
     const out = join(tempDir(), "probe.json");
-    const held = await claim({ run: "bench", worktree: "w", pid: 1 }, port);
+    const held = await claim({ run: "bench", worktree: "w", pid: 1 }, [port]);
     if (held.kind !== "claimed") throw new Error(held.kind);
     locks.push(held.lock);
     const lines: string[] = [];
