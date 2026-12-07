@@ -3,18 +3,19 @@ import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
 import { ProjectStore } from "@webforge/storage";
-import { TYPESCRIPT_HOOK } from "@webforge/test-utils";
+import { heroPhoto, TYPESCRIPT_HOOK } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
+import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
 import { ProjectSession } from "./project-session.js";
-import { createStorageWriter, type WriterThread } from "./storage-writer.js";
+import { scoped } from "./project-session.test-helper.js";
+import type { SiteStore } from "./site-store.js";
+import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
+import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
 // Timeouts (#1052): the real writer thread starts on TypeScript's sources and writes 50 and 120 MB
 // files, seconds alone and far longer on a busy disk, so those tests set their own timeouts.
-
-/** The open site, as a call for its opening reaches it (R6, #663). */
-const scoped = (session: ProjectSession) => session.forSession(session.current()?.sessionId ?? "");
 
 const tempDir = tempDirFactory("webforge-storage-writer-");
 
@@ -45,6 +46,7 @@ const preparedAnswer = (id: number) => ({
   id,
   outcome: {
     status: "prepared",
+    token: id,
     hash: "a".repeat(64),
     size: 3,
     media: { kind: "image", mimeType: "image/jpeg", width: 4, height: 3 },
@@ -59,8 +61,8 @@ describe("createStorageWriter", () => {
     const start = vi.fn(() => fake.thread);
     const writer = createStorageWriter(start);
 
-    const first = writer.prepare("a.jpg", bytes(1));
-    const second = writer.prepare("b.txt", bytes(2));
+    const first = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
+    const second = writer.ask("prepare", { fileName: "b.txt", source: bytes(2) });
     fake.emit("message", { id: 2, outcome: { status: "rejected", reason: "not-text" } });
     fake.emit("message", preparedAnswer(1));
     // Settled already: ignored.
@@ -70,9 +72,9 @@ describe("createStorageWriter", () => {
     expect(prepared).toMatchObject({ status: "prepared", token: 1, hash: "a".repeat(64) });
     expect(await second).toEqual({ status: "rejected", reason: "not-text" });
     if (prepared.status !== "prepared") return;
-    const stored = writer.store(prepared, target);
-    fake.emit("message", { id: 3, outcome: { status: "stored" } });
-    expect(await stored).toEqual({ status: "stored" });
+    const stored = writer.ask("store", { prepared: prepared.token, ...target });
+    fake.emit("message", { id: 3, outcome: { status: "stored", hashes: ["a".repeat(64)] } });
+    expect(await stored).toEqual({ status: "stored", hashes: ["a".repeat(64)] });
     expect(fake.sent.map(({ message }) => message)).toContainEqual({
       id: 3,
       type: "store",
@@ -85,8 +87,8 @@ describe("createStorageWriter", () => {
   it("fails a step whose answer doesn't parse, or is another step's, rather than leaving it waiting", async () => {
     const fake = fakeThread();
     const writer = createStorageWriter(() => fake.thread);
-    const preparing = writer.prepare("a.jpg", bytes(1));
-    const storing = writer.prepare("b.jpg", bytes(2));
+    const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
+    const storing = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
 
     fake.emit("message", "noise");
     fake.emit("message", { id: 1, outcome: { status: "prepared" } });
@@ -100,9 +102,12 @@ describe("createStorageWriter", () => {
     const fake = fakeThread();
     const writer = createStorageWriter(() => fake.thread);
 
-    void writer.prepare("a.jpg", { data: new Uint8Array([1, 2, 3]) });
-    void writer.prepare("b.jpg", { data: new Uint8Array([9, 1, 2, 3]).subarray(1) });
-    void writer.prepare("c.jpg", { path: "C:Photosc.jpg" });
+    void writer.ask("prepare", { fileName: "a.jpg", source: { data: new Uint8Array([1, 2, 3]) } });
+    void writer.ask("prepare", {
+      fileName: "b.jpg",
+      source: { data: new Uint8Array([9, 1, 2, 3]).subarray(1) },
+    });
+    void writer.ask("prepare", { fileName: "c.jpg", source: { path: "C:Photosc.jpg" } });
 
     expect(fake.sent.map(({ transfer }) => transfer?.length)).toEqual([1, 0, 0]);
   });
@@ -112,7 +117,10 @@ describe("createStorageWriter", () => {
     const writer = createStorageWriter(() => fake.thread);
     const data = new Uint8Array([1, 2, 3]);
 
-    const putting = writer.putBlobs("site.wforge", [{ data, mime: "image/png" }]);
+    const putting = writer.ask("put-blobs", {
+      sitePath: "site.wforge",
+      blobs: [{ data, mime: "image/png" }],
+    });
     fake.emit("message", { id: 1, outcome: { status: "put", hashes: ["c".repeat(64)] } });
 
     expect(await putting).toEqual({ status: "put", hashes: ["c".repeat(64)] });
@@ -121,12 +129,17 @@ describe("createStorageWriter", () => {
       transfer: [],
     });
     expect(data.byteLength).toBe(3);
-    // An answer with a hash for each file, or none at all.
-    const short = writer.putBlobs("site.wforge", [{ data, mime: "image/png" }]);
-    fake.emit("message", { id: 2, outcome: { status: "put", hashes: [] } });
-    expect(await short).toEqual({ status: "failed" });
-    const cleaning = writer.cleanUp("site.wforge", {
-      keep: new Set(["d".repeat(64)]),
+    // Another kind's answer is no answer: failed. (A put's count of hashes is its caller's to
+    // check, `site-media.ts`: the outcome can't know how many files were asked for.)
+    const wrongKind = writer.ask("put-blobs", {
+      sitePath: "site.wforge",
+      blobs: [{ data, mime: "image/png" }],
+    });
+    fake.emit("message", { id: 2, outcome: { status: "stored", hashes: [] } });
+    expect(await wrongKind).toEqual({ status: "failed" });
+    const cleaning = writer.ask("clean-up", {
+      sitePath: "site.wforge",
+      keep: ["d".repeat(64)],
       vacuum: "always",
     });
     fake.emit("message", {
@@ -154,29 +167,33 @@ describe("createStorageWriter", () => {
       keep: ["d".repeat(64)],
       vacuum: "always",
     });
-    const wrong = writer.cleanUp("site.wforge");
-    fake.emit("message", { id: 4, outcome: { status: "stored" } });
+    const wrong = writer.ask("clean-up", { sitePath: "site.wforge" });
+    fake.emit("message", { id: 4, outcome: { status: "stored", hashes: [] } });
     expect(await wrong).toEqual({ status: "failed" });
   });
 
   it("stores several prepared imports in one step, by their tokens, in order (#1852)", async () => {
     const fake = fakeThread();
     const writer = createStorageWriter(() => fake.thread);
-    const first = writer.prepare("a.jpg", bytes(1));
-    const second = writer.prepare("b.jpg", bytes(2));
+    const first = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
+    const second = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
     fake.emit("message", preparedAnswer(1));
     fake.emit("message", preparedAnswer(2));
     const a = await first;
     const b = await second;
     if (a.status !== "prepared" || b.status !== "prepared") throw new Error("Not prepared");
 
-    const items = [
-      { prepared: b, mediaId: "oven", originalName: "b.jpg" },
-      { prepared: a, mediaId: "shop", originalName: "a.jpg" },
-    ];
-    const stored = writer.storeAll("site.wforge", items);
-    fake.emit("message", { id: 3, outcome: { status: "stored" } });
-    expect(await stored).toEqual({ status: "stored" });
+    const request = {
+      sitePath: "site.wforge",
+      items: [
+        { prepared: b.token, mediaId: "oven", originalName: "b.jpg" },
+        { prepared: a.token, mediaId: "shop", originalName: "a.jpg" },
+      ],
+    };
+    const stored = writer.ask("store-all", request);
+    const hashes = ["a".repeat(64), "a".repeat(64)];
+    fake.emit("message", { id: 3, outcome: { status: "stored", hashes } });
+    expect(await stored).toEqual({ status: "stored", hashes });
     expect(fake.sent.at(-1)?.message).toEqual({
       id: 3,
       type: "store-all",
@@ -188,7 +205,7 @@ describe("createStorageWriter", () => {
     });
 
     // Another step's answer is no answer: failed, not stored.
-    const again = writer.storeAll("site.wforge", items);
+    const again = writer.ask("store-all", request);
     fake.emit("message", { id: 4, outcome: { status: "skipped" } });
     expect(await again).toEqual({ status: "failed" });
   });
@@ -196,7 +213,7 @@ describe("createStorageWriter", () => {
   it("tells the thread to forget an import that goes no further", async () => {
     const fake = fakeThread();
     const writer = createStorageWriter(() => fake.thread);
-    const preparing = writer.prepare("a.jpg", bytes(1));
+    const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     fake.emit("message", preparedAnswer(1));
     const prepared = await preparing;
     if (prepared.status !== "prepared") throw new Error("not prepared");
@@ -211,11 +228,11 @@ describe("createStorageWriter", () => {
     const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeThread()).thread);
     const writer = createStorageWriter(start);
 
-    const lost = writer.prepare("a.jpg", bytes(1));
+    const lost = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     threads[0]?.emit("exit", 1);
     expect(await lost).toEqual({ status: "failed" });
 
-    const next = writer.prepare("b.jpg", bytes(2));
+    const next = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
     threads[1]?.emit("message", { id: 2, outcome: { status: "skipped" } });
     expect(await next).toEqual({ status: "skipped" });
     expect(start).toHaveBeenCalledTimes(2);
@@ -225,7 +242,7 @@ describe("createStorageWriter", () => {
     const fake = fakeThread();
     const onCrash = vi.fn();
     const writer = createStorageWriter(() => fake.thread, onCrash);
-    const preparing = writer.prepare("a.jpg", bytes(1));
+    const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
 
     await writer.stop();
 
@@ -252,6 +269,69 @@ describe("createStorageWriter", () => {
     threads[2]?.emit("exit", 0);
 
     expect(onCrash.mock.calls).toEqual([[{ error }], [{ exitCode: 7 }]]);
+  });
+});
+
+describe("StorageWriter.ask's types (#1989)", () => {
+  it("takes only its job's request, and is typed as that job's outcome", () => {
+    // Never run: what matters is how these lines typecheck.
+    const typed = (writer: StorageWriter, site: SiteStore) => {
+      const prepare = { fileName: "a.jpg", source: { path: "a.jpg" } };
+      expectTypeOf(writer.ask("prepare", prepare)).resolves.toEqualTypeOf<PrepareOutcome>();
+      expectTypeOf(
+        writer.ask("clean-up", { sitePath: "site.wforge" }),
+      ).resolves.toEqualTypeOf<CleanUpOutcome>();
+      // @ts-expect-error prepare's request, whole and valid, to put-blobs
+      void writer.ask("put-blobs", prepare);
+      // @ts-expect-error a job the writer doesn't take
+      void writer.ask("discard", { prepared: 1 });
+      // @ts-expect-error a field the request doesn't have
+      void writer.ask("clean-up", { sitePath: "site.wforge", vacuum: "always", keep: [], at: 1 });
+      // @ts-expect-error a store outside the writer's turn: only prepare needs no gate
+      void site.writer.ask("store", {
+        prepared: 1,
+        sitePath: "s",
+        mediaId: "m",
+        originalName: "a",
+      });
+    };
+
+    expect(typed).toBeTypeOf("function");
+  });
+});
+
+describe("inlineStorageWriter (#1989)", () => {
+  it("refuses a request past the protocol's limits, as the thread does", async () => {
+    const writer = inlineStorageWriter();
+    const blob = { data: new Uint8Array([1]), mime: "image/png" };
+
+    const tooMany = { sitePath: "site.wforge", blobs: Array.from({ length: 1001 }, () => blob) };
+    expect(await writer.ask("put-blobs", tooMany)).toEqual({ status: "failed" });
+    const noType = { sitePath: "site.wforge", blobs: [{ ...blob, mime: "" }] };
+    expect(await writer.ask("put-blobs", noType)).toEqual({ status: "failed" });
+  });
+
+  it("prepares under a token of its own, and forgets what it's told to", async () => {
+    const writer = inlineStorageWriter();
+    const prepare = { fileName: "a.jpg", source: { data: heroPhoto() } };
+
+    const first = await writer.ask("prepare", prepare);
+    const second = await writer.ask("prepare", prepare);
+    if (first.status !== "prepared" || second.status !== "prepared")
+      throw new Error("Not prepared");
+    expect(first.token).not.toBe(second.token);
+    writer.discard(first);
+    const sitePath = join(tempDir(), "Discard.wforge");
+    ProjectStore.create(sitePath, { name: "Discard" }).close();
+    const target = { sitePath, mediaId: "photo", originalName: "a.jpg" };
+
+    expect(await writer.ask("store", { prepared: first.token, ...target })).toEqual({
+      status: "failed",
+    });
+    expect(await writer.ask("store", { prepared: second.token, ...target })).toEqual({
+      status: "stored",
+      hashes: [second.hash],
+    });
   });
 });
 
@@ -294,18 +374,11 @@ describe("the storage writer thread (R13b)", () => {
     const writer = createStorageWriter(startThread);
     const blob = { data: new Uint8Array([1]), mime: "image/png" };
 
-    // Past the protocol's limit of 1000 files, which only the thread checks.
-    expect(
-      await writer.putBlobs(
-        "site.wforge",
-        Array.from({ length: 1001 }, () => blob),
-      ),
-    ).toEqual({
-      status: "failed",
-    });
-    expect(await writer.putBlobs("site.wforge", [{ ...blob, mime: "" }])).toEqual({
-      status: "failed",
-    });
+    // Past the protocol's limit of 1000 files, which the thread checks as it reads the message.
+    const tooMany = { sitePath: "site.wforge", blobs: Array.from({ length: 1001 }, () => blob) };
+    expect(await writer.ask("put-blobs", tooMany)).toEqual({ status: "failed" });
+    const noType = { sitePath: "site.wforge", blobs: [{ ...blob, mime: "" }] };
+    expect(await writer.ask("put-blobs", noType)).toEqual({ status: "failed" });
     await writer.stop();
   });
 

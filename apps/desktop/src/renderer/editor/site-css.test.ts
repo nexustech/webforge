@@ -625,6 +625,30 @@ describe("connectSiteCss", () => {
     expect(compile).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the styles shown while a later compile fails, as when its worker restarts (#1989)", async () => {
+    const { engine, compile, reply, edit } = setup((n) =>
+      n === 0
+        ? { status: "compiled", css: ".css0{}", bodyClass: "bg-base-100" }
+        : { status: "failed" },
+    );
+    await reply(0);
+
+    edit("Changed theme", (draft) => {
+      draft.theme = { ...DEFAULT_THEME, preset: "dark" };
+    });
+    await reply(1);
+
+    // Nothing replaces the last styles: the canvas never shows the page unstyled.
+    expect(engine.setSiteCss).toHaveBeenCalledOnce();
+    expect(engine.setSiteCss).toHaveBeenCalledWith(".css0{}", "bg-base-100");
+    // The theme is asked for again with the next change, from the new worker.
+    edit("Edited Heading text", (draft) => {
+      const heading = firstHeading(draft);
+      if (heading !== undefined) heading.text = "Again";
+    });
+    expect(compile).toHaveBeenCalledTimes(3);
+  });
+
   it("handles a compile call that rejects, and tries again after the next change", async () => {
     const session = sessionWith();
     const compile = vi.fn(() => Promise.reject(new Error("IPC failed")));

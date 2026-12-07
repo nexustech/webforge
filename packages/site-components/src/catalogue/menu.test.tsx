@@ -1,32 +1,12 @@
 import { t } from "@webforge/i18n/components";
 import type { NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
-import { renderNodesToHtml } from "../render-static.js";
+import { describe, expect, it } from "vitest";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { siteLibrary } from "./index.js";
 
 /** The Menu's HTML with `props` over its defaults, as the export renders it. */
 function renderMenu(props: Readonly<Record<string, unknown>> = {}): string {
-  const defaults = siteLibrary.components.Menu?.defaults;
-  return renderNodesToHtml(
-    [{ type: "Menu", props: { id: "menu", ...defaults, ...props } }],
-    siteLibrary,
-    EDITOR_RENDER_CONTEXT,
-  );
-}
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
-/** A page of `html`, to query. */
-function page(html: string) {
-  const happy = new Window();
-  windows.push(happy);
-  happy.document.body.innerHTML = html;
-  return happy.document;
+  return renderComponent("Menu", props);
 }
 
 /** A dish with `props`. */
@@ -37,7 +17,7 @@ const dish = (id: string, props: Readonly<Record<string, unknown>> = {}): NodeDo
 
 describe("the Food and drink menu (6.17a, #1137)", () => {
   it("starts with a café's breakfast and drinks, each group under its heading", () => {
-    const doc = page(renderMenu());
+    const doc = pageOf(renderMenu());
 
     expect(doc.querySelector(".site-food-menu h2")?.textContent).toBe(t("starter.menuTitle"));
     expect([...doc.querySelectorAll(".site-food-menu h3")].map((each) => each.textContent)).toEqual(
@@ -59,7 +39,7 @@ describe("the Food and drink menu (6.17a, #1137)", () => {
   });
 
   it("joins each name to its price with dots, hidden from screen readers", () => {
-    const doc = page(renderMenu({ items: [dish("Scone")] }));
+    const doc = pageOf(renderMenu({ items: [dish("Scone")] }));
     const row = doc.querySelector(".site-food-menu-item > div");
     const leader = row?.querySelector(".site-food-menu-leader");
 
@@ -80,7 +60,7 @@ describe("the Food and drink menu (6.17a, #1137)", () => {
   });
 
   it("starts a group only where a dish has a heading", () => {
-    const doc = page(
+    const doc = pageOf(
       renderMenu({
         items: [
           dish("Soup", { heading: "Lunch" }),
@@ -101,7 +81,7 @@ describe("the Food and drink menu (6.17a, #1137)", () => {
   });
 
   it("leaves the dots out on the site when a dish has no price", () => {
-    const doc = page(renderMenu({ items: [dish("Specials", { price: " " })] }));
+    const doc = pageOf(renderMenu({ items: [dish("Specials", { price: " " })] }));
 
     expect(doc.querySelector(".site-food-menu-leader")).toBeNull();
     expect(doc.querySelector(".site-food-menu-price")).toBeNull();
@@ -109,7 +89,7 @@ describe("the Food and drink menu (6.17a, #1137)", () => {
   });
 
   it("has no button or period, unlike Pricing's plans", () => {
-    const doc = page(renderMenu());
+    const doc = pageOf(renderMenu());
 
     expect(doc.querySelector(".site-food-menu a")).toBeNull();
     expect(Object.keys(siteLibrary.components.MenuItem?.fields ?? {})).toEqual([
@@ -121,7 +101,7 @@ describe("the Food and drink menu (6.17a, #1137)", () => {
   });
 
   it("has a class of its own, apart from the Header's menu on a phone", () => {
-    const doc = page(renderMenu());
+    const doc = pageOf(renderMenu());
 
     expect(doc.querySelector("section")?.classList.contains("site-food-menu")).toBe(true);
     expect(doc.querySelector(".site-menu")).toBeNull();

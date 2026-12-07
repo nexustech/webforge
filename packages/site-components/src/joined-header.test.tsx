@@ -1,7 +1,7 @@
 import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
+import { pageOf } from "./component-test-kit.test-helper.js";
 import { belowHeaderOf, joinedHeaderOf, onDarkGround } from "./joined-header.js";
 import { type ComponentLibrary, EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
@@ -35,11 +35,6 @@ const text = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
 const joined = (headerNodes: readonly NodeDoc[], content: readonly NodeDoc[]) =>
   joinedHeaderOf({ header: headerNodes, content }, siteLibrary);
 
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
 /** A page's Header and main as the export renders them, in one document to query. */
 function rendered(headerNodes: readonly NodeDoc[], content: readonly NodeDoc[]) {
   const page = renderPage({ header: headerNodes, content, footer: [] }, siteLibrary, {
@@ -53,11 +48,7 @@ function rendered(headerNodes: readonly NodeDoc[], content: readonly NodeDoc[]) 
       alt: "",
     }),
   });
-  const happy = new Window();
-  windows.push(happy);
-  const { document } = happy;
-  document.body.innerHTML = `${page.header}<main>${page.main}</main>`;
-  return document;
+  return pageOf(`${page.header}<main>${page.main}</main>`);
 }
 
 describe("joinedHeaderOf (HH-1)", () => {
@@ -514,10 +505,7 @@ describe("the Header's logo for dark backgrounds (HH-2)", () => {
       darkGrounds: lightTheme,
       ...context,
     });
-    const happy = new Window();
-    windows.push(happy);
-    happy.document.body.innerHTML = page.header;
-    return [...happy.document.querySelectorAll("header picture")].map((picture) => ({
+    return [...pageOf(page.header).querySelectorAll("header picture")].map((picture) => ({
       src: picture.querySelector("img")?.getAttribute("src"),
       alt: picture.querySelector("img")?.getAttribute("alt"),
       webp: picture.querySelector("source")?.getAttribute("srcset"),

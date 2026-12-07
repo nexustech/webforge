@@ -1,18 +1,12 @@
 import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
 import { siteLibrary, starterLayout } from "../catalogue/index.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderPage } from "../render-static.js";
 
 // The "joined" behaviour (HH-1) on a Header joined to its page's first section, as the export
 // renders the page.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 /** A reversed Text section, the page's first. */
 const reversed: NodeDoc = {
@@ -25,8 +19,7 @@ const reversed: NodeDoc = {
  * `sticky.js` run on it, as `webforge.js` runs them; the Header's height is `height`.
  */
 function page(props: Record<string, unknown>, height = 72) {
-  const happy = new Window({ width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   const [header] = starterLayout("Bakery").header;
@@ -45,12 +38,7 @@ function page(props: Record<string, unknown>, height = 72) {
   if (element === null) throw new Error("No joined header");
   Object.defineProperty(element, "offsetHeight", { value: height, configurable: true });
   for (const name of ["joined", "sticky"] as const) {
-    new Function("document", "window", "HTMLElement", "ResizeObserver", BEHAVIOUR_SCRIPTS[name])(
-      document,
-      window,
-      window.HTMLElement,
-      undefined,
-    );
+    runBehaviour(name, window, { ResizeObserver: undefined });
   }
   const scrollTo = (y: number) => {
     Object.defineProperty(window, "scrollY", { value: y, configurable: true });
@@ -104,8 +92,7 @@ describe("the joined behaviour (HH-1)", () => {
  * `top` px down the page, which the test can change.
  */
 function filledPage(props: Record<string, unknown>, openedAt = 0) {
-  const happy = new Window({ width: 960, height: 600 });
-  windows.push(happy);
+  const happy = openWindow({ width: 960, height: 600 });
   const window = happy as unknown as typeof globalThis;
   Object.defineProperty(window, "scrollY", { value: openedAt, configurable: true });
   const { document } = window;
@@ -141,12 +128,7 @@ function filledPage(props: Record<string, unknown>, openedAt = 0) {
       watched.push({ target, callback: this.#callback });
     }
   }
-  new Function("document", "window", "HTMLElement", "ResizeObserver", BEHAVIOUR_SCRIPTS.joined)(
-    document,
-    window,
-    window.HTMLElement,
-    Watch,
-  );
+  runBehaviour("joined", window, { ResizeObserver: Watch });
   const scrollTo = (y: number) => {
     Object.defineProperty(window, "scrollY", { value: y, configurable: true });
     window.dispatchEvent(new window.Event("scroll"));

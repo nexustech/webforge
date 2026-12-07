@@ -1,14 +1,8 @@
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it } from "vitest";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { describe, expect, it } from "vitest";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 
 // The "animate" behaviour (2.12, F-DS-5) on a page of three sections with an entrance: the first
 // in view as the page loads, the others below it.
-
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
 
 type Watcher = {
   readonly callback: (entries: { target: Element; isIntersecting: boolean }[]) => void;
@@ -25,8 +19,7 @@ type Watcher = {
  * the site's stylesheet still loading.
  */
 function page({ reduced = false, observer = true, loading = false } = {}) {
-  const happy = new Window({ width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = ["top", "middle", "bottom"]
@@ -64,20 +57,7 @@ function page({ reduced = false, observer = true, loading = false } = {}) {
       this.observed.delete(target);
     }
   }
-  new Function(
-    "document",
-    "window",
-    "HTMLElement",
-    "HTMLLinkElement",
-    "IntersectionObserver",
-    BEHAVIOUR_SCRIPTS.animate ?? "",
-  )(
-    document,
-    window,
-    window.HTMLElement,
-    window.HTMLLinkElement,
-    observer ? FakeObserver : undefined,
-  );
+  runBehaviour("animate", window, { IntersectionObserver: observer ? FakeObserver : undefined });
   const shown = () => [...document.querySelectorAll("[data-wf-shown]")].map((each) => each.id);
   const done = () => [...document.querySelectorAll("[data-wf-done]")].map((each) => each.id);
   const marked = () => document.documentElement.hasAttribute("data-wf-animate");

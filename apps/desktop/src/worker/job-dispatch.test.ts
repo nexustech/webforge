@@ -119,4 +119,18 @@ describe("createJobDispatch (A14)", () => {
       { message: "progress", id: 4, progress: { stage: "writing" } },
     ]);
   });
+
+  it("takes for each kind only a handler that answers its outcome (#1989)", () => {
+    // Never run: what matters is that these lines don't typecheck.
+    const misuse = (): Partial<JobHandlers> => ({
+      // @ts-expect-error a compile-css job's answer, from the class catalogue's handler
+      "class-catalogue": () => ({ type: "css", css: ".btn{}", bodyClass: "" }),
+      // @ts-expect-error an export's answer to a preview
+      preview: async () => ({ type: "cancelled" }),
+      // @ts-expect-error an item's HTML for a thumbnail
+      thumbnail: async () => ({ type: "item-html", html: null }),
+    });
+
+    expect(misuse).toBeTypeOf("function");
+  });
 });

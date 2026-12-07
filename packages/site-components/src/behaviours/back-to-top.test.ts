@@ -1,20 +1,13 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
-import { Window } from "happy-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { backToTopHtml } from "../back-to-top.js";
-import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 
 // The "back-to-top" behaviour (F-CM-9, 2.9b) on the button as the export writes it.
 
-const windows: Window[] = [];
-afterEach(async () => {
-  for (const happy of windows.splice(0)) await happy.happyDOM.close();
-});
-
 /** A page with the button, 768 px high, `back-to-top.js` run on it; less motion if `still`. */
 function page({ still = false } = {}) {
-  const happy = new Window({ width: 1024, height: 768 });
-  windows.push(happy);
+  const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
   document.body.innerHTML = `<a href="#first">First link</a>${backToTopHtml(siteTextFor("en"))}`;
@@ -23,11 +16,7 @@ function page({ still = false } = {}) {
   })) as typeof window.matchMedia;
   const scrolls = vi.fn();
   window.scrollTo = scrolls as typeof window.scrollTo;
-  new Function("document", "window", "HTMLElement", BEHAVIOUR_SCRIPTS["back-to-top"] ?? "")(
-    document,
-    window,
-    window.HTMLElement,
-  );
+  runBehaviour("back-to-top", window);
   const nav = document.querySelector<HTMLElement>("[data-wf-back-to-top]");
   const button = nav?.querySelector<HTMLElement>("a");
   if (nav == null || button == null) throw new Error("No back-to-top button");
