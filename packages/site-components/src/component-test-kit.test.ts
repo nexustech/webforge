@@ -1,5 +1,4 @@
-import type { Window } from "happy-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { siteLibrary, starterLayout } from "./catalogue/index.js";
 import {
   openWindow,
@@ -13,19 +12,28 @@ import { renderNodesToHtml } from "./render-static.js";
 // The site components' test kit (#1982).
 
 describe("the site components' test kit", () => {
-  let earlier: Window | undefined;
-
-  it("opens a window of its own for each page", () => {
-    earlier = openWindow();
+  it("opens a window of its own for each page, and closes them after the test", () => {
+    const happy = openWindow();
     const page = pageOf('<p class="greeting">Hello</p>');
+    // Runs after the test's after-hooks, the kit's included, which close its windows.
+    onTestFinished(() => {
+      expect(happy.closed).toBe(true);
+      expect(page.defaultView).toBeNull();
+    });
 
     expect(page.querySelector(".greeting")?.textContent).toBe("Hello");
-    expect(page).not.toBe(earlier.document);
-    expect(earlier.closed).toBe(false);
+    expect(page).not.toBe(happy.document);
+    expect(happy.closed).toBe(false);
   });
 
-  it("closes a test's windows after it", () => {
-    expect(earlier?.closed).toBe(true);
+  it("names a component by its type in kebab case unless given an id", () => {
+    // A Contact form draws its id into its fields' ids, so its HTML shows which it was given.
+    expect(renderComponent("ContactForm")).toBe(
+      renderComponent("ContactForm", { id: "contact-form" }),
+    );
+    expect(renderComponent("ContactForm")).not.toBe(
+      renderComponent("ContactForm", { id: "contactform" }),
+    );
   });
 
   it("renders a component over its defaults, with its type as its id unless given one", () => {

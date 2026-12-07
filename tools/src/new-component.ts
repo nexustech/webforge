@@ -183,7 +183,7 @@ export function testFile(names: Names): string {
     "",
     `describe("the ${names.label}", () => {`,
     '  it("renders with its starter text, as the Add panel places it", () => {',
-    `    const html = renderComponent("${names.pascal}", { id: "${names.file}" });`,
+    `    const html = renderComponent("${names.pascal}");`,
     "",
     `    expect(html).toContain('class="site-${names.file}');`,
     `    expect(html).toContain(t("starter.${names.camel}Text"));`,

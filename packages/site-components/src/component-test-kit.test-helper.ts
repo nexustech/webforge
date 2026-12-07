@@ -20,14 +20,18 @@ afterEach(async () => {
   for (const happy of opened.splice(0)) await happy.happyDOM.close();
 });
 
-/** A happy-dom window of its own, closed after the test. */
+/**
+ * A happy-dom window of its own, closed after the test. Open it inside a test only: the kit closes
+ * every window after each test, so one opened at a describe's level, in `beforeAll` or as the
+ * module loads would be closed after the first.
+ */
 export function openWindow(options?: WindowOptions): Window {
   const happy = new Window(options);
   opened.push(happy);
   return happy;
 }
 
-/** A page of `html` in a window of its own, to query. */
+/** A page of `html` in a window of its own, to query: inside a test only, as {@link openWindow}. */
 export function pageOf(html: string, options?: WindowOptions) {
   const { document } = openWindow(options);
   document.body.innerHTML = html;
@@ -36,7 +40,8 @@ export function pageOf(html: string, options?: WindowOptions) {
 
 /**
  * The component `type` with `props` over its defaults, as the export renders it (with the editor's
- * render context unless `context` is given). Its id is `type` in lower case unless `props` sets one.
+ * render context unless `context` is given). Its id is `type` in kebab case (`PriceList` is
+ * `price-list`, as `pnpm new-component` names its files) unless `props` sets one.
  */
 export function renderComponent(
   type: string,
@@ -44,10 +49,17 @@ export function renderComponent(
   context: RenderContext = EDITOR_RENDER_CONTEXT,
 ): string {
   const defaults = siteLibrary.components[type]?.defaults;
-  const id = typeof props.id === "string" ? props.id : type.toLowerCase();
+  const id = typeof props.id === "string" ? props.id : kebab(type);
   const node: NodeDoc = { type, props: { ...defaults, ...props, id } };
   return renderNodesToHtml([node], siteLibrary, context);
 }
+
+/** `type` in kebab case, split before each capital as `namesOf` in `tools/src/lib/names.ts` does. */
+const kebab = (type: string) =>
+  type
+    .split(/(?=[A-Z])/)
+    .map((word) => word.toLowerCase())
+    .join("-");
 
 /**
  * The DOM's names a behaviour is given from its window, beside `document` and `window`: what the

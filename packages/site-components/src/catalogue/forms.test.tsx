@@ -6,16 +6,15 @@ import {
   type SharedSectionId,
 } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-
-/** The sample site's service, Formspree, reads its honeypot by this name (B6). */
-const HONEYPOT_NAME = "_gotcha";
-
 import { pageOf } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
 import { createFieldNames, emailFieldName, fieldNameBase } from "./forms.js";
 import { siteLibrary } from "./index.js";
+
+/** The sample site's service, Formspree, reads its honeypot by this name (B6). */
+const HONEYPOT_NAME = "_gotcha";
 
 /** `node` as the export renders it, parsed. */
 function drawn(node: NodeDoc, context: RenderContext = EDITOR_RENDER_CONTEXT) {
