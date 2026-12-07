@@ -1,7 +1,10 @@
 import { cn } from "../../lib/cn.js";
 
 /**
- * Styles shared by the Edit panel's single-line controls: compact (28 px), on the input colour.
+ * The look of a control the person types in or chooses from: compact (28 px), on the input colour.
+ * New code draws editor-ui's `Input`, `Textarea` or `Select`, which own it (#2000); the app's files
+ * that still put it on an `<input>`, `<textarea>` or `<select>` move over as they're next changed
+ * (#2140 lists them), and a button drawn as a control (the colour picker's) keeps it.
  * Disabled, it looks off as well as reading so (#1744): the muted fill a disabled button has, and
  * the faint `border` edge, under 3:1 on what it sits on, as an inactive control's may be.
  */

@@ -61,84 +61,89 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       : dialog.showOpenDialog(parent, options);
   };
 
+  /**
+   * Asks where to save: a test's answer, if it has one, else the system's dialog, which asks before
+   * replacing a file of that name. None when cancelled.
+   */
+  const saveFile = async (options: SaveDialogOptions): Promise<string | undefined> => {
+    const answer = await parts.testAnswer("save");
+    if (answer !== undefined) return answer.path;
+    const result = await save(options);
+    return result.canceled || result.filePath === "" ? undefined : result.filePath;
+  };
+  /** Asks for one file, or a folder: a test's answer, if it has one, else the system's dialog. */
+  const openFile = async (
+    options: OpenDialogOptions,
+    kind: "open" | "folder" = "open",
+  ): Promise<string | undefined> => {
+    const answer = await parts.testAnswer(kind);
+    if (answer !== undefined) return answer.path;
+    const result = await open(options);
+    return result.canceled ? undefined : result.filePaths[0];
+  };
+  /** Asks for files: a test's answer, as one file, if it has one, else the system's dialog. */
+  const openFiles = async (options: OpenDialogOptions): Promise<string[] | undefined> => {
+    const answer = await parts.testAnswer("open");
+    if (answer !== undefined) return answer.path === undefined ? undefined : [answer.path];
+    const result = await open(options);
+    return result.canceled ? undefined : result.filePaths;
+  };
+
   return {
     project: {
-      chooseNewProjectPath: async (siteName) => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        const result = await save({
+      chooseNewProjectPath: (siteName) =>
+        saveFile({
           title: t("site.newDialogTitle"),
           defaultPath: `${safeFileName(siteName, t("site.untitledName"))}${PROJECT_EXTENSION}`,
           filters: projectFilters,
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
-      chooseProjectToOpen: async () => {
-        const answer = await parts.testAnswer("open");
-        if (answer !== undefined) return answer.path;
-        const result = await open({
+        }),
+      chooseProjectToOpen: () =>
+        openFile({
           title: t("site.openDialogTitle"),
           filters: projectFilters,
           properties: ["openFile"],
-        });
-        return result.canceled ? undefined : result.filePaths[0];
-      },
-      chooseSiteZipToSave: async (siteName) => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        // The system's dialog asks before replacing a file of that name.
-        const result = await save({
+        }),
+      chooseSiteZipToSave: (siteName) =>
+        saveFile({
           title: t("site.zip.saveDialogTitle"),
           defaultPath: `${safeFileName(siteName, t("site.untitledName"))}.zip`,
           filters: siteZipFilters,
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
-      chooseKeptCopyToSave: async (fileName) => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        // The system's dialog asks before replacing a file of that name.
-        const result = await save({
+        }),
+      chooseKeptCopyToSave: (fileName) =>
+        saveFile({
           title: t("site.keptCopy.saveDialogTitle"),
           defaultPath: `${fileName}${PROJECT_EXTENSION}`,
           filters: projectFilters,
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
-      chooseSiteZipToOpen: async () => {
-        const answer = await parts.testAnswer("open");
-        if (answer !== undefined) return answer.path;
-        const result = await open({
+        }),
+      chooseSiteZipToOpen: () =>
+        openFile({
           title: t("site.zip.openDialogTitle"),
           filters: siteZipFilters,
           properties: ["openFile"],
-        });
-        return result.canceled ? undefined : result.filePaths[0];
-      },
+        }),
     },
     export: {
-      chooseExportFolder: async () => {
-        const answer = await parts.testAnswer("folder");
-        if (answer !== undefined) return answer.path;
-        const result = await open({
-          title: t("export.dialogTitle"),
-          properties: ["openDirectory", "createDirectory", "promptToCreate"],
-        });
-        return result.canceled ? undefined : result.filePaths[0];
-      },
-      chooseExportZip: async (siteName) => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        // The system's dialog asks before replacing a file of that name.
-        const result = await save({
+      chooseExportFolder: () =>
+        openFile(
+          {
+            title: t("export.dialogTitle"),
+            properties: ["openDirectory", "createDirectory", "promptToCreate"],
+          },
+          "folder",
+        ),
+      chooseExportZip: (siteName) =>
+        saveFile({
           title: t("export.zipDialogTitle"),
           defaultPath: `${safeFileName(siteName, t("site.untitledName"))}.zip`,
           filters: [{ name: t("export.zipFileType"), extensions: ["zip"] }],
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
+        }),
     },
     media: {
+      // No test answer: the answers file has one "open" answer, which Open Site uses, and a test
+      // that opens a site and then adds files would get the site's path. The E2E tests stub this
+      // dialog in main instead (`stubFileDialogs`). Import Posts' files and the publish key file
+      // are asked for in an open site too, but no E2E test reaches them; one that does takes
+      // their test answer out the same way, or stubs the dialog.
       chooseMediaFiles: async () => {
         const result = await open({
           title: t("site.media.chooseTitle"),
@@ -154,37 +159,26 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       },
     },
     posts: {
-      choosePostFiles: async () => {
-        const answer = await parts.testAnswer("open");
-        if (answer !== undefined) return answer.path === undefined ? undefined : [answer.path];
-        const result = await open({
+      choosePostFiles: () =>
+        openFiles({
           title: t("blog.import.chooseTitle"),
           filters: [
             { name: t("blog.import.fileType"), extensions: ["md", "markdown", "txt", "csv"] },
           ],
           properties: ["openFile", "multiSelections"],
-        });
-        return result.canceled ? undefined : result.filePaths;
-      },
+        }),
     },
     diagnostics: {
-      chooseReportToSave: async () => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        const result = await save({
+      chooseReportToSave: () =>
+        saveFile({
           title: t("diagnostics.save.title"),
           defaultPath: `${safeFileName(t("diagnostics.save.fileName"), "diagnostics")}.json`,
           filters: [{ name: t("diagnostics.save.fileType"), extensions: ["json"] }],
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
+        }),
     },
     preview: {
-      choosePageFileToSave: async (pageName, kind) => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        // The system's dialog asks before replacing a file of that name.
-        const result = await save({
+      choosePageFileToSave: (pageName, kind) =>
+        saveFile({
           title: t(kind === "png" ? "preview.save.imageTitle" : "preview.save.pdfTitle"),
           defaultPath: `${safeFileName(pageName, t("preview.save.untitled"))}.${kind}`,
           filters: [
@@ -193,34 +187,20 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
               extensions: [kind],
             },
           ],
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
+        }),
     },
     report: {
-      chooseScreenshotToSave: async () => {
-        const answer = await parts.testAnswer("save");
-        if (answer !== undefined) return answer.path;
-        // The system's dialog asks before replacing a file of that name.
-        const result = await save({
+      chooseScreenshotToSave: () =>
+        saveFile({
           title: t("help.report.screenshot.saveTitle"),
           defaultPath: `${safeFileName(t("help.report.screenshot.fileName"), "screenshot")}.png`,
           filters: [{ name: t("help.report.screenshot.fileType"), extensions: ["png"] }],
-        });
-        return result.canceled || result.filePath === "" ? undefined : result.filePath;
-      },
+        }),
     },
     publish: {
       // Any file: key files often have no extension (`id_ed25519`).
-      chooseKeyFile: async () => {
-        const answer = await parts.testAnswer("open");
-        if (answer !== undefined) return answer.path;
-        const result = await open({
-          title: t("publish.keyFile.chooseTitle"),
-          properties: ["openFile"],
-        });
-        return result.canceled ? undefined : result.filePaths[0];
-      },
+      chooseKeyFile: () =>
+        openFile({ title: t("publish.keyFile.chooseTitle"), properties: ["openFile"] }),
     },
   };
 }

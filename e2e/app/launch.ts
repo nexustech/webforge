@@ -48,12 +48,12 @@ export function electronCommand(): { executablePath: string; env: Record<string,
         entry[1] !== undefined && entry[0] !== "ELECTRON_RENDERER_URL",
     ),
   );
-  // Main's AI bridge on its globals, for ai-commands.spec.ts (E2E_AI_VARIABLE in main's ai-ipc.ts),
-  // a line on stderr once it has closed (E2E_CLOSED_VARIABLE in main's e2e-closed.ts, #534), and
-  // Download and bundle's network stood in for, so no test reaches another website
-  // (E2E_BUNDLE_VARIABLE in main's bundle-download.ts, 3.9), and the phone preview on 127.0.0.1
-  // (E2E_PHONE_VARIABLE in main's network-address.ts, #748). The rule: no E2E test listens on an
-  // address beyond this computer, or Windows Firewall asks about each worktree's Electron.
+  // The switches main reads only in an unpackaged app, each named in main's e2e-hooks.ts (#1972):
+  // main's AI bridge on its globals, for ai-commands.spec.ts; a line on stderr once it has closed
+  // (#534); Download and bundle's network stood in for, so no test reaches another website (3.9);
+  // the fonts' downloads from Fontsource stood in for too; and the phone preview on 127.0.0.1
+  // (#748). The rule: no E2E test listens on an address beyond
+  // this computer, or Windows Firewall asks about each worktree's Electron.
   return {
     executablePath,
     env: {

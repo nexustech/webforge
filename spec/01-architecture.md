@@ -241,12 +241,14 @@ type SiteStore = {
     none: (reason: StaleReason) => T,
   ): Promise<T>; // 'shared' | 'exclusive'; 'no-site' | 'stale-session'
   writerTurn<T>(
-    work: (path: string, writer: Pick<StorageWriter, "store" | "putBlobs">) => Promise<T>,
+    work: (path: string, writer: Pick<StorageWriter, "ask">) => Promise<T>,
     none: (reason: StaleReason | "read-only") => T,
   ): Promise<T>; // the storage writer's exclusive turn (R13b); 'read-only': a file it can't write
+  // writer.ask("store", request): each job by its kind, as shared/storage-writer-protocol.ts's
+  // WRITER_JOBS pairs it with its request and outcome (#1989)
   staleReason(): StaleReason | undefined;
   openPath(): string | undefined;
-  readonly writer: Pick<StorageWriter, "prepare" | "discard">;
+  readonly writer: { readonly ask: WriterAsk<"prepare"> } & Pick<StorageWriter, "discard">; // prepare needs no gate
 };
 
 // packages/pipeline: pipeline.ts and build.ts

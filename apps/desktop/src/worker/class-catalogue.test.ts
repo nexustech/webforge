@@ -16,13 +16,13 @@ describe("createClassCatalogues (#276)", () => {
       const answer = createClassCatalogues(load);
       const theme = { ...DEFAULT_THEME, preset: "light" };
 
-      const listed = await answer({ type: "class-catalogue", theme });
+      const listed = await answer.catalogue({ type: "class-catalogue", theme });
       expect(listed).toMatchObject({ type: "class-catalogue" });
       if (listed.type !== "class-catalogue") return;
       expect(listed.classes).toContain("bg-primary");
       expect(listed.variants).toContain("md");
 
-      const css = await answer({ type: "class-css", theme, classes: ["btn", "pading-4"] });
+      const css = await answer.css({ type: "class-css", theme, classes: ["btn", "pading-4"] });
       expect(css).toMatchObject({ type: "class-css" });
       if (css.type !== "class-css") return;
       expect(css.css[0]).toContain(".btn");
@@ -37,7 +37,9 @@ describe("createClassCatalogues (#276)", () => {
       throw new Error("C:Users\rosa\no-tailwind");
     });
 
-    await expect(answer({ type: "class-catalogue", theme: DEFAULT_THEME })).resolves.toEqual({
+    await expect(
+      answer.catalogue({ type: "class-catalogue", theme: DEFAULT_THEME }),
+    ).resolves.toEqual({
       type: "classes-failed",
     });
   });

@@ -9,7 +9,7 @@ import {
   type SystemClipboard,
 } from "./clipboard.js";
 import { registerClipboardHandlers } from "./clipboard-ipc.js";
-import { ProjectSession } from "./project-session.js";
+import { sessionForTest } from "./project-session.test-helper.js";
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
@@ -107,7 +107,7 @@ describe("registerClipboardHandlers (1.25)", () => {
   it("stores nothing in a site a hand-off opened while the clipboard was being read (R6)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const dir = tempDir();
-    const project = new ProjectSession();
+    const project = sessionForTest();
     const opened = await project.create(join(dir, "Bakery.wforge"));
     if (opened.status !== "opened") throw new Error("not opened");
     // The clipboard answers only once the hand-off below has opened another site.

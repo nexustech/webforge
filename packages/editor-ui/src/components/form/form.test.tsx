@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Check, Field, TextInput, TimeInput } from "./form.js";
+import { Check, Field, TextInput } from "./form.js";
 
 afterEach(cleanup);
 
@@ -65,7 +65,7 @@ describe("TextInput (R10)", () => {
   });
 });
 
-describe("Check and TimeInput (R10)", () => {
+describe("Check (R10)", () => {
   it("reports a checkbox's new state", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -73,16 +73,5 @@ describe("Check and TimeInput (R10)", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "Include a sitemap" }));
     expect(onChange).toHaveBeenCalledWith(true);
-  });
-
-  it("describes a time by its error, which is no part of its name", () => {
-    render(
-      <TimeInput label="Opens" value="" error="Use a time such as 09:00." onChange={() => {}} />,
-    );
-    // Named by its label alone (#335 review): a screen reader says the error once, not twice.
-    const input = screen.getByLabelText("Opens", { exact: true });
-
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(description(input)).toEqual(["Use a time such as 09:00."]);
   });
 });

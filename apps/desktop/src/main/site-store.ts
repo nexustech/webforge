@@ -1,6 +1,6 @@
 import { type ProjectStore, ReadOnlyProjectError } from "@webforge/storage";
 import { logFailure } from "./log.js";
-import type { StorageWriter } from "./storage-writer.js";
+import type { StorageWriter, WriterAsk } from "./storage-writer.js";
 import type { GateKind } from "./store-gate.js";
 
 /** Why a call can't use the open site: none is open, or another has opened since (R6). */
@@ -28,9 +28,9 @@ export type SiteStore = {
   ): Promise<T>;
   /**
    * Reads, checks and hashes imports off the main thread (R13b, ADR 0013), and forgets one that
-   * goes no further. Only {@link writerTurn} stores one.
+   * goes no further: `prepare` alone, which needs no gate. Only {@link writerTurn} stores one.
    */
-  readonly writer: Pick<StorageWriter, "prepare" | "discard">;
+  readonly writer: { readonly ask: WriterAsk<"prepare"> } & Pick<StorageWriter, "discard">;
   /**
    * Runs `work` with the open site's file and the writer's writes on the gate's exclusive side, as
    * the storage writer's turn: a close that can wait no longer stops the writer first (R13b).
@@ -38,7 +38,7 @@ export type SiteStore = {
    * writes through a connection of its own, which doesn't know).
    */
   writerTurn<T>(
-    work: (path: string, writer: Pick<StorageWriter, "store" | "putBlobs">) => Promise<T>,
+    work: (path: string, writer: Pick<StorageWriter, "ask">) => Promise<T>,
     none: (reason: StaleReason | "read-only") => T,
   ): Promise<T>;
 };

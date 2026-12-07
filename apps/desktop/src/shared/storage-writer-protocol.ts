@@ -29,6 +29,9 @@ const mediaSchema = z.discriminatedUnion("kind", [
 
 const hashSchema = sha256HexSchema;
 
+/** The most files one job stores: a new site's template images, or a paste's files. */
+const MAX_FILES = 1000;
+
 const bytesSchema = z.custom<Uint8Array>((value) => value instanceof Uint8Array);
 
 /** A Media item's facts, recorded as its asset: what `ProjectStore.putAsset` takes but the bytes. */
@@ -39,86 +42,76 @@ const blobAssetSchema = z.strictObject({
   originalName: z.string().min(1).max(255),
 });
 
-/** A message to the thread, with the id its answer carries back. */
-export const storageWriterMessageSchema = z.discriminatedUnion("type", [
-  /** Read, check and hash a file, and keep its bytes under this message's id. */
-  z.strictObject({
-    id: z.number().int(),
-    type: z.literal("prepare"),
-    fileName: z.string().min(1).max(255),
-    source: importSourceSchema,
-  }),
-  /** Store the bytes prepared under `prepared` as Media item `mediaId`'s asset in `sitePath`. */
-  z.strictObject({
-    id: z.number().int(),
-    type: z.literal("store"),
-    prepared: z.number().int(),
-    sitePath: z.string().min(1),
-    mediaId: z.string().min(1).max(100),
-    originalName: z.string().min(1).max(255),
-  }),
-  /**
-   * Store the bytes prepared under each `prepared` as its Media item's asset in `sitePath`, in one
-   * transaction, all or none, in the order given: a new site's template images (#1852).
-   */
-  z.strictObject({
-    id: z.number().int(),
-    type: z.literal("store-all"),
-    sitePath: z.string().min(1),
-    items: z
-      .array(
-        z.strictObject({
-          prepared: z.number().int(),
-          mediaId: z.string().min(1).max(100),
-          originalName: z.string().min(1).max(255),
-        }),
-      )
-      .min(1)
-      .max(1000),
-  }),
-  /** Forget the bytes prepared under `prepared`: the import goes no further. */
-  z.strictObject({ id: z.number().int(), type: z.literal("discard"), prepared: z.number().int() }),
-  /**
-   * Store these files' bytes in `sitePath`, all or none: a pasted Media item's, as its asset when
-   * `asset` says so, or the files the site's code downloaded (3.9). A file with a `hash` is
-   * refused, with nothing stored, unless its bytes have it.
-   */
-  z.strictObject({
-    id: z.number().int(),
-    type: z.literal("put-blobs"),
-    sitePath: z.string().min(1),
-    blobs: z
-      .array(
-        z.strictObject({
-          data: bytesSchema,
-          mime: z.string().min(1).max(255),
-          hash: hashSchema.optional(),
-        }),
-      )
-      .min(1)
-      .max(1000),
-    asset: blobAssetSchema.optional(),
-  }),
-  /**
-   * Clean `sitePath` up: garbage collection, then a VACUUM when it pays as its site closes, or
-   * whenever any of it is free for Version History's Clean up (`vacuum: "always"`), keeping the
-   * blobs in `keep` (4.6).
-   */
-  z.strictObject({
-    id: z.number().int(),
-    type: z.literal("clean-up"),
-    sitePath: z.string().min(1),
-    keep: z.array(hashSchema).max(1_000_000).optional(),
-    vacuum: z.enum(["bounded", "always"]).optional(),
-  }),
-]);
+/** A message's id: its answer carries it back, and a prepared import is kept under it. */
+const idSchema = z.number().int();
 
-/** See {@link storageWriterMessageSchema}. */
-export type StorageWriterMessage = z.infer<typeof storageWriterMessageSchema>;
+/** Read, check and hash a file, and keep its bytes under this message's id, as its token. */
+const prepareRequestSchema = z.strictObject({
+  fileName: z.string().min(1).max(255),
+  source: importSourceSchema,
+});
+
+/** Store the bytes prepared under `prepared` as Media item `mediaId`'s asset in `sitePath`. */
+const storeRequestSchema = z.strictObject({
+  prepared: idSchema,
+  sitePath: z.string().min(1),
+  mediaId: z.string().min(1).max(100),
+  originalName: z.string().min(1).max(255),
+});
+
+/**
+ * Store the bytes prepared under each `prepared` as its Media item's asset in `sitePath`, in one
+ * transaction, all or none, in the order given: a new site's template images (#1852).
+ */
+const storeAllRequestSchema = z.strictObject({
+  sitePath: z.string().min(1),
+  items: z
+    .array(
+      z.strictObject({
+        prepared: idSchema,
+        mediaId: z.string().min(1).max(100),
+        originalName: z.string().min(1).max(255),
+      }),
+    )
+    .min(1)
+    .max(MAX_FILES),
+});
+
+/**
+ * Store these files' bytes in `sitePath`, all or none: a pasted Media item's, as its asset when
+ * `asset` says so, or the files the site's code downloaded (3.9). A file with a `hash` is
+ * refused, with nothing stored, unless its bytes have it.
+ */
+const putBlobsRequestSchema = z.strictObject({
+  sitePath: z.string().min(1),
+  blobs: z
+    .array(
+      z.strictObject({
+        data: bytesSchema,
+        mime: z.string().min(1).max(255),
+        hash: hashSchema.optional(),
+      }),
+    )
+    .min(1)
+    .max(MAX_FILES),
+  asset: blobAssetSchema.optional(),
+});
+
+/**
+ * Clean `sitePath` up: garbage collection, then a VACUUM when it pays as its site closes, or
+ * whenever any of it is free for Version History's Clean up (`vacuum: "always"`), keeping the
+ * blobs in `keep` (4.6). Each option is left out rather than `undefined`, so a request is the
+ * `CleanUpOptions` it names as it is, with no mapping on either side.
+ */
+const cleanUpRequestSchema = z.strictObject({
+  sitePath: z.string().min(1),
+  keep: z.array(hashSchema).max(1_000_000).exactOptional(),
+  vacuum: z.enum(["bounded", "always"]).exactOptional(),
+});
 
 /**
  * What came of preparing an import:
- * - `prepared`: the thread holds its bytes, which hash to `hash`, for storing;
+ * - `prepared`: the thread holds its bytes, which hash to `hash`, for storing by `token`;
  * - `rejected`: Media doesn't take it, and why;
  * - `skipped`: not a file to import, such as a folder, a pipe, or a file that is gone;
  * - `failed`: it couldn't be read.
@@ -126,6 +119,8 @@ export type StorageWriterMessage = z.infer<typeof storageWriterMessageSchema>;
 const prepareOutcomeSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("prepared"),
+    /** Which prepared bytes the writer keeps for it: the id of the message that prepared it. */
+    token: idSchema,
     hash: hashSchema,
     size: z.number().int().nonnegative(),
     media: mediaSchema,
@@ -141,9 +136,15 @@ const prepareOutcomeSchema = z.discriminatedUnion("status", [
 /** See {@link prepareOutcomeSchema}. */
 export type PrepareOutcome = z.infer<typeof prepareOutcomeSchema>;
 
-/** What came of storing a prepared import: in the file as the item's asset, or not. */
+/** An import the writer has read, checked and hashed, ready to store by its `token`. */
+export type PreparedImport = Extract<PrepareOutcome, { status: "prepared" }>;
+
+/**
+ * What came of storing prepared imports: in the file as the items' assets, with their bytes'
+ * hashes in order, or not.
+ */
 const storeOutcomeSchema = z.discriminatedUnion("status", [
-  z.strictObject({ status: z.literal("stored") }),
+  z.strictObject({ status: z.literal("stored"), hashes: z.array(hashSchema).max(MAX_FILES) }),
   z.strictObject({ status: z.literal("failed") }),
 ]);
 
@@ -152,7 +153,7 @@ export type StoreOutcome = z.infer<typeof storeOutcomeSchema>;
 
 /** What came of storing files' bytes: their hashes, in order, or not stored. */
 const putBlobsOutcomeSchema = z.discriminatedUnion("status", [
-  z.strictObject({ status: z.literal("put"), hashes: z.array(hashSchema) }),
+  z.strictObject({ status: z.literal("put"), hashes: z.array(hashSchema).max(MAX_FILES) }),
   z.strictObject({ status: z.literal("failed") }),
 ]);
 
@@ -176,13 +177,82 @@ const cleanUpOutcomeSchema = z.discriminatedUnion("status", [
 /** See {@link cleanUpOutcomeSchema}. */
 export type CleanUpOutcome = z.infer<typeof cleanUpOutcomeSchema>;
 
-/** An answer from the thread, to the message with its id. */
-export const storageWriterAnswerSchema = z.strictObject({
-  id: z.number().int(),
-  outcome: z.union([
-    prepareOutcomeSchema,
-    storeOutcomeSchema,
-    putBlobsOutcomeSchema,
-    cleanUpOutcomeSchema,
-  ]),
-});
+/**
+ * Each job the storage writer takes, by its `type`, with the outcome it answers (#1989): main
+ * checks an answer against its own job's outcome, so one of another kind fails that job, and the
+ * thread's handler for a job must return that outcome, so one answering another kind's fails to
+ * compile. Every outcome has a `failed`, which a job the thread can't do answers. A new job is one
+ * entry here and its handler (`writerHandlers`). Forgetting a prepared import (`discard`) is no
+ * job: it is never answered.
+ */
+export const WRITER_JOBS = {
+  prepare: { request: prepareRequestSchema, outcome: prepareOutcomeSchema },
+  store: { request: storeRequestSchema, outcome: storeOutcomeSchema },
+  "store-all": { request: storeAllRequestSchema, outcome: storeOutcomeSchema },
+  "put-blobs": { request: putBlobsRequestSchema, outcome: putBlobsOutcomeSchema },
+  "clean-up": { request: cleanUpRequestSchema, outcome: cleanUpOutcomeSchema },
+} as const;
+
+/** The kinds of job the storage writer takes. */
+export type WriterJobType = keyof typeof WRITER_JOBS;
+
+/** What a job of kind `T` asks of the writer: its message, but for its `id` and `type`. */
+export type WriterRequestOf<T extends WriterJobType> = z.infer<(typeof WRITER_JOBS)[T]["request"]>;
+
+/** What the writer answers a job of kind `T`. */
+export type WriterOutcomeOf<T extends WriterJobType> = z.infer<(typeof WRITER_JOBS)[T]["outcome"]>;
+
+/**
+ * A message to the thread, with the id its answer carries back: {@link WRITER_JOBS}' requests,
+ * each with its `type` and an `id`, as one union to check a message with, and `discard`. zod
+ * builds it from a tuple, which can't be made from the map's values without losing its types.
+ */
+export const storageWriterMessageSchema = z.discriminatedUnion("type", [
+  WRITER_JOBS.prepare.request.extend({ id: idSchema, type: z.literal("prepare") }),
+  WRITER_JOBS.store.request.extend({ id: idSchema, type: z.literal("store") }),
+  WRITER_JOBS["store-all"].request.extend({ id: idSchema, type: z.literal("store-all") }),
+  WRITER_JOBS["put-blobs"].request.extend({ id: idSchema, type: z.literal("put-blobs") }),
+  WRITER_JOBS["clean-up"].request.extend({ id: idSchema, type: z.literal("clean-up") }),
+  /** Forget the bytes prepared under `prepared`: the import goes no further. Never answered. */
+  z.strictObject({ id: idSchema, type: z.literal("discard"), prepared: idSchema }),
+]);
+
+/** See {@link storageWriterMessageSchema}. */
+type StorageWriterMessage = z.infer<typeof storageWriterMessageSchema>;
+
+/** `true` when `A` and `B` are the same types, else `false`. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+// Checked as it compiles: the union takes every job of the map, by its key, and `discard`, and no
+// other; and every job's outcome has the `failed` an unanswered or unreadable job becomes.
+true satisfies Same<
+  Exclude<StorageWriterMessage, { type: "discard" }>,
+  { [T in WriterJobType]: { id: number; type: T } & WriterRequestOf<T> }[WriterJobType]
+>;
+true satisfies Same<
+  { [T in WriterJobType]: { status: "failed" } extends WriterOutcomeOf<T> ? true : false },
+  { [T in WriterJobType]: true }
+>;
+
+/** An answer from the thread, to the message with its id: an outcome of that message's job. */
+export const storageWriterAnswerSchema = z.strictObject({ id: idSchema, outcome: z.unknown() });
+
+/** The id a message carries, if it carries one: to answer, or settle, one that doesn't parse. */
+export function idOf(message: unknown): number | undefined {
+  if (typeof message !== "object" || message === null || !("id" in message)) return undefined;
+  return typeof message.id === "number" ? message.id : undefined;
+}
+
+/**
+ * `answer` as the outcome of a job of kind `type`, or that job's `failed` when it isn't one: an
+ * answer that doesn't parse, another kind's, or none at all.
+ */
+export function writerOutcome<T extends WriterJobType>(
+  type: T,
+  answer: unknown,
+): WriterOutcomeOf<T> {
+  const parsed = WRITER_JOBS[type].outcome.safeParse(answer);
+  // TypeScript can't link the schema looked up to its kind; `WRITER_JOBS` pairs them, and every
+  // outcome has a `failed` (checked above).
+  return (parsed.success ? parsed.data : { status: "failed" }) as WriterOutcomeOf<T>;
+}

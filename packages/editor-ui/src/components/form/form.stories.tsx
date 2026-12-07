@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { fieldControlClass } from "../edit/text-field.js";
-import { Check, Field, ImageChoice, TextInput, TimeInput } from "./form.js";
+import { Input } from "../ui/input.js";
+import { Check, Field, ImageChoice, TextInput } from "./form.js";
 import { swatch } from "./story-swatch.js";
 
 const meta = {
@@ -24,7 +24,7 @@ export const CustomControl: Story = {
   args: {
     label: "Language",
     hint: "The language the site is written in, such as en or en-GB.",
-    children: (control) => <input {...control} className={fieldControlClass} defaultValue="en" />,
+    children: (control) => <Input {...control} defaultValue="en" />,
   },
 };
 
@@ -34,12 +34,7 @@ export const WithError: Story = {
     hint: "Where the site will be published.",
     error: "Use only the address, without a page or folder.",
     children: (control) => (
-      <input
-        {...control}
-        type="url"
-        className={fieldControlClass}
-        defaultValue="https://example.com/about"
-      />
+      <Input {...control} type="url" defaultValue="https://example.com/about" />
     ),
   },
 };
@@ -98,16 +93,6 @@ function Checks() {
 export const Checkboxes: Story = {
   args: { label: "", children: () => null },
   render: () => <Checks />,
-};
-
-export const Times: Story = {
-  args: { label: "", children: () => null },
-  render: () => (
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <TimeInput label="Opens" value="09:00" onChange={() => {}} />
-      <TimeInput label="Closes" value="" error="Use a time such as 17:00." onChange={() => {}} />
-    </div>
-  ),
 };
 
 /** A thumbnail still loading: nothing drawn yet, so its box's fill shows (#1452). */
