@@ -13,11 +13,12 @@ import {
   mediaNameFor,
   mediaNameSchema,
 } from "./media.js";
+import { testHash } from "./testing.js";
 
 const image = {
   id: "shop",
   kind: "image",
-  hash: "a".repeat(64),
+  hash: testHash(),
   name: "shop-front",
   fileName: "shop.jpg",
   mimeType: "image/jpeg",
@@ -31,7 +32,7 @@ const image = {
 const pdf = {
   id: "menu",
   kind: "file",
-  hash: "b".repeat(64),
+  hash: testHash("b"),
   name: "menu",
   fileName: "Menu 2026.pdf",
   mimeType: "application/pdf",

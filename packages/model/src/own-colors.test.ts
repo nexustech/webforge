@@ -9,7 +9,7 @@ import {
   rewriteOwnColorUses,
   toOwnColor,
 } from "./own-colors.js";
-import { createSite } from "./site-doc.js";
+import { testNode, testSite } from "./testing.js";
 import { ownColorIdSchema } from "./theme.js";
 
 /** The colour fields of these tests' elements: a Section's background, a list's icons. */
@@ -19,37 +19,21 @@ const isColorField: IsColorField = (type, field) =>
 
 /** A site with colour `sky` used on an element, for a device, in a list's item and in a look. */
 function site() {
-  const doc = createSite({
-    name: "Rosa's",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  const home = doc.pages[doc.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  home.doc.content = [
-    { type: "Section", props: { id: "a", lookBackground: "own-sky-300/50", content: [] } },
-    {
-      type: "Section",
-      props: {
-        id: "b",
-        lookBackground: { $responsive: { desktop: "own-sky", mobile: "primary" } },
-        content: [],
-      },
-    },
-    {
-      type: "Features",
-      props: {
-        id: "c",
-        items: [
-          { id: "i1", iconColor: "own-sky-700" },
-          { id: "i2", iconColor: "own-sea" },
-        ],
-      },
-    },
+  const doc = testSite([
+    testNode("Section", "a", { lookBackground: "own-sky-300/50", content: [] }),
+    testNode("Section", "b", {
+      lookBackground: { $responsive: { desktop: "own-sky", mobile: "primary" } },
+      content: [],
+    }),
+    testNode("Features", "c", {
+      items: [
+        { id: "i1", iconColor: "own-sky-700" },
+        { id: "i2", iconColor: "own-sea" },
+      ],
+    }),
     // A text that reads like a use, in a field that isn't a colour: never one.
-    { type: "Text", props: { id: "d", text: "own-sky" } },
-  ];
+    testNode("Text", "d", { text: "own-sky" }),
+  ]);
   doc.theme.looks = { Section: { lookBackground: "own-sky-100" } } as typeof doc.theme.looks;
   return doc;
 }

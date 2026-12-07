@@ -8,6 +8,7 @@ import {
   siteCodeSchema,
   themeSchema,
 } from "./documents.js";
+import { testHash } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 
 const heading = { type: "Heading", props: { id: "heading-1", text: "Hello", size: "large" } };
@@ -221,7 +222,7 @@ describe("siteCodeSchema", () => {
     const file = {
       url: "https://cdn.example.com/lib.js",
       file: "lib.js",
-      hash: "a".repeat(64),
+      hash: testHash(),
       mime: "text/javascript",
     };
 
@@ -235,7 +236,7 @@ describe("siteCodeSchema", () => {
     for (const bundled of [
       [{ ...file, url: "http://cdn.example.com/lib.js" }],
       [{ ...file, file: "../lib.js" }],
-      [file, { ...file, hash: "b".repeat(64) }],
+      [file, { ...file, hash: testHash("b") }],
     ]) {
       expect(siteCodeSchema.safeParse({ ...code, bundled }).success).toBe(false);
     }

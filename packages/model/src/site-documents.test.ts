@@ -3,13 +3,7 @@ import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
 import type { PageId } from "./ids.js";
 import { migrateSite } from "./migrations.js";
-import {
-  createSite,
-  type PageEntry,
-  SITE_FORMAT_VERSION,
-  type SiteDoc,
-  siteDocSchema,
-} from "./site-doc.js";
+import { type PageEntry, SITE_FORMAT_VERSION, type SiteDoc, siteDocSchema } from "./site-doc.js";
 import {
   applySiteChanges,
   changedDocuments,
@@ -18,17 +12,13 @@ import {
   siteDocuments,
   siteFromDocuments,
 } from "./site-documents.js";
+import { testSite } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 
 // Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
 // several times that on a busy machine, so the property tests set their own timeouts.
 
-const site = createSite({
-  name: "Rosa's Bakery",
-  language: "en",
-  homeTitle: "Home",
-  notFoundTitle: "Page not found",
-});
+const site = testSite();
 
 describe("siteDocuments and siteFromDocuments", () => {
   it("split a site into one document per part and page, in a stable order", () => {

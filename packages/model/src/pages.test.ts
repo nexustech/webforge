@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "./ids.js";
 import { insertPage, isPageIn, pageEntryOf, pageIdsOf, pageSlugFor, pageTitle } from "./pages.js";
-import { createSite } from "./site-doc.js";
-
-const site = () =>
-  createSite({ name: "Rosa's", language: "en", homeTitle: "Home", notFoundTitle: "Not found" });
+import { testSite } from "./testing.js";
 
 describe("adding pages (4.8)", () => {
   it("trims a page's title to what can be saved", () => {
@@ -13,7 +10,7 @@ describe("adding pages (4.8)", () => {
   });
 
   it("adds a page before the last 'Page not found', with a free slug, in the menu", () => {
-    const draft = site();
+    const draft = testSite();
     const first = newId("page");
     const second = newId("page");
     insertPage(draft, first, "About us");
@@ -34,13 +31,13 @@ describe("adding pages (4.8)", () => {
 
 describe("looking up a page by an id from elsewhere (R10)", () => {
   it("lists the site's page ids", () => {
-    const draft = site();
+    const draft = testSite();
     expect(pageIdsOf(draft.pages)).toEqual(Object.keys(draft.pages));
     expect(pageIdsOf(draft.pages)).toContain(draft.homePageId);
   });
 
   it("finds a page by a plain string, and never a property every object has", () => {
-    const draft = site();
+    const draft = testSite();
     const home: string = draft.homePageId;
 
     expect(isPageIn(draft.pages, home)).toBe(true);

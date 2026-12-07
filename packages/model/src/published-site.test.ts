@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PageId } from "./ids.js";
 import { isDraftPage, previewedSite, publishedSite } from "./published-site.js";
-import { createSite, type SiteDoc } from "./site-doc.js";
+import type { SiteDoc } from "./site-doc.js";
+import { testSite } from "./testing.js";
 
 /** A site with a home page, *Page not found* and the pages `ids`, `drafts` of them drafts. */
 function site(ids: readonly string[], drafts: readonly string[] = []): SiteDoc {
-  const base = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
+  const base = testSite();
   const home = base.pages[base.homePageId];
   if (home === undefined) throw new Error("no home page");
   const pages = { ...base.pages };

@@ -35,7 +35,8 @@ import {
   SiteFormatError,
   type SiteMigration,
 } from "./migrations.js";
-import { createSite, SITE_FORMAT_VERSION, type SiteDoc } from "./site-doc.js";
+import { SITE_FORMAT_VERSION, type SiteDoc } from "./site-doc.js";
+import { testSite } from "./testing.js";
 
 function formatError(run: () => unknown): SiteFormatError {
   try {
@@ -1032,12 +1033,7 @@ describe("migrateSite", () => {
   });
 
   it("opens a new site after a JSON round trip", () => {
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
-    });
+    const site = testSite();
 
     expect(migrateSite(JSON.parse(JSON.stringify(site)))).toEqual(site);
   });

@@ -8,10 +8,11 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { testImage, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { runRule } from "../check.js";
-import { element, findIn, image, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import {
   altTextRule,
   brokenLinksRule,
@@ -27,8 +28,8 @@ const media = (...items: MediaMeta[]) => Object.fromEntries(items.map((item) => 
 
 describe("broken links", () => {
   it("lists a picture's link to a page that's gone, as a Button's (#1541)", () => {
-    const site = siteWith([
-      element("Image", "pic", {
+    const site = testSite([
+      testNode("Image", "pic", {
         image: { mediaId: "x" },
         link: { kind: "page", pageId: "page-gone" },
       }),
@@ -40,9 +41,9 @@ describe("broken links", () => {
 
   it("lists links to pages that are gone, by element or menu item, but not in hidden elements", () => {
     const gone = { kind: "page", pageId: "page-gone" };
-    const site = siteWith([
-      element("Button", "shown", { label: "Menu", link: gone }),
-      element("Button", "hidden", { label: "Old", link: gone, hidden: true }),
+    const site = testSite([
+      testNode("Button", "shown", { label: "Menu", link: gone }),
+      testNode("Button", "hidden", { label: "Old", link: gone, hidden: true }),
     ]);
     const withMenu = {
       ...site,
@@ -71,16 +72,18 @@ describe("broken links", () => {
   it("counts links in a shared section only while a page holds a copy of it (F-ED-23)", () => {
     const gone = { kind: "page", pageId: "page-gone" };
     const shared = (copies: NodeDoc[]) => ({
-      ...siteWith(copies),
+      ...testSite(copies),
       sharedSections: {
         hours: {
           id: "hours" as SharedSectionId,
           name: "Hours",
-          section: element("Section", "s", { content: [element("Button", "in", { link: gone })] }),
+          section: testNode("Section", "s", {
+            content: [testNode("Button", "in", { link: gone })],
+          }),
         },
       },
     });
-    const copy = element(SHARED_COPY_TYPE, "c1", { sharedSectionId: "hours" });
+    const copy = testNode(SHARED_COPY_TYPE, "c1", { sharedSectionId: "hours" });
 
     expect(findIn(brokenLinksRule, shared([]))).toEqual([]);
     expect(findIn(brokenLinksRule, shared([copy])).map((finding) => finding.place)).toEqual([
@@ -89,8 +92,8 @@ describe("broken links", () => {
   });
 
   it("keys a missing document by its id, so each broken target is its own finding", () => {
-    const site = siteWith([
-      element("Button", "doc", { label: "Menu", link: { kind: "file", mediaId: "media-gone" } }),
+    const site = testSite([
+      testNode("Button", "doc", { label: "Menu", link: { kind: "file", mediaId: "media-gone" } }),
     ]);
 
     expect(findIn(brokenLinksRule, site).map((finding) => finding.key)).toEqual([
@@ -133,10 +136,10 @@ describe("links to draft pages (G37, #864)", () => {
 
   it("lists each published link to a draft page, with its name, but not the menu's item", () => {
     const site = withPage(
-      siteWith([
-        element("Button", "shown", { label: "Winter", link: toWinter }),
-        element("Button", "unpublished", { label: "Old", link: toWinter, hidden: true }),
-        element("Button", "while", { label: "Soon", link: { ...toWinter, anchor: "soups" } }),
+      testSite([
+        testNode("Button", "shown", { label: "Winter", link: toWinter }),
+        testNode("Button", "unpublished", { label: "Old", link: toWinter, hidden: true }),
+        testNode("Button", "while", { label: "Soon", link: { ...toWinter, anchor: "soups" } }),
       ]),
       "winter",
       [],
@@ -161,20 +164,20 @@ describe("links to draft pages (G37, #864)", () => {
   });
 
   it("finds none once the page is published, and none on the draft page itself", () => {
-    const linking = [element("Button", "shown", { label: "Winter", link: toWinter })];
+    const linking = [testNode("Button", "shown", { label: "Winter", link: toWinter })];
 
-    expect(findIn(draftLinksRule, withPage(siteWith(linking), "winter", [], false))).toEqual([]);
+    expect(findIn(draftLinksRule, withPage(testSite(linking), "winter", [], false))).toEqual([]);
     // A draft linking to itself, or to another draft, isn't published either.
-    expect(findIn(draftLinksRule, withPage(siteWith(), "winter", linking))).toEqual([]);
+    expect(findIn(draftLinksRule, withPage(testSite(), "winter", linking))).toEqual([]);
   });
 
   it("checks nothing on a draft page: its broken links and placeholders wait for it", () => {
     const gone = { kind: "page", pageId: "page-gone" };
-    const content = [element("Button", "dead", { label: "Gone", link: gone })];
+    const content = [testNode("Button", "dead", { label: "Gone", link: gone })];
 
-    expect(findIn(brokenLinksRule, withPage(siteWith(), "winter", content))).toEqual([]);
+    expect(findIn(brokenLinksRule, withPage(testSite(), "winter", content))).toEqual([]);
     expect(
-      findIn(brokenLinksRule, withPage(siteWith(), "winter", content, false)).map(
+      findIn(brokenLinksRule, withPage(testSite(), "winter", content, false)).map(
         (finding) => finding.key,
       ),
     ).toEqual(["winter/dead/page-gone#"]);
@@ -182,13 +185,13 @@ describe("links to draft pages (G37, #864)", () => {
 });
 
 describe("missing images and alt text", () => {
-  const placed = (id: string, value: unknown) => element("Image", id, { image: value });
+  const placed = (id: string, value: unknown) => testNode("Image", id, { image: value });
 
   it("finds images deleted from Media that a page still places", () => {
-    const site = siteWith(
+    const site = testSite(
       [placed("gone", { mediaId: "media-gone" }), placed("here", { mediaId: "photo" })],
       {
-        media: media(image("photo")),
+        media: media(testImage("photo")),
       },
     );
 
@@ -201,7 +204,7 @@ describe("missing images and alt text", () => {
   });
 
   it("finds placements without alt text, the image's own or the placement's", () => {
-    const site = siteWith(
+    const site = testSite(
       [
         placed("none", { mediaId: "bare" }),
         placed("own", { mediaId: "bare", alt: "Our shop window" }),
@@ -209,7 +212,7 @@ describe("missing images and alt text", () => {
         placed("blanked", { mediaId: "photo", alt: " " }),
         placed("gone", { mediaId: "media-gone" }),
       ],
-      { media: media(image("bare", { alt: "" }), image("photo")) },
+      { media: media(testImage("bare", { alt: "" }), testImage("photo")) },
     );
 
     expect(findIn(altTextRule, site)).toEqual([
@@ -222,15 +225,15 @@ describe("missing images and alt text", () => {
   });
 
   it("says a linked picture without alt text is a link with no name (#1541)", () => {
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Image", "linked", {
+        testNode("Image", "linked", {
           image: { mediaId: "bare" },
           link: { kind: "page", pageId: "about" },
         }),
-        element("Image", "plain", { image: { mediaId: "bare" }, link: "" }),
+        testNode("Image", "plain", { image: { mediaId: "bare" }, link: "" }),
       ],
-      { media: media(image("bare", { alt: "" })) },
+      { media: media(testImage("bare", { alt: "" })) },
     );
 
     const [linked, plain] = findIn(altTextRule, site);
@@ -239,12 +242,12 @@ describe("missing images and alt text", () => {
   });
 
   it("asks no alt text of a picture its layout doesn't show: a Text only Hero's (#670)", () => {
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Hero", "textOnly", { variant: "minimal", image: { mediaId: "bare" } }),
-        element("Hero", "split", { variant: "split", image: { mediaId: "bare" } }),
+        testNode("Hero", "textOnly", { variant: "minimal", image: { mediaId: "bare" } }),
+        testNode("Hero", "split", { variant: "split", image: { mediaId: "bare" } }),
       ],
-      { media: media(image("bare", { alt: "" })) },
+      { media: media(testImage("bare", { alt: "" })) },
     );
 
     expect(findIn(altTextRule, site)).toEqual([
@@ -253,9 +256,9 @@ describe("missing images and alt text", () => {
   });
 
   it("asks no alt text of a section's background image, which is decorative (2.26)", () => {
-    const site = siteWith(
-      [element("Section", "s", { backgroundImage: { mediaId: "bare" }, content: [] })],
-      { media: media(image("bare", { alt: "" })) },
+    const site = testSite(
+      [testNode("Section", "s", { backgroundImage: { mediaId: "bare" }, content: [] })],
+      { media: media(testImage("bare", { alt: "" })) },
     );
 
     expect(findIn(altTextRule, site)).toEqual([]);
@@ -264,8 +267,8 @@ describe("missing images and alt text", () => {
   });
 
   it("checks images in a list's items too", () => {
-    const site = siteWith([
-      element("Testimonial", "quote", { photo: { mediaId: "bare" as MediaId } }),
+    const site = testSite([
+      testNode("Testimonial", "quote", { photo: { mediaId: "bare" as MediaId } }),
     ]);
 
     expect(findIn(missingImagesRule, site).map((finding) => finding.key)).toEqual([
@@ -275,8 +278,8 @@ describe("missing images and alt text", () => {
 });
 
 describe("placeholders", () => {
-  const keys = (nodes: Parameters<typeof siteWith>[0]) => {
-    const site = siteWith(nodes);
+  const keys = (nodes: Parameters<typeof testSite>[0]) => {
+    const site = testSite(nodes);
     return findIn(placeholdersRule, site).map((finding) =>
       finding.key.slice(site.homePageId.length + 1),
     );
@@ -285,10 +288,10 @@ describe("placeholders", () => {
   it("finds the starter texts that tell the owner what to write", () => {
     expect(
       keys([
-        element("Text", "starter", { text: `<p>${t("starter.text")}</p>` }),
-        element("Text", "blank", { text: "<p>Tell visitors your story: how you started.</p>" }),
-        element("Heading", "fine", { text: "Fresh bread daily" }),
-        element("Button", "label", { label: t("starter.buttonLabel") }),
+        testNode("Text", "starter", { text: `<p>${t("starter.text")}</p>` }),
+        testNode("Text", "blank", { text: "<p>Tell visitors your story: how you started.</p>" }),
+        testNode("Heading", "fine", { text: "Fresh bread daily" }),
+        testNode("Button", "label", { label: t("starter.buttonLabel") }),
       ]),
     ).toEqual(["starter/text", "blank/text"]);
   });
@@ -296,24 +299,24 @@ describe("placeholders", () => {
   it("finds a default that only names its element, dummy Latin and example links", () => {
     expect(
       keys([
-        element("Heading", "heading", { text: "Heading" }),
-        element("Text", "latin", { text: "<p>Lorem ipsum dolor sit amet.</p>" }),
-        element("Text", "linked", {
+        testNode("Heading", "heading", { text: "Heading" }),
+        testNode("Text", "latin", { text: "<p>Lorem ipsum dolor sit amet.</p>" }),
+        testNode("Text", "linked", {
           text: '<p>See <a href="https://example.com/menu">menu</a></p>',
         }),
-        element("Button", "url", {
+        testNode("Button", "url", {
           label: "Menu",
           link: { kind: "url", href: "https://www.example.org" },
         }),
-        element("Button", "mail", {
+        testNode("Button", "mail", {
           label: "Mail",
           link: { kind: "email", address: "me@example.net" },
         }),
-        element("Button", "real", {
+        testNode("Button", "real", {
           label: "Mail",
           link: { kind: "email", address: "me@rosas.co.uk" },
         }),
-        element("Text", "lookalike", { text: '<p><a href="https://myexample.com">Ours</a></p>' }),
+        testNode("Text", "lookalike", { text: '<p><a href="https://myexample.com">Ours</a></p>' }),
       ]),
     ).toEqual(["heading/text", "latin/text", "linked/text", "url/link", "mail/link"]);
   });
@@ -321,8 +324,8 @@ describe("placeholders", () => {
   it("finds them in elements in slots: a List's starter items", () => {
     expect(
       keys([
-        element("Section", "section", {
-          content: [element("ListItem", "item", { text: t("starter.listItem") })],
+        testNode("Section", "section", {
+          content: [testNode("ListItem", "item", { text: t("starter.listItem") })],
         }),
       ]),
     ).toEqual(["item/text"]);
@@ -330,9 +333,9 @@ describe("placeholders", () => {
 
   it("reads a Table row's cells only for its Table's columns, as the export draws them (6.16c)", () => {
     const table = (columns: string) =>
-      element("Table", "prices", {
+      testNode("Table", "prices", {
         columns,
-        rows: [element("TableRow", "row", { cell1: "Bread", cell2: "£3", cell3: "Lorem ipsum" })],
+        rows: [testNode("TableRow", "row", { cell1: "Bread", cell2: "£3", cell3: "Lorem ipsum" })],
       });
 
     expect(keys([table("2")])).toEqual([]);
@@ -342,7 +345,7 @@ describe("placeholders", () => {
   it("finds them in a list field's items: a form field's choices", () => {
     expect(
       keys([
-        element("FormField", "choice", {
+        testNode("FormField", "choice", {
           options: [
             { id: "a", label: "Bread" },
             { id: "b", label: "Lorem ipsum" },
@@ -354,11 +357,11 @@ describe("placeholders", () => {
 });
 
 describe("outdated year (F-CM-8)", () => {
-  const site = siteWith([
-    element("Text", "hidden", { text: "<p>© {year} Rosa's</p>", hidden: true }),
-    element("Heading", "title", { text: "Rosa's Bakery" }),
-    element("Text", "copyright", { text: "<p>© {YEAR} Rosa's Bakery</p>" }),
-    element("Text", "again", { text: "<p>Since 1990, still baking in {year}</p>" }),
+  const site = testSite([
+    testNode("Text", "hidden", { text: "<p>© {year} Rosa's</p>", hidden: true }),
+    testNode("Heading", "title", { text: "Rosa's Bakery" }),
+    testNode("Text", "copyright", { text: "<p>© {YEAR} Rosa's Bakery</p>" }),
+    testNode("Text", "again", { text: "<p>Since 1990, still baking in {year}</p>" }),
   ]);
   const year = (published?: { year: number; thisYear: number }) =>
     outdatedYearRule.check({
@@ -383,7 +386,7 @@ describe("outdated year (F-CM-8)", () => {
   });
 
   it("tips at a page whose title or description has {year}, when no element's text does", () => {
-    const plain = siteWith([element("Text", "copyright", { text: "<p>© Rosa's</p>" })]);
+    const plain = testSite([testNode("Text", "copyright", { text: "<p>© Rosa's</p>" })]);
     const home = plain.pages[plain.homePageId];
     if (home === undefined) throw new Error("no home page");
     const offers = {
@@ -404,7 +407,7 @@ describe("outdated year (F-CM-8)", () => {
 
   it("tips at Custom Code with {year} outside its scripts and styles, as the export fills it in", () => {
     const check = (code: string, settings?: { head?: string; bodyEnd?: string }) => {
-      const custom = siteWith([element("CustomCode", "widget", { code })]);
+      const custom = testSite([testNode("CustomCode", "widget", { code })]);
       return outdatedYearRule.check({
         site:
           settings === undefined ? custom : { ...custom, code: { ...custom.code, ...settings } },
@@ -431,7 +434,7 @@ describe("outdated year (F-CM-8)", () => {
   it("says nothing when no text has {year}", () => {
     expect(
       outdatedYearRule.check({
-        site: siteWith([element("Text", "copyright", { text: "<p>© 2026 Rosa's</p>" })]),
+        site: testSite([testNode("Text", "copyright", { text: "<p>© 2026 Rosa's</p>" })]),
         catalogue: CATALOGUE,
         published: { year: 2026, thisYear: 2027 },
       }),
@@ -441,8 +444,8 @@ describe("outdated year (F-CM-8)", () => {
 
 describe("an Announcement bar past its last day (6.4)", () => {
   const bar = (id: string, lastDay: string, props: Record<string, unknown> = {}) =>
-    element("AnnouncementBar", id, { text: "Closed 24–26 December", lastDay, ...props });
-  const site = siteWith([
+    testNode("AnnouncementBar", id, { text: "Closed 24–26 December", lastDay, ...props });
+  const site = testSite([
     bar("on-the-page", "2026-12-20"),
     bar("hidden", "2026-12-01", { hidden: true }),
   ]);
@@ -475,7 +478,7 @@ describe("an Announcement bar past its last day (6.4)", () => {
     expect(past()).toEqual([]);
     expect(
       pastAnnouncementRule.check({
-        site: siteWith([bar("no-day", "")]),
+        site: testSite([bar("no-day", "")]),
         catalogue: CATALOGUE,
         today: "2027-01-01",
       }),
@@ -483,8 +486,8 @@ describe("an Announcement bar past its last day (6.4)", () => {
   });
 
   it("tips at a bar hidden only while editing, which is published, but not on a draft page", () => {
-    const editing = siteWith([bar("editing", "2026-12-20", { editorHidden: true })]);
-    const drafted = withPage(siteWith(), "winter", [bar("draft", "2026-12-20")]);
+    const editing = testSite([bar("editing", "2026-12-20", { editorHidden: true })]);
+    const drafted = withPage(testSite(), "winter", [bar("draft", "2026-12-20")]);
     const tips = (on: SiteDoc) =>
       runRule(pastAnnouncementRule, { site: on, catalogue: CATALOGUE, today: "2027-01-01" });
 
@@ -501,21 +504,21 @@ describe("an Announcement bar past its last day (6.4)", () => {
 
 describe("sample contact details (#1254)", () => {
   it("finds a made-up email address or phone number in Site Settings, text and phone links", () => {
-    const site = siteWith([
-      element("Text", "visit", {
+    const site = testSite([
+      testNode("Text", "visit", {
         text: "<p>Call +44 1632 960 123 or write to hello@example.com</p>",
       }),
-      element("Text", "real", { text: "<p>Call 020 7123 4567 or write to rosa@rosas.co.uk</p>" }),
-      element("Button", "call", {
+      testNode("Text", "real", { text: "<p>Call 020 7123 4567 or write to rosa@rosas.co.uk</p>" }),
+      testNode("Button", "call", {
         label: "Call us",
         link: { kind: "phone", number: "+44 1632 960 123" },
       }),
-      element("Button", "callReal", {
+      testNode("Button", "callReal", {
         label: "Call us",
         link: { kind: "phone", number: "+44 20 7123 4567" },
       }),
       // An example email link is the placeholder rule's, not this one's too.
-      element("Button", "mail", {
+      testNode("Button", "mail", {
         label: "Mail",
         link: { kind: "email", address: "hello@example.com" },
       }),
@@ -546,9 +549,9 @@ describe("sample contact details (#1254)", () => {
   it("names a sample phone beside an example mail link, which stays Placeholder text's", () => {
     const linked = (phone: string) =>
       `<p>Call ${phone} or <a href="mailto:hello@example.com">hello@example.com</a></p>`;
-    const site = siteWith([
-      element("Text", "both", { text: linked("+44 1632 960 123") }),
-      element("Text", "mailOnly", { text: linked("020 7555 0123") }),
+    const site = testSite([
+      testNode("Text", "both", { text: linked("+44 1632 960 123") }),
+      testNode("Text", "mailOnly", { text: linked("020 7555 0123") }),
     ]);
     expect(
       findIn(sampleDetailsRule, site).map((finding) =>
@@ -558,24 +561,24 @@ describe("sample contact details (#1254)", () => {
   });
 
   it("finds each element with a text marked as an example once, naming its first detail (#1228)", () => {
-    const site = siteWith([
-      element("Text", "hours", {
+    const site = testSite([
+      testNode("Text", "hours", {
         text: "<p>Open Mon–Fri, 9am to 5pm</p>",
         examples: { text: true },
       }),
       // A sample testimonial: marked on each text, found once, named by its role's detail.
-      element("Testimonial", "review", {
+      testNode("Testimonial", "review", {
         quote: "The best bread in town",
         name: "Margaret",
         role: "In every Saturday",
         examples: { quote: true, name: true, role: true },
       }),
       // Marked and a placeholder too: found once, here, and not as a placeholder.
-      element("Text", "both", {
+      testNode("Text", "both", {
         text: "<p>Add your opening hours here</p>",
         examples: { text: true },
       }),
-      element("Text", "own", { text: "<p>Open Mon–Fri, 9am to 5pm</p>" }),
+      testNode("Text", "own", { text: "<p>Open Mon–Fri, 9am to 5pm</p>" }),
     ]);
     const found = findIn(sampleDetailsRule, site).map((finding) => ({
       key: finding.key.replace(`${site.homePageId}/`, ""),
@@ -596,24 +599,24 @@ describe("sample contact details (#1254)", () => {
 
   it("tells marked elements apart by their text, each found once with or without a detail (#1449)", () => {
     const testimonial = (id: string, name: string, role: string) =>
-      element("Testimonial", id, {
+      testNode("Testimonial", id, {
         quote: "Lovely spot to work for an hour, and the coffee is always good and hot.",
         name,
         role,
         examples: { quote: true, name: true, role: true },
       });
-    const site = siteWith([
+    const site = testSite([
       testimonial("margaret", "Margaret", "Comes in every Saturday"),
       testimonial("owen", "Owen", "Walks the river path"),
       testimonial("aisha", "Aisha", "Works from the window seat"),
       // No name or title: its first marked text, cut to 40 characters as a reader counts them
       // (`shortened`, shared with the plan's titles).
-      element("Text", "story", {
+      testNode("Text", "story", {
         text: "<p>We have baked bread on this corner since the day we opened our doors.</p>",
         examples: { text: true },
       }),
       // Marked but empty: nothing to check, so no row.
-      element("Text", "empty", { text: "<p></p>", examples: { text: true } }),
+      testNode("Text", "empty", { text: "<p></p>", examples: { text: true } }),
     ]);
 
     expect(findIn(sampleDetailsRule, site).map((finding) => finding.values)).toEqual([
@@ -625,15 +628,15 @@ describe("sample contact details (#1254)", () => {
   });
 
   it("leaves a field bound to Site Settings to Site Settings' own finding", () => {
-    const site = siteWith([
-      element("Footer", "footer", {
+    const site = testSite([
+      testNode("Footer", "footer", {
         text: "+44 1632 960 123",
         bindings: { text: "contact.phone" },
       }),
     ]);
     expect(findIn(sampleDetailsRule, site)).toEqual([]);
     // The same text, not bound, is the element's own.
-    const own = siteWith([element("Footer", "footer", { text: "+44 1632 960 123" })]);
+    const own = testSite([testNode("Footer", "footer", { text: "+44 1632 960 123" })]);
     expect(findIn(sampleDetailsRule, own)).toHaveLength(1);
   });
 });
