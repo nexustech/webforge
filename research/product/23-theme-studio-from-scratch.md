@@ -316,7 +316,7 @@ About 15 days. TS-24 is in place of TS-18 (3.5 days), which leaves about 53 days
 
 ## 9. Decisions
 
-Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Studio seemed too much for a new person ([§3](#3-what-is-in-the-way-today)). Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No items or issues exist yet. Sizes are the proposals' rough days.
+Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Studio seemed too much for a new person ([§3](#3-what-is-in-the-way-today)). Recorded in `spec/02` §7 item 87, and planned as PH5-7 (below). Sizes are the proposals' rough days.
 
 | #                              | Decision                                                                                                                                                                                                  |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -331,6 +331,14 @@ Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Stu
 | TS-4                           | ❌ **Not adopted for now:** start from your logo. It can be put again                                                                                                                                     |
 | TS-1, TS-2, TS-8, TS-13, TS-18 | Replaced by later proposals in this note (TS-13 by TS-18, and TS-18 by TS-24; TS-1, TS-2 and TS-8 by TS-10 to TS-12 and TS-14)                                                                            |
 | TS-5                           | A note for 6.11's design, as proposed                                                                                                                                                                     |
+
+**Added the same day,** after the code was read for every group:
+
+- **The foundation is PH5-7's** 5.57 [#2111](https://github.com/nexustech/webforge/issues/2111) (TS-17), 5.58 [#2112](https://github.com/nexustech/webforge/issues/2112) (TS-20), 5.59 [#2113](https://github.com/nexustech/webforge/issues/2113) (the help and an AI's words, from TS-17) and 5.60 [#2114](https://github.com/nexustech/webforge/issues/2114) (TS-23), in [`spec/04` §3](../../spec/04-implementation-plan.md#3-timeline): 7.5 days, where this note's rough days came to 5.
+- **TS-20:** codes and sizes sit in groups that start folded, in both modes, and UI rule §8.3 ("no codes or units in Simple mode") is amended to match.
+- **TS-23, before the view exists,** means the Theme tab and Theme Studio offer the same settings, in both directions. If the beta is ready to start before the foundation is done, it moves to after v1.0.
+- **After v1.0, one issue for each group,** in Phase 8, split when it is planned: the view [#2116](https://github.com/nexustech/webforge/issues/2116), one Design panel [#2117](https://github.com/nexustech/webforge/issues/2117), the lock and code tools [#2118](https://github.com/nexustech/webforge/issues/2118), the view's extras [#2119](https://github.com/nexustech/webforge/issues/2119), TS-28 [#2120](https://github.com/nexustech/webforge/issues/2120), the feel, contrast as a limit and a text scale [#2122](https://github.com/nexustech/webforge/issues/2122), and a theme file, a value of your own, CSS with code tools and fonts of your own [#2123](https://github.com/nexustech/webforge/issues/2123). Read against the code they come to about 60 to 67 days, where this note's rough days came to about 46: TS-16 touches about 45 files, and TS-7, TS-19 and TS-22 each change what is stored.
+- **Three statements above that the code contradicts:** fonts are in the Theme tab only, not in both ([§6.2](#62-what-v1-offers-beyond-its-presets)); Theme Studio shows how far off a colour is in Advanced mode too ([§6.4](#64-parity-with-v1)); and _Site › Theme…_ is now _Site › Show Theme Tab_.
 
 "After v1.0" is a placing, not an order: the note's own order stands (the view after the foundation, its extras after the view), and each is placed when that phase is planned.
 
