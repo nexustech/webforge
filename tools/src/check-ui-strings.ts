@@ -33,7 +33,7 @@
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseSync } from "@swc/core";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
@@ -909,7 +909,10 @@ export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolatio
   ];
 }
 
-/** The repository's tracked .ts, .tsx and .json files, as paths from `root`. */
+/**
+ * The repository's tracked .ts, .tsx and .json files, as paths from `root`: those still on disk, as
+ * one deleted but not yet staged is still tracked, and reading it would stop the check.
+ */
 function trackedFiles(root: string): string[] {
   return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.json"], {
     cwd: root,
@@ -917,7 +920,7 @@ function trackedFiles(root: string): string[] {
     maxBuffer: 64 * 1024 * 1024,
   })
     .split("\0")
-    .filter((file) => file !== "");
+    .filter((file) => file !== "" && existsSync(resolve(root, file)));
 }
 
 /** The report of keys nothing reads, and of stale exceptions. */
