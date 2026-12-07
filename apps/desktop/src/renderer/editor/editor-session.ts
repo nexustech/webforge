@@ -17,6 +17,7 @@ import {
 } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import type { PageDoc, PageEntry, PageId, SiteDoc } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
 import { disposers } from "./disposers.js";
@@ -214,9 +215,9 @@ export function createEditorSession(
     (selection.others ?? []).length > 0 ? { ...selection, others: [] } : selection;
   let gesture: Gesture | null = null;
   /** How the canvas, once there is one, ends its edit in progress. */
-  const flushes = new Set<() => void>();
+  const flushes = emitter();
   const flushCanvas = () => {
-    for (const flush of flushes) flush();
+    flushes.emit();
   };
   /** What holds outside changes, each released once ({@link EditorSession.hold}). */
   const holds = new Set<object>();
@@ -306,10 +307,7 @@ export function createEditorSession(
     },
     held: () => holds.size > 0,
     onFlush(flush) {
-      flushes.add(flush);
-      return () => {
-        flushes.delete(flush);
-      };
+      return flushes.add(flush);
     },
     undoTo(entryId) {
       flushCanvas();

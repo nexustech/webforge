@@ -1,5 +1,4 @@
-/** The environment variable E2E tests launch Webforge with, to hear when it has closed (#534). */
-export const E2E_CLOSED_VARIABLE = "WEBFORGE_E2E_CLOSED";
+import { e2eSwitch } from "./e2e-hooks.js";
 
 /** The line Webforge then writes to stderr, once it has closed and just before it exits. */
 export const E2E_CLOSED_LINE = "[webforge] closed";
@@ -15,5 +14,5 @@ export function announceClosedForE2eTests(
   env: NodeJS.ProcessEnv = process.env,
   write: (line: string) => void = (line) => process.stderr.write(line),
 ): void {
-  if (!packaged && env[E2E_CLOSED_VARIABLE] === "1") write(`${E2E_CLOSED_LINE}\n`);
+  if (e2eSwitch("closed", packaged, env)) write(`${E2E_CLOSED_LINE}\n`);
 }

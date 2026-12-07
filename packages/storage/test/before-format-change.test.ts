@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSite } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { copyWforgeFixture } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
@@ -96,9 +96,7 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
     const dir = tempDir();
     const current = join(dir, "Current.wforge");
     const made = ProjectStore.create(current, { name: "Bakery" });
-    made.saveSite(
-      createSite({ name: "Bakery", language: "en", homeTitle: "Home", notFoundTitle: "404" }),
-    );
+    made.saveSite(testSite());
     made.close();
     const { store, kept } = openKeeping(current);
     try {
@@ -129,9 +127,7 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
     // A site saved by a newer Webforge: a format past this build's.
     const path = join(tempDir(), "Newer.wforge");
     const made = ProjectStore.create(path, { name: "Bakery" });
-    made.saveSite(
-      createSite({ name: "Bakery", language: "en", homeTitle: "Home", notFoundTitle: "404" }),
-    );
+    made.saveSite(testSite());
     made.close();
     const db = new Database(path);
     db.prepare("UPDATE meta SET value = ? WHERE key = 'format_version'").run(

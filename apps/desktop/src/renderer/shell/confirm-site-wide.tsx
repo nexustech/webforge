@@ -10,6 +10,7 @@ import {
 } from "@webforge/editor-ui";
 import type { HistoryCommand } from "@webforge/engine";
 import { t } from "@webforge/i18n";
+import { emitter } from "@webforge/model/emitter";
 import { useSyncExternalStore } from "react";
 import type { CommandRegistry } from "./commands.js";
 
@@ -116,9 +117,9 @@ export function createSiteWideConfirm(): SiteWideConfirm {
   let waiting = 0;
   // What runs once they have been (`afterChange`).
   let after: (() => void)[] = [];
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   const changed = () => {
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
   /**
    * Runs what waits for the changes, once none waits any more. In a task of its own: each change is
@@ -192,10 +193,7 @@ export function createSiteWideConfirm(): SiteWideConfirm {
     },
     last: () => last,
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
     answer(confirmed) {
       open?.settle(confirmed);

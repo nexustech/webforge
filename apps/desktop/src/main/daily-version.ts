@@ -22,6 +22,6 @@ export function takeDailyVersion(store: ProjectStore, kept: number): boolean {
       (version) => version.reason === "daily" && localDay(new Date(version.createdAt)) === today,
     );
   if (taken) return false;
-  saveVersionIn(store, { name: "", reason: "daily", thumbnail: undefined, kept });
+  saveVersionIn(store, { name: "", reason: "daily", kept });
   return true;
 }

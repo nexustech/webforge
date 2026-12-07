@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { versionsEvents } from "../shared/ipc/versions.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
 import { type AssistantFeatureDeps, assistantFeature } from "./assistant-feature.js";
@@ -12,7 +13,7 @@ export type AiFeaturesDeps = Pick<
   Required<
     Pick<
       VersionsOptions,
-      "session" | "dialogs" | "captureCanvas" | "beforeSwitch" | "queue" | "chosen" | "flush"
+      "session" | "dialogs" | "pictureOf" | "beforeSwitch" | "queue" | "chosen" | "flush"
     >
   > & {
     readonly site: AiAppsFeatureDeps["site"] & AssistantFeatureDeps["site"];
@@ -37,7 +38,10 @@ export function aiFeatures(deps: AiFeaturesDeps) {
   const versions = versionsFeature({
     session: deps.session,
     dialogs: deps.dialogs,
-    captureCanvas: deps.captureCanvas,
+    pictureOf: deps.pictureOf,
+    // The window asks for each version's picture once it hears of it (#1561).
+    saved: (sessionId, id) =>
+      deps.window()?.webContents.send(versionsEvents.saved.channel, sessionId, id),
     versionsKept: async () => deps.versionsKept(),
     beforeSwitch: deps.beforeSwitch,
     queue: deps.queue,

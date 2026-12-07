@@ -30,6 +30,8 @@ function fakeVersions(overrides: Partial<VersionsApi> = {}) {
     update: vi.fn<VersionsApi["update"]>(async () => ({ status: "updated" })),
     delete: vi.fn(async () => ({ status: "deleted" as const })),
     readSite: vi.fn<VersionsApi["readSite"]>(async () => ({ status: "not-found" })),
+    addPicture: vi.fn<VersionsApi["addPicture"]>(async () => ({ status: "added" })),
+    onSaved: vi.fn<VersionsApi["onSaved"]>(() => () => undefined),
     openAsNewSite: vi.fn<VersionsApi["openAsNewSite"]>(async () => ({ status: "canceled" })),
     cleanUp: vi.fn<VersionsApi["cleanUp"]>(async () => ({ status: "cleaned", freedBytes: 0 })),
     ...overrides,
@@ -210,6 +212,68 @@ describe("Version History's actions (4.6)", () => {
     expect(notify.error).not.toHaveBeenCalled();
     // Nothing of the site changes.
     expect(session.history.entries()).toEqual([]);
+  });
+
+  it("gives a saved version its picture, from its own site at the page shown, and lists it again (#1561)", async () => {
+    const { site, version, about } = siteAndVersion();
+    const { actions, versions, list, notify, session } = setUp(
+      fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
+      site,
+    );
+
+    // The page shown as it was saved, the home page: the version's own home page, as it was then.
+    expect(await actions.addPicture("v1", version.homePageId)).toBe(true);
+    const calls = vi.mocked(versions.addPicture).mock.calls;
+    const [sessionId, id, content, page] = calls[0] ?? [];
+    expect([sessionId, id, page]).toEqual([SESSION_ID, "v1", "index.html"]);
+    expect(JSON.stringify(content)).toContain("As it was");
+    expect(JSON.stringify(content)).not.toContain("<script>");
+    expect(list.refresh).toHaveBeenCalledOnce();
+
+    // A page the version didn't have yet: its home page instead.
+    expect(await actions.addPicture("v1", about)).toBe(true);
+    expect(calls[1]?.[3]).toBe("index.html");
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(session.history.entries()).toEqual([]);
+  });
+
+  it("adds no picture, and says nothing, when the version can't be read or its picture drawn (#1561)", async () => {
+    const { version } = siteAndVersion();
+    const gone = setUp();
+    expect(await gone.actions.addPicture("v1", version.homePageId)).toBe(false);
+    expect(gone.versions.addPicture).not.toHaveBeenCalled();
+
+    const undrawn = setUp(
+      fakeVersions({
+        readSite: async () => ({ status: "ok", site: version }),
+        addPicture: vi.fn<VersionsApi["addPicture"]>(async () => ({
+          status: "failed",
+          reason: "draw",
+        })),
+      }),
+    );
+    expect(await undrawn.actions.addPicture("v1", version.homePageId)).toBe(false);
+
+    const broken = setUp(
+      fakeVersions({
+        readSite: async () => {
+          throw new Error("gone");
+        },
+      }),
+    );
+    expect(await broken.actions.addPicture("v1", version.homePageId)).toBe(false);
+
+    // A site that can't be made into a page to draw: false, never a rejection.
+    const unmade = setUp(
+      fakeVersions({ readSite: async () => ({ status: "ok", site: {} as SiteDoc }) }),
+    );
+    expect(await unmade.actions.addPicture("v1", version.homePageId)).toBe(false);
+    expect(unmade.versions.addPicture).not.toHaveBeenCalled();
+
+    for (const { notify, list } of [gone, undrawn, broken, unmade]) {
+      expect(notify.error).not.toHaveBeenCalled();
+      expect(list.refresh).not.toHaveBeenCalled();
+    }
   });
 
   it("says when a version can't be previewed", async () => {

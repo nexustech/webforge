@@ -9,6 +9,7 @@ import {
   aiEvents,
   aiRequestSchema,
 } from "../shared/ipc/ai.js";
+import { e2eSwitch } from "./e2e-hooks.js";
 import { registerIpcHandler } from "./ipc.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -90,9 +91,6 @@ export type AiSite = {
   staleReason(sessionId: string): "no-site" | "stale-session" | undefined;
 };
 
-/** The environment variable E2E tests launch Webforge with, to ask it as an AI app would. */
-const E2E_AI_VARIABLE = "WEBFORGE_E2E_AI";
-
 /** Forwards AI apps' requests to the open site's window (F-AI-1); the MCP server (4.9) uses it. */
 export type AiBridge = {
   /**
@@ -142,7 +140,7 @@ export function exposeForE2eTests(
   packaged: boolean,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
-  if (!packaged && env[E2E_AI_VARIABLE] === "1") Object.assign(globalThis, { webforgeAi: ai });
+  if (e2eSwitch("ai", packaged, env)) Object.assign(globalThis, { webforgeAi: ai });
 }
 
 export function registerAiHandlers(

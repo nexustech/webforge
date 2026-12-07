@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { errnoOf } from "@webforge/errors";
+import { escapeHtmlText } from "@webforge/model/escape";
 import { onUsablePort } from "@webforge/publish/ports";
 import { z } from "zod";
 
@@ -76,13 +77,6 @@ async function exchange(
   const answer = keysAnswerSchema.safeParse(await response.json().catch(() => null));
   return answer.success ? { status: "signed-in", key: answer.data.key } : { status: "failed" };
 }
-
-/** Escapes text for the callback page, which holds no script and loads nothing. */
-const escapeHtml = (text: string) =>
-  text.replace(
-    /[&<>"']/g,
-    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? "",
-  );
 
 /** Binding `::1` failed with one of these: the computer has no IPv6 loopback, so `127.0.0.1` will do. */
 const NO_IPV6 = new Set(["EADDRNOTAVAIL", "EAFNOSUPPORT"]);
@@ -201,7 +195,7 @@ export function createOpenRouterSignIn(options: OpenRouterSignInOptions): OpenRo
             "cache-control": "no-store",
           })
           .end(
-            `<!doctype html><meta charset="utf-8"><title>${escapeHtml(title)}</title><p>${escapeHtml(body)}</p>`,
+            `<!doctype html><meta charset="utf-8"><title>${escapeHtmlText(title)}</title><p>${escapeHtmlText(body)}</p>`,
           );
         close();
         void exchange(options.fetchFn, code, verifier).then(me.end);

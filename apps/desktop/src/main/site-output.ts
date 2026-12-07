@@ -1,9 +1,10 @@
 import { networkInterfaces } from "node:os";
 import type { SiteSnapshot } from "@webforge/model";
 import type { WebContents } from "electron";
-import { previewEvents } from "../shared/ipc/preview.js";
+import { type PreviewPage, previewEvents } from "../shared/ipc/preview.js";
 import { publishEvents } from "../shared/ipc/publish.js";
-import { siteEvents } from "../shared/ipc/site.js";
+import { type SiteContent, siteEvents } from "../shared/ipc/site.js";
+import { SITE_PICTURE } from "../shared/site-picture.js";
 import type { AppElectron } from "./app-parts.js";
 import { type CodeTrust, withTrustedCode } from "./code-trust.js";
 import type { NativeDialogs } from "./dialogs.js";
@@ -97,22 +98,33 @@ export function siteOutput(deps: SiteOutputDeps) {
   const secrets = createPublishSecrets(deps.credentials);
   // The key files the person chose (4.3), by handle: Test connection and saving read them.
   const keys = createKeyFiles();
-  // Pages drawn as pictures or PDFs (5.22), once the first is.
+  // Pages drawn as pictures or PDFs (5.22), and versions' pictures (#1561), once the first is.
   let capture: Promise<PageCapture> | undefined;
+  // Loaded when first used: main never needs it to start (#892).
+  const drawPage: PageCapture = async (url, width, kind) => {
+    capture ??= import("./page-capture.js").then((loaded) =>
+      loaded.createPageCapture(loaded.electronCaptureWindows(deps.electron)),
+    );
+    return (await capture)(url, width, kind);
+  };
   return {
     export: exportFeature,
     // A page saved as a picture or a PDF (5.22), drawn from a build of its own.
     preview: previewFeature(preview, {
       chooseFile: deps.dialogs.preview.choosePageFileToSave,
-      // Loaded when first used: main never needs it to start (#892).
-      capture: async (url, width, kind) => {
-        capture ??= import("./page-capture.js").then((loaded) =>
-          loaded.createPageCapture(loaded.electronCaptureWindows(deps.electron)),
-        );
-        return (await capture)(url, width, kind);
-      },
+      capture: drawPage,
       write: writePageFile,
     }),
+    /**
+     * A version's picture (#1561): the page drawn from a build of its own, off screen, as a page
+     * saved as a picture is, the top of it as a site's picture is (`SITE_PICTURE`).
+     */
+    pictureOf: async (sessionId: string, site: SiteContent, page: PreviewPage) =>
+      (
+        await preview.render(sessionId, site, page, (url) =>
+          drawPage(url, SITE_PICTURE.width, "thumbnail"),
+        )
+      )?.data,
     // The open site's publish destinations (4.4a): the list in its file, sign-ins in the keychain.
     destinations: publishDestinationsFeature({
       site: (sessionId) => session.site(sessionId),

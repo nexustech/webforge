@@ -1,5 +1,6 @@
 import { isMac, parseShortcut, withKeys } from "@webforge/editor-ui";
 import type { DisabledReasonText } from "@webforge/i18n";
+import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
@@ -251,13 +252,13 @@ export function createCommandRegistry({
   const commands = new Map<string, Command>();
   /** Who registered each id, so a stale unregister can't remove a later registration. */
   const owners = new Map<string, object>();
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   let snapshot: readonly Command[] = [];
   let pauses = 0;
 
   const changed = () => {
     snapshot = [...commands.values()];
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 
   return {
@@ -327,10 +328,7 @@ export function createCommandRegistry({
     list: () => snapshot,
     get: (id) => commands.get(id),
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
   };
 }

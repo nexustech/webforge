@@ -284,6 +284,8 @@ MO-4 to MO-6 were chosen from a list that proposed v1.1 for MO-5 and MO-6; where
 - **MO-5 and MO-6 are placed after v1.0,** in Phase 8, not in v1.1 as first proposed. Their sizes in the plan differ from this note's: MO-5 is 3.5 days without the count-up, and MO-12's trial is 4.5 with the type check and the ADR.
 - **The animation items merge before the beta starts;** during it, nothing merges that changes the file format.
 - **A type check is tried with the trial** (TypeScript 6, half a day).
+- **Planned as PH5-7** in [`spec/04` §3](../../spec/04-implementation-plan.md#3-timeline): MO-1 is 5.44 to 5.46, MO-2 is 5.47, MO-3 is 5.48, the trial is 5.50 to 5.52 and the format floor is 5.53.
+- **An optional setting with a safe default is not a change of format** for the rule above (product owner, 7 Dec 2026). MO-1's value still takes a version step, as an older build would otherwise refuse the file; it merges before the beta starts.
 - **A format floor** just before the beta starts: formats older than the beta's are no longer read, as only the product owner has sites made with the prereleases.
 
 ## Sources
