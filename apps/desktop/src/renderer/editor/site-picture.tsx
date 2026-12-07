@@ -95,9 +95,11 @@ function PictureFrame({ html, onDrawn }: { readonly html: string; readonly onDra
       const page = frame.contentDocument;
       const images = [...(page?.querySelectorAll("img") ?? [])]
         .filter((image) => image.getBoundingClientRect().top < PICTURE.height)
+        // silent: an image that can't be decoded is pictured as it is.
         .map((image) => image.decode().catch(() => undefined));
       await Promise.all([page?.fonts?.ready, ...images]);
     };
+    // silent: what didn't load in time is pictured as it is, after the timeout.
     void Promise.race([loaded().catch(() => undefined), after(SETTLE_TIMEOUT_MS)])
       .then(painted)
       .then(onDrawn);

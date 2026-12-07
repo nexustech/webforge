@@ -82,6 +82,7 @@ export function preloadEditorWhenIdle(
   idle(
     () => {
       performance.mark("webforge:editor-preload");
+      // silent: an early start only; the editor's own load, when it's opened, says if it fails.
       load().catch(() => undefined);
     },
     { timeout: EDITOR_PRELOAD_TIMEOUT_MS },

@@ -39,6 +39,7 @@ import {
   UNCLAIMED_KEY_MS,
 } from "../../shared/ipc/mcp.js";
 import { type ShellKind, shellOf } from "../../shared/mcp-setup.js";
+import { reportFailure } from "../log.js";
 import { aiAppsChanged } from "./ai-apps-changed.js";
 import { UnaskedChoice } from "./UnaskedChoice.js";
 
@@ -431,7 +432,9 @@ export function AiAppsDialog({
           );
           if (next?.moved === true) {
             setMoved(true);
-            void mcp.seenMoved().catch(() => undefined);
+            void mcp
+              .seenMoved()
+              .catch((error: unknown) => reportFailure("aiApps.seenMoved", error));
           }
         },
         () => {

@@ -25,6 +25,7 @@
     { "path": "../packages/engine" },
     { "path": "../packages/model" },
     { "path": "../packages/pipeline" },
+    { "path": "../packages/publish" },
     { "path": "../packages/site-components" },
     { "path": "../packages/storage" },
     { "path": "../packages/templates" },
