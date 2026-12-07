@@ -222,8 +222,6 @@ export const publish = {
   "publish.hostKey.changedBody":
     "The host now shows {hostKey}. Trust it only if your host says it changed its key; otherwise someone may be in the way.",
   "publish.hostKey.trust": "Trust This Host",
-  "publish.hostKey.unreadable":
-    "The host's key couldn't be read. Check the host, then test the connection again.",
   // Publishing the site to a destination (4.5, F-PB-2): its progress, in a toast with Cancel.
   "publish.run.publish": "Publish",
   "publish.run.publish.label": "Publish to “{name}”",

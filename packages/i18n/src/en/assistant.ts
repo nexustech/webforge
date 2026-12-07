@@ -66,7 +66,6 @@ export const assistant = {
     "OpenRouter's page didn't open. Add credit at openrouter.ai.",
   // Cost, in US dollars as OpenRouter bills (AIA-8).
   "assistant.cost.reply": "This reply cost {cost}",
-  "assistant.cost.free": "No cost shown for this reply",
   // This month's spend, in US dollars as OpenRouter bills (AIA-8).
   "assistant.month": "This month: {spent} of {limit}",
   "assistant.month.warning": "This month: {spent} of {limit}, over 80% of your limit",
