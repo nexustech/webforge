@@ -1,30 +1,18 @@
-import type { MediaId, MediaMeta } from "@webforge/model";
+import { testFile, testImage } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { createCommandApi } from "./api.js";
 import { setup } from "./api.test-helper.js";
 
-const photo: MediaMeta = {
-  id: "media-photo" as MediaId,
-  kind: "image",
-  hash: "a".repeat(64),
+const photo = testImage("media-photo", {
   name: "workshop",
   fileName: "workshop.jpg",
-  mimeType: "image/jpeg",
   width: 1600,
   height: 900,
   alt: "The workshop",
   focal: { x: 0.5, y: 0.5 },
-};
+});
 
-const prices: MediaMeta = {
-  id: "media-prices" as MediaId,
-  kind: "file",
-  hash: "b".repeat(64),
-  name: "prices",
-  fileName: "prices.pdf",
-  mimeType: "application/pdf",
-  size: 52_000,
-};
+const prices = { ...testFile("media-prices", 52_000), name: "prices", fileName: "prices.pdf" };
 
 describe("the media query (4.12b, AIB-7)", () => {
   it("lists each picture and file by id, with what an app needs to place it", () => {
