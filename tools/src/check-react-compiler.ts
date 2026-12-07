@@ -10,9 +10,8 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import { transformSync } from "@babel/core";
+import { checkFolders as checkEach } from "@webforge/tools/lib/files";
 import reactCompiler, { type LoggerEvent } from "babel-plugin-react-compiler";
 
 /** Something the compiler reported about a function. */
@@ -91,22 +90,9 @@ export function isCheckedFile(path: string): boolean {
   return /\.tsx?$/.test(path) && !/\.(test|d)\.tsx?$/.test(path);
 }
 
-/** Every checked file under `folder`, recursively, skipping `node_modules`. */
-export function listCheckedFiles(folder: string): string[] {
-  return readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter((entry) => entry.isFile() && isCheckedFile(entry.name))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !path.split(/[\\/]/).includes("node_modules"))
-    .toSorted();
-}
-
 /** Checks every file under `folders`. Paths in the result are relative to `root`. */
 export function checkFolders(folders: readonly string[], root: string): CompilerProblem[] {
-  return folders.flatMap((folder) =>
-    listCheckedFiles(folder).flatMap((path) =>
-      findCompilerProblems(readFileSync(path, "utf8"), relative(root, path).replaceAll("\\", "/")),
-    ),
-  );
+  return checkEach(folders, root, isCheckedFile, findCompilerProblems);
 }
 
 /** One line per problem, for the terminal. */

@@ -13,17 +13,11 @@ import { dirname, join } from "node:path";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  addEntry,
   addHelpTopic,
-  addImport,
-  addImportLine,
   applyEdits,
   folderProblem,
-  insertAfter,
-  insertBefore,
   listEditorPanel,
   main,
-  namesOf,
   planFor,
   registerStrings,
   STRINGS_FILES,
@@ -104,18 +98,11 @@ afterEach(() => {
 const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
 
 describe("scaffold's names and folders", () => {
-  it("names something after its PascalCase name", () => {
-    expect(namesOf("OpeningTimes")).toEqual({
-      pascal: "OpeningTimes",
-      file: "opening-times",
-      camel: "openingTimes",
-      label: "Opening times",
-    });
-  });
-
-  it("refuses a name that isn't PascalCase", () => {
+  it("refuses a name that isn't PascalCase, in its own words", () => {
     for (const bad of ["openingTimes", "Opening-Times", "Opening Times", ""]) {
-      expect(namesOf(bad), bad).toMatch(/isn't a name/);
+      expect(() => planFor("area", bad), bad).toThrow(
+        `"${bad}" isn't a name: use PascalCase, such as OpeningTimes`,
+      );
     }
   });
 
@@ -128,39 +115,7 @@ describe("scaffold's names and folders", () => {
   });
 });
 
-describe("scaffold's text edits", () => {
-  it("inserts before or after what it finds, and says what it can't find", () => {
-    expect(insertBefore("a c", "c", "b ")).toBe("a b c");
-    expect(insertAfter("a c", "a", " b")).toBe("a b c");
-    expect(() => insertBefore("a", "z", "b")).toThrow('can\'t find "z"');
-    expect(() => insertAfter("a", "z", "b")).toThrow('can\'t find "z"');
-  });
-
-  it("adds an import to one of the same module, or on a line of its own", () => {
-    const text = 'import { a } from "./a.js";\nimport type { T } from "./t.js";\n\nconst x = 1;\n';
-
-    expect(addImport(text, "./a.js", "b")).toContain('import { a, b } from "./a.js";');
-    expect(addImport(text, "./t.js", "U", true)).toContain('import type { T, U } from "./t.js";');
-    expect(addImport(text, "./a.js", "a")).toBe(text);
-    expect(addImport(text, "./c.js", "c")).toBe(
-      'import { a } from "./a.js";\nimport type { T } from "./t.js";\nimport { c } from "./c.js";\n\nconst x = 1;\n',
-    );
-    expect(addImportLine("const x = 1;\n", 'import { c } from "./c.js";')).toBe(
-      'import { c } from "./c.js";\nconst x = 1;\n',
-    );
-  });
-
-  it("adds an entry last to a list, an object or an interface", () => {
-    expect(addEntry("const L = [\n  a,\n];\n", "const L", "];", "b,")).toBe(
-      "const L = [\n  a,\n  b,\n];\n",
-    );
-    expect(addEntry("interface I {\n  a: A;\n}\n", "interface I {", "\n}", "b: B;")).toBe(
-      "interface I {\n  a: A;\n  b: B;\n}\n",
-    );
-    expect(() => addEntry("const L = [];", "const M", "];", "b,")).toThrow('can\'t find "const M"');
-    expect(() => addEntry("const L = [", "const L", "];", "b,")).toThrow("can't find the end");
-  });
-
+describe("scaffold's edits", () => {
   it("adds a panel to the editor test's list, sorted, or says it can't find it", () => {
     const test = '    ).toEqual(["add", "undoHistory"]);';
 

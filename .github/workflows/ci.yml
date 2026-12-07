@@ -136,7 +136,7 @@ jobs:
           storybook='^(packages/(editor-ui|i18n|model|history|engine|site-components|themes|pipeline|templates)/|apps/desktop/src/renderer/|e2e/visual/|e2e/playwright\.visual\.config\.ts$|e2e/package\.json$)'
           # The dependencies: any manifest, the lockfile or the workspace file (overrides, catalog),
           # and the check that the ignored advisories aren't in what the app ships (#1861).
-          deps='(^|/)package.json$|^pnpm-(lock|workspace).yaml$|^tools/src/(audit-ignores|third-party-notices)\.ts$'
+          deps='(^|/)package.json$|^pnpm-(lock|workspace).yaml$|^tools/src/(audit-ignores|third-party-notices)\.ts$|^tools/src/lib/'
           # The FTP, FTPS and SFTP publishers, which the file-transfer job publishes with (4.3).
           transfer='^packages/(publish|errors)/'
           # What the benchmarks measure (bench/, 5.1): the history, storage, pipeline and Site Check,

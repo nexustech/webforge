@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { repoPath } from "@webforge/tools/lib/files";
 import { describe, expect, it } from "vitest";
 import {
   moduleSideEffects,
@@ -81,7 +82,7 @@ describe("the renderer's modules with side effects (#896)", () => {
         if (!specifier.startsWith(".") || !/\.jsx?$/.test(specifier)) continue;
         const target = resolve(dirname(file), specifier.replace(/\.jsx?$/, ""));
         const module = [".ts", ".tsx"].map((ending) => target + ending).find(existsSync);
-        const path = relative(repo, module ?? target).replaceAll("\\", "/");
+        const path = repoPath(repo, module ?? target);
         if (!listed.has(path)) unlisted.push(`${relative(repo, file)}: ${specifier}`);
       }
     }

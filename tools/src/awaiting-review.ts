@@ -21,9 +21,9 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { parseArgs as parseNodeArgs } from "node:util";
+import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
 import { z } from "zod";
 
 /** The label on a ready pull request whose CI has passed while its auto-merge is off. */
@@ -37,8 +37,6 @@ const LABEL_DESCRIPTION =
  * queue's `report` job leaves it out by the same name (keep the two in step). */
 const RELEASE_BRANCH = /^release-please--/;
 
-const sha = z.string().regex(/^[0-9a-f]{40}$/);
-
 /** What `gh pr list --json` gives for an open pull request into `main` ({@link PR_FIELDS}). */
 const pullRequestSchema = z.object({
   number: z.number().int().positive(),
@@ -47,7 +45,7 @@ const pullRequestSchema = z.object({
   isDraft: z.boolean(),
   isCrossRepository: z.boolean(),
   headRefName: z.string(),
-  headRefOid: sha,
+  headRefOid: commitSha,
   autoMergeRequest: z.object({}).loose().nullable(),
   labels: z.array(z.object({ name: z.string() })),
 });
@@ -203,13 +201,6 @@ export function section(waiting: readonly Waiting[], now: Date): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Runs GitHub's CLI with `args` and gives what it printed. */
-export type Gh = (args: readonly string[]) => string;
-
-/** {@link Gh} on the real `gh`, which fails on a failing command (stage-rollout.ts has its twin). */
-const realGh: Gh = (args) =>
-  execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-
 const ISSUE = "repos/{owner}/{repo}/issues";
 
 /** What `gh` prints for `args`, parsed as JSON: an array of `schema`'s. */
@@ -227,7 +218,7 @@ function commentedHeads(number: number, gh: Gh): Set<string> {
     '.[] | select(.user.login == "github-actions[bot]") | .body' +
       ' | scan("<!-- awaiting-merge-review head=([0-9a-f]{40}) -->") | .[0]',
   ]);
-  return new Set(z.array(sha).parse(out.split("\n").filter((line) => line !== "")));
+  return new Set(z.array(commitSha).parse(out.split("\n").filter((line) => line !== "")));
 }
 
 /**

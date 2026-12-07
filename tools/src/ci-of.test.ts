@@ -1,5 +1,6 @@
+import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { ciOf, type Gh, line, MAX_PAGES, WAIT, waitForRun } from "./ci-of.js";
+import { ciOf, line, MAX_PAGES, WAIT, waitForRun } from "./ci-of.js";
 
 // The merge queue's lookup of a pull request's CI run (#1878), against a fake `gh` that answers as
 // GitHub did on 2 Dec 2026: run 46872760284, held for approval, missing from the commit's lookup

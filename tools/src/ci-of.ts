@@ -20,19 +20,15 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { execFileSync } from "node:child_process";
+import { commitSha, type Gh, gh } from "@webforge/tools/lib/gh";
+import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
-
-/** Runs GitHub's CLI with `args` and gives what it printed. */
-export type Gh = (args: readonly string[]) => string;
 
 /** A CI run's state, as the merge queue reads it. */
 export type CiState = { readonly id: number; readonly state: string; readonly created?: string };
 
 /** The most pages of 100 runs read back to the commit's date: a held run is minutes old. */
 export const MAX_PAGES = 10;
-
-const sha = z.string().regex(/^[0-9a-f]{40}$/);
 
 const listedRunSchema = z.object({
   databaseId: z.number().int(),
@@ -125,7 +121,7 @@ function listedRun(commit: string, gh: Gh): CiState | undefined {
     .parse(
       JSON.parse(
         gh([
-          ...["run", "list", "--workflow", "ci.yml", "--commit", sha.parse(commit)],
+          ...["run", "list", "--workflow", "ci.yml", "--commit", commitSha.parse(commit)],
           ...["--event", "pull_request", "--json", "databaseId,status,conclusion,createdAt"],
         ]),
       ),
@@ -193,27 +189,13 @@ export function line({ id, state, created }: CiState): string {
   return `${id} ${state} ${created ?? "-"}`;
 }
 
-/** {@link Gh} on the real `gh`, which fails on a failing command. */
-const realGh: Gh = (args) =>
-  execFileSync("gh", args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 16 * 1024 * 1024,
-  });
-
 if (import.meta.main) {
   try {
     const [first = "", second = ""] = process.argv.slice(2);
-    const found = first === "--wait" ? waitForRun(second, realGh, sleep) : ciOf(first, realGh);
+    const found = first === "--wait" ? waitForRun(second, gh, sleep) : ciOf(first, gh);
     console.log(line(found));
   } catch (error) {
-    console.error(
-      error instanceof z.ZodError
-        ? z.prettifyError(error)
-        : error instanceof Error
-          ? error.message
-          : error,
-    );
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }
