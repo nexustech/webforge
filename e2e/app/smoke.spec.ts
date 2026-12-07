@@ -198,8 +198,13 @@ test.describe("desktop shell", () => {
 
   test("blocks navigation away from the app", async () => {
     const appUrl = page.url();
+    // The window's own frame only: the canvas's frame loads its `about:` document a second or so
+    // after the window opens, which isn't leaving the app (#2105).
     const navigated = page
-      .waitForEvent("framenavigated", { timeout: 2_000 })
+      .waitForEvent("framenavigated", {
+        predicate: (frame) => frame === page.mainFrame(),
+        timeout: 2_000,
+      })
       .then(() => true)
       .catch(() => false);
 
