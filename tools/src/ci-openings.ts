@@ -31,9 +31,10 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { execFile } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
+import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
 /** A step main timed in an opening, with its ms. */
@@ -239,9 +240,6 @@ export function readJobsPage(page: string): { total: number; jobs: Job[] } {
   return z.object({ total: z.number(), jobs: z.array(jobSchema) }).parse(JSON.parse(page));
 }
 
-/** Runs `gh` with `args` and gives what it printed; injected in tests. */
-export type Gh = (args: readonly string[]) => Promise<string>;
-
 /** The calls one run may make, and how many of the hour's it leaves for every other session. */
 export const BUDGET = { calls: 800, reserve: 1000 } as const;
 
@@ -261,7 +259,7 @@ export function retryable(error: unknown): boolean {
 /** Thrown when a call would pass the budget: the run stops, saying so. */
 export class BudgetSpent extends Error {}
 
-/** A {@link Gh} that counts its calls: see {@link counted}. */
+/** A {@link GhAsync} that counts its calls: see {@link counted}. */
 export type Counted = {
   /** Runs `gh` with `args`, counted as `weight` calls a try (`gh run list`'s pages: 10). */
   readonly call: (args: readonly string[], weight?: number) => Promise<string>;
@@ -274,7 +272,7 @@ export type Counted = {
  * the budget, with {@link BudgetSpent}.
  */
 export function counted(
-  gh: Gh,
+  gh: GhAsync,
   budget: number,
   pause: (ms: number) => Promise<unknown> = sleep,
 ): Counted {
@@ -302,14 +300,6 @@ export function counted(
   return { call, used: () => used };
 }
 
-/** Runs the real `gh` with `args`, never through a shell. */
-const realGh: Gh = (args) =>
-  new Promise((done, failed) => {
-    execFile("gh", args, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 }, (error, stdout) =>
-      error === null ? done(stdout) : failed(error),
-    );
-  });
-
 /** `work` over `items`, `limit` at a time, in their order. */
 async function pooled<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);
@@ -326,7 +316,7 @@ async function pooled<T, R>(items: readonly T[], limit: number, work: (item: T) 
 
 /** What {@link main} runs with: the real `gh` and pauses unless a test gives others. */
 export type MainOptions = {
-  readonly gh?: Gh;
+  readonly gh?: GhAsync;
   readonly pause?: (ms: number) => Promise<unknown>;
   readonly print?: (line: string) => void;
 };
@@ -368,7 +358,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     .int()
     .positive()
     .parse(values["max-calls"] ?? BUDGET.calls);
-  const gh = options.gh ?? realGh;
+  const gh = options.gh ?? ghAsync;
 
   // The hour's calls are shared: this run may not leave fewer than the reserve for the rest.
   const [remaining = 0, reset = 0] = (
@@ -476,13 +466,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
 
 if (import.meta.main) {
   main(process.argv.slice(2)).catch((error: unknown) => {
-    console.error(
-      error instanceof z.ZodError
-        ? z.prettifyError(error)
-        : error instanceof Error
-          ? error.message
-          : error,
-    );
+    console.error(messageOf(error));
     process.exitCode = 1;
   });
 }

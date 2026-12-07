@@ -11,15 +11,10 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-/** The templates' folders, from the repository root. */
-export const TEMPLATES_FOLDER = "packages/templates/templates";
+import { businessTypesIn, TEMPLATES_FOLDER } from "@webforge/tools/lib/templates";
 
 /** The module written, from the repository root. */
 export const TEMPLATE_INDEX = "packages/templates/src/template-index.ts";
-
-/** Where the business types are listed, in their order, from the repository root. */
-const BUSINESS_TYPES_FILE = "packages/model/src/settings.ts";
 
 /** A template as the index needs it: its folder's name, its id, and its business type. */
 export type IndexedTemplate = { readonly id: string; readonly category: string | null };
@@ -76,14 +71,6 @@ export function templateIndexModule(templates: readonly IndexedTemplate[]): stri
     "};",
     "",
   ].join("\n");
-}
-
-/** The business types, in their order, as the model lists them in `root`. */
-export function businessTypesIn(root: string): string[] {
-  const text = readFileSync(join(root, BUSINESS_TYPES_FILE), "utf8");
-  const list = /export const BUSINESS_TYPES = \[([^\]]*)\]/.exec(text)?.[1];
-  if (list === undefined) throw new Error(`No BUSINESS_TYPES in ${BUSINESS_TYPES_FILE}`);
-  return [...list.matchAll(/"([a-z]+)"/g)].map((match) => match[1] ?? "");
 }
 
 /** The templates in `root`'s folders, each with its id and business type from `template.json`. */

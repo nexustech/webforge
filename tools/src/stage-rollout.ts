@@ -13,10 +13,10 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type Gh, gh as realGh } from "@webforge/tools/lib/gh";
 import { z } from "zod";
 
 /** Stable's feed files, by electron-updater's names for the default channel on each OS. */
@@ -57,12 +57,6 @@ const releaseSchema = z.object({
   isPrerelease: z.boolean(),
   assets: z.array(z.object({ name: z.string() })),
 });
-
-/** Runs GitHub's CLI with `args` and gives what it printed. */
-export type Gh = (args: readonly string[]) => string;
-
-/** {@link Gh} on the real `gh`, which fails on a failing command. */
-const realGh: Gh = (args) => execFileSync("gh", args, { encoding: "utf8" });
 
 /**
  * Offers release `tag` to `percent` of Stable: its Stable feed files' `stagingPercentage` set, and

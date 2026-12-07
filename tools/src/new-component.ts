@@ -18,37 +18,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { optionIn } from "@webforge/tools/lib/args";
+import { type Names, namesOf } from "@webforge/tools/lib/names";
+import { formatWritten } from "@webforge/tools/lib/run";
+import { addEntry, addImportLine } from "@webforge/tools/lib/text-edits";
 
 /** Where a component goes: see `ComponentPlace` in site-components. */
 export type Place = "section" | "element" | "child";
 
-/** A component's names, from its type: `PriceList`. */
-export type Names = {
-  /** Its type, in site files: "PriceList". */
-  readonly type: string;
-  /** Its family's file name, and its `site-<file>` class: "price-list". */
-  readonly file: string;
-  /** Its family's names in code: "priceList" (`priceListComponents`, the strings' `priceList`). */
-  readonly camel: string;
-  /** Its English name, until someone words it: "Price list". */
-  readonly label: string;
-};
-
-/** A component type: PascalCase, letters and digits. */
-const TYPE = /^[A-Z][A-Za-z0-9]*$/;
-
-/** The names of component `type`, or why it can't be one. */
-export function namesOf(type: string): Names | string {
-  if (!TYPE.test(type))
-    return `"${type}" isn't a component type: use PascalCase, such as PriceList`;
-  const words = type.split(/(?=[A-Z])/);
-  return {
-    type,
-    file: words.map((word) => word.toLowerCase()).join("-"),
-    camel: type.charAt(0).toLowerCase() + type.slice(1),
-    label: [words[0], ...words.slice(1).map((word) => word.toLowerCase())].join(" "),
-  };
-}
+/** What a component's name is: in the refusal of one that isn't PascalCase. */
+const COMPONENT_TYPE = { what: "a component type", example: "PriceList" } as const;
 
 /** The strings key of a component's name: `section.priceList`, `element.priceList`. */
 function labelKey(names: Names, place: Place): string {
@@ -76,13 +55,13 @@ export function stringsFile(names: Names, place: Place): string {
  * an element in the Add panel's `category` (`text`, for `category.text`).
  */
 export function moduleFile(names: Names, place: Place, category = ""): string {
-  const { camel, file, type } = names;
+  const { camel, file, pascal } = names;
   const doc = `/** The ${names.label}. Say in a sentence what it shows, and how (docs/components.md). */`;
   const family = [
     "",
     `/** The ${names.label} family. */`,
     `export const ${camel}Components: Readonly<Record<string, ComponentDef>> = {`,
-    `  ${type}: ${camel},`,
+    `  ${pascal}: ${camel},`,
     "};",
     "",
   ];
@@ -149,7 +128,7 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
     'import { defineComponent } from "../define.js";',
     'import type { ComponentDef } from "../library.js";',
     "",
-    `/** One item of another component's repeating list: add "${type}" to that slot's \`allow\`. */`,
+    `/** One item of another component's repeating list: add "${pascal}" to that slot's \`allow\`. */`,
     `const ${camel} = defineComponent({`,
     `  label: t("${labelKey(names, place)}"),`,
     '  place: "child",',
@@ -178,12 +157,12 @@ export function storyFile(names: Names): string {
     "type Story = StoryObj<typeof meta>;",
     "",
     `/** The ${names.label} as it starts. Add a story for each of its layouts. */`,
-    `export const ${names.type}: Story = {`,
+    `export const ${names.pascal}: Story = {`,
     "  args: {",
     "    nodes: [",
     "      {",
-    `        type: "${names.type}",`,
-    `        props: { id: "${names.file}", ...siteLibrary.components.${names.type}?.defaults },`,
+    `        type: "${names.pascal}",`,
+    `        props: { id: "${names.file}", ...siteLibrary.components.${names.pascal}?.defaults },`,
     "      },",
     "    ],",
     "  },",
@@ -203,9 +182,9 @@ export function testFile(names: Names): string {
     "",
     `describe("the ${names.label}", () => {`,
     '  it("renders with its starter text, as the Add panel places it", () => {',
-    `    const defaults = siteLibrary.components.${names.type}?.defaults;`,
+    `    const defaults = siteLibrary.components.${names.pascal}?.defaults;`,
     "    const html = renderNodesToHtml(",
-    `      [{ type: "${names.type}", props: { id: "${names.file}", ...defaults } }],`,
+    `      [{ type: "${names.pascal}", props: { id: "${names.file}", ...defaults } }],`,
     "      siteLibrary,",
     "      EDITOR_RENDER_CONTEXT,",
     "    );",
@@ -223,12 +202,11 @@ export function testFile(names: Names): string {
  * listed last in `createLibrary`.
  */
 export function registerInCatalogue(index: string, names: Names): string {
-  const imports = index.lastIndexOf('from "./');
-  const afterImports = index.indexOf("\n", imports) + 1;
-  const withImport = `${index.slice(0, afterImports)}import { ${names.camel}Components } from "./${names.file}.js";\n${index.slice(afterImports)}`;
-  const close = withImport.indexOf(");", withImport.indexOf("createLibrary("));
-  if (close === -1) throw new Error("No createLibrary( … ) in the catalogue's index");
-  return `${withImport.slice(0, close)}  ${names.camel}Components,\n${withImport.slice(close)}`;
+  const text = addImportLine(
+    index,
+    `import { ${names.camel}Components } from "./${names.file}.js";`,
+  );
+  return addEntry(text, "createLibrary(", ");", `${names.camel}Components,`);
 }
 
 /**
@@ -236,22 +214,18 @@ export function registerInCatalogue(index: string, names: Names): string {
  * `componentFamilies` and in `components`.
  */
 export function registerInStrings(index: string, names: Names): string {
-  const imports = index.lastIndexOf('from "./');
-  const afterImports = index.indexOf("\n", imports) + 1;
-  let text = `${index.slice(0, afterImports)}import { ${names.camel} } from "./${names.camel}.js";\n${index.slice(afterImports)}`;
+  let text = addImportLine(index, `import { ${names.camel} } from "./${names.camel}.js";`);
   // On one line or wrapped by the formatter: rebuilt from its names, with the new one last.
-  text = text.replace(
-    /export const componentFamilies = \{([^}]*)\} as const;/,
-    (_declaration, inside: string) => {
-      const families = inside
-        .split(",")
-        .map((name) => name.trim())
-        .filter((name) => name !== "");
-      return `export const componentFamilies = { ${[...families, names.camel].join(", ")} } as const;`;
-    },
-  );
-  const spread = text.lastIndexOf("} as const;");
-  return `${text.slice(0, spread)}  ...${names.camel},\n${text.slice(spread)}`;
+  const families = /export const componentFamilies = \{([^}]*)\} as const;/;
+  if (!families.test(text)) throw new Error(`can't find "export const componentFamilies = {"`);
+  text = text.replace(families, (_declaration, inside: string) => {
+    const listed = inside
+      .split(",")
+      .map((name) => name.trim())
+      .filter((name) => name !== "");
+    return `export const componentFamilies = { ${[...listed, names.camel].join(", ")} } as const;`;
+  });
+  return addEntry(text, "export const components = {", "} as const;", `...${names.camel},`);
 }
 
 const CATALOGUE = "packages/site-components/src/catalogue";
@@ -316,9 +290,9 @@ export function registerInHelpPage(page: string, names: Names, today: string): s
           .split(",")
           .map((type) => type.trim())
           .filter((type) => type !== "");
-        return `components: [${[...types, names.type].join(", ")}]`;
+        return `components: [${[...types, names.pascal].join(", ")}]`;
       })
-    : `${front}\ncomponents: [${names.type}]`;
+    : `${front}\ncomponents: [${names.pascal}]`;
   front = front.replace(/^updated: .*$/m, `updated: ${today}`);
   return `${front}${page.slice(end).trimEnd()}\n\n${helpStub(names)}`;
 }
@@ -357,7 +331,7 @@ function pnpm(args: readonly string[], root: string): boolean {
 }
 
 const STEPS: NewComponentSteps = {
-  format: (files, root) => pnpm(["exec", "biome", "check", "--write", ...files], root),
+  format: formatWritten,
   catalogueData: (root) => pnpm(["catalogue-data"], root),
   today: new Date().toISOString().slice(0, 10),
 };
@@ -375,10 +349,10 @@ export function newComponent(
 ): NewComponentResult {
   const { place, helpPage } = request;
   const { format, catalogueData, today } = { ...STEPS, ...steps };
-  const names = namesOf(request.type);
+  const names = namesOf(request.type, COMPONENT_TYPE);
   if (typeof names === "string") throw new Error(names);
-  if (catalogueTypes(root).has(names.type)) {
-    throw new Error(`The catalogue has a ${names.type} already: pick another name`);
+  if (catalogueTypes(root).has(names.pascal)) {
+    throw new Error(`The catalogue has a ${names.pascal} already: pick another name`);
   }
   const category = request.category ?? "";
   if (place === "child" && category !== "") {
@@ -419,13 +393,6 @@ export function newComponent(
     formatted,
     catalogueData: catalogueData !== false && catalogueData(root),
   };
-}
-
-/** The value of option `name` in `args`, if it has one. */
-function optionIn(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  const value = at === -1 ? undefined : args[at + 1];
-  return value === undefined || value.startsWith("--") ? undefined : value;
 }
 
 /** `--place`'s value in `args`, if it is one. */
