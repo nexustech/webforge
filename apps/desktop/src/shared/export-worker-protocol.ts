@@ -224,23 +224,34 @@ const compileCssOutcomeSchema = z.discriminatedUnion("type", [
 /** The worker's answer to a {@link CompileCssJob}. */
 export type CompileCssOutcome = z.infer<typeof compileCssOutcomeSchema>;
 
-/** The worker's answer to a {@link ClassCatalogueJob} or a {@link ClassCssJob}. */
-const classesOutcomeSchema = z.discriminatedUnion("type", [
+/** Either class job's failure, with no details. */
+const classesFailedSchema = z.strictObject({ type: z.literal("classes-failed") });
+
+/** The worker's answer to a {@link ClassCatalogueJob}: the classes there are, or a failure. */
+const classCatalogueOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("class-catalogue"),
     classes: z.array(classNameSchema).max(100_000),
     variants: z.array(classNameSchema).max(1_000),
     variables: cssVariableNamesSchema.max(10_000),
   }),
+  classesFailedSchema,
+]);
+
+/** The worker's answer to a {@link ClassCatalogueJob}. */
+export type ClassCatalogueOutcome = z.infer<typeof classCatalogueOutcomeSchema>;
+
+/** The worker's answer to a {@link ClassCssJob}: the CSS each class makes, or a failure. */
+const classCssOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("class-css"),
     css: z.array(z.string().max(100_000).nullable()).max(MAX_CLASS_CSS),
   }),
-  z.strictObject({ type: z.literal("classes-failed") }),
+  classesFailedSchema,
 ]);
 
-/** The worker's answer to a {@link ClassCatalogueJob} or a {@link ClassCssJob}. */
-export type ClassesOutcome = z.infer<typeof classesOutcomeSchema>;
+/** The worker's answer to a {@link ClassCssJob}. */
+export type ClassCssOutcome = z.infer<typeof classCssOutcomeSchema>;
 
 /** An item's HTML as the export writes it (3.14), or a failure: always without details. */
 const itemHtmlOutcomeSchema = z.discriminatedUnion("type", [
@@ -383,8 +394,8 @@ export const WORKER_JOBS = {
   preview: { job: previewJobSchema, outcome: previewOutcomeSchema },
   publish: { job: publishJobSchema, outcome: publishOutcomeSchema },
   "compile-css": { job: compileCssJobSchema, outcome: compileCssOutcomeSchema },
-  "class-catalogue": { job: classCatalogueJobSchema, outcome: classesOutcomeSchema },
-  "class-css": { job: classCssJobSchema, outcome: classesOutcomeSchema },
+  "class-catalogue": { job: classCatalogueJobSchema, outcome: classCatalogueOutcomeSchema },
+  "class-css": { job: classCssJobSchema, outcome: classCssOutcomeSchema },
   "item-html": { job: itemHtmlJobSchema, outcome: itemHtmlOutcomeSchema },
   thumbnail: { job: thumbnailJobSchema, outcome: thumbnailOutcomeSchema },
 } as const;

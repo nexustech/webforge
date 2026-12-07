@@ -203,6 +203,19 @@ describe("createCanvasStyles after another kind's answer (#1989)", () => {
     expect(await next).toEqual({ status: "compiled", css: ".btn{}", bodyClass: "" });
     expect(start).toHaveBeenCalledTimes(2);
   });
+
+  it("refuses a class-css answer to the class catalogue, though both are about classes", async () => {
+    const old = fakeWorker();
+    const start = vi.fn().mockReturnValueOnce(old.worker);
+    const styles = createCanvasStyles(start, 1_000);
+
+    const catalogue = styles.classCatalogue(DEFAULT_THEME);
+    // The two class jobs answer apart, each with its own outcome: one is never taken for the other.
+    old.answer({ type: "class-css", id: old.jobs[0]?.id, css: [] });
+
+    expect(await catalogue).toEqual({ status: "failed" });
+    expect(old.worker.kill).toHaveBeenCalledOnce();
+  });
 });
 
 describe("createCanvasStyles' class catalogue (#276)", () => {
