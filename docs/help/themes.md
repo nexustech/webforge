@@ -85,7 +85,7 @@ Theme Studio always shows the codes and the size for each heading level; how far
 - _Subtle_: sections fade in.
 - _Lively_: sections slide up.
 
-A section's own **Entrance animation** always wins, and _None_ keeps a section still whatever Animations says. Only a page's own sections follow it, never a section inside a Section, nor the Header or Footer. The first section a visitor sees never moves in, and nothing moves for visitors whose device asks for less motion. Layers marks each section that moves with sparkles.
+A section's own **Entrance animation** always wins, and _None_ keeps a section still whatever Animations says. Only a page's own sections follow it, never a section inside a Section, nor the Header or Footer. What's already on screen when a page opens shows at once, and nothing moves for visitors whose device asks for less motion. Layers marks each section that moves with sparkles.
 
 Animations belongs to your site rather than its look. Choosing it doesn't save your own version of a built-in theme, and switching to another theme keeps it. The page in the editor stays still while you work: open **Preview** to see the sections move. It's in Theme Studio's **Styles** too. See [Entrance animation](styling.md#entrance-animation) for a section's own.
 

@@ -31,8 +31,8 @@ export const shared = {
   "field.entrance.help":
     "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
   // A section's entrance (5.44, MO-1): first, the site's Animations setting (Off, Subtle or Lively),
-  // which an unset one follows; None then stays still whatever it says. No screen shows the setting
-  // until 5.46 adds its row to the Theme tab, which rewrites this help line.
+  // which an unset one follows; None then stays still whatever it says. The setting is the Theme
+  // tab's Animations row (5.46), which the help line points to.
   "field.entrance.theme": "Same as theme",
   "field.entrance.sectionHelp": "Same as theme follows the Theme tab's Animations.",
   "field.entrance.none": "None",
