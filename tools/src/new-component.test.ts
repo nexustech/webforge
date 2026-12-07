@@ -65,7 +65,7 @@ describe("new-component's files", () => {
     // What it imports from the package is there (#1982): the scaffold's test runs as written.
     const catalogue = join(import.meta.dirname, "../../packages/site-components/src/catalogue");
     for (const [, path] of testFile(names).matchAll(/from "(\.\.?\/[^"]+)\.js"/g)) {
-      const source = join(catalogue, path);
+      const source = join(catalogue, path ?? "");
       expect(existsSync(`${source}.ts`) || existsSync(`${source}.tsx`), source).toBe(true);
     }
   });
