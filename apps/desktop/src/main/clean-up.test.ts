@@ -3,7 +3,8 @@ import { changedDocuments, createSite, type MediaId, type SiteDoc } from "@webfo
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProjectSession } from "./project-session.js";
+import type { ProjectSession } from "./project-session.js";
+import { sessionForTest } from "./project-session.test-helper.js";
 
 // Version History's Clean up while the site is open (4.6, option B): it keeps what Undo can bring
 // back and what a publish holds, and gives the rest back to the disk.
@@ -87,7 +88,7 @@ async function save(from: SiteDoc, to: SiteDoc): Promise<void> {
 beforeEach(() => {
   dir = tempDir();
   path = join(dir, "Bakery.wforge");
-  session = new ProjectSession();
+  session = sessionForTest();
   // Failures are logged by design; keep test output clean.
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });

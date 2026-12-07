@@ -42,6 +42,7 @@ import type {
   SiteUiState,
   UiStateResult,
 } from "../shared/ipc-contract.js";
+import type { WriterJobType, WriterOutcomeOf } from "../shared/storage-writer-protocol.js";
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
@@ -72,7 +73,7 @@ import {
 } from "./site-versions.js";
 import { saveSiteZip } from "./site-zip.js";
 import { timeStep, timeStepLater, writeTimer } from "./step-timings.js";
-import { createLazyInlineStorageWriter, type StorageWriter } from "./storage-writer.js";
+import type { StorageWriter } from "./storage-writer.js";
 import { createStoreGate, type GateKind, type StoreGate } from "./store-gate.js";
 
 /**
@@ -148,6 +149,11 @@ function failure(error: unknown): ProjectResult {
   };
 }
 
+/** The blobs a storage writer's job says it stored, in the file: a store's, or a put's. */
+function storedHashes(outcome: WriterOutcomeOf<WriterJobType>): readonly string[] {
+  return outcome.status === "stored" || outcome.status === "put" ? outcome.hashes : [];
+}
+
 /**
  * Work with the open site's store while it holds the gate's shared side (R13b), for the main
  * process's other users of the file, such as backups. Gives `undefined` without running `work`
@@ -206,10 +212,10 @@ export type ProjectSessionOptions = {
   /** Creates a site's file to fill before it's placed; `ProjectStore.stage` unless a test wraps it. */
   readonly stageStore?: (path: string, name: string) => StagedProject;
   /**
-   * Stores imports off the main thread (R13b, ADR 0013): the storage writer thread in the app.
-   * Without one, imports are stored on the calling thread, as in tests.
+   * Stores imports off the main thread (R13b, ADR 0013): the storage writer thread in the app, and
+   * in tests too, or the inline writer of `storage-writer.test-helper.ts` (`sessionForTest`).
    */
-  readonly writer?: StorageWriter;
+  readonly writer: StorageWriter;
 };
 
 /**
@@ -254,7 +260,7 @@ export class ProjectSession {
   /** Manifests held for later (4.5's publish), whose blobs a clean-up keeps; see {@link holdManifest}. */
   readonly #held = new Set<VersionManifest>();
 
-  constructor(events: ProjectSessionEvents = {}, options: ProjectSessionOptions = {}) {
+  constructor(events: ProjectSessionEvents, options: ProjectSessionOptions) {
     this.#listeners = [events];
     this.#gate = options.gate ?? createStoreGate();
     const keep = options.beforeFormatChange;
@@ -282,7 +288,7 @@ export class ProjectSession {
       options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep }));
     this.#stageStore =
       options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep }));
-    this.#writer = options.writer ?? createLazyInlineStorageWriter();
+    this.#writer = options.writer;
     this.#dailyVersion = options.dailyVersion;
   }
 
@@ -401,7 +407,7 @@ export class ProjectSession {
       openPath: () => this.#path,
       withStore: (kind, work, none) => this.#withStore(kind, sessionId, work, none),
       writer: {
-        prepare: (fileName, source) => writer.prepare(fileName, source),
+        ask: (type, request) => writer.ask(type, request),
         discard: (prepared) => writer.discard(prepared),
       },
       writerTurn: (work, none) =>
@@ -415,15 +421,10 @@ export class ProjectSession {
           this.#writing = writing;
           try {
             return await work(path, {
-              store: async (prepared, target) => {
-                const outcome = await writer.store(prepared, target);
-                if (outcome.status === "stored") this.#undoable.add(prepared.hash);
-                return outcome;
-              },
-              putBlobs: async (sitePath, blobs, asset) => {
-                const outcome = await writer.putBlobs(sitePath, blobs, asset);
-                if (outcome.status === "put")
-                  for (const hash of outcome.hashes) this.#undoable.add(hash);
+              ask: async (type, request) => {
+                const outcome = await writer.ask(type, request);
+                // What the turn stored, Undo can bring back: a clean-up keeps it while it's open.
+                for (const hash of storedHashes(outcome)) this.#undoable.add(hash);
                 return outcome;
               },
             });
@@ -685,7 +686,11 @@ export class ProjectSession {
       const writing = {};
       this.#writing = writing;
       try {
-        const cleaned = await this.#writer.cleanUp(path, { keep, vacuum: "always" });
+        const cleaned = await this.#writer.ask("clean-up", {
+          sitePath: path,
+          keep: [...keep],
+          vacuum: "always",
+        });
         if (cleaned.status === "failed") {
           log.error("Webforge could not clean up a site file");
           return { status: "failed", reason: "unknown" };
@@ -719,7 +724,7 @@ export class ProjectSession {
       timer = setTimeout(() => resolve("late"), CLEAN_UP_WAIT_MS);
     });
     try {
-      const cleaned = await Promise.race([this.#writer.cleanUp(path), late]);
+      const cleaned = await Promise.race([this.#writer.ask("clean-up", { sitePath: path }), late]);
       if (cleaned === "late") {
         await this.#writer.stop();
         log.error("Webforge stopped the storage writer: cleaning up a site file took too long");

@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { createWriterJobs, readAtMost } from "../worker/writer-jobs.js";
 import { registerMediaHandlers } from "./media-ipc.js";
-import { ProjectSession } from "./project-session.js";
+import type { ProjectSession } from "./project-session.js";
+import { sessionForTest } from "./project-session.test-helper.js";
 import type { ImportFileResult, ImportSource } from "./site-media.js";
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
@@ -244,7 +245,7 @@ describe("registerMediaHandlers and a hand-off (R6)", () => {
     const dir = tempDir();
     const prices = join(dir, "Prices.pdf");
     writeFileSync(prices, pdf);
-    const project = new ProjectSession();
+    const project = sessionForTest();
     const opened = await project.create(join(dir, "Bakery.wforge"));
     if (opened.status !== "opened") throw new Error("not opened");
     // The dialog answers only once the hand-off below has opened another site.
