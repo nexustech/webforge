@@ -9,7 +9,9 @@
 // marked shown before the page is marked: it never disappears to move in again. The rest moves in
 // as it scrolls into view, once, as soon as any of it shows: then even the last line of a page
 // comes in at the bottom. Once it has moved in, it gets data-wf-done, which ends its delay, so
-// later changes to it don't wait.
+// later changes to it don't wait: once nothing inside it is still moving in either (a Lively
+// theme's cards come in one after another, 5.45), never waiting on what moves for good (a marquee).
+// Two seconds at most, in case no transition ends.
 //
 // What is in view is measured once the site's stylesheet has loaded: a deferred script can run
 // before it (WebKit does, reading a slow disk), when the page is drawn unstyled and short. If the
@@ -26,9 +28,21 @@
     /** Shows `target`, moving it in if `moving`, else at once (in view as the page loads, printed). */
     const show = (/** @type {Element} */ target, /** @type {boolean} */ moving) => {
       const done = () => target.toggleAttribute("data-wf-done", true);
+      /** Whether it, or something in it, is still moving in: an animation that ends, running. */
+      const moves = () =>
+        target
+          .getAnimations({ subtree: true })
+          .some(
+            (each) =>
+              each.playState === "running" &&
+              each.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
+          );
       if (moving) {
         target.addEventListener("transitionend", (event) => {
-          if (event.target === target) done();
+          // Without getAnimations, only its own transition's end counts, as before 5.45.
+          if (typeof target.getAnimations === "function" ? !moves() : event.target === target) {
+            done();
+          }
         });
         // In case no transition ends (the browser skipped it): its longest delay and run, and more.
         setTimeout(done, 2000);
