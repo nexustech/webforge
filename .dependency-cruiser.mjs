@@ -181,6 +181,9 @@ export default {
           // Declared subpath export: @webforge/test-utils/sftp (a local SFTP server, which
           // publish's tests and the E2E suite share, #1977).
           "^packages/test-utils/src/sftp-server\\.ts$",
+          // Declared subpath export: @webforge/model/testing (the builders of tests' sites, #1980),
+          // for tests only (`model-testing-only-in-tests`).
+          "^packages/model/src/testing\\.ts$",
           // Declared subpath export: @webforge/site-components/catalogue-data (the catalogue as
           // plain data, without React, for the command layer, 4.8).
           "^packages/site-components/src/catalogue-data\\.(ts|json)$",
@@ -340,6 +343,25 @@ export default {
         pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$", "^apps/desktop/src/renderer/testing/"],
       },
       to: { path: "^apps/desktop/src/renderer/testing/" },
+    },
+    {
+      name: "model-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/model/testing (#1980) builds tests' sites: tests, their helpers and stories, " +
+        "test-utils and the E2E suite may take it, and nothing the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "\\.test-helper\\.tsx?$",
+          "\\.stories\\.tsx?$",
+          "(^|/)vitest\\.[^/]+\\.ts$",
+          "^packages/test-utils/",
+          "^e2e/",
+          "^packages/model/src/testing\\.ts$",
+        ],
+      },
+      to: { path: "^packages/model/src/testing\\.ts$" },
     },
     {
       name: "editor-ui-testing-only-in-tests",
