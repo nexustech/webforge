@@ -180,6 +180,34 @@ export async function settled(
 }
 
 /**
+ * Whether `target` stays in the same place and the same size across two animation frames, looked
+ * at just before a press (#2130). {@link settled}'s looks are 100 ms apart, and a press follows
+ * them: on a slow runner the canvas once moved in between, and a click on the FAQ's title landed on
+ * its item below. This narrows that window to the press's own few milliseconds.
+ */
+export function stillForFrames(target: Locator): Promise<boolean> {
+  return target.evaluate(
+    (element) =>
+      new Promise<boolean>((resolve) => {
+        const view = element.ownerDocument.defaultView;
+        const before = element.getBoundingClientRect();
+        const same = (after: DOMRect) =>
+          after.x === before.x &&
+          after.y === before.y &&
+          after.width === before.width &&
+          after.height === before.height;
+        if (view === null) {
+          resolve(true);
+          return;
+        }
+        view.requestAnimationFrame(() =>
+          view.requestAnimationFrame(() => resolve(same(element.getBoundingClientRect()))),
+        );
+      }),
+  );
+}
+
+/**
  * Where `button` is as it's about to be clicked, for a failure to say: the bar's box, the button's,
  * and what's at the button's centre, which a click there lands on.
  */
