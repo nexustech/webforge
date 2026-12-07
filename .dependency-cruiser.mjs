@@ -217,6 +217,9 @@ export default {
           // Declared subpath export: @webforge/model/escape (escaping text for HTML, with no imports),
           // for main and the desktop app's build config, without the whole model (#1972).
           "^packages/model/src/escape\\.ts$",
+          // Declared subpath export: @webforge/model/emitter (one kind of event and its listeners,
+          // with no imports), for the engine's canvas events and the editor's registries (#1973).
+          "^packages/model/src/emitter\\.ts$",
         ],
       },
     },

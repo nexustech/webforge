@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./plain-text": "./src/plain-text.ts",
     "./escape": "./src/escape.ts",
+    "./emitter": "./src/emitter.ts",
     "./testing": "./src/testing.ts"
   },
   "devDependencies": {
