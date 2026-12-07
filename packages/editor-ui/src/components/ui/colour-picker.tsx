@@ -16,6 +16,7 @@ import {
 import { useEditorLevel } from "../edit/editor-level.js";
 import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
+import { Input } from "./input.js";
 import { POPOVER_EDGE_ROOM, POPOVER_SURFACE_CLASSES } from "./point-popover.js";
 import { Swatch } from "./swatch.js";
 import { WithTooltip } from "./tooltip.js";
@@ -404,9 +405,9 @@ export function ColourPicker({
               <label htmlFor={hexId} className="sr-only">
                 {t("ui.colourPicker.hex")}
               </label>
-              <input
+              <Input
                 id={hexId}
-                className={cn(fieldControlClass, "h-7 w-full font-mono text-xs")}
+                className="font-mono text-xs"
                 value={typed ?? hex}
                 spellCheck={false}
                 aria-invalid={refused || undefined}

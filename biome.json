@@ -46,6 +46,10 @@
     "rules": {
       "preset": "recommended",
       "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Input", "Textarea", "Select"] }
+        },
         "useAltText": "error",
         "useAnchorContent": "error",
         "useButtonType": "error",

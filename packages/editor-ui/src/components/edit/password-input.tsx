@@ -3,7 +3,7 @@ import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { type ComponentProps, useId, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
-import { fieldControlClass } from "./field-control.js";
+import { Input } from "../ui/input.js";
 
 /** What a secret field holds, for its show button's words. */
 export type SecretKind = "password" | "token" | "key" | "passphrase";
@@ -45,7 +45,7 @@ export function PasswordInput({
   }
   return (
     <div className="relative w-full min-w-0">
-      <input
+      <Input
         {...props}
         id={inputId}
         type={shown ? "text" : "password"}
@@ -54,7 +54,7 @@ export function PasswordInput({
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
-        className={cn(fieldControlClass, "pr-8", className)}
+        className={cn("pr-8", className)}
       />
       <Button
         variant="ghost"

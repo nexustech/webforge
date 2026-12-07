@@ -62,7 +62,6 @@ export {
   ImageChoice,
   TextInput,
   type TextInputProps,
-  TimeInput,
 } from "./components/form/form.js";
 export {
   FormDialog,
@@ -95,6 +94,7 @@ export {
   AlertDialogTrigger,
 } from "./components/ui/alert-dialog.js";
 export { Button, type ButtonProps, buttonVariants } from "./components/ui/button.js";
+export { Checkbox, type CheckboxProps } from "./components/ui/checkbox.js";
 export { ChoiceCard, submitOnEnter } from "./components/ui/choice-card.js";
 export { ColourPicker, type ColourPickerProps } from "./components/ui/colour-picker.js";
 export {
@@ -174,6 +174,7 @@ export {
 } from "./components/ui/error-boundary.js";
 export { clipFileName, FileName, fileNameParts } from "./components/ui/file-name.js";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/ui/hover-card.js";
+export { Input } from "./components/ui/input.js";
 export {
   LOADING_DELAY_MS,
   Loading,
@@ -219,9 +220,17 @@ export {
   useRowMenus,
 } from "./components/ui/row-actions.js";
 export { ScrollArea, ScrollBar } from "./components/ui/scroll-area.js";
+export {
+  Select,
+  type SelectGroup,
+  type SelectOption,
+  type SelectProps,
+  selectOptions,
+} from "./components/ui/select.js";
 export { QUIET_ACTION_TOAST, Toaster, toast } from "./components/ui/sonner.js";
 export { Swatch, type SwatchProps } from "./components/ui/swatch.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs.js";
+export { Textarea } from "./components/ui/textarea.js";
 export { ToggleGroup, ToggleGroupItem } from "./components/ui/toggle-group.js";
 export {
   Tooltip,

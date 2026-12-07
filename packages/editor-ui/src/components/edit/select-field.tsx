@@ -1,14 +1,10 @@
-import { useRef } from "react";
-import { cn } from "../../lib/cn.js";
-import { FIELD_SELECT_CHROME_PX, useSelectTextCut } from "../../lib/select-text-fit.js";
-import { WithTooltip } from "../ui/tooltip.js";
-import { describedBy, fieldControlClass } from "./field-control.js";
+import { Select } from "../ui/select.js";
+import { describedBy } from "./field-control.js";
 import type { FieldRendererProps } from "./field-spec.js";
 
 /**
- * A choice from a short list, as a native select (keyboard and screen readers for free). A choice
- * its select is too narrow to show ends in an ellipsis, and shows whole in a tooltip, on pointing
- * and on keyboard focus, as the page picker's does (#1781, #1769).
+ * A choice from a short list: the shared {@link Select}, whose cut choice shows whole in a tooltip
+ * (#1781). Choosing is a change and its end at once.
  */
 export function SelectField({
   id,
@@ -20,33 +16,18 @@ export function SelectField({
   onChange,
   onCommit,
 }: FieldRendererProps<"select">) {
-  const { options } = field;
-  const chosen = options.find((option) => option.value === value);
-  // With no choice of its own, React shows the first option ("Same as theme"): that's what's read.
-  const shown = (chosen ?? options[0])?.label ?? "";
-  const select = useRef<HTMLSelectElement>(null);
-  const cut = useSelectTextCut(select, shown, FIELD_SELECT_CHROME_PX);
   return (
-    <WithTooltip tooltip={cut ? shown : undefined}>
-      <select
-        ref={select}
-        id={id}
-        className={cn(fieldControlClass, "text-ellipsis")}
-        disabled={disabled}
-        aria-invalid={errorId !== undefined}
-        aria-describedby={describedBy(errorId, helpId)}
-        value={chosen?.value ?? ""}
-        onChange={(event) => {
-          onChange(event.target.value);
-          onCommit();
-        }}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </WithTooltip>
+    <Select
+      id={id}
+      options={field.options}
+      value={typeof value === "string" ? value : ""}
+      disabled={disabled}
+      aria-invalid={errorId !== undefined}
+      aria-describedby={describedBy(errorId, helpId)}
+      onChange={(event) => {
+        onChange(event.target.value);
+        onCommit();
+      }}
+    />
   );
 }

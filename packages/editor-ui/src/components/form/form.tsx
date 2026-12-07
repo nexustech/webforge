@@ -1,8 +1,11 @@
 import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn.js";
-import { fieldControlClass } from "../edit/text-field.js";
+import { Checkbox } from "../ui/checkbox.js";
 import { FileName } from "../ui/file-name.js";
+import { Input } from "../ui/input.js";
+import { Textarea } from "../ui/textarea.js";
 import { WithTooltip } from "../ui/tooltip.js";
+import { choiceChipClass } from "./choice-chip.js";
 
 /**
  * What a form control gets from its {@link Field}: the id its label points at, and what describes
@@ -179,18 +182,16 @@ export function TextInput({
     <Field {...field}>
       {(control) =>
         multiline ? (
-          <textarea
+          <Textarea
             {...control}
             {...shared}
-            className={cn(fieldControlClass, "h-16 resize-none py-1")}
             onChange={(event) => onChange(event.currentTarget.value)}
           />
         ) : (
-          <input
+          <Input
             {...control}
             {...shared}
             type={type}
-            className={fieldControlClass}
             onChange={(event) => onChange(event.currentTarget.value)}
           />
         )
@@ -217,17 +218,13 @@ export function Check({
 }) {
   const hintId = useId();
   const box = (
-    <label className="flex min-h-7 items-center gap-2 text-sm has-[:disabled]:text-disabled">
-      <input
-        type="checkbox"
-        className="size-4 accent-primary"
-        checked={checked}
-        {...(disabled === undefined ? {} : { disabled })}
-        {...(hint === undefined ? {} : { "aria-describedby": hintId })}
-        onChange={(event) => onChange(event.currentTarget.checked)}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={checked}
+      {...(disabled === undefined ? {} : { disabled })}
+      {...(hint === undefined ? {} : { "aria-describedby": hintId })}
+      onChange={(event) => onChange(event.currentTarget.checked)}
+    />
   );
   return hint === undefined ? (
     box
@@ -237,43 +234,6 @@ export function Check({
       <p id={hintId} className="m-0 pl-6 text-2xs text-muted-foreground">
         {hint}
       </p>
-    </div>
-  );
-}
-
-/**
- * One time of day, `HH:MM`, labelled inline ("Opens 09:00"), with its error: a row of opening
- * hours has two.
- */
-export function TimeInput({
-  label,
-  value,
-  error,
-  onChange,
-}: {
-  /** Already translated. */
-  readonly label: ReactNode;
-  readonly value: string;
-  /** What to fix, if anything; already translated. */
-  readonly error?: string | undefined;
-  readonly onChange: (value: string) => void;
-}) {
-  const errorId = useId();
-  // The error sits beside the label, not in it: it describes the time, and is no part of its name.
-  return (
-    <div className="flex flex-col gap-0.5 text-muted-foreground">
-      <label className="flex items-center gap-1.5">
-        {label}
-        <input
-          type="time"
-          // Wide enough for a 12-hour clock ("07:00 AM") as well as a 24-hour one.
-          className={cn(fieldControlClass, "w-32")}
-          value={value}
-          {...(error === undefined ? {} : { "aria-invalid": true, "aria-describedby": errorId })}
-          onChange={(event) => onChange(event.currentTarget.value)}
-        />
-      </label>
-      <ErrorText id={errorId} message={error} />
     </div>
   );
 }
@@ -304,13 +264,9 @@ export function ImageChoice({
     <WithTooltip tooltip={label} whenCut>
       <label
         className={cn(
+          choiceChipClass(selected),
           // 96 px: a name such as `breakfast.jpg` shows whole, only a longer one is cut (#1452).
-          "flex w-24 cursor-pointer flex-col items-center gap-1 rounded-sm border border-border p-1 text-center text-xs",
-          "has-[:focus-visible]:focus-ring",
-          selected && "border-selected-edge bg-accent text-accent-foreground",
-          // Disabled (#1010): muted text, and the chosen one a muted fill and edge.
-          "has-[:disabled]:cursor-default has-[:disabled]:text-disabled",
-          selected && "has-[:disabled]:border-disabled has-[:disabled]:bg-muted",
+          "flex w-24 flex-col items-center gap-1 p-1 text-center",
         )}
       >
         <input

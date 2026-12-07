@@ -1,7 +1,10 @@
 import { cn } from "../../lib/cn.js";
+import { describedBy } from "../edit/field-control.js";
 import type { FieldRendererProps } from "../edit/field-spec.js";
-import { describedBy, fieldControlClass } from "../edit/text-field.js";
 import { Button } from "../ui/button.js";
+import { Checkbox } from "../ui/checkbox.js";
+import { Input } from "../ui/input.js";
+import { choiceChipClass } from "./choice-chip.js";
 import { ImageChoice } from "./form.js";
 
 // The renderers of the kinds only forms have (2.21), and a form's checkbox. Each draws its control
@@ -19,11 +22,11 @@ export function NumberField({
   onCommit,
 }: FieldRendererProps<"number">) {
   return (
-    <input
+    <Input
       id={id}
       type="number"
       inputMode="numeric"
-      className={cn(fieldControlClass, "w-24")}
+      className="w-24"
       value={typeof value === "string" || typeof value === "number" ? value : ""}
       min={field.min}
       max={field.max}
@@ -47,11 +50,11 @@ export function TimeField({
   onCommit,
 }: FieldRendererProps<"time">) {
   return (
-    <input
+    <Input
       id={id}
       type="time"
       // Wide enough for a 12-hour clock ("07:00 AM") as well as a 24-hour one.
-      className={cn(fieldControlClass, "w-32")}
+      className="w-32"
       value={typeof value === "string" ? value : ""}
       disabled={disabled}
       aria-invalid={errorId !== undefined}
@@ -86,14 +89,7 @@ export function MultiChoiceField({
       {field.options.map((option) => (
         <label
           key={option.value}
-          className={cn(
-            "flex h-7 cursor-pointer items-center rounded-sm border border-border px-2 text-xs",
-            "has-[:focus-visible]:focus-ring",
-            chosen.has(option.value) && "border-selected-edge bg-accent text-accent-foreground",
-            // Disabled (#1010): muted text, and a chosen one a muted fill and edge.
-            "has-[:disabled]:cursor-default has-[:disabled]:text-disabled",
-            chosen.has(option.value) && "has-[:disabled]:border-disabled has-[:disabled]:bg-muted",
-          )}
+          className={cn(choiceChipClass(chosen.has(option.value)), "flex h-7 items-center px-2")}
         >
           <input
             type="checkbox"
@@ -194,25 +190,17 @@ export function CheckField({
   onCommit,
 }: FieldRendererProps<"toggle">) {
   return (
-    <label
-      htmlFor={id}
-      // The label is the checkbox's 24 px target too (LF-18).
-      className="flex min-h-7 items-center gap-2 text-sm has-[:disabled]:text-disabled"
-    >
-      <input
-        id={id}
-        type="checkbox"
-        className="size-4 accent-primary"
-        checked={value === true}
-        disabled={disabled}
-        aria-invalid={errorId !== undefined}
-        aria-describedby={describedBy(errorId, helpId)}
-        onChange={(event) => {
-          onChange(event.currentTarget.checked);
-          onCommit();
-        }}
-      />
-      {field.label}
-    </label>
+    <Checkbox
+      id={id}
+      label={field.label}
+      checked={value === true}
+      disabled={disabled}
+      aria-invalid={errorId !== undefined}
+      aria-describedby={describedBy(errorId, helpId)}
+      onChange={(event) => {
+        onChange(event.currentTarget.checked);
+        onCommit();
+      }}
+    />
   );
 }
