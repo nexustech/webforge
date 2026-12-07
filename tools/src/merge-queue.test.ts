@@ -798,6 +798,15 @@ describe("the workflow that runs it", () => {
     );
   });
 
+  it("reads the re-arms again just before it writes the body, after the rows' calls", () => {
+    const write = workflow.slice(workflow.indexOf("- name: Write the report"));
+    const again = write.indexOf(
+      'node tools/src/merge-queue.ts --report-section "$RUNNER_TEMP/re-armed-now.md"',
+    );
+    expect(again).toBeGreaterThan(write.indexOf('done <<< "$prs"'));
+    expect(again).toBeLessThan(write.indexOf("gh issue edit"));
+  });
+
   it("writes the report after the queue's move, so a re-arm's record isn't lost", () => {
     expect(workflow).toMatch(/\n {2}report:\n(?:.*\n)*? {4}needs: next\n/);
   });

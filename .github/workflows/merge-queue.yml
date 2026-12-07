@@ -118,8 +118,9 @@ jobs:
   # starts don't write it. It has a concurrency group of its own, so the report goes out each hour
   # even when that run's `next` was replaced while it waited behind another run's.
   # It runs after its run's `next`, whatever that did (cancelled included), as `next` may add a
-  # re-arm to the issue's body this rewrites, so it can come up to 20 minutes late when `next`
-  # watches a PR. It reads the block of re-arms just before it writes the body.
+  # re-arm to the issue's body this rewrites. So it can come about 45 minutes late: its `next` may
+  # wait behind another run's, which can watch a PR for up to 22 minutes, then watch one itself.
+  # It reads the block of re-arms again just before it writes the body (in "Write the report").
   report:
     name: Report the pull requests that are waiting
     needs: next
@@ -333,6 +334,15 @@ jobs:
               echo "GitHub couldn't be read for them this hour: see the run."
             fi
             echo
+          } > report-head.md
+          # The re-arms last, read again just before the body is written: the rows above take a
+          # minute or more of calls, and a re-arm another run's `next` recorded meanwhile would be
+          # lost by this edit, and its head could be re-armed once more (#2132). If this read
+          # fails, the block the step above read is used.
+          node tools/src/merge-queue.ts --report-section "$RUNNER_TEMP/re-armed-now.md" > /dev/null 2>&1 &&
+            mv "$RUNNER_TEMP/re-armed-now.md" "$RUNNER_TEMP/re-armed.md" || true
+          {
+            cat report-head.md
             if [ -s "$RUNNER_TEMP/re-armed.md" ]; then
               cat "$RUNNER_TEMP/re-armed.md"
             else
