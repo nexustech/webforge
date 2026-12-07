@@ -3,9 +3,17 @@ name: Merge queue
 # Stands in for GitHub's merge queue, which needs an organisation-owned repository (spec/03 §7).
 # `main` requires "CI passed" on a branch that is up to date with `main`, and pull requests merge
 # themselves with auto-merge. GitHub doesn't update a branch that has fallen behind, so this does,
-# one pull request at a time:
-# - A PR that is up to date with `main` and whose CI is running, or has passed, is in flight: wait
-#   for it. Nothing else is touched until it merges or fails.
+# one pull request at a time. The `next` job's decisions are `tools/src/merge-queue.ts`'s, tested
+# on recorded states (#2132); its header has the details:
+# - A PR that is up to date with `main` and whose CI is running, held or has passed is in flight:
+#   wait for it. Nothing else is touched until it merges or fails.
+# - One whose CI failed less than 15 minutes ago (FAILED_CI_HOLD_MINUTES) holds the queue too: its
+#   stream is usually about to re-run a flaky job or push a fix. After that it's skipped.
+# - One left CLEAN with "CI passed" green for 10 minutes (REARM_AFTER_MINUTES) hasn't been merged
+#   by GitHub's auto-merge, so it's re-armed (auto-merge off and on), once per head and never the
+#   release PR. The re-arm is listed in the run's summary and in "Stuck pull requests", not on the
+#   PR. If it merges within three minutes, the same run makes the next move, as a merge by this
+#   job's token starts no workflow.
 # - Otherwise the next PR that is behind `main`, and whose CI hasn't failed, gets `main` merged in
 #   and a fresh CI run: docs-only PRs first (their CI takes seconds), then the oldest auto-merge.
 # - PRs with conflicts or failing CI are skipped. Their stream's Auto-fix resolves the conflict or
@@ -49,12 +57,19 @@ jobs:
   next:
     name: Bring the next pull request up to date
     runs-on: ubuntu-latest
-    # Setting up Node and the tools takes about a minute of it.
-    timeout-minutes: 8
+    # Setting up Node and the tools takes about a minute of it, and waiting for a re-armed PR to
+    # merge up to three more.
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      # The re-arms it records in the pinned issue "Stuck pull requests" (an edit notifies nobody).
+      issues: write
     steps:
-      # For `tools/src/ci-of.ts` (#1878). Always `main`'s code, never a pull request's, though a
-      # pull request's event starts this job: its token can write. "Run workflow" takes the branch
-      # chosen, which only someone who can write may choose.
+      # For `tools/src/merge-queue.ts` (#2132) and `ci-of.ts` (#1878). Always `main`'s code, never a
+      # pull request's, though a pull request's event starts this job: its token can write. "Run
+      # workflow" takes the branch chosen, which only someone who can write may choose.
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -72,140 +87,17 @@ jobs:
       - name: Install the tools' dependencies
         run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
+      # Only a pull request's own CI runs count for its required "CI passed": "Run workflow" runs
+      # aren't linked to it. When this updates a branch, GitHub starts the PR's CI run but holds it
+      # for approval, as the push comes from a bot (the approval rule for outside contributors), so
+      # this approves it, found by `tools/src/ci-of.ts` (#1878). The re-arm's calls would take
+      # `REARM_TOKEN` if it were set here: a merge by this job's token starts no workflow (#2132).
       - name: Find and update the next pull request
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DRY_RUN: ${{ inputs.dry-run == true }}
-        run: |
-          set -euo pipefail
-          # Only a pull request's own CI runs count for its required "CI passed": "Run workflow"
-          # runs aren't linked to it. When this workflow updates a branch, GitHub starts the PR's CI
-          # run but holds it for approval, as the push comes from a bot (the approval rule for
-          # outside contributors), so this approves it.
-          #
-          # The latest pull-request CI run on a commit, as "id state created": state is NONE,
-          # WAITING (held for approval), HELD (held, but GitHub's lists don't show the run, so it
-          # can't be approved here), RUNNING, SUCCESS or the failure's conclusion. GitHub leaves a
-          # held run out of every filtered lookup: ci-of.ts finds it (#1878).
-          ci_of() { node tools/src/ci-of.ts "$1"; }
-          # Approves the PR's CI run held on commit `$1`, once it appears. Seconds after a push the
-          # run may not show yet, or show only as HELD by its check suite: `--wait` looks again for
-          # up to a minute (#1881).
-          approve_ci() {
-            if [ "$DRY_RUN" = true ]; then return; fi
-            read -r id state _ <<< "$(node tools/src/ci-of.ts --wait "$1")"
-            case "$state" in
-              WAITING)
-                gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve" > /dev/null
-                echo "Approved CI run $id."
-                ;;
-              HELD)
-                echo "::warning::A CI run for $1 is held for approval, but GitHub's lists don't show it: approve it in Actions (#1878)."
-                ;;
-              NONE)
-                echo "::warning::No CI run appeared for $1: push to the branch to start one."
-                ;;
-            esac
-          }
-          # Commits on main that commit `$1` doesn't have: 0 when it's up to date with main.
-          behind_by() {
-            gh api "repos/$GH_REPO/compare/main...$1" --jq .behind_by
-          }
-          # Whether PR `$1` changes docs only, by the rule of ci.yml's `changes` job (keep the two in
-          # step): its CI runs nothing but "CI passed" (and the help pages' check when it changes
-          # them), so it merges within a few minutes of its update.
-          docs_only() {
-            local files
-            files=$(gh api "repos/$GH_REPO/pulls/$1/files" --paginate --jq '.[].filename')
-            ! grep -Evq '^(docs|spec|research)/|\.md$' <<< "$files"
-          }
-          # Merges main into PR `$1` (branch `$2`, head `$3`) and approves the CI run that starts.
-          # Fails, changing nothing, if GitHub can't merge main in (a conflict).
-          update() {
-            echo "#$1 is behind main: merging main into $2 and running CI."
-            if [ "$DRY_RUN" = true ]; then return 0; fi
-            gh api -X PUT "repos/$GH_REPO/pulls/$1/update-branch" -f expected_head_sha="$3" > /dev/null || return 1
-            # GitHub updates the branch in the background: approve its CI once the new head is there.
-            local new="$3"
-            for _ in $(seq 30); do
-              new=$(gh api "repos/$GH_REPO/pulls/$1" --jq .head.sha)
-              [ "$new" != "$3" ] && break
-              sleep 2
-            done
-            approve_ci "$new"
-          }
-          # Open, ready PRs into main from this repository with auto-merge on, oldest first, as
-          # "number branch head mergeState". "CI passed" appears only when every other job has
-          # finished, so a running CI is found from the runs on the head commit.
-          queue=$(gh pr list --base main --state open --limit 100 \
-            --json number,isDraft,isCrossRepository,headRefName,headRefOid,mergeStateStatus,autoMergeRequest \
-            --jq '[.[] | select(.autoMergeRequest != null and (.isDraft | not) and (.isCrossRepository | not))]
-              | sort_by(.autoMergeRequest.enabledAt) | .[]
-              | "\(.number) \(.headRefName) \(.headRefOid) \(.mergeStateStatus)"')
-          if [ -z "$queue" ]; then
-            echo "No pull requests are waiting to auto-merge."
-            exit 0
-          fi
-          echo "$queue"
-          # First, a PR in flight: up to date with main, its CI held, running or passed. Behind PRs
-          # that can go next are collected, docs-only ones apart.
-          docs=()
-          others=()
-          while read -r number branch head state; do
-            if [ "$state" = DIRTY ]; then
-              echo "#$number has conflicts with main: its stream resolves them."
-              continue
-            fi
-            behind=$(behind_by "$head")
-            read -r _ ci _ <<< "$(ci_of "$head")"
-            case "$ci" in
-              FAILURE | TIMED_OUT | STARTUP_FAILURE)
-                echo "#$number failed CI ($ci): its stream fixes it."
-                continue
-                ;;
-            esac
-            if [ "$behind" -gt 0 ]; then
-              # A run on a head that is behind can't merge whatever it finds, so it doesn't count
-              # as in flight: the update replaces it (CI's concurrency group cancels it).
-              if docs_only "$number"; then docs+=("$number $branch $head"); else others+=("$number $branch $head"); fi
-              continue
-            fi
-            case "$ci" in
-              WAITING)
-                echo "#$number's CI is held for approval: approving it."
-                approve_ci "$head"
-                exit 0
-                ;;
-              HELD)
-                # It holds the queue until someone approves it: say so where it shows (#1878).
-                echo "::warning::#$number's CI is held for approval, but GitHub's lists don't show the run: approve it in Actions (#1878)."
-                exit 0
-                ;;
-              RUNNING | NONE)
-                # NONE: just pushed, and GitHub hasn't started its CI yet.
-                echo "#$number is in flight ($ci): waiting for its CI."
-                exit 0
-                ;;
-              SUCCESS)
-                echo "#$number passed CI and is up to date ($state): waiting for auto-merge."
-                exit 0
-                ;;
-              *)
-                # Cancelled, or another conclusion: run it again once something else moves it on.
-                echo "#$number's CI ended $ci on an up-to-date head: push or re-run to try again."
-                ;;
-            esac
-          done <<< "$queue"
-          # Nothing in flight: update the next behind PR, docs-only ones first. One GitHub can't
-          # merge main into has a conflict, which its stream resolves; the next one is tried.
-          for entry in "${docs[@]}" "${others[@]}"; do
-            read -r number branch head <<< "$entry"
-            if update "$number" "$branch" "$head"; then exit 0; fi
-            echo "#$number couldn't take main (a conflict): its stream resolves it."
-          done
-          echo "Nothing to update: every queued pull request is waiting on its stream."
+          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
+        run: node tools/src/merge-queue.ts $DRY_RUN
 
   # Each hour, and on "Run workflow": the open, ready PRs into main whose last push is more than an
   # hour old, what each waits for and whose move it is (#1523). The queue above takes only a PR
@@ -215,9 +107,12 @@ jobs:
   # starts don't write it. It shares the workflow's concurrency group, which keeps one run waiting:
   # a scheduled run replaced by a later one while another runs skips that hour, and the report's
   # time shows it.
+  # It runs after the `next` job, whatever that did: jobs of one run don't share the concurrency
+  # group, and `next` may add a re-arm to the issue's body this rewrites.
   report:
     name: Report the pull requests that are waiting
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: next
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -258,6 +153,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
           DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
         run: node tools/src/awaiting-review.ts $DRY_RUN --section "$RUNNER_TEMP/awaiting-review.md"
+
+      # The PRs the queue re-armed in the last 24 hours, and the hidden block that carries them to
+      # the next hour's body, read from the issue's body as it is now (#2132).
+      - name: List the pull requests the queue re-armed
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node tools/src/merge-queue.ts --report-section "$RUNNER_TEMP/re-armed.md"
 
       - name: Write the report
         shell: bash
@@ -316,7 +220,7 @@ jobs:
               case "$ci" in
                 SUCCESS)
                   state="Up to date and green, not merged"
-                  move="The coordinator: look, as auto-merge should have merged it"
+                  move="The coordinator: look, as auto-merge should have merged it (the queue re-arms it once a head)"
                   ;;
                 RUNNING | WAITING)
                   state="Up to date, CI $(words "$ci")"
@@ -413,6 +317,19 @@ jobs:
               echo "### Green, with auto-merge off"
               echo
               echo "GitHub couldn't be read for them this hour: see the run."
+            fi
+            echo
+            if [ -s "$RUNNER_TEMP/re-armed.md" ]; then
+              cat "$RUNNER_TEMP/re-armed.md"
+            else
+              echo "### Re-armed by the queue in the last 24 hours"
+              echo
+              echo "GitHub couldn't be read for them this hour: see the run."
+              # The record as it stands, carried as it is: without it, the queue could re-arm a
+              # head a second time (#2132).
+              gh issue list --state open --limit 200 --json title,body \
+                --jq "map(select(.title == \"$TITLE\")) | first | .body // \"\"" 2> /dev/null |
+                grep -o '<!-- merge-queue:re-armed .* -->' || true
             fi
           } > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
