@@ -121,8 +121,18 @@ const pageUrl = (host: string, port: number, base: string, page: PreviewPage) =>
  * for an opening a hand-off has replaced changes nothing: the window reloads with the new site.
  */
 export function createPreview(deps: PreviewDeps): Preview {
+  /**
+   * The preview's server and builder, for one opening. `shown` once a browser or a phone has been
+   * given its address: a drawing (5.22, #1561) stops one it started that nothing has shown since,
+   * so a version's picture never leaves a server and a builder running that nobody asked for.
+   */
   let running:
-    | { server: PreviewServer; builder: PreviewBuilder; readonly sessionId: string }
+    | {
+        server: PreviewServer;
+        builder: PreviewBuilder;
+        readonly sessionId: string;
+        shown: boolean;
+      }
     | undefined;
   let latest: PreviewJob | undefined;
   let stale = false;
@@ -186,7 +196,7 @@ export function createPreview(deps: PreviewDeps): Preview {
       stopWatchingAddress();
       deps.phoneStopped();
     });
-    running = { server, builder, sessionId };
+    running = { server, builder, sessionId, shown: false };
     return running;
   };
 
@@ -239,22 +249,28 @@ export function createPreview(deps: PreviewDeps): Preview {
     if (!current(sessionId)) return undefined;
     try {
       if (running?.sessionId !== sessionId) await stop();
-      const { server } = await start(sessionId);
-      const built = await buildOnce(sessionId, site, stopped);
-      if (built?.type !== "previewed") {
-        if (built !== undefined) {
-          log.error("Webforge could not build a page to draw", { detail: built.detail });
-        }
-        return undefined;
-      }
-      // The site closed, or another opened, while it built: its server has stopped.
-      if (running?.server !== server || stopped.aborted) return undefined;
-      server.showCapture(built);
+      const started = await start(sessionId);
+      const { server } = started;
       try {
-        const port = await server.listen("local");
-        return await draw(pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page));
+        const built = await buildOnce(sessionId, site, stopped);
+        if (built?.type !== "previewed") {
+          if (built !== undefined) {
+            log.error("Webforge could not build a page to draw", { detail: built.detail });
+          }
+          return undefined;
+        }
+        // The site closed, or another opened, while it built: its server has stopped.
+        if (running?.server !== server || stopped.aborted) return undefined;
+        server.showCapture(built);
+        try {
+          const port = await server.listen("local");
+          return await draw(pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page));
+        } finally {
+          server.showCapture(undefined);
+        }
       } finally {
-        server.showCapture(undefined);
+        // Started for this drawing, and shown to nobody since: stopped again (#1561).
+        if (running === started && !started.shown) await stop();
       }
     } catch (error) {
       log.error("Webforge could not draw a page", {
@@ -268,7 +284,9 @@ export function createPreview(deps: PreviewDeps): Preview {
   let drawing: Promise<unknown> = Promise.resolve();
 
   const listen = async (sessionId: string, scope: PreviewScope, host?: string) => {
-    const { server } = await start(sessionId);
+    const started = await start(sessionId);
+    started.shown = true;
+    const { server } = started;
     const port = await server.listen(scope, host);
     build();
     return { port, base: (scope === "network" ? server.phoneBase() : undefined) ?? server.base };
@@ -312,7 +330,9 @@ export function createPreview(deps: PreviewDeps): Preview {
       if (!current(sessionId)) return "failed";
       try {
         if (running?.sessionId !== sessionId) await stop();
-        const { server } = await start(sessionId);
+        const started = await start(sessionId);
+        started.shown = true;
+        const { server } = started;
         const built = await buildOnce(sessionId, site);
         if (built?.type !== "previewed") {
           log.error("Webforge could not build a version's preview", {

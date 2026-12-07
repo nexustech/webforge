@@ -13,6 +13,7 @@ import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from 
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
 import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
+import { captureWindows } from "./capture-windows.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
 import { createKeychainCredentialStore } from "./credential-store.js";
@@ -79,9 +80,9 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const crashReports = parts.startCrashReports(primaryInstance);
   prepareRenderers(app, protocol, appUrl);
 
-  // The editor's window: never the Help window.
+  // The editor's window: never the Help window, nor one a page is drawn in off screen (#1561).
   const lifecycle = new AppLifecycle(() =>
-    BrowserWindow.getAllWindows().filter((window) => !helpWindows.is(window)),
+    BrowserWindow.getAllWindows().filter((w) => !helpWindows.is(w) && !captureWindows.is(w)),
   );
 
   // Rolling backups of the open site (F-SITE-6), the way back from a damaged file (1.7).
