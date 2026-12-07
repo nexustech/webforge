@@ -5,6 +5,7 @@ import {
   type FieldRenderer,
   type FieldRendererProps,
   fieldControlClass,
+  Select,
   Swatch,
   SwatchField,
   type SwatchOption,
@@ -503,9 +504,13 @@ export function ColourField({
           <label htmlFor={opacityId} className="text-xs text-muted-foreground">
             {t("colour.opacity")}
           </label>
-          <select
+          <Select
             id={opacityId}
-            className={`${fieldControlClass} h-7 w-24 text-xs`}
+            className="h-7 w-24 text-xs"
+            options={[100, ...[...OPACITY_STEPS].reverse()].map((step) => ({
+              value: String(step),
+              label: t("colour.opacityStep", { step }),
+            }))}
             value={ref.opacity === undefined ? "100" : String(ref.opacity)}
             onChange={(event) => {
               const opacity = Number(event.target.value);
@@ -515,13 +520,7 @@ export function ColourField({
                 ...(opacity === 100 ? {} : { opacity: opacity as (typeof OPACITY_STEPS)[number] }),
               });
             }}
-          >
-            {[100, ...[...OPACITY_STEPS].reverse()].map((step) => (
-              <option key={step} value={step}>
-                {t("colour.opacityStep", { step })}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       )}
     </div>
