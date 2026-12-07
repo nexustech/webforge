@@ -20,7 +20,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { VersionSummary } from "../shared/ipc/versions.js";
 import { createOpenQueue } from "./open-queue.js";
-import { ProjectSession } from "./project-session.js";
+import type { ProjectSession } from "./project-session.js";
+import { sessionForTest } from "./project-session.test-helper.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
   e2eSlowSaveMs,
@@ -56,7 +57,7 @@ let site: SiteDoc;
 
 beforeEach(async () => {
   dir = tempDir();
-  session = new ProjectSession();
+  session = sessionForTest();
   site = createSite({
     name: "Rosa's Bakery",
     language: "en",

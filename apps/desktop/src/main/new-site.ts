@@ -5,9 +5,13 @@ import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
-import type { PrepareOutcome, StoreOutcome } from "../shared/storage-writer-protocol.js";
+import type {
+  PreparedImport,
+  PrepareOutcome,
+  StoreOutcome,
+} from "../shared/storage-writer-protocol.js";
 import { timeStep, timeStepLater } from "./step-timings.js";
-import type { ImportItem, PreparedImport, StorageWriter } from "./storage-writer.js";
+import type { StorageWriter } from "./storage-writer.js";
 
 /** What New Site makes of a new site (2.14a): its name, and what writes its content. */
 export type NewSiteFill = {
@@ -27,13 +31,17 @@ export const shippedTemplateReader =
   (id) =>
     readTemplate(id, dir);
 
-/** A template image read, checked and hashed for the new site, or why it wasn't. */
-type NewSitePrepared = PreparedImport | Exclude<PrepareOutcome, { status: "prepared" }>;
+/** One of several prepared imports stored at once, and the Media item it's the asset of. */
+export type ImportItem = {
+  readonly prepared: PreparedImport;
+  readonly mediaId: string;
+  readonly originalName: string;
+};
 
 /** How New Site puts files into the new site's file: {@link newSiteImporter}. */
 export type NewSiteImports = {
   /** Reads, checks and hashes the file at `path`, off the main thread, without writing. */
-  readonly prepare: (fileName: string, path: string) => Promise<NewSitePrepared>;
+  readonly prepare: (fileName: string, path: string) => Promise<PrepareOutcome>;
   /** Stores prepared files as Media items' assets, in one transaction, all or none (#1852). */
   readonly storeAll: (items: readonly ImportItem[]) => Promise<StoreOutcome>;
   /** Forgets a prepared file that goes no further. */
@@ -48,12 +56,20 @@ export type NewSiteTarget = NewSiteImports & { readonly store: ProjectStore };
  * the main thread as imports are (R13b). No gate: the file isn't the open site's yet.
  */
 export function newSiteImporter(
-  writer: Pick<StorageWriter, "prepare" | "storeAll" | "discard">,
+  writer: Pick<StorageWriter, "ask" | "discard">,
   sitePath: string,
 ): NewSiteImports {
   return {
-    prepare: (fileName, path) => writer.prepare(fileName, { path }),
-    storeAll: (items) => writer.storeAll(sitePath, items),
+    prepare: (fileName, path) => writer.ask("prepare", { fileName, source: { path } }),
+    storeAll: (items) =>
+      writer.ask("store-all", {
+        sitePath,
+        items: items.map(({ prepared, mediaId, originalName }) => ({
+          prepared: prepared.token,
+          mediaId,
+          originalName,
+        })),
+      }),
     discard: (prepared) => writer.discard(prepared),
   };
 }
