@@ -15,6 +15,7 @@ import {
   type VersionUpdate,
 } from "@webforge/storage";
 import type {
+  AddVersionPictureResult,
   DeleteVersionResult,
   ListVersionsResult,
   ReadVersionSiteResult,
@@ -110,8 +111,6 @@ export function listVersions(site: SiteStore): Promise<ListVersionsResult> {
 export type VersionToSave = {
   readonly name: string;
   readonly reason: VersionReason;
-  /** A JPEG of the canvas, if one could be taken. */
-  readonly thumbnail: Uint8Array | undefined;
   /** How many automatic versions to keep: older ones are deleted once an automatic one is saved. */
   readonly kept: number;
   /**
@@ -124,7 +123,8 @@ export type VersionToSave = {
 };
 
 /**
- * Saves the site as its file holds it as a version, with its picture (P3). An automatic version
+ * Saves the site as its file holds it as a version (P3); its picture is added after it is drawn
+ * ({@link addVersionPicture}, #1561). An automatic version
  * then deletes the oldest automatic ones past `kept`; the person's own are never deleted.
  */
 export function saveVersion(site: SiteStore, version: VersionToSave): Promise<SaveVersionResult> {
@@ -136,10 +136,7 @@ export function saveVersion(site: SiteStore, version: VersionToSave): Promise<Sa
 
 /** {@link saveVersion} in `store`, which the caller holds. */
 export function saveVersionIn(store: ProjectStore, version: VersionToSave): VersionInfo {
-  const thumbnailHash =
-    version.thumbnail === undefined ? undefined : store.putBlob(version.thumbnail, "image/jpeg");
   const saved = store.saveVersion(version.name, version.reason, {
-    ...(thumbnailHash === undefined ? {} : { thumbnailHash }),
     ...(version.documents === undefined ? {} : { documents: version.documents }),
     ...(version.publishedTo === undefined ? {} : { publishedTo: version.publishedTo }),
   });
@@ -159,6 +156,22 @@ export function updateVersion(
   return changeVersions(site, "change a version of a site", (store) =>
     store.updateVersion(id, update)
       ? { status: "updated" as const }
+      : { status: "not-found" as const },
+  );
+}
+
+/**
+ * Gives version `id` its picture, a JPEG drawn after it was saved (#1561). Not an undo step: it
+ * doesn't change the site.
+ */
+export function addVersionPicture(
+  site: SiteStore,
+  id: string,
+  picture: Uint8Array,
+): Promise<AddVersionPictureResult> {
+  return changeVersions(site, "add a version's picture", (store) =>
+    store.setVersionThumbnail(id, picture)
+      ? { status: "added" as const }
       : { status: "not-found" as const },
   );
 }

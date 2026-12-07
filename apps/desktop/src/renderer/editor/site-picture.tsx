@@ -3,16 +3,11 @@ import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { useEffect, useState } from "react";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { SITE_PICTURE } from "../../shared/site-picture.js";
 import { disposers } from "./disposers.js";
 import { canvasLayout } from "./shared-layout.js";
 import { type CompileCanvasCss, classesOfHtml } from "./site-css.js";
 import { canvasNavigation } from "./site-navigation.js";
-
-/**
- * The home page is drawn for its picture as a desktop shows it, the top of it as tall as a
- * template's thumbnail (`pnpm template-thumbnails`): 1280 × 800.
- */
-const PICTURE = { width: 1280, height: 800 } as const;
 
 /** How long the drawn page may take to load its fonts and first images before it's pictured. */
 const SETTLE_TIMEOUT_MS = 1_500;
@@ -86,7 +81,11 @@ const painted = () =>
  * markup is the site library's static HTML.
  */
 function PictureFrame({ html, onDrawn }: { readonly html: string; readonly onDrawn: () => void }) {
-  const scale = Math.min(1, window.innerWidth / PICTURE.width, window.innerHeight / PICTURE.height);
+  const scale = Math.min(
+    1,
+    window.innerWidth / SITE_PICTURE.width,
+    window.innerHeight / SITE_PICTURE.height,
+  );
   const settle = (frame: HTMLIFrameElement) => {
     // The frame's first, empty document can load before the page's (#1300): only a load with the
     // page's markup in its body is the page's, and the next load is waited for otherwise.
@@ -95,7 +94,7 @@ function PictureFrame({ html, onDrawn }: { readonly html: string; readonly onDra
     const loaded = async () => {
       const page = frame.contentDocument;
       const images = [...(page?.querySelectorAll("img") ?? [])]
-        .filter((image) => image.getBoundingClientRect().top < PICTURE.height)
+        .filter((image) => image.getBoundingClientRect().top < SITE_PICTURE.height)
         // silent: an image that can't be decoded is pictured as it is.
         .map((image) => image.decode().catch(() => undefined));
       await Promise.all([page?.fonts?.ready, ...images]);
@@ -116,8 +115,8 @@ function PictureFrame({ html, onDrawn }: { readonly html: string; readonly onDra
       <div
         data-site-picture=""
         style={{
-          width: PICTURE.width * scale,
-          height: PICTURE.height * scale,
+          width: SITE_PICTURE.width * scale,
+          height: SITE_PICTURE.height * scale,
           overflow: "hidden",
           background: "#fff",
         }}
@@ -129,8 +128,8 @@ function PictureFrame({ html, onDrawn }: { readonly html: string; readonly onDra
           srcDoc={html}
           onLoad={(event) => settle(event.currentTarget)}
           style={{
-            width: PICTURE.width,
-            height: PICTURE.height,
+            width: SITE_PICTURE.width,
+            height: SITE_PICTURE.height,
             border: 0,
             transform: `scale(${scale})`,
             transformOrigin: "top left",

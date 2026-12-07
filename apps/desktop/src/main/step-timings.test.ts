@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// An unpackaged app, as the E2E tests launch it: the switch is read only there (#1972).
+vi.mock("electron", () => ({ app: { isPackaged: false } }));
+
 // The opening's step times (#1560): recorded only when the E2E launch asks, durations under fixed
 // names only, read from main by the tests.
 

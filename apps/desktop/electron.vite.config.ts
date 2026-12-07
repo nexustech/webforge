@@ -7,6 +7,7 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { buildBridge } from "@webforge/mcp-bridge/build";
+import { escapeHtml } from "@webforge/model/escape";
 import { moduleSideEffects } from "@webforge/tools/bundle-side-effects";
 import {
   collectNotices,
@@ -72,8 +73,6 @@ function startupScreen(): Plugin {
       "%WEBFORGE_STARTING%": module.t("app.starting"),
     };
   };
-  const escapeHtml = (text: string) =>
-    text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
   return {
     name: "webforge:startup-screen",
     transformIndexHtml: async (html) => {

@@ -13,7 +13,7 @@ export const PREVIEW_OPEN_WAIT_MS = 60_000;
  * A page's file in the preview, as the build names it (`index.html`, `services/cakes.html`): never
  * absolute, never a step up, so it only ever names a page of the preview.
  */
-const pagePathSchema = z
+export const pagePathSchema = z
   .string()
   .min(6)
   .max(1024)
