@@ -8,8 +8,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  fieldControlClass,
   PasswordInput,
+  Select,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -103,27 +103,23 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
       ) : (
         <label className="flex flex-col gap-1 text-xs">
           {t("assistant.model.field")}
-          <select
+          <Select
+            options={[
+              ...(status.model === null ? [{ value: "", label: t("assistant.model.none") }] : []),
+              // The model that answers, even when the list no longer offers it (a model that may
+              // keep requests, no longer allowed; one the server stopped offering), so the list
+              // doesn't show another as chosen.
+              ...(status.model !== null && !models.some((model) => model.id === status.model?.id)
+                ? [{ value: status.model.id, label: labelOf(status.model) }]
+                : []),
+              ...models.map((model) => ({ value: model.id, label: labelOf(model) })),
+            ]}
             value={status.model?.id ?? ""}
-            className={fieldControlClass}
             onChange={(event) => {
               const model = models.find((each) => each.id === event.currentTarget.value);
               if (model !== undefined) choose(model);
             }}
-          >
-            {status.model === null ? <option value="">{t("assistant.model.none")}</option> : null}
-            {/* The model that answers, even when the list no longer offers it (a model that may keep
-                requests, no longer allowed; one the server stopped offering), so the list doesn't
-                show another as chosen. */}
-            {status.model !== null && !models.some((model) => model.id === status.model?.id) ? (
-              <option value={status.model.id}>{labelOf(status.model)}</option>
-            ) : null}
-            {models.map((model) => (
-              <option key={model.id} value={model.id}>
-                {labelOf(model)}
-              </option>
-            ))}
-          </select>
+          />
         </label>
       )}
       <details className="text-xs">

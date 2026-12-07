@@ -1,4 +1,5 @@
 import type { Locator } from "@playwright/test";
+import { FIELD_SELECT_CHROME_PX } from "@webforge/editor-ui/select-chrome";
 
 /** What {@link cutText} found. */
 export type CutText = {
@@ -55,12 +56,12 @@ export function cutText(root: Locator, selector: string): Promise<CutText> {
  * Measures each native select inside `root` for a shown choice cut short with no way to read it
  * whole (#1781, docs/ui-rules.md §1). A select's text has no box of its own, so `cutText` can't:
  * its chosen option's text is measured in the select's font, against the select's width less its
- * own padding, edge and arrow (editor-ui's `FIELD_SELECT_CHROME_PX`, 36). A cut one passes only
+ * own padding, edge and arrow (editor-ui's `FIELD_SELECT_CHROME_PX`). A cut one passes only
  * with a tooltip saying the choice whole (`data-tooltip-text`, as `WithTooltip` marks it). One not
  * drawn isn't counted.
  */
 export function cutSelects(root: Locator): Promise<CutText> {
-  return root.locator("select").evaluateAll((elements) => {
+  return root.locator("select").evaluateAll((elements, chromePx) => {
     const context = document.createElement("canvas").getContext("2d");
     let checked = 0;
     const cut: string[] = [];
@@ -72,10 +73,10 @@ export function cutSelects(root: Locator): Promise<CutText> {
       checked++;
       const text = element.selectedOptions[0]?.textContent ?? "";
       context.font = getComputedStyle(element).font;
-      const room = element.offsetWidth - 36;
+      const room = element.offsetWidth - chromePx;
       if (context.measureText(text).width <= room + 1) continue;
       if (element.getAttribute("data-tooltip-text") !== text) cut.push(`${text} (no tooltip)`);
     }
     return { checked, cut };
-  });
+  }, FIELD_SELECT_CHROME_PX);
 }

@@ -1,4 +1,4 @@
-import { cn, fieldControlClass } from "@webforge/editor-ui";
+import { Select, type SelectOption } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { UNASKED_MINUTES } from "../../shared/ipc/mcp.js";
 
@@ -30,34 +30,36 @@ const timeOf = (at: number, locale?: string) =>
  */
 export function UnaskedChoice({ name, until, onChange, now, locale }: UnaskedChoiceProps) {
   const on = until !== null && until > now;
+  const options: SelectOption[] = [
+    { value: ASKS, label: t("aiApps.unasked.asks") },
+    ...(on
+      ? [{ value: ON, label: t("aiApps.unasked.until", { time: timeOf(until, locale) }) }]
+      : []),
+    ...UNASKED_MINUTES.map((minutes) => ({
+      value: String(minutes),
+      label:
+        minutes < 60
+          ? t("aiApps.unasked.minutes", { count: minutes })
+          : minutes === 60
+            ? t("aiApps.unasked.hour")
+            : t("aiApps.unasked.hours", { count: minutes / 60 }),
+    })),
+  ];
   return (
     <label className="flex items-center gap-2 text-sm">
       <span className="shrink-0 text-muted-foreground">{t("aiApps.unasked.label")}</span>
-      <select
+      <Select
         // Named with its app: each app's row has one (axe: a field's name is unique to it).
         aria-label={t("aiApps.unasked.for", { name })}
+        options={options}
         value={on ? ON : ASKS}
-        className={cn(fieldControlClass, "w-auto")}
+        className="w-auto"
         onChange={(event) => {
           const chosen = event.currentTarget.value;
           if (chosen === ON) return;
           onChange(chosen === ASKS ? null : Number(chosen));
         }}
-      >
-        <option value={ASKS}>{t("aiApps.unasked.asks")}</option>
-        {on ? (
-          <option value={ON}>{t("aiApps.unasked.until", { time: timeOf(until, locale) })}</option>
-        ) : null}
-        {UNASKED_MINUTES.map((minutes) => (
-          <option key={minutes} value={minutes}>
-            {minutes < 60
-              ? t("aiApps.unasked.minutes", { count: minutes })
-              : minutes === 60
-                ? t("aiApps.unasked.hour")
-                : t("aiApps.unasked.hours", { count: minutes / 60 })}
-          </option>
-        ))}
-      </select>
+      />
     </label>
   );
 }

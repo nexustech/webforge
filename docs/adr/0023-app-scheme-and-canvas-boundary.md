@@ -46,3 +46,10 @@ The packaged editor and the Help window loaded their pages from `file://` (`load
   - It's the same trust Chromium and every Electron app's http(s) pages place in the profile's code cache. With the hash check, no stale or mismatched entry is ever used. **Accepted for the renderer on 9 Nov**, for the measured gain; declined on 10 Nov (above).
 - **Main's compile cache (`module.enableCompileCache()`) is not used.** Measured, it saved 23 ms, within noise: since #892, main loads 1.4 MB at start-up. Node's cache would sit in the profile too, and V8 checks its entries against little more than the source's length. Planted code there would run in the main process, past the asar integrity fuse, for no measurable gain.
 - **For the next security review:** confirm that no scheme of the app's has `codeCache` and that main still doesn't turn on Node's compile cache. Turning either on again needs the product owner's decision.
+
+## Amendment, 7 Dec 2026 (ADR 0028): the hidden view for custom components
+
+- **Point 4 foresaw this case.** A custom component's code must run while the site is edited, to draw it. It runs in a hidden `BrowserWindow` of its own, on its own partition and scheme (`webforge-component://`), with no preload and no route to the editor's page ([ADR 0028](0028-custom-components.md), point 2). Only its HTML comes back, through the canvas's sanitiser.
+- **The canvas still runs no script.** What the canvas shows of a component is HTML, as for any built-in element.
+- **Its scheme has no code cache,** as the amendment of 10 Nov requires. The next security review checks it with the others.
+- **The view isn't one of the app's windows:** single-instance, the menus, the theme and zoom leave it out, as they leave out the Help window.

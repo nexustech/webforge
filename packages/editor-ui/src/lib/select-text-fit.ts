@@ -14,13 +14,6 @@ export type SelectTextFit = {
 };
 
 /**
- * A field's select's own width beside its text (`fieldControlClass`): its padding, its edge and
- * the browser's arrow. At 80 px the page picker showed "My sit" of "My site" (#1769), so it's 33
- * to 37 px; 36 keeps the canvas toolbar's last fold inside 960 px with the starter's page shown.
- */
-export const FIELD_SELECT_CHROME_PX = 36;
-
-/**
  * Whether `fit`'s text is cut: wider than its room, or than its limit while there's no room yet.
  * A pixel's leeway, as the canvas and the select round apart. False while nothing could measure.
  */

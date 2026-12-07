@@ -25,3 +25,8 @@ export function formatWritten(files: readonly string[], root: string): boolean {
   });
   return biome.status === 0;
 }
+
+/** Waits `ms` on this thread, for a command line with nothing else to do meanwhile. */
+export function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}

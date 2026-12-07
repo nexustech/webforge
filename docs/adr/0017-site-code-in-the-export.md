@@ -69,3 +69,9 @@ The plan said "esbuild bundling to classic scripts" and "a real Tailwind class s
 - Custom Code's classes no longer depend on how its HTML quotes them.
 - **The developer files' README** lists `custom.*.css` and `custom.*.js` when the site has them.
 - Revisit esbuild if Webforge offers libraries that `custom.js` may import, and Tailwind's own scanner if the word scan misses classes people write.
+
+## Amendment, 7 Dec 2026 (ADR 0028): the compiler deferred here
+
+- **Custom components are compiled by sucrase** (MIT), in the export worker ([ADR 0028](0028-custom-components.md), point 1). It is JavaScript, so nothing is packaged for each system, and it compiles a component in about 1 ms. TypeScript 6's `transpileModule` took 2.6–4.7 ms, and would bring 9 MB into the worker.
+- **esbuild is still out.** It is a native binary, and a component imports nothing to bundle: only `react`, `react/jsx-runtime` and `@webforge/component`, which the compile check enforces.
+- **What is compiled is a component, not the site's own code.** `custom.js` is still exported as written, a classic script, checked by Terser and not bundled.
