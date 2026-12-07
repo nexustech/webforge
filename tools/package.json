@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./bundle-side-effects": "./src/bundle-side-effects.ts",
+    "./lib/*": "./src/lib/*.ts",
     "./third-party-notices": "./src/third-party-notices.ts"
   },
   "dependencies": {
