@@ -211,13 +211,20 @@ describe("report", () => {
 });
 
 describe("main", () => {
+  /** A PR's query, not the check of GraphQL's points. */
+  const isQuery = (call: readonly string[]) => call.some((arg) => arg.startsWith("number="));
+
   /** A `gh` answering for PRs 7, 8 and 9 (docs only), with `points` of GraphQL's hour left. */
   function fakeGh(points = 5000, refusals: string[] = []) {
     const calls: string[][] = [];
     const gh: GhAsync = async (args) => {
       calls.push([...args]);
-      if (args[1] === "rate_limit") {
-        return `${args.at(-1)?.includes("graphql") ? points : 5000}\n1796261837\n`;
+      // The REST quota, for checkReserve, and GraphQL's own, as GraphQL gives it.
+      if (args[1] === "rate_limit") return "5000\n1796261837\n";
+      if (args.at(-1)?.includes("rateLimit")) {
+        return JSON.stringify({
+          data: { rateLimit: { remaining: points, resetAt: "2026-12-07T17:40:15Z" } },
+        });
       }
       if (args[0] === "pr") return JSON.stringify([{ number: 7 }, { number: 8 }, { number: 9 }]);
       const refusal = refusals.shift();
@@ -251,7 +258,7 @@ describe("main", () => {
       pause: async (ms) => pauses.push(ms),
     });
     expect(calls[1]).toContain("merged:2026-11-30..2026-12-06");
-    expect(calls.filter((call) => call[1] === "graphql")).toHaveLength(3);
+    expect(calls.filter(isQuery)).toHaveLength(3);
     // One at a time, a second apart.
     expect(pauses).toEqual([QUERY_PAUSE_MS, QUERY_PAUSE_MS]);
     expect(printed[0]).toContain("1 docs-only ones left out");
@@ -273,7 +280,7 @@ describe("main", () => {
     });
     expect(pauses.slice(0, 2)).toEqual([SLOW_DOWN.waitMs, 30_000]);
     expect(printed[0]).toBe("GitHub asked to slow down: waiting 60 s.");
-    expect(calls.filter((call) => call[1] === "graphql")).toHaveLength(5);
+    expect(calls.filter(isQuery)).toHaveLength(5);
   });
 
   it("gives up after its tries, and never waits on another failure", async () => {
@@ -311,7 +318,7 @@ describe("main", () => {
     await expect(main(["--since", "2026-11-30"], { gh, print: () => undefined })).rejects.toThrow(
       "1011 of the hour's GraphQL points are left, shared by every session here: 3 pull requests take about 12",
     );
-    expect(calls.some((call) => call[1] === "graphql")).toBe(false);
+    expect(calls.some(isQuery)).toBe(false);
   });
 
   it("asks for --since as a date", async () => {

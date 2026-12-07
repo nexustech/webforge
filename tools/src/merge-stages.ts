@@ -323,20 +323,22 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     throw new Error(`The window holds ${PR_LIMIT} or more pull requests: give a shorter one.`);
   }
   wouldPass(spent, listed.length, budget, `Reading ${listed.length} pull requests`, ADVICE);
-  // GraphQL has its own hour's points, which a week's queries could otherwise spend.
-  const [points = 0, reset = 0] = (
-    await spent.call([
-      ...["api", "rate_limit", "--jq"],
-      ".resources.graphql.remaining, .resources.graphql.reset",
-    ])
-  )
-    .trim()
-    .split(/\s+/)
-    .map(Number);
+  // GraphQL has its own hour's points, which a week's queries could otherwise spend. Read from
+  // GraphQL's own `rateLimit`: on 7 Dec the REST `rate_limit` said 4,646 left while GraphQL
+  // refused every query and said 0.
+  const { remaining: points, resetAt } = z
+    .object({
+      data: z.object({ rateLimit: z.object({ remaining: z.number(), resetAt: time }) }),
+    })
+    .parse(
+      JSON.parse(
+        await spent.call(["api", "graphql", "-f", "query={ rateLimit { remaining resetAt } }"]),
+      ),
+    ).data.rateLimit;
   const cost = listed.length * QUERY_POINTS;
   if (points < cost + POINTS_RESERVE) {
     throw new BudgetSpent(
-      `${points} of the hour's GraphQL points are left, shared by every session here: ${listed.length} pull requests take about ${cost}, which would leave fewer than ${POINTS_RESERVE}. Wait until ${new Date(reset * 1000).toISOString()}, or give a shorter window.`,
+      `${points} of the hour's GraphQL points are left, shared by every session here: ${listed.length} pull requests take about ${cost}, which would leave fewer than ${POINTS_RESERVE}. Wait until ${resetAt}, or give a shorter window.`,
     );
   }
   // One at a time, a pause apart: GitHub's secondary limits count requests in flight and points a
