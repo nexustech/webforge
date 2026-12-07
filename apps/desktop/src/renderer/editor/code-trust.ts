@@ -1,4 +1,5 @@
 import { type SiteCodePiece, type SiteDoc, siteCodePieces } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { TrustApi } from "../../shared/ipc/trust.js";
 import { reportFailure } from "../log.js";
@@ -90,7 +91,7 @@ export function createCodeTrust({
 }: CodeTrustOptions): CodeTrust {
   const question = createStore<{ readonly question: CodeQuestion }>(() => ({ question: null }));
   const allowListConfirmed = createStore<boolean>(() => false);
-  const trustedListeners = new Set<() => void>();
+  const trustedListeners = emitter();
 
   /** Which of `texts` main doesn't trust, by position; all of them when it can't say. */
   const untrustedAt = async (texts: readonly string[]): Promise<ReadonlySet<number>> => {
@@ -115,7 +116,7 @@ export function createCodeTrust({
     try {
       const result = await api.trust(sessionId(), texts);
       if (result.status === "trusted") {
-        for (const listener of trustedListeners) listener();
+        trustedListeners.emit();
         return true;
       }
     } catch (error) {
@@ -201,10 +202,7 @@ export function createCodeTrust({
     question,
     allowListConfirmed,
     onTrusted(listener) {
-      trustedListeners.add(listener);
-      return () => {
-        trustedListeners.delete(listener);
-      };
+      return trustedListeners.add(listener);
     },
     async confirm(site) {
       // What the owner has just written is theirs: it's never asked about.

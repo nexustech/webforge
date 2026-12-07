@@ -1,3 +1,5 @@
+import { emitter } from "@webforge/model/emitter";
+
 /**
  * Requests to open the image picker of an element's image field (F-ED-25: *Edit* on an element
  * whose content is an image). The Edit panel's image field opens it for the selected element, now
@@ -15,11 +17,11 @@ export type ImagePickRequests = {
 /** A store for {@link ImagePickRequests}, one per editor. */
 export function createImagePickRequests(): ImagePickRequests {
   let pending: string | null = null;
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   return {
     request(nodeId) {
       pending = nodeId;
-      for (const listener of listeners) listener();
+      listeners.emit();
     },
     take(nodeId) {
       if (pending === null || pending !== nodeId) return false;
@@ -27,10 +29,7 @@ export function createImagePickRequests(): ImagePickRequests {
       return true;
     },
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
   };
 }

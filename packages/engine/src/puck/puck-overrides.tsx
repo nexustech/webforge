@@ -1,5 +1,6 @@
 import { createUsePuck, type Overrides, useGetPuck } from "@puckeditor/core";
 import { breakpointForWidth } from "@webforge/model";
+import type { Emitter } from "@webforge/model/emitter";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { type ReactNode, useEffect } from "react";
 import type { ElementRequest, FieldDrag, GripPicker, InsertPoint } from "../canvas-engine.js";
@@ -13,7 +14,6 @@ import type { CanvasSync } from "./canvas-sync.js";
 import type { CanvasView } from "./canvas-view.js";
 import { applyChromeStyles, createSelectionOutline } from "./chrome.js";
 import type { DragSources } from "./drag-sources.js";
-import type { Emitter } from "./engine-support.js";
 import { showFrameTooltips } from "./frame-tooltips.js";
 import { followJoinedHeight } from "./joined-height.js";
 import { CANVAS_INNER, CANVAS_ROOT } from "./puck-dom.js";

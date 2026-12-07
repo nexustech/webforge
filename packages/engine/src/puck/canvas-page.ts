@@ -1,5 +1,6 @@
 import type { AppState, PuckAction } from "@puckeditor/core";
 import { type NodeDoc, type PageDoc, type SharedCopyNode, sameJson } from "@webforge/model";
+import { emitter } from "@webforge/model/emitter";
 import { type ComponentLibrary, overfillsSlots } from "@webforge/site-components";
 import type { EngineEdit, Unsubscribe } from "../canvas-engine.js";
 import type { CanvasSelection } from "./canvas-selection.js";
@@ -10,7 +11,7 @@ import type { DeferredCommands } from "./deferred-commands.js";
 import type { DragKeys, Drop } from "./drag-copies.js";
 import { editFromAction, selectedNodeId, toPageDoc } from "./edit-from-action.js";
 import { remountStale } from "./editor-revisions.js";
-import { EMPTY_PAGE, emitter, type PuckHandle, toPuckData } from "./engine-support.js";
+import { EMPTY_PAGE, type PuckHandle, toPuckData } from "./engine-support.js";
 import { pageActions, type SlotsOf } from "./page-actions.js";
 import { type CanvasDocs, type RoutedEdit, routeEdit, routeLinkedCopy } from "./route-edit.js";
 import { composePage, EMPTY_LAYOUT, sameOrder } from "./shared-layout.js";

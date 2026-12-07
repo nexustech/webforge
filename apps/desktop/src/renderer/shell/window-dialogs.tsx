@@ -1,3 +1,4 @@
+import { emitter } from "@webforge/model/emitter";
 import { type ComponentType, useSyncExternalStore } from "react";
 import { DialogErrorBoundary } from "./DialogErrorBoundary.js";
 
@@ -29,9 +30,9 @@ export type WindowDialogRegistry = {
 /** Creates an empty registry. */
 export function createWindowDialogs(): WindowDialogRegistry {
   let dialogs: readonly WindowDialog[] = [];
-  const listeners = new Set<() => void>();
+  const listeners = emitter();
   const changed = () => {
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
   return {
     register(dialog) {
@@ -48,10 +49,7 @@ export function createWindowDialogs(): WindowDialogRegistry {
     },
     list: () => dialogs,
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
   };
 }
