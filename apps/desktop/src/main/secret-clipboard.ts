@@ -88,7 +88,7 @@ export function createSecretClipboard(system: SecretClipboardSystem, timers: Tim
         timer: timers.set(
           () =>
             void clearIfHeld().catch((error: unknown) =>
-              logFailure("secret clipboard clear", error),
+              logFailure("Webforge could not clear a secret it put on the clipboard", error),
             ),
           SECRET_CLEARED_AFTER_MS,
         ),

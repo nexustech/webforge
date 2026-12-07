@@ -5,6 +5,7 @@ import type { App, Net } from "electron";
 import type { ExportJob } from "../shared/export-worker-protocol.js";
 import type { AppFeature } from "./app-feature.js";
 import { electronBundleFetch } from "./bundle-net.js";
+import { e2eSwitch } from "./e2e-hooks.js";
 import {
   createFontLibrary,
   type FontFetch,
@@ -95,9 +96,6 @@ export function createSiteFonts({ bundled, library }: SiteFontSources) {
 /** The site's fonts as the app has them. */
 export type SiteFonts = ReturnType<typeof createSiteFonts>;
 
-/** The environment variable E2E tests launch Webforge with, to stand in for Fontsource (2.2). */
-const E2E_FONTS_VARIABLE = "WEBFORGE_E2E_FONTS";
-
 /**
  * Fetches for font downloads through Electron's network, each redirect answered rather than
  * followed (S11). In an unpackaged app launched with `WEBFORGE_E2E_FONTS=1`, as the E2E tests
@@ -111,7 +109,7 @@ export function fontFetchFor(
   env: NodeJS.ProcessEnv = process.env,
 ): FontFetch {
   const network = electronBundleFetch(net);
-  if (packaged || env[E2E_FONTS_VARIABLE] !== "1") return network;
+  if (!e2eSwitch("fonts", packaged, env)) return network;
   return (url, init) =>
     ((globalThis as { webforgeFontFetch?: FontFetch }).webforgeFontFetch ?? network)(url, init);
 }

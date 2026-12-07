@@ -8,10 +8,10 @@ import {
   publisherFor,
 } from "@webforge/publish";
 import { type ComponentLibrary, siteSnapshotFor } from "@webforge/site-components";
-import { FONT_CATALOGUE } from "@webforge/themes";
 import type { PublishJob, PublishOutcome } from "../shared/export-worker-protocol.js";
 import type { PublishProgress } from "../shared/ipc/publish.js";
 import { buildFailureOf } from "./build-failure.js";
+import { resourcesFor } from "./build-resources.js";
 
 /** What a publish reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
 export type PublishChannel = {
@@ -59,14 +59,7 @@ export async function runPublish(
       const restoring = await restorer(job.restore, channel.signal);
       if (restoring !== undefined) return await outcomeOf(restoring, progress, started);
     }
-    // The site's fonts come with the job, the downloaded families it uses too (2.2).
-    const fonts = new Map(job.fonts.map((font) => [font.file, font.data]));
-    const resources = {
-      ...(await loadResources()),
-      readFont: async (face: { readonly file: string }) => fonts.get(face.file),
-      fonts: [...FONT_CATALOGUE, ...job.families],
-      readMedia: channel.readMedia,
-    };
+    const resources = await resourcesFor(job, loadResources, channel.readMedia);
     let built: BuildOutput | undefined;
     const build = channel.pipeline.build(siteSnapshotFor(job.site, channel.library), resources, {
       mode: "publish",

@@ -1,6 +1,10 @@
-import type { z } from "zod";
 import { workerCrashSchema } from "../shared/error-details.js";
-import type { WorkerJob } from "../shared/export-worker-protocol.js";
+import {
+  type JobOf,
+  type OutcomeOf,
+  WORKER_JOBS,
+  type WorkerJobType,
+} from "../shared/export-worker-protocol.js";
 import type { JobProgress } from "../shared/worker-channel-protocol.js";
 import { fromWorkerSchema, type ToWorker } from "../shared/worker-channel-protocol.js";
 import type { WorkerProcess } from "./worker-process.js";
@@ -16,7 +20,7 @@ type JobFailure =
   | "closed"
   | `worker-exit-${number}`;
 
-/** What came of a job: its outcome, checked against the job's schema, or why there is none. */
+/** What came of a job: its outcome, checked against its kind's schema, or why there is none. */
 type JobResult<O> =
   | { readonly ok: true; readonly outcome: O }
   | { readonly ok: false; readonly reason: JobFailure };
@@ -26,10 +30,8 @@ export type ReadMedia = (
   hash: string,
 ) => Promise<{ readonly data: Uint8Array; readonly mime: string } | undefined>;
 
-/** How one job runs: what its outcome must be, how long it may take, and what it may ask for. */
-type JobOptions<O> = {
-  /** The job's outcome; anything else fails it, and the worker is stopped. */
-  readonly outcome: z.ZodType<O>;
+/** How one job runs: how long it may take, and what it may ask for. */
+type JobOptions = {
   /** How long it may take before it fails and the worker is stopped (a stuck codec, say). */
   readonly timeoutMs: number;
   /** Cancels it: the worker is told, and the job ends with what the worker answers. */
@@ -42,8 +44,15 @@ type JobOptions<O> = {
 
 /** Jobs for one long-lived utility process; see {@link createWorkerChannel}. */
 export type WorkerChannel = {
-  /** Sends `job`, and resolves with its outcome or why it has none. Never rejects. */
-  run<O>(job: WorkerJob, options: JobOptions<O>): Promise<JobResult<O>>;
+  /**
+   * Sends `job`, and resolves with its outcome or why it has none. Never rejects. The outcome is
+   * checked against what `WORKER_JOBS` pairs with the job's kind: anything else, another kind's
+   * outcome included, fails the job and stops the worker.
+   */
+  run<T extends WorkerJobType>(
+    job: JobOf<T>,
+    options: JobOptions,
+  ): Promise<JobResult<OutcomeOf<T>>>;
   /**
    * Starts the worker now, without a job, so the first job doesn't wait for it (#894). One that
    * can't start, or exits meanwhile, is started again by the next job, as after any exit.
@@ -56,7 +65,9 @@ export type WorkerChannel = {
 /** A job sent and not yet answered. */
 type Pending = {
   readonly worker: WorkerProcess;
-  readonly options: JobOptions<unknown>;
+  /** The job's kind, whose outcome its answer must be. */
+  readonly type: WorkerJobType;
+  readonly options: JobOptions;
   finish(result: JobResult<unknown>): void;
 };
 
@@ -112,7 +123,7 @@ export function createWorkerChannel(startWorker: () => WorkerProcess): WorkerCha
       const { data } = message;
       switch (data.message) {
         case "outcome": {
-          const outcome = job.options.outcome.safeParse(data.outcome);
+          const outcome = WORKER_JOBS[job.type].outcome.safeParse(data.outcome);
           if (outcome.success) job.finish({ ok: true, outcome: outcome.data });
           else discard(started, "invalid-worker-message");
           return;
@@ -157,7 +168,10 @@ export function createWorkerChannel(startWorker: () => WorkerProcess): WorkerCha
   };
 
   return {
-    run<O>(job: WorkerJob, options: JobOptions<O>): Promise<JobResult<O>> {
+    run<T extends WorkerJobType>(
+      job: JobOf<T>,
+      options: JobOptions,
+    ): Promise<JobResult<OutcomeOf<T>>> {
       return new Promise((resolve) => {
         let target: WorkerProcess;
         try {
@@ -180,9 +194,10 @@ export function createWorkerChannel(startWorker: () => WorkerProcess): WorkerCha
           pending.delete(id);
           clearTimeout(timer);
           options.signal?.removeEventListener("abort", cancel);
-          resolve(result as JobResult<O>);
+          // Checked against `WORKER_JOBS[job.type]`'s outcome as it came (`listen`).
+          resolve(result as JobResult<OutcomeOf<T>>);
         };
-        pending.set(id, { worker: target, options, finish });
+        pending.set(id, { worker: target, type: job.type, options, finish });
         if (!send(target, { message: "job", id, job })) return;
         if (options.signal?.aborted === true) cancel();
         else options.signal?.addEventListener("abort", cancel, { once: true });

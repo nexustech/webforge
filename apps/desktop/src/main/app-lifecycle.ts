@@ -164,7 +164,9 @@ export function handleQuitting(deps: QuittingDeps): void {
         // No AI app's key stays on the clipboard after Webforge has quit (4.9).
         await deps.secretClipboard
           .clearIfHeld()
-          .catch((error: unknown) => logFailure("secret clipboard clear", error));
+          .catch((error: unknown) =>
+            logFailure("Webforge could not clear a secret it put on the clipboard", error),
+          );
         await deps.aiApps.close();
         await deps.session.close();
       },

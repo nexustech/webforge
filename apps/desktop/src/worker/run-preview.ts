@@ -1,7 +1,7 @@
 import type { Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
 import { BuildError, RUNS_ALL_CODE } from "@webforge/pipeline";
-import { FONT_CATALOGUE } from "@webforge/themes";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
+import { resourcesFor } from "./build-resources.js";
 
 /** What the preview's builds keep between them: the preview's own pipeline (3.1). */
 export type PreviewChannel = {
@@ -35,13 +35,7 @@ export function createPreviewBuilds(
   let last: ReadonlyMap<string, Uint8Array> | undefined;
   return async (job, reads) => {
     try {
-      const fonts = new Map(job.fonts.map((font) => [font.file, font.data]));
-      const resources = {
-        ...(await loadResources()),
-        readFont: async (face: { readonly file: string }) => fonts.get(face.file),
-        fonts: [...FONT_CATALOGUE, ...job.families],
-        readMedia: reads.readMedia,
-      };
+      const resources = await resourcesFor(job, loadResources, reads.readMedia);
       for await (const event of channel.pipeline.build(job.snapshot, resources, {
         mode: "preview",
         // What the main process sent: it has left out the code the owner doesn't trust (#649).

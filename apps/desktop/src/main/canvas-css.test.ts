@@ -180,6 +180,31 @@ describe("createCanvasStyles' compileCss after a timeout", () => {
   });
 });
 
+describe("createCanvasStyles after another kind's answer (#1989)", () => {
+  it("fails that request and the others on the worker, and the next starts a new one", async () => {
+    const old = fakeWorker();
+    const fresh = fakeWorker();
+    const start = vi.fn().mockReturnValueOnce(old.worker).mockReturnValueOnce(fresh.worker);
+    const styles = createCanvasStyles(start, 1_000);
+
+    const catalogue = styles.classCatalogue(DEFAULT_THEME);
+    const css = styles.compileCss(request(["btn"]));
+    // A compile-css answer, to the class-catalogue job: a bug in the worker, never trusted.
+    old.answer({ type: "css", id: old.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+
+    expect(await catalogue).toEqual({ status: "failed" });
+    // The canvas's CSS asked meanwhile fails too: the canvas keeps the styles it has (site-css).
+    expect(await css).toEqual({ status: "failed" });
+    expect(old.worker.kill).toHaveBeenCalledOnce();
+
+    const next = styles.compileCss(request(["btn"]));
+    fresh.answer({ type: "css", id: fresh.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+
+    expect(await next).toEqual({ status: "compiled", css: ".btn{}", bodyClass: "" });
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("createCanvasStyles' class catalogue (#276)", () => {
   it("asks the same worker for the catalogue and for classes' CSS", async () => {
     const fake = fakeWorker();

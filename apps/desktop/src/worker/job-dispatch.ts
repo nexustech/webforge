@@ -1,5 +1,11 @@
 import type { StoredMedia } from "@webforge/pipeline";
-import { type WorkerJob, workerJobSchema } from "../shared/export-worker-protocol.js";
+import {
+  type JobOf,
+  type OutcomeOf,
+  type WorkerJob,
+  type WorkerJobType,
+  workerJobSchema,
+} from "../shared/export-worker-protocol.js";
 import type { JobProgress } from "../shared/worker-channel-protocol.js";
 import { type FromWorker, toWorkerSchema } from "../shared/worker-channel-protocol.js";
 
@@ -13,12 +19,16 @@ export type JobContext = {
   readonly onProgress: (progress: JobProgress) => void;
 };
 
-/** A handler for each kind of job the worker takes: its outcome, as its job's schema has it. */
+/**
+ * A handler for each kind of job the worker takes, answering the outcome `WORKER_JOBS` pairs with
+ * it: one that answers another kind's fails to compile. The worker doesn't check its own outcomes;
+ * main checks each against its job's.
+ */
 export type JobHandlers = {
-  readonly [T in WorkerJob["type"]]: (
-    job: Extract<WorkerJob, { type: T }>,
+  readonly [T in WorkerJobType]: (
+    job: JobOf<T>,
     context: JobContext,
-  ) => unknown;
+  ) => OutcomeOf<T> | Promise<OutcomeOf<T>>;
 };
 
 /**
@@ -55,6 +65,7 @@ export function createJobDispatch(
       onProgress: (progress) => post({ message: "progress", id, progress }),
     };
     try {
+      // TypeScript can't link the handler looked up to its job; `JobHandlers` types each one.
       const handle = handlers[job.data.type] as (each: WorkerJob, context: JobContext) => unknown;
       post({ message: "outcome", id, outcome: await handle(job.data, context) });
     } catch {
