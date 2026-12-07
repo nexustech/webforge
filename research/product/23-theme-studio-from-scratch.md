@@ -1,6 +1,6 @@
 # Theme Studio, if we built it again
 
-**Status:** ✅ Decided 2026-12-07 ([§9](#9-decisions)): Theme Studio v2 is a view of the editor, its foundation (TS-17, TS-20, TS-23) comes before v1.0 and the rest after; TS-4 is not adopted for now. Not yet in spec/02 §7 or the plan. [§5](#5-one-way-of-styling-and-no-modes) is a second pass that would replace TS-1, TS-2 and TS-8. [§6](#6-theme-panel-v2-and-theme-studio-v2) is a third: Theme panel v2 and Theme Studio v2, with a value of your own for any setting and fonts of your own. [§7](#7-theme-studio-as-a-view-of-the-editor) is a fourth, of 27 Nov: Theme Studio v2 as a view of the editor in place of a window, with what the canvas code allows and what other builders do.
+**Status:** ✅ Decided 2026-12-07 ([§9](#9-decisions)): Theme Studio v2 is a view of the editor, its foundation (TS-17, TS-20, TS-23) comes before v1.0 and the rest after; TS-4 is not adopted for now. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). [§5](#5-one-way-of-styling-and-no-modes) is a second pass that would replace TS-1, TS-2 and TS-8. [§6](#6-theme-panel-v2-and-theme-studio-v2) is a third: Theme panel v2 and Theme Studio v2, with a value of your own for any setting and fonts of your own. [§7](#7-theme-studio-as-a-view-of-the-editor) is a fourth, of 27 Nov: Theme Studio v2 as a view of the editor in place of a window, with what the canvas code allows and what other builders do.
 
 **Date:** 2026-11-21
 
@@ -316,7 +316,7 @@ About 15 days. TS-24 is in place of TS-18 (3.5 days), which leaves about 53 days
 
 ## 9. Decisions
 
-Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Studio seemed too much for a new person ([§3](#3-what-is-in-the-way-today)). **Not yet recorded** in spec/02 §7 or the plan, and no items or issues exist. Sizes are the proposals' rough days.
+Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Studio seemed too much for a new person ([§3](#3-what-is-in-the-way-today)). Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No items or issues exist yet. Sizes are the proposals' rough days.
 
 | #                              | Decision                                                                                                                                                                                                  |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -329,7 +329,7 @@ Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Stu
 | TS-3, TS-6, TS-7               | ✅ **After v1.0:** start with the feel, contrast as a limit, a scale for text                                                                                                                             |
 | TS-9, TS-19, TS-21, TS-22      | ✅ **After v1.0:** a theme as a file, a value of your own, CSS only with code tools, fonts of your own                                                                                                    |
 | TS-4                           | ❌ **Not adopted for now:** start from your logo. It can be put again                                                                                                                                     |
-| TS-1, TS-2, TS-8, TS-13, TS-18 | Replaced by later proposals in this note (TS-13 by TS-18, and TS-18 by TS-24; TS-1, TS-2 and TS-8 by TS-10 to TS-14)                                                                                      |
+| TS-1, TS-2, TS-8, TS-13, TS-18 | Replaced by later proposals in this note (TS-13 by TS-18, and TS-18 by TS-24; TS-1, TS-2 and TS-8 by TS-10 to TS-12 and TS-14)                                                                            |
 | TS-5                           | A note for 6.11's design, as proposed                                                                                                                                                                     |
 
 "After v1.0" is a placing, not an order: the note's own order stands (the view after the foundation, its extras after the view), and each is placed when that phase is planned.

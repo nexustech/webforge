@@ -1,4 +1,4 @@
-# Implementation plan: movement, and custom components
+# Implementation plan: animations, and custom components
 
 **Status:** 🟡 Draft, with the product owner's answers of 7 Dec 2026 to its questions recorded in [section 9](#9-the-product-owners-answers). Nothing here is in `spec/04` yet; its issues are in [section 8](#8-the-issues). It turns the decisions of [product/33](../../research/product/33-motion-and-ai.md) (MO-1 to MO-13, decided 7 Dec 2026) into work items an issue can be filed from, after reading the code each one touches and the refactoring issues of [Phase 6](../../spec/04-implementation-plan.md#phase-6-foundations).
 
@@ -7,7 +7,7 @@
 ## 1. How this was made
 
 - **The code,** at `main` `5618e4624`, by reading and grep only. Nothing was built or run, so every "would" below is from the code as written.
-- **The refactoring issues:** twenty of Phase 6's, each checked against the code as it is now, with the [code structure review](2026-12-05-code-structure-review.md)'s order tables.
+- **The refactoring issues:** twenty, nineteen of Phase 6's and #2004, since moved to Phase 9, each checked against the code as it is now, with the [code structure review](2026-12-05-code-structure-review.md)'s order tables.
 - **The trial's ground:** the worker, the page-capture window, the canvas's render context, the site file's parts, ADR 0012, 0017, 0019 and 0023, and both security reviews. Compiler candidates' licences and sizes are from the npm registry on 7 Dec 2026.
 - **Estimates** are mine, in ideal days, none under half a day. They replace the note's rough sizes where the code showed more or less work, and say so.
 
@@ -27,14 +27,14 @@ Seven findings change what [product/33](../../research/product/33-motion-and-ai.
 
 Two more, about what MO-3 and MO-4 lean on:
 
-- **There is no shared text an AI is given.** The MCP prompt is in `packages/i18n/src/en/ai.ts:95-120`, the assistant's system text is English in code (`main/assistant/assistant-loop.ts:73-90`), and the MCP server gives no `instructions` (`mcp-server.ts:134`). DG-1, which MO-3 was written into, is undecided.
+- **There is no shared text an AI is given.** The MCP prompt is in `packages/i18n/src/en/ai.ts:95-120`, the assistant's system text is English in code (`main/assistant/assistant-loop.ts:73-90`), and the MCP server gives no `instructions` (`mcp-server.ts:134`). DG-1, which MO-3 was written into, was undecided when this was read; it was adopted on 7 Dec (section 9, answer 4; item M5b).
 - **AS-9's nudges don't exist.** 5.17's "what next" cards are written by the model (`assistant-suggest.ts`). MO-4 stays blocked until AS-9 is decided.
 
 ## 3. Refactoring: what goes first
 
-All twenty issues read are open and still true of the code. Reading the code changed the advice given on 7 Dec in conversation.
+All twenty issues read (not every one is named below) are open and still true of the code. Reading the code changed the advice given on 7 Dec in conversation.
 
-### 3.1 Before the movement items: nothing has to
+### 3.1 Before the animation items: nothing has to
 
 | Issue                                                                                                                                                                                                                            | Said before                                         | Now                                                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@ All twenty issues read are open and still true of the code. Reading the code cha
 | [#1999](https://github.com/nexustech/webforge/issues/1999) One list of a theme's value declarations                                                                                                                              | First, since MO-1 adds a theme value                | **Not needed:** MO-1's setting is a switch read by the render context and one rule in `styleRules`, not a value declared three times. `motion.ts` already uses the shared `perDevice`         |
 | [#1975](https://github.com/nexustech/webforge/issues/1975) → [#1642](https://github.com/nexustech/webforge/issues/1642) → [#1997](https://github.com/nexustech/webforge/issues/1997) The title, intro and card slot written once | First, so the stagger isn't copied into each family | **Not needed** if the stagger is CSS on `wf-card` by `:nth-child` (item M2): cards are direct children of their row in the export (`render-static.tsx:209-221`). Only Pricing lacks the class |
 | [#1982](https://github.com/nexustech/webforge/issues/1982) A test kit for a component and a behaviour (1 day)                                                                                                                    | Useful                                              | **Worth doing first:** M2, M7 and M8 each add behaviour or component tests, which today copy the same thirty lines                                                                            |
-| [#2013](https://github.com/nexustech/webforge/issues/2013) One module per component (1 day)                                                                                                                                      | Before the build                                    | **Never beside the movement items:** it moves `elements.tsx`, `sections.tsx` and `library.ts`, which they edit. Before they start, or after they merge                                        |
+| [#2013](https://github.com/nexustech/webforge/issues/2013) One module per component (1 day)                                                                                                                                      | Before the build                                    | **Never beside the animation items:** it moves `elements.tsx`, `sections.tsx` and `library.ts`, which they edit. Before they start, or after they merge                                       |
 
 ### 3.2 Before the custom-components trial: nothing
 
@@ -50,16 +50,16 @@ The trial is thrown away. Its job is to settle the design the foundation issue b
 
 ### 3.3 Before the custom-components build
 
-| Issue                                                                                                                                            | Days      | Stream | Why                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No issue yet: a site's own component list** (F1, section 5.3)                                                                                  | not sized | –      | Nine places import `siteLibrary` and four files import `CATALOGUE` as a constant; the only code that turns a list into catalogue data is in a test (`catalogue-data.test.ts:51`) |
-| [#1643](https://github.com/nexustech/webforge/issues/1643) → [#1995](https://github.com/nexustech/webforge/issues/1995) Component facts as flags | 0.75 + 1  | B      | Site Check and the export find forms, embeds and code by type name. A custom component has a name nobody wrote down                                                              |
-| [#1991](https://github.com/nexustech/webforge/issues/1991) One rule for slots, one tree walker                                                   | 3         | C      | **Large.** 44 lines in about 30 files disagree on whether an empty list is a slot. It gates #1990                                                                                |
-| [#1990](https://github.com/nexustech/webforge/issues/1990) `defineCommand` and `defineQuery`                                                     | 2         | B      | The AI's two new tools are new commands                                                                                                                                          |
-| [#1989](https://github.com/nexustech/webforge/issues/1989) Worker jobs paired with their outcomes                                                | 2         | B      | Compiling is a new worker job; a wrong outcome today compiles and kills the worker at run time                                                                                   |
-| [#2013](https://github.com/nexustech/webforge/issues/2013), then [#1994](https://github.com/nexustech/webforge/issues/1994)                      | 1 + 1.5   | C      | `component-def.ts` and the package's exports become what a custom component may import                                                                                           |
-| [#1480](https://github.com/nexustech/webforge/issues/1480) A link's schema once                                                                  | 0.5       | –      | Each custom component makes the AI's catalogue answer longer                                                                                                                     |
-| [#1983](https://github.com/nexustech/webforge/issues/1983) One module per export fixture                                                         | 1.5       | B      | A fixture site with a custom component, opened with the network blocked                                                                                                          |
+| Issue                                                                                                                                            | Days      | Stream | Why                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No issue yet: a site's own component list** (F1, section 5.4)                                                                                  | not sized | –      | Nine places import `siteLibrary` and ten files import `CATALOGUE` as a constant; the only code that turns a list into catalogue data is in a test (`catalogue-data.test.ts:51`) |
+| [#1643](https://github.com/nexustech/webforge/issues/1643) → [#1995](https://github.com/nexustech/webforge/issues/1995) Component facts as flags | 0.75 + 1  | B      | Site Check and the export find forms, embeds and code by type name. A custom component has a name nobody wrote down                                                             |
+| [#1991](https://github.com/nexustech/webforge/issues/1991) One rule for slots, one tree walker                                                   | 3         | C      | **Large.** 44 lines in about 30 files disagree on whether an empty list is a slot. It gates #1990                                                                               |
+| [#1990](https://github.com/nexustech/webforge/issues/1990) `defineCommand` and `defineQuery`                                                     | 2         | B      | The AI's two new tools are new commands                                                                                                                                         |
+| [#1989](https://github.com/nexustech/webforge/issues/1989) Worker jobs paired with their outcomes                                                | 2         | B      | Compiling is a new worker job; a wrong outcome today compiles and kills the worker at run time                                                                                  |
+| [#2013](https://github.com/nexustech/webforge/issues/2013), then [#1994](https://github.com/nexustech/webforge/issues/1994)                      | 1 + 1.5   | C      | `component-def.ts` and the package's exports become what a custom component may import                                                                                          |
+| [#1480](https://github.com/nexustech/webforge/issues/1480) A link's schema once                                                                  | 0.5       | –      | Each custom component makes the AI's catalogue answer longer                                                                                                                    |
+| [#1983](https://github.com/nexustech/webforge/issues/1983) One module per export fixture                                                         | 1.5       | B      | A fixture site with a custom component, opened with the network blocked                                                                                                         |
 
 About 13.25 days. Helpful and not blocking: [#1987](https://github.com/nexustech/webforge/issues/1987) (IPC, 4 days, large), [#2003](https://github.com/nexustech/webforge/issues/2003), and [#2004](https://github.com/nexustech/webforge/issues/2004) (the assistant's service, moved to Phase 9 on 6 Dec because nothing waited for it; the consent wording of MO-10 lands in that file).
 
@@ -67,7 +67,7 @@ About 13.25 days. Helpful and not blocking: [#1987](https://github.com/nexustech
 
 **No open pull request** touches the source of site-components, themes, templates, commands, model, pipeline, site-check or the worker (7 Dec 2026), so none of this conflicts with work in flight.
 
-## 4. Movement: the work items
+## 4. Animations: the work items
 
 Each item below is written to become one issue. "Before v1.0" and "after v1.0" are the product owner's placings of 7 Dec 2026.
 
@@ -86,7 +86,7 @@ Each item below is written to become one issue. "Before v1.0" and "after v1.0" a
 
 **What else uses what it changes.**
 
-- `entranceClasses`, `entranceAttributes` and `entranceBehaviours`: `frame.tsx` and 13 element files (Heading, Text, Image, Button, Columns, List, Icon, Accordion, Buy button, two embeds, Form, Table, Tabs). Elements don't follow the theme in this item; each is checked to draw as before.
+- `entranceClasses`, `entranceAttributes` and `entranceBehaviours`: `frame.tsx` and 14 elements in 8 files (Heading, Text, Image, Button, Columns, List, Icon, Accordion, Buy button, two embeds, Form, Table, Tabs). Elements don't follow the theme in this item; each is checked to draw as before.
 - The theme schema: `setThemeTokens` and the `theme` query (no tool change; the snapshot `mcp-tools.json.snap` only if a description changes), _My themes_ (`main/my-themes.ts:59`), `themeShape` (`theme-css.ts:526-562`, so a change redraws the preview).
 - A section in a Footer column hides its entrance (`frame.tsx:373-379`); it must not follow the theme either.
 
@@ -182,7 +182,7 @@ AS-9 is undecided and nothing of it exists. When it is decided, the pair sits be
 
 | Part | What                                 | Where                                                                                                                                           | Days | Notes                                                                                                                                       |
 | ---- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| a    | **Blur in,** a new entrance          | `motion.ts` (`ENTRANCES`, `ENTRANCE_START`), `i18n/en/components/shared.ts`                                                                     | 0.5  | The choice appears on every section and 13 elements, and in the catalogue (`pnpm catalogue-data`)                                           |
+| a    | **Blur in,** a new entrance          | `motion.ts` (`ENTRANCES`, `ENTRANCE_START`), `i18n/en/components/shared.ts`                                                                     | 0.5  | The choice appears on every section and 14 elements, and in the catalogue (`pnpm catalogue-data`)                                           |
 | b    | **A strip of logos that runs**       | `catalogue/logos.tsx`: a third layout, CSS keyframes, the items repeated with the copies hidden from screen readers, a pause on hover and focus | 1.5  | **This is BS9-6,** decided for v1.1: one item, not two. No template uses Logos, so it shows nowhere until one does                          |
 | c    | **A headline revealed word by word** | Hero and Heading; a behaviour that splits the text at run time, since the canvas gives a headline as an editor node (`basic.tsx:92-149`)        | 1.5  | Never the first section in view: `animate.js` already shows that at once. What a screen reader reads from split text is settled in the item |
 
@@ -204,7 +204,7 @@ Numbers that count up were part of MO-5 and are left out (section 9, answer 2): 
 
 **Depends on:** M1 for the build.
 
-### Movement: totals
+### Animations: totals
 
 | When        | Items                   | Days |
 | ----------- | ----------------------- | ---- |
@@ -212,7 +212,9 @@ Numbers that count up were part of MO-5 and are left out (section 9, answer 2): 
 | After v1.0  | M7, M8                  | 5    |
 | Blocked     | M6                      | 0.5  |
 
-MO-1 to MO-3 were sized at about 4 days in the note; they are 5 here (6 with DG-1's M5b), since the setting needs the render context, a version step and a change to how optional theme values get a row.
+MO-1 to MO-3 were sized at about 4 days in the note; they are 5 here (6 with DG-1's M5b), since the setting needs the render context, a version step and a change to how optional theme values get a row. MO-5 was 4 days and is 3.5 without the numbers that count up. MO-12's trial was 3 to 4 days and is 4.5 with the type check (T2) and the ADR and review (T3).
+
+#2013's own order still holds for it (after #1975, #1995, #1997 and #1999, so code isn't moved twice); those four aren't needed before the animation items, and are outside section 3.3's days.
 
 ## 5. Custom components: the work items
 
@@ -242,7 +244,7 @@ TypeScript 7, which the repository uses, is a program for each system with no wa
 - **A new ADR:** the compiler, the hidden view and its scheme, the way back, storage, and what is cached.
 - **Amended:** ADR 0023 (the hidden view is the case its fourth point foresaw), ADR 0019 (a component's source as a piece that is trusted or not; AI-written code is untrusted), ADR 0017 (the compiler it deferred, and why esbuild is still out), ADR 0012 (the new part), and `spec/01` §3 and §9 (the diagram; S19 narrowed for custom components, MO-10).
 - **Recorded as reversed:** "no runtime plugin loader" (plan item 2.19 and the [extensibility review](2026-10-24-extensibility-review.md)), and GA4's long-term plugin API brought forward in this narrower form.
-- **The security review** opens again S1 and S6 (code from someone else's file), S8 and S23 (the canvas, and a new place HTML is written into it), S12 (a worker given hostile input), S19, S22 (a wider sanitiser) and S35 (a policy for each page), and adds S15's Fuse test for the new view.
+- **The security review** opens again S1 and S6 (code from someone else's file), S8 and S23 (the canvas, and a new place HTML is written into it), S12 (a limit on what is read, applied in one place only), S19, S22 (a wider sanitiser) and S35 (a policy for each page), and adds S15's Fuse test for the new view.
 
 ### 5.4 F1. A site's own component list — after T3; not sized
 
@@ -251,6 +253,7 @@ The foundation the build stands on, and the one with no issue. It is written fro
 - a `catalogueOf(library)` in production code, where today only a test has one;
 - commands taking the catalogue from their host: `catalogue.ts:2`, `command-checks.ts:24`, `element-commands.ts:3` and `queries.ts:3` import it as a constant;
 - Site Check's four callers passing the site's (`publish-gate.ts:20`, `renderer/ai/app-tools.ts:175`, `editor/build-flow.ts:41`, `site-check/site-check-store.ts:131`);
+- the other three that read the constant taking the site's too: the help's area (`renderer/help/area.ts:14`), diagnostic names (`renderer/shell/diagnostic-names.ts:67`) and the usage summary (`main/usage-summary.ts:59-65`);
 - a session whose list can change (`EditorSession.library` is set once, `editor-session.ts:96,176`);
 - the worker's pipeline, the CSS tab's item HTML and publish taking the site's list (`worker/export-worker.ts:36,52`, `worker/item-html.ts:13`);
 - a placeholder for an unknown type in place of a thrown `UnknownComponentError` (`render-static.tsx:39`, `pipeline/src/build.ts:406`).

@@ -136,7 +136,7 @@ Webforge:
 
 ## 8. Addendum: a site from a description
 
-**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 for QS-9 to QS-12 ([§8.8](#88-decisions)); QS-13 is still for decision. Not yet in spec/02 §7 or the plan.
+**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 for QS-9 to QS-12 ([§8.8](#88-decisions)); QS-13 is still for decision. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`).
 
 **The idea,** from the product owner (7 Dec 2026): creating a website from an AI prompt, as an option when creating a new site.
 
@@ -200,7 +200,7 @@ About 8 days with QS-12.
 
 ### 8.8 Decisions
 
-Product owner, 2026-12-07. **Not yet recorded** in spec/02 §7 or the plan, and no items or issues exist.
+Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No items or issues exist yet.
 
 | #     | Decision                                                                                                                                                      |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

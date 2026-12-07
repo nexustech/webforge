@@ -442,7 +442,7 @@ All read on 1 Nov 2026 unless dated otherwise. Page dates are given where the pa
 
 ## 11. Addendum: Claude or Copilot directly
 
-**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 ([§11.7](#117-decisions)). Not yet in spec/02 §7 or the plan.
+**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 ([§11.7](#117-decisions)). Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`).
 
 **The question,** from the product owner (6 Dec 2026): can the assistant connect to Claude or GitHub Copilot directly, without going through an MCP server, and what would adding either to it involve?
 
@@ -513,7 +513,7 @@ Read on 6 Dec 2026, through search summaries where a page didn't load.
 
 ### 11.7 Decisions
 
-Product owner, 2026-12-07. **Not yet recorded** in spec/02 §7 or the plan, and no item or issue exists.
+Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No item or issue exists yet.
 
 | #      | Decision                                                                                                                                                                                                                                                                                                                      |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

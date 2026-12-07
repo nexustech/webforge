@@ -1,17 +1,17 @@
 # Movement on a site, and asking an AI for it
 
-**Status:** ✅ Decided 2026-12-07 ([§11](#11-decisions)), except MO-8, kept open. Not yet in spec/02 §7 or the plan. The product owner's direction of 6 Dec 2026 is custom components (MO-7, planned in section 8).
+**Status:** ✅ Decided 2026-12-07 ([§11](#11-decisions)), except MO-8, kept open. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). The product owner's direction of 6 Dec 2026 is custom components (MO-7, planned in section 8).
 
 **Date:** 2026-12-06
 
 **The question,** from the product owner: a possible beta tester tried Webforge on 6 Dec 2026, and their first question was whether an AI could add transitions and effects, as the sites AI tools make have them and they impress people who aren't technical. What do competitors offer, desktop builders above all, with RapidWeaver Elements as the main rival?
 
-**The short answer:** the gap is smaller than the question suggests. Of nine desktop builders, only Sitely says an AI can set its animations, and no page of Elements' that could be read says its assistant does. The expectation comes from hosted builders and prompt-to-site tools, whose sites move without being asked. Webforge has entrance animations and hover effects already, but no template uses an entrance and its AI is told nothing about movement. A site-wide setting and a few lines of guidance answer the tester at low cost. Components of a person's own, which an AI can write, are the larger answer and the product owner's direction: section 8 plans them, written in React and exported as HTML, with the code drawn outside the editor's page.
+**The short answer:** the gap is smaller than the question suggests. Of ten desktop builders, only Sitely says an AI can set its animations, and no page of Elements' that could be read says its assistant does. The expectation comes from hosted builders and prompt-to-site tools, whose sites move without being asked. Webforge has entrance animations and hover effects already, but no template uses an entrance and its AI is told nothing about movement. A site-wide setting and a few lines of guidance answer the tester at low cost. Components of a person's own, which an AI can write, are the larger answer and the product owner's direction: section 8 plans them, written in React and exported as HTML, with the code drawn outside the editor's page.
 
 ## 1. How this was reached
 
 - **Elements:** Realmac's forum threads on its AI (19 Mar, 11 Jun and 4 Sep 2026), its product page, the MotionForge add-on's page and a third-party component's thread, read on 6 Dec 2026. Its docs pages on AI and on the animations control returned "not found", and its release notes didn't load.
-- **Eight other desktop builders:** each one's home page and its AI and animation pages where they loaded (Bootstrap Studio, Pinegrow, Blocs, Mobirise, Nicepage, Sitely, WebSite X5, EverWeb, WYSIWYG Web Builder). None was run.
+- **Nine other desktop builders:** each one's home page and its AI and animation pages where they loaded (Bootstrap Studio, Pinegrow, Blocs, Mobirise, Nicepage, Sitely, WebSite X5, EverWeb, WYSIWYG Web Builder). None was run.
 - **Hosted builders and site generators:** help pages, changelogs and product pages of Framer, Wix, Squarespace, Hostinger, Webflow, Durable, 10Web, GoDaddy, Canva, Lovable, Bolt and v0, with third-party articles where a vendor says nothing. Several Webflow pages and 10Web's help article didn't load; what is said of them comes from search summaries.
 - **For section 8:** Elements' guide to building a site with AI and its two sister guides; Onlook's `v1` branch and `onlook-dev/desktop`, with its `main` again; the component pages of Framer, Webflow, Plasmic, Builder.io, Puck and Elements; and Webforge's component contract, registry, canvas, export, Custom Code, file format, AI tools and security settings.
 - **Webforge:** the entrance and hover fields (`packages/site-components/src/motion.ts`), the templates (`packages/templates/src`), the catalogue an AI reads (`catalogue-data.json`) and what an AI is told (`apps/desktop/src/main/mcp-prompts.ts`, `packages/i18n/src/en/ai.ts`).
@@ -65,7 +65,7 @@ No AI was asked to add movement to a Webforge site for this note (section 9).
 
 ## 6. Where Webforge stands
 
-- **It has:** an _Entrance animation_ on every section and on the Heading, Text, Image, Button, Icon, List and Columns (Fade, three slides, Zoom, with a delay); a _Hover effect_ on the Button, Image, Icon and cards (Lift, Grow, Tilt, Lift and shadow, Shadow, Darken, Underline, with speed and easing). Both are CSS with one small observer, stop for visitors who prefer less motion, and work from disk (F-DS-5).
+- **It has:** an _Entrance animation_ on every section and on 14 elements, among them the Heading, Text, Image, Button, Icon, List and Columns (Fade, three slides, Zoom, with a delay); a _Hover effect_ on the Button, Image, Icon and cards (Lift, Grow, Tilt, Lift and shadow, Shadow, Darken, Underline, with speed and easing). Both are CSS with one small observer, stop for visitors who prefer less motion, and work from disk (F-DS-5).
 - **No template uses an entrance.** A hover effect is set in six places across them. A new site stands still until its owner finds the setting, section by section.
 - **Its AI is told nothing about movement.** The fields are in the catalogue an AI reads, so an AI can set them; nothing suggests that it should, or how much.
 - **It lacks:** one setting for the whole site, cards that arrive one after another, blur in, a running strip, numbers that count up, a headline revealed by word, and transitions between pages.
@@ -255,13 +255,13 @@ Adopting MO-7 also replaces "no runtime plugin loader" (2.19) and brings GA4's l
 
 ## 11. Decisions
 
-Product owner, 2026-12-07, asked in two rounds. **Not yet recorded** in spec/02 §7 or the plan, and no items or issues exist: that follows when this note goes to a pull request.
+Product owner, 2026-12-07, asked in two rounds. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). The issues are in [the implementation plan](../../docs/reviews/2026-12-07-motion-and-ai-plan.md#8-the-issues).
 
 | #     | Decision                                                                                                                                                                                                                           |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | MO-1  | ✅ **Before v1.0:** movement for the whole site, in the theme                                                                                                                                                                      |
 | MO-2  | ✅ **Before v1.0:** templates start on _Subtle_                                                                                                                                                                                    |
-| MO-3  | ✅ **Before v1.0:** movement in what the AI is told. It was proposed as lines in DG-1's text, and DG-1 is undecided: MO-3 either carries a short text of its own or waits for DG-1, to be settled when it is planned               |
+| MO-3  | ✅ **Before v1.0:** movement in what the AI is told. It was proposed as lines in DG-1's text; DG-1 was adopted the same day, and the two go together (below)                                                                       |
 | MO-4  | ✅ **Adopted:** _More movement_ and _Calmer_ among the nudges. It needs AS-9, which is undecided, so it waits for that decision                                                                                                    |
 | MO-5  | ✅ **Adopted,** proposed for v1.1: the further presets                                                                                                                                                                             |
 | MO-6  | ✅ **Adopted,** proposed for v1.1: transitions between pages, with its trial first                                                                                                                                                 |
@@ -281,6 +281,7 @@ MO-4 to MO-6 were chosen from a list that proposed v1.1 for MO-5 and MO-6; where
 - **MO-2 covers every template but Blank, and _Try an example_ sites.** It is set where a new site is made, as a new site doesn't use its template's stored theme.
 - **MO-5 is without the numbers that count up:** CC-11 stands. Its logo strip is BS9-6 and MO-6 is BS9-9, both decided for v1.1 before this note; each is one item.
 - **MO-3's text goes with DG-1,** adopted for before v1.0.
+- **MO-5 and MO-6 are placed after v1.0,** in Phase 8, not in v1.1 as first proposed. Their sizes in the plan differ from this note's: MO-5 is 3.5 days without the count-up, and MO-12's trial is 4.5 with the type check and the ADR.
 - **The animation items merge before the beta starts;** during it, nothing merges that changes the file format.
 - **A type check is tried with the trial** (TypeScript 6, half a day).
 - **A format floor** just before the beta starts: formats older than the beta's are no longer read, as only the product owner has sites made with the prereleases.
