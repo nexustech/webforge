@@ -27,6 +27,7 @@ describe("the builders of tests' sites (#1980)", () => {
   it("make Media items with their own hashes, and take changes", () => {
     expect(testImage("photo", { alt: "" })).toMatchObject({ kind: "image", alt: "" });
     expect(testFile("menu", 10)).toMatchObject({ kind: "file", size: 10 });
+    expect(testFile("menu", 10, { name: "Menu" })).toMatchObject({ name: "Menu", size: 10 });
     expect(testHash()).toMatch(/^a{64}$/);
     expect(testHash("f")).toHaveLength(64);
   });

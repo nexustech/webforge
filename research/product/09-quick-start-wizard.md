@@ -200,7 +200,7 @@ About 8 days with QS-12.
 
 ### 8.8 Decisions
 
-Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No items or issues exist yet.
+Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and listed in `spec/04`'s Phase 9 (PH5-7).
 
 | #     | Decision                                                                                                                                                      |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -210,3 +210,5 @@ Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87; not yet in the pla
 | QS-12 | ✅ **Measured before it ships:** DG-4's set of briefs, run through this route with two models. This adopts DG-4 of [product/32](32-design-guidance-for-ai.md) |
 
 QS-13 (the wait) was not put and is still for decision. QS-14 proposes nothing.
+
+**Filed** as [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9, a group issue split when that phase is planned. Read against the code, three things it needs don't exist: a site that isn't saved until **Keep**, consent for a site with no id yet, and the assistant's setup reached from the start screen; and DG-4's briefs are a new harness, as no test calls a real model.
