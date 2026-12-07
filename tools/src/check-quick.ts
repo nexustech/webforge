@@ -3,7 +3,8 @@
 // same tests (`pnpm test:compiled`) is left to CI and `pnpm check`: it doubles the time of any
 // change to the editor, and what only compiled code does is rare (ADR 0010).
 //
-// Usage (the root "check:quick" script, before a PR and after each fix):
+// Usage (the root "check:quick" script, before a PR and after each fix; it runs this as
+// "check:quick:run" once it has the machine, tools/src/heavy-run.ts):
 //   node tools/src/check-quick.ts
 //
 // Run from the repository root. Which tests run:

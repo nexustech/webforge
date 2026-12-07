@@ -1,14 +1,28 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { claim, type Holder, type Lock, StrangerOnPortError } from "./lib/heavy-run-lock.js";
+import {
+  claimingEnv,
+  freePort,
+  PROBE_PNPM,
+  readProbe,
+  runNode,
+  serverFactory,
+} from "./lib/heavy-run-lock.test-helper.js";
 import {
   checkoutOf,
+  claimedCommand,
+  claimedRunName,
   classify,
   containerRuns,
   type Exec,
   elapsedSeconds,
   type HeavyRun,
   heavyRuns,
+  holderIn,
   isRepositoryCheckout,
   listContainerRuns,
   listProcesses,
@@ -187,6 +201,39 @@ describe("heavyRuns, on a shell script that names a heavy run", () => {
   });
 });
 
+describe("heavyRuns, on a script that claims the machine", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
+  const folder = STREAM_C.replaceAll("/", "\\");
+  const waiting: Process[] = [
+    { pid: 1, ppid: 0, command: "pnpm.exe e2e app/x.spec.ts", started: at(0) },
+    {
+      pid: 2,
+      ppid: 1,
+      command: `node ${folder}\\tools\\src\\heavy-run.ts e2e app/x.spec.ts`,
+      started: at(0),
+    },
+  ];
+
+  it("isn't a run while it waits for the machine", () => {
+    expect(found(waiting)).toEqual([]);
+  });
+
+  it("is a run once it starts one, dated from then", () => {
+    const running = [
+      ...waiting,
+      { pid: 3, ppid: 2, command: "pnpm.exe run e2e:run app/x.spec.ts", started: at(7) },
+      {
+        pid: 4,
+        ppid: 3,
+        command: `node ${folder}\\node_modules\\@playwright\\test\\cli.js test app/x.spec.ts`,
+        started: at(8),
+      },
+    ];
+    const runs = heavyRuns(running, { isCheckout });
+    expect(runs).toEqual([{ run: "e2e", worktree: STREAM_C, started: at(7) }]);
+  });
+});
+
 describe("heavyRuns, with working directories (Linux and macOS)", () => {
   it("takes a run's worktree from its working directory first", () => {
     const processes = parsePs("  700     1 01:02 pnpm check:quick\n", new Date());
@@ -236,6 +283,16 @@ describe("classify", () => {
       "check:quick",
     ],
     ["/bin/sh /c/nodejs/pnpm check:quick", "check:quick"],
+    // What heavy-run.ts starts once it holds the machine, and what CI runs: `<name>:run`.
+    ["pnpm.exe run check:run", "check"],
+    ["pnpm run check:quick:run", "check:quick"],
+    ["pnpm run e2e:run app/x.spec.ts", "e2e"],
+    ["pnpm run e2e:packaged:run", "e2e:packaged"],
+    ["pnpm run e2e:perf:run", "e2e:perf"],
+    ["pnpm run bench:run", "bench"],
+    ["pnpm run visual:run", "visual"],
+    ["pnpm run visual:docker:run --update", "visual:docker"],
+    ["pnpm run template-thumbnails:run", "template-thumbnails"],
   ])("finds %s as %s", (command, run) => {
     expect(classify(command)).toBe(run);
   });
@@ -247,6 +304,8 @@ describe("classify", () => {
     "pnpm --filter",
     "vitest run packages/model",
     "node tools/src/machine-busy.ts",
+    // It waits for the machine; the run is the `pnpm run <name>:run` it starts then.
+    "node D:/w/tools/src/heavy-run.ts e2e app/x.spec.ts",
     "docker run --rm hello-world",
     "docker ps -q",
     "playwright install chromium",
@@ -362,6 +421,39 @@ describe("report", () => {
       ].join("\n"),
     );
     expect(text).not.toContain(MAIN);
+  });
+
+  const holder: Holder = {
+    run: "check:quick",
+    worktree: "stream-a",
+    pid: 7,
+    started: new Date(2026, 11, 7, 14, 2),
+  };
+
+  it("counts the machine busy while the port is held, with no run in the process list", () => {
+    expect(report([], STREAM_C, holder)).toEqual({
+      text: [
+        "1 heavy run is going on this machine:",
+        "  check:quick in stream-a (since 14:02, claimed)",
+        "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
+      ].join("\n"),
+      exitCode: 1,
+    });
+  });
+
+  it("lists the holder's run once when the scan finds it too, beside other runs", () => {
+    const { text } = report(
+      [
+        { run: "check:quick", worktree: STREAM_A, started: undefined },
+        { run: "check:quick", worktree: STREAM_C, started: undefined },
+      ],
+      STREAM_A,
+      holder,
+    );
+    expect(text.split("\n").slice(1, -1)).toEqual([
+      "  check:quick in stream-a (this worktree, since 14:02, claimed)",
+      "  check:quick in stream-c",
+    ]);
   });
 
   it("counts one run as one", () => {
@@ -481,5 +573,73 @@ describe("gathering", () => {
     const root = fileURLToPath(new URL("../..", import.meta.url));
     expect(isRepositoryCheckout(root)).toBe(true);
     expect(isRepositoryCheckout(fileURLToPath(new URL("..", import.meta.url)))).toBe(false);
+  });
+});
+
+describe("the lock's port", () => {
+  it("gives the holder, none when it's free, and stops on a stranger", () => {
+    const holder: Holder = { run: "e2e", worktree: "w", pid: 1, started: new Date() };
+    expect(holderIn({ kind: "held", holder }, 28733)).toBe(holder);
+    expect(holderIn({ kind: "free" }, 28733)).toBeUndefined();
+    expect(() => holderIn({ kind: "stranger", why: "it answered something else" }, 28733)).toThrow(
+      StrangerOnPortError,
+    );
+  });
+});
+
+describe("--claim", () => {
+  it("takes the command after --", () => {
+    expect(claimedCommand([])).toBeUndefined();
+    expect(claimedCommand(["--claim", "--", "npx", "playwright", "test", "a b"])).toEqual({
+      command: "npx",
+      args: ["playwright", "test", "a b"],
+    });
+    expect(claimedCommand(["--claim"])).toMatch(/^Usage/);
+    expect(claimedCommand(["--claim", "--"])).toMatch(/^Usage/);
+    expect(claimedCommand(["--", "x", "--claim"])).toMatch(/^Usage/);
+  });
+
+  it("names the claim after the heavy run the command is, or its program", () => {
+    expect(claimedRunName("npx", ["playwright", "test", "app/x.spec.ts"])).toBe("e2e");
+    expect(claimedRunName("pnpm", ["run", "bench:run"])).toBe("bench");
+    expect(claimedRunName("C:\\tools\\Thing.EXE", ["--x"])).toBe("thing");
+  });
+});
+
+describe("machine-busy.ts, run", () => {
+  const SCRIPT = join(import.meta.dirname, "machine-busy.ts");
+  const server = serverFactory();
+  const tempDir = tempDirFactory("webforge-machine-busy-");
+  const locks: Lock[] = [];
+  afterEach(async () => {
+    for (const lock of locks.splice(0)) await lock.release();
+  });
+
+  it("exits 2 when the port is taken by something else", async () => {
+    const port = await freePort();
+    await server(port, "SSH-2.0-OpenSSH_9.6\r\n");
+    const { code, stderr } = await runNode([SCRIPT], { env: claimingEnv(port) });
+    expect(code).toBe(2);
+    expect(stderr).toContain(`Port ${port} is taken by something else`);
+  });
+
+  it("is busy, exit 1, while the machine is claimed, naming the claim", async () => {
+    const port = await freePort();
+    const result = await claim({ run: "bench", worktree: "/x/stream-z", pid: 9 }, port);
+    if (result.kind !== "claimed") throw new Error(result.kind);
+    locks.push(result.lock);
+    const { code, stdout } = await runNode([SCRIPT], { env: claimingEnv(port) });
+    expect(code).toBe(1);
+    expect(stdout).toMatch(/^ {2}bench in stream-z \(since \d\d:\d\d, claimed\)$/m);
+  });
+
+  it("runs a command holding the machine with --claim, passing its exit code on", async () => {
+    const port = await freePort();
+    const out = join(tempDir(), "probe.json");
+    const env = claimingEnv(port, { PROBE_OUT: out, PROBE_EXIT: "4" });
+    const command = [process.execPath, PROBE_PNPM, "a b", "--update"];
+    const { code } = await runNode([SCRIPT, "--claim", "--", ...command], { env });
+    expect(code).toBe(4);
+    expect(readProbe(out)).toEqual({ argv: ["a b", "--update"], heavyRun: "1", portHeld: true });
   });
 });

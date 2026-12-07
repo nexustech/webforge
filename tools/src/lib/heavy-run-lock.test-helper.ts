@@ -1,0 +1,113 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createServer, type Server, type Socket } from "node:net";
+import { join } from "node:path";
+import { afterEach } from "vitest";
+
+// What the heavy-run lock's tests share (#2131): a free port for each test, servers that are
+// closed after it, the stand-in for pnpm, and running a script as a process.
+
+/** The stand-in for pnpm (tools/test/fixtures/heavy-run/pnpm.cjs): what it records. */
+export const PROBE_PNPM = join(import.meta.dirname, "../../test/fixtures/heavy-run/pnpm.cjs");
+
+/** What the stand-in for pnpm recorded. */
+export type Probe = {
+  readonly argv: readonly string[];
+  readonly heavyRun: string | null;
+  readonly portHeld: boolean;
+};
+
+export function readProbe(file: string): Probe {
+  return JSON.parse(readFileSync(file, "utf8")) as Probe;
+}
+
+/** A port nothing listens on, from the system's own pick. */
+export async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen({ host: "127.0.0.1", port: 0 }, done));
+  const address = server.address();
+  await new Promise<void>((done) => server.close(() => done()));
+  if (address === null || typeof address === "string") throw new Error("no port");
+  return address.port;
+}
+
+/**
+ * Starts servers on 127.0.0.1 that are closed after each test: `answer` is what each connection
+ * gets, or nothing (`undefined`) for a server that never answers.
+ */
+export function serverFactory(): (port: number, answer: string | undefined) => Promise<Server> {
+  const open: { readonly server: Server; readonly sockets: Set<Socket> }[] = [];
+  afterEach(async () => {
+    for (const { server, sockets } of open.splice(0)) {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+  return async (port, answer) => {
+    const sockets = new Set<Socket>();
+    const server = createServer((socket) => {
+      sockets.add(socket);
+      socket.on("close", () => sockets.delete(socket));
+      socket.on("error", () => {});
+      if (answer !== undefined) socket.end(answer);
+    });
+    open.push({ server, sockets });
+    await new Promise<void>((done) => server.listen({ host: "127.0.0.1", port }, done));
+    return server;
+  };
+}
+
+/** A finished process: its exit code and output. */
+export type Ran = {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+};
+
+/** Runs a Node script to its end. */
+export function runNode(
+  args: readonly string[],
+  options: { readonly cwd?: string; readonly env: NodeJS.ProcessEnv },
+): Promise<Ran> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, args, { ...options, stdio: "pipe" });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    child.on("error", fail);
+    child.on("close", (code) => done({ code, stdout, stderr }));
+  });
+}
+
+/** The first line a process prints. */
+export function firstLine(child: ChildProcess): Promise<string> {
+  return new Promise((done, fail) => {
+    let text = "";
+    child.stdout?.on("data", (chunk: Buffer) => {
+      text += chunk.toString();
+      const end = text.indexOf("\n");
+      if (end >= 0) done(text.slice(0, end).trim());
+    });
+    child.on("error", fail);
+    child.on("close", (code) => fail(new Error(`exited ${code} before a line: ${text}`)));
+  });
+}
+
+/**
+ * This process's environment on `port`, with `more`, and without what turns the claim off (CI, a
+ * run inside a run). Names are compared ignoring case, as Windows does: a test run through npx
+ * has `NPM_EXECPATH`, which a child would read for the `npm_execpath` given here.
+ */
+export function claimingEnv(port: number, more: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const set: NodeJS.ProcessEnv = { WEBFORGE_HEAVY_RUN_PORT: String(port), ...more };
+  const dropped = new Set(
+    ["ci", "webforge_heavy_run", ...Object.keys(set)].map((key) => key.toLowerCase()),
+  );
+  const kept = Object.entries(process.env).filter(([key]) => !dropped.has(key.toLowerCase()));
+  return { ...Object.fromEntries(kept), ...set };
+}

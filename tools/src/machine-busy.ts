@@ -3,7 +3,16 @@
 //
 // Usage (the root "machine-busy" script):
 //   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs, 0 when none,
-//                          and 2 when it can't list the processes
+//                          and 2 when it can't list the processes or the lock's port is something
+//                          else's
+//   pnpm machine-busy --claim -- <command…>
+//                          claims the machine as a heavy script does (waiting its turn), runs the
+//                          command, and exits with its code: for a heavy command that isn't a script
+//
+// The heavy scripts claim the machine themselves (`tools/src/heavy-run.ts`, #2131): the lock's port
+// names its holder, which this asks first. The machine is busy while the port is held or the
+// process list shows a heavy run, so a run started outside the scripts (`npx playwright test`), or
+// a container that outlived its run, still counts.
 //
 // The heavy runs are `pnpm check`, `check:quick`, `e2e`, `e2e:packaged`, `e2e:perf`, `bench`,
 // `visual`, `visual:docker` and `template-thumbnails`, however they were started: through pnpm, or
@@ -17,10 +26,22 @@
 // read another process's working directory). Only the worktree's folder name is printed. Command
 // lines are read only to name the run and its folder: nothing else of them is printed or kept.
 //
-// This file has no relative imports so Node can run it directly with type stripping.
+// This file has no relative imports so Node can run it directly with type stripping: it shares
+// code through `@webforge/tools/lib/…` (tools/README.md).
 
 import { existsSync, readlinkSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import {
+  clock,
+  type Holder,
+  type Holding,
+  heavyRunPort,
+  holderOf,
+  runClaimed,
+  StrangerOnPortError,
+  thisWorktree,
+} from "@webforge/tools/lib/heavy-run-lock";
+import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
 /** A process as the system lists it. */
@@ -55,20 +76,34 @@ export type HeavyRun = {
 /** Is this folder a checkout of the repository (the main one or a worktree)? */
 export type IsCheckout = (folder: string) => boolean;
 
-/** The pnpm scripts that are heavy runs, by name (as `pnpm <script>` or `pnpm run <script>`). */
+/** The scripts that claim the machine (`tools/src/heavy-run.ts`), each running `<name>:run`. */
+export const CLAIMING_SCRIPTS = [
+  "check",
+  "check:quick",
+  "e2e",
+  "e2e:packaged",
+  "e2e:perf",
+  "bench",
+  "visual",
+  "visual:docker",
+  "template-thumbnails",
+] as const satisfies readonly RunName[];
+
+/**
+ * The pnpm scripts that are heavy runs, by name (as `pnpm <script>` or `pnpm run <script>`): each
+ * claiming script, its `<name>:run` (the run itself, which the claiming one starts, and CI runs),
+ * and the scripts those start.
+ */
 const HEAVY_SCRIPTS: Readonly<Record<string, RunName>> = {
-  check: "check",
-  "check:quick": "check:quick",
+  ...Object.fromEntries(
+    CLAIMING_SCRIPTS.flatMap((name) => [
+      [name, name],
+      [`${name}:run`, name],
+    ]),
+  ),
   test: "test",
   "test:compiled": "test:compiled",
-  e2e: "e2e",
-  "e2e:packaged": "e2e:packaged",
-  "e2e:perf": "e2e:perf",
   "e2e:visual": "visual",
-  bench: "bench",
-  visual: "visual",
-  "visual:docker": "visual:docker",
-  "template-thumbnails": "template-thumbnails",
 };
 
 /** pnpm options that take the next argument as their value. */
@@ -156,6 +191,11 @@ export function classify(command: string): RunName | undefined {
   return commandRun(words(command));
 }
 
+/** Is this `tools/src/heavy-run.ts`, which claims the machine before it starts a run? */
+function isClaimer(command: string): boolean {
+  return words(command).some((word) => word.endsWith("tools/src/heavy-run.ts"));
+}
+
 /** Absolute paths in a command line, slashes made forward, a `:/src` bind's target cut off. */
 export function pathsIn(command: string): string[] {
   const quoted = [...command.matchAll(/"([^"]*)"/g)].map((match) => match[1] ?? "");
@@ -237,6 +277,12 @@ export function heavyRuns(processes: readonly Process[], lookups: Lookups): Heav
   for (const each of processes) {
     const run = classify(each.command);
     if (run !== undefined) runs.set(each.pid, run);
+  }
+  // A claiming script's pnpm (`pnpm e2e`) only starts heavy-run.ts, which waits for the machine,
+  // then starts the run (`pnpm run e2e:run`). It launches the run but isn't it: one that's still
+  // waiting is no run, and a running one is dated from when its run began.
+  for (const pid of [...runs.keys()]) {
+    if (descendants(pid).some((each) => isClaimer(each.command))) runs.delete(pid);
   }
 
   const checkouts = new Map<string, string | undefined>();
@@ -322,28 +368,56 @@ export function mergeRuns(fromProcesses: readonly HeavyRun[], fromContainers: re
   return merged;
 }
 
-/** "14:02", in local time. */
-function clock(date: Date): string {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+/** Is the holder's run the scanned one: the same run, in the same worktree (or an unknown one)? */
+function isHolders(run: HeavyRun, holder: Holder): boolean {
+  return (
+    run.run === holder.run &&
+    (run.worktree === undefined ||
+      basename(run.worktree).toLowerCase() === holder.worktree.toLowerCase())
+  );
 }
 
-/** What to print, and the exit code: 1 while a heavy run is going, 0 when none is. */
+/** A listed run's line: its name, its worktree's folder, and what else is known of it. */
+function line(run: string, where: string, notes: readonly string[]): string {
+  return `  ${run} in ${where}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
+}
+
+/**
+ * What to print, and the exit code: 1 while a heavy run is going (the lock's holder, or one the
+ * scan found), 0 when none is. The holder's run, if the scan found it too, is listed once.
+ */
 export function report(
   runs: readonly HeavyRun[],
   here: string,
+  holder?: Holder,
 ): { readonly text: string; readonly exitCode: 0 | 1 } {
-  if (runs.length === 0) {
+  const scanned = [...runs];
+  const lines: string[] = [];
+  if (holder !== undefined) {
+    const index = scanned.findIndex((each) => isHolders(each, holder));
+    if (index >= 0) scanned.splice(index, 1);
+    const isHere = holder.worktree.toLowerCase() === basename(here).toLowerCase();
+    lines.push(
+      line(holder.run, holder.worktree, [
+        ...(isHere ? ["this worktree"] : []),
+        `since ${clock(holder.started)}`,
+        "claimed",
+      ]),
+    );
+  }
+  for (const each of scanned) {
+    const where = each.worktree === undefined ? "an unknown worktree" : basename(each.worktree);
+    lines.push(
+      line(each.run, where, [
+        ...(each.worktree?.toLowerCase() === here.toLowerCase() ? ["this worktree"] : []),
+        ...(each.started === undefined ? [] : [`since ${clock(each.started)}`]),
+      ]),
+    );
+  }
+  if (lines.length === 0) {
     return { text: "No heavy run is going on this machine.", exitCode: 0 };
   }
-  const lines = runs.map((each) => {
-    const where = each.worktree === undefined ? "an unknown worktree" : basename(each.worktree);
-    const notes = [
-      ...(each.worktree?.toLowerCase() === here.toLowerCase() ? ["this worktree"] : []),
-      ...(each.started === undefined ? [] : [`since ${clock(each.started)}`]),
-    ];
-    return `  ${each.run} in ${where}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
-  });
-  const count = runs.length === 1 ? "1 heavy run is" : `${runs.length} heavy runs are`;
+  const count = lines.length === 1 ? "1 heavy run is" : `${lines.length} heavy runs are`;
   return {
     text: [
       `${count} going on this machine:`,
@@ -472,6 +546,34 @@ export function isRepositoryCheckout(folder: string): boolean {
   );
 }
 
+/** What `--claim -- <command…>` asks for: the command, or why the call is wrong. */
+export function claimedCommand(
+  argv: readonly string[],
+): { readonly command: string; readonly args: readonly string[] } | string | undefined {
+  if (!argv.includes("--claim")) return undefined;
+  const dashes = argv.indexOf("--");
+  const [command, ...args] = dashes < 0 ? [] : argv.slice(dashes + 1);
+  if (command === undefined || argv.indexOf("--claim") > dashes) {
+    return "Usage: pnpm machine-busy --claim -- <command…>";
+  }
+  return { command, args };
+}
+
+/** What a claimed command is called in the lock's answer: its heavy run, or its program. */
+export function claimedRunName(command: string, args: readonly string[]): string {
+  const all = [command, ...args].map((arg) => arg.replaceAll("\\", "/"));
+  return commandRun(all) ?? program(all[0] ?? command);
+}
+
+/**
+ * What the port says, as the report needs it: its holder, or none. Throws
+ * {@link StrangerOnPortError} when it's something else's.
+ */
+export function holderIn(holding: Holding, port: number): Holder | undefined {
+  if (holding.kind === "stranger") throw new StrangerOnPortError(port, holding.why);
+  return holding.kind === "held" ? holding.holder : undefined;
+}
+
 if (import.meta.main) {
   const { spawnSync } = await import("node:child_process");
   const exec: Exec = (command, args) => {
@@ -483,6 +585,26 @@ if (import.meta.main) {
     return result.status === 0 ? result.stdout : undefined;
   };
   try {
+    const claimed = claimedCommand(process.argv.slice(2));
+    if (typeof claimed === "string") {
+      console.error(claimed);
+      process.exit(2);
+    }
+    if (claimed !== undefined) {
+      process.exit(
+        await runClaimed({
+          run: claimedRunName(claimed.command, claimed.args),
+          worktree: thisWorktree(),
+          command: claimed.command,
+          args: claimed.args,
+          env: process.env,
+          platform: process.platform,
+          log: (text) => console.error(text),
+        }),
+      );
+    }
+    const port = heavyRunPort(process.env);
+    const holder = holderIn(await holderOf(port), port);
     const now = new Date();
     const processes = listProcesses(process.platform, exec, now);
     const fromProcesses = heavyRuns(processes, {
@@ -491,11 +613,11 @@ if (import.meta.main) {
     });
     const runs = mergeRuns(fromProcesses, listContainerRuns(exec, isRepositoryCheckout));
     const here = resolve(import.meta.dirname, "../..").replaceAll("\\", "/");
-    const { text, exitCode } = report(runs, here);
+    const { text, exitCode } = report(runs, here, holder);
     console.log(text);
     process.exit(exitCode);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    console.error(messageOf(error));
     process.exit(2);
   }
 }
