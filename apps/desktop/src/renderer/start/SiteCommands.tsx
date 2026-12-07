@@ -6,6 +6,7 @@ import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import type { PrefsApi } from "../../shared/ipc/prefs.js";
 import type { NewSiteRequest, ProjectApi, ProjectResult } from "../../shared/ipc/project.js";
 import type { TemplateSummary, TemplatesApi } from "../../shared/ipc/templates.js";
+import { disposers } from "../editor/disposers.js";
 import { reportFailure } from "../log.js";
 import { offerTour } from "../onboarding/index.js";
 import { useCommandRegistry } from "../shell/command-context.js";
@@ -154,13 +155,7 @@ export function SiteCommands({
           "siteOpenedFromZip",
         ),
     });
-    return () => {
-      removeNew();
-      removeQuick();
-      removeOpen();
-      removeRecent();
-      removeOpenZip();
-    };
+    return disposers(removeOpenZip, removeRecent, removeOpen, removeQuick, removeNew).dispose;
   }, [registry, project, templates, restart, assistant]);
 
   // Try an example (PG-3, 2.14b): the first template marked as one, if the app ships any.

@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { PaletteIcon } from "lucide-react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { FontsApi } from "../../shared/ipc/fonts.js";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnThemes } from "../editor/own-themes.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -72,10 +73,7 @@ export function registerThemePanel(
     icon: PaletteIcon,
     component: preferences === undefined ? Theme : () => <ThemeInMode store={preferences} />,
   });
-  return () => {
-    stop();
-    remove();
-  };
+  return disposers(remove, stop).dispose;
 }
 
 /** What a request to show the Theme tab starts with to show a kind's look instead (CT-3). */
