@@ -6,9 +6,9 @@
 export const PICTURE_DELAY_MS = 2_000;
 
 /** The versions whose pictures are still to be asked for, and how to stop asking. */
-export type VersionPictures = {
-  /** Asks for version `id`'s picture once no other version has been saved for a moment. */
-  add(id: string): void;
+export type VersionPictures<T> = {
+  /** Asks for `version`'s picture once no other version has been saved for a moment. */
+  add(version: T): void;
   /** Asks for no more. */
   stop(): void;
 };
@@ -17,11 +17,11 @@ export type VersionPictures = {
  * Asks `draw` for each version's picture (#1561), oldest first, once {@link PICTURE_DELAY_MS} has
  * passed with no other version saved; each picture after the one before it is done.
  */
-export function versionPictures(
-  draw: (id: string) => Promise<unknown>,
+export function versionPictures<T>(
+  draw: (version: T) => Promise<unknown>,
   delayMs = PICTURE_DELAY_MS,
-): VersionPictures {
-  const waiting: string[] = [];
+): VersionPictures<T> {
+  const waiting: T[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let drawing = false;
   let stopped = false;
@@ -30,17 +30,18 @@ export function versionPictures(
     if (drawing) return;
     drawing = true;
     try {
-      for (let id = waiting.shift(); id !== undefined && !stopped; id = waiting.shift()) {
-        await draw(id);
+      for (let version = waiting.shift(); version !== undefined && !stopped; ) {
+        await draw(version);
+        version = waiting.shift();
       }
     } finally {
       drawing = false;
     }
   };
   return {
-    add(id) {
+    add(version) {
       if (stopped) return;
-      waiting.push(id);
+      waiting.push(version);
       clearTimeout(timer);
       timer = setTimeout(() => void drawAll(), delayMs);
     },

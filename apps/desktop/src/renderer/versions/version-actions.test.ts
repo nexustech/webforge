@@ -221,8 +221,8 @@ describe("Version History's actions (4.6)", () => {
       site,
     );
 
-    // The home page shown: the version's own home page, as it was then.
-    expect(await actions.addPicture("v1")).toBe(true);
+    // The page shown as it was saved, the home page: the version's own home page, as it was then.
+    expect(await actions.addPicture("v1", version.homePageId)).toBe(true);
     const calls = vi.mocked(versions.addPicture).mock.calls;
     const [sessionId, id, content, page] = calls[0] ?? [];
     expect([sessionId, id, page]).toEqual([SESSION_ID, "v1", "index.html"]);
@@ -231,8 +231,7 @@ describe("Version History's actions (4.6)", () => {
     expect(list.refresh).toHaveBeenCalledOnce();
 
     // A page the version didn't have yet: its home page instead.
-    session.showPage(about);
-    expect(await actions.addPicture("v1")).toBe(true);
+    expect(await actions.addPicture("v1", about)).toBe(true);
     expect(calls[1]?.[3]).toBe("index.html");
     expect(notify.error).not.toHaveBeenCalled();
     expect(session.history.entries()).toEqual([]);
@@ -241,7 +240,7 @@ describe("Version History's actions (4.6)", () => {
   it("adds no picture, and says nothing, when the version can't be read or its picture drawn (#1561)", async () => {
     const { version } = siteAndVersion();
     const gone = setUp();
-    expect(await gone.actions.addPicture("v1")).toBe(false);
+    expect(await gone.actions.addPicture("v1", version.homePageId)).toBe(false);
     expect(gone.versions.addPicture).not.toHaveBeenCalled();
 
     const undrawn = setUp(
@@ -253,7 +252,7 @@ describe("Version History's actions (4.6)", () => {
         })),
       }),
     );
-    expect(await undrawn.actions.addPicture("v1")).toBe(false);
+    expect(await undrawn.actions.addPicture("v1", version.homePageId)).toBe(false);
 
     const broken = setUp(
       fakeVersions({
@@ -262,7 +261,7 @@ describe("Version History's actions (4.6)", () => {
         },
       }),
     );
-    expect(await broken.actions.addPicture("v1")).toBe(false);
+    expect(await broken.actions.addPicture("v1", version.homePageId)).toBe(false);
 
     for (const { notify, list } of [gone, undrawn, broken]) {
       expect(notify.error).not.toHaveBeenCalled();

@@ -98,10 +98,6 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     }
   };
 
-  /**
-   * Version `version`'s site, its rich text as this Webforge stores it, never a version's own
-   * markup (S23); none, said why, when it can't be read.
-   */
   /** Version `id`'s site as main reads it; none if the call failed, which is logged. */
   const readSite = async (id: string) => {
     try {
@@ -112,7 +108,10 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     }
   };
 
-  /** `version`'s site, or none once the person is told why it can't be read. */
+  /**
+   * Version `version`'s site, its rich text as this Webforge stores it, never a version's own
+   * markup (S23); none, said why, when it can't be read.
+   */
   const siteOf = async (version: VersionSummary): Promise<SiteDoc | undefined> => {
     const read = await readSite(version.id);
     if (read === undefined) {
@@ -176,12 +175,12 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       return true;
     },
 
-    async addPicture(id) {
+    async addPicture(id, pageId) {
       // Quietly: the version is saved, and a version without a picture is listed as before.
       const read = await readSite(id);
       if (read?.status !== "ok") return false;
       const site = siteWithCleanRichText(read.site, session.library);
-      const page = previewPageOf(site, session.ui.getState().pageId);
+      const page = previewPageOf(site, pageId);
       try {
         const added = await versions.addPicture(
           sessionId(),

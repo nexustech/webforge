@@ -1,6 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { VERSION_NAME_MAX } from "@webforge/model";
+import { type PageId, VERSION_NAME_MAX } from "@webforge/model";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -26,7 +26,8 @@ import { workingNotice } from "./working-notice.js";
  * (Ctrl/Cmd+Alt+S) with its name dialog, the automatic version before a change to every page
  * (`setBeforeSiteWideAction`, A21), and Versions kept in the app's Settings. Each version's
  * Republish… asks Publish to republish it, and the list is read again once a publish goes live
- * (4.6b). Each version main saves is given its picture a moment later, once it's drawn (#1561). Registered once, with the window, on the opening of the site it was loaded for (R6).
+ * (4.6b). Each version main saves is given its picture a moment later, once it's drawn (#1561).
+ * Registered once, with the window, on the opening of the site it was loaded for (R6).
  */
 export const versionHistoryArea: Area<WindowContext> = {
   id: "versionHistory",
@@ -54,7 +55,17 @@ export const versionHistoryArea: Area<WindowContext> = {
       return { list, actions };
     }),
   ],
-  register: ({ api, commands, panels, siteWide, windowDialogs, settings, preferences, use }) => {
+  register: ({
+    api,
+    session,
+    commands,
+    panels,
+    siteWide,
+    windowDialogs,
+    settings,
+    preferences,
+    use,
+  }) => {
     const publishing = use(Publishing);
     const { list, actions } = use(VersionHistory);
 
@@ -79,8 +90,11 @@ export const versionHistoryArea: Area<WindowContext> = {
       });
     }
 
-    // Each version saved, the person's or main's own, is given its picture after (#1561).
-    const pictures = versionPictures((id) => actions.addPicture(id));
+    // Each version saved, the person's or main's own, is given its picture after (#1561), of the
+    // page shown as it was saved.
+    const pictures = versionPictures((version: { readonly id: string; readonly pageId: PageId }) =>
+      actions.addPicture(version.id, version.pageId),
+    );
     const stops = disposers(
       windowDialogs.register({ id: "saveVersion", component: SaveVersion, close }),
       commands.register({
@@ -106,7 +120,7 @@ export const versionHistoryArea: Area<WindowContext> = {
         void list.refresh();
       }),
       api.versions.onSaved((sessionId, id) => {
-        if (sessionId === siteSession()) pictures.add(id);
+        if (sessionId === siteSession()) pictures.add({ id, pageId: session.ui.getState().pageId });
       }),
       () => pictures.stop(),
     );
