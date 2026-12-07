@@ -1,6 +1,6 @@
 # Theme Studio, if we built it again
 
-**Status:** 🟡 For decision (TS-1…TS-30). Nothing here is in the plan, and the product owner asked that nothing be planned yet. [§5](#5-one-way-of-styling-and-no-modes) is a second pass that would replace TS-1, TS-2 and TS-8. [§6](#6-theme-panel-v2-and-theme-studio-v2) is a third: Theme panel v2 and Theme Studio v2, with a value of your own for any setting and fonts of your own. [§7](#7-theme-studio-as-a-view-of-the-editor) is a fourth, of 27 Nov: Theme Studio v2 as a view of the editor in place of a window, with what the canvas code allows and what other builders do.
+**Status:** ✅ Decided 2026-12-07 ([§9](#9-decisions)): Theme Studio v2 is a view of the editor, its foundation (TS-17, TS-20, TS-23) comes before v1.0 and the rest after; TS-4 is not adopted for now. Not yet in spec/02 §7 or the plan. [§5](#5-one-way-of-styling-and-no-modes) is a second pass that would replace TS-1, TS-2 and TS-8. [§6](#6-theme-panel-v2-and-theme-studio-v2) is a third: Theme panel v2 and Theme Studio v2, with a value of your own for any setting and fonts of your own. [§7](#7-theme-studio-as-a-view-of-the-editor) is a fourth, of 27 Nov: Theme Studio v2 as a view of the editor in place of a window, with what the canvas code allows and what other builders do.
 
 **Date:** 2026-11-21
 
@@ -33,6 +33,10 @@ From the help page [Themes](../../docs/help/themes.md), the code (`apps/desktop/
 | 7   | **A size for each heading level,** from a list that ends at `6xl`, and three steps of letter spacing                                                                       | A scale goes out of proportion by hand, and the trial's large headline wasn't reachable                                             |
 | 8   | **Components are chosen from a list** of kinds                                                                                                                             | The person has to know what the thing is called                                                                                     |
 | 9   | **Your own themes stay on the computer**                                                                                                                                   | A theme can't be handed to someone else or carried to another computer, except inside a site                                        |
+
+**Seen in a demo** (reported by the product owner, 7 Dec 2026): shown to a person new to Webforge, Theme Studio seemed too much to take in. One person and one showing, with nothing measured, but it is the first time v1 has been put in front of someone, and it agrees with rows 2, 3 and 8.
+
+It also raises what this note leaves out: an AI as the simple way in. Described once, a look could be offered as two or three to choose from on the person's own page (AS-3 of [product/24](24-styling-with-ai.md), with TS-28's **Keep** and **Go Back**), with Theme Studio kept for those who want its controls. Theme Studio has no AI in it today; an AI app or the assistant reads the theme and sets its values from outside (`theme`, `setThemeTokens`), and [product/24](24-styling-with-ai.md) says why that works poorly. TS-17's one description of every theme setting is what an AI would read too.
 
 ## 4. Proposals
 
@@ -295,7 +299,7 @@ About 15 days. TS-24 is in place of TS-18 (3.5 days), which leaves about 53 days
 
 ### 7.5 What isn't known
 
-- **Nothing here has been tried with anyone.** The 25 Nov review proposes a test task (change the brand colour, and one section's look with Style This); run on v1 first, it would say which of these matter.
+- **Nothing here has been tried with anyone,** beyond one demo of v1 ([§3](#3-what-is-in-the-way-today), 7 Dec 2026). The 25 Nov review proposes a test task (change the brand colour, and one section's look with Style This); run on v1 first, it would say which of these matter.
 - **Whether folding the columns on entry feels like help or like losing your place.**
 - **Long lists in a 300 px column:** up to 200 of your colours, the shades, and the page's colours beside the reversed ones. It works only if widening the column is obvious.
 - **Fifteen themes and your own in a row over the page.** The sketch showed four. A row that scrolls, or one that opens wider, isn't settled.
@@ -312,4 +316,22 @@ About 15 days. TS-24 is in place of TS-18 (3.5 days), which leaves about 53 days
 
 ## 9. Decisions
 
-None yet. Product owner, 2026-11-21: "Theme Studio write note but do not plan anything yet"; and, the same day, of §5: "Write it into the Theme Studio note as proposals"; and of §6: "Add it to the Theme Studio note with v2". The owner's answer in §6 ("Custom values for everyone, CSS only with code tools") is the direction TS-19 to TS-21 are written to; it has no decision ID, and none of them is planned. The same holds for the owner's rules of the theme switch ([§6.3](#63-proposals)) and of parity with v1 ([§6.4](#64-parity-with-v1)). Product owner, 2026-11-27, of §7: "Studio as a view"; "Tabs over the page, theme changes apply to every device" (TS-25 is written to it); "Compare with what competitors are doing see if there are any good ideas we can use"; and "Add to the note". None of §7 has a decision ID or is planned.
+Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Studio seemed too much for a new person ([§3](#3-what-is-in-the-way-today)). **Not yet recorded** in spec/02 §7 or the plan, and no items or issues exist. Sizes are the proposals' rough days.
+
+| #                              | Decision                                                                                                                                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TS-17, TS-20, TS-23            | ✅ **Before v1.0:** the foundation. One description of every theme setting, every theme setting for everyone, and what v1 has kept. About 5 days. TS-17 is also what AS-2's words for an AI are made from |
+| TS-24, TS-25                   | ✅ **After v1.0:** Theme Studio v2 is a view of the editor, with Desktop and Mobile as tabs over the page. About 6 days                                                                                   |
+| TS-10, TS-11, TS-12, TS-14     | ✅ **After v1.0:** one Design panel at three scopes, change first and widen afterwards, every setting in a group that folds, one way of applying. About 10.5 days                                         |
+| TS-15, TS-16                   | ✅ **After v1.0:** a lock in place of Content mode, and code tools in place of Advanced mode                                                                                                              |
+| TS-26, TS-27, TS-29, TS-30     | ✅ **After v1.0:** the _Every kind_ tab, a click that narrows the panel, a theme's colours or fonts only, and the view opening on your page with the themes showing                                       |
+| TS-28                          | ✅ **After v1.0:** try it before keeping it, designed with AS-3 of [product/24](24-styling-with-ai.md)                                                                                                    |
+| TS-3, TS-6, TS-7               | ✅ **After v1.0:** start with the feel, contrast as a limit, a scale for text                                                                                                                             |
+| TS-9, TS-19, TS-21, TS-22      | ✅ **After v1.0:** a theme as a file, a value of your own, CSS only with code tools, fonts of your own                                                                                                    |
+| TS-4                           | ❌ **Not adopted for now:** start from your logo. It can be put again                                                                                                                                     |
+| TS-1, TS-2, TS-8, TS-13, TS-18 | Replaced by later proposals in this note (TS-13 by TS-18, and TS-18 by TS-24; TS-1, TS-2 and TS-8 by TS-10 to TS-14)                                                                                      |
+| TS-5                           | A note for 6.11's design, as proposed                                                                                                                                                                     |
+
+"After v1.0" is a placing, not an order: the note's own order stands (the view after the foundation, its extras after the view), and each is placed when that phase is planned.
+
+**Before this,** nothing was decided. Product owner, 2026-11-21: "Theme Studio write note but do not plan anything yet"; and, the same day, of §5: "Write it into the Theme Studio note as proposals"; and of §6: "Add it to the Theme Studio note with v2". The owner's answer in §6 ("Custom values for everyone, CSS only with code tools") is the direction TS-19 to TS-21 are written to; it has no decision ID, and none of them is planned. The same holds for the owner's rules of the theme switch ([§6.3](#63-proposals)) and of parity with v1 ([§6.4](#64-parity-with-v1)). Product owner, 2026-11-27, of §7: "Studio as a view"; "Tabs over the page, theme changes apply to every device" (TS-25 is written to it); "Compare with what competitors are doing see if there are any good ideas we can use"; and "Add to the note". None of §7 has a decision ID or is planned.

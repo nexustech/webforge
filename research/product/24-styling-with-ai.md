@@ -1,6 +1,6 @@
 # Styling a site with AI
 
-**Status:** 🟡 For decision (AS-1…AS-12). Nothing here is decided or in the plan.
+**Status:** 🟡 Partly decided 2026-12-07 ([§7](#7-decisions)): AS-1, AS-2, AS-3 and AS-6 are adopted; the other eight are still for decision. Not yet in spec/02 §7 or the plan.
 
 **Date:** 2026-11-21
 
@@ -73,4 +73,13 @@ About 19.5 days for all of it.
 
 ## 7. Decisions
 
-None yet.
+Product owner, 2026-12-07, after a demo in which Theme Studio seemed too much for a new person ([product/23 §3](23-theme-studio-from-scratch.md#3-what-is-in-the-way-today)). **Not yet recorded** in spec/02 §7 or the plan, and no items or issues exist.
+
+| #    | Decision                                                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------- |
+| AS-1 | ✅ **Before v1.0:** a style brief kept with the site                                                                              |
+| AS-2 | ✅ **Before v1.0:** the themes and font pairings described for an AI, and a command that switches an open site to one             |
+| AS-3 | ✅ **After v1.0:** choose from three, designed with Theme Studio v2's TS-28 (try it before keeping it), which is itself undecided |
+| AS-6 | ✅ **Before v1.0:** contrast in the answer, and a dry run                                                                         |
+
+AS-4, AS-5 and AS-7 to AS-12 were not put, and are still for decision. MO-4 of [product/33](33-motion-and-ai.md) waits on AS-9.
