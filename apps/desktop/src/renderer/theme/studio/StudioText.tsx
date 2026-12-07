@@ -1,4 +1,4 @@
-import { cn, fieldControlClass } from "@webforge/editor-ui";
+import { cn, Select } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import {
   LINK_UNDERLINES,
@@ -40,21 +40,16 @@ function StepSelect<V extends string | number>({
   readonly onChange: (value: V) => void;
 }) {
   return (
-    <select
+    <Select
       aria-labelledby={labelledBy}
-      className={cn(fieldControlClass, "h-7 w-full text-xs")}
+      className="h-7 w-full text-xs"
+      options={options.map((option) => ({ value: String(option.value), label: option.label }))}
       value={String(value)}
       onChange={(event) => {
         const chosen = options.find((option) => String(option.value) === event.currentTarget.value);
         if (chosen !== undefined) onChange(chosen.value);
       }}
-    >
-      {options.map((option) => (
-        <option key={String(option.value)} value={String(option.value)}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 

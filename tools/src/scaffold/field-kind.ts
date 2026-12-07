@@ -25,7 +25,7 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
   return {
     files: {
       [`${dir}/${pascal}Field.tsx`]: [
-        'import { type FieldRendererProps, fieldControlClass } from "@webforge/editor-ui";',
+        'import { type FieldRendererProps, Input } from "@webforge/editor-ui";',
         "",
         `/** The Edit panel's ${label.toLowerCase()} field: say in a sentence what it lets the person set. */`,
         `export function ${pascal}Field({`,
@@ -38,12 +38,11 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
         "  onCommit,",
         `}: FieldRendererProps<"${kind}">) {`,
         "  return (",
-        "    <input",
+        "    <Input",
         "      id={id}",
         "      aria-labelledby={labelId}",
         "      aria-describedby={helpId}",
         "      disabled={disabled}",
-        "      className={fieldControlClass}",
         '      value={typeof value === "string" ? value : ""}',
         "      onChange={(event) => onChange(event.target.value)}",
         "      onBlur={onCommit}",

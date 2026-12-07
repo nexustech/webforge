@@ -1,6 +1,7 @@
 import { type ComponentProps, useRef } from "react";
 import { cn } from "../../lib/cn.js";
-import { FIELD_SELECT_CHROME_PX, useSelectTextCut } from "../../lib/select-text-fit.js";
+import { FIELD_SELECT_CHROME_PX } from "../../lib/select-chrome.js";
+import { useSelectTextCut } from "../../lib/select-text-fit.js";
 import { fieldControlClass } from "./field-control.js";
 import { WithTooltip } from "./tooltip.js";
 
@@ -43,9 +44,10 @@ function selectOptions(options: readonly (SelectOption | SelectGroup)[]): readon
  */
 export function Select({ options, value, className, ...props }: SelectProps) {
   const flat = selectOptions(options);
-  const chosen = flat.find((option) => option.value === value);
-  // With no match, React shows the first option ("Same as theme"): that's what's read.
-  const shown = (chosen ?? flat[0])?.label ?? "";
+  // With no match, the first option shows ("Same as theme"): chosen outright, so what's drawn and
+  // what's measured are the same option, whatever its value.
+  const shownOption = flat.find((option) => option.value === value) ?? flat[0];
+  const shown = shownOption?.label ?? "";
   const select = useRef<HTMLSelectElement>(null);
   const cut = useSelectTextCut(select, shown, FIELD_SELECT_CHROME_PX);
   return (
@@ -53,7 +55,7 @@ export function Select({ options, value, className, ...props }: SelectProps) {
       <select
         {...props}
         ref={select}
-        value={chosen?.value ?? ""}
+        value={shownOption?.value ?? ""}
         className={cn(fieldControlClass, "text-ellipsis", className)}
       >
         {options.map((each) =>

@@ -11,6 +11,7 @@ import {
   cn,
   fieldControlClass,
   LiveEmptyState,
+  Select,
   useEditorLevel,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
@@ -225,17 +226,12 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
           {others.length === 0 ? null : (
             <label className="flex items-center gap-2 text-sm">
               {t("theme.studio.own.replaceWith")}
-              <select
-                value={to}
-                className={cn(fieldControlClass, "h-8 w-auto")}
+              <Select
+                options={others.map((other) => ({ value: other.id, label: other.name }))}
+                value={to ?? ""}
+                className="h-8 w-auto"
                 onChange={(event) => setReplacement(event.currentTarget.value)}
-              >
-                {others.map((other) => (
-                  <option key={other.id} value={other.id}>
-                    {other.name}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
           )}
           {/* The other answer, then Cancel, then the primary (#1444); Cancel still has the focus. */}
