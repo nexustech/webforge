@@ -219,14 +219,17 @@ async function pageActions(page: Page, title: string): Promise<Locator> {
 }
 
 /**
- * Opens the menu of a version seeded in the site, in Version History: the person's own, or the one
- * {appName} saved, whose menu also has Keep This Version (#1494).
+ * Opens the menu of a version seeded in the site, in Version History: the person's own, or one
+ * {appName} saved, whose menu also has Keep This Version (#1494). The first of that name: a round
+ * that runs past midnight saves another "Start of the day" with its first change on the new day,
+ * as the app should, and the site is seeded with two so every round has that case (#2079).
  */
 async function versionMenu(page: Page, name = "First draft"): Promise<Locator> {
   const panel = await sideTab(page, "Left", "Version History");
   await panel
     .getByRole("list", { name: "Versions" })
     .getByRole("button", { name: `More for “${name}”` })
+    .first()
     .click();
   return page.getByRole("menu");
 }
@@ -1083,7 +1086,9 @@ function seedSite(folder: string): string {
     site.pageOrder.splice(1, 0, about.id);
     store.saveSite(site);
     store.saveVersion("First draft", "manual");
-    // One {appName} saved, whose menu has Keep This Version too (#1494).
+    // Two {appName} saved, whose menus have Keep This Version too (#1494): a round that runs past
+    // midnight saves a second "Start of the day" itself, so the case is seeded with it (#2079).
+    store.saveVersion("", "daily");
     store.saveVersion("", "daily");
   } finally {
     store.close();
