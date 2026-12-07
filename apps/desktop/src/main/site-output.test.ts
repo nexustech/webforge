@@ -42,7 +42,10 @@ describe("siteOutput (#985)", () => {
       handle: (channel: string) => channels.push(channel),
     } as unknown as Pick<IpcMain, "handle">;
 
-    for (const feature of Object.values(output)) feature.register?.(ipc, () => true);
+    // Each feature; `pictureOf` is a function the versions feature takes (#1561).
+    for (const feature of Object.values(output)) {
+      if (typeof feature === "object") feature.register?.(ipc, () => true);
+    }
 
     expect(channels).toEqual(
       expect.arrayContaining([

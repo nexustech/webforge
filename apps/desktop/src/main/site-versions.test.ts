@@ -42,7 +42,6 @@ it("saves 4.5's on-publish version from the documents the publish read, with its
   const saved = saveVersionIn(store, {
     name: "",
     reason: "on-publish",
-    thumbnail: undefined,
     kept: 5,
     documents,
     publishedTo,

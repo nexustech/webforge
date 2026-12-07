@@ -597,6 +597,30 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     store.close();
   });
 
+  it("gives a saved version its picture later, kept when cleaning up, and none for a version that's gone (#1561)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.commit([page("One")]);
+    const version = store.saveVersion("Picture later", "manual");
+    expect(store.listVersions()[0]?.thumbnailHash).toBeUndefined();
+
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
+    expect(store.setVersionThumbnail(version.id, jpeg)).toBe(true);
+    const hash = store.listVersions()[0]?.thumbnailHash ?? "";
+    const blob = store.readBlob(hash);
+    expect(blob?.mime).toBe("image/jpeg");
+    expect([...(blob?.data ?? [])]).toEqual([...jpeg]);
+    expect(store.collectGarbage().blobs).toBe(0);
+    // Nothing for a version that isn't there, and no picture left behind for it.
+    expect(store.setVersionThumbnail("no-such-version", new Uint8Array([9]))).toBe(false);
+    expect(store.collectGarbage().blobs).toBe(0);
+    store.close();
+    // The file opens with its content check passing.
+    const reopened = ProjectStore.open(path);
+    expect(reopened.listVersions()[0]?.thumbnailHash).toBe(hash);
+    reopened.close();
+  });
+
   it("reads a version's site migrated and checked, as the site is read", () => {
     const store = ProjectStore.open(createProject());
     expect(store.readVersionSite("no-such-version")).toBeUndefined();

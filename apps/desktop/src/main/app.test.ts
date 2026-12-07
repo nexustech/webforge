@@ -8,6 +8,7 @@ import type { ProjectSummary } from "../shared/ipc/project.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
+import { captureWindows } from "./capture-windows.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
 import { registerIpcHandler } from "./ipc.js";
@@ -618,6 +619,20 @@ describe("startApp", () => {
     fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
 
     await vi.waitFor(() => expect(fake.windows).toHaveLength(1));
+  });
+
+  it("never takes a window a page is drawn in for the editor's, listed first or not (#1561)", async () => {
+    const fake = fakeElectron();
+    await fake.start();
+    fake.windows[0]?.close();
+    // A version's picture being drawn, the only window listed, as macOS listed it first.
+    const drawing = new fake.electron.BrowserWindow({ show: false });
+    captureWindows.add(drawing);
+
+    fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
+
+    // No editor's window was open: a new one opens beside it.
+    await vi.waitFor(() => expect(fake.windows).toHaveLength(2));
   });
 
   it("keeps a second launch from releasing the lock it never held, or the copied images", async () => {
