@@ -1,6 +1,5 @@
 import {
   type CollectionId,
-  type MediaId,
   type NodeDoc,
   type PageId,
   richTextPageLinks,
@@ -8,6 +7,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { testImage } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -995,17 +995,13 @@ describe("the command API's moves and fields (4.8)", () => {
   });
 
   it("names an image's alt text, not the field again, when only that changes (#1370)", async () => {
-    const photo = {
-      id: "media-photo" as MediaId,
-      kind: "image",
-      hash: "a".repeat(64),
+    const photo = testImage("media-photo", {
       name: "workshop",
       fileName: "workshop.jpg",
-      mimeType: "image/jpeg",
       width: 1600,
       height: 900,
       alt: "The workshop",
-    } as const;
+    });
     const { history, host } = setup(true, (doc) => {
       doc.media[photo.id] = photo;
     });
@@ -1061,17 +1057,7 @@ describe("the command API's moves and fields (4.8)", () => {
 
   it("clears a replaced picture's alt text and says so, asking for the new one's (#1371)", async () => {
     const picture = (id: string, alt: string) =>
-      ({
-        id: id as MediaId,
-        kind: "image",
-        hash: "a".repeat(64),
-        name: id,
-        fileName: `${id}.png`,
-        mimeType: "image/png",
-        width: 400,
-        height: 100,
-        alt,
-      }) as const;
+      testImage(id, { fileName: `${id}.png`, mimeType: "image/png", width: 400, height: 100, alt });
     const charcoal = picture("media-charcoal", "");
     const white = picture("media-white", "");
     const { history, host } = setup(true, (doc) => {

@@ -73,7 +73,7 @@ About 19.5 days for all of it.
 
 ## 7. Decisions
 
-Product owner, 2026-12-07, after a demo in which Theme Studio seemed too much for a new person ([product/23 §3](23-theme-studio-from-scratch.md#3-what-is-in-the-way-today)). Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No items or issues exist yet.
+Product owner, 2026-12-07, after a demo in which Theme Studio seemed too much for a new person ([product/23 §3](23-theme-studio-from-scratch.md#3-what-is-in-the-way-today)). Recorded in `spec/02` §7 item 87, and planned as PH5-7.
 
 | #    | Decision                                                                                                                                    |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,5 +81,12 @@ Product owner, 2026-12-07, after a demo in which Theme Studio seemed too much fo
 | AS-2 | ✅ **Before v1.0:** the themes and font pairings described for an AI, and a command that switches an open site to one                       |
 | AS-3 | ✅ **After v1.0:** choose from three, designed with Theme Studio v2's TS-28 (try it before keeping it), decided for after v1.0 the same day |
 | AS-6 | ✅ **Before v1.0:** contrast in the answer, and a dry run                                                                                   |
+
+**Added the same day,** after the code was read for these four:
+
+- **Planned as PH5-7** in [`spec/04` §3](../../spec/04-implementation-plan.md#3-timeline): AS-1 is 5.54 [#2108](https://github.com/nexustech/webforge/issues/2108), AS-2 is 5.55 [#2109](https://github.com/nexustech/webforge/issues/2109) and AS-6 is 5.56 [#2110](https://github.com/nexustech/webforge/issues/2110); AS-3 is [#2121](https://github.com/nexustech/webforge/issues/2121), in Phase 8.
+- **AS-1:** an AI may propose a change to the brief, which always asks; the quick start's description is saved as the first brief when the assistant is on. An optional setting, so no format step.
+- **AS-2:** one set of descriptions, for people and for an AI: on the theme cards, in the help and in what an AI is given. It needs a new command, as no command switches a theme today.
+- **Sizes from the code:** AS-1 2 days (1.5 here), AS-2 3 (2), AS-6 1.5 (1), AS-3 4 to 5 (3).
 
 AS-4, AS-5 and AS-7 to AS-12 were not put, and are still for decision. MO-4 of [product/33](33-motion-and-ai.md) waits on AS-9.

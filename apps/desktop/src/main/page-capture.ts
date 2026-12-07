@@ -1,11 +1,19 @@
 import type { Debugger, WebContents } from "electron";
 import { z } from "zod";
+import { SITE_PICTURE } from "../shared/site-picture.js";
 import type { AppElectron } from "./app-parts.js";
+import { captureWindows } from "./capture-windows.js";
 import { log } from "./log.js";
 import { createSecureWebPreferences, hardenSession } from "./security.js";
 
 /** What a page is saved as (5.22): a picture of all of it, or a PDF. */
 export type CaptureKind = "png" | "pdf";
+
+/**
+ * What a page is drawn as: a file it's saved as, or a version's picture (#1561), the top of the
+ * page as a site's picture shows it (`SITE_PICTURE`), as a JPEG.
+ */
+type DrawKind = CaptureKind | "thumbnail";
 
 /** The window a page is drawn in, as much of Electron's `BrowserWindow` as is used. */
 export type CaptureWindow = {
@@ -20,7 +28,7 @@ export type CaptureWindow = {
 type Capture = { readonly data: Uint8Array; readonly cut: boolean };
 
 /** Draws the page at `url`, `width` CSS pixels wide, as `kind`. */
-export type PageCapture = (url: string, width: number, kind: CaptureKind) => Promise<Capture>;
+export type PageCapture = (url: string, width: number, kind: DrawKind) => Promise<Capture>;
 
 /** How tall the window is while the page loads: what's "in view" to it. */
 export const WINDOW_HEIGHT = 900;
@@ -75,10 +83,11 @@ const screenshot = z.object({ data: z.string().min(1) });
  * person's browser): without them the site shows as it is, every entrance already in, the first of
  * each slideshow. A picture is of the whole page, as tall as it is (at most
  * {@link MAX_IMAGE_HEIGHT}); a PDF is the page as it prints, with its backgrounds, each page as
- * wide as the device. Each step has {@link STEP_MS}: one that runs out (a PDF's print once hung on
- * Windows, #1508) is tried again from the start in a fresh window, and if that runs out too, the
- * save fails with a {@link CaptureTimeout} naming the step. The window goes once it's drawn, or
- * fails, or takes too long.
+ * wide as the device; a version's picture is the top of the page as a JPEG (#1561). Each step has
+ * {@link STEP_MS}: one that runs out (a PDF's print once hung on Windows, #1508) is tried again
+ * from the start in a fresh window, and if that runs out too, the save fails with a
+ * {@link CaptureTimeout} naming the step. The window goes once it's drawn, or fails, or takes too
+ * long.
  */
 export function createPageCapture(
   /** A window `width` by `height`, which loads nothing but from `origin`, the page's own. */
@@ -86,7 +95,7 @@ export function createPageCapture(
   stepMs = STEP_MS,
 ): PageCapture {
   /** Draws the page once, in a window of its own, each step within {@link STEP_MS}. */
-  const drawOnce = async (url: string, width: number, kind: CaptureKind): Promise<Capture> => {
+  const drawOnce = async (url: string, width: number, kind: DrawKind): Promise<Capture> => {
     const window = createWindow(width, WINDOW_HEIGHT, new URL(url).origin);
     const { webContents } = window;
     /** Runs `step`, failing with a {@link CaptureTimeout} once it has taken `stepMs`. */
@@ -145,6 +154,25 @@ export function createPageCapture(
           }),
         );
         return { data: new Uint8Array(data), cut: false };
+      }
+      if (kind === "thumbnail") {
+        // The top of the page, scaled to the saved width as it's drawn: no resize after.
+        const { data } = await within("picture", async () =>
+          screenshot.parse(
+            await send("Page.captureScreenshot", {
+              format: "jpeg",
+              quality: SITE_PICTURE.quality,
+              clip: {
+                x: 0,
+                y: 0,
+                width,
+                height: Math.min(height, SITE_PICTURE.height),
+                scale: SITE_PICTURE.savedWidth / width,
+              },
+            }),
+          ),
+        );
+        return { data: new Uint8Array(Buffer.from(data, "base64")), cut: false };
       }
       const drawn = Math.min(height, MAX_IMAGE_HEIGHT);
       const { data } = await within("picture", async () =>
@@ -219,7 +247,7 @@ export function electronCaptureWindows(
       });
       hardened = true;
     }
-    return new electron.BrowserWindow({
+    const window = new electron.BrowserWindow({
       show: false,
       width,
       height,
@@ -234,5 +262,8 @@ export function electronCaptureWindows(
         backgroundThrottling: false,
       },
     });
+    // Never taken for the editor's window (#1561).
+    captureWindows.add(window);
+    return window;
   };
 }

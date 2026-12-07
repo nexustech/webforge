@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSite, SiteFormatError } from "@webforge/model";
+import { SiteFormatError } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import fc from "fast-check";
@@ -24,9 +25,7 @@ const FUZZ_TIMEOUT_MS = 120_000;
 function sampleFile(): Buffer {
   const path = join(tempDir(), "sample.wforge");
   const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  store.saveSite(
-    createSite({ name: "Rosa's Bakery", language: "en", homeTitle: "Home", notFoundTitle: "404" }),
-  );
+  store.saveSite(testSite());
   store.putAsset({
     mediaId: "photo",
     data: new Uint8Array(512).fill(7),

@@ -7,8 +7,10 @@ import {
   versionReasonSchema,
 } from "@webforge/model";
 import { z } from "zod";
+import { type PreviewPage, pagePathSchema } from "./preview.js";
 import type { ProjectResult } from "./project.js";
 import { projectResultSchema, sessionIdSchema } from "./project.js";
+import { type SiteContent, siteContentSchema } from "./site.js";
 
 /**
  * The reasons the renderer asks main to save a version for: the person's own, and the automatic
@@ -32,7 +34,11 @@ const versionSummarySchema = z.strictObject({
   reason: versionReasonSchema,
   /** When it was saved: ISO 8601, UTC. */
   createdAt: z.iso.datetime(),
-  /** Its picture's hash, a JPEG of the canvas, served as `webforge-media://original/<hash>`. */
+  /**
+   * Its picture's hash, a JPEG of the top of the page shown as it was saved, drawn as the export
+   * draws it (#1561), served as `webforge-media://original/<hash>`. It comes a moment after the
+   * version, and some have none.
+   */
   thumbnailHash: sha256HexSchema.optional(),
   /** What it alone keeps in the file: what deleting it would free. */
   bytes: z.int().nonnegative(),
@@ -131,6 +137,15 @@ const updateResultSchema = z.discriminatedUnion("status", [
 /** Outcome of renaming a version or keeping it. */
 export type UpdateVersionResult = z.infer<typeof updateResultSchema>;
 
+/** Outcome of giving a version its picture (#1561): `failed` with `draw` when it couldn't be drawn. */
+const addPictureResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("added") }),
+  z.strictObject({ status: z.literal("not-found") }),
+  failureSchema.extend({ reason: z.enum([...failureSchema.shape.reason.options, "draw"]) }),
+]);
+
+export type AddVersionPictureResult = z.infer<typeof addPictureResultSchema>;
+
 const readSiteResultSchema = z.discriminatedUnion("status", [
   /** The version's site, migrated to this Webforge's site format. */
   z.strictObject({ status: z.literal("ok"), site: siteDocSchema }),
@@ -204,6 +219,16 @@ export const versionsChannels = {
     request: z.tuple([sessionIdSchema]),
     response: cleanUpResultSchema,
   },
+  /**
+   * Draws version `id`'s picture from its site, as the renderer gives it with the page to show, off
+   * screen as the export draws it, and gives the version it (#1561). Asked once main has said the
+   * version is saved (`versionsEvents.saved`).
+   */
+  addVersionPicture: {
+    channel: "versions:add-picture",
+    request: z.tuple([sessionIdSchema, z.uuid(), siteContentSchema, pagePathSchema]),
+    response: addPictureResultSchema,
+  },
   /** A version's site, to preview or restore it in the editor. */
   readVersionSite: {
     channel: "versions:read-site",
@@ -223,6 +248,16 @@ export const versionsChannels = {
   },
 } as const;
 
+/** Messages the main process sends to the renderer in the `versions` domain. */
+export const versionsEvents = {
+  /**
+   * A version was saved, by its opening and id: by the person, before a change to every page or a
+   * restore, or before an AI app's or the assistant's changes. The renderer then asks for its
+   * picture (`addVersionPicture`, #1561).
+   */
+  saved: { channel: "versions:saved", args: z.tuple([sessionIdSchema, z.uuid()]) },
+} as const;
+
 /** `window.webforge.versions`: Version History (F-SITE-4, 4.6). */
 export interface VersionsApi {
   /** The open site's versions, newest first, and the space they take. */
@@ -238,6 +273,18 @@ export interface VersionsApi {
   delete(sessionId: string, id: string): Promise<DeleteVersionResult>;
   /** Version `id`'s site, to preview or restore it. */
   readSite(sessionId: string, id: string): Promise<ReadVersionSiteResult>;
+  /**
+   * Draws version `id`'s picture from `site`, the version's own, at `page`, and gives the version
+   * it (#1561): once main has said the version is saved (`onSaved`).
+   */
+  addPicture(
+    sessionId: string,
+    id: string,
+    site: SiteContent,
+    page: PreviewPage,
+  ): Promise<AddVersionPictureResult>;
+  /** Calls `listener` with each version main saves, by its opening and id (#1561). */
+  onSaved(listener: (sessionId: string, id: string) => void): () => void;
   /** Clean up: removes what nothing needs any more and gives the space back to the disk. */
   cleanUp(sessionId: string): Promise<CleanUpVersionsResult>;
   /** Opens version `id` as a new site named `name`, which replaces the open one. */
