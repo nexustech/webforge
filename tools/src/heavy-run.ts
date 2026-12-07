@@ -8,10 +8,12 @@
 //
 // It runs `pnpm run <script>:run [args…]`, each argument as it was given (`pnpm e2e
 // app/x.spec.ts` reaches Playwright, `pnpm visual:docker --update` visual-docker.ts), with its
-// output and exit code straight through. While it waits it says whom for, at once and every 3
-// minutes, and never gives up. On CI (`CI` set), and inside a run that holds the machine already
-// (`WEBFORGE_HEAVY_RUN`, which it sets for its child), it runs the script without claiming.
-// It exits 2 when every one of the lock's ports is taken by something else, saying what to do
+// output and exit code straight through. It waits while another run holds the machine, and while
+// the process scan finds a heavy run going without the lock (one not started through the scripts,
+// or left going by a claim that was killed), leaving out its own; it says whom it waits for, at
+// once and every 3 minutes, and never gives up. On CI (`CI` set), and inside a run that holds the
+// machine already (`WEBFORGE_HEAVY_RUN`, which it sets for its child), it runs the script without
+// claiming. It exits 2 only when all five of the lock's ports are unusable, saying what to do
 // (`tools/src/lib/heavy-run-lock.ts`).
 
 import { pnpmCommand, runClaimed, thisWorktree } from "@webforge/tools/lib/heavy-run-lock";

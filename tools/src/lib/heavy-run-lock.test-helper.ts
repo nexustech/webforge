@@ -50,9 +50,14 @@ export async function freePort(): Promise<number> {
 
 /**
  * Starts servers on 127.0.0.1 that are closed after each test: `answer` is what each connection
- * gets, or nothing (`undefined`) for a server that never answers.
+ * gets, then the server closes it, or nothing (`undefined`) for a server that never answers. One
+ * that answers `when` "asked" waits for its client to speak first, as a web server does.
  */
-export function serverFactory(): (port: number, answer: string | undefined) => Promise<Server> {
+export function serverFactory(): (
+  port: number,
+  answer: string | undefined,
+  when?: "connected" | "asked",
+) => Promise<Server> {
   const open: { readonly server: Server; readonly sockets: Set<Socket> }[] = [];
   afterEach(async () => {
     for (const { server, sockets } of open.splice(0)) {
@@ -60,13 +65,17 @@ export function serverFactory(): (port: number, answer: string | undefined) => P
       await new Promise<void>((done) => server.close(() => done()));
     }
   });
-  return async (port, answer) => {
+  return async (port, answer, when = "connected") => {
     const sockets = new Set<Socket>();
     const server = createServer((socket) => {
       sockets.add(socket);
       socket.on("close", () => sockets.delete(socket));
       socket.on("error", () => {});
-      if (answer !== undefined) socket.end(answer);
+      // What the asker sends is read, so the connection closes once the asker closes its side.
+      socket.resume();
+      if (answer === undefined) return;
+      if (when === "asked") socket.once("data", () => socket.end(answer));
+      else socket.end(answer);
     });
     open.push({ server, sockets });
     await new Promise<void>((done) => server.listen({ host: "127.0.0.1", port }, done));
@@ -117,11 +126,17 @@ export function firstLine(child: ChildProcess): Promise<string> {
 
 /**
  * This process's environment on `port`, with `more`, and without what turns the claim off (CI, a
- * run inside a run). Names are compared ignoring case, as Windows does: a test run through npx
- * has `NPM_EXECPATH`, which a child would read for the `npm_execpath` given here.
+ * run inside a run). A claim in it doesn't scan the machine's processes
+ * (`WEBFORGE_HEAVY_RUN_SCAN`), so it never waits for a real run on the machine. Names are
+ * compared ignoring case, as Windows does: a test run through npx has `NPM_EXECPATH`, which a
+ * child would read for the `npm_execpath` given here.
  */
 export function claimingEnv(port: number, more: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
-  const set: NodeJS.ProcessEnv = { WEBFORGE_HEAVY_RUN_PORT: String(port), ...more };
+  const set: NodeJS.ProcessEnv = {
+    WEBFORGE_HEAVY_RUN_PORT: String(port),
+    WEBFORGE_HEAVY_RUN_SCAN: "0",
+    ...more,
+  };
   const dropped = new Set(
     ["ci", "webforge_heavy_run", ...Object.keys(set)].map((key) => key.toLowerCase()),
   );

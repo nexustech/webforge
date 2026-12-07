@@ -17,12 +17,15 @@ import {
   holderOfAny,
   invocation,
   type Lock,
+  machineScan,
   parseAnswer,
+  passedOnSignals,
   pnpmCommand,
   runClaimed,
   StrangerOnPortError,
   shouldClaim,
   thisWorktree,
+  type Waiting,
   waitAndClaim,
   waitingLine,
 } from "./heavy-run-lock.js";
@@ -35,6 +38,7 @@ import {
   readProbe,
   serverFactory,
 } from "./heavy-run-lock.test-helper.js";
+import type { HeavyRun } from "./heavy-run-scan.js";
 
 const LIB = pathToFileURL(join(import.meta.dirname, "heavy-run-lock.ts")).href;
 
@@ -49,6 +53,34 @@ const result = await claim(
 console.log(JSON.stringify(result.kind === "held" ? { kind: "held", holder: result.holder } : { kind: result.kind }));
 if (result.kind === "claimed") setInterval(() => {}, 60_000);
 `;
+
+/**
+ * A process that waits its turn over the ports in PORTS from GO_AT, printing each holder it waits
+ * for and then its own claim, a line of JSON each, and holds on.
+ */
+const WAITER = `
+const { waitAndClaim } = await import(process.env.LIB);
+await new Promise((go) => setTimeout(go, Math.max(0, Number(process.env.GO_AT) - Date.now())));
+const print = (line) => console.log(JSON.stringify(line));
+const lock = await waitAndClaim(
+  { run: process.env.RUN, worktree: process.env.RUN + "-tree", pid: process.pid },
+  {
+    ports: JSON.parse(process.env.PORTS),
+    pollMs: 50,
+    backOffMs: [20, 200],
+    onWait: (waiting) =>
+      print(waiting.kind === "held" ? { kind: "waiting", holder: waiting.holder } : { kind: waiting.kind }),
+  },
+);
+print({ kind: "claimed", holder: lock.holder });
+setInterval(() => {}, 60_000);
+`;
+
+/** A line a WAITER printed. */
+type Printed = {
+  readonly kind: string;
+  readonly holder?: { readonly run: string; readonly pid: number; readonly started: string };
+};
 
 const children: ChildProcess[] = [];
 const locks: Lock[] = [];
@@ -66,6 +98,24 @@ function claimer(port: number, run: string, goAt: number): ChildProcess {
   return child;
 }
 
+function waiter(ports: readonly number[], run: string, goAt: number) {
+  const child = spawn(process.execPath, ["--input-type=module", "-e", WAITER], {
+    env: { ...process.env, LIB, RUN: run, GO_AT: String(goAt), PORTS: JSON.stringify(ports) },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  children.push(child);
+  const lines: Printed[] = [];
+  let text = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    text += chunk.toString();
+    for (let end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n")) {
+      lines.push(JSON.parse(text.slice(0, end)) as Printed);
+      text = text.slice(end + 1);
+    }
+  });
+  return { child, lines };
+}
+
 const claimant = (run: string, worktree = "stream-b"): Claimant => ({
   run,
   worktree,
@@ -78,6 +128,12 @@ async function claimed(run: string, ...ports: number[]): Promise<Lock> {
   locks.push(result.lock);
   return result.lock;
 }
+
+/** A holder's answer, as a claimer gives it. */
+const answer = (holder: Holder, checking: boolean) =>
+  `${GREETING}\n${JSON.stringify({ ...holder, started: holder.started.toISOString(), checking })}\n`;
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
 
 describe("claim, across processes", () => {
   it("lets exactly one of two claimers at the same moment hold the machine", async () => {
@@ -97,6 +153,36 @@ describe("claim, across processes", () => {
       run: winner === 0 ? "check" : "e2e",
       worktree: winner === 0 ? "check-tree" : "e2e-tree",
       pid: (winner === 0 ? first : second).pid,
+    });
+  });
+
+  it("lets exactly one of two claimers over two ports at the same moment run, and the other names it", {
+    timeout: 30_000,
+  }, async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    const goAt = Date.now() + 1_500;
+    // Each starts on a different port, as a passing stranger could send them.
+    const one = waiter([first, second], "check", goAt);
+    const other = waiter([second, first], "e2e", goAt);
+    const running = () =>
+      [one, other].filter((each) => each.lines.some((l) => l.kind === "claimed"));
+    await expect.poll(() => running().length, { timeout: 20_000 }).toBe(1);
+    const [winner] = running();
+    if (winner === undefined) throw new Error("no winner");
+    const loser = winner === one ? other : one;
+    const holder = winner.lines.find((line) => line.kind === "claimed")?.holder;
+    expect(holder).toMatchObject({ pid: winner.child.pid });
+    // The other waits, naming the one that runs.
+    await expect
+      .poll(() => loser.lines.filter((line) => line.kind === "waiting").at(-1)?.holder, {
+        timeout: 5_000,
+      })
+      .toEqual(holder);
+    await new Promise((done) => setTimeout(done, 500));
+    expect(running()).toEqual([winner]);
+    expect(await holderOfAny([first, second])).toMatchObject({
+      kind: "held",
+      holder: { pid: winner.child.pid },
     });
   });
 
@@ -144,22 +230,53 @@ describe("holderOf", () => {
     expect(await holderOf(port)).toMatchObject({ kind: "stranger" });
   });
 
-  it("calls a server that answers nothing in time a stranger", async () => {
+  it("calls a server that answers only once spoken to, as a web server does, a stranger", async () => {
+    const port = await freePort();
+    await server(port, "HTTP/1.1 400 Bad Request\r\n\r\n", "asked");
+    expect(await holderOf(port, { answerMs: 1_000 })).toEqual({
+      kind: "stranger",
+      why: "it answered something else",
+    });
+  });
+
+  it("calls a server that answers nothing in time unknown, never a stranger", async () => {
     const port = await freePort();
     await server(port, undefined);
     const started = Date.now();
     expect(await holderOf(port, { answerMs: 200 })).toEqual({
-      kind: "stranger",
-      why: "it didn't answer",
+      kind: "unknown",
+      why: "it didn't answer in time",
     });
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it("calls a greeting with a path, or no run, a stranger", async () => {
+  it("calls a server that closes without a word unknown, never a stranger", async () => {
+    const port = await freePort();
+    await server(port, "");
+    expect(await holderOf(port)).toEqual({
+      kind: "unknown",
+      why: "it closed the connection without answering",
+    });
+  });
+
+  it("calls a greeting with a path, or no run, a stranger, and reads one still checking", () => {
     const line = (holder: object) => `${GREETING}\n${JSON.stringify(holder)}\n`;
     const started = new Date().toISOString();
     expect(parseAnswer(line({ run: "e2e", worktree: "w", pid: 1, started }))).toMatchObject({
       kind: "held",
+    });
+    expect(
+      parseAnswer(line({ run: "e2e", worktree: "w", pid: 1, started, checking: false })),
+    ).toEqual({
+      kind: "held",
+      holder: { run: "e2e", worktree: "w", pid: 1, started: new Date(started) },
+    });
+    expect(
+      parseAnswer(line({ run: "e2e", worktree: "w", pid: 1, started, checking: true })),
+    ).toEqual({
+      kind: "held",
+      holder: { run: "e2e", worktree: "w", pid: 1, started: new Date(started) },
+      checking: true,
     });
     expect(parseAnswer(line({ run: "e2e", worktree: "/home/w", pid: 1, started }))).toMatchObject({
       kind: "stranger",
@@ -201,20 +318,43 @@ describe("claim and waitAndClaim, in this process", () => {
   it("waits while the machine is held, says whom for at once and again, then claims it", async () => {
     const port = await freePort();
     const holding = await claimed("e2e", port);
-    const told: Holder[] = [];
+    const told: Waiting[] = [];
     const waiting = waitAndClaim(claimant("check:quick"), {
       ports: [port],
-      onWait: (holder) => told.push(holder),
+      onWait: (each) => told.push(each),
       pollMs: 20,
       remindMs: 150,
     });
     await expect.poll(() => told.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
-    expect(told[0]).toEqual(holding.holder);
+    expect(told[0]).toEqual({ kind: "held", holder: holding.holder });
     await holding.release();
     const lock = await waiting;
     locks.push(lock);
     expect(lock.holder.run).toBe("check:quick");
     expect(await holderOf(port)).toEqual({ kind: "held", holder: lock.holder });
+  });
+
+  it("waits on a port that doesn't answer in time, never taking it for a stranger's", async () => {
+    const port = await freePort();
+    const silent = await server(port, undefined);
+    expect(await claim(claimant("check"), [port], { answerMs: 100 })).toEqual({
+      kind: "unknown",
+      port,
+      why: "it didn't answer in time",
+    });
+    const told: Waiting[] = [];
+    const waiting = waitAndClaim(claimant("check"), {
+      ports: [port],
+      onWait: (each) => told.push(each),
+      pollMs: 20,
+      answerMs: 100,
+    });
+    await expect.poll(() => told.length, { timeout: 5_000 }).toBe(1);
+    expect(told[0]).toEqual({ kind: "unanswered", port });
+    silent.close();
+    const lock = await waiting;
+    locks.push(lock);
+    expect(lock.port).toBe(port);
   });
 
   it("lets go once, however often it's released", async () => {
@@ -242,19 +382,30 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     });
   });
 
+  it("doesn't skip a first port that doesn't answer in time: it waits on it", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(first, undefined);
+    expect(await claim(claimant("check"), [first, second], { answerMs: 100 })).toEqual({
+      kind: "unknown",
+      port: first,
+      why: "it didn't answer in time",
+    });
+    expect(await holderOf(second)).toEqual({ kind: "free" });
+  });
+
   it("waits for a holder on the second port while the first is a stranger's, never taking it", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, STRANGER);
     const holding = await claimed("visual", first, second);
     expect(holding.port).toBe(second);
-    const told: Holder[] = [];
+    const told: Waiting[] = [];
     const waiting = waitAndClaim(claimant("check"), {
       ports: [first, second],
-      onWait: (holder) => told.push(holder),
+      onWait: (each) => told.push(each),
       pollMs: 20,
     });
     await expect.poll(() => told.length, { timeout: 10_000 }).toBe(1);
-    expect(told[0]).toEqual(holding.holder);
+    expect(told[0]).toEqual({ kind: "held", holder: holding.holder });
     await holding.release();
     const lock = await waiting;
     locks.push(lock);
@@ -278,6 +429,63 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     await holding.release();
     const lock = await claimed("check", first, second);
     expect(lock.port).toBe(first);
+  });
+
+  it("answers as checking until it has looked, and lets go when another port doesn't answer in time", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(second, undefined);
+    const claiming = claim(claimant("check"), [first, second], { answerMs: 1_000 });
+    await expect
+      .poll(() => holderOf(first), { timeout: 5_000 })
+      .toMatchObject({ kind: "held", holder: { run: "check" }, checking: true });
+    expect(await claiming).toEqual({
+      kind: "unknown",
+      port: second,
+      why: "it didn't answer in time",
+      backedOff: true,
+    });
+    expect(await holderOf(first)).toEqual({ kind: "free" });
+  });
+
+  it("lets go when another claimer sits on a port, even one still checking", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    const other: Holder = { run: "e2e", worktree: "w", pid: 2, started: at(5) };
+    await server(second, answer(other, true));
+    expect(await claim(claimant("check"), [first, second])).toEqual({
+      kind: "held",
+      holder: other,
+      backedOff: true,
+    });
+    expect(await holderOf(first)).toEqual({ kind: "free" });
+  });
+
+  it("names the holder that has looked before one still checking, then the earliest", async () => {
+    const [first = 0, second = 0, third = 0] = await freePorts(3);
+    const checking: Holder = { run: "check", worktree: "w", pid: 1, started: at(0) };
+    const late: Holder = { run: "e2e", worktree: "w", pid: 2, started: at(5) };
+    const early: Holder = { run: "bench", worktree: "w", pid: 3, started: at(3) };
+    await server(first, answer(checking, true));
+    await server(second, answer(late, false));
+    await server(third, answer(early, false));
+    expect(await holderOfAny([first, second, third])).toEqual({
+      kind: "held",
+      holder: early,
+      port: third,
+      strangers: [],
+    });
+    expect(await holderOfAny([first, second])).toEqual({
+      kind: "held",
+      holder: late,
+      port: second,
+      strangers: [],
+    });
+    expect(await holderOfAny([first])).toEqual({
+      kind: "held",
+      holder: checking,
+      port: first,
+      checking: true,
+      strangers: [],
+    });
   });
 
   it("never lets two claimers on different ports at the same moment both hold the machine", async () => {
@@ -319,9 +527,12 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
       // Long enough for the other to try again several times, backing off included.
       await new Promise((done) => setTimeout(done, 60));
       expect(holding).toBe(1);
-      expect(await holderOfAny([first, second])).toMatchObject({
+      // The one named is the one that runs, never the other while it looks and lets go.
+      expect(await holderOfAny([first, second])).toEqual({
         kind: "held",
         holder: winner.holder,
+        port: winner.port,
+        strangers: [],
       });
       holding--;
       await winner.release();
@@ -344,6 +555,16 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     });
   });
 
+  it("finds the lock maybe held when a port doesn't answer in time", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(first, undefined);
+    expect(await holderOfAny([first, second], { answerMs: 100 })).toEqual({
+      kind: "unknown",
+      unanswered: [{ port: first, why: "it didn't answer in time" }],
+      strangers: [],
+    });
+  });
+
   it("stops when every port is a stranger's, naming each and what to do", async () => {
     const all = await freePorts(3);
     for (const port of all) await server(port, STRANGER);
@@ -359,6 +580,98 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     for (const port of all) expect(error.message).toContain(`${port} (it answered something else)`);
     expect(error.message).toContain("netsh int ipv4 show excludedportrange protocol=tcp");
     expect(error.message).toContain("WEBFORGE_HEAVY_RUN_PORT");
+  });
+});
+
+describe("waiting on the process scan", () => {
+  const tempDir = tempDirFactory("webforge-heavy-run-scan-");
+  const other: HeavyRun = {
+    run: "e2e",
+    worktree: "D:/dev/webforge/.claude/worktrees/stream-a",
+    started: new Date(2026, 11, 7, 9, 5),
+  };
+
+  it("lets go while the scan finds a run, says whom it waits for, and starts once it's clear", async () => {
+    const port = await freePort();
+    const out = join(tempDir(), "probe.json");
+    let scans = 0;
+    const lines: string[] = [];
+    const code = await runClaimed({
+      run: "check",
+      worktree: "stream-b",
+      command: process.execPath,
+      args: [PROBE_PNPM],
+      env: claimingEnv(port, { PROBE_OUT: out }),
+      platform: process.platform,
+      log: (line) => lines.push(line),
+      scan: async () => (++scans <= 3 ? [other] : []),
+      scanPollMs: 20,
+    });
+    expect(code).toBe(0);
+    expect(scans).toBe(4);
+    expect(lines).toEqual([
+      "Waiting for e2e in stream-a (since 09:05), which runs without holding the lock " +
+        "(pnpm machine-busy lists it).",
+    ]);
+    expect(readProbe(out).portHeld).toBe(true);
+  });
+
+  it("holds no lock while it waits on the scan, so another claimer can take the machine", async () => {
+    const port = await freePort();
+    let busy = true;
+    const told: Waiting[] = [];
+    const waiting = waitAndClaim(claimant("check"), {
+      ports: [port],
+      onWait: (each) => told.push(each),
+      pollMs: 20,
+      scanPollMs: 100,
+      scan: async () => (busy ? [other] : []),
+    });
+    await expect.poll(() => told.length, { timeout: 5_000 }).toBe(1);
+    expect(told[0]).toEqual({ kind: "running", runs: [other] });
+    // It holds the port only while it scans: a claim in between gets it.
+    let mine: Lock | undefined;
+    await expect
+      .poll(
+        async () => {
+          const result = await claim(claimant("e2e"), [port]);
+          if (result.kind === "claimed") mine = result.lock;
+          return result.kind;
+        },
+        { timeout: 5_000 },
+      )
+      .toBe("claimed");
+    if (mine === undefined) throw new Error("not claimed");
+    await expect.poll(() => told.length, { timeout: 5_000 }).toBe(2);
+    expect(told[1]).toEqual({ kind: "held", holder: mine.holder });
+    busy = false;
+    await mine.release();
+    const lock = await waiting;
+    locks.push(lock);
+    expect(lock.holder.run).toBe("check");
+  });
+
+  it("waits, saying so, while the process list can't be read", async () => {
+    const port = await freePort();
+    let scans = 0;
+    const told: Waiting[] = [];
+    const lock = await waitAndClaim(claimant("check"), {
+      ports: [port],
+      onWait: (each) => told.push(each),
+      scanPollMs: 10,
+      scan: async () => {
+        if (++scans === 1) throw new Error("PowerShell couldn't list the processes.");
+        return [];
+      },
+    });
+    locks.push(lock);
+    expect(told).toEqual([{ kind: "unscanned", why: "PowerShell couldn't list the processes." }]);
+  });
+
+  it("scans the machine unless WEBFORGE_HEAVY_RUN_SCAN is 0, as the tests' processes set it", () => {
+    expect(machineScan({ WEBFORGE_HEAVY_RUN_SCAN: "0" }, "linux")).toBeUndefined();
+    expect(machineScan({}, "linux")).toBeTypeOf("function");
+    expect(claimingEnv(1).WEBFORGE_HEAVY_RUN_SCAN).toBe("0");
   });
 });
 
@@ -402,10 +715,31 @@ describe("runClaimed", () => {
       pollMs: 20,
     });
     await expect.poll(() => lines.length, { timeout: 5_000 }).toBe(1);
-    expect(lines[0]).toBe(waitingLine(holding.holder));
+    expect(lines[0]).toBe(waitingLine({ kind: "held", holder: holding.holder }));
     await holding.release();
     expect(await running).toBe(0);
     expect(readProbe(out).portHeld).toBe(true);
+  });
+
+  it("refuses what cmd.exe would change at once, before waiting for the machine", async () => {
+    const port = await freePort();
+    await claimed("visual", port);
+    const lines: string[] = [];
+    const started = Date.now();
+    await expect(
+      runClaimed({
+        run: "e2e",
+        worktree: "stream-b",
+        command: "npx",
+        args: ["playwright", 'say "hi"'],
+        env: claimingEnv(port),
+        platform: "win32",
+        log: (line) => lines.push(line),
+        pollMs: 20,
+      }),
+    ).rejects.toThrow(/can't pass through cmd\.exe/);
+    expect(lines).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it.each([
@@ -460,8 +794,29 @@ describe("the settings", () => {
 
   it("says whom it waits for", () => {
     const started = new Date(2026, 11, 7, 9, 5);
-    expect(waitingLine({ run: "e2e", worktree: "stream-a", pid: 1, started })).toBe(
-      "Waiting for e2e in stream-a, since 09:05.",
+    expect(
+      waitingLine({ kind: "held", holder: { run: "e2e", worktree: "stream-a", pid: 1, started } }),
+    ).toBe("Waiting for e2e in stream-a, since 09:05.");
+    expect(
+      waitingLine({
+        kind: "running",
+        runs: [
+          { run: "e2e", worktree: "D:/dev/stream-a", started },
+          { run: "bench", worktree: "/home/sam/webforge", started: undefined },
+          { run: "visual:docker", worktree: undefined, started: undefined },
+        ],
+      }),
+    ).toBe(
+      "Waiting for e2e in stream-a (since 09:05), bench in webforge and visual:docker in an " +
+        "unknown worktree, which run without holding the lock (pnpm machine-busy lists them).",
+    );
+    expect(waitingLine({ kind: "unanswered", port: 28733 })).toBe(
+      "Waiting: port 28733, one of the heavy-run lock's, didn't answer in time, as a heavy run's " +
+        "may not on a busy machine. If this goes on, something else is listening there: set " +
+        "WEBFORGE_HEAVY_RUN_PORT to a free port, the same in every session.",
+    );
+    expect(waitingLine({ kind: "unscanned", why: "ps couldn't list the processes." })).toBe(
+      "Waiting: the process list couldn't be read (ps couldn't list the processes.); trying again.",
     );
   });
 });
@@ -473,6 +828,13 @@ describe("starting the command", () => {
     expect(exitCodeOf(null, "SIGINT")).toBe(130);
     expect(exitCodeOf(null, "SIGKILL")).toBe(137);
     expect(exitCodeOf(null, null)).toBe(1);
+  });
+
+  it("passes Ctrl+C on only without a terminal, and nothing on Windows", () => {
+    expect(passedOnSignals("linux", true)).toEqual(["SIGTERM", "SIGHUP"]);
+    expect(passedOnSignals("darwin", false)).toEqual(["SIGINT", "SIGTERM", "SIGHUP"]);
+    expect(passedOnSignals("win32", true)).toEqual([]);
+    expect(passedOnSignals("win32", false)).toEqual([]);
   });
 
   it("starts pnpm as the pnpm running this, never npm", () => {
@@ -513,6 +875,7 @@ describe("starting the command", () => {
   it("refuses what cmd.exe would change, rather than pass it on changed", () => {
     expect(() => cmdArgument('say "hi"')).toThrow(/can't pass through cmd\.exe/);
     expect(() => cmdArgument("%PATH%")).toThrow(/can't pass through cmd\.exe/);
+    expect(() => cmdArgument("a\nb")).toThrow(/can't pass through cmd\.exe/);
     expect(cmdArgument("--grep=Picker")).toBe("--grep=Picker");
   });
 });

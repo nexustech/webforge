@@ -12,7 +12,7 @@ import {
   runNode,
   serverFactory,
 } from "./lib/heavy-run-lock.test-helper.js";
-import { CLAIMING_SCRIPTS } from "./machine-busy.js";
+import { CLAIMING_SCRIPTS } from "./lib/heavy-run-scan.js";
 
 const HEAVY_RUN = join(import.meta.dirname, "heavy-run.ts");
 const ROOT = join(import.meta.dirname, "../..");
