@@ -22,7 +22,6 @@ export const versions = {
   "versionHistory.cleanUpFailed":
     "{appName} couldn't clean up the site's file. Try again, or free some space on the disk first.",
   "versionHistory.actions": "More for “{name}”",
-  "versionHistory.picture": "The site as it was then",
   // What a version Webforge saved is called, by why it was saved.
   "versionHistory.reason.manual": "Untitled version",
   "versionHistory.reason.daily": "Start of the day",

@@ -76,7 +76,6 @@ export const panels = {
   "pages.nameLabel": "Page name",
   "pages.folderLabel": "Folder name",
   "pages.fileName": "File name: {path}",
-  "pages.cancel": "Cancel",
   "pages.addDialog.title": "Add Page",
   "pages.addDialog.confirm": "Add Page",
   "pages.renameDialog.title": "Rename Page",
