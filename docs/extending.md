@@ -285,7 +285,7 @@ A job for a utility process (a build, a thumbnail, the canvas's CSS) is a schema
 
 No UI text is hard-coded (`pnpm ui-strings` checks): every string goes through `t()` from `@webforge/i18n`, worded from the glossary (`research/product/01-terminology.md`).
 
-- **Each area's strings** are in one file under `packages/i18n/src/en/`, listed in `en.ts`; a test fails on a key in two files. A new area gets its own (`<area>.ts`). The areas from before then share files, which `pnpm scaffold` knows (`STRINGS_FILES` in `tools/src/scaffold.ts`):
+- **Each area's strings** are in one file under `packages/i18n/src/en/`, listed in `en.ts`; a test fails on a key in two files. A new area gets its own (`<area>.ts`). The areas from before then share files, which `pnpm scaffold` knows (`STRINGS_FILES` in `tools/src/scaffold/plan.ts`):
   - `panels.ts`: add, element-menu, layers, links, menu, site;
   - `site.ts`: clipboard, code-trust, media, site-settings, start;
   - `canvas.ts`: edit-panel, shared-sections;

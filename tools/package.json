@@ -7,6 +7,7 @@
   "exports": {
     "./bundle-side-effects": "./src/bundle-side-effects.ts",
     "./lib/*": "./src/lib/*.ts",
+    "./scaffold/*": "./src/scaffold/*.ts",
     "./third-party-notices": "./src/third-party-notices.ts"
   },
   "dependencies": {
