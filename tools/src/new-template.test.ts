@@ -1,13 +1,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { businessTypesIn } from "@webforge/tools/lib/templates";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  businessTypesIn,
-  inNewSiteOrder,
-  templateIndexModule,
-  templatesIn,
-} from "./build-template-index.js";
+import { inNewSiteOrder, templateIndexModule, templatesIn } from "./build-template-index.js";
 import { main, newTemplate } from "./new-template.js";
 
 // `pnpm new-template` and `pnpm template-index` (#983), in a copy of the files they read and write.

@@ -4,6 +4,7 @@ import type { Area, EditorContext } from "./areas.js";
 import { deleteSelected, duplicateSelected, moveSelected } from "./bulk-layers.js";
 import { columnsToolbar } from "./ColumnsToolbar.js";
 import { type BulkCanvasAction, registerCanvasCommands } from "./canvas-commands.js";
+import { disposers } from "./disposers.js";
 import { registerElementCommands } from "./element-commands.js";
 import { footerToolbar } from "./FooterToolbar.js";
 import { connectFieldDrags } from "./field-drag.js";
@@ -109,10 +110,7 @@ export const textToolbarsArea: Area<EditorContext> = {
   register: ({ toolbars, session, engine }) => {
     const removeHeading = toolbars.register(headingToolbar({ session, flush: engine.flush }));
     const removeList = toolbars.register(listToolbar({ session, flush: engine.flush }));
-    return () => {
-      removeHeading();
-      removeList();
-    };
+    return disposers(removeList, removeHeading).dispose;
   },
 };
 

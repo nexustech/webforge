@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./light": "./src/light.ts",
-    "./codes": "./src/codes.ts"
+    "./codes": "./src/codes.ts",
+    "./ports": "./src/ports.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",

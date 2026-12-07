@@ -4,6 +4,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { TrustedCode } from "../editor/window-services.js";
 import { widthOf } from "../shell/canvas-size.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -64,9 +65,6 @@ export const previewArea: Area<WindowContext> = {
       confirmCode: (site) => codeTrust.confirm(site),
       onCodeTrusted: (listener) => codeTrust.onTrusted(listener),
     });
-    return () => {
-      removeCommands();
-      removeDialog();
-    };
+    return disposers(removeDialog, removeCommands).dispose;
   },
 };

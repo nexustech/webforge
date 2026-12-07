@@ -1,5 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import type { Area, EditorContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { sharedCutConfirmation } from "../editor/shared-confirmations.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { registerLookCommands } from "./apply-look.js";
@@ -52,13 +53,13 @@ export const styleCommandsArea: Area<EditorContext> = {
         siteWide,
         (message) => toast(message),
       );
-      const stopLocks = [styleCommands, lookCommands].map((registered) =>
-        followLayoutLock(preferences, registered.setLayoutLocked),
-      );
-      return () => {
-        for (const stop of stopLocks) stop();
-        lookCommands.remove();
-        styleCommands.remove();
-      };
+      // Newest first: the layout locks, then the look's commands, then the style's.
+      return disposers(
+        styleCommands.remove,
+        lookCommands.remove,
+        ...[styleCommands, lookCommands].map((registered) =>
+          followLayoutLock(preferences, registered.setLayoutLocked),
+        ),
+      ).dispose;
     }),
 };

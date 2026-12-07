@@ -4,6 +4,7 @@ import { siteLibrary } from "@webforge/site-components";
 import type { SiteApi } from "../../shared/ipc/site.js";
 import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { SiteCheckToFix, TipPlaces, TrustedCode } from "../editor/window-services.js";
 import { SITE_CHECK_PANEL_ID } from "../site-check/index.js";
@@ -91,10 +92,6 @@ export const exportCommandArea: Area<WindowContext> = {
       toFix: () => toFix.getState(),
       confirmCode: (site) => codeTrust.confirm(site),
     });
-    return () => {
-      stopTip();
-      removeCommand();
-      removeDialogs();
-    };
+    return disposers(removeDialogs, removeCommand, stopTip).dispose;
   },
 };

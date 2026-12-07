@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
@@ -50,9 +51,6 @@ export const aiAppsArea: Area<WindowContext> = {
       menu: "file",
       run: () => opened.setState({ open: true }),
     });
-    return () => {
-      removeCommand();
-      removeDialog();
-    };
+    return disposers(removeDialog, removeCommand).dispose;
   },
 };

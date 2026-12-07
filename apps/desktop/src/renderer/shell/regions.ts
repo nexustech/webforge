@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { CommandRegistry } from "./commands.js";
 /**
@@ -96,7 +97,7 @@ export function focusRegion(document: Document, step: 1 | -1): boolean {
  * each part to go back to. Returns a function that removes them.
  */
 export function registerRegionCommands(registry: CommandRegistry, document: Document): () => void {
-  const removers = [
+  const removers = disposers(
     trackRegionFocus(document),
     registry.register({
       id: COMMAND_IDS.nextRegion,
@@ -114,8 +115,8 @@ export function registerRegionCommands(registry: CommandRegistry, document: Docu
         focusRegion(document, -1);
       },
     }),
-  ];
+  );
   return () => {
-    for (const remove of removers.toReversed()) remove();
+    removers.dispose();
   };
 }

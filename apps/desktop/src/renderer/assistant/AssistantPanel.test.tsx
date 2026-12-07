@@ -4,8 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createFakeAssistant,
+  FAKE_STATUS,
+  type FakeAssistantOptions,
+} from "../testing/fake-assistant.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { createFakeAssistant, FAKE_STATUS, type FakeAssistantOptions } from "./fake-assistant.js";
 import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 afterEach(cleanup);

@@ -6,6 +6,7 @@ import { SquarePlusIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { type AddPreferences, MAX_FAVOURITES, MAX_RECENT } from "../../shared/ipc/prefs.js";
 import type { AddItem } from "../editor/add-item.js";
+import { disposers } from "../editor/disposers.js";
 import { currentPage } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
@@ -384,13 +385,13 @@ export function registerAddPanel(
       }
     };
     sync();
-    const stops = [
+    const stops = disposers(
       history.document.subscribe(sync),
       ui.subscribe(sync),
       preferences?.subscribe(sync) ?? (() => undefined),
-    ];
+    );
     return () => {
-      for (const stop of stops) stop();
+      stops.dispose();
       for (const entry of registered.values()) entry.remove();
     };
   }

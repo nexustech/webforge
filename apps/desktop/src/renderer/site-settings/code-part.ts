@@ -9,6 +9,7 @@ import {
   siteCodeSchema,
 } from "@webforge/model";
 import { z } from "zod";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import {
   type OpenSettings,
@@ -234,7 +235,10 @@ export function registerSiteCode(
     enabled = !enabled;
     commands.update(COMMAND_IDS.customCode, { enabled });
   };
-  const stops = [preferences.subscribe(follow), session.history.document.subscribe(follow)];
+  const stops = disposers(
+    preferences.subscribe(follow),
+    session.history.document.subscribe(follow),
+  );
   const removePart = registry.register({
     id: CODE_SECTION,
     heading: "site",
@@ -247,7 +251,7 @@ export function registerSiteCode(
         : undefined,
   });
   return () => {
-    for (const stop of stops) stop();
+    stops.dispose();
     removeCommand();
     removePart();
   };

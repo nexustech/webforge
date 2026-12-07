@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { t } from "@webforge/i18n/main";
 import { PREVIEW_STYLESHEET } from "@webforge/pipeline/light";
+import { listenOnUsablePort } from "@webforge/publish/ports";
 import { THEME_VALUES_MARKER } from "@webforge/themes";
 import type { PreviewOutcome } from "../shared/export-worker-protocol.js";
 import { LIVE_RELOAD_SCRIPT } from "./preview-live-reload.js";
@@ -402,13 +403,8 @@ export function createPreviewServer(
       const server = createServer((request, response) =>
         handle(scope, listener, request, response),
       );
-      const port = new Promise<number>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, address, () => {
-          server.off("error", reject);
-          resolve((server.address() as AddressInfo).port);
-        });
-      });
+      // A port the browser opens: never one it refuses (#1492).
+      const port = listenOnUsablePort(server, address);
       // This computer's base stays; the phone's is new each time its listener starts (S9).
       const listener: Listener = {
         server,

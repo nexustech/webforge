@@ -12,6 +12,7 @@ import {
   pagePath,
   sameJson,
 } from "@webforge/model";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { hint } from "../site-settings/index.js";
 
@@ -81,8 +82,5 @@ export function connectCanvasItem(
   show();
   const stopDocument = document.subscribe(show);
   const stopUi = session.ui.subscribe(show);
-  return () => {
-    stopDocument();
-    stopUi();
-  };
+  return disposers(stopUi, stopDocument).dispose;
 }

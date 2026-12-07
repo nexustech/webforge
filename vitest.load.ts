@@ -15,6 +15,18 @@ export const TIMEOUT_SCALE = Math.max(1, WORKERS / 2);
 export const scaledTimeout = (ms: number): number => Math.round(ms * TIMEOUT_SCALE);
 
 /**
+ * Every project's timeouts (ADR 0014, #1505): Vitest's defaults (5 s a test, 10 s a hook) scaled
+ * to the run's workers, and the scale itself for a test that sets its own (`scaledTestTimeout()`
+ * reads it). Each `vitest.config.ts` spreads it, so a number changes in one place; a project whose
+ * tests need longer sets its own `testTimeout` after it, scaled too.
+ */
+export const SCALED_TIMEOUTS = {
+  testTimeout: scaledTimeout(5_000),
+  hookTimeout: scaledTimeout(10_000),
+  provide: { timeoutScale: TIMEOUT_SCALE },
+};
+
+/**
  * How long a test waits for what it waits for, by default (ADR 0014 §4, #1052): Testing Library's
  * `waitFor` and `findBy…`, `vi.waitFor` and `expect.poll`, whose own default of one second ran out
  * on a busy machine before React had drawn. A wait ends as soon as what it waits for happens, so a

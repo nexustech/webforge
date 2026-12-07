@@ -4,6 +4,7 @@ import { type DisabledReasonText, t } from "@webforge/i18n";
 import { LayersIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import {
   copyLayer,
@@ -135,10 +136,7 @@ export function registerLayersPanel(
   const subscribe = (listener: () => void) => {
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
-    return () => {
-      stopDocument();
-      stopUi();
-    };
+    return disposers(stopUi, stopDocument).dispose;
   };
 
   function Layers() {

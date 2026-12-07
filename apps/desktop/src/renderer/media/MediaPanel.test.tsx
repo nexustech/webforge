@@ -74,11 +74,14 @@ const lastLabel = () => {
 const media = () => session.history.document.getState().media;
 
 describe("MediaPanel", () => {
-  it("draws without the preload API, which only its actions use (Storybook, 2.16)", async () => {
-    // As in Storybook: no window.webforge, and no media API given.
-    await act(async () => root.render(<MediaPanel session={session} />));
+  it("draws without calling Media's API, which only its actions use (Storybook, 2.16)", async () => {
+    const api = { import: vi.fn(), importFiles: vi.fn(), choose: vi.fn() };
+    await act(async () => root.render(<MediaPanel session={session} media={api} />));
 
     expect(container.textContent).toContain("No images or files yet.");
+    expect(
+      [api.import, api.importFiles, api.choose].some((call) => call.mock.calls.length > 0),
+    ).toBe(false);
   });
 
   it("says when there is nothing yet, and adds files from the dialog", async () => {

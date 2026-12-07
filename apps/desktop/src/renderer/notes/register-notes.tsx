@@ -1,6 +1,7 @@
 import { reason, t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, layerOf, setLayerNote } from "../editor/layers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -60,7 +61,7 @@ export function registerNotes(
       availability(layer?.note === undefined ? reason("notes.resolve.none") : undefined),
     );
   };
-  const removers = [
+  const removers = disposers(
     dialogs.register({
       id: "note",
       component: Note,
@@ -88,9 +89,9 @@ export function registerNotes(
     }),
     session.ui.subscribe(update),
     session.history.document.subscribe(update),
-  ];
+  );
   update();
   return () => {
-    for (const remove of removers.toReversed()) remove();
+    removers.dispose();
   };
 }

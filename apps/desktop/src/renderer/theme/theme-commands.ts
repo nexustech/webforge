@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import type { StoreApi } from "zustand/vanilla";
+import { disposers } from "../editor/disposers.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { THEME_PANEL_ID } from "./register-theme-panel.js";
@@ -28,8 +29,5 @@ export function registerThemeCommands(
     menu: "site",
     run: () => studio.setState({ open: true }),
   });
-  return () => {
-    removeStudio();
-    removeShow();
-  };
+  return disposers(removeShow, removeStudio).dispose;
 }

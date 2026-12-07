@@ -1,6 +1,7 @@
 import type { Viewport } from "@webforge/engine";
 import { type MessageKey, t } from "@webforge/i18n";
 import { INTERFACE_ZOOM_LEVELS, interfaceZoomStep } from "../../shared/ipc/prefs.js";
+import { disposers } from "../editor/disposers.js";
 import { type CanvasView, zoomStep } from "./canvas-view.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { CommandRegistry } from "./commands.js";
@@ -23,7 +24,7 @@ export function registerViewCommands(
   };
   const zoomTo = (zoom: number | "fit") => () => view.setState({ zoom });
   const show = (viewport: Viewport) => () => session.setViewport(viewport);
-  const removers = [
+  const removers = disposers(
     registry.register({
       id: COMMAND_IDS.zoomIn,
       label: t("command.zoomIn"),
@@ -66,9 +67,9 @@ export function registerViewCommands(
       menu: "view",
       run: show("mobile"),
     }),
-  ];
+  );
   return () => {
-    for (const remove of removers) remove();
+    removers.dispose();
   };
 }
 
@@ -174,14 +175,15 @@ export function registerInterfaceZoomCommands(
     readonly enabled: (zoom: number) => boolean;
     readonly run: () => void;
   }[];
-  const removers = commands.map(({ id, label, enabled, run }) =>
-    registry.register({ id, label: t(label), menu: "view", enabled: enabled(zoom()), run }),
+  const removers = disposers(
+    ...commands.map(({ id, label, enabled, run }) =>
+      registry.register({ id, label: t(label), menu: "view", enabled: enabled(zoom()), run }),
+    ),
   );
-  const unsubscribe = preferences.subscribe(() => {
-    for (const { id, enabled } of commands) registry.update(id, { enabled: enabled(zoom()) });
-  });
-  return () => {
-    unsubscribe();
-    for (const remove of removers) remove();
-  };
+  removers.add(
+    preferences.subscribe(() => {
+      for (const { id, enabled } of commands) registry.update(id, { enabled: enabled(zoom()) });
+    }),
+  );
+  return removers.dispose;
 }

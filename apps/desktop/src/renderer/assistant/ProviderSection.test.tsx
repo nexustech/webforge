@@ -5,8 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@webforge
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { FAKE_STATUS } from "../testing/fake-assistant.js";
 import { watchLogs } from "../testing/log-watch.test-helper.js";
-import { FAKE_STATUS } from "./fake-assistant.js";
 import { ProviderSection } from "./ProviderSection.js";
 
 afterEach(cleanup);

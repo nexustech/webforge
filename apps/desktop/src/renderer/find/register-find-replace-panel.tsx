@@ -4,6 +4,7 @@ import { ReplaceIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { disposers } from "../editor/disposers.js";
 import { quotablePageName } from "../editor/element-place.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -125,8 +126,5 @@ export function registerFindReplacePanel(options: FindReplaceOptions): () => voi
       state.setState((current) => ({ focusRequest: current.focusRequest + 1 }));
     },
   });
-  return () => {
-    removeCommand();
-    removePanel();
-  };
+  return disposers(removePanel, removeCommand).dispose;
 }
