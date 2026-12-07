@@ -78,3 +78,106 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
     expect(await opacity(pageSection(page, "Order a cake"))).toBe("1");
   });
 });
+
+test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", () => {
+  test.use({ motion: true, reducedMotion: "no-preference" });
+
+  /** Seven cards of Features, below the fold at 1280 × 600. */
+  const features = (page: Page) => pageSection(page, "Same height, 7 cards");
+  /** Each card's or plan's opacity in `section`. */
+  const opacities = (section: Locator, item: string) =>
+    section
+      .locator(item)
+      .evaluateAll((items) => items.map((each) => getComputedStyle(each).opacity));
+
+  test("brings a section's cards in one after another, 500 ms apart at most, then leaves them be", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(url("index.html"));
+    const section = features(page);
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    // Waiting with its section: hidden until it shows.
+    expect(await opacities(section, ".wf-card")).toEqual(Array(7).fill("0"));
+    // Each card's delay as its section starts to move in.
+    await section.evaluate((element) => {
+      const seen = new MutationObserver(() => {
+        if (!element.hasAttribute("data-wf-shown")) return;
+        seen.disconnect();
+        (element as HTMLElement & { delays?: string[] }).delays = [
+          ...element.querySelectorAll(".wf-card"),
+        ].map((card) => getComputedStyle(card).transitionDelay);
+      });
+      seen.observe(element, { attributes: true });
+    });
+
+    await section.scrollIntoViewIfNeeded();
+    await expect(section).toHaveAttribute("data-wf-shown", "");
+    expect(
+      await section.evaluate((element) => (element as HTMLElement & { delays?: string[] }).delays),
+    ).toEqual(["0s", "0.1s", "0.2s", "0.3s", "0.4s", "0.5s", "0.5s"]);
+    // Done once the last card is in: every card shows, and a hover keeps its own timing.
+    await expect(section).toHaveAttribute("data-wf-done", "");
+    expect(await opacities(section, ".wf-card")).toEqual(Array(7).fill("1"));
+    expect(
+      await section
+        .locator(".wf-card")
+        .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).transitionDelay)),
+    ).toEqual(Array(7).fill("0s"));
+  });
+
+  test("brings Pricing's plans in the same way, as they always looked", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(url("index.html"));
+    const pricing = pageSection(page, "Prices");
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    expect(await opacities(pricing, ".site-pricing-plan")).toEqual(["0", "0", "0"]);
+    // Not a card: no card look of the theme's.
+    await expect(pricing.locator(".site-pricing-plan.wf-card")).toHaveCount(0);
+
+    await pricing.scrollIntoViewIfNeeded();
+    await expect(pricing).toHaveAttribute("data-wf-done", "");
+    expect(await opacities(pricing, ".site-pricing-plan")).toEqual(["1", "1", "1"]);
+  });
+
+  test("hides no card in a section in view as the page opens", async ({ page }) => {
+    // Tall enough for every section to be in view at once.
+    await page.setViewportSize({ width: 1280, height: 12_000 });
+    await page.goto(url("index.html"));
+    const section = features(page);
+
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    await expect(section).toHaveAttribute("data-wf-done", "");
+    expect(await opacities(section, ".wf-card")).toEqual(Array(7).fill("1"));
+  });
+
+  test("hides no card for a visitor who prefers reduced motion, or in print", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(url("index.html"));
+    expect(await opacities(features(page), ".wf-card")).toEqual(Array(7).fill("1"));
+
+    // Printed, with the page marked: on paper, every card shows.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    await page.emulateMedia({ media: "print" });
+    expect(await opacities(features(page), ".wf-card")).toEqual(Array(7).fill("1"));
+  });
+});
+
+test.describe("staggered cards without the script (5.45)", () => {
+  test.use({ motion: true, reducedMotion: "no-preference", javaScriptEnabled: false });
+
+  test("hides no card when the page runs no script", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(url("index.html"));
+
+    await expect(page.locator("html")).not.toHaveAttribute("data-wf-animate");
+    expect(
+      await pageSection(page, "Same height, 7 cards")
+        .locator(".wf-card")
+        .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).opacity)),
+    ).toEqual(Array(7).fill("1"));
+  });
+});

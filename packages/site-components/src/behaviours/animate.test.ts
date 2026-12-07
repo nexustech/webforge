@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../library.js";
@@ -74,6 +74,28 @@ function page({ reduced = false, observer = true, loading = false, html = FADING
   return { window, document, watchers, shown, done, marked, stylesheet };
 }
 
+/** An animation that ends, still running, as `getAnimations` gives it. */
+const finite = () => ({ playState: "running", endTime: 700 });
+
+/**
+ * `element`'s animations and its subtree's, as `getAnimations({ subtree: true })` gives them (happy-
+ * dom runs no transitions): the list returned, which a test empties as they end.
+ */
+function moving(
+  element: Element,
+  animations: { playState: string; endTime: number }[],
+): { playState: string; endTime: number }[] {
+  Object.defineProperty(element, "getAnimations", {
+    configurable: true,
+    value: () =>
+      animations.map(({ playState, endTime }) => ({
+        playState,
+        effect: { getComputedTiming: () => ({ endTime }) },
+      })),
+  });
+  return animations;
+}
+
 describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
   it("shows what is already in view before marking the page, so it never disappears", () => {
     const { watchers, shown, done, marked, document } = page();
@@ -118,12 +140,66 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     watcher.callback([{ target: middle, isIntersecting: true }]);
     expect(done()).toEqual(["top"]);
 
-    // Not for a transition inside it.
+    // Not for a transition inside it while it still moves in itself.
+    const own = moving(middle, [finite()]);
     inside.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
     expect(done()).toEqual(["top"]);
+    own.length = 0;
     middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
 
     expect(done()).toEqual(["top", "middle"]);
+  });
+
+  it("waits for its cards to come in before it is done, Lively's one after another (5.45)", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    const card = document.createElement("div");
+    middle?.append(card);
+    if (watcher === undefined || middle === null) throw new Error("not set up");
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+
+    // Its own transition ends while the last card is still coming in: not done yet.
+    const running = moving(middle, [finite()]);
+    middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+    expect(done()).toEqual(["top"]);
+    // The last card in: done.
+    running.length = 0;
+    card.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+
+    expect(done()).toEqual(["top", "middle"]);
+  });
+
+  it("never waits on what moves for good, a marquee or a looping hover, inside it", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    if (watcher === undefined || middle === null) throw new Error("not set up");
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+
+    moving(middle, [{ playState: "running", endTime: Number.POSITIVE_INFINITY }]);
+    middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+
+    expect(done()).toEqual(["top", "middle"]);
+  });
+
+  it("is done after 2 s at most, whatever still moves or never ends", () => {
+    vi.useFakeTimers();
+    try {
+      const { watchers, done, document } = page();
+      const [watcher] = watchers;
+      const middle = document.getElementById("middle");
+      if (watcher === undefined || middle === null) throw new Error("not set up");
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      moving(middle, [finite()]);
+
+      vi.advanceTimersByTime(1999);
+      expect(done()).toEqual(["top"]);
+      vi.advanceTimersByTime(1);
+      expect(done()).toEqual(["top", "middle"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows everything for printing", () => {

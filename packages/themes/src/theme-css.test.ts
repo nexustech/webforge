@@ -1,6 +1,13 @@
 import { DEFAULT_THEME, INVERSE_THEME, type ThemeTokens } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { darkGroundsOf, isDarkColour, themeCss, themeShape, themeValuesCss } from "./theme-css.js";
+import {
+  darkGroundsOf,
+  isDarkColour,
+  STAGGERED,
+  themeCss,
+  themeShape,
+  themeValuesCss,
+} from "./theme-css.js";
 
 /** Themes that differ from the default in each value a shape leaves out, and in its own parts. */
 const THEMES: readonly ThemeTokens[] = [
@@ -109,6 +116,41 @@ describe("a theme's shape and values (3.2)", () => {
     expect(values).not.toMatch(/@(?:theme|plugin|layer|apply)\b/);
     expect(values).toContain('[data-theme="bistro"] {');
     expect(values).toContain("--color-primary: oklch(62% 0.19 30);");
+  });
+});
+
+describe("a Lively theme's cards (5.45, MO-1)", () => {
+  const css = (animations?: ThemeTokens["animations"]) =>
+    themeCss(animations === undefined ? DEFAULT_THEME : { ...DEFAULT_THEME, animations });
+
+  it("brings each card in after the one before only on Lively, and never Subtle or Off", () => {
+    for (const other of [undefined, "off", "subtle"] as const) {
+      expect(css(other)).not.toContain("data-wf-entrance");
+    }
+    const lively = css("lively");
+    // Every item that staggers, from the one list.
+    for (const item of STAGGERED) expect(lively).toContain(item);
+    // Hidden only on a page the script has marked, on screen, for visitors who welcome motion.
+    expect(lively).toContain("@media screen and (prefers-reduced-motion: no-preference)");
+    expect(lively).toMatch(
+      /:root\[data-wf-animate\] \[data-wf-entrance\]:not\(\[data-wf-shown\]\) :is\([^)]*\) \{\s*opacity: 0%;/,
+    );
+    // While its section moves in only: done, a card's hover keeps its own timing.
+    expect(lively).toContain("[data-wf-shown]:not([data-wf-done])");
+  });
+
+  it("waits 100 ms more for each card, and 500 ms at most however many there are", () => {
+    const delays = [
+      ...css("lively").matchAll(/:nth-child\(([^)]+)\) \{\s*transition-delay: (\d+)ms;/g),
+    ].map(([, nth, ms]) => [nth, Number(ms)]);
+
+    expect(delays).toEqual([
+      ["2", 100],
+      ["3", 200],
+      ["4", 300],
+      ["5", 400],
+      ["n + 6", 500],
+    ]);
   });
 });
 

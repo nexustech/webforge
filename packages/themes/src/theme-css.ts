@@ -348,6 +348,55 @@ function buttonRules(tokens: ThemeTokens): string[] {
 }
 
 /**
+ * What comes in one after another on a Lively theme (5.45, MO-1): the cards of Features, Stats,
+ * Team and Testimonials (`wf-card`, in their card layouts) and Pricing's plans, by its own class so
+ * a plan doesn't take the theme's card look. A component whose items should stagger joins here.
+ */
+export const STAGGERED = [".wf-card", ".site-pricing-plan"] as const;
+
+/** How much later each staggered item starts than the one before, and the most any waits. */
+const STAGGER_STEP_MS = 100;
+const STAGGER_MOST_MS = 500;
+
+/**
+ * A Lively theme's staggered cards (5.45, MO-1): each of {@link STAGGERED} waits while its section
+ * waits, then comes in {@link STAGGER_STEP_MS} after the one before, up to {@link STAGGER_MOST_MS}.
+ * Only on a page `animate.js` has marked (`data-wf-animate`): without the script, in print and for
+ * visitors who prefer less motion, every card shows. A section that doesn't move (None, or the
+ * first in view, shown before the page is marked) never waits, so neither do its cards. Only while
+ * the section moves in (`data-wf-done` ends it), so a card's hover keeps its own timing after.
+ */
+function staggerRules(): string[] {
+  const items = `:is(${STAGGERED.join(", ")})`;
+  const waiting = `:root[data-wf-animate] [data-wf-entrance]:not([data-wf-shown]) ${items}`;
+  const entering = `:root[data-wf-animate] [data-wf-entrance][data-wf-shown]:not([data-wf-done]) ${items}`;
+  const steps = Math.round(STAGGER_MOST_MS / STAGGER_STEP_MS);
+  return [
+    // On screen only: a printed page shows every card, whatever the script has marked.
+    "  @media screen and (prefers-reduced-motion: no-preference) {",
+    `    ${waiting} {`,
+    "      opacity: 0%;",
+    "      translate: 0 2rem;",
+    "      transition: none;",
+    "    }",
+    `    ${entering} {`,
+    "      transition-property: opacity, translate;",
+    "      transition-duration: 700ms;",
+    "      transition-timing-function: ease-out;",
+    "    }",
+    ...Array.from({ length: steps }, (_, index) => {
+      const nth = index + 2;
+      return [
+        `    ${entering}:nth-child(${nth === steps + 1 ? `n + ${nth}` : nth}) {`,
+        `      transition-delay: ${(index + 1) * STAGGER_STEP_MS}ms;`,
+        "    }",
+      ];
+    }).flat(),
+    "  }",
+  ];
+}
+
+/**
  * The theme's style (2.13d, PH2-15), each only when it isn't as every site always looked, so the
  * default theme's stylesheet is as it was:
  * - headings (titles in the heading font) in capitals or small capitals, and their tracking;
@@ -393,6 +442,8 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
     ...(alternating && cards.style === "flat"
       ? evenSectionRules(evenSections, " .wf-card", "background-color: var(--color-base-100);")
       : []),
+    // Lively's cards one after another (5.45); Subtle and Off move sections only.
+    ...(tokens.animations === "lively" ? staggerRules() : []),
   ];
   return [
     ...(alternating
