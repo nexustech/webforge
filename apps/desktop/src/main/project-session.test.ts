@@ -31,17 +31,17 @@ import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import type { NewSiteTarget } from "./new-site.js";
 import { createOpenQueue } from "./open-queue.js";
 import { registerProjectHandlers } from "./project-ipc.js";
-import { CLEAN_UP_WAIT_MS, ProjectSession, type SiteStoreAccess } from "./project-session.js";
+import { CLEAN_UP_WAIT_MS, type ProjectSession, type SiteStoreAccess } from "./project-session.js";
+import { scoped, sessionForTest } from "./project-session.test-helper.js";
 import { findProjectArgument, withProjectExtension } from "./site-paths.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
+import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";
-
-/** The open site, as a call for its opening reaches it (R6, #663). */
-const scoped = (session: ProjectSession) => session.forSession(session.current()?.sessionId ?? "");
 
 /** The first bytes of a PNG of `width` × `height`: enough for Media to take it. */
 function pngOf(width: number, height: number): Uint8Array {
@@ -59,7 +59,7 @@ let session: ProjectSession;
 
 beforeEach(() => {
   dir = tempDir();
-  session = new ProjectSession();
+  session = sessionForTest();
   // Failures are logged by design; keep test output clean.
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -265,7 +265,7 @@ describe("ProjectSession", () => {
       project: { name: "Rosa's Bakery", fileName: "bakery.wforge" },
     });
     expect(await session.readSite()).toEqual({ status: "ok", site });
-    expect(stored).toEqual({ status: "stored" });
+    expect(stored).toEqual({ status: "stored", hashes: [hash] });
     const sessionId = session.current()?.sessionId ?? "";
     const media = await session.forSession(sessionId).readMedia(hash);
     expect(new Uint8Array(media?.data ?? [])).toEqual(new Uint8Array(readFileSync(photo)));
@@ -752,7 +752,7 @@ describe("ProjectSession editor mode", () => {
 describe("ProjectSession events", () => {
   it("tells listeners when a site opens, is saved and closes", async () => {
     const events = { opened: vi.fn(), committed: vi.fn(), closed: vi.fn() };
-    const observed = new ProjectSession(events);
+    const observed = sessionForTest(events);
     const path = join(dir, "events.wforge");
     const site = createSite({ name: "E", language: "en", homeTitle: "Home", notFoundTitle: "404" });
 
@@ -806,31 +806,35 @@ describe("ProjectSession site (A13)", () => {
 
   it("stores an import only in the writer's turn, which a close that can't wait stops", async () => {
     const stop = vi.fn(async () => undefined);
-    const store = vi.fn(() => new Promise<never>(() => undefined));
+    const store = vi.fn();
     const writer: StorageWriter = {
       warm: () => undefined,
-      prepare: vi.fn(),
-      store,
-      storeAll: vi.fn(),
+      // A store that never finishes, as a writer thread that stops answering; anything else fails.
+      ask: (type) => {
+        if (type !== "store") return Promise.resolve(writerOutcome(type, undefined));
+        store();
+        return new Promise<never>(() => undefined);
+      },
       discard: vi.fn(),
-      putBlobs: vi.fn(),
-      cleanUp: vi.fn(async () => ({ status: "failed" as const })),
       stop,
     };
-    const gated = new ProjectSession({}, { writer });
+    const gated = sessionForTest({}, { writer });
     const created = await gated.create(join(dir, "Turn closed.wforge"));
     const sessionId = created.status === "opened" ? created.project.sessionId : "";
     const site = gated.site(sessionId);
-    expect(Object.keys(site.writer).sort()).toEqual(["discard", "prepare"]);
-    const outcome = await createWriterJobs().prepare(1, "photo.jpg", { data: heroPhoto() });
-    if (outcome.status !== "prepared") throw new Error("The photo wasn't prepared");
-    const prepared = { ...outcome, token: 1 };
+    expect(Object.keys(site.writer).sort()).toEqual(["ask", "discard"]);
+    const prepared = await createWriterJobs().prepare(1, "photo.jpg", { data: heroPhoto() });
+    if (prepared.status !== "prepared") throw new Error("The photo wasn't prepared");
     vi.useFakeTimers();
 
-    // A turn whose store never finishes, as a writer thread that stops answering.
     void site.writerTurn(
       (sitePath, writing) =>
-        writing.store(prepared, { sitePath, mediaId: "photo", originalName: "photo.jpg" }),
+        writing.ask("store", {
+          prepared: prepared.token,
+          sitePath,
+          mediaId: "photo",
+          originalName: "photo.jpg",
+        }),
       () => ({ status: "failed" }),
     );
     await vi.advanceTimersByTimeAsync(0);
@@ -860,7 +864,7 @@ describe("ProjectSession site (A13)", () => {
 describe("ProjectSession listeners (A12)", () => {
   it("tells every listener, in order, that a site replaced by another closed", async () => {
     const told: string[] = [];
-    const listening = new ProjectSession({ closed: () => told.push("first closed") });
+    const listening = sessionForTest({ closed: () => told.push("first closed") });
     listening.listen({
       opened: (_access, path) => told.push(`second opened ${basename(path)}`),
       closed: () => told.push("second closed"),
@@ -884,7 +888,7 @@ describe("ProjectSession listeners (A12)", () => {
   it("still tells the others, and still closes, when a listener throws", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const closed = vi.fn();
-    const listening = new ProjectSession({
+    const listening = sessionForTest({
       closed: () => {
         throw Object.assign(new Error("EIO: C:SitesBakery"), { code: "EIO" });
       },
@@ -964,11 +968,88 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       hashes: [createHash("sha256").update(code).digest("hex")],
     });
     expect(await scoped(session).storeBlobs([])).toEqual({ status: "stored", hashes: [] });
+    // A Download's files carry their address and file name too, which the writer never gets
+    // (#1989): its schema is strict, and once refused them all.
+    const downloaded = [
+      { url: "https://cdn.example/x.js", file: "x.js", mime: "text/javascript", data: code },
+    ];
+    expect(await scoped(session).storeBlobs(downloaded)).toEqual({
+      status: "stored",
+      hashes: [createHash("sha256").update(code).digest("hex")],
+    });
 
-    expect(written).toHaveBeenCalledTimes(2);
+    expect(written).toHaveBeenCalledTimes(3);
     expect(putBlob).not.toHaveBeenCalled();
     expect(putAsset).not.toHaveBeenCalled();
     expect((await scoped(session).readMedia(photo.hash))?.mime).toBe("image/jpeg");
+  });
+
+  it("fails a put the writer answers without a hash for each file, as nothing stored (#1989)", async () => {
+    const inline = inlineStorageWriter();
+    const short: StorageWriter = {
+      ...inline,
+      ask: async (type, request) =>
+        type === "put-blobs"
+          ? writerOutcome(type, { status: "put", hashes: [] })
+          : inline.ask(type, request),
+    };
+    const shorted = sessionForTest({}, { writer: short });
+    await shorted.create(join(dir, "Short answer.wforge"));
+    const code = new TextEncoder().encode("window.x = 1;");
+
+    expect(await scoped(shorted).storeBlobs([{ data: code, mime: "text/javascript" }])).toEqual({
+      status: "failed",
+      reason: "unknown",
+    });
+    await shorted.close();
+  });
+
+  it("keeps no hash of a put answered with more hashes than files for Undo (#1989)", async () => {
+    const inline = inlineStorageWriter();
+    const kept: string[][] = [];
+    const extra = "e".repeat(64);
+    const answering: StorageWriter = {
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "clean-up" && "keep" in request) kept.push([...(request.keep ?? [])]);
+        return type === "put-blobs"
+          ? writerOutcome(type, { status: "put", hashes: ["d".repeat(64), extra] })
+          : inline.ask(type, request);
+      },
+    };
+    const answered = sessionForTest({}, { writer: answering });
+    await answered.create(join(dir, "Extra hash.wforge"));
+    const code = new TextEncoder().encode("window.x = 1;");
+
+    expect(await scoped(answered).storeBlobs([{ data: code, mime: "text/javascript" }])).toEqual({
+      status: "failed",
+      reason: "unknown",
+    });
+    await answered.cleanUp(answered.current()?.sessionId ?? "");
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).not.toContain(extra);
+    await answered.close();
+  });
+
+  it("lets the site's writer only prepare outside the writer's turn, at run time too (R13b, #1989)", async () => {
+    const inline = inlineStorageWriter();
+    const asked: string[] = [];
+    const watched: StorageWriter = {
+      ...inline,
+      ask: (type, request) => {
+        asked.push(type);
+        return inline.ask(type, request);
+      },
+    };
+    const gated = sessionForTest({}, { writer: watched });
+    await gated.create(join(dir, "Gated.wforge"));
+    // A caller past the type: the store goes nowhere, and fails.
+    const writer = gated.site().writer as unknown as Pick<StorageWriter, "ask">;
+    const store = { prepared: 1, sitePath: "x.wforge", mediaId: "photo", originalName: "a.jpg" };
+
+    expect(await writer.ask("store", store)).toEqual({ status: "failed" });
+    expect(asked).not.toContain("store");
+    await gated.close();
   });
 
   it("refuses kept bytes that aren't the pasted item's, storing nothing, so a paste after can store it (#664)", async () => {
@@ -1092,7 +1173,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
         },
       });
     const opened: SiteStoreAccess[] = [];
-    const gated = new ProjectSession(
+    const gated = sessionForTest(
       { opened: (access) => opened.push(access) },
       {
         gate,
@@ -1140,7 +1221,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
 
   it("lands saves asked for while a writer has the file after it, in the order asked", async () => {
     const gate = createStoreGate();
-    const gated = new ProjectSession({}, { gate });
+    const gated = sessionForTest({}, { gate });
     await gated.create(join(dir, "Ordered.wforge"));
     await gated.commit(changedDocuments(undefined, site));
     const commit = vi.spyOn(ProjectStore.prototype, "commit");
@@ -1173,7 +1254,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
 
   it("checks a save's session once the gate lets it in, after a hand-off that waited ahead of it", async () => {
     const gate = createStoreGate();
-    const gated = new ProjectSession({}, { gate });
+    const gated = sessionForTest({}, { gate });
     const first = await gated.create(join(dir, "First.wforge"));
     const firstId = first.status === "opened" ? first.project.sessionId : "";
     await gated.commit(changedDocuments(undefined, site));
@@ -1201,7 +1282,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
   it("closes the site even when work on it doesn't finish", async () => {
     vi.useFakeTimers();
     const gate = createStoreGate();
-    const gated = new ProjectSession({}, { gate });
+    const gated = sessionForTest({}, { gate });
     await gated.create(join(dir, "Stuck.wforge"));
     void gate.run("exclusive", () => new Promise<void>(() => undefined));
 
@@ -1216,24 +1297,19 @@ describe("ProjectSession and the store gate (R13b)", () => {
   it("saves while an import's file is still being read: reading holds nothing (#408 review)", async () => {
     // A writer that reads as slowly as a network share: as long as the test says.
     let finishReading: () => void = () => undefined;
-    const jobs = createWriterJobs();
+    const inline = inlineStorageWriter();
     const slow: StorageWriter = {
-      warm: () => undefined,
-      prepare: async (fileName, source) => {
-        await new Promise<void>((resolve) => {
-          finishReading = resolve;
-        });
-        const outcome = await jobs.prepare(1, fileName, source);
-        return outcome.status === "prepared" ? { ...outcome, token: 1 } : outcome;
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "prepare") {
+          await new Promise<void>((resolve) => {
+            finishReading = resolve;
+          });
+        }
+        return inline.ask(type, request);
       },
-      store: async (prepared, target) => jobs.store(prepared.token, target),
-      storeAll: async () => ({ status: "failed" }),
-      discard: (prepared) => jobs.discard(prepared.token),
-      putBlobs: async (sitePath, blobs, asset) => jobs.putBlobs(sitePath, blobs, asset),
-      cleanUp: async (sitePath) => jobs.cleanUp(sitePath),
-      stop: async () => undefined,
     };
-    const gated = new ProjectSession({}, { writer: slow });
+    const gated = sessionForTest({}, { writer: slow });
     await gated.create(join(dir, "Slow share.wforge"));
     await gated.commit(changedDocuments(undefined, site));
     const order: string[] = [];
@@ -1267,6 +1343,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
             id: message.id,
             outcome: {
               status: "prepared",
+              token: message.id,
               hash: "a".repeat(64),
               size: 1,
               media: { kind: "image", mimeType: "image/jpeg", width: 1, height: 1 },
@@ -1279,7 +1356,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
       }),
       terminate: vi.fn(async () => 0),
     };
-    const gated = new ProjectSession({}, { writer: createStorageWriter(() => thread) });
+    const gated = sessionForTest({}, { writer: createStorageWriter(() => thread) });
     await gated.create(join(dir, "Stuck writer.wforge"));
     vi.useFakeTimers();
 
@@ -1304,7 +1381,7 @@ describe("ProjectSession and the store gate (R13b)", () => {
 
   it("lets a backup finish whole, from its own connection, when a close can wait no longer", async () => {
     const accesses: SiteStoreAccess[] = [];
-    const gated = new ProjectSession({ opened: (access) => accesses.push(access) });
+    const gated = sessionForTest({ opened: (access) => accesses.push(access) });
     await gated.create(join(dir, "Backed up.wforge"));
     await gated.commit(changedDocuments(undefined, site));
     const target = join(dir, "backup.wforge");

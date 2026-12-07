@@ -1,10 +1,13 @@
 import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, type MediaMeta } from "@webforge/model";
 import type { BlobAsset, NewBlob, StoredBlob } from "@webforge/storage";
-import type { ImportSource, PrepareOutcome } from "../shared/storage-writer-protocol.js";
+import type {
+  ImportSource,
+  PreparedImport,
+  PrepareOutcome,
+} from "../shared/storage-writer-protocol.js";
 import { BUNDLE_MIME_TYPES } from "./bundle-download.js";
 import { log } from "./log.js";
 import type { SiteStore, StaleReason } from "./site-store.js";
-import type { PreparedImport } from "./storage-writer.js";
 
 /** The blob types a Media item's file can have; documents (JSON) are never served as media. */
 const MEDIA_MIME_TYPES: ReadonlySet<string> = new Set([...IMAGE_MIME_TYPES, ...FILE_MIME_TYPES]);
@@ -62,14 +65,15 @@ export async function importFile(
   if (stale !== undefined) return { status: "failed", reason: stale };
   // First read, check and hash it, outside the gate: saves go on meanwhile, however slow the
   // file is to read (a network share), and a file that never opens holds up only its import.
-  const prepared = await site.writer.prepare(fileName, source);
+  const prepared = await site.writer.ask("prepare", { fileName, source });
   if (prepared.status === "failed") return importFailed();
   if (prepared.status !== "prepared") return prepared;
   // Then store it alone, the bytes and the asset together: the main process's reads and saves
   // wait at the gate, as promises, and nothing of the import is written on its thread.
   const stored = await site.writerTurn<ImportFileResult | "stored" | "not-stored">(
     async (sitePath, writer) => {
-      const outcome = await writer.store(prepared, {
+      const outcome = await writer.ask("store", {
+        prepared: prepared.token,
         sitePath,
         mediaId,
         originalName: fileName,
@@ -99,7 +103,14 @@ function putBlobs(
 ): Promise<StoreBlobsResult> {
   return site.writerTurn<StoreBlobsResult>(
     async (sitePath, writer) => {
-      const outcome = await writer.putBlobs(sitePath, blobs, asset);
+      // Each file as the protocol has it, and nothing more: a caller's file may carry more (a
+      // Download's `url` and `file`, #1989), which the thread's strict schema refuses. Copied to
+      // the writer, never moved: the caller may still use the bytes.
+      const sent = blobs.map(({ data, mime, hash }) =>
+        hash === undefined ? { data, mime } : { data, mime, hash },
+      );
+      const outcome = await writer.ask("put-blobs", { sitePath, blobs: sent, asset });
+      // The session's turn has checked there's a hash for each file (`project-session.ts`).
       if (outcome.status === "put") return { status: "stored", hashes: outcome.hashes };
       log.error(event);
       return { status: "failed", reason: "unknown" };

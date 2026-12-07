@@ -6,6 +6,7 @@ import type { AppFeature } from "./app-feature.js";
 import { registerIpcHandler } from "./ipc.js";
 import { logFailure } from "./log.js";
 import type { NetlifySignIns } from "./netlify-auth.js";
+import { createOperations } from "./operations.js";
 import { saveDestination } from "./publish-destinations-ipc.js";
 import type { PublishSecrets } from "./publish-secrets.js";
 import type { SiteStore, StaleReason } from "./site-store.js";
@@ -63,7 +64,7 @@ export function registerNetlifyHandlers(
 ): void {
   const { signIns } = deps;
   /** The sign-ins waiting for the browser, by operation (A14). */
-  const signingIn = new Map<string, AbortController>();
+  const signingIn = createOperations();
 
   registerIpcHandler(ipc, "netlifyStatus", isTrustedSender, () => ({
     canSignIn: signIns.canSignIn(),
@@ -71,16 +72,18 @@ export function registerNetlifyHandlers(
 
   registerIpcHandler(ipc, "netlifySignIn", isTrustedSender, async (operationId) => {
     if (!signIns.canSignIn()) return { status: "failed", reason: "not-set-up" } as const;
-    if (signingIn.has(operationId)) return { status: "failed", reason: "failed" } as const;
-    const controller = new AbortController();
-    signingIn.set(operationId, controller);
-    try {
-      return { status: "signed-in", handle: await signIns.signIn(controller.signal) } as const;
-    } catch (error) {
-      return failed(error, "Webforge could not sign in to Netlify");
-    } finally {
-      signingIn.delete(operationId);
-    }
+    // A second sign-in under the same operation is refused as failed.
+    return signingIn.run(
+      operationId,
+      () => ({ status: "failed", reason: "failed" }) as const,
+      async (signal) => {
+        try {
+          return { status: "signed-in", handle: await signIns.signIn(signal) } as const;
+        } catch (error) {
+          return failed(error, "Webforge could not sign in to Netlify");
+        }
+      },
+    );
   });
 
   registerIpcHandler(ipc, "netlifyForgetSignIn", isTrustedSender, (handle) => {
@@ -89,7 +92,7 @@ export function registerNetlifyHandlers(
   });
 
   registerIpcHandler(ipc, "netlifyCancelSignIn", isTrustedSender, (operationId) => {
-    signingIn.get(operationId)?.abort();
+    signingIn.cancel(operationId);
     return null;
   });
 

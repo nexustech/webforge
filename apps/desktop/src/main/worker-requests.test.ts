@@ -1,6 +1,6 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { ClassesOutcome, ThumbnailOutcome } from "../shared/export-worker-protocol.js";
+import type { ClassCatalogueOutcome, ThumbnailOutcome } from "../shared/export-worker-protocol.js";
 import type { WorkerProcess } from "./worker-process.js";
 import { createWorkerRequests } from "./worker-requests.js";
 
@@ -61,7 +61,7 @@ describe("createWorkerRequests", () => {
       expectTypeOf(request(image)).resolves.toEqualTypeOf<ThumbnailOutcome | null>();
       expectTypeOf(
         request({ type: "class-catalogue", theme: DEFAULT_THEME }),
-      ).resolves.toEqualTypeOf<ClassesOutcome | null>();
+      ).resolves.toEqualTypeOf<ClassCatalogueOutcome | null>();
     };
 
     expect(typed).toBeTypeOf("function");

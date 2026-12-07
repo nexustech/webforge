@@ -3,7 +3,8 @@ import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import { type CreateStepTimer, ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProjectSession } from "./project-session.js";
+import type { ProjectSession } from "./project-session.js";
+import { sessionForTest } from "./project-session.test-helper.js";
 
 const tempDir = tempDirFactory("webforge-daily-");
 let dir: string;
@@ -65,7 +66,7 @@ beforeEach(async ({ onTestFailed }) => {
   );
   await timed("save", () => store.saveSite(site));
   store.close();
-  session = new ProjectSession({}, { dailyVersion: { kept: () => 2 } });
+  session = sessionForTest({}, { dailyVersion: { kept: () => 2 } });
   await timed("open", () => session.open(path()));
   await timed("read", () => session.readSite());
 });
