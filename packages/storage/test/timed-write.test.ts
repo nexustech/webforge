@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { createSite } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { ProjectStore, type WriteParts } from "../src/index.js";
@@ -19,12 +19,7 @@ function openTimed() {
   return { store, parts };
 }
 
-const site = createSite({
-  name: "Bakery",
-  language: "en",
-  homeTitle: "Home",
-  notFoundTitle: "404",
-});
+const site = testSite();
 
 describe("a write's two parts (#1621)", () => {
   it("tells each committed write's changes and flush, once each", () => {

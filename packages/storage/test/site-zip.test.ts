@@ -10,6 +10,7 @@ import {
   VERSION_REASONS,
   type VersionReason,
 } from "@webforge/model";
+import { testHash, testImage, testSite } from "@webforge/model/testing";
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import fc from "fast-check";
@@ -144,7 +145,7 @@ function projectFrom(plan: Plan): ProjectStore {
     ownColors: [{ id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } }],
   };
   plan.images.forEach((image, index) => {
-    const id = `photo-${index}` as MediaId;
+    const id = `photo-${index}`;
     const { hash } = store.putAsset({
       mediaId: id,
       data: image.bytes,
@@ -153,17 +154,15 @@ function projectFrom(plan: Plan): ProjectStore {
       height: 20,
       originalName: image.name,
     });
-    site.media[id] = {
-      id,
-      kind: "image",
+    const photo = testImage(id, {
       hash,
-      name: `photo-${index}`,
       fileName: image.name,
       mimeType: "image/png",
       width: 10 + index,
       height: 20,
       alt: "",
-    };
+    });
+    site.media[photo.id] = photo;
   });
   if (plan.bundled !== null) {
     const hash = store.putBlob(plan.bundled, "text/javascript");
@@ -190,12 +189,6 @@ function projectFrom(plan: Plan): ProjectStore {
 /** A new project at `path` whose site has one photo in Media, `shop`, named `fileName`. */
 function bakeryWithPhoto(path: string, fileName: string): ProjectStore {
   const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
-  const site = createSite({
-    name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Oops",
-  });
   const { hash } = store.putAsset({
     mediaId: "shop",
     data: heroPhoto(),
@@ -204,19 +197,8 @@ function bakeryWithPhoto(path: string, fileName: string): ProjectStore {
     height: 1000,
     originalName: fileName,
   });
-  const id = "shop" as MediaId;
-  site.media[id] = {
-    id,
-    kind: "image",
-    hash,
-    name: "shop",
-    fileName,
-    mimeType: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    alt: "",
-  };
-  store.saveSite(site);
+  const shop = testImage("shop", { hash, fileName, width: 1600, height: 1000, alt: "" });
+  store.saveSite(testSite([], { media: { [shop.id]: shop } }));
   return store;
 }
 
@@ -343,7 +325,7 @@ describe("a site's ZIP (4.7)", () => {
 
 describe("a site package (A26)", () => {
   it("names the blobs a site's documents reach", () => {
-    const hash = "a".repeat(64);
+    const hash = testHash();
     expect([
       ...reachableBlobs([{ content: { media: { x: { hash } } } }, { content: "b" }]),
     ]).toEqual([hash]);

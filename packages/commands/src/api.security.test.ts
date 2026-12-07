@@ -1,50 +1,46 @@
 // Security review S18 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 // Security review S19 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 import { createHistoryManager } from "@webforge/history";
-import { createSite, type SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import { createCommandApi } from "./api.js";
 import type { CommandHost } from "./types.js";
 
 describe("security review ai-1: AI apps repointing money and data destinations", () => {
   function site(): SiteDoc {
-    return createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Not found",
-      homeDoc: {
-        root: { props: {} },
-        content: [
-          {
-            type: "Section",
-            props: {
-              id: "section",
-              content: [
-                {
-                  type: "BuyButton",
-                  props: {
-                    id: "buy",
-                    label: "Buy",
-                    price: "£5",
-                    link: "https://pay.rosas.example/x",
-                    alignment: "left",
-                  },
+    return testSite(
+      [
+        {
+          type: "Section",
+          props: {
+            id: "section",
+            content: [
+              {
+                type: "BuyButton",
+                props: {
+                  id: "buy",
+                  label: "Buy",
+                  price: "£5",
+                  link: "https://pay.rosas.example/x",
+                  alignment: "left",
                 },
-              ],
-            },
+              },
+            ],
           },
-          {
-            type: "Newsletter",
-            props: { id: "nl", title: "News", action: "https://list.rosas.example/s" },
-          },
-        ],
+        },
+        {
+          type: "Newsletter",
+          props: { id: "nl", title: "News", action: "https://list.rosas.example/s" },
+        },
+      ],
+      {
+        layout: {
+          header: [{ type: "Header", props: { id: "header", siteName: "Rosa's Bakery" } }],
+          footer: [{ type: "Footer", props: { id: "footer", text: "Thanks" } }],
+        },
       },
-      layout: {
-        header: [{ type: "Header", props: { id: "header", siteName: "Rosa's Bakery" } }],
-        footer: [{ type: "Footer", props: { id: "footer", text: "Thanks" } }],
-      },
-    });
+    );
   }
 
   it.each([
@@ -74,31 +70,26 @@ describe("security review ai-1: AI apps repointing money and data destinations",
 
 describe("security review ai-2: AI apps and Custom Code", () => {
   function site(): SiteDoc {
-    return createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Not found",
-      homeDoc: {
-        root: { props: {} },
-        content: [
-          {
-            type: "Section",
-            props: {
-              id: "sec",
-              content: [
-                { type: "CustomCode", props: { id: "cc", code: "<script>consent()</script>" } },
-              ],
-            },
+    return testSite(
+      [
+        {
+          type: "Section",
+          props: {
+            id: "sec",
+            content: [
+              { type: "CustomCode", props: { id: "cc", code: "<script>consent()</script>" } },
+            ],
           },
-          { type: "Section", props: { id: "sec2", content: [] } },
-        ],
+        },
+        { type: "Section", props: { id: "sec2", content: [] } },
+      ],
+      {
+        layout: {
+          header: [{ type: "Header", props: { id: "header", siteName: "Rosa's Bakery" } }],
+          footer: [{ type: "Footer", props: { id: "footer", text: "Thanks" } }],
+        },
       },
-      layout: {
-        header: [{ type: "Header", props: { id: "header", siteName: "Rosa's Bakery" } }],
-        footer: [{ type: "Footer", props: { id: "footer", text: "Thanks" } }],
-      },
-    });
+    );
   }
 
   function setup() {
