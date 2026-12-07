@@ -3,19 +3,15 @@ import { describe, expect, it } from "vitest";
 import type { MenuItemId, PageId } from "./ids.js";
 import type { MenuItem } from "./menu.js";
 import { syncMenuWithPages } from "./menu-sync.js";
-import { createSite, type SiteDoc } from "./site-doc.js";
+import type { SiteDoc } from "./site-doc.js";
+import { testSite } from "./testing.js";
 
 const ABOUT = "page-about" as PageId;
 const MENU = (id: string) => id as MenuItemId;
 
 /** A new site with an About page after the home page. */
 function site(): SiteDoc {
-  const base = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Missing",
-  });
+  const base = testSite();
   const home = base.pages[base.homePageId];
   if (home === undefined) throw new Error("no home page");
   base.pages[ABOUT] = { ...home, id: ABOUT, slug: "about", title: "About" };

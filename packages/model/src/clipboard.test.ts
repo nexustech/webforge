@@ -11,6 +11,7 @@ import type { MediaId } from "./ids.js";
 import type { MediaMeta } from "./media.js";
 import type { RawSite } from "./migrations.js";
 import { SITE_FORMAT_VERSION } from "./site-doc.js";
+import { testHash } from "./testing.js";
 
 const section: NodeDoc = {
   type: "Section",
@@ -132,7 +133,7 @@ describe("copiedElementsSchema", () => {
 describe("copied elements across builds (ADR 0012)", () => {
   const photo: MediaMeta = {
     id: "photo" as MediaId,
-    hash: "a".repeat(64),
+    hash: testHash(),
     name: "shop",
     fileName: "shop.jpg",
     kind: "image",

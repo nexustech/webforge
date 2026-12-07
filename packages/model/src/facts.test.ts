@@ -6,7 +6,7 @@ import {
   siteFactKeys,
   unknownFactsIn,
 } from "./facts.js";
-import { createSite } from "./site-doc.js";
+import { testNode, testSite } from "./testing.js";
 
 const kinds = (text: string) =>
   factDetailsIn(text).map(({ kind, text: written }) => [kind, written]);
@@ -58,12 +58,7 @@ describe("details shaped like facts (#1228, WN-3)", () => {
   });
 
   it("knows Site Settings' details, its opening hours as stored", () => {
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Not found",
-    });
+    const site = testSite();
     const known = settingsFactKeys({
       ...site.settings,
       contact: {
@@ -79,29 +74,17 @@ describe("details shaped like facts (#1228, WN-3)", () => {
   });
 
   it("knows the site's texts, but never one marked as an example, a list item's by its id", () => {
-    const site = createSite({
-      name: "Rosa's Bakery",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Not found",
-    });
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [
-      { type: "Text", props: { id: "own", text: "<p>Ring 0113 496 0000</p>" } },
-      { type: "Text", props: { id: "made", text: "Open 9am", examples: { text: true } } },
-      {
-        type: "Faq",
-        props: {
-          id: "faq",
-          items: [
-            { id: "a", answer: "From £12" },
-            { id: "b", answer: "From £20" },
-          ],
-          examples: { "items.a.answer": true },
-        },
-      },
-    ];
+    const site = testSite([
+      testNode("Text", "own", { text: "<p>Ring 0113 496 0000</p>" }),
+      testNode("Text", "made", { text: "Open 9am", examples: { text: true } }),
+      testNode("Faq", "faq", {
+        items: [
+          { id: "a", answer: "From £12" },
+          { id: "b", answer: "From £20" },
+        ],
+        examples: { "items.a.answer": true },
+      }),
+    ]);
     const known = siteFactKeys(site);
     expect(known.has("phone:01134960000")).toBe(true);
     expect(known.has("time:09:00")).toBe(false);

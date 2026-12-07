@@ -1,8 +1,9 @@
 import type { FormService, SiteDoc } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { levelIn } from "../check.js";
 import { publishGate } from "../publish-gate.js";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { formsRule } from "./forms.js";
 
 /** `site` with Site Settings' form service. */
@@ -12,11 +13,11 @@ const withService = (site: SiteDoc, service: FormService | undefined): SiteDoc =
 });
 
 describe("forms (3.7)", () => {
-  const contact = element("ContactForm", "write");
-  const nested = element("Section", "box", { content: [element("Form", "ask")] });
+  const contact = testNode("ContactForm", "write");
+  const nested = testNode("Section", "box", { content: [testNode("Form", "ask")] });
 
   it("finds each form that posts to a service Site Settings don't have, wherever it is", () => {
-    const site = siteWith([contact, nested]);
+    const site = testSite([contact, nested]);
     const home = site.homePageId;
 
     expect(findIn(formsRule, site)).toEqual([
@@ -37,7 +38,7 @@ describe("forms (3.7)", () => {
   });
 
   it("finds a service that can't take messages yet: Netlify Forms, an address that isn't https", () => {
-    const site = siteWith([contact]);
+    const site = testSite([contact]);
     const reasons = (service: FormService) =>
       findIn(formsRule, withService(site, service)).map((found) => found.values?.reason);
 
@@ -53,10 +54,10 @@ describe("forms (3.7)", () => {
 
   it("finds a Newsletter without its own form address, whatever Site Settings' service", () => {
     const site = withService(
-      siteWith([
-        element("Newsletter", "none"),
-        element("Newsletter", "plain", { action: "http://example.com/signup" }),
-        element("Newsletter", "ok", { action: "https://example.com/signup" }),
+      testSite([
+        testNode("Newsletter", "none"),
+        testNode("Newsletter", "plain", { action: "http://example.com/signup" }),
+        testNode("Newsletter", "ok", { action: "https://example.com/signup" }),
       ]),
       { kind: "formspree", formId: "xyzAbc12" },
     );
@@ -74,7 +75,7 @@ describe("forms (3.7)", () => {
   });
 
   it("leaves out a hidden form, which the export leaves out too", () => {
-    expect(findIn(formsRule, siteWith([element("ContactForm", "hid", { hidden: true })]))).toEqual(
+    expect(findIn(formsRule, testSite([testNode("ContactForm", "hid", { hidden: true })]))).toEqual(
       [],
     );
   });
@@ -85,7 +86,7 @@ describe("forms (3.7)", () => {
   });
 
   it("stops a publish of Netlify Forms anywhere but Netlify (4.2)", () => {
-    const site = withService(siteWith([contact]), { kind: "netlify" });
+    const site = withService(testSite([contact]), { kind: "netlify" });
 
     expect(publishGate(site) - publishGate(site, { host: "netlify" })).toBe(1);
   });

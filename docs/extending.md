@@ -201,7 +201,7 @@ A rule (`packages/site-check`, [ADR 0016](adr/0016-site-check-in-the-renderer.md
 - **a `CheckRule`:** an `id`, a level (`must`, `should` or `tip`), `strictOnPublish` if publishing makes it _Must fix_ (X5), and `check({ site, catalogue })`. Three more flags are optional (`src/types.ts`): `group: "found"` lists it under _Being found_ (3.17, SEO-7); `oneTime` makes it a one-time tip, listed only while it has something to say, whose finding is _Done_ rather than ignored; `drafts` gives it the whole site, draft pages included, where every other rule gets the site as it is published (G37, #864). It returns findings, each with a key that stays the same while the problem lasts (what _Ignore_ remembers) and a place the panel can jump to;
 - **listed** in `SITE_CHECK_RULES` (`src/check.ts`), in the panel's order;
 - **worded** in `packages/i18n/src/en/siteCheck.ts`: `siteCheck.rule.<id>` for its name, `.pass` for its verdict when nothing is found, and `.fail.one` and `.fail.other` for its verdicts that count;
-- **tested** with a site built for it (`src/test-site.test-helper.ts`).
+- **tested** with a site built for it by `testSite` from `@webforge/model/testing` (see _Tests and stories_), and run with `findIn` from `src/test-site.test-helper.ts`.
 
 `eachFieldValue` walks the values of fields of given kinds, as the catalogue describes them. It leaves out hidden elements and shared sections no page holds, as the export does. A one-click fix, if the rule has one, is the app's: `fixFor` in `renderer/site-check/actions.ts`, as one undo step.
 
@@ -312,6 +312,7 @@ A change to what a site file may hold (a new value in a select, a new component,
 
 ## Tests and stories
 
+- **A test's site** is `testSite(homeNodes?, changes?)` from `@webforge/model/testing` (#1980): a new site, "Bakery" in English, whose home page holds the elements given, with `changes` (its `layout`, `theme`, `media`…) put over it. `testNode(type, id, props?)` makes an element, `testImage(id, changes?)` and `testFile(id, size)` Media items, and `testHash(char?)` a made-up file hash. Build on these, never on a `createSite` call or a builder of your own: a test that needs more (a second page, a shared section) wraps `testSite`. Model's own tests import `./testing.js`. The entry loads no Vitest, so stories and `e2e/` take it too; only those, tests and test-utils may import it (`model-testing-only-in-tests`). `sampleSite()` from `@webforge/test-utils` is something else: a whole site as it's saved, with its images' bytes.
 - **The fake canvas engine** is `createFakeEngine()` from `@webforge/test-utils/renderer`.
 - **A local SFTP server** is `startSftpServer()` from `@webforge/test-utils/sftp` (#1977): one user signing in with a password or a key, a `site` folder to publish to, nothing above it reachable. Publish's tests and the E2E suite share it; `readableKeyPair()` there makes every test's ed25519 key. Only tests and `e2e/` may import test-utils (`test-utils-only-in-tests`).
 - **The app's fixtures** are in `renderer/testing/`:

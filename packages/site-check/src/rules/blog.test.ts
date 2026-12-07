@@ -1,13 +1,14 @@
 import type { CollectionId, PageEntry, PageId, SiteDoc } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
-import { findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { blogFeedRule, postPictureRule, postSummaryRule } from "./blog.js";
 
 const BLOG = "blog" as CollectionId;
 
 /** A site with a Blog and posts `entries`, the second a draft when `draft`. */
 function blogSite(entries: Record<string, string>[], draft = false): SiteDoc {
-  const site = siteWith();
+  const site = testSite();
   site.collections[BLOG] = {
     id: BLOG,
     preset: "blog",
@@ -61,6 +62,6 @@ describe("a Blog's posts in Site Check (6.10b)", () => {
     site.settings.address.url = "https://rosas.example";
     expect(findIn(blogFeedRule, site)).toEqual([]);
     expect(findIn(blogFeedRule, blogSite([]))).toEqual([]);
-    expect(findIn(postSummaryRule, siteWith())).toEqual([]);
+    expect(findIn(postSummaryRule, testSite())).toEqual([]);
   });
 });
