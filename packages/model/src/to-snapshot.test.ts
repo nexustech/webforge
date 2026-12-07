@@ -6,13 +6,14 @@ import type { MediaMeta } from "./media.js";
 import { copiedNodeId, SHARED_COPY_TYPE } from "./shared-sections.js";
 import { createSite, type SiteDoc } from "./site-doc.js";
 import { siteSnapshotSchema } from "./site-snapshot.js";
+import { testHash } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 import { siteToSnapshot } from "./to-snapshot.js";
 
 // Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
 // several times that on a busy machine, so the property tests set their own timeouts.
 
-const HASH = "c".repeat(64);
+const HASH = testHash("c");
 
 function bakery(): SiteDoc {
   const site = createSite({
@@ -59,14 +60,14 @@ function bakery(): SiteDoc {
   const file: MediaMeta = {
     id: "menu" as MediaId,
     kind: "file",
-    hash: "d".repeat(64),
+    hash: testHash("d"),
     name: "menu",
     fileName: "menu.pdf",
     mimeType: "application/pdf",
   };
   // "gone" has no bytes in the blob map.
   site.media = Object.fromEntries(
-    [image("hero", HASH), file, image("gone", "e".repeat(64))].map((item) => [item.id, item]),
+    [image("hero", HASH), file, image("gone", testHash("e"))].map((item) => [item.id, item]),
   );
   return site;
 }

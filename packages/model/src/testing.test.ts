@@ -18,7 +18,7 @@ describe("the builders of tests' sites (#1980)", () => {
   it("apply changes over the site once it's made", () => {
     const photo = testImage("photo");
     const menu = testFile("menu", 2048);
-    const site = testSite([], { media: { photo, menu } });
+    const site = testSite([], { media: { [photo.id]: photo, [menu.id]: menu } });
 
     expect(siteDocSchema.safeParse(site).success).toBe(true);
     expect(Object.keys(site.media)).toEqual(["photo", "menu"]);

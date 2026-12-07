@@ -1,6 +1,7 @@
+import { testNode, testSite } from "@webforge/model/testing";
 import { inverseColors, themePreset } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { contrastRule, underlinedTextRule } from "./look.js";
 
 /** A theme every pair of which passes AA, with Accent (`secondary`) light enough to fail as text. */
@@ -16,8 +17,8 @@ function themeWithLightAccent() {
 describe("contrast", () => {
   it("passes a theme whose pairs pass, with brand-coloured text", () => {
     const { passing } = themeWithLightAccent();
-    const site = siteWith(
-      [element("Text", "brand", { text: '<p><span class="text-primary">Fresh</span></p>' })],
+    const site = testSite(
+      [testNode("Text", "brand", { text: '<p><span class="text-primary">Fresh</span></p>' })],
       {
         theme: passing,
       },
@@ -32,12 +33,12 @@ describe("contrast", () => {
     const theme = { ...passing, ownColors: [pale] };
 
     // A pale colour kept for backgrounds is hard to read on every surface, but no text is in it.
-    const unused = siteWith([element("Text", "text", { text: "<p>Fresh</p>" })], { theme });
+    const unused = testSite([testNode("Text", "text", { text: "<p>Fresh</p>" })], { theme });
     expect(findIn(contrastRule, unused)).toEqual([]);
 
     // Text in it is measured as any colour field's colour is (`resolveColorRef`), once.
-    const used = siteWith(
-      [element("Text", "text", { text: "<p>Fresh</p>", lookColor: "own-pale" })],
+    const used = testSite(
+      [testNode("Text", "text", { text: "<p>Fresh</p>", lookColor: "own-pale" })],
       { theme },
     );
     expect(findIn(contrastRule, used)).toEqual([
@@ -50,12 +51,12 @@ describe("contrast", () => {
 
   it("lists the theme's failing pairs, and text coloured with a colour that fails as text", () => {
     const { light } = themeWithLightAccent();
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Text", "accent", {
+        testNode("Text", "accent", {
           text: '<p><span class="text-secondary">Fresh</span> <span class="text-secondary">bread</span></p>',
         }),
-        element("Text", "washed", { text: '<p><span class="bg-accent/30">Fresh</span></p>' }),
+        testNode("Text", "washed", { text: '<p><span class="bg-accent/30">Fresh</span></p>' }),
       ],
       { theme: light },
     );
@@ -74,9 +75,9 @@ describe("contrast", () => {
 
 describe("underlined text (2.25)", () => {
   it("finds elements underlined by their kind's look, unless one sets its own (#670)", () => {
-    const site = siteWith([
-      element("Text", "looked", { text: "<p>Open late</p>" }),
-      element("Text", "own", { text: "<p>Open late</p>", lookUnderline: false }),
+    const site = testSite([
+      testNode("Text", "looked", { text: "<p>Open late</p>" }),
+      testNode("Text", "own", { text: "<p>Open late</p>", lookUnderline: false }),
     ]);
     const on = site.homePageId;
     const looked = { ...site, theme: { ...site.theme, looks: { Text: { lookUnderline: true } } } };
@@ -88,16 +89,16 @@ describe("underlined text (2.25)", () => {
   });
 
   it("finds underlined rich text and elements underlined in their Appearance, but not links", () => {
-    const site = siteWith([
-      element("Text", "marked", { text: "<p><u>Open late</u></p>" }),
-      element("Heading", "styled", {
+    const site = testSite([
+      testNode("Text", "marked", { text: "<p><u>Open late</u></p>" }),
+      testNode("Heading", "styled", {
         text: "Hours",
         lookUnderline: { $responsive: { desktop: false, mobile: true } },
       }),
-      element("Text", "both", { text: "<p><u>Both</u></p>", lookUnderline: true }),
-      element("Button", "button", { label: "Menu", lookUnderline: true }),
-      element("Heading", "plain", { text: "Hours", lookUnderline: false }),
-      element("Text", "hidden", { text: "<p><u>Gone</u></p>", hidden: true }),
+      testNode("Text", "both", { text: "<p><u>Both</u></p>", lookUnderline: true }),
+      testNode("Button", "button", { label: "Menu", lookUnderline: true }),
+      testNode("Heading", "plain", { text: "Hours", lookUnderline: false }),
+      testNode("Text", "hidden", { text: "<p><u>Gone</u></p>", hidden: true }),
     ]);
     const on = site.homePageId;
 
@@ -111,9 +112,9 @@ describe("underlined text (2.25)", () => {
 
 describe("an underlined picture's caption (#1541)", () => {
   it("is found on an Image with no link, and not on one that is a link", () => {
-    const site = siteWith([
-      element("Image", "plain", { caption: "Shop", lookUnderline: true }),
-      element("Image", "linked", {
+    const site = testSite([
+      testNode("Image", "plain", { caption: "Shop", lookUnderline: true }),
+      testNode("Image", "linked", {
         caption: "Shop",
         lookUnderline: true,
         link: { kind: "page", pageId: "about" },
@@ -134,11 +135,11 @@ describe("contrast on what the text is drawn on (#670)", () => {
     // Brand on the reversed band is the band's own colour: unreadable there, fine on the page.
     const theme = { ...passing, inverse: { ...inverse, primary: inverse["base-100"] } };
     const marked = (id: string) =>
-      element("Text", id, { text: '<p><span class="text-primary">Fresh</span></p>' });
-    const site = siteWith(
+      testNode("Text", id, { text: '<p><span class="text-primary">Fresh</span></p>' });
+    const site = testSite(
       [
-        element("Section", "band", { colors: "inverse", content: [marked("reversed")] }),
-        element("Section", "plain", { colors: "page", content: [marked("onPage")] }),
+        testNode("Section", "band", { colors: "inverse", content: [marked("reversed")] }),
+        testNode("Section", "plain", { colors: "page", content: [marked("onPage")] }),
       ],
       { theme },
     );
@@ -155,10 +156,10 @@ describe("contrast on what the text is drawn on (#670)", () => {
     const { passing } = themeWithLightAccent();
     // Accent at about 4:1 on the page: enough for a large heading, not for body text.
     const mid = { ...passing, colors: { ...passing.colors, secondary: { l: 0.6, c: 0, h: 0 } } };
-    const midSite = siteWith(
+    const midSite = testSite(
       [
-        element("Heading", "heading", { text: "Hours", size: "large", color: "secondary" }),
-        element("Text", "text", { text: "<p>Open late</p>", lookColor: "secondary" }),
+        testNode("Heading", "heading", { text: "Hours", size: "large", color: "secondary" }),
+        testNode("Text", "text", { text: "<p>Open late</p>", lookColor: "secondary" }),
       ],
       { theme: mid },
     );
@@ -170,8 +171,8 @@ describe("contrast on what the text is drawn on (#670)", () => {
 
     // Accent too light even for a heading: below 3:1.
     const { light } = themeWithLightAccent();
-    const lightSite = siteWith(
-      [element("Heading", "heading", { text: "Hours", size: "large", color: "secondary" })],
+    const lightSite = testSite(
+      [testNode("Heading", "heading", { text: "Hours", size: "large", color: "secondary" })],
       { theme: light },
     );
     expect(findIn(contrastRule, lightSite).filter(({ place }) => place.kind === "element")).toEqual(
@@ -191,17 +192,17 @@ describe("contrast on what the text is drawn on (#670)", () => {
       colors: { ...passing.colors, secondary: { l, c: 0, h: 0 } },
     });
     const icons = [
-      element("Icon", "icon", { icon: "phone", color: "secondary" }),
-      element("SocialLinks", "social", { color: "secondary" }),
+      testNode("Icon", "icon", { icon: "phone", color: "secondary" }),
+      testNode("SocialLinks", "social", { color: "secondary" }),
     ];
     // About 3.6:1 on the page: enough for a graphic, though not for text.
-    const enough = siteWith(icons, { theme: accent(0.62) });
+    const enough = testSite(icons, { theme: accent(0.62) });
     expect(findIn(contrastRule, enough).filter(({ place }) => place.kind === "element")).toEqual(
       [],
     );
 
     // About 2.5:1: too faint even for a graphic, and said to be one.
-    const faint = siteWith(icons, { theme: accent(0.72) });
+    const faint = testSite(icons, { theme: accent(0.72) });
     const on = faint.homePageId;
     expect(
       findIn(contrastRule, faint)
@@ -222,14 +223,14 @@ describe("contrast on what the text is drawn on (#670)", () => {
   it("measures nothing over a section's background picture, but what's boxed on it", () => {
     const { light } = themeWithLightAccent();
     const faint = (id: string, props: Record<string, unknown> = {}) =>
-      element("Text", id, {
+      testNode("Text", id, {
         text: '<p><span class="text-secondary">Fresh</span></p>',
         lookColor: "secondary",
         ...props,
       });
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Section", "photo", {
+        testNode("Section", "photo", {
           backgroundImage: { mediaId: "loaves" },
           content: [faint("onPhoto"), faint("boxed", { lookBackground: "base-100" })],
         }),
@@ -248,8 +249,8 @@ describe("contrast on what the text is drawn on (#670)", () => {
   it("measures nothing on a Hero's picture in its background layout, but in its split one", () => {
     const { light } = themeWithLightAccent();
     const hero = (id: string, variant: string) =>
-      element("Hero", id, { variant, image: { mediaId: "loaves" }, lookTitleColor: "secondary" });
-    const site = siteWith([hero("behind", "background"), hero("beside", "split")], {
+      testNode("Hero", id, { variant, image: { mediaId: "loaves" }, lookTitleColor: "secondary" });
+    const site = testSite([hero("behind", "background"), hero("beside", "split")], {
       theme: light,
     });
 
@@ -269,7 +270,7 @@ describe("contrast on what the text is drawn on (#670)", () => {
       colors: { ...passing.colors, primary: { l: 0.9, c: 0.05, h: 250 } },
     };
     const hero = (id: string, variant: string) =>
-      element("Hero", id, {
+      testNode("Hero", id, {
         variant,
         image: { mediaId: "loaves" },
         buttonLabel: "See the menu",
@@ -277,7 +278,7 @@ describe("contrast on what the text is drawn on (#670)", () => {
         secondButtonLabel: "Book a table",
         secondButtonLink: { kind: "url", href: "https://example.com/book" },
       });
-    const site = siteWith([hero("beside", "split"), hero("behind", "background")], {
+    const site = testSite([hero("beside", "split"), hero("behind", "background")], {
       theme: pale,
     });
     const found = findIn(contrastRule, site);
@@ -297,9 +298,9 @@ describe("contrast on what the text is drawn on (#670)", () => {
 
   it("measures an element's text on its own Appearance background", () => {
     const { passing } = themeWithLightAccent();
-    const site = siteWith(
+    const site = testSite(
       [
-        element("Text", "same", {
+        testNode("Text", "same", {
           text: "<p>Hi</p>",
           lookColor: "primary",
           lookBackground: "primary",
@@ -319,9 +320,9 @@ describe("contrast on a gradient (CT-13)", () => {
     const { passing } = themeWithLightAccent();
     // Text in Brand on a Text section whose gradient runs from the page colour to Brand: it reads
     // at one end, not at the other.
-    const site = siteWith(
+    const site = testSite(
       [
-        element("TextSection", "story", {
+        testNode("TextSection", "story", {
           lookGradientDirection: "toRight",
           lookGradientFrom: "base-100",
           lookGradientTo: "primary",
@@ -342,7 +343,7 @@ describe("contrast on a gradient (CT-13)", () => {
     expect(finding?.values).not.toHaveProperty("suggested");
 
     // The same colour on the page alone reads: the gradient made it hard to read.
-    const plain = siteWith([element("TextSection", "story", { lookColor: "primary" })], {
+    const plain = testSite([testNode("TextSection", "story", { lookColor: "primary" })], {
       theme: passing,
     });
     expect(findIn(contrastRule, plain).filter(({ place }) => place.kind === "element")).toEqual([]);
@@ -351,9 +352,9 @@ describe("contrast on a gradient (CT-13)", () => {
   it("suggests a theme text colour that reads on both ends", () => {
     const { light } = themeWithLightAccent();
     // Light Accent text on a gradient between two light surfaces: Text reads on both.
-    const site = siteWith(
+    const site = testSite(
       [
-        element("TextSection", "story", {
+        testNode("TextSection", "story", {
           lookGradientDirection: "toRight",
           lookGradientFrom: "base-100",
           lookGradientTo: "base-200",
@@ -372,9 +373,9 @@ describe("contrast on a gradient (CT-13)", () => {
 
   it("measures a direction alone on Brand to Accent, as it draws (CT-10)", () => {
     const { passing } = themeWithLightAccent();
-    const site = siteWith(
+    const site = testSite(
       [
-        element("TextSection", "story", {
+        testNode("TextSection", "story", {
           lookGradientDirection: "toBottom",
           lookColor: "secondary",
         }),

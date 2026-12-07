@@ -3,26 +3,20 @@ import { findBrokenLinks } from "./broken-links.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId, SharedSectionId } from "./ids.js";
 import { SHARED_COPY_TYPE } from "./shared-sections.js";
-import { createSite, type SiteDoc } from "./site-doc.js";
+import type { SiteDoc } from "./site-doc.js";
+import { testHash, testNode, testSite } from "./testing.js";
 
 const ABOUT = "page-about" as PageId;
 
 /** A site with an About page holding an "opening-times" section, and `home` on its home page. */
 function site(home: NodeDoc[], header: NodeDoc[] = []): SiteDoc {
-  const base = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
+  const base = testSite(home, { layout: { header, footer: [] } });
   const homePage = base.pages[base.homePageId];
   if (homePage === undefined) throw new Error("no home page");
   return {
     ...base,
-    layout: { header, footer: [] },
     pages: {
       ...base.pages,
-      [base.homePageId]: { ...homePage, doc: { root: { props: {} }, content: home } },
       [ABOUT]: {
         ...homePage,
         id: ABOUT,
@@ -43,10 +37,7 @@ function site(home: NodeDoc[], header: NodeDoc[] = []): SiteDoc {
   };
 }
 
-const button = (id: string, link: unknown): NodeDoc => ({
-  type: "Hero",
-  props: { id, buttonLink: link },
-});
+const button = (id: string, link: unknown): NodeDoc => testNode("Hero", id, { buttonLink: link });
 
 describe("findBrokenLinks (F-ED-18)", () => {
   it("finds no problem with links to existing pages and sections", () => {
@@ -204,7 +195,7 @@ describe("findBrokenLinks (F-ED-18)", () => {
     ]);
     doc.media["kept" as MediaId] = {
       id: "kept" as MediaId,
-      hash: "a".repeat(64),
+      hash: testHash(),
       name: "kept",
       fileName: "kept.pdf",
       kind: "file",

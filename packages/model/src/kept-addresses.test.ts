@@ -9,16 +9,12 @@ import {
 } from "./kept-addresses.js";
 import { deletePageFrom, insertPage, renamePageIn } from "./pages.js";
 import { KEPT_ADDRESSES_MAX, keptAddressFileSchema, siteSettingsSchema } from "./settings.js";
-import { createSite, type SiteDoc, siteDocSchema } from "./site-doc.js";
+import { type SiteDoc, siteDocSchema } from "./site-doc.js";
+import { testSite } from "./testing.js";
 
 /** A site with an About us page (`about-us.html`) and a Team page in `company/`. */
 function site(): { site: SiteDoc; about: PageId; team: PageId } {
-  const made = createSite({
-    name: "Rosa's",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
+  const made = testSite();
   const about = newId("page");
   const team = newId("page");
   insertPage(made, about, "About us");

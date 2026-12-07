@@ -1,7 +1,8 @@
 import type { PageId, SiteDoc } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { levelIn } from "../check.js";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { hasPrivacyPage, privacyPageRule, siteCollects, siteEmbeds } from "./privacy.js";
 
 /** `site` with Google Analytics' Measurement ID. */
@@ -31,22 +32,22 @@ const MISSING = [{ key: "privacyPage", place: { kind: "pages" } }];
 describe("privacy page (#855, PH5-1)", () => {
   it("asks for one when a form collects visitors' details, as Should fix", () => {
     for (const form of ["ContactForm", "Form", "Newsletter"]) {
-      expect(findIn(privacyPageRule, siteWith([element(form, "ask")]))).toEqual(MISSING);
+      expect(findIn(privacyPageRule, testSite([testNode(form, "ask")]))).toEqual(MISSING);
     }
     expect(levelIn(privacyPageRule, "export")).toBe("should");
     expect(levelIn(privacyPageRule, "publish")).toBe("should");
   });
 
   it("asks for one when Google Analytics counts visits", () => {
-    expect(findIn(privacyPageRule, withAnalytics(siteWith()))).toEqual(MISSING);
+    expect(findIn(privacyPageRule, withAnalytics(testSite()))).toEqual(MISSING);
   });
 
   it("asks for nothing on a site that collects nothing", () => {
-    expect(findIn(privacyPageRule, siteWith([element("TextSection", "about")]))).toEqual([]);
+    expect(findIn(privacyPageRule, testSite([testNode("TextSection", "about")]))).toEqual([]);
   });
 
   it("is content with a page marked as the privacy page, and only a marked one", () => {
-    const site = withAnalytics(siteWith([element("ContactForm", "write")]));
+    const site = withAnalytics(testSite([testNode("ContactForm", "write")]));
 
     expect(findIn(privacyPageRule, markHome(site))).toEqual([]);
     expect(hasPrivacyPage(markHome(site))).toBe(true);
@@ -54,10 +55,10 @@ describe("privacy page (#855, PH5-1)", () => {
   });
 
   it("doesn't count a hidden form, or 'Page not found' marked as the privacy page", () => {
-    const hidden = element("ContactForm", "write", { hidden: true });
-    expect(findIn(privacyPageRule, siteWith([hidden]))).toEqual([]);
+    const hidden = testNode("ContactForm", "write", { hidden: true });
+    expect(findIn(privacyPageRule, testSite([hidden]))).toEqual([]);
 
-    const site = withAnalytics(siteWith());
+    const site = withAnalytics(testSite());
     const notFound = site.pageOrder.find((id) => site.pages[id]?.kind === "not-found") as PageId;
     const page = site.pages[notFound];
     if (page === undefined) throw new Error("no 'Page not found'");
@@ -72,12 +73,12 @@ describe("privacy page (#855, PH5-1)", () => {
   });
 
   it("says what a site collects, for its privacy page to say", () => {
-    expect(siteCollects(siteWith([element("ContactForm", "write")]))).toEqual({
+    expect(siteCollects(testSite([testNode("ContactForm", "write")]))).toEqual({
       messages: true,
       signups: false,
       visits: false,
     });
-    expect(siteCollects(withAnalytics(siteWith([element("Newsletter", "news")])))).toEqual({
+    expect(siteCollects(withAnalytics(testSite([testNode("Newsletter", "news")])))).toEqual({
       messages: false,
       signups: true,
       visits: true,
@@ -86,9 +87,9 @@ describe("privacy page (#855, PH5-1)", () => {
 
   it("says whether the site has a video or a map, for its cookie policy to say (#866)", () => {
     for (const embed of ["Video", "Map", "EmbedVideo", "EmbedMap"]) {
-      expect(siteEmbeds(siteWith([element(embed, "watch")])), embed).toBe(true);
+      expect(siteEmbeds(testSite([testNode(embed, "watch")])), embed).toBe(true);
     }
-    expect(siteEmbeds(siteWith([element("Video", "watch", { hidden: true })]))).toBe(false);
-    expect(siteEmbeds(siteWith([element("ContactForm", "write")]))).toBe(false);
+    expect(siteEmbeds(testSite([testNode("Video", "watch", { hidden: true })]))).toBe(false);
+    expect(siteEmbeds(testSite([testNode("ContactForm", "write")]))).toBe(false);
   });
 });

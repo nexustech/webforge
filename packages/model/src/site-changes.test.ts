@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
 import type { PageId } from "./ids.js";
 import { SHARED_COPY_TYPE } from "./shared-sections.js";
-import { createSite, SITE_FORMAT_VERSION, type SiteDoc, siteDocSchema } from "./site-doc.js";
+import { SITE_FORMAT_VERSION, type SiteDoc, siteDocSchema } from "./site-doc.js";
 import {
   applySiteChanges,
   pageDocumentId,
@@ -11,6 +11,7 @@ import {
   siteDocuments,
   validateSiteChanges,
 } from "./site-documents.js";
+import { testSite } from "./testing.js";
 
 // Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
 // several times that on a busy machine, so the property tests set their own timeouts.
@@ -18,14 +19,7 @@ import {
 // validateSiteChanges (R13a): a save checks only the documents it changes, yet accepts exactly what
 // checking the whole changed site would.
 
-const site = siteDocSchema.parse(
-  createSite({
-    name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
-  }),
-);
+const site = siteDocSchema.parse(testSite());
 
 /** An object nested `levels` deep, as `{ a: { a: … } }`. */
 function nested(levels: number): Record<string, unknown> {
