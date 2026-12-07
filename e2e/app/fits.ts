@@ -118,9 +118,10 @@ async function scrollAreasUnder(target: Locator): Promise<string[]> {
  *   from its last, move the focus to another inside it, never back to the same (#1650, WCAG
  *   2.1.2);
  * - 8: Tab goes round a dialog, from its first control back to it, at a person's pace (its tooltips
- *   opening), never landing on the dialog itself or leaving it (#1672, WCAG 2.1.2).
+ *   opening), never landing on the dialog itself or leaving it (#1672, WCAG 2.1.2);
+ * - 9: a select's choice cut short shows whole in its tooltip (`cutSelects`, #2050; UI rules §1).
  */
-export type FitRule = 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type FitRule = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 /** A rule broken, with what was measured, so a failure says what it saw (anti-pattern 20). */
 export type FitFault = {

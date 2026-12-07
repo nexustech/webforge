@@ -1,6 +1,7 @@
 import { type ComponentProps, useRef } from "react";
 import { cn } from "../../lib/cn.js";
-import { FIELD_SELECT_CHROME_PX, useSelectTextCut } from "../../lib/select-text-fit.js";
+import { FIELD_SELECT_CHROME_PX } from "../../lib/select-chrome.js";
+import { useSelectTextCut } from "../../lib/select-text-fit.js";
 import { fieldControlClass } from "./field-control.js";
 import { WithTooltip } from "./tooltip.js";
 

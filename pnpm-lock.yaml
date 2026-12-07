@@ -540,6 +540,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      '@webforge/editor-ui':
+        specifier: workspace:*
+        version: link:../packages/editor-ui
       '@webforge/engine':
         specifier: workspace:*
         version: link:../packages/engine

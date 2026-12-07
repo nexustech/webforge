@@ -241,8 +241,8 @@ export {
 } from "./components/ui/tooltip.js";
 export { TourCard, type TourCardProps } from "./components/ui/tour-card.js";
 export { cn } from "./lib/cn.js";
+export { FIELD_SELECT_CHROME_PX } from "./lib/select-chrome.js";
 export {
-  FIELD_SELECT_CHROME_PX,
   isSelectTextCut,
   type SelectTextFit,
   useSelectTextCut,
