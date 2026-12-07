@@ -1,6 +1,6 @@
 # Implementation plan: movement, and custom components
 
-**Status:** 🟡 Draft, with the product owner's answers of 7 Dec 2026 to its questions recorded in [section 8](#8-the-product-owners-answers). Nothing here is in `spec/04` yet and no issue exists. It turns the decisions of [product/33](../../research/product/33-motion-and-ai.md) (MO-1 to MO-13, decided 7 Dec 2026) into work items an issue can be filed from, after reading the code each one touches and the refactoring issues of [Phase 6](../../spec/04-implementation-plan.md#phase-6-foundations).
+**Status:** 🟡 Draft, with the product owner's answers of 7 Dec 2026 to its questions recorded in [section 9](#9-the-product-owners-answers). Nothing here is in `spec/04` yet; its issues are in [section 8](#8-the-issues). It turns the decisions of [product/33](../../research/product/33-motion-and-ai.md) (MO-1 to MO-13, decided 7 Dec 2026) into work items an issue can be filed from, after reading the code each one touches and the refactoring issues of [Phase 6](../../spec/04-implementation-plan.md#phase-6-foundations).
 
 **Date:** 2026-12-07
 
@@ -20,9 +20,9 @@ Seven findings change what [product/33](../../research/product/33-motion-and-ai.
 | 1   | **A new site never uses its template's stored theme.** `siteFromTemplate` replaces it with the chosen preset's values (`packages/templates/src/template.ts:141`, `apps/desktop/src/main/new-site.ts:76`)                                                                                                                                                     | MO-2 can't be done in the eight `template.json` files. It is done where a new site is made                                             |
 | 2   | **Switching theme replaces the whole theme** but the person's own colours (`switchPreset`, `renderer/theme/theme-edits.ts:629-653`)                                                                                                                                                                                                                          | A site's movement setting would be lost at a theme switch unless `switchPreset` keeps it                                               |
 | 3   | **A theme value reaches a component only as CSS,** or as `looks` and `darkGrounds` in the render context (`site-components/src/schema.ts:460-568`); and the export picks behaviours from a node's own values (`render-static.tsx:166-186`)                                                                                                                   | MO-1 needs the theme's setting in the render context, and `animate` added the way back-to-top is (`pipeline/src/build.ts:371-385`)     |
-| 4   | **"Movement" is already a label:** the hover's easing (`field.hoverEasing`, `docs/help/styling.md:50`)                                                                                                                                                                                                                                                       | MO-1's setting is called **Animations** (section 8, answer 1)                                                                          |
+| 4   | **"Movement" is already a label:** the hover's easing (`field.hoverEasing`, `docs/help/styling.md:50`)                                                                                                                                                                                                                                                       | MO-1's setting is called **Animations** (section 9, answer 1)                                                                          |
 | 5   | **"None" and "not set" are the same today** for a section's entrance: the field has no default                                                                                                                                                                                                                                                               | "A section's own setting wins" needs a way to say "follow the theme" (item M1)                                                         |
-| 6   | **Three parts of MO-5 and MO-6 meet earlier decisions.** Numbers that count up were declined in CC-11 ([#1042](https://github.com/nexustech/webforge/issues/1042)), and the Stats section's own comment says "never counted up" (`catalogue/stats.tsx:24-25`). A logo strip is BS9-6 and page transitions are BS9-9, both decided for v1.1 and not yet items | The count-up is left out (section 8, answer 2). The strip and the transitions are BS9-6 and BS9-9, not new work                        |
+| 6   | **Three parts of MO-5 and MO-6 meet earlier decisions.** Numbers that count up were declined in CC-11 ([#1042](https://github.com/nexustech/webforge/issues/1042)), and the Stats section's own comment says "never counted up" (`catalogue/stats.tsx:24-25`). A logo strip is BS9-6 and page transitions are BS9-9, both decided for v1.1 and not yet items | The count-up is left out (section 9, answer 2). The strip and the transitions are BS9-6 and BS9-9, not new work                        |
 | 7   | **A component is drawn in seven places, each at once:** the canvas, the Add panel's previews, the class collection for the site's styles, the engine's page render, the export, the preview and the CSS tab                                                                                                                                                  | A custom component is an ordinary component whose `render` returns HTML already drawn and cached; the hidden view only fills the cache |
 
 Two more, about what MO-3 and MO-4 lean on:
@@ -186,7 +186,7 @@ AS-9 is undecided and nothing of it exists. When it is decided, the pair sits be
 | b    | **A strip of logos that runs**       | `catalogue/logos.tsx`: a third layout, CSS keyframes, the items repeated with the copies hidden from screen readers, a pause on hover and focus | 1.5  | **This is BS9-6,** decided for v1.1: one item, not two. No template uses Logos, so it shows nowhere until one does                          |
 | c    | **A headline revealed word by word** | Hero and Heading; a behaviour that splits the text at run time, since the canvas gives a headline as an editor node (`basic.tsx:92-149`)        | 1.5  | Never the first section in view: `animate.js` already shows that at once. What a screen reader reads from split text is settled in the item |
 
-Numbers that count up were part of MO-5 and are left out (section 8, answer 2): CC-11 stands.
+Numbers that count up were part of MO-5 and are left out (section 9, answer 2): CC-11 stands.
 
 **Generated files for each:** `pnpm behaviours` (b, c), `pnpm catalogue-data`, story screenshots, `pipeline/test/golden/webforge.js` where `animate.js` changes.
 
@@ -295,7 +295,30 @@ Decided by the product owner, 7 Dec 2026: only they have sites made with the pre
 
 **After v1.0:** M7 and M8.
 
-## 8. The product owner's answers
+## 8. The issues
+
+Filed on 7 Dec 2026 from the items above. M6 (blocked on AS-9), F1 (written from the trial, by T3) and the build's phases have none yet.
+
+| Item                                                    | Issue                                                      | Milestone | Days |
+| ------------------------------------------------------- | ---------------------------------------------------------- | --------- | ---- |
+| M1 The theme's setting, and sections that follow it     | [#2082](https://github.com/nexustech/webforge/issues/2082) | Phase 5   | 2    |
+| M2 Cards one after another                              | [#2083](https://github.com/nexustech/webforge/issues/2083) | Phase 5   | 1    |
+| M3 The row in the Theme tab and Theme Studio            | [#2084](https://github.com/nexustech/webforge/issues/2084) | Phase 5   | 1    |
+| M4 New sites start on Subtle                            | [#2085](https://github.com/nexustech/webforge/issues/2085) | Phase 5   | 0.5  |
+| M5 What an AI is told about animations                  | [#2086](https://github.com/nexustech/webforge/issues/2086) | Phase 5   | 0.5  |
+| M5b Design guidance (DG-1)                              | [#2087](https://github.com/nexustech/webforge/issues/2087) | Phase 5   | 1    |
+| T1 The trial                                            | [#2088](https://github.com/nexustech/webforge/issues/2088) | Phase 5   | 3    |
+| T2 A type check, tried                                  | [#2089](https://github.com/nexustech/webforge/issues/2089) | Phase 5   | 0.5  |
+| T3 The ADR, the decision record and the security review | [#2090](https://github.com/nexustech/webforge/issues/2090) | Phase 5   | 1    |
+| The format floor                                        | [#2091](https://github.com/nexustech/webforge/issues/2091) | Phase 5   | 1    |
+| M7a Blur in                                             | [#2092](https://github.com/nexustech/webforge/issues/2092) | Phase 8   | 0.5  |
+| M7b A strip of logos that runs (BS9-6)                  | [#2093](https://github.com/nexustech/webforge/issues/2093) | Phase 8   | 1.5  |
+| M7c A headline revealed word by word                    | [#2094](https://github.com/nexustech/webforge/issues/2094) | Phase 8   | 1.5  |
+| M8 Transitions between pages (BS9-9)                    | [#2095](https://github.com/nexustech/webforge/issues/2095) | Phase 8   | 1.5  |
+
+Phase 5 gains 11.5 days and Phase 8 gains 5. Neither is in `spec/04`'s lists or totals yet.
+
+## 9. The product owner's answers
 
 Asked on 7 Dec 2026; the items above are written to these answers.
 
@@ -312,7 +335,7 @@ Asked on 7 Dec 2026; the items above are written to these answers.
 
 Not asked: whether #2004 comes back from Phase 9, which waits on the subscription trial (AIA-17).
 
-## 9. What isn't known
+## 10. What isn't known
 
 - Whether a view transition runs between two files opened from disk (M8's trial).
 - What movement costs a template's speed score (M4 measures it).
@@ -320,4 +343,4 @@ Not asked: whether #2004 comes back from Phase 9, which waits on the subscriptio
 - Whether React draws unchanged in the hidden view at an acceptable speed (T1).
 - The size of TypeScript 6's package and whether it gives the check T2 needs.
 - Which sites of the product owner's must be saved before the floor.
-- When the beta starts: not decided (section 8, answer 7), and the animation items, #1991 and the format floor are placed by it.
+- When the beta starts: not decided (section 9, answer 7), and the animation items, #1991 and the format floor are placed by it.
