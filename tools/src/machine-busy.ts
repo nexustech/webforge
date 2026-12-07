@@ -2,10 +2,9 @@
 // run at a time on a shared machine_).
 //
 // Usage (the root "machine-busy" script):
-//   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs (or one of
-//                          the lock's ports doesn't answer in time, as a holder on a busy machine
-//                          may not), 0 when none, and 2 when it can't list the processes or all
-//                          five of the lock's ports are unusable (one that is gets a warning line)
+//   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs, 0 when
+//                          none, and 2 when it can't list the processes or all five of the lock's
+//                          ports are unusable (one that is gets a warning line)
 //   pnpm machine-busy --claim -- <command…>
 //                          claims the machine as a heavy script does (waiting its turn), runs the
 //                          command, and exits with its code: for a heavy command that isn't a script
@@ -15,6 +14,13 @@
 // process scan shows a heavy run (`tools/src/lib/heavy-run-scan.ts`), so a run started outside the
 // scripts (`npx playwright test`), or a container that outlived its run, still counts; a claim
 // waits for those too. Only a worktree's folder name is printed, and nothing of a command line.
+//
+// A port of the lock's that accepts connections but doesn't answer in time is busy only while the
+// scan finds a heavy run: a holder slow to answer on a busy machine has its run showing. With none,
+// it's taken for something else's (a Docker or WSL port proxy with nothing behind it, say), with
+// a warning, so a loop that waits for exit 0 never waits on it forever. A claim waits on such a
+// port for a minute before it skips it (`heavy-run-lock.ts`), and a heavy script started meanwhile
+// claims the machine itself. `WEBFORGE_HEAVY_RUN_SCAN=0` turns the process scan off, for the tests.
 //
 // This file has no relative imports so Node can run it directly with type stripping: it shares
 // code through `@webforge/tools/lib/…` (tools/README.md).
@@ -27,6 +33,7 @@ import {
   holderOfAny,
   type PortsHolding,
   runClaimed,
+  SILENT,
   StrangerOnPortError,
   thisWorktree,
 } from "@webforge/tools/lib/heavy-run-lock";
@@ -49,7 +56,8 @@ function line(run: string, where: string, notes: readonly string[]): string {
 
 /**
  * What to print, and the exit code: 1 while a heavy run is going (the lock's holder, or one the
- * scan found), 0 when none is. The holder's run, if the scan found it too, is listed once.
+ * scan found), 0 when none is. The holder's run, if the scan found it too, is listed once, and a
+ * port that didn't answer in time after the runs.
  */
 export function report(
   runs: readonly HeavyRun[],
@@ -80,22 +88,19 @@ export function report(
       ]),
     );
   }
-  const silent = unanswered.map(
-    (port) =>
-      `  port ${port} of the heavy-run lock's didn't answer in time, as a heavy run's may not ` +
-      "on a busy machine",
-  );
-  if (lines.length === 0 && silent.length === 0) {
+  if (lines.length === 0) {
     return { text: "No heavy run is going on this machine.", exitCode: 0 };
   }
   const count = lines.length === 1 ? "1 heavy run is" : `${lines.length} heavy runs are`;
   return {
     text: [
-      lines.length === 0
-        ? "A heavy run may be going on this machine:"
-        : `${count} going on this machine:`,
+      `${count} going on this machine:`,
       ...lines,
-      ...silent,
+      ...unanswered.map(
+        (port) =>
+          `  port ${port} of the heavy-run lock's didn't answer in time, as a heavy run's may ` +
+          "not on a busy machine",
+      ),
       "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
     ].join("\n"),
     exitCode: 1,
@@ -117,19 +122,31 @@ export function claimedCommand(
 
 /**
  * What the lock's ports say, as the report needs it: the holder, or none; the ports that didn't
- * answer in time, when none is held; and a warning for each port that's something else's. Throws
+ * answer in time, when none is held and the scan finds a run (`running`); and a warning for each
+ * port that's something else's, one that doesn't answer while no run is going included. Throws
  * {@link StrangerOnPortError} when every one is.
  */
-export function holderIn(found: PortsHolding): {
+export function holderIn(
+  found: PortsHolding,
+  running: boolean,
+): {
   readonly holder: Holder | undefined;
   readonly unanswered: readonly number[];
   readonly warnings: readonly string[];
 } {
   if (found.kind === "stranger") throw new StrangerOnPortError(found.strangers);
+  const silent =
+    found.kind === "unknown" && !running
+      ? found.unanswered.map(({ port }) => ({ port, why: `${SILENT}, and no heavy run is going` }))
+      : [];
+  const strangers = [...found.strangers, ...silent].toSorted((one, other) => one.port - other.port);
+  if (found.kind === "unknown" && !running && !found.anyFree) {
+    throw new StrangerOnPortError(strangers);
+  }
   return {
     holder: found.kind === "held" ? found.holder : undefined,
-    unanswered: found.kind === "unknown" ? found.unanswered.map(({ port }) => port) : [],
-    warnings: found.strangers.map(
+    unanswered: found.kind === "unknown" && running ? found.unanswered.map(({ port }) => port) : [],
+    warnings: strangers.map(
       ({ port, why }) =>
         `Warning: port ${port}, one of the heavy-run lock's, is taken by something else (${why}); ` +
         "the lock uses another.",
@@ -157,9 +174,14 @@ if (import.meta.main) {
         }),
       );
     }
-    const found = holderIn(await holderOfAny(heavyRunPorts(process.env)));
+    const ports = await holderOfAny(heavyRunPorts(process.env));
+    if (ports.kind === "stranger") throw new StrangerOnPortError(ports.strangers);
+    const runs =
+      process.env.WEBFORGE_HEAVY_RUN_SCAN === "0"
+        ? []
+        : await scanMachine({ platform: process.platform });
+    const found = holderIn(ports, runs.length > 0);
     for (const warning of found.warnings) console.error(warning);
-    const runs = await scanMachine({ platform: process.platform });
     const here = resolve(import.meta.dirname, "../..").replaceAll("\\", "/");
     const { text, exitCode } = report(runs, here, found.holder, found.unanswered);
     console.log(text);

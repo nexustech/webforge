@@ -23,9 +23,11 @@ import { z } from "zod";
 // on. One that's reserved (Windows reserves ranges for Hyper-V and WSL, which change on restart,
 // and its dynamic range can start at 1024) or used by another program is skipped: one that can't
 // be listened on, or whose listener answers with something other than the greeting. A listener
-// that doesn't answer in time may be a holder on a busy machine, so it's never skipped: the claim
-// waits and asks again. A claimer that gets a port then looks at the others, and lets go if a
-// holder sits on one of them, or one doesn't answer in time, so two claimers that a passing
+// that doesn't answer in time may be a holder on a busy machine, so the claim waits and asks
+// again; only once it has stayed silent for a minute while the process scan finds no heavy run is
+// it skipped as something else's (a Docker or WSL port proxy with nothing behind it, say). A
+// claimer that gets a port then looks at the others, and lets go if a holder sits on one of them,
+// or one doesn't answer in time (unless it's been skipped so), so two claimers that a passing
 // stranger sent to different ports can't both run. Until it has looked, its answer says
 // `"checking": true`, and who holds the lock is one that has looked. With all five unusable the
 // claim stops (exit 2), saying what to do.
@@ -91,6 +93,8 @@ export type PortsHolding =
       readonly kind: "unknown";
       readonly unanswered: readonly Unanswered[];
       readonly strangers: readonly Stranger[];
+      /** Whether another port is free: if not, every port is unanswered or a stranger's. */
+      readonly anyFree: boolean;
     }
   | { readonly kind: "stranger"; readonly strangers: readonly Stranger[] };
 
@@ -190,8 +194,10 @@ export function clock(date: Date): string {
 export type Waiting =
   /** Another run holds the lock. */
   | { readonly kind: "held"; readonly holder: Holder }
-  /** One of the lock's ports didn't answer in time. */
+  /** One of the lock's ports accepts connections but doesn't answer, not yet for a minute. */
   | { readonly kind: "unanswered"; readonly port: number }
+  /** Not a wait: a port that never answered, with no heavy run going, is skipped from now on. */
+  | { readonly kind: "skipping"; readonly port: number }
   /** The process scan finds heavy runs that hold no lock. */
   | { readonly kind: "running"; readonly runs: readonly HeavyRun[] }
   /** The process list couldn't be read. */
@@ -212,9 +218,13 @@ export function waitingLine(waiting: Waiting): string {
     }
     case "unanswered":
       return (
-        `Waiting: port ${waiting.port}, one of the heavy-run lock's, didn't answer in time, as a ` +
-        "heavy run's may not on a busy machine. If this goes on, something else is listening " +
-        "there: set WEBFORGE_HEAVY_RUN_PORT to a free port, the same in every session."
+        `Waiting: port ${waiting.port} accepts connections but doesn't answer; waiting up to a ` +
+        "minute in case it's a heavy run starting, then skipping it."
+      );
+    case "skipping":
+      return (
+        `Skipping port ${waiting.port}: it accepts connections but never answers, and no heavy ` +
+        "run is going, so it's something else's."
       );
     case "running": {
       const names = waiting.runs.map((each) => {
@@ -239,7 +249,8 @@ function waitingKey(waiting: Waiting): string {
     case "held":
       return `held ${waiting.holder.pid} ${waiting.holder.started.toISOString()}`;
     case "unanswered":
-      return `unanswered ${waiting.port}`;
+    case "skipping":
+      return `${waiting.kind} ${waiting.port}`;
     case "running":
       return `running ${waiting.runs
         .map((each) => `${each.run} ${each.worktree} ${each.started?.toISOString()}`)
@@ -382,10 +393,9 @@ export async function holderOfAny(
   const held = runningHolder(holdings);
   if (held !== undefined) return { kind: "held", ...held, strangers };
   const unanswered = unansweredIn(holdings);
-  if (unanswered.length > 0) return { kind: "unknown", unanswered, strangers };
-  return holdings.some(({ holding }) => holding.kind === "free")
-    ? { kind: "free", strangers }
-    : { kind: "stranger", strangers };
+  const anyFree = holdings.some(({ holding }) => holding.kind === "free");
+  if (unanswered.length > 0) return { kind: "unknown", unanswered, strangers, anyFree };
+  return anyFree ? { kind: "free", strangers } : { kind: "stranger", strangers };
 }
 
 /** A port listened on: the lock, answering as checking until `passed` says it has looked. */
@@ -440,15 +450,32 @@ function sleep(ms: number): Promise<void> {
 /** Who claims: the run and its worktree (a folder name; a path is cut to its last folder). */
 export type Claimant = { readonly run: string; readonly worktree: string; readonly pid: number };
 
+/** Why a port that accepts connections but never answers is taken for something else's. */
+export const SILENT = "it accepts connections but never answers";
+
+/**
+ * How {@link claim} asks: the times, and what {@link waitAndClaim} has learnt across claims.
+ */
+export type ClaimOptions = AskTimes & {
+  /**
+   * Ports that have accepted connections without answering for {@link UNKNOWN_PORT_GRACE_MS}
+   * while no heavy run was going: no answer from one is something else's, not a holder's.
+   */
+  readonly silent?: ReadonlySet<number>;
+  /** Told what each port said, each time it's asked, and "free" when it's listened on. */
+  readonly observe?: (port: number, holding: Holding) => void;
+};
+
 /**
  * Claims one port for `claimant` once: the port listened on (dated now), or who holds it, or that
  * it didn't answer in time, or that it's something else's. A holder that lets go while it's asked
- * is tried again, and so is a port that doesn't answer, twice.
+ * is tried again, and so is a port that doesn't answer, twice. A silent port's no answer is
+ * something else's.
  */
 async function claimPort(
   claimant: Claimant,
   port: number,
-  times: AskTimes,
+  options: ClaimOptions,
 ): Promise<({ readonly kind: "claimed" } & Listening) | Exclude<Holding, { kind: "free" }>> {
   const holder = (): Holder => ({
     run: claimant.run,
@@ -459,12 +486,19 @@ async function claimPort(
   let unanswered = 0;
   for (let attempt = 0; attempt < 20; attempt++) {
     const listening = await listen(holder(), port);
-    if (typeof listening !== "string") return { kind: "claimed", ...listening };
+    if (typeof listening !== "string") {
+      options.observe?.(port, { kind: "free" });
+      return { kind: "claimed", ...listening };
+    }
     if (listening !== "EADDRINUSE") {
       return { kind: "stranger", why: `it can't be listened on: ${listening}` };
     }
-    const holding = await holderOf(port, times);
+    const holding = await holderOf(port, options);
+    options.observe?.(port, holding);
     if (holding.kind === "held" || holding.kind === "stranger") return holding;
+    if (holding.kind === "unknown" && options.silent?.has(port)) {
+      return { kind: "stranger", why: SILENT };
+    }
     // No answer may be a holder starting, stopping or slow: ask again, a little later, twice.
     if (holding.kind === "unknown" && ++unanswered > 2) return holding;
     await sleep(holding.kind === "free" ? 10 : 200);
@@ -476,18 +510,19 @@ async function claimPort(
  * Claims the machine for `claimant` once, on the first of `ports` that isn't something else's: the
  * lock, or who holds it, or a port that didn't answer in time, or that every port is something
  * else's. Having got a port, it looks at the others and lets go if a holder sits on one (one still
- * looking too) or one doesn't answer in time. Each listens before it looks, so of two claimers on
- * different ports the later one always sees the other: they never both run (both may let go,
- * which is why {@link waitAndClaim} waits a random while after letting go).
+ * looking too) or one doesn't answer in time (unless it's silent: `options.silent`). Each listens
+ * before it looks, so of two claimers on different ports the later one always sees the other:
+ * they never both run (both may let go, which is why {@link waitAndClaim} waits a random while
+ * after letting go).
  */
 export async function claim(
   claimant: Claimant,
   ports: readonly number[],
-  times: AskTimes = {},
+  options: ClaimOptions = {},
 ): Promise<Claim> {
   const strangers: Stranger[] = [];
   for (const port of ports) {
-    const result = await claimPort(claimant, port, times);
+    const result = await claimPort(claimant, port, options);
     if (result.kind === "held") return { kind: "held", holder: result.holder };
     if (result.kind === "unknown") return { kind: "unknown", port, why: result.why };
     if (result.kind === "stranger") {
@@ -496,14 +531,15 @@ export async function claim(
     }
     const others = await ask(
       ports.filter((other) => other !== port),
-      times,
+      options,
     );
+    for (const other of others) options.observe?.(other.port, other.holding);
     const held = runningHolder(others);
     if (held !== undefined) {
       await result.lock.release();
       return { kind: "held", holder: held.holder, backedOff: true };
     }
-    const [unanswered] = unansweredIn(others);
+    const [unanswered] = unansweredIn(others).filter((each) => !options.silent?.has(each.port));
     if (unanswered !== undefined) {
       await result.lock.release();
       return { kind: "unknown", ...unanswered, backedOff: true };
@@ -539,7 +575,18 @@ export type WaitOptions = AskTimes & {
   readonly scan?: Scan;
   /** How often to scan again while the scan finds a run (15 seconds). */
   readonly scanPollMs?: number;
+  /** How long a port may not answer before it can be skipped ({@link UNKNOWN_PORT_GRACE_MS}). */
+  readonly unknownGraceMs?: number;
 };
+
+/**
+ * How long a port of the lock's may accept connections without answering before a claim skips
+ * it, if no heavy run is going then (a minute). A holder answers within 2 seconds unless the
+ * machine is very busy, and then its run shows in the process scan; one still checking answers
+ * too. A listener that accepts and stays silent past this (a Docker or WSL port proxy with nothing
+ * behind it, say) is something else's.
+ */
+export const UNKNOWN_PORT_GRACE_MS = 60_000;
 
 /** What the scan says to wait for: the runs it finds, its failure, or nothing. */
 async function scanned(scan: Scan): Promise<Waiting | undefined> {
@@ -554,7 +601,9 @@ async function scanned(scan: Scan): Promise<Waiting | undefined> {
 /**
  * Claims the machine, waiting for as long as another run holds it, a port doesn't answer, or the
  * scan finds a run: it never gives up (a wait that times out would start a heavy run beside
- * another). Throws {@link StrangerOnPortError} when every port is something else's.
+ * another). A port that hasn't answered for `unknownGraceMs` is skipped from then on, if the scan
+ * then finds no run (or there's no scan). Throws {@link StrangerOnPortError} when every port is
+ * something else's.
  */
 export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Promise<Lock> {
   const {
@@ -565,7 +614,19 @@ export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Pr
     remindMs = 180_000,
     backOffMs = [500, 3_000],
     scanPollMs = 15_000,
+    unknownGraceMs = UNKNOWN_PORT_GRACE_MS,
   } = options;
+  // When each port began not answering, and those found silent, across this wait's claims.
+  const unansweredSince = new Map<number, number>();
+  const silent = new Set<number>();
+  const observe = (port: number, holding: Holding) => {
+    if (holding.kind !== "unknown") {
+      unansweredSince.delete(port);
+      silent.delete(port);
+    } else if (!unansweredSince.has(port)) {
+      unansweredSince.set(port, Date.now());
+    }
+  };
   let told: { readonly key: string; readonly at: number } | undefined;
   const tell = (waiting: Waiting) => {
     const key = waitingKey(waiting);
@@ -576,7 +637,7 @@ export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Pr
   };
   const [least, most] = backOffMs;
   for (;;) {
-    const result = await claim(claimant, ports, options);
+    const result = await claim(claimant, ports, { ...options, silent, observe });
     if (result.kind === "stranger") throw new StrangerOnPortError(result.strangers);
     if (result.kind === "claimed") {
       const waiting = scan === undefined ? undefined : await scanned(scan);
@@ -586,6 +647,21 @@ export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Pr
       tell(waiting);
       await sleep(scanPollMs);
       continue;
+    }
+    if (result.kind === "unknown") {
+      const since = unansweredSince.get(result.port) ?? Date.now();
+      if (Date.now() - since >= unknownGraceMs) {
+        // Past the grace, a port that still doesn't answer is a holder's only if its run shows.
+        const waiting = scan === undefined ? undefined : await scanned(scan);
+        if (waiting === undefined) {
+          silent.add(result.port);
+          tell({ kind: "skipping", port: result.port });
+        } else {
+          tell(waiting);
+          await sleep(scanPollMs);
+        }
+        continue;
+      }
     }
     tell(
       result.kind === "held"

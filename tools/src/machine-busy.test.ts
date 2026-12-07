@@ -113,33 +113,49 @@ describe("the lock's ports", () => {
 
   it("gives the holder, none when it's free, and stops when every port is a stranger's", () => {
     const holder: Holder = { run: "e2e", worktree: "w", pid: 1, started: new Date() };
-    expect(holderIn({ kind: "held", holder, port: 28733, strangers: [] })).toEqual({
+    expect(holderIn({ kind: "held", holder, port: 28733, strangers: [] }, false)).toEqual({
       holder,
       unanswered: [],
       warnings: [],
     });
-    expect(holderIn({ kind: "free", strangers: [] })).toEqual({
+    expect(holderIn({ kind: "free", strangers: [] }, false)).toEqual({
       holder: undefined,
       unanswered: [],
-      warnings: [],
-    });
-    const late = { port: 28743, why: "it didn't answer in time" };
-    expect(holderIn({ kind: "unknown", unanswered: [late], strangers: [] })).toEqual({
-      holder: undefined,
-      unanswered: [28743],
       warnings: [],
     });
     const strangers = [
       { port: 28733, why },
       { port: 28743, why },
     ];
-    expect(() => holderIn({ kind: "stranger", strangers })).toThrow(StrangerOnPortError);
+    expect(() => holderIn({ kind: "stranger", strangers }, true)).toThrow(StrangerOnPortError);
+  });
+
+  it("counts a port that doesn't answer as busy only while the scan finds a run", () => {
+    const late = { port: 28743, why: "it didn't answer in time" };
+    const unknown = (anyFree: boolean) =>
+      ({ kind: "unknown", unanswered: [late], strangers: [], anyFree }) as const;
+    expect(holderIn(unknown(true), true)).toEqual({
+      holder: undefined,
+      unanswered: [28743],
+      warnings: [],
+    });
+    expect(holderIn(unknown(true), false)).toEqual({
+      holder: undefined,
+      unanswered: [],
+      warnings: [
+        "Warning: port 28743, one of the heavy-run lock's, is taken by something else (it " +
+          "accepts connections but never answers, and no heavy run is going); the lock uses another.",
+      ],
+    });
+    // With no port free, every one is unusable.
+    expect(() => holderIn(unknown(false), false)).toThrow(StrangerOnPortError);
+    expect(holderIn(unknown(false), true)).toMatchObject({ unanswered: [28743] });
   });
 
   it("is free, exit 0, with a warning, when a stranger sits on the first port only", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, "HTTP/1.1 400 Bad Request\r\n\r\n");
-    const { holder, warnings } = holderIn(await holderOfAny([first, second]));
+    const { holder, warnings } = holderIn(await holderOfAny([first, second]), false);
     expect(warnings).toEqual([
       `Warning: port ${first}, one of the heavy-run lock's, is taken by something else (${why}); ` +
         "the lock uses another.",
@@ -147,18 +163,22 @@ describe("the lock's ports", () => {
     expect(report([], "/x/stream-b", holder)).toMatchObject({ exitCode: 0 });
   });
 
-  it("counts the machine busy, exit 1, when a port doesn't answer in time, never a stranger", async () => {
+  it("is free, exit 0, with a warning, when a port never answers and no run is going", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
-    const found = holderIn(await holderOfAny([first, second], { answerMs: 200 }));
-    expect(found).toEqual({ holder: undefined, unanswered: [first], warnings: [] });
-    expect(report([], "/x/stream-b", found.holder, found.unanswered)).toEqual({
-      text: [
-        "A heavy run may be going on this machine:",
-        `  port ${first} of the heavy-run lock's didn't answer in time, as a heavy run's may not ` +
-          "on a busy machine",
-        "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
-      ].join("\n"),
+    const ports = await holderOfAny([first, second], { answerMs: 200 });
+    const found = holderIn(ports, false);
+    expect(found.warnings).toEqual([
+      `Warning: port ${first}, one of the heavy-run lock's, is taken by something else (it ` +
+        "accepts connections but never answers, and no heavy run is going); the lock uses another.",
+    ]);
+    expect(report([], "/x/stream-b", found.holder, found.unanswered)).toMatchObject({
+      exitCode: 0,
+    });
+    // While the scan finds a run, it's busy, and the port is listed after the run.
+    const run = { run: "e2e" as const, worktree: STREAM_A, started: undefined };
+    const busy = holderIn(ports, true);
+    expect(report([run], "/x/stream-b", busy.holder, busy.unanswered)).toMatchObject({
       exitCode: 1,
     });
   });
@@ -204,13 +224,17 @@ describe("machine-busy.ts, run", () => {
   );
 
   it(
-    "is busy, exit 1, while a port of the lock's doesn't answer, naming it",
+    "never stays busy on a port that accepts connections but never answers, with no run going",
     async () => {
       const port = await freePort();
       await server(port, undefined);
-      const { code, stdout } = await runNode([SCRIPT], { env: claimingEnv(port) });
-      expect(code).toBe(1);
-      expect(stdout).toContain(`port ${port} of the heavy-run lock's didn't answer in time`);
+      // The tests' environment turns the scan off: no run is going. Its only port is unusable.
+      const { code, stderr } = await runNode([SCRIPT], { env: claimingEnv(port) });
+      expect(code).toBe(2);
+      expect(stderr).toContain(
+        `Port ${port} is taken by something else (it accepts connections but never answers, ` +
+          "and no heavy run is going).",
+      );
     },
     SPAWNED,
   );

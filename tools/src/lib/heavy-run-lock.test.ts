@@ -25,6 +25,7 @@ import {
   StrangerOnPortError,
   shouldClaim,
   thisWorktree,
+  UNKNOWN_PORT_GRACE_MS,
   type Waiting,
   waitAndClaim,
   waitingLine,
@@ -334,7 +335,7 @@ describe("claim and waitAndClaim, in this process", () => {
     expect(await holderOf(port)).toEqual({ kind: "held", holder: lock.holder });
   });
 
-  it("waits on a port that doesn't answer in time, never taking it for a stranger's", async () => {
+  it("waits on a port that doesn't answer in time, within the grace never taking it for a stranger's", async () => {
     const port = await freePort();
     const silent = await server(port, undefined);
     expect(await claim(claimant("check"), [port], { answerMs: 100 })).toEqual({
@@ -562,6 +563,7 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
       kind: "unknown",
       unanswered: [{ port: first, why: "it didn't answer in time" }],
       strangers: [],
+      anyFree: true,
     });
   });
 
@@ -580,6 +582,141 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     for (const port of all) expect(error.message).toContain(`${port} (it answered something else)`);
     expect(error.message).toContain("netsh int ipv4 show excludedportrange protocol=tcp");
     expect(error.message).toContain("WEBFORGE_HEAVY_RUN_PORT");
+  });
+});
+
+describe("a port that accepts connections but never answers", () => {
+  const server = serverFactory();
+  const other: HeavyRun = { run: "e2e", worktree: "/home/sam/stream-a", started: undefined };
+  // Longer than a claim's three tries at a silent port (about half a second here).
+  const GRACE = 1_500;
+
+  it("is a minute's grace by default", () => {
+    expect(UNKNOWN_PORT_GRACE_MS).toBe(60_000);
+  });
+
+  it("is skipped once it has been silent past the grace and the scan is clear", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(first, undefined);
+    const told: Waiting[] = [];
+    const started = Date.now();
+    const lock = await waitAndClaim(claimant("check"), {
+      ports: [first, second],
+      onWait: (each) => told.push(each),
+      pollMs: 20,
+      answerMs: 50,
+      unknownGraceMs: GRACE,
+      scan: async () => [],
+    });
+    locks.push(lock);
+    expect(lock.port).toBe(second);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
+    expect(told).toEqual([
+      { kind: "unanswered", port: first },
+      { kind: "skipping", port: first },
+    ]);
+  });
+
+  it("is skipped past the grace with no scan, as nothing shows a run", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(first, undefined);
+    const lock = await waitAndClaim(claimant("check"), {
+      ports: [first, second],
+      onWait: () => {},
+      pollMs: 20,
+      answerMs: 50,
+      unknownGraceMs: GRACE,
+    });
+    locks.push(lock);
+    expect(lock.port).toBe(second);
+  });
+
+  it("is waited on, past the grace too, while the scan finds a heavy run", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(first, undefined);
+    let busy = true;
+    const told: Waiting[] = [];
+    let lock: Lock | undefined;
+    const waiting = waitAndClaim(claimant("check"), {
+      ports: [first, second],
+      onWait: (each) => told.push(each),
+      pollMs: 20,
+      answerMs: 50,
+      unknownGraceMs: GRACE,
+      scanPollMs: 20,
+      scan: async () => (busy ? [other] : []),
+    }).then((claimed) => {
+      lock = claimed;
+      locks.push(claimed);
+      return claimed;
+    });
+    await new Promise((done) => setTimeout(done, GRACE + 1_000));
+    expect(lock).toBeUndefined();
+    expect(told).toEqual([
+      { kind: "unanswered", port: first },
+      { kind: "running", runs: [other] },
+    ]);
+    busy = false;
+    expect((await waiting).port).toBe(second);
+    expect(told.at(-1)).toEqual({ kind: "skipping", port: first });
+  });
+
+  it("makes a claimer that holds another port let go only within the grace", async () => {
+    const [first = 0, second = 0] = await freePorts(2);
+    await server(second, undefined);
+    // Within the grace, a claim that gets the first port lets go of it.
+    expect(await claim(claimant("check"), [first, second], { answerMs: 50 })).toEqual({
+      kind: "unknown",
+      port: second,
+      why: "it didn't answer in time",
+      backedOff: true,
+    });
+    // Once it's known to be silent, the claim keeps the port, and skips it when looking for one.
+    const silent = new Set([second]);
+    const kept = await claim(claimant("check"), [first, second], { answerMs: 50, silent });
+    if (kept.kind !== "claimed") throw new Error(kept.kind);
+    expect(kept.lock.port).toBe(first);
+    await kept.lock.release();
+    const skipped = await claim(claimant("check"), [second, first], { answerMs: 50, silent });
+    if (skipped.kind !== "claimed") throw new Error(skipped.kind);
+    locks.push(skipped.lock);
+    expect(skipped.lock.port).toBe(first);
+    // A waiting claimer gets there itself: it backs off until the grace is past, then keeps it.
+    await skipped.lock.release();
+    const told: Waiting[] = [];
+    const started = Date.now();
+    const lock = await waitAndClaim(claimant("check"), {
+      ports: [first, second],
+      onWait: (each) => told.push(each),
+      pollMs: 20,
+      backOffMs: [10, 20],
+      answerMs: 50,
+      unknownGraceMs: GRACE,
+      scan: async () => [],
+    });
+    locks.push(lock);
+    expect(lock.port).toBe(first);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
+    expect(told).toEqual([
+      { kind: "unanswered", port: second },
+      { kind: "skipping", port: second },
+    ]);
+  });
+
+  it("stops the claim when it's the only port: every port is unusable", async () => {
+    const port = await freePort();
+    await server(port, undefined);
+    const waiting = waitAndClaim(claimant("check"), {
+      ports: [port],
+      onWait: () => {},
+      pollMs: 20,
+      answerMs: 50,
+      unknownGraceMs: GRACE,
+      scan: async () => [],
+    });
+    await expect(waiting).rejects.toThrow(
+      `Port ${port} is taken by something else (it accepts connections but never answers).`,
+    );
   });
 });
 
@@ -811,9 +948,12 @@ describe("the settings", () => {
         "unknown worktree, which run without holding the lock (pnpm machine-busy lists them).",
     );
     expect(waitingLine({ kind: "unanswered", port: 28733 })).toBe(
-      "Waiting: port 28733, one of the heavy-run lock's, didn't answer in time, as a heavy run's " +
-        "may not on a busy machine. If this goes on, something else is listening there: set " +
-        "WEBFORGE_HEAVY_RUN_PORT to a free port, the same in every session.",
+      "Waiting: port 28733 accepts connections but doesn't answer; waiting up to a minute in " +
+        "case it's a heavy run starting, then skipping it.",
+    );
+    expect(waitingLine({ kind: "skipping", port: 28733 })).toBe(
+      "Skipping port 28733: it accepts connections but never answers, and no heavy run is " +
+        "going, so it's something else's.",
     );
     expect(waitingLine({ kind: "unscanned", why: "ps couldn't list the processes." })).toBe(
       "Waiting: the process list couldn't be read (ps couldn't list the processes.); trying again.",
