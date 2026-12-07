@@ -540,9 +540,10 @@ export type RenderContext = SiteBindings & {
    */
   readonly looks?: Looks;
   /**
-   * The theme's Animations (5.44, MO-1): a section that doesn't set its own entrance moves in as
-   * they say (`sectionEntrance`). Set by the export only: the canvas never plays an entrance, and
-   * the editor's Preview is an export build. None is Off.
+   * The theme's Animations (5.44, MO-1): a page's own section that doesn't set its own entrance
+   * moves in as they say (`sectionEntrance`); what a section holds is rendered without them. Set by
+   * the export only: the canvas never plays an entrance, and the editor's Preview is an export
+   * build. None is Off.
    */
   readonly animations?: ThemeAnimations;
   /**

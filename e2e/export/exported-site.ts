@@ -76,8 +76,8 @@ export const HIDING_HEADER_SITE_DIR = join(EXPORTED_SITE_DIR, "hiding-header");
 
 /**
  * Where the setup exports the fixture's home page with no entrance of its own anywhere, its theme's
- * Animations Lively and its FAQ set to None (5.44, MO-1), inside the fixture's folder so CI uploads
- * it with it.
+ * Animations Lively and its "Fresh every day" Section set to None (5.44, MO-1), inside the
+ * fixture's folder so CI uploads it with it.
  */
 export const ANIMATED_SITE_DIR = join(EXPORTED_SITE_DIR, "animated");
 

@@ -622,6 +622,38 @@ describe("your own themes (2.23, PH2-17)", () => {
     ]);
   });
 
+  it("keeps the site's Animations when a new theme is made from any base, asking nothing for them (5.44)", async () => {
+    const site = starterSite();
+    site.theme = { ...site.theme, animations: "lively" };
+    const { session, theme } = setUp(site);
+    const bistro = themePreset("bistro");
+    if (bistro === undefined) throw new Error("no Bistro");
+
+    // From a preset, which has none: the site keeps moving.
+    await createOwnTheme(session, answering(true), bistro, "Shop");
+    expect(theme().animations).toBe("lively");
+    // From one of the person's own that was kept with its own value: the site's stays.
+    await createOwnTheme(session, answering(true), { ...bistro, animations: "off" }, "Calm");
+    expect(theme().animations).toBe("lively");
+    // A base that differs from the site's theme only in Animations changes no page: nothing asked.
+    const quiet = answering(false);
+    expect(await createOwnTheme(session, quiet, { ...theme(), animations: "subtle" }, "Same")).toBe(
+      true,
+    );
+    expect(quiet.confirmSiteWide).not.toHaveBeenCalled();
+    expect(theme().animations).toBe("lively");
+
+    // A site that never set them doesn't take a base's.
+    const still = setUp(starterSite());
+    await createOwnTheme(
+      still.session,
+      answering(true),
+      { ...bistro, animations: "lively" },
+      "Shop",
+    );
+    expect(still.theme().animations).toBeUndefined();
+  });
+
   it("renames one: the site's theme in one step if it's that one, My themes either way", async () => {
     const { session, labels, theme } = setUp();
     await createOwnTheme(session, undefined, DEFAULT_THEME, "Shop");

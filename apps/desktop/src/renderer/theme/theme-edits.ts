@@ -647,9 +647,7 @@ export async function switchPreset(
       ...brought,
       ...kept.filter(({ id }) => !brought.some((each) => each.id === id)),
     ];
-    const { animations: _brought, ...look } = next;
-    const animations = draft.theme.animations;
-    const theme = { ...look, ...(animations === undefined ? {} : { animations }) };
+    const theme = withSiteAnimations(next, draft.theme);
     draft.theme =
       ownColors.length === 0 && next.ownColors === undefined ? theme : { ...theme, ownColors };
   });
@@ -764,15 +762,27 @@ export function setPairing(
 
 /** Whether `a` and `b` look the same on the page: the same tokens, whatever they're named (2.23). */
 function looksTheSame(a: ThemeTokens, b: ThemeTokens): boolean {
-  const { own: _a, ...aTokens } = a;
-  const { own: _b, ...bTokens } = b;
+  // The site's Animations aren't part of the look: a theme taken never changes them (5.44).
+  const { own: _a, animations: _aMoves, ...aTokens } = a;
+  const { own: _b, animations: _bMoves, ...bTokens } = b;
   return sameJson(aTokens, bTokens);
 }
 
 /**
+ * `next`, a theme the site takes (a preset, or one of the person's own), with the site's own
+ * Animations rather than any `next` brings (5.44, MO-1): they're the site's choice, not the look's,
+ * so taking a theme never turns movement on or off.
+ */
+function withSiteAnimations(next: ThemeTokens, site: ThemeTokens): ThemeTokens {
+  const { animations: _brought, ...look } = next;
+  return site.animations === undefined ? look : { ...look, animations: site.animations };
+}
+
+/**
  * Creates one of the person's own themes (Theme Studio's *New theme*, 2.23): `base`'s tokens under
- * `name`, as the site's theme. Asked first when it changes how every page looks (D7), not when it
- * starts from the site's theme as it is; then one step, "Created theme “Shop”".
+ * `name`, as the site's theme, with the site's own Animations (5.44). Asked first when it changes how
+ * every page looks (D7), not when it starts from the site's theme as it is; then one step, "Created
+ * theme “Shop”".
  */
 export async function createOwnTheme(
   session: ThemeSession,
@@ -789,7 +799,10 @@ export async function createOwnTheme(
     }));
   if (!ok) return false;
   session.edit("props", t("theme.history.created", { name }), (draft) => {
-    draft.theme = { ...copyTheme(base), own: { id: newId("theme"), name } };
+    draft.theme = {
+      ...withSiteAnimations(copyTheme(base), draft.theme),
+      own: { id: newId("theme"), name },
+    };
   });
   return true;
 }

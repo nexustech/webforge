@@ -90,6 +90,11 @@ const THEME_ENTRANCE: Readonly<Record<ThemeAnimations, Entrance>> = {
   lively: "slideUp",
 };
 
+/** Whether the theme's Animations move anything: Subtle or Lively, not Off nor absent (5.44). */
+export function themeMoves(animations: ThemeAnimations | undefined): boolean {
+  return THEME_ENTRANCE[animations ?? "off"] !== "none";
+}
+
 /**
  * A section's entrance values with the entrance it draws (5.44, MO-1): its own, if it moves; none
  * for **None**; otherwise, unset or **Same as theme**, the theme's Animations (none when Off or

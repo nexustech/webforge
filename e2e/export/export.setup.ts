@@ -775,8 +775,9 @@ setup("export a site whose Header hides on the way down (HH-7)", async () => {
 setup("export a site whose theme moves its sections in (5.44, MO-1)", async () => {
   const sample = sampleSite();
   rmSync(ANIMATED_SITE_DIR, { recursive: true, force: true });
-  // No entrance of its own anywhere, so only the theme's moves a section; the FAQ stays still.
-  const still = { Faq: "none" };
+  // No entrance of its own anywhere, so only the theme's moves a section; the page's own "Fresh
+  // every day" Section is set to None.
+  const still = { fresh: "none" };
   // Its pages without their files, through the pipeline alone: only the sections matter here.
   const pages = await exportSnapshot(
     {

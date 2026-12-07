@@ -1,4 +1,4 @@
-import type { NodeDoc } from "@webforge/model";
+import type { NodeDoc, ThemeAnimations } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { EDITOR_RENDER_CONTEXT } from "./library.js";
@@ -11,6 +11,7 @@ import {
   hoverClasses,
   PICTURE_HOVER_FIELDS,
   sectionEntrance,
+  themeMoves,
 } from "./motion.js";
 import { renderNodesToHtml } from "./render-static.js";
 
@@ -94,6 +95,14 @@ describe("the theme's Animations (5.44, MO-1)", () => {
       expect(sectionEntrance({ entrance }, "off").entrance).toBe("none");
       expect(sectionEntrance({ entrance }, undefined).entrance).toBe("none");
     }
+    // What the export adds `animate` for: the same rule.
+    const settings: readonly (ThemeAnimations | undefined)[] = [
+      undefined,
+      "off",
+      "subtle",
+      "lively",
+    ];
+    expect(settings.map(themeMoves)).toEqual([false, false, true, true]);
     expect(sectionEntrance({ entranceDelay: "short" }, "subtle")).toEqual({
       entranceDelay: "short",
       entrance: "fade",
@@ -139,6 +148,29 @@ describe("the theme's Animations (5.44, MO-1)", () => {
         EDITOR_RENDER_CONTEXT,
       ),
     ).not.toContain("data-wf-entrance");
+  });
+
+  it("moves only a page's own sections with the theme: one inside a Section moves with its own entrance alone", () => {
+    const moving = { ...EDITOR_RENDER_CONTEXT, animations: "lively" as const };
+    const inner = (props: Record<string, unknown> = {}) => ({
+      type: "TextSection",
+      props: { id: "inner", title: "Inside", ...props },
+    });
+    const outer = (content: NodeDoc[]) =>
+      renderNodesToHtml(
+        [{ type: "Section", props: { id: "outer", content } }],
+        siteLibrary,
+        moving,
+      );
+    const entrances = (html: string) => html.match(/data-wf-entrance="[a-zA-Z]+"/g) ?? [];
+
+    // The Section around it moves; the one inside doesn't move as well.
+    expect(entrances(outer([inner()]))).toEqual(['data-wf-entrance="slideUp"']);
+    // Its own entrance still plays, inside the Section's.
+    expect(entrances(outer([inner({ entrance: "zoom" })]))).toEqual([
+      'data-wf-entrance="slideUp"',
+      'data-wf-entrance="zoom"',
+    ]);
   });
 
   it("offers a section Same as theme first, which an unset one shows", () => {

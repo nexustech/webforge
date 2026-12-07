@@ -200,6 +200,13 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
   const props = withLook(own, node.type, context.looks);
   const values: Record<string, unknown> = { ...props };
   const slots: Record<string, SlotComponent> = {};
+  // Only a page's own sections follow the theme's Animations (5.44): what a section holds is drawn
+  // without them, so a section inside a Section moves with an entrance of its own alone, never as
+  // well as the one around it.
+  const inside =
+    def.place === "section" && context.animations !== undefined
+      ? { ...rendering, context: withoutAnimations(context) }
+      : rendering;
   for (const [name, field] of Object.entries(def.fields)) {
     const value = props[name];
     if (field.kind === "richtext" && typeof value === "string") {
@@ -211,17 +218,23 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
       // As Puck's drop zone holds them on the canvas: in an element of their own, if it is styled.
       slots[name] = ({ className, as: List }) => {
         if (List !== undefined) {
-          return <List className={className}>{renderNodes(children, rendering)}</List>;
+          return <List className={className}>{renderNodes(children, inside)}</List>;
         }
         return className === undefined ? (
-          renderNodes(children, rendering)
+          renderNodes(children, inside)
         ) : (
-          <div className={className}>{renderNodes(children, rendering)}</div>
+          <div className={className}>{renderNodes(children, inside)}</div>
         );
       };
     }
   }
   return withAdvanced(def.render({ id, values, slots, context }), props.advanced);
+}
+
+/** `context` without the theme's Animations, for what a section holds (5.44). */
+function withoutAnimations(context: RenderContext): RenderContext {
+  const { animations: _theme, ...rest } = context;
+  return rest;
 }
 
 function renderNodes(nodes: readonly NodeDoc[], rendering: Rendering): ReactNode[] {
