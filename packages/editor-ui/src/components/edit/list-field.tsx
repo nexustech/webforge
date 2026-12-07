@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/button.js";
 import { EmptyState } from "../ui/empty-state.js";
+import { describedBy } from "../ui/field-control.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
 import type {
@@ -15,7 +16,6 @@ import type {
   ListItemFieldSpec,
 } from "./field-spec.js";
 import { PLAIN_RENDERERS } from "./plain-renderers.js";
-import { describedBy } from "./text-field.js";
 
 /** The items of a list's value; anything else is an empty list. */
 function itemsOf(value: unknown): readonly ListItem[] {

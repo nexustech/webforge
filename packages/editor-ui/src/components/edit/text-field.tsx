@@ -1,10 +1,9 @@
-import { cn } from "../../lib/cn.js";
-import { describedBy, fieldControlClass } from "./field-control.js";
+import { describedBy } from "../ui/field-control.js";
+import { Input } from "../ui/input.js";
+import { Textarea } from "../ui/textarea.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { PasswordInput } from "./password-input.js";
 import { useDraft } from "./use-draft.js";
-
-export { describedBy, fieldControlClass };
 
 /**
  * A one-line text field. Every keystroke is a change; leaving the field ends the run.
@@ -48,16 +47,11 @@ export function TextField({
       );
     }
     return field.multiline === true ? (
-      <textarea
-        {...shared}
-        className={cn(fieldControlClass, "h-16 resize-none py-1")}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <Textarea {...shared} onChange={(event) => onChange(event.target.value)} />
     ) : (
-      <input
+      <Input
         {...shared}
         type={field.inputType ?? "text"}
-        className={fieldControlClass}
         onChange={(event) => onChange(event.target.value)}
       />
     );
@@ -83,14 +77,14 @@ export function TextField({
   };
   // Its own check's message, before the one the panel shows (`errorId`).
   const checkId = `${id}-check`;
-  const Input = field.inputType === "password" ? PasswordInput : "input";
+  const Control = field.inputType === "password" ? PasswordInput : Input;
   return (
     <>
-      <Input
+      <Control
         id={id}
         {...(field.inputType === "password"
           ? { what: field.secret ?? "password" }
-          : { type: field.inputType ?? "text", className: fieldControlClass })}
+          : { type: field.inputType ?? "text" })}
         value={draft.text}
         placeholder={field.placeholder}
         maxLength={field.maxLength}

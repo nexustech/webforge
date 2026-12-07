@@ -17,11 +17,12 @@ import {
 } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { readTemplates } from "@webforge/templates/node";
-import { sampleSite } from "@webforge/test-utils";
+import { sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { launchDesktopApp } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { CARD_ROW_SECTIONS } from "../card-rows.js";
 import {
+  ANIMATED_SITE_DIR,
   ANNOUNCEMENT_SITE_DIR,
   BLOG_SITE_DIR,
   CARD_ROWS_SITE_DIR,
@@ -769,6 +770,27 @@ setup("export a site whose Header hides on the way down (HH-7)", async () => {
     HIDING_HEADER_SITE_DIR,
   );
   expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
+});
+
+setup("export a site whose theme moves its sections in (5.44, MO-1)", async () => {
+  const sample = sampleSite();
+  rmSync(ANIMATED_SITE_DIR, { recursive: true, force: true });
+  // No entrance of its own anywhere, so only the theme's moves a section; the page's own "Fresh
+  // every day" Section is set to None.
+  const still = { fresh: "none" };
+  // Its pages without their files, through the pipeline alone: only the sections matter here.
+  const pages = await exportSnapshot(
+    {
+      ...sample,
+      media: [],
+      documents: [],
+      pages: withEntrancesOnly(sample.pages, still),
+      layout: withEntrancesOnly(sample.layout, still),
+      theme: { ...sample.theme, animations: "lively" },
+    },
+    ANIMATED_SITE_DIR,
+  );
+  expect(pages).toContain("index.html");
 });
 
 setup("export a site with Contact buttons after the Footer (6.16d)", async () => {

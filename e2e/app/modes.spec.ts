@@ -213,8 +213,10 @@ test.describe("editor modes", () => {
     await expect(edit.getByText("https://book.example")).toBeVisible();
     await expect(frame.locator(".site-hero a.btn")).toHaveText("Visit us");
 
-    // A list item added to the FAQ.
+    // A list item added to the FAQ: its title clicked selects the FAQ, not the question under it,
+    // which a click that landed low once did on a slow runner (#2130).
     await clickOnCanvas(frame.locator(".site-faq :is(h1, h2)").first());
+    await expect(edit.getByRole("heading", { name: "FAQ", level: 2, exact: true })).toBeVisible();
     await edit.getByRole("button", { name: "Add Question" }).click();
     await expect(frame.locator(".site-faq-item")).toHaveCount(2);
   });

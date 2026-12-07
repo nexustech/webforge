@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./bundle-side-effects": "./src/bundle-side-effects.ts",
+    "./ci-of": "./src/ci-of.ts",
     "./e2e-groups": "./src/e2e-groups.ts",
     "./lib/*": "./src/lib/*.ts",
     "./scaffold/*": "./src/scaffold/*.ts",

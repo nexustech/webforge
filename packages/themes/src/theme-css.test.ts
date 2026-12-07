@@ -97,6 +97,13 @@ describe("a theme's shape and values (3.2)", () => {
     expect(themeShape(second)).not.toEqual(themeShape(first));
   });
 
+  it("keeps the site's Animations: a page's render reads them, and the build's page cache keys on the shape (5.44)", () => {
+    const moving = { ...DEFAULT_THEME, animations: "lively" as const };
+
+    expect(themeShape(moving).animations).toBe("lively");
+    expect(themeShape(moving)).not.toEqual(themeShape(DEFAULT_THEME));
+  });
+
   it("declares the values as plain CSS, outside any layer, nothing for Tailwind to compile", () => {
     const values = themeValuesCss(THEMES[1] ?? DEFAULT_THEME);
     expect(values).not.toMatch(/@(?:theme|plugin|layer|apply)\b/);

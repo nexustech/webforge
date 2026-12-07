@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fieldControlClass } from "./components/edit/field-control.js";
 import { dialogStyles } from "./components/ui/dialog.js";
+import { fieldControlClass } from "./components/ui/field-control.js";
 import themeCss from "./theme.css?raw";
 
 type Theme = "dark" | "light";

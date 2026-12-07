@@ -34,6 +34,9 @@ export const RENDER_CONTEXT_SOURCES = {
   previews: "setPreviews",
   // The theme's looks (3.12): the editor sets them again when the theme changes.
   looks: "setLooks",
+  // The theme's Animations (5.44): only the export plays an entrance, so the canvas shows every
+  // section still, on purpose; Layers marks the ones that follow the theme (5.46).
+  animations: "export",
   // The theme's dark colours, where the Header shows the logo for dark backgrounds (HH-2): the
   // editor sets them again when the theme changes.
   darkGrounds: "setDarkGrounds",
