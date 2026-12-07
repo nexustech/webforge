@@ -51,6 +51,7 @@ An export wrote it as it stood, and Preview ran it in the owner's everyday brows
 ## Amendment, 7 Dec 2026 (ADR 0028): a custom component's source
 
 - **A custom component's source is a piece of code, trusted or not,** like a Custom Code element. Its trust is recorded in `code-trust.json` by the SHA-256 of its text, never in the site file.
-- **Code an AI wrote is untrusted until its owner keeps it** (MO-10). The review card shows it drawn, in a view of its own; _Keep_ trusts it. An imported component, or one in someone else's site file, is untrusted until its owner confirms it, as other code is.
-- **Untrusted code may be drawn in the hidden view, for its owner to look at** (ADR 0028, points 2 and 3). That view has no preload, no network and no route to the editor. It goes into an export, a preview or a publish only once trusted, as `withTrustedCode` decides for other code.
+- **Code an AI wrote is untrusted until its owner keeps it** (MO-10). The review card shows it drawn, in a hidden view of its own (ADR 0028, points 2 and 3), which has no preload, no network and no route to the editor; _Keep_ trusts it.
+- **An imported component, or one in someone else's site file, is untrusted until its owner confirms it,** as other code is. It isn't drawn until then, and shows a placeholder (research note 33 §8.2). The site file's `kept` flag never stands in for trust.
+- **Untrusted code goes into no export, preview or publish,** through the filter each path already uses: `withTrustedCode` for the export and the preview, and `withKeptCode` for a publish (4.5, above).
 - **A fix by the owner to someone else's component** leaves the whole component to the prompt, as for any other piece.
