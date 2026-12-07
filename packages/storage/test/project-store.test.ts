@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  createSite,
   DEFAULT_EXPORT_CHOICES,
   type ExportChoices,
   type PublishDestination,
 } from "@webforge/model";
+import { testHash, testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
@@ -190,7 +190,7 @@ describe("ProjectStore blobs", () => {
     const blob = reopened.readBlob(hash);
     expect(blob?.mime).toBe("image/png");
     expect(Array.from(blob?.data ?? [])).toEqual(Array.from(bytes));
-    expect(reopened.readBlob("0".repeat(64))).toBeUndefined();
+    expect(reopened.readBlob(testHash("0"))).toBeUndefined();
     reopened.close();
     expect(blobCount(path)).toBe(1);
   });
@@ -342,7 +342,7 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     ]);
     expect(() =>
       store.saveVersion("Gone", "on-publish", {
-        documents: [{ id: "page:home", kind: "page", hash: "4".repeat(64) }],
+        documents: [{ id: "page:home", kind: "page", hash: testHash("4") }],
       }),
     ).toThrow(expect.objectContaining({ name: "StoreWriteError", code: "version-part-gone" }));
     store.close();
@@ -597,6 +597,30 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     store.close();
   });
 
+  it("gives a saved version its picture later, kept when cleaning up, and none for a version that's gone (#1561)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.commit([page("One")]);
+    const version = store.saveVersion("Picture later", "manual");
+    expect(store.listVersions()[0]?.thumbnailHash).toBeUndefined();
+
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
+    expect(store.setVersionThumbnail(version.id, jpeg)).toBe(true);
+    const hash = store.listVersions()[0]?.thumbnailHash ?? "";
+    const blob = store.readBlob(hash);
+    expect(blob?.mime).toBe("image/jpeg");
+    expect([...(blob?.data ?? [])]).toEqual([...jpeg]);
+    expect(store.collectGarbage().blobs).toBe(0);
+    // Nothing for a version that isn't there, and no picture left behind for it.
+    expect(store.setVersionThumbnail("no-such-version", new Uint8Array([9]))).toBe(false);
+    expect(store.collectGarbage().blobs).toBe(0);
+    store.close();
+    // The file opens with its content check passing.
+    const reopened = ProjectStore.open(path);
+    expect(reopened.listVersions()[0]?.thumbnailHash).toBe(hash);
+    reopened.close();
+  });
+
   it("reads a version's site migrated and checked, as the site is read", () => {
     const store = ProjectStore.open(createProject());
     expect(store.readVersionSite("no-such-version")).toBeUndefined();
@@ -658,7 +682,7 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
            site_format, thumbnail_hash)
          VALUES ('v', 'v', 'manual', '2026-11-01T10:00:00.000Z', 2, '{"documents":[]}', 'manual',
            1, ?)`,
-      ).run("5".repeat(64));
+      ).run(testHash("5"));
     });
 
     expect(openResult(path)).toBe("corrupt");
@@ -812,17 +836,17 @@ describe("ProjectStore.open with untrusted files", () => {
     const missing = createProject();
     tamper(missing, (db) => {
       db.pragma("foreign_keys = OFF");
-      db.prepare("INSERT INTO documents VALUES ('page:home', 'page', ?)").run("f".repeat(64));
+      db.prepare("INSERT INTO documents VALUES ('page:home', 'page', ?)").run(testHash("f"));
     });
     expect(openResult(missing)).toBe("corrupt");
 
     const invalid = createProject();
     tamper(invalid, (db) => {
       db.prepare("INSERT INTO blobs VALUES (?, 'application/json', 3, ?)").run(
-        "e".repeat(64),
+        testHash("e"),
         Buffer.from("{{{"),
       );
-      db.prepare("INSERT INTO documents VALUES ('page:home', 'page', ?)").run("e".repeat(64));
+      db.prepare("INSERT INTO documents VALUES ('page:home', 'page', ?)").run(testHash("e"));
     });
     expect(openResult(invalid)).toBe("corrupt");
   });
@@ -1019,9 +1043,7 @@ describe("ProjectStore publish destinations (4.4a, ADR 0018 §2)", () => {
 
   it("keeps them out of the site document and its versions: restoring one leaves them", () => {
     const store = ProjectStore.open(createProject());
-    store.saveSite(
-      createSite({ name: "Rosa's", language: "en", homeTitle: "Home", notFoundTitle: "Oops" }),
-    );
+    store.saveSite(testSite());
     const version = store.saveVersion("Before", "manual");
     store.writePublishDestinations([sftp]);
     store.saveSite(store.readSite());

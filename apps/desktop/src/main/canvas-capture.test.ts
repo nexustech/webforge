@@ -1,6 +1,6 @@
 import type { NativeImage } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import { areaOf, type CapturedWindow, captureArea, captureCanvas } from "./canvas-capture.js";
+import { areaOf, type CapturedWindow, captureArea } from "./canvas-capture.js";
 
 /** A drawn page's pixels, four bytes each: white and the theme's colour. */
 const DRAWN = new Uint8Array([255, 255, 255, 255, 30, 60, 90, 255]);
@@ -162,15 +162,5 @@ describe("captureArea, a picture in one colour taken again (#1323)", () => {
     destroyed = true;
     expect(await picture).toBeUndefined();
     expect(capturePage).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("captureCanvas", () => {
-  it("captures the editor's canvas, for Version History", async () => {
-    const { window, executeJavaScript, jpeg } = fakeWindow({ x: 1, y: 2, width: 3, height: 4 });
-    expect(await captureCanvas(window)).toBe(jpeg);
-    expect(executeJavaScript.mock.calls[0]?.[0]).toContain(
-      JSON.stringify(".editor__canvas iframe"),
-    );
   });
 });

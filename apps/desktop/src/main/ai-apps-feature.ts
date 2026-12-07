@@ -92,7 +92,11 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         opening: () => deps.site.current()?.sessionId,
       });
       mcp = service;
-      void service.start().catch((error: unknown) => logFailure("mcp start", error));
+      void service
+        .start()
+        .catch((error: unknown) =>
+          logFailure("Webforge could not start the AI apps server", error),
+        );
       const extensions = createClaudeExtensions({
         dir: join(deps.userData, "ai-apps"),
         bridgeFile: deps.bridgeFile,
@@ -101,7 +105,14 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         show: (path) => deps.shell().showItemInFolder(path),
       });
       // Any left when Webforge last quit, with their proofs: they've been opened, or never will be.
-      void extensions.sweep().catch((error: unknown) => logFailure("mcp claude extension", error));
+      void extensions
+        .sweep()
+        .catch((error: unknown) =>
+          logFailure(
+            "Webforge could not clear the Claude Desktop extensions left from before",
+            error,
+          ),
+        );
       // Each kind's install (#980). Looked up as it's called: the E2E tests replace `openExternal`.
       registerMcpHandlers(
         ipc,
@@ -118,7 +129,11 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
       bridge?.cancel(appId);
     },
     async close() {
-      await mcp?.close().catch((error: unknown) => logFailure("mcp close", error));
+      await mcp
+        ?.close()
+        .catch((error: unknown) =>
+          logFailure("Webforge could not close the AI apps server", error),
+        );
     },
   };
 }

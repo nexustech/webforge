@@ -1,5 +1,11 @@
 import { join } from "node:path";
-import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
+import {
+  changedDocuments,
+  createSite,
+  DEFAULT_THEME,
+  type SiteDoc,
+  VERSION_NAME_MAX,
+} from "@webforge/model";
 import {
   fillFromSiteZip,
   ProjectStore,
@@ -11,6 +17,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SiteContent } from "../shared/ipc/site.js";
 import type { VersionSummary } from "../shared/ipc/versions.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
@@ -27,6 +34,21 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknow
 
 const APP_URL = "file:///app/index.html";
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+/** A version's site as the renderer sends it for its picture (#1561). */
+const CONTENT: SiteContent = {
+  snapshot: {
+    name: "Rosa's Bakery",
+    language: "en",
+    theme: DEFAULT_THEME,
+    layout: { header: [], footer: [] },
+    pages: [
+      { id: "home", path: "index", title: "Home", doc: { root: { props: {} }, content: [] } },
+    ],
+    media: [],
+  },
+  media: [],
+  documents: [],
+};
 
 const tempDir = tempDirFactory("webforge-versions-");
 let dir: string;
@@ -65,7 +87,7 @@ function setUp(options: Partial<VersionsOptions> = {}) {
   registerVersionsHandlers(ipc, (url) => url === APP_URL, {
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
-    captureCanvas: async () => JPEG,
+    pictureOf: async () => JPEG,
     versionsKept: async () => 5,
     beforeSwitch,
     queue: createOpenQueue(),
@@ -98,25 +120,76 @@ const listed = async (invoke: ReturnType<typeof setUp>["invoke"], sessionId: str
 };
 
 describe("the versions IPC calls (4.6)", () => {
-  it("saves a version with the person's name and a picture of the canvas, newest first", async () => {
-    const { invoke, sessionId } = setUp();
+  it("saves a version with the person's name, newest first, and its picture after (#1561)", async () => {
+    const saved = vi.fn();
+    const pictureOf = vi.fn(async () => JPEG);
+    const { invoke, sessionId } = setUp({ saved, pictureOf });
 
-    const saved = await invoke("versions:save", sessionId, {
+    const first = await invoke("versions:save", sessionId, {
       name: " Before the menu ",
       reason: "manual",
     });
     await rename("Rosa's");
     await invoke("versions:save", sessionId, { name: "", reason: "before-site-wide" });
 
-    expect(saved).toMatchObject({
+    expect(first).toMatchObject({
       status: "saved",
-      version: { name: "Before the menu", reason: "manual", thumbnailHash: expect.any(String) },
+      version: { name: "Before the menu", reason: "manual" },
     });
+    // Saved without waiting for a picture, which takes a build to draw; the window is told of each.
+    expect((first as { version: VersionSummary }).version.thumbnailHash).toBeUndefined();
+    expect(pictureOf).not.toHaveBeenCalled();
     const versions = await listed(invoke, sessionId);
     expect(versions.map((version) => version.reason)).toEqual(["before-site-wide", "manual"]);
+    expect(saved.mock.calls).toEqual([
+      [sessionId, versions[1]?.id],
+      [sessionId, versions[0]?.id],
+    ]);
+
+    // The window then asks for the first's picture, drawn from its site as the window sends it.
+    const id = versions[1]?.id ?? "";
+    expect(await invoke("versions:add-picture", sessionId, id, CONTENT, "about.html")).toEqual({
+      status: "added",
+    });
+    expect(pictureOf).toHaveBeenCalledWith(
+      sessionId,
+      expect.objectContaining({ snapshot: expect.objectContaining({ name: "Rosa's Bakery" }) }),
+      "about.html",
+    );
     // The picture is a blob of the site's, which the media protocol serves by its hash.
-    const hash = versions[1]?.thumbnailHash ?? "";
+    const hash = (await listed(invoke, sessionId))[1]?.thumbnailHash ?? "";
     expect((await session.forSession(sessionId).readMedia(hash))?.mime).toBe("image/jpeg");
+  });
+
+  it("adds no picture it couldn't draw, nor one for a version that's gone or another opening", async () => {
+    const pictureOf = vi.fn(async (): Promise<Uint8Array | undefined> => undefined);
+    const { invoke, sessionId } = setUp({ pictureOf });
+    await invoke("versions:save", sessionId, { name: "No picture", reason: "manual" });
+    const id = (await listed(invoke, sessionId))[0]?.id ?? "";
+
+    expect(await invoke("versions:add-picture", sessionId, id, CONTENT, "index.html")).toEqual({
+      status: "failed",
+      reason: "draw",
+    });
+    expect((await listed(invoke, sessionId))[0]?.thumbnailHash).toBeUndefined();
+
+    pictureOf.mockResolvedValue(JPEG);
+    const gone = "0d6c1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+    expect(await invoke("versions:add-picture", sessionId, gone, CONTENT, "index.html")).toEqual({
+      status: "not-found",
+    });
+    // Another opening's: refused before anything is drawn.
+    pictureOf.mockClear();
+    expect(
+      await invoke(
+        "versions:add-picture",
+        "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
+        id,
+        CONTENT,
+        "index.html",
+      ),
+    ).toEqual({ status: "failed", reason: "stale-session" });
+    expect(pictureOf).not.toHaveBeenCalled();
   });
 
   it("says where and when each version was last published, by its destination's name (4.6b)", async () => {
@@ -176,13 +249,12 @@ describe("the versions IPC calls (4.6)", () => {
       flush: async () => {
         order.push("flush");
       },
-      captureCanvas: async () => {
-        order.push("capture");
-        return JPEG;
+      saved: () => {
+        order.push("saved");
       },
     });
     await invoke("versions:save", sessionId, { name: "Mine", reason: "manual" });
-    expect(order).toEqual(["flush", "capture"]);
+    expect(order).toEqual(["flush", "saved"]);
   });
 
   it("saves one version before a burst of changes to every page, and keeps the daily one (4.6)", async () => {
@@ -191,7 +263,6 @@ describe("the versions IPC calls (4.6)", () => {
     await session.forSession(sessionId).saveVersion({
       name: "",
       reason: "daily",
-      thumbnail: undefined,
       kept: 5,
     });
 
@@ -227,7 +298,7 @@ describe("the versions IPC calls (4.6)", () => {
       session,
       dialogs: { chooseNewProjectPath: async () => undefined },
       queue: createOpenQueue(),
-      captureCanvas: async () => undefined,
+      pictureOf: async () => undefined,
       versionsKept: async () => 5,
       now: () => 0,
     });
@@ -257,12 +328,6 @@ describe("the versions IPC calls (4.6)", () => {
       reason: "stale-session",
     });
     expect(flush).toHaveBeenCalledOnce();
-  });
-
-  it("saves without a picture when the canvas can't be captured", async () => {
-    const { invoke, sessionId } = setUp({ captureCanvas: async () => undefined });
-    await invoke("versions:save", sessionId, { name: "No picture", reason: "manual" });
-    expect((await listed(invoke, sessionId))[0]?.thumbnailHash).toBeUndefined();
   });
 
   it("reads a version's site as it was, and deletes it", async () => {
@@ -445,7 +510,7 @@ describe("the versions IPC calls (4.6)", () => {
         session,
         dialogs: { chooseNewProjectPath: async () => undefined },
         queue: createOpenQueue(),
-        captureCanvas: async () => undefined,
+        pictureOf: async () => undefined,
         versionsKept: async () => 5,
       },
     );
@@ -494,6 +559,7 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("saves main's own version before an app's changes, the last changes saved first (4.9, S20)", async () => {
     const flush = vi.fn(async () => undefined);
+    const saved = vi.fn();
     const handlers = new Map<string, Handler>();
     const versions = registerVersionsHandlers(
       { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) } as never,
@@ -502,9 +568,10 @@ describe("the versions IPC calls (4.6)", () => {
         session,
         dialogs: { chooseNewProjectPath: async () => undefined },
         queue: createOpenQueue(),
-        captureCanvas: async () => JPEG,
+        pictureOf: async () => JPEG,
         versionsKept: async () => 5,
         flush,
+        saved,
       },
     );
     const sessionId = session.current()?.sessionId ?? "";
@@ -521,12 +588,13 @@ describe("the versions IPC calls (4.6)", () => {
     expect((await session.forSession(sessionId).listVersions()).status).toBe("ok");
     const listed = await session.forSession(sessionId).listVersions();
     expect(listed.status === "ok" ? listed.versions : []).toMatchObject([
-      {
-        name: "Before Claude's changes",
-        reason: "before-site-wide",
-        thumbnailHash: expect.any(String),
-      },
+      { name: "Before Claude's changes", reason: "before-site-wide" },
     ]);
+    // The window is told, as for the person's own, and asks for its picture (#1561).
+    expect(saved).toHaveBeenCalledWith(
+      sessionId,
+      listed.status === "ok" ? listed.versions[0]?.id : "",
+    );
   });
 
   it("opens nothing when the version has gone, or the person cancels", async () => {
@@ -558,7 +626,7 @@ describe("versionsFeature (#985)", () => {
     session,
     dialogs: { chooseNewProjectPath: async (name) => join(dir, `${name}.wforge`) },
     queue: createOpenQueue(),
-    captureCanvas: async () => JPEG,
+    pictureOf: async () => JPEG,
     versionsKept: async () => 5,
   });
 

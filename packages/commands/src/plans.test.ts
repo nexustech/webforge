@@ -1,4 +1,5 @@
-import type { MediaId, SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
+import { testImage } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createCommandApi } from "./api.js";
@@ -70,17 +71,13 @@ describe("a plan (4.12a, AIB-6)", () => {
 
   it("says once where its picture swaps cleared alt text: ten swaps, a short note (#1371)", async () => {
     const picture = (id: string) =>
-      ({
-        id: id as MediaId,
-        kind: "image",
-        hash: "a".repeat(64),
-        name: id,
+      testImage(id, {
         fileName: `${id}.png`,
         mimeType: "image/png",
         width: 400,
         height: 100,
         alt: "",
-      }) as const;
+      });
     const charcoal = picture("media-charcoal");
     const white = picture("media-white");
     const ids = Array.from({ length: 10 }, (_, index) => `logo-${index}`);

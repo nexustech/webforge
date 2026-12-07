@@ -41,7 +41,7 @@ function setUp(
     open: vi.fn(() => opened),
     current: vi.fn(() => project),
     currentPath: vi.fn((): string | undefined => "/sites/Bakery.wforge"),
-    openProjectId: vi.fn((): string | undefined => "project-1"),
+    projectId: vi.fn((): string | undefined => "project-1"),
     readSite: vi.fn(() => ({ status: "empty" })),
     commit: vi.fn(() => ({ status: "saved" })),
     uiState: vi.fn(() => ({ editorMode: "content" })),

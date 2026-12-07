@@ -513,7 +513,7 @@ Read on 6 Dec 2026, through search summaries where a page didn't load.
 
 ### 11.7 Decisions
 
-Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). No item or issue exists yet.
+Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and planned as PH5-7: AIA-17's trial is 5.61 [#2115](https://github.com/nexustech/webforge/issues/2115).
 
 | #      | Decision                                                                                                                                                                                                                                                                                                                      |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

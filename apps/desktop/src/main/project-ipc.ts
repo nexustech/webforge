@@ -257,7 +257,7 @@ export function registerProjectHandlers(
   });
   /** The open site's copy from before an update, for the opening `sessionId`, if it has one. */
   const keptCopyOf = (sessionId: string) => {
-    const projectId = session.openProjectId();
+    const projectId = session.projectId();
     const sitePath = session.currentPath();
     if (session.staleReason(sessionId) !== undefined) return undefined;
     if (projectId === undefined || sitePath === undefined) return undefined;
