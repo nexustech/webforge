@@ -22,9 +22,9 @@ name: CI
 #   merge commit and the `main` it merges into, in two interleaved rounds in the same job, so the
 #   runner's own speed cancels out. More than 20% slower than `main` in both rounds fails. Nightly,
 #   `main` is compared with itself, which shows the runner's spread.
-# - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in shards (two
-#   on Linux, three on Windows and macOS) and the exported-site tests in a job of their own
-#   (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
+# - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in groups of
+#   about equal time (three on Linux and Windows, four on macOS; #2133) and the exported-site tests
+#   in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
 #   their coverage merged before the thresholds are checked (#1347). `export-browsers` waits only
 #   for Linux's E2E, whose export job's site it opens; and the static checks (lint, typecheck,
 #   boundaries, knip, UI strings, React Compiler) run on Linux only, as they read the same source
@@ -126,7 +126,9 @@ jobs:
           # Shared configuration and dependencies can affect every job.
           shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[^/]*\.json|patches/.*|\.github/workflows/ci\.yml)$'
           # E2E isn't needed when a PR changes only unit tests, stories, screenshots, the repo's
-          # tooling (tools/) or lint and test configuration.
+          # tooling (tools/) or lint and test configuration; except the tool that splits the app's
+          # specs into the E2E parts, which those parts run, and the package.json it's imported
+          # through (#2133).
           unit_only='(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx|\.snap|vitest\.config\.ts)$|^packages/[^/]+/test/|^e2e/visual/|^tools/|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs|lefthook\.yml)$'
           # What the exported sites are made from: the fixture and every template (3.10), which
           # Firefox and WebKit open in the export tests.
@@ -151,7 +153,8 @@ jobs:
           if matches "$secrets"; then secrets=true; else secrets=false; fi
           echo "secrets=$secrets" >> "$GITHUB_OUTPUT"
           if matches "$shared" || matches "$transfer"; then transfer=true; else transfer=false; fi
-          if matches "$shared" || grep -Evq "$unit_only" <<< "$files"; then e2e=true; else e2e=false; fi
+          e2e_groups='^tools/(src/(e2e-groups|lib/stats)\.ts|package\.json)$'
+          if matches "$shared" || matches "$e2e_groups" || grep -Evq "$unit_only" <<< "$files"; then e2e=true; else e2e=false; fi
           measured=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx)$' <<< "$files" || true)
           if matches "$shared" || grep -Eq "$bench" <<< "$measured"; then bench=true; else bench=false; fi
           # Unit tests don't change what the exported site or the stories look like.
@@ -411,10 +414,11 @@ jobs:
     # Linux runs the E2E tests in a job of its own, which `export-browsers` waits for (it opens the
     # site the `export` part exports), so it starts without waiting for Windows and macOS. The steps
     # are shared with `e2e` through the `e2e-steps` anchor.
-    # Parts (#1286): `app-1`, `app-2`… are the app's tests in `app-shards` shards, and `export` the
-    # export setup and the exported-site tests. Playwright's `--shard` splits by test count, and an
-    # app test takes several times an export test, so sharding both together left the first shard
-    # with most of the app's tests: 18–26 minutes on macOS against 8–12 for the second.
+    # Parts (#1286): `app-1`, `app-2`… are the app's specs in `app-groups` groups, and `export` the
+    # export setup and the exported-site tests. The groups are balanced by each spec's time on the
+    # system (`tools/src/e2e-groups.ts`, from `e2e/app-durations.json`; #2133): Playwright's
+    # `--shard` splits by test count, and the app's specs differ a lot (a drag spec runs for
+    # minutes, a menu spec for seconds), so its shards ran 8 to 26 minutes apart.
     # The name uses the matrix, so GitHub doesn't add the matrix values to it.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
@@ -423,8 +427,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        part: [app-1, app-2, export]
-        app-shards: [2]
+        part: [app-1, app-2, app-3, export]
+        app-groups: [3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: &e2e-env
@@ -607,7 +611,7 @@ jobs:
         shell: bash
         env:
           PART: ${{ matrix.part }}
-          APP_SHARDS: ${{ matrix.app-shards }}
+          APP_GROUPS: ${{ matrix.app-groups }}
         run: |
           if [ "$PART" = export ]; then
             # The export setup, and the export tests in each browser installed (Firefox and WebKit
@@ -618,8 +622,10 @@ jobs:
             for browser in $BROWSERS; do args="$args --project=export-$browser"; done
             if [ "$RUNNER_OS" = Windows ]; then args="$args --project=export-msedge"; fi
           else
-            # One shard of the app's tests: Playwright splits them by test count, in order, each file whole.
-            args="--project=app --shard=${PART#app-}/$APP_SHARDS"
+            # One group of the app's specs, balanced by each spec's time on this system (#2133). It
+            # fails the job if the groups wouldn't run every spec exactly once.
+            specs=$(node tools/src/e2e-groups.ts "$RUNNER_OS" "${PART#app-}/$APP_GROUPS")
+            args="--project=app $specs"
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
 
@@ -665,12 +671,13 @@ jobs:
 
   e2e:
     # Windows and macOS, while FULL_CI_ENABLED is true (see the notes above), each in parts that run
-    # side by side, as Linux's: the app's tests in shards, as they take longest there, and the
-    # exported-site tests. macOS's app tests run in four shards, Windows' in three: on macOS three
-    # took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit, where
-    # Windows' longest was 16.5 (#1808, from 40 runs, 30 Nov–1 Dec 2026). `app-shards` is set per OS
-    # by `include`, not in the base matrix, so it adds to each OS's legs rather than making new ones;
-    # the steps (shared with `e2e-linux`) read it, and Linux keeps its own 2.
+    # side by side, as Linux's: the app's specs in groups, as they take longest there, and the
+    # exported-site tests. macOS's app specs run in four groups, Windows' in three: on macOS three
+    # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
+    # (#1808, from 40 runs, 30 Nov–1 Dec 2026). `app-groups` is set per OS by `include`, not in the
+    # base matrix, so it adds to each OS's legs rather than making new ones; the steps (shared with
+    # `e2e-linux`) read it, and Linux has its own. `GROUPS` in e2e-groups.ts says the same (a test
+    # checks they agree).
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.e2e == 'true'
@@ -682,8 +689,8 @@ jobs:
         exclude:
           - { os: windows-latest, part: app-4 }
         include:
-          - { os: windows-latest, app-shards: 3 }
-          - { os: macos-latest, app-shards: 4 }
+          - { os: windows-latest, app-groups: 3 }
+          - { os: macos-latest, app-groups: 4 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: *e2e-env

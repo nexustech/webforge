@@ -78,7 +78,9 @@ the run.
 
 - `RELEASE_PLEASE_TOKEN`: a fine-grained token with contents and pull-request write access to
   this repository, so release-please can open its pull request and the pull request's CI starts by
-  itself.
+  itself. The Merge queue also re-arms with it a PR left CLEAN (#2132; the product owner, 7 Dec
+  2026), so that PR's merge starts `release.yml` as one armed by hand does. Keep its pull-request
+  write access: turning auto-merge off and on needs it.
 - **macOS:**
   - `CSC_LINK` and `CSC_KEY_PASSWORD`: the Developer ID certificate (a base64 `.p12`) and its
     password;

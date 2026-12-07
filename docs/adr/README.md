@@ -17,22 +17,23 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | [0009](0009-colour-refs.md)                    | Colour references: theme roles and shades, or a field's own hex colour                                     | Accepted                          |
 | [0010](0010-react-compiler.md)                 | The React Compiler memoizes the editor, and a check keeps it compilable                                    | Accepted                          |
 | [0011](0011-layers-always-visible.md)          | Layers is always visible, under the left column's tabs                                                     | Accepted; amends 0008             |
-| [0012](0012-site-format-migrations.md)         | Every change to a stored shape bumps the site format                                                       | Accepted                          |
+| [0012](0012-site-format-migrations.md)         | Every change to a stored shape bumps the site format                                                       | Accepted; amended by 0028         |
 | [0013](0013-store-gate.md)                     | A second connection writes large blobs, behind a store gate                                                | Accepted                          |
 | [0014](0014-time-budgets-under-load.md)        | Time in tests, on a busy machine                                                                           | Accepted                          |
 | [0015](0015-preview-server.md)                 | The preview server: where it listens, who can open it, what it builds                                      | Accepted                          |
 | [0016](0016-site-check-in-the-renderer.md)     | Site Check's rules run in the renderer, from their own package                                             | Accepted; amended by 0018         |
-| [0017](0017-site-code-in-the-export.md)        | The site's own code in the export                                                                          | Accepted                          |
+| [0017](0017-site-code-in-the-export.md)        | The site's own code in the export                                                                          | Accepted; amended by 0028         |
 | [0018](0018-publishing-from-a-version.md)      | Publishing: the worker publishes a version, destinations beside the site                                   | Accepted                          |
-| [0019](0019-code-trust.md)                     | Code trust: the owner confirms code from someone else's site file                                          | Accepted                          |
+| [0019](0019-code-trust.md)                     | Code trust: the owner confirms code from someone else's site file                                          | Accepted; amended by 0028         |
 | [0020](0020-storage-format-2.md)               | Storage format 2: what a version records, and the first schema migration                                   | Accepted                          |
 | [0021](0021-mcp-transport.md)                  | AI apps reach Webforge over loopback HTTP, and Claude Desktop through a bundled extension                  | Accepted                          |
 | [0022](0022-benchmarks.md)                     | Benchmarks: compared with `main` in one CI job                                                             | Accepted                          |
-| [0023](0023-app-scheme-and-canvas-boundary.md) | The editor's own scheme, and what may run in the canvas                                                    | Accepted                          |
+| [0023](0023-app-scheme-and-canvas-boundary.md) | The editor's own scheme, and what may run in the canvas                                                    | Accepted; amended by 0028         |
 | [0024](0024-update-feed-and-channels.md)       | Updates: GitHub Releases as the feed, with Beta and Stable channels                                        | Accepted                          |
 | [0025](0025-collections.md)                    | Collections: an item is a page, wrapped in its collection's shared design                                  | Accepted                          |
 | [0026](0026-assistant.md)                      | The assistant: one OpenAI-compatible client in main, OpenRouter sign-in, consent, and the panel's contract | Accepted                          |
 | [0027](0027-main-strings.md)                   | Main's strings: a catalogue of its own, made from the keys it names                                        | Accepted                          |
+| [0028](0028-custom-components.md)              | Custom components: compiled in the worker, drawn in a hidden view, kept in the site file                   | Accepted                          |
 
 ## Template
 

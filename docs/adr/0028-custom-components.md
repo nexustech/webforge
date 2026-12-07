@@ -1,0 +1,238 @@
+# 0028. Custom components: compiled in the worker, drawn in a hidden view, kept in the site file
+
+- Status: Accepted
+- Date: 2026-12-07
+- Related: MO-7, MO-9…MO-13 ([product/33](../../research/product/33-motion-and-ai.md) §8 and §11), the trial's results ([#2088](https://github.com/nexustech/webforge/issues/2088), [#2089](https://github.com/nexustech/webforge/issues/2089)), [the implementation plan of 7 Dec 2026](../reviews/2026-12-07-motion-and-ai-plan.md) §5, [the security review of custom components](../reviews/2026-12-07-custom-components-security-review.md), [ADR 0012](0012-site-format-migrations.md), [ADR 0017](0017-site-code-in-the-export.md), [ADR 0019](0019-code-trust.md), [ADR 0023](0023-app-scheme-and-canvas-boundary.md), [architecture §3 and §9](../../spec/01-architecture.md)
+
+## Context
+
+The product owner adopted custom components on 7 Dec 2026 (MO-7). A person or an AI writes a component in TypeScript and React, and the export writes it as static HTML, with no React in the site (MO-9). An AI may write one, behind the check, the hidden view, the review card and trusted code (MO-10). The build comes after the first beta sessions (MO-11).
+
+Three of the project's rules stand in the way, and none of them is relaxed:
+
+- **No code of the site's runs in the editor's page** (ADR 0023, point 4). A component's `render` is code someone else may have written.
+- **No native compiler is packaged** (ADR 0017). esbuild and SWC are binaries for each system.
+- **Code from someone else's file is trusted only once its owner confirms it** (ADR 0019).
+
+A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was thrown away: one component compiled, drawn in a hidden view and shown on the canvas, with hostile components, a TypeScript 6 type check, and measurements in CI on Linux, Windows and macOS. Its results are on #2088 and #2089. This ADR decides from them.
+
+## Decision
+
+### 1. Compiling: sucrase, in the export worker
+
+- **sucrase** (3.35.1, MIT) turns a component's TSX into a CommonJS module. It is JavaScript, so it bundles into the worker, with nothing to package for each system.
+- **Not TypeScript 6's `transpileModule`.** The trial measured both on the same component, in CI:
+
+  |                                |  Linux | Windows |  macOS |
+  | ------------------------------ | -----: | ------: | -----: |
+  | sucrase, median of 3           | 0.7 ms |  1.0 ms | 0.7 ms |
+  | `transpileModule`, median of 3 | 2.6 ms |  4.5 ms | 4.7 ms |
+
+  sucrase is a chunk of 519 kB, loaded by the compile job only. TypeScript would put its 9 MB `typescript.js` into a worker that every export, preview and start-up uses. TypeScript 6 still ships, for the type check only, in a process of its own (point 8).
+
+- **esbuild is still out,** as ADR 0017 decided: a native binary for each system.
+- **The compile job is a worker job** with a paired outcome (#1989): a compiled module, or the check's errors. It runs in the canvas styles worker, the long-lived instance of the export worker that starts with the editor, as in the trial: a style compile there waits 5–9 ms behind twenty component compiles (point 7).
+- **The compile check refuses, before anything runs:**
+  - an import of anything but `react`, `react/jsx-runtime` and `@webforge/component`. sucrase turns a dynamic `import()` into a `require`, so that is refused too;
+  - `eval`, `Function` and `new Function`, by a read of the code. The hidden view's page policy, with no `unsafe-eval`, refuses them again;
+  - a source longer than a set limit, before sucrase reads it, so a site file can't hand the worker an input of any size (S12). C2 sets the limit.
+- **Compiled code is cached by the SHA-256 of its source, in memory only,** and never stored. In the trial, the first compile, which loads sucrase, took 6–14 ms in the worker, and later ones 0.7–1.5 ms, round trip from main.
+
+### 2. Drawing: a hidden view of its own
+
+- **A `BrowserWindow` that is never shown,** with:
+  - its own partition, and its own scheme, `webforge-component://`, answered by main from memory: the page, its script and the compiled modules;
+  - no preload, no Node, `sandbox` and `contextIsolation`, as every window has (`hardenWebContents`: no new windows, no navigation);
+  - a page policy of `default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:`;
+  - a request filter on its session that cancels anything not on its own origin.
+- **A hidden `BrowserWindow`, not a `WebContentsView` with no window.** A `WebContentsView` is made to be shown inside a `BaseWindow`, and one hosted in a hidden `BaseWindow` is a window all the same, with the same exclusions to make. The app already draws pages off screen in hidden `BrowserWindow`s (`page-capture.ts`, for a page's picture or PDF), with the secure preferences and a partition of their own, and main already leaves those out of its window lists; the view follows that pattern. The trial didn't try a `WebContentsView`, and nothing it found needs one.
+- **No code cache** on its scheme, as ADR 0023's amendment of 10 Nov requires of every scheme of the app's.
+- **The view is not one of the app's windows.** As a `BrowserWindow`, the trial's view was counted by single-instance, the menus, the theme and zoom, and broke dozens of unrelated tests until it was left out. Main already leaves the Help window out with `helpWindows.is`, and the capture windows with `captureWindows.is` (`app.ts`); the view joins them as a third set (the trial's check was named `isComponentView`). Anything that lists the app's windows, or counts a test's pages, leaves it out.
+  - **Nor does it keep the app running.** In the packaged trial, closing the editor's window no longer quit Webforge: the view was still an open window, so `window-all-closed` never fired. When the last of the app's own windows closes, main destroys the view, and quitting goes on as before.
+- **One view, kept alive,** started on the first draw and again after a failure. It takes 83–112 MB of memory, about the same with one component or twenty. Starting one takes 43 ms on Linux, 100–130 ms on Windows and 280–390 ms on macOS, so one view for each draw would pay that every time.
+- **Which view draws a component is decided on this computer, never from the site file,** which a file from someone else can fill as it likes:
+  - **trusted code** (ADR 0019's `code-trust.json`) draws in the shared view;
+  - **an AI's code its owner hasn't kept yet** (MO-10) **draws in a view of its own,** so it can't disturb the trusted components' realm. That a component is an AI's and not yet kept is known only from this session: the AI's tool call that wrote it and the review card that shows it, held in main's memory and recorded nowhere else. Nothing in a site file can make a component count as one. It has a view of its own because one component can disturb a shared one: in the trial, a component that replaced the page's `fetch` broke the way back for every other component until the timeout started a new view;
+  - **any other untrusted component isn't drawn until its owner confirms it,** and shows a placeholder, as research note 33 §8.2 decides: an imported component, one in someone else's site file, and an AI's unkept one once the site has been closed and opened again.
+- **What the file's `kept` flag is for:** it records that a component is an AI's draft that wasn't kept, so a draft left on its review card isn't taken for a finished component. A file from someone else can set it, so it is never trust, never chooses a view, and never shows who wrote a component:
+  - **_Keep_ and _Discard_ are offered only for a draft this session's AI wrote.**
+  - **A component the file flags as a draft,** once the site is reopened or in a file from anywhere, is shown as a component to confirm, never as one the owner's AI wrote. It is trusted only through `codeTrust.confirm`, ADR 0019's prompt, so a file can't pass its code off as the owner's draft and skip the prompt.
+  - **A draft's `kept: false` and a hostile file's `kept: false` or `kept: true`** are all untrusted code, not drawn until confirmed.
+- **Draws from different components are queued fairly,** so one slow component doesn't hold up the others behind it.
+
+### 3. What bounds a component
+
+- **The draw timeout, not the renderer.** A draw that hasn't answered in 3 s is ended: main destroys the view, and the next draw starts a new one.
+  - The trial's endless loop and its page takeover were both stopped this way, and the sample drew again after each, on all three systems.
+  - **The renderer's own memory limit is no bound.** To find it, the trial lengthened the timeout to 120 s. A component that allocates in a loop killed its view at 5.9 s on Windows (`oom`) and 49 s on macOS (`crashed`). On Linux the view didn't die within the test's 3 minutes; the trial didn't record whether the 120 s timeout fired, nor whether destroying the view ended its process.
+  - A `render` runs to its end before it returns, so a timeout that destroys the view ends an allocation inside it, provided destroying the view ends its renderer's process. C3 tests that on Linux: an allocating render's process is gone once its view is destroyed.
+- **Main watches each view's memory** (`app.getAppMetrics`), and stops a view above a limit, for code that keeps allocating after a draw (a timer a module started).
+  - **The limit is per view, starting at 512 MB:** between four and five times the most the trial measured (112 MB).
+  - **At most two views run at once:** the trusted components' and, while an AI's unkept component is on screen, its own.
+  - **The value is measured and tuned in the build** (C3, below), not fixed by this ADR.
+- **A component is marked failing only once it is shown to be the cause,** except after a second memory stop the search couldn't explain (below). In the shared view one component can break the others' draws (point 2's `fetch`), so the component whose draw failed isn't always the one at fault:
+  - **A draw in the shared view that dies or times out:** main starts a fresh view and draws that component again, alone. It is marked only if it fails again there. If it draws, it isn't marked, and the components that shared the old view are drawn again in the fresh one as they are needed, each one that then fails tried alone in turn.
+  - **A view stopped for memory:** the process doesn't say whose code holds it, so main marks none straight away. It looks for the cause one component at a time, in one view that replaces the shared one, so there are still at most two views and the trusted components still have one:
+    - each component that was in the stopped view is drawn there alone, in turn, and watched with the same limit for a set time, which C3 tunes with the limit; meanwhile the others keep their last drawn HTML, and their new draws wait;
+    - the one that goes over alone is marked, and the shared view starts again with the rest;
+    - if none goes over alone, none is marked and the shared view starts again. If the view is stopped for memory again in the session, every component that was in it both times is marked. **This is a deliberate fallback, and the one exception to the rule above:** it stops a cause the search couldn't find from stopping the view again and again. Its cost: a component that only shared the view may be marked, and then shows a placeholder, and fails the export (point 4), until its source changes or the session ends.
+  - **An AI's own view** holds one component, so its failure marks that one.
+  - **A marked component:** main answers its draws at once with nothing, the canvas stops asking, and no view is started for it again in the session. Changing its source clears the mark. In the trial, which had one hostile component in each test, a marked component started no further views.
+- **What a draw returns is read up to 2 MB.** Main refuses the rest: a 50 MB result came back as `too-large`.
+
+### 4. Drawing never blocks start-up or the opening of a site
+
+As built in the trial, defining a component meant drawing it once, to learn its label, fields and defaults, and the editor's start waited for that. A component that allocates until its view dies held up the whole editor:
+
+| ms from launch, in CI                                           |                         Linux | Windows |  macOS |
+| --------------------------------------------------------------- | ----------------------------: | ------: | -----: |
+| **Drawn at start:** the canvas shown                            | not measured (2 min at least) |   6,727 | 50,062 |
+| **Descriptor stored, nothing drawn at start:** the canvas shown |                         2,015 |   2,492 |  3,873 |
+| … the component added → its placeholder shown                   |                            98 |     169 |    299 |
+
+So:
+
+- **Each component's descriptor** (label, fields, defaults) **is stored in the site file** (point 6). The editor learns a component's shape without running its code.
+- **The editor shows at once, with a placeholder** for any component not drawn yet, or marked failing.
+- **No draw blocks start-up, the opening of a site, an export or a preview.** A component that can't be drawn when an export needs it is a failure in the export report, and its HTML is left out of the site.
+- **The descriptor is read when the source changes:** the hidden view evaluates `defineCustomComponent`'s result once, and the descriptor is stored with the source in the same history step.
+
+### 5. The way back: a request to the view's own scheme
+
+- **The view's page long-polls `next` for a job and POSTs its HTML to `result`,** both on `webforge-component://`. The scheme is registered with `supportFetchAPI`, and the page's policy allows `connect-src 'self'`.
+- **Main reads at most 2 MB of a result,** and refuses the rest.
+- **Not the debugger's `Runtime.evaluate`.** It was faster (0.7–1.7 ms a draw against 2.5–11 ms), but it holds the whole value in main's memory before anything can measure it.
+
+### 6. Storage
+
+- **A `components` part in the site file,** beside the theme, Media and Custom Code, so a backup, Version History, undo and a copy of the site all carry its components. Each component has:
+  - its id, and a type name kept apart from built-in types and from another site's component of the same name;
+  - its **source** (the TSX);
+  - its **descriptor** (label, fields, defaults), checked against a zod schema;
+  - the version of the component contract it was written for, so a later Webforge can migrate it or say it can't;
+  - whether its owner has **kept** it (MO-10). Trust itself stays outside the file, as ADR 0019 decides.
+- **It is a new part, so it takes a format step** (ADR 0012, as this decision amends it).
+- **Compiled code isn't stored,** nor is drawn HTML. The export writes the HTML, and the draw cache is rebuilt each session.
+
+**When C1 can merge.** A new part of the site file with a format step is a format change. The 7 Dec 2026 ruling that an optional setting with a safe default isn't one doesn't cover a new part. Nothing that changes the format merges during the beta (PH5-7), and item 87 of `spec/02` §7 puts the build after the first beta sessions. So **C1 can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.**
+
+### 7. What a drawn component's HTML may hold
+
+**A value that needs the site's files or pages arrives as a token** that the pipeline replaces after the draw, as the view loads nothing but its own scheme:
+
+- **Pictures:** an asset id, which the pipeline writes as the same `<picture>`, WebP and fallback that built-in elements get. The component sees `{ alt, width, height }` and a token for the source.
+- **Links:** a page id or an address, written per page as a relative `href` after the draw, so one draw serves every page.
+- **Rich text:** the site's sanitised HTML, put in place by a contract helper (`<RichText value={…} />`), never by `dangerouslySetInnerHTML` in the component.
+- **Site Settings bindings:** resolved before the draw, and part of the draw key, so a changed setting draws again.
+
+**One sanitiser for the canvas and the export,** so the two can't differ. It starts from Custom Code's (`sanitizeCustomCode`), which the trial ran on a hostile component's HTML on all three systems. It kept a relative `<img>`, a `data:` image, an `<a>`'s text without its `javascript:` link, SVG `<a>` and `<text>` without the web address, `class`, and a safe `style`. It dropped:
+
+- `<script>` and what it held, and every `on…` handler;
+- `<button>` (its text kept), SVG `<animate>`, and `<form>`, `<input>` and `<iframe>`;
+- a `style` holding `url(https://…)`;
+- `data-wf-carousel` and every `data-*`;
+- `<picture>`, `<source>`, `srcset` and `loading`.
+
+**Widened for custom components:**
+
+- `srcset`, `<picture>`, `<source>` and `loading`, only as the pipeline writes them from an asset token, never from a component;
+- `<button>`, for tier 2's behaviours;
+- `data-wf-*` attributes, named by the behaviours that read them.
+
+Nothing from the web and nothing that runs: X1 and S22's limits stand. The export's own check that the written site makes no external requests runs on a custom component's HTML as on any other.
+
+**The canvas's class collection sees drawn HTML.** It rendered the page without it, so a drawn component's classes were never compiled, and nothing collected again when a draw arrived. The trial versioned the drawn HTML and collected again when it grew. A changed choice that brings a new class is styled 350–410 ms after the change, mostly the collection's scheduling: the style compile itself is 1.4–2.4 ms, and 5–9 ms with twenty compiles queued beside it.
+
+### 8. The type check: TypeScript 6, in a process of its own
+
+- **TypeScript 6.0.3** (Apache-2.0, as the npm alias `typescript6`), with its standard library, React's types and the contract's hand-written `.d.ts` in memory, in a utility process of its own.
+- **It starts with the code view and stops when it closes.** The first check takes 0.6–0.8 s on Linux and Windows and 1.5 s on macOS, loading included. Later checks take 20–50 ms (85 ms once, on macOS), about as long as a draw. The process holds 248–268 MB while it runs, and adds 12.9 MB to `out/main`.
+- **Type errors, not only syntax errors:** a misspelt field, a default of the wrong kind, a choice not among the options. These are the mistakes an AI's code makes too.
+- **Worded for people.** TypeScript's text names `ValuesOf<…>`. The code view maps the common errors to sentences that name the field, and shows TypeScript's text behind _Details_.
+- **TypeScript 6 is the last major version in JavaScript.** It will get fixes and no new language features. The contract is small and changes rarely, so that is acceptable here; TypeScript 7 is a native binary, which ADR 0017 keeps out.
+
+### 9. Reversed
+
+- **"No runtime plugin loader"** (plan item 2.19, and the [extensibility review of 24 Oct 2026](../reviews/2026-10-24-extensibility-review.md)). A site's own components are loaded while the editor runs. What made a loader wrong then still holds for any code with the editor's reach, so this is narrower: a component's code runs only in the hidden view, never in the editor's page, the worker or main.
+- **GA4's plugin API, "long-term,"** is brought forward in this narrower form: a component, not a plugin. A gallery or marketplace online is still long-term.
+
+## What the sandbox holds, and its limits
+
+**What it holds.** Tested in the trial on Linux, Windows and macOS, with hostile components (#2088):
+
+- **The editor, main and the person's files are out of reach.** A component's code runs only in the hidden view: a sandboxed renderer with no preload and no Node, on its own partition and scheme.
+- **The network is out of reach.** The page's policy and the session's request filter both refuse every request off the view's origin. A `fetch`, a `new Image()` and an `<img>` from the web sent nothing.
+- **No new windows and no navigation,** as for every window of the app's.
+- **Nothing runs from text, and nothing else is loaded.** `eval`, `Function`, `require` and `import()` of anything but the contract are refused at compile, and the page's policy refuses `eval` again.
+- **Only HTML comes back,** at most 2 MB, through the sanitiser. A script, handlers and `javascript:` links in a result ran nothing on the canvas.
+- **Nothing a component writes reaches a published site as script** (tiers 1 and 2). The export writes the sanitised HTML.
+
+**What it doesn't stop.** Each limit is accepted, or bounded by another part of this decision:
+
+- **Time and memory.** A component can hang or allocate.
+  - **Bounded by:** the 3 s timeout, the memory limit for each view, and marking it failing (point 3).
+  - **Not measured:** the memory limit wasn't built in the trial. C3 builds and measures it.
+- **The other components' draws.** Trusted components share one view, so one of them can break the others' draws until the view starts again. In the trial, a component that replaced the page's `fetch` did.
+  - **Bounded by:** the timeout, a fresh view after a failure, a failing component drawn alone before it is marked (point 3), and a view of its own for an AI's code not yet kept (point 2).
+  - **Accepted:** trusted components share a realm, as their owner confirmed each.
+- **What its HTML says.** The sanitiser removes what runs or loads from the web, not what is misleading. A component can draw text that is false, or a link to a page the owner didn't mean. Its owner looks at it on the review card before keeping it, and Site Check's link rules apply to its links as to any other.
+- **An exploit of Chromium's renderer.** The view's boundary is Chromium's renderer sandbox, the one every browser tab relies on. Code that broke out of a renderer and then out of its sandbox would reach the computer.
+  - **Not tested:** the trial can't try it.
+  - **The defence:** Electron kept current, as for every page the app shows.
+- **What the compile check can't see.** It reads code, and a determined author can hide a call from a read. The hidden view, not the check, is what protects the editor; the check is there for clear errors and early refusals.
+- **What the trial didn't try:**
+  - timing side channels;
+  - WebAssembly, or the GPU through a canvas or WebGL;
+  - CPU work that slows the computer but finishes inside the 3 s.
+
+  C3 sets the view's other web preferences to switch off what a component doesn't need (WebGL among them), and the review of the build tries each.
+
+## The build, proposed
+
+**For the product owner to decide, with its milestones** (MO-11 puts it after the first beta sessions). The estimates come from the trial; F1's from the places it found. The coordinator puts this to the product owner once this ADR has merged, and the plan change that adds the items follows that decision.
+
+| Item                                                | What                                                                                                                                                                                                                                                                                                                                                                                                                                               |   Days |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -----: |
+| **F1**                                              | A site's own component list ([plan §5.4](../reviews/2026-12-07-motion-and-ai-plan.md#54-f1-a-sites-own-component-list--after-t3-not-sized)), with the trial's additions: the export and the preview take the session's list, and the Add panel lists a changed one                                                                                                                                                                                 |      4 |
+| **Phase 1: written by hand, tiers 1 and 2**         |                                                                                                                                                                                                                                                                                                                                                                                                                                                    | **15** |
+| C1                                                  | The `components` part: schema, format step and migration, undo, Version History. After v1.0 (point 6)                                                                                                                                                                                                                                                                                                                                              |      2 |
+| C2                                                  | The compile job: sucrase, the import list, `eval` refused, a cap on the source's length (S12), cached by hash                                                                                                                                                                                                                                                                                                                                      |    1.5 |
+| C3                                                  | The hidden view: its scheme, policy and request filter; the way back with its 2 MB limit; the timeout and the memory limit, measured and tuned; a failure confirmed by drawing the component alone before it is marked, and after a memory stop one component at a time, each for a set time, in the view that replaces the shared one; a Linux test that a destroyed view's process ends; a fair queue; out of the app's windows; S15's Fuse test |      3 |
+| C4                                                  | The canvas: drawn HTML in place, placeholders, nothing blocking start-up, the class collection seeing draws                                                                                                                                                                                                                                                                                                                                        |    2.5 |
+| C5                                                  | Export, preview and publish: the widened sanitiser; the tokens for pictures, links, rich text and Settings                                                                                                                                                                                                                                                                                                                                         |      3 |
+| C6                                                  | Tier 2: a component names the behaviour it uses; `<button>` and `data-wf-*`                                                                                                                                                                                                                                                                                                                                                                        |    1.5 |
+| C7                                                  | Importing a component file, untrusted and shown as a placeholder until confirmed; the Add panel; the help page                                                                                                                                                                                                                                                                                                                                     |    1.5 |
+| **Phase 2: the check and the code view**            |                                                                                                                                                                                                                                                                                                                                                                                                                                                    |  **7** |
+| C8                                                  | The check's five steps (product/33 §8.2), with errors worded for people                                                                                                                                                                                                                                                                                                                                                                            |      2 |
+| C9                                                  | The type check: TypeScript 6 in a process of its own, started with the code view; the common errors reworded                                                                                                                                                                                                                                                                                                                                       |      2 |
+| C10                                                 | The code view on CodeMirror, in Advanced mode, with errors beside the line; the help page                                                                                                                                                                                                                                                                                                                                                          |      3 |
+| **Phase 3: the AI's two tools and the review card** |                                                                                                                                                                                                                                                                                                                                                                                                                                                    |  **5** |
+| C11                                                 | Create and change: the whole file, the check's errors back to the AI, a limit on tries, one undo step                                                                                                                                                                                                                                                                                                                                              |      2 |
+| C12                                                 | The review card: the component drawn, then kept or discarded; a view of its own for unkept code; _Keep_ only for this session's drafts, and a flagged draft from a file confirmed through `codeTrust.confirm`                                                                                                                                                                                                                                      |      2 |
+| C13                                                 | The consent's wording for code sent to the model (MO-10), and S19's amendment in the tools                                                                                                                                                                                                                                                                                                                                                         |      1 |
+| **Phase 4: _My components_**                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                    |  **6** |
+| C14                                                 | The library folder: _Save to My components_ and _Add from My components_, a thumbnail, a version                                                                                                                                                                                                                                                                                                                                                   |      3 |
+| C15                                                 | Updates offered both ways; the contract's version, and migrating to it                                                                                                                                                                                                                                                                                                                                                                             |      2 |
+| C16                                                 | A component exported as a file, and imported on another computer                                                                                                                                                                                                                                                                                                                                                                                   |      1 |
+
+- **About 37 days with F1,** inside product/33's guess of 30 to 45 for phases 1 to 4.
+- **The refactors of [plan §3.3](../reviews/2026-12-07-motion-and-ai-plan.md#33-before-the-custom-components-build) go first:** #1643, #1995, #1991, #1990, #1989, #2013, #1994, #1480 and #1983, and before F1 where they overlap.
+- **Proposed milestones:** F1 and the build after the first beta sessions (item 87), not F1 in Phase 6 now.
+- **Product/33's phase 5** (a script of its own; elements inside a component) stays unsized.
+
+## Consequences
+
+- **The editor's page stays free of the site's code.** ADR 0023's boundary holds: a component's code runs only in the hidden view, which has no route to the editor.
+- **A component can cost the person time, not safety.** The worst a hostile one did in the trial was hang or crash its view, and the timeout, the memory limit and marking it failing bound that.
+- **An AI's component can be drawn for its owner to look at before they keep it,** in its own view. It goes into the export only once kept (MO-10).
+- **Every reader of the component list takes the site's** (F1): the editor, the export worker, the canvas's CSS, the catalogue, Site Check, the commands and the usage summary.
+- **The tests a real build changes,** so its first PRs plan for them. The trial broke each of these:
+  - `app.ts`'s length budget (`app.test.ts`, #985): the view's wiring goes in a module of its own;
+  - `site-css.test.ts`'s call counts: the class collection runs again when a draw arrives;
+  - `ipc-sessions.test.ts`: each new IPC channel is classified as the site's or another's;
+  - `puck-engine.test.tsx`: a new render-context source is listed;
+  - `scaffold.test.ts`: a new renderer folder with strings is registered;
+  - dependency-cruiser, which can't resolve a Vite virtual module: the type check's library files need a rule or a real module;
+  - the packaged tests: `appWindow` and the `.wforge` tests count the app's pages, and the hidden view is one; the quit test (R13d) fails if the view keeps the app running.
+- **Rebuilding Puck's config for a changed list doesn't reset the canvas.** With one more component, the canvas's document wasn't reloaded and the selection was kept, on all three systems. The Add panel didn't list the new component, as it reads the fixed list: F1's scope.
+- **The installers grow** by 2.1 MB on macOS and 1.7 MB on Windows, the type check included, and stay under the 150 MB budget (architecture §10).
