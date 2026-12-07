@@ -109,6 +109,10 @@ export const panels = {
   "add.noHolder.selected":
     "The selected section, {section}, holds no elements of its own. Elements go inside a Section: add one from Sections, or select one.",
   "add.noHolder": "Elements go inside a Section, and this page has none. Add one from Sections.",
+  // The same two, as the reason an element's Add is off in the command box (#2037): as the hints
+  // say them, in a reason's form, with no Sections tab to name.
+  "add.reason.noSection": "This page has no sections yet: add a Section, then elements inside it.",
+  "add.reason.noHolder": "Elements go inside a Section, and this page has none: add one first.",
   "add.noMatch": "Nothing matches “{query}”. Try other words, or clear the search.",
   // What a section's larger preview shows of what the site gives it (#1175): sample contact
   // details and posts, never the site's own.

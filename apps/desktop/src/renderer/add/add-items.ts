@@ -1,6 +1,6 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   copiedNodeId,
   copyHolding,
@@ -241,17 +241,41 @@ function sectionTarget(
 }
 
 /**
- * Why no element can be added to the shown page, for the Elements tab (#1012): it has no sections;
- * the section holding the selection holds no elements, nor does any other on the page; or none of
- * its sections does. Only a Section holds elements.
+ * Why no element can be added to the shown page, once none can (#1012): it has no sections; or
+ * none of them holds elements, the one holding the selection (`section`, its label) included.
+ * Only a Section holds elements. The Add panel's hint and the command box's reason both say it
+ * from this (#2037), so they can't tell one page apart two ways.
  */
-export function noElementsHint(session: AddSession): string {
+type NoElement =
+  | { readonly kind: "noSection" }
+  | { readonly kind: "noHolder"; readonly section: string | undefined };
+
+function whyNoElement(session: AddSession): NoElement {
   const content = currentPage(session)?.doc.content ?? [];
-  if (content.length === 0) return t("add.noSection");
+  if (content.length === 0) return { kind: "noSection" };
   const id = ownId(content, session.ui.getState().nodeId);
   const top = id === null ? undefined : pathTo(content, id)?.[0]?.node;
   const section = top === undefined ? undefined : session.library.components[top.type]?.label;
-  return section === undefined ? t("add.noHolder") : t("add.noHolder.selected", { section });
+  return { kind: "noHolder", section };
+}
+
+/** Why no element can be added to the shown page, for the Elements tab's hint (#1012). */
+export function noElementsHint(session: AddSession): string {
+  const why = whyNoElement(session);
+  if (why.kind === "noSection") return t("add.noSection");
+  return why.section === undefined
+    ? t("add.noHolder")
+    : t("add.noHolder.selected", { section: why.section });
+}
+
+/**
+ * The same, as the reason an element's Add is off in the command box (#2037), worded as the hint
+ * is but in a reason's form ("why: what to do"), and for a box that has no Sections tab to name.
+ */
+export function noElementReason(session: AddSession): DisabledReasonText {
+  return whyNoElement(session).kind === "noSection"
+    ? reason("add.reason.noSection")
+    : reason("add.reason.noHolder");
 }
 
 /**

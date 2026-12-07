@@ -1,6 +1,6 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionsDoc } from "@webforge/model";
 import { SquarePlusIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
@@ -8,7 +8,7 @@ import { type AddPreferences, MAX_FAVOURITES, MAX_RECENT } from "../../shared/ip
 import type { AddItem } from "../editor/add-item.js";
 import { currentPage } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import { AddPanel, type AddPanelProps, type SharedSectionActions } from "./AddPanel.js";
@@ -20,6 +20,7 @@ import {
   addSharedCopy,
   addTargetFor,
   forLevel,
+  noElementReason,
   noElementsHint,
   sharedSectionItems,
   suggestedItems,
@@ -317,7 +318,9 @@ export function registerAddPanel(
    * The command palette's *Add* group (UX-11): *Add ‹item›* for every section and element, and
    * *Add a copy of ‹name›* for every shared section, each adding where a click in the panel would
    * (after the selection's section or at the end of the page; an element into the selection's
-   * section). One with nowhere to go is off. Kept in step with the shared sections and the page.
+   * section). One with nowhere to go is off, and says why as the panel does (#2037): what's selected
+   * doesn't take it, or, when no element can go anywhere, why not. Kept in step with the shared
+   * sections and the page.
    */
   function registerAddCommands(
     registry: CommandRegistry,
@@ -327,23 +330,35 @@ export function registerAddPanel(
   ): () => void {
     const registered = new Map<
       string,
-      { readonly remove: () => void; enabled: boolean; label: string }
+      { readonly remove: () => void; why: DisabledReasonText | undefined; label: string }
     >();
     const sync = () => {
       const { sections: shownSections, elements: shownElements } = list();
       // Each item once: not again for its place among the favourites or recently used.
-      const unique = new Map<string, AddItem>();
-      for (const item of [...shownSections, ...shownElements]) {
-        if (!unique.has(item.type)) unique.set(item.type, item);
+      const unique = new Map<string, { readonly item: AddItem; readonly element: boolean }>();
+      for (const [items, element] of [
+        [shownSections, false],
+        [shownElements, true],
+      ] as const) {
+        for (const item of items) {
+          if (!unique.has(item.type)) unique.set(item.type, { item, element });
+        }
       }
+      // With no element able to go anywhere, an element's Add says why not, as the panel's hint
+      // does; with some able to, one that can't says it doesn't fit (#1677, #2037).
+      const someElement = shownElements.some((item) => isAddable(item));
       for (const [type, entry] of registered) {
         if (!unique.has(type)) {
           entry.remove();
           registered.delete(type);
         }
       }
-      for (const [type, item] of unique) {
-        const enabled = isAddable(item);
+      for (const [type, { item, element }] of unique) {
+        const why = isAddable(item)
+          ? undefined
+          : element && !someElement
+            ? noElementReason(session)
+            : reason("add.notHere");
         const entry = registered.get(type);
         const id = `add.item.${type}`;
         // A shared section's name can change; a component's never does.
@@ -357,16 +372,16 @@ export function registerAddPanel(
             label,
             palette: "add",
             keywords: [item.category],
-            enabled,
+            ...availability(why),
             run: () => {
               addItem(item);
             },
           });
-          registered.set(type, { remove: removeCommand, enabled, label });
-        } else if (entry.enabled !== enabled || entry.label !== label) {
-          entry.enabled = enabled;
+          registered.set(type, { remove: removeCommand, why, label });
+        } else if (entry.why !== why || entry.label !== label) {
+          entry.why = why;
           entry.label = label;
-          registry.update(id, { enabled, label });
+          registry.update(id, { ...availability(why), label });
         }
       }
     };
