@@ -124,8 +124,9 @@ describe("gitFileList", () => {
 });
 
 describe("root script", () => {
-  it("runs this file", () => {
+  it("runs this file, once it has the machine", () => {
     const { scripts } = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
-    expect(scripts["visual:docker"]).toBe("node tools/src/visual-docker.ts");
+    expect(scripts["visual:docker"]).toBe("node tools/src/heavy-run.ts visual:docker");
+    expect(scripts["visual:docker:run"]).toBe("node tools/src/visual-docker.ts");
   });
 });
