@@ -179,9 +179,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       // Quietly: the version is saved, and a version without a picture is listed as before.
       const read = await readSite(id);
       if (read?.status !== "ok") return false;
-      const site = siteWithCleanRichText(read.site, session.library);
-      const page = previewPageOf(site, pageId);
       try {
+        const site = siteWithCleanRichText(read.site, session.library);
+        const page = previewPageOf(site, pageId);
         const added = await versions.addPicture(
           sessionId(),
           id,

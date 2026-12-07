@@ -1,3 +1,5 @@
+import { reportFailure } from "../log.js";
+
 /**
  * How long after the last version saved its picture is asked for (#1561): drawing one starts a
  * build and a window of its own, which would otherwise run beside what comes straight after a
@@ -31,7 +33,8 @@ export function versionPictures<T>(
     drawing = true;
     try {
       for (let version = waiting.shift(); version !== undefined && !stopped; ) {
-        await draw(version);
+        // One that fails is reported where it's drawn; the rest are still asked for.
+        await draw(version).catch((error: unknown) => reportFailure("versions.picture", error));
         version = waiting.shift();
       }
     } finally {

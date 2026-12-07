@@ -44,6 +44,17 @@ describe("versionPictures (#1561)", () => {
     expect(draw.mock.calls).toEqual([["first"], ["second"]]);
   });
 
+  it("asks for the rest when one picture fails", async () => {
+    const draw = vi.fn(async (id: string) => {
+      if (id === "first") throw new Error("no picture");
+    });
+    const pictures = versionPictures(draw);
+    pictures.add("first");
+    pictures.add("second");
+    await vi.advanceTimersByTimeAsync(PICTURE_DELAY_MS);
+    expect(draw.mock.calls).toEqual([["first"], ["second"]]);
+  });
+
   it("asks for none once stopped, waiting or not", async () => {
     const draw = vi.fn(async (_id: string) => undefined);
     const pictures = versionPictures(draw);

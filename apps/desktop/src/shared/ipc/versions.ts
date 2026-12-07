@@ -219,7 +219,6 @@ export const versionsChannels = {
     request: z.tuple([sessionIdSchema]),
     response: cleanUpResultSchema,
   },
-  /** A version's site, to preview or restore it in the editor. */
   /**
    * Draws version `id`'s picture from its site, as the renderer gives it with the page to show, off
    * screen as the export draws it, and gives the version it (#1561). Asked once main has said the
@@ -230,6 +229,7 @@ export const versionsChannels = {
     request: z.tuple([sessionIdSchema, z.uuid(), siteContentSchema, pagePathSchema]),
     response: addPictureResultSchema,
   },
+  /** A version's site, to preview or restore it in the editor. */
   readVersionSite: {
     channel: "versions:read-site",
     request: z.tuple([sessionIdSchema, z.uuid()]),
@@ -248,7 +248,6 @@ export const versionsChannels = {
   },
 } as const;
 
-/** `window.webforge.versions`: Version History (F-SITE-4, 4.6). */
 /** Messages the main process sends to the renderer in the `versions` domain. */
 export const versionsEvents = {
   /**
@@ -259,6 +258,7 @@ export const versionsEvents = {
   saved: { channel: "versions:saved", args: z.tuple([sessionIdSchema, z.uuid()]) },
 } as const;
 
+/** `window.webforge.versions`: Version History (F-SITE-4, 4.6). */
 export interface VersionsApi {
   /** The open site's versions, newest first, and the space they take. */
   list(sessionId: string): Promise<ListVersionsResult>;
@@ -273,6 +273,10 @@ export interface VersionsApi {
   delete(sessionId: string, id: string): Promise<DeleteVersionResult>;
   /** Version `id`'s site, to preview or restore it. */
   readSite(sessionId: string, id: string): Promise<ReadVersionSiteResult>;
+  /**
+   * Draws version `id`'s picture from `site`, the version's own, at `page`, and gives the version
+   * it (#1561): once main has said the version is saved (`onSaved`).
+   */
   addPicture(
     sessionId: string,
     id: string,

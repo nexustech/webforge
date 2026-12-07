@@ -263,7 +263,14 @@ describe("Version History's actions (4.6)", () => {
     );
     expect(await broken.actions.addPicture("v1", version.homePageId)).toBe(false);
 
-    for (const { notify, list } of [gone, undrawn, broken]) {
+    // A site that can't be made into a page to draw: false, never a rejection.
+    const unmade = setUp(
+      fakeVersions({ readSite: async () => ({ status: "ok", site: {} as SiteDoc }) }),
+    );
+    expect(await unmade.actions.addPicture("v1", version.homePageId)).toBe(false);
+    expect(unmade.versions.addPicture).not.toHaveBeenCalled();
+
+    for (const { notify, list } of [gone, undrawn, broken, unmade]) {
       expect(notify.error).not.toHaveBeenCalled();
       expect(list.refresh).not.toHaveBeenCalled();
     }

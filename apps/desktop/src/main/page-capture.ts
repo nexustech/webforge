@@ -83,10 +83,11 @@ const screenshot = z.object({ data: z.string().min(1) });
  * person's browser): without them the site shows as it is, every entrance already in, the first of
  * each slideshow. A picture is of the whole page, as tall as it is (at most
  * {@link MAX_IMAGE_HEIGHT}); a PDF is the page as it prints, with its backgrounds, each page as
- * wide as the device; a version's picture is the top of the page as a JPEG (#1561). Each step has {@link STEP_MS}: one that runs out (a PDF's print once hung on
- * Windows, #1508) is tried again from the start in a fresh window, and if that runs out too, the
- * save fails with a {@link CaptureTimeout} naming the step. The window goes once it's drawn, or
- * fails, or takes too long.
+ * wide as the device; a version's picture is the top of the page as a JPEG (#1561). Each step has
+ * {@link STEP_MS}: one that runs out (a PDF's print once hung on Windows, #1508) is tried again
+ * from the start in a fresh window, and if that runs out too, the save fails with a
+ * {@link CaptureTimeout} naming the step. The window goes once it's drawn, or fails, or takes too
+ * long.
  */
 export function createPageCapture(
   /** A window `width` by `height`, which loads nothing but from `origin`, the page's own. */
