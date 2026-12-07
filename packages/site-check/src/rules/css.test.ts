@@ -1,6 +1,7 @@
 import type { SiteDoc } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
-import { element, findIn, siteWith } from "../test-site.test-helper.js";
+import { findIn } from "../test-site.test-helper.js";
 import { unusedCssRulesRule } from "./css.js";
 
 const withCss = (site: SiteDoc, code: Partial<SiteDoc["code"]>): SiteDoc => ({
@@ -12,7 +13,7 @@ const usedSelectors = { classes: new Set(["btn", "hero"]), ids: new Set(["about"
 
 describe("unusedCssRules (CT-8, 6.8)", () => {
   it("finds each rule of the stylesheet that matches nothing on the site", () => {
-    const site = withCss(siteWith(), { css: ".btn { } .buton { color: red } #team { }" });
+    const site = withCss(testSite(), { css: ".btn { } .buton { color: red } #team { }" });
 
     expect(findIn(unusedCssRulesRule, site, { usedSelectors })).toEqual([
       {
@@ -30,7 +31,7 @@ describe("unusedCssRules (CT-8, 6.8)", () => {
 
   it("counts a class the site's own code names as used, as its script may add it", () => {
     const site = withCss(
-      siteWith([element("CustomCode", "c", { code: '<div id="team"></div>' })]),
+      testSite([testNode("CustomCode", "c", { code: '<div id="team"></div>' })]),
       {
         css: ".is-open { } #team { }",
         js: 'menu.classList.add("is-open");',
@@ -41,7 +42,7 @@ describe("unusedCssRules (CT-8, 6.8)", () => {
   });
 
   it("reports a selector once, however many rules repeat it, so each key is unique", () => {
-    const site = withCss(siteWith(), {
+    const site = withCss(testSite(), {
       css: ".promo { color: red; } @media (min-width: 40rem) { .promo { color: blue; } }",
     });
 
@@ -50,7 +51,7 @@ describe("unusedCssRules (CT-8, 6.8)", () => {
   });
 
   it("checks nothing without the site's classes", () => {
-    const site = withCss(siteWith(), { css: ".buton { }" });
+    const site = withCss(testSite(), { css: ".buton { }" });
 
     expect(findIn(unusedCssRulesRule, site)).toEqual([]);
   });

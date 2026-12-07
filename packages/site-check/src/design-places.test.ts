@@ -1,17 +1,18 @@
 import type { CollectionId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
+import { testImage, testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { exportedPlaces } from "./fields.js";
 import { altTextRule } from "./rules/content.js";
 import { mainHeadingRule } from "./rules/found.js";
 import { notesRule } from "./rules/notes.js";
-import { element, findIn, image, siteWith } from "./test-site.test-helper.js";
+import { findIn } from "./test-site.test-helper.js";
 
 const BLOG = "blog" as CollectionId;
 
 /** A site with a Blog whose design holds `design`, and a post for each of `drafts` (a draft or not). */
 function blogSite(design: NodeDoc[], drafts: readonly boolean[]): SiteDoc {
-  const site = siteWith([element("Heading", "home-title", { size: "large", text: "Bakery" })], {
-    media: { photo: image("photo", { alt: "" }) } as SiteDoc["media"],
+  const site = testSite([testNode("Heading", "home-title", { size: "large", text: "Bakery" })], {
+    media: { photo: testImage("photo", { alt: "" }) } as SiteDoc["media"],
   });
   site.collections[BLOG] = {
     id: BLOG,
@@ -33,14 +34,17 @@ function blogSite(design: NodeDoc[], drafts: readonly boolean[]): SiteDoc {
       title: `Post ${at}`,
       collection: BLOG,
       settings: { ...home.settings, draft },
-      doc: { root: { props: {} }, content: [element("Text", `body-${at}`, { text: "<p>Hi</p>" })] },
+      doc: {
+        root: { props: {} },
+        content: [testNode("Text", `body-${at}`, { text: "<p>Hi</p>" })],
+      },
     };
     site.pageOrder.push(id);
   });
   return site;
 }
 
-const picture = element("Image", "design-photo", { image: { mediaId: "photo" } });
+const picture = testNode("Image", "design-photo", { image: { mediaId: "photo" } });
 
 describe("a Blog's design in Site Check (#936)", () => {
   it("checks the design once, as a place of its own, however many posts show it", () => {
@@ -58,14 +62,14 @@ describe("a Blog's design in Site Check (#936)", () => {
     expect(exportedPlaces(blogSite([], [true, false]))(BLOG)).toBe(true);
     expect(findIn(altTextRule, drafts)).toEqual([]);
     // A note is for the person, wherever it is.
-    const noted = blogSite([element("Section", "top", { note: "Add the date" })], [true]);
+    const noted = blogSite([testNode("Section", "top", { note: "Add the date" })], [true]);
     expect(findIn(notesRule, noted).map((finding) => finding.place)).toEqual([
       { kind: "element", on: BLOG, nodeId: "top" },
     ]);
   });
 
   it("counts the design's main heading, the post's title, on each post", () => {
-    const title = element("Heading", "post-title", { size: "large", text: "Title" });
+    const title = testNode("Heading", "post-title", { size: "large", text: "Title" });
 
     expect(findIn(mainHeadingRule, blogSite([title], [false]))).toEqual([]);
     expect(findIn(mainHeadingRule, blogSite([], [false])).map((finding) => finding.key)).toEqual([

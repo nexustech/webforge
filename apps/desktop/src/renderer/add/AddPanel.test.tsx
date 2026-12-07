@@ -529,4 +529,65 @@ describe("registerAddPanel", () => {
     act(() => void addComponent(session, "Section"));
     expect(registry.get("add.item.Heading")?.enabled).toBe(true);
   });
+
+  describe("says why an Add is off in the palette, as the panel does (#2037)", () => {
+    /**
+     * The starter site's home page, emptied, with the palette's Add commands registered; and its
+     * Footer's id, with one column.
+     */
+    function emptyPage() {
+      const site = starterSite();
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content = [];
+      const footer = site.layout.footer.find((node) => node.type === "Footer");
+      if (footer === undefined) throw new Error("no Footer");
+      footer.props.columns = [{ type: "FooterColumn", props: { id: "col", content: [] } }];
+      const session = sessionWith(site);
+      const registry = createCommandRegistry();
+      registerAddPanel(createPanelRegistry(), session, { commands: registry });
+      const state = (type: string) => {
+        const command = registry.get(`add.item.${type}`);
+        return { enabled: command?.enabled, why: command?.disabledReason };
+      };
+      return { footerId: String(footer.props.id), session, state };
+    }
+
+    it("on a page with no sections: every element says so, as the hint does, and sections are on", () => {
+      const { session, state } = emptyPage();
+
+      expect(state("Heading")).toEqual({
+        enabled: false,
+        why: "This page has no sections yet: add a Section, then elements inside it.",
+      });
+      expect(state("Image").why).toBe(state("Heading").why);
+      expect(state("Hero")).toEqual({ enabled: true, why: undefined });
+
+      // A Section to put them in: on again, with nothing left of the reason.
+      act(() => void addComponent(session, "Section"));
+      expect(state("Heading")).toEqual({ enabled: true, why: undefined });
+    });
+
+    it("on a page whose sections hold no elements: every element says Elements go inside a Section", () => {
+      const { session, state } = emptyPage();
+      act(() => void addComponent(session, "Hero"));
+
+      expect(state("Heading")).toEqual({
+        enabled: false,
+        why: "Elements go inside a Section, and this page has none: add one first.",
+      });
+    });
+
+    it("where some elements fit what's selected and one doesn't: that one says it doesn't fit", () => {
+      const { footerId, session, state } = emptyPage();
+      // The Footer's columns take a Heading, but not a Button.
+      act(() => session.select(footerId));
+
+      expect(state("Heading")).toEqual({ enabled: true, why: undefined });
+      expect(state("Button")).toEqual({
+        enabled: false,
+        why: "Doesn't fit what's selected: select where it can go first.",
+      });
+    });
+  });
 });
