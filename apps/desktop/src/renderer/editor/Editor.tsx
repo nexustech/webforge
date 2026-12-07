@@ -54,6 +54,7 @@ import { CanvasCover } from "./CanvasCover.js";
 import { CanvasResizeHandles } from "./CanvasResizeHandles.js";
 import type { CanvasPointerHost } from "./canvas-pointer.js";
 import { isDialogText } from "./dialog-keys.js";
+import { disposers } from "./disposers.js";
 import { canvasPreviews, createPreviewStore } from "./edit-previews.js";
 import {
   connectEngine,
@@ -379,10 +380,7 @@ export function Editor({
     show();
     const stopChoices = editPreviews.subscribe(show);
     const stopViewport = session.ui.subscribe(show);
-    return () => {
-      stopChoices();
-      stopViewport();
-    };
+    return disposers(stopViewport, stopChoices).dispose;
   }, [engine, editPreviews, session]);
 
   useEffect(() => {

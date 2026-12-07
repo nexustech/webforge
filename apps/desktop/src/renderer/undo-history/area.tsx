@@ -4,6 +4,7 @@ import { reason, t } from "@webforge/i18n";
 import { HistoryIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { Area, EditorContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { type EditorSession, runHistoryCommand } from "../editor/editor-session.js";
 import { UndoHistoryPanel, type UndoHistoryPanelProps } from "../editor/UndoHistoryPanel.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -99,12 +100,6 @@ export const undoHistoryArea: Area<EditorContext> = {
       menu: "view",
       run: () => panels.show(UNDO_HISTORY_PANEL_ID),
     });
-    return () => {
-      removeShow();
-      removePanel();
-      stopFollowing();
-      removeRedo();
-      removeUndo();
-    };
+    return disposers(removeUndo, removeRedo, stopFollowing, removePanel, removeShow).dispose;
   },
 };

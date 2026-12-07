@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { userEvent, within } from "storybook/test";
+import { fakeFonts } from "../../testing/fake-fonts.js";
 import { FontField } from "./FontField.js";
-import { fakeFonts } from "./fake-fonts.js";
 
 const FONTS = fakeFonts();
 

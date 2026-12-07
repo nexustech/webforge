@@ -30,6 +30,7 @@ import {
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Preferences } from "../../shared/ipc-contract.js";
+import { disposers } from "../editor/disposers.js";
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary.js";
 import { useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -597,7 +598,7 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
         commandAt.current = performance.now();
         action();
       };
-    const removers = [
+    const removers = disposers(
       registry.register({
         id: COMMAND_IDS.toggleLeftPanels,
         label: t("command.toggleLeftPanels"),
@@ -635,9 +636,9 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
           leftSplit.current?.setLayout(LEFT_SPLIT);
         }),
       }),
-    ];
+    );
     return () => {
-      for (const remove of removers) remove();
+      removers.dispose();
     };
   }, [registry, folds]);
 

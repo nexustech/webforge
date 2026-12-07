@@ -1,6 +1,7 @@
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import type { ComponentDef } from "@webforge/site-components";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { fieldGroupOf } from "../editor/field-group.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
@@ -166,7 +167,7 @@ export function registerStyleCommands(
           : t("edit.pasteStyleOnto", { item: copied.label }),
     });
   };
-  const removers = [
+  const removers = disposers(
     registry.register({
       id: "edit.copyStyle",
       label: t("edit.copyStyle"),
@@ -192,11 +193,11 @@ export function registerStyleCommands(
     }),
     session.ui.subscribe(update),
     session.history.document.subscribe(update),
-  ];
+  );
   update();
   return {
     remove: () => {
-      for (const remove of removers) remove();
+      removers.dispose();
     },
     setLayoutLocked: (next) => {
       locked = next;

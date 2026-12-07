@@ -1,6 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import { createItemPreviews, ownItemContexts, previewContext } from "../add/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { itemCssThrough } from "../editor/ItemCssView.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
@@ -94,13 +95,7 @@ export const themePanelArea: Area<WindowContext> = {
         itemCss: itemCssThrough(api),
       },
     );
-    return () => {
-      stopTip();
-      removeStyle();
-      removeOwn();
-      removeStudio();
-      removeCommands();
-      removePanel();
-    };
+    return disposers(removePanel, removeCommands, removeStudio, removeOwn, removeStyle, stopTip)
+      .dispose;
   },
 };

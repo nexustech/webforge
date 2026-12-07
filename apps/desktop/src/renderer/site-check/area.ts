@@ -3,6 +3,7 @@ import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import {
   OnNetlify,
@@ -84,9 +85,6 @@ export const siteCheckArea: Area<WindowContext> = {
         notify: (message) => toast.error(message),
       },
     });
-    return () => {
-      removePanel();
-      removeDialog();
-    };
+    return disposers(removeDialog, removePanel).dispose;
   },
 };

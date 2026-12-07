@@ -27,6 +27,7 @@ export type ItemPreviews = (
   theme?: Theme,
 ) => ReactNode;
 
+import { disposers } from "./disposers.js";
 import type { SettingsRegistry } from "./settings-registry.js";
 import type { SharedSectionNaming } from "./shared-sections.js";
 import type { CompileCanvasCss } from "./site-css.js";
@@ -148,8 +149,5 @@ export function connectAreas<Context>(
   ctx: Omit<Context, keyof ServiceUse>,
 ): () => void {
   const contextOf = makeServices(areas, ctx);
-  const removers = areas.map((area) => area.register(contextOf(area)));
-  return () => {
-    for (const remove of removers.toReversed()) remove();
-  };
+  return disposers(...areas.map((area) => area.register(contextOf(area)))).dispose;
 }
