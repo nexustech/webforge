@@ -103,12 +103,15 @@ function putBlobs(
 ): Promise<StoreBlobsResult> {
   return site.writerTurn<StoreBlobsResult>(
     async (sitePath, writer) => {
-      // Copied to the writer, never moved: the caller may still use the bytes.
-      const outcome = await writer.ask("put-blobs", { sitePath, blobs: [...blobs], asset });
-      // A hash for each file, or none at all: an answer that doesn't fit what was asked fails.
-      if (outcome.status === "put" && outcome.hashes.length === blobs.length) {
-        return { status: "stored", hashes: outcome.hashes };
-      }
+      // Each file as the protocol has it, and nothing more: a caller's file may carry more (a
+      // Download's `url` and `file`, #1989), which the thread's strict schema refuses. Copied to
+      // the writer, never moved: the caller may still use the bytes.
+      const sent = blobs.map(({ data, mime, hash }) =>
+        hash === undefined ? { data, mime } : { data, mime, hash },
+      );
+      const outcome = await writer.ask("put-blobs", { sitePath, blobs: sent, asset });
+      // The session's turn has checked there's a hash for each file (`project-session.ts`).
+      if (outcome.status === "put") return { status: "stored", hashes: outcome.hashes };
       log.error(event);
       return { status: "failed", reason: "unknown" };
     },

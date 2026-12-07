@@ -968,8 +968,17 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       hashes: [createHash("sha256").update(code).digest("hex")],
     });
     expect(await scoped(session).storeBlobs([])).toEqual({ status: "stored", hashes: [] });
+    // A Download's files carry their address and file name too, which the writer never gets
+    // (#1989): its schema is strict, and once refused them all.
+    const downloaded = [
+      { url: "https://cdn.example/x.js", file: "x.js", mime: "text/javascript", data: code },
+    ];
+    expect(await scoped(session).storeBlobs(downloaded)).toEqual({
+      status: "stored",
+      hashes: [createHash("sha256").update(code).digest("hex")],
+    });
 
-    expect(written).toHaveBeenCalledTimes(2);
+    expect(written).toHaveBeenCalledTimes(3);
     expect(putBlob).not.toHaveBeenCalled();
     expect(putAsset).not.toHaveBeenCalled();
     expect((await scoped(session).readMedia(photo.hash))?.mime).toBe("image/jpeg");
@@ -993,6 +1002,54 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       reason: "unknown",
     });
     await shorted.close();
+  });
+
+  it("keeps no hash of a put answered with more hashes than files for Undo (#1989)", async () => {
+    const inline = inlineStorageWriter();
+    const kept: string[][] = [];
+    const extra = "e".repeat(64);
+    const answering: StorageWriter = {
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "clean-up" && "keep" in request) kept.push([...(request.keep ?? [])]);
+        return type === "put-blobs"
+          ? writerOutcome(type, { status: "put", hashes: ["d".repeat(64), extra] })
+          : inline.ask(type, request);
+      },
+    };
+    const answered = sessionForTest({}, { writer: answering });
+    await answered.create(join(dir, "Extra hash.wforge"));
+    const code = new TextEncoder().encode("window.x = 1;");
+
+    expect(await scoped(answered).storeBlobs([{ data: code, mime: "text/javascript" }])).toEqual({
+      status: "failed",
+      reason: "unknown",
+    });
+    await answered.cleanUp(answered.current()?.sessionId ?? "");
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).not.toContain(extra);
+    await answered.close();
+  });
+
+  it("lets the site's writer only prepare outside the writer's turn, at run time too (R13b, #1989)", async () => {
+    const inline = inlineStorageWriter();
+    const asked: string[] = [];
+    const watched: StorageWriter = {
+      ...inline,
+      ask: (type, request) => {
+        asked.push(type);
+        return inline.ask(type, request);
+      },
+    };
+    const gated = sessionForTest({}, { writer: watched });
+    await gated.create(join(dir, "Gated.wforge"));
+    // A caller past the type: the store goes nowhere, and fails.
+    const writer = gated.site().writer as unknown as Pick<StorageWriter, "ask">;
+    const store = { prepared: 1, sitePath: "x.wforge", mediaId: "photo", originalName: "a.jpg" };
+
+    expect(await writer.ask("store", store)).toEqual({ status: "failed" });
+    expect(asked).not.toContain("store");
+    await gated.close();
   });
 
   it("refuses kept bytes that aren't the pasted item's, storing nothing, so a paste after can store it (#664)", async () => {

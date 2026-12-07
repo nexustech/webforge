@@ -158,7 +158,7 @@ export function createStorageWriter(
         const settle = (answer: unknown) => resolve(writerOutcome(type, answer));
         pending.set(id, settle);
         try {
-          running().postMessage({ id, type, ...request }, TRANSFERS[type]?.(request) ?? []);
+          running().postMessage({ ...request, id, type }, TRANSFERS[type]?.(request) ?? []);
         } catch {
           pending.delete(id);
           settle(undefined);

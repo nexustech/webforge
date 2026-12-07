@@ -321,9 +321,16 @@ describe("inlineStorageWriter (#1989)", () => {
       throw new Error("Not prepared");
     expect(first.token).not.toBe(second.token);
     writer.discard(first);
-    const target = { sitePath: "missing.wforge", mediaId: "photo", originalName: "a.jpg" };
+    const sitePath = join(tempDir(), "Discard.wforge");
+    ProjectStore.create(sitePath, { name: "Discard" }).close();
+    const target = { sitePath, mediaId: "photo", originalName: "a.jpg" };
+
     expect(await writer.ask("store", { prepared: first.token, ...target })).toEqual({
       status: "failed",
+    });
+    expect(await writer.ask("store", { prepared: second.token, ...target })).toEqual({
+      status: "stored",
+      hashes: [second.hash],
     });
   });
 });

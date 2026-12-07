@@ -43,7 +43,12 @@ import type {
   SiteUiState,
   UiStateResult,
 } from "../shared/ipc-contract.js";
-import type { WriterJobType, WriterOutcomeOf } from "../shared/storage-writer-protocol.js";
+import {
+  type WriterJobType,
+  type WriterOutcomeOf,
+  type WriterRequestOf,
+  writerOutcome,
+} from "../shared/storage-writer-protocol.js";
 import { KeepCopyError } from "./backups.js";
 import { localDay, takeDailyVersion } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
@@ -151,6 +156,22 @@ function failure(error: unknown): ProjectResult {
     status: "failed",
     reason: error instanceof ProjectFileError ? FAILURE_REASONS[error.code] : "unknown",
   };
+}
+
+/**
+ * `outcome`, unless it doesn't fit what was asked: a put that names a hash for each file it was
+ * given, or none at all. One that names more or fewer is that job's failure, so no hash it names
+ * is kept as one Undo can bring back.
+ */
+function fitted<T extends WriterJobType>(
+  type: T,
+  request: WriterRequestOf<T>,
+  outcome: WriterOutcomeOf<T>,
+): WriterOutcomeOf<T> {
+  const asked = "blobs" in request && Array.isArray(request.blobs) ? request.blobs.length : null;
+  return asked !== null && outcome.status === "put" && outcome.hashes.length !== asked
+    ? writerOutcome(type, undefined)
+    : outcome;
 }
 
 /** The blobs a storage writer's job says it stored, in the file: a store's, or a put's. */
@@ -406,8 +427,13 @@ export class ProjectSession {
       staleReason: () => this.#staleFor(sessionId),
       openPath: () => this.#path,
       withStore: (kind, work, none) => this.#withStore(kind, sessionId, work, none),
+      // Only preparing, which writes nothing, outside the writer's turn (R13b): bound here, so a
+      // caller that gets past the type still can't store outside the gate.
       writer: {
-        ask: (type, request) => writer.ask(type, request),
+        ask: (type, request) =>
+          type === "prepare"
+            ? writer.ask(type, request)
+            : Promise.resolve(writerOutcome(type, undefined)),
         discard: (prepared) => writer.discard(prepared),
       },
       writerTurn: (work, none) =>
@@ -422,7 +448,7 @@ export class ProjectSession {
           try {
             return await work(path, {
               ask: async (type, request) => {
-                const outcome = await writer.ask(type, request);
+                const outcome = fitted(type, request, await writer.ask(type, request));
                 // What the turn stored, Undo can bring back: a clean-up keeps it while it's open.
                 for (const hash of storedHashes(outcome)) this.#undoable.add(hash);
                 return outcome;
