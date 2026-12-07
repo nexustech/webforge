@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
-import { fieldControlClass } from "../edit/text-field.js";
 import { Button } from "./button.js";
 import {
   Dialog,
@@ -14,6 +13,7 @@ import {
   DialogTitle,
   useUnsavedChanges,
 } from "./dialog.js";
+import { Input } from "./input.js";
 
 const meta = {
   title: "Base/Dialog",
@@ -33,7 +33,7 @@ const pageSettings = () => (
       </DialogHeader>
       <label className="grid gap-1 text-xs text-muted-foreground">
         Title
-        <input className={fieldControlClass} defaultValue="About us" />
+        <Input defaultValue="About us" />
       </label>
       <DialogFooter>
         <DialogCloseButton>Cancel</DialogCloseButton>
@@ -63,11 +63,7 @@ function TitleField() {
   return (
     <label className="grid gap-1 text-xs text-muted-foreground">
       Title
-      <input
-        className={fieldControlClass}
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-      />
+      <Input value={title} onChange={(event) => setTitle(event.target.value)} />
     </label>
   );
 }

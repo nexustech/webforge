@@ -14,11 +14,11 @@ import {
   sameJson,
 } from "@webforge/model";
 import { useState } from "react";
+import { describedBy } from "../ui/field-control.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { BoxPxInput } from "./box-px-input.js";
 import { useEditorLevel } from "./editor-level.js";
 import type { FieldRendererProps } from "./field-spec.js";
-import { describedBy } from "./text-field.js";
 import { ToggleField } from "./toggle-field.js";
 
 const isBoxSide = (side: string): side is BoxSide => BOX_SIDES.some((each) => each === side);
