@@ -8,6 +8,7 @@ import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { chooseFromMenu } from "./menus.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
 // every page, and Restore as one undo step.
@@ -87,6 +88,98 @@ test("a version saved before a page is deleted brings it back, as one undo step"
   await page.locator(".editor__canvas").focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(aboutPage()).toHaveCount(0);
+});
+
+/**
+ * How many pixels of the picture at `src` are near each of `colours` (`#rrggbb`), each channel
+ * within 24: read in the window, from a canvas the picture is drawn on.
+ */
+function colourCounts(src: string, colours: readonly string[]): Promise<number[]> {
+  return page.evaluate(
+    async ([url, wanted]) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("no 2D context");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const rgb = wanted.map((hex) =>
+        [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)),
+      );
+      return rgb.map(([r = 0, g = 0, b = 0]) => {
+        let near = 0;
+        for (let at = 0; at < data.length; at += 4) {
+          const close =
+            Math.abs((data[at] ?? 0) - r) <= 24 &&
+            Math.abs((data[at + 1] ?? 0) - g) <= 24 &&
+            Math.abs((data[at + 2] ?? 0) - b) <= 24;
+          if (close) near++;
+        }
+        return near;
+      });
+    },
+    [src, colours] as const,
+  );
+}
+
+test("a version's picture is the page alone, without the canvas's marks (#1561)", async () => {
+  // A page with the marks: a note's outline, an element set to Don't Publish with its badge, and
+  // the selection's outline and bar.
+  await app.close();
+  const marked = join(dir, "Marked.wforge");
+  const site = createSite({
+    name: "Bakery",
+    language: "en",
+    homeTitle: "Home",
+    notFoundTitle: "Not found",
+  });
+  const home = site.pages[site.homePageId];
+  if (home === undefined) throw new Error("no home page");
+  home.doc.content = [
+    { type: "Heading", props: { id: "title", text: "Fresh bread daily" } },
+    { type: "Heading", props: { id: "noted", text: "Order ahead", note: "Check the times" } },
+    { type: "Heading", props: { id: "soon", text: "Opening soon", hidden: true } },
+  ];
+  const store = ProjectStore.create(marked, { name: "Bakery" });
+  store.saveSite(site);
+  store.close();
+  app = await launchDesktopApp({ args: [marked] });
+  page = await app.firstWindow();
+  await waitForCanvas(page);
+  const canvas = page.frameLocator(".editor__canvas iframe");
+  await canvas.getByText("Fresh bread daily").click();
+  await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
+  await expect(canvas.locator(".wf-unpublished")).toHaveCount(1);
+  const outline = await canvas
+    .locator("html")
+    .evaluate((root) => getComputedStyle(root).getPropertyValue("--wf-outline-color").trim());
+  const marks = [outline, "#f59e0b"];
+
+  // The canvas has the marks: the check below finds them where they are.
+  const shot = await page.locator(".editor__canvas iframe").screenshot();
+  const onCanvas = await colourCounts(`data:image/png;base64,${shot.toString("base64")}`, marks);
+  expect(onCanvas.every((count) => count > 20)).toBe(true);
+
+  // From the menu: the heading's text has the keys while it's being edited.
+  await chooseFromMenu(app, page, "File", "Save Version");
+  const naming = page.getByRole("dialog", { name: "Save Version" });
+  await naming.getByLabel("Version name").fill("With marks");
+  await naming.getByRole("button", { name: "Save Version" }).click();
+  await expect(naming).toHaveCount(0);
+
+  // Its picture comes a moment after the version, drawn off screen from its own site.
+  await left().getByRole("tab", { name: "Version History" }).click();
+  const picture = versions().getByRole("listitem").filter({ hasText: "With marks" }).locator("img");
+  await expect(picture).toHaveCount(1, { timeout: 60_000 });
+  const src = (await picture.getAttribute("src")) ?? "";
+  expect(await colourCounts(src, marks)).toEqual([0, 0]);
+  // The canvas was left as it was: still selected.
+  await expect(canvas.locator('.wf-outline[data-state="selected"]')).toHaveCount(1);
 });
 
 /** The app opened again on the site, as after closing it. */

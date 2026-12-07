@@ -16,6 +16,7 @@ import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
 import { versionHistoryArea } from "./area.js";
+import { PICTURE_DELAY_MS } from "./version-pictures.js";
 
 afterEach(cleanup);
 
@@ -158,12 +159,19 @@ describe("versionHistoryArea (4.6)", () => {
     expect(api.versions.list).toHaveBeenCalledOnce();
   });
 
-  it("gives each version saved in this opening its picture, and none of another's (#1561)", () => {
-    const { api, tellSaved } = setUp();
-    tellSaved("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d", saved.id);
-    expect(api.versions.readSite).not.toHaveBeenCalled();
-    tellSaved(siteSession(), saved.id);
-    expect(api.versions.readSite).toHaveBeenCalledWith(siteSession(), saved.id);
+  it("gives each version saved in this opening its picture a moment later, and none of another's (#1561)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { api, tellSaved } = setUp();
+      tellSaved("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d", saved.id);
+      tellSaved(siteSession(), saved.id);
+      expect(api.versions.readSite).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(PICTURE_DELAY_MS);
+      expect(api.versions.readSite).toHaveBeenCalledOnce();
+      expect(api.versions.readSite).toHaveBeenCalledWith(siteSession(), saved.id);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("removes all it added, and the hook too", async () => {
@@ -171,8 +179,14 @@ describe("versionHistoryArea (4.6)", () => {
     remove();
     publishing.published();
     expect(api.versions.list).not.toHaveBeenCalled();
-    tellSaved(siteSession(), saved.id);
-    expect(api.versions.readSite).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      tellSaved(siteSession(), saved.id);
+      vi.advanceTimersByTime(PICTURE_DELAY_MS);
+      expect(api.versions.readSite).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(registries.commands.get(COMMAND_IDS.saveVersion)).toBeUndefined();
     expect(registries.panels.list()).toEqual([]);

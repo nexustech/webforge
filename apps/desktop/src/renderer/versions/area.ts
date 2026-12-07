@@ -16,6 +16,7 @@ import {
 } from "./register-version-history-panel.js";
 import { createVersionActions } from "./version-actions.js";
 import { createVersionList } from "./version-list.js";
+import { versionPictures } from "./version-pictures.js";
 import { registerVersionSettings } from "./versions-settings.js";
 import { workingNotice } from "./working-notice.js";
 
@@ -24,7 +25,7 @@ import { workingNotice } from "./working-notice.js";
  * (Ctrl/Cmd+Alt+S) with its name dialog, the automatic version before a change to every page
  * (`setBeforeSiteWideAction`, A21), and Versions kept in the app's Settings. Each version's
  * Republish… asks Publish to republish it, and the list is read again once a publish goes live
- * (4.6b). Each version main saves is given its picture once it's drawn (#1561). Registered once, with the window, on the opening of the site it was loaded for (R6).
+ * (4.6b). Each version main saves is given its picture a moment later, once it's drawn (#1561). Registered once, with the window, on the opening of the site it was loaded for (R6).
  */
 export const versionHistoryArea: Area<WindowContext> = {
   id: "versionHistory",
@@ -77,6 +78,8 @@ export const versionHistoryArea: Area<WindowContext> = {
       });
     }
 
+    // Each version saved, the person's or main's own, is given its picture after (#1561).
+    const pictures = versionPictures((id) => actions.addPicture(id));
     const stops = [
       windowDialogs.register({ id: "saveVersion", component: SaveVersion, close }),
       commands.register({
@@ -101,10 +104,10 @@ export const versionHistoryArea: Area<WindowContext> = {
       publishing.onPublished(() => {
         void list.refresh();
       }),
-      // Each version saved, the person's or main's own, is given its picture after (#1561).
       api.versions.onSaved((sessionId, id) => {
-        if (sessionId === siteSession()) void actions.addPicture(id);
+        if (sessionId === siteSession()) pictures.add(id);
       }),
+      () => pictures.stop(),
     ];
     return () => {
       for (const stop of stops.toReversed()) stop();
