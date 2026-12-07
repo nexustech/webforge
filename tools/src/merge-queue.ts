@@ -40,8 +40,9 @@
 //                             hours, with the block that carries them, to `file`
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The re-arm's calls take the token in `REARM_TOKEN` if it's set, else `GH_TOKEN`: a merge by the
-// workflow's own token starts no workflow, so the coordinator may give the re-arm another token
-// (`secrets.RELEASE_PLEASE_TOKEN`, say); the workflow passes only `GH_TOKEN` for now. It reads
+// workflow's own token starts no workflow, so the workflow passes `secrets.RELEASE_PLEASE_TOKEN`
+// as `REARM_TOKEN` (the product owner's decision of 7 Dec 2026), and a re-armed PR merges as one
+// armed by hand does. It reads
 // numbers, SHAs and dates from GitHub and passes them to `gh` as arguments, never through a shell,
 // and never checks out or runs a pull request's code.
 //

@@ -90,11 +90,17 @@ jobs:
       # Only a pull request's own CI runs count for its required "CI passed": "Run workflow" runs
       # aren't linked to it. When this updates a branch, GitHub starts the PR's CI run but holds it
       # for approval, as the push comes from a bot (the approval rule for outside contributors), so
-      # this approves it, found by `tools/src/ci-of.ts` (#1878). The re-arm's calls would take
-      # `REARM_TOKEN` if it were set here: a merge by this job's token starts no workflow (#2132).
+      # this approves it, found by `tools/src/ci-of.ts` (#1878).
+      # The re-arm (#2132) turns auto-merge off and on with `REARM_TOKEN`: `RELEASE_PLEASE_TOKEN`,
+      # whose use the product owner widened to this on 7 Dec 2026. A merge armed by this job's own
+      # token would start no workflow, so release.yml and this queue would miss it; armed with that
+      # token it merges as one armed by hand does. Only the re-arm's calls take it (it has
+      # pull-request write access, which auto-merge needs), and this step runs `main`'s code, never
+      # a pull request's. Without the secret, the re-arm falls back to this job's token.
       - name: Find and update the next pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          REARM_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           GH_REPO: ${{ github.repository }}
           DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
         run: node tools/src/merge-queue.ts $DRY_RUN
