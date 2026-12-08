@@ -594,6 +594,9 @@ importers:
       '@webforge/site-components':
         specifier: workspace:*
         version: link:../site-components
+      '@webforge/themes':
+        specifier: workspace:*
+        version: link:../themes
       immer:
         specifier: 11.2.9
         version: 11.2.9

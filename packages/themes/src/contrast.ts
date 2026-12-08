@@ -55,26 +55,33 @@ const pairsOf = (tokens: ThemeTokens): readonly (readonly [ColorRole, ColorRole,
 const SHADE_STEP = 0.01;
 
 /**
- * A shade of page colour `role` that reads with every colour it is paired with (#1174): its hue
- * and chroma (as much as a screen shows) at the nearest lightness, darker or lighter, where none of its pairs is below WCAG
- * AA. What the Theme tab suggests beside a colour that is hard to read. None when it reads
- * already, or when no lightness does.
+ * A shade of colour `role` that reads with every colour it is paired with (#1174): its hue and
+ * chroma (as much as a screen shows) at the nearest lightness, darker or lighter, where none of its
+ * pairs is below WCAG AA. In the page's colours unless `palette` says the reversed sections' (as
+ * {@link inverseColors} gives them, AS-6). What the Theme tab suggests beside a colour that is hard
+ * to read, and a theme change's answer to an AI. None when it reads already, or when no lightness
+ * does.
  * Each shade is checked as a screen shows it, through its hex code: a lightness whose chroma sRGB
  * can't show is clipped (by the export's browser as by `contrastRatio`), and what's suggested is
  * the colour that is checked, never a brighter one whose contrast differs once drawn.
  */
-export function readableShade(tokens: ThemeTokens, role: ColorRole): Oklch | undefined {
+export function readableShade(
+  tokens: ThemeTokens,
+  role: ColorRole,
+  palette: ContrastIssue["palette"] = "colors",
+): Oklch | undefined {
+  const shown = palette === "colors" ? tokens.colors : inverseColors(tokens);
   const pairs = pairsOf(tokens).filter(([background, foreground]) =>
     [background, foreground].includes(role),
   );
   const reads = (color: Oklch) => {
-    const colors = { ...tokens.colors, [role]: color };
+    const colors = { ...shown, [role]: color };
     return pairs.every(
       ([background, foreground, required]) =>
         contrastRatio(colors[foreground], colors[background]) >= required,
     );
   };
-  return nearestReadable(tokens.colors[role], reads);
+  return nearestReadable(shown[role], reads);
 }
 
 /**

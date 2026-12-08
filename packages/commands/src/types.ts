@@ -1,5 +1,6 @@
 import type { HistoryManager } from "@webforge/history";
 import type { EditorMode, MediaId, PageId, SiteDoc } from "@webforge/model";
+import type { ThemeContrast } from "@webforge/themes";
 // AbortSignal, as the renderer and Node both have it.
 import type {} from "./web-globals.js";
 
@@ -142,6 +143,11 @@ export type CommandResult =
       readonly target?: CommandTarget;
       /** What the app should tell the person, or ask them: a picture's cleared alt text (#1371). */
       readonly note?: string;
+      /**
+       * What a theme change leaves hard to read, with a shade of each colour that reads and the
+       * tokens that set it (AS-6): as Site Check's contrast rule finds it.
+       */
+      readonly contrast?: ThemeContrast;
     }
   | { readonly status: Refusal; readonly message: string };
 

@@ -98,7 +98,7 @@ An app works on the site you have open in {appName}, and only that one. It can:
 - add, change, move and delete sections and elements, and change text;
 - add, rename, move and delete pages, and change a page's title, description, **Hide in menu** and **Hide this page from search engines**, as [Page Settings](pages.md) does. When an app renames a page of a site you've published, the page's old address keeps working, as **Rename…** does, in the same step: see [Keeping old addresses working](pages.md#keeping-old-addresses-working);
 - change your business's details in [Site Settings](site-settings.md): its name, description, language and type, web address, contact details, opening hours, social profiles and search engine settings;
-- change the theme, all of it or one part, such as the line spacing of your headings;
+- change the theme, all of it or one part, such as the line spacing of your headings. The app is told which of the theme's colours the change leaves hard to read, as [Site Check](site-check.md) finds them, with a shade of each that reads. It can also check a change to the theme first, without making it;
 - see what's in [Media](media.md), and place your images in elements. It can see which image is your logo, and an image's main colours, which {appName} works out on your computer, to match the theme to your logo. It never sees the image itself;
 - set or clear your **Logo** and **Site icon** in [Site Settings](site-settings.md), choosing among the images in Media. It always asks first, and the question names the image before and after by its file name and shows the new one small;
 - ask you to add images or files (see [Images](#images));

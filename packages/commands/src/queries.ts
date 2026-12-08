@@ -4,6 +4,7 @@ import {
   fieldValueSchema,
   ICON_NAMES_TAKEN,
 } from "@webforge/site-components/catalogue-data";
+import { MOST_CONTRAST_PAIRS, themeContrast } from "@webforge/themes";
 import { z } from "zod";
 import {
   componentDetail,
@@ -16,6 +17,8 @@ import {
 } from "./catalogue.js";
 import { nodeId } from "./command-checks.js";
 import { isSlot, type Location, locate, locationSchema, nodesAt } from "./locations.js";
+import { failed } from "./plan.js";
+import { nextTheme, themeChanges, themeTokensInput } from "./theme-change.js";
 
 /** The most icon names one answer lists: a search narrows them (#1250). */
 const ICONS_LISTED = 200;
@@ -74,7 +77,7 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
  */
 export class QueryRefusal {
   constructor(
-    readonly status: "invalid" | "not-found",
+    readonly status: "invalid" | "not-found" | "refused",
     readonly message: string,
   ) {}
 }
@@ -282,6 +285,21 @@ export const QUERIES = {
       "The theme's tokens (colours, fonts, corners, spacing and the rest), as setThemeTokens takes them.",
     input: z.strictObject({}),
     read: (site: SiteDoc) => site.theme,
+  },
+  /** A theme change checked, not made (AS-6): what it would change, and what it'd leave hard to read. */
+  checkThemeTokens: {
+    description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed), each with the key of its fix in fixes, a shade that reads, whose tokens setThemeTokens takes as they are. Or the refusal setThemeTokens would give.`,
+    input: themeTokensInput,
+    read: (site: SiteDoc, input: { tokens: Record<string, unknown> }) => {
+      const next = nextTheme(site, input.tokens);
+      if (failed(next))
+        return new QueryRefusal(next.status === "refused" ? "refused" : "invalid", next.message);
+      const contrast = themeContrast(site.theme, next);
+      return {
+        changes: themeChanges(site.theme, next),
+        ...(contrast === undefined ? {} : { contrast }),
+      };
+    },
   },
 } as const;
 
