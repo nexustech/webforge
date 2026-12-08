@@ -1,5 +1,6 @@
 import { plural, t } from "@webforge/i18n";
 import { type PageId, type SiteDoc, shortened } from "@webforge/model";
+import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
@@ -224,6 +225,8 @@ export function planCommand(commands: Readonly<Record<string, Command>>) {
         });
       }
       const switches = switchesChanged(site, working);
+      // What the theme the whole plan leaves is hard to read in (AS-6): its last step's theme, not each.
+      const contrast = summary.theme ? themeContrast(site.theme, working.theme) : undefined;
       return {
         action: input.title,
         structural,
@@ -248,6 +251,7 @@ export function planCommand(commands: Readonly<Record<string, Command>>) {
         }),
         ...(removesPages.length === 0 ? {} : { removesPages }),
         ...(clearedAlt.length === 0 ? {} : { clearedAlt }),
+        ...(contrast === undefined ? {} : { contrast }),
         recipe: (draft) => {
           for (const recipe of recipes) recipe(draft);
         },

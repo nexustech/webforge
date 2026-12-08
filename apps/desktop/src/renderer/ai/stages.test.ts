@@ -74,6 +74,15 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         stage: STAGE,
       }),
     ).toMatchObject({ status: "done", label: "AI (Assistant): Changed the theme" });
+    // A check of the theme reads the draft's (AS-6): the spacing is already roomy there.
+    expect(
+      await stages.answer({
+        kind: "query",
+        name: "checkThemeTokens",
+        input: { tokens: { spacing: "roomy" } },
+        stage: STAGE,
+      }),
+    ).toMatchObject({ status: "done", data: { changes: [] } });
 
     // The site and its history are as they were.
     expect(history.document.getState()).toBe(before);

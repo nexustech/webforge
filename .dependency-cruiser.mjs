@@ -171,6 +171,15 @@ export default {
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
+          // arrow, which E2E's cut-select check measures with, without loading React, #2050).
+          "^packages/editor-ui/src/lib/select-chrome\\.ts$",
+          // Declared subpath export: @webforge/help/pages (the help pages read, checked and
+          // searched, with no relative imports, so `pnpm help-check` runs it under plain Node).
+          "^packages/help/src/pages\\.ts$",
+          // Declared subpath export: @webforge/site-components/schema (the components' schema,
+          // types only, so a tool reads a component's fields without React or Vite, R7).
+          "^packages/site-components/src/schema\\.ts$",
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).
           "^packages/test-utils/src/netlify\\.ts$",
