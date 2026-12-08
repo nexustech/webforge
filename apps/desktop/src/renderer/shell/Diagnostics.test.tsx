@@ -64,6 +64,25 @@ function setUp() {
 }
 
 describe("Help › Diagnostics… (5.41, BD-2)", () => {
+  it("says why Clear… is off for the moment the counts are read (#2023)", async () => {
+    const { api, open } = setUp();
+    let read: () => void = () => undefined;
+    vi.mocked(api.getDiagnostics).mockImplementation(
+      () =>
+        new Promise((done) => {
+          read = () => done(SHOWN);
+        }),
+    );
+    const dialog = await open();
+    const clear = dialog.getByRole("button", { name: "Clear…" });
+    expect(clear.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(clear.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Still reading the counts: wait a moment.",
+    );
+    await act(async () => read());
+    expect(clear.getAttribute("aria-disabled")).toBe("false");
+  });
+
   it("says why Clear… is off while nothing is counted, and asks nothing (#1451)", async () => {
     const { api, open, user } = setUp();
     vi.mocked(api.getDiagnostics).mockResolvedValue(null);

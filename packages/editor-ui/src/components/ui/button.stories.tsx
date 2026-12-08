@@ -51,19 +51,17 @@ export const Sizes: Story = {
 export const Unavailable: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
-      <Button unavailable tooltip={NOTHING_CHANGED}>
-        Primary
-      </Button>
-      <Button variant="secondary" unavailable tooltip={NOTHING_CHANGED}>
+      <Button unavailable={NOTHING_CHANGED}>Primary</Button>
+      <Button variant="secondary" unavailable={NOTHING_CHANGED}>
         Secondary
       </Button>
-      <Button variant="outline" unavailable tooltip={NOTHING_CHANGED}>
+      <Button variant="outline" unavailable={NOTHING_CHANGED}>
         Outline
       </Button>
-      <Button variant="ghost" unavailable tooltip={NOTHING_CHANGED}>
+      <Button variant="ghost" unavailable={NOTHING_CHANGED}>
         Ghost
       </Button>
-      <Button variant="destructive" unavailable tooltip={NOTHING_CHANGED}>
+      <Button variant="destructive" unavailable={NOTHING_CHANGED}>
         Delete
       </Button>
     </div>

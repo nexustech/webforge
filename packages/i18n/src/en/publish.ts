@@ -51,6 +51,8 @@ export const publish = {
   "publish.destinations.description":
     "Where {appName} publishes this site. Each destination's password is kept by this computer, never in your site's file.",
   "publish.destinations.loading": "Reading the destinations…",
+  // Why Add Destination is off for the moment the destinations are read (#2023).
+  "publish.destinations.add.reading": "Still reading the destinations: wait a moment.",
   "publish.unpublished.one":
     "1 section or element isn't published, so it won't be on your website.",
   "publish.unpublished.other":

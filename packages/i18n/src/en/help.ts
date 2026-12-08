@@ -170,6 +170,8 @@ export const help = {
   "diagnostics.clear": "Clear…",
   // Why Clear… is off, while nothing is counted (#1451).
   "diagnostics.clear.nothing": "Nothing to clear yet.",
+  // Why Clear… is off for the moment the counts are read (#2023).
+  "diagnostics.clear.reading": "Still reading the counts: wait a moment.",
   "diagnostics.status.saved": "Report saved. Attach it to your report or email.",
   "diagnostics.status.save-failed": "The report couldn't be saved. Try another folder.",
   "diagnostics.status.folder-failed": "The folder didn't open. Try again.",
@@ -210,6 +212,8 @@ export const help = {
   "help.report.writeFirst": "Nothing written yet: say what happened first.",
   // Why Clear Message is off while the message is empty: there's nothing to do (#1797).
   "help.report.clearNothing": "Nothing to clear.",
+  // Why Copy My Message is off for the moment the version and system are read (#2023).
+  "help.report.copy.reading": "Still reading your version and system: wait a moment.",
   "help.report.clear": "Clear Message",
   "help.report.copy": "Copy My Message",
   "help.report.issue": "Open a GitHub Issue",

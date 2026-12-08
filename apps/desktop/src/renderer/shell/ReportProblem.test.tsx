@@ -98,6 +98,30 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     }
   });
 
+  it("says Copy is off while the version and system are read, the empty message's reason first (#2023)", async () => {
+    const { api, open, user } = setUp("");
+    let arrive: (info: typeof INFO) => void = () => undefined;
+    vi.mocked(api.getReportInfo).mockImplementation(
+      () =>
+        new Promise((done) => {
+          arrive = done;
+        }),
+    );
+    const dialog = await open();
+    const copy = dialog.getByRole("button", { name: "Copy My Message" });
+    const why = () =>
+      document.getElementById(copy.getAttribute("aria-describedby") ?? "")?.textContent;
+    // Empty: what to do first, whatever is still being read.
+    expect(why()).toBe("Nothing written yet: say what happened first.");
+    // Written: it waits for what's sent with the message, and says so.
+    await user.type(dialog.getByRole("textbox", { name: "What happened?" }), "It froze");
+    expect(copy.getAttribute("aria-disabled")).toBe("true");
+    expect(why()).toBe("Still reading your version and system: wait a moment.");
+    await act(async () => arrive(INFO));
+    expect(copy.getAttribute("aria-disabled")).toBe("false");
+    expect(copy.hasAttribute("aria-describedby")).toBe(false);
+  });
+
   it("keeps the message until it's cleared, opens it as an issue, and copies it", async () => {
     const { api, copyText, preferences, open, user } = setUp("Left from last time");
     const dialog = await open();

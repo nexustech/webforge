@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./alert-dialog.js";
-import { Button, type ButtonProps, type ButtonTooltipKey } from "./button.js";
+import { Button, type ButtonProps } from "./button.js";
 import { dialogStyles } from "./dialog-styles.js";
 import { useReturnFocus } from "./return-focus.js";
 import { inToasts } from "./sonner.js";
@@ -201,7 +201,7 @@ export function DialogClose(props: ComponentProps<typeof DialogPrimitive.Close>)
 export function DialogCancel({
   children,
   ...props
-}: Omit<ButtonProps, "variant" | "type" | ButtonTooltipKey> & {
+}: Omit<ButtonProps, "variant" | "type"> & {
   readonly onClick: () => void;
 }) {
   return (
@@ -220,7 +220,7 @@ export function DialogCancel({
 export function DialogCloseButton({
   children,
   ...props
-}: Omit<ButtonProps, "variant" | "type" | "asChild" | ButtonTooltipKey>) {
+}: Omit<ButtonProps, "variant" | "type" | "asChild">) {
   return (
     <DialogPrimitive.Close asChild>
       <Button type="button" variant="secondary" data-way-out="" {...props}>

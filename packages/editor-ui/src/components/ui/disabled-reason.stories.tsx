@@ -96,7 +96,12 @@ export const InATooltip: Story = {
     <div className="p-16">
       <Tooltip open>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Paste group" unavailable>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Paste group"
+            unavailable={reason("editPanel.group.paste.nothing")}
+          >
             <ClipboardPasteIcon />
           </Button>
         </TooltipTrigger>

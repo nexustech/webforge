@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
-import { DisabledReason } from "./disabled-reason.js";
+import { tipWithReason } from "./disabled-reason.js";
 import { WithTooltip } from "./tooltip.js";
 
 /**
@@ -38,58 +38,30 @@ export const buttonVariants = cva(
   },
 );
 
-/**
- * A {@link Button}'s tooltip: what it does, or, with `unavailable` given, why it's off. A reason
- * comes from `reason(key)` only (UR-11, #1796), so with `unavailable` the tooltip is a
- * `DisabledReasonText`, never any other text.
- */
-type ButtonTooltip =
-  | {
-      /**
-       * What the button does, shown on hover and on keyboard focus, disabled or not (#1011). The
-       * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
-       * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
-       * `disabled`) given or not for good: adding or dropping either one remounts the button.
-       */
-      readonly tooltip?: ReactNode;
-      readonly unavailable?: undefined;
-      readonly availableTooltip?: undefined;
-    }
-  | {
-      /**
-       * Why it's off, while it's `unavailable`, from `reason(key)` (UR-11, #1796); undefined
-       * while it's available, as an available button needs no tooltip that repeats its name. It
-       * may come and go: the button keeps its tooltip's wrapper, and shows none while this is
-       * undefined (#1451).
-       */
-      readonly tooltip?: DisabledReasonText | undefined;
-      /**
-       * Unavailable but still reachable (#1517, #1451): looks disabled and ignores clicks, but
-       * keeps the keyboard's focus, so its `tooltip`, which says why, reaches the keyboard and a
-       * screen reader as well as the pointer. Use it, rather than `disabled`, where the reason
-       * matters. It holds a menu's trigger closed too (`asChild` under a `DropdownMenuTrigger`):
-       * Radix opens one on pointer down and on Enter, Space or the down arrow, unless that
-       * event's default is prevented. Like `disabled`, keep it given or not for good.
-       */
-      readonly unavailable: boolean;
-      /**
-       * What it does, shown while it's available, where that says more than its name: Reset's
-       * "Every Button takes the theme's colours… again". A reason never goes here.
-       */
-      readonly availableTooltip?: ReactNode;
-    };
-
-/**
- * The props of a {@link Button}'s tooltip, for a wrapper that never takes one (a dialog's Cancel):
- * left out with `Omit`, which would otherwise merge the two kinds of tooltip into one.
- */
-export type ButtonTooltipKey = keyof ButtonTooltip;
-
 /** Props of {@link Button}. `asChild` renders the child element with the button's styles. */
 export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
   VariantProps<typeof buttonVariants> & {
     readonly asChild?: boolean;
-  } & ButtonTooltip;
+    /**
+     * What the button does, shown on hover and on keyboard focus, available or not (#1011). The
+     * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
+     * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
+     * `disabled`) given or not for good: adding or dropping either one remounts the button.
+     */
+    readonly tooltip?: ReactNode;
+    /**
+     * Why it's off, from `reason(key)` (UR-11, #1796), or `false` while it's available (#2023).
+     * There's no `true`: a control that's off always says why, so one with no reason doesn't
+     * compile. Unavailable, it looks disabled and ignores clicks but keeps the keyboard's focus,
+     * so the reason reaches the keyboard and a screen reader as well as the pointer (#1517,
+     * #1451); its tooltip shows what it does, then why it's off. Use it, rather than `disabled`,
+     * where the reason matters. It holds a menu's trigger closed too (`asChild` under a
+     * `DropdownMenuTrigger`): Radix opens one on pointer down and on Enter, Space or the down
+     * arrow, unless that event's default is prevented. Keep it given or not for good: a reason
+     * coming and going keeps the button's tooltip wrapper.
+     */
+    readonly unavailable?: false | DisabledReasonText;
+  };
 
 /** The keys that press a button or open a menu from its trigger. */
 const OPENING_KEYS = new Set(["Enter", " ", "ArrowDown"]);
@@ -103,13 +75,14 @@ export function Button({
   type = "button",
   tooltip,
   unavailable,
-  availableTooltip,
   onClick,
   onPointerDown,
   onKeyDown,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
+  // The reason it's off, if it is.
+  const off = unavailable === undefined || unavailable === false ? undefined : unavailable;
   const button = (
     <Comp
       data-slot="button"
@@ -118,9 +91,9 @@ export function Button({
       className={cn(buttonVariants({ variant, size, className }))}
       {...(asChild ? {} : { type })}
       {...props}
-      {...(unavailable === undefined ? {} : { "aria-disabled": unavailable })}
+      {...(unavailable === undefined ? {} : { "aria-disabled": off !== undefined })}
       onClick={(event) => {
-        if (unavailable === true) {
+        if (off !== undefined) {
           event.preventDefault();
           return;
         }
@@ -129,26 +102,20 @@ export function Button({
       // Prevented first, so a menu's trigger (its handlers come in through these props) sees the
       // default prevented and stays closed.
       onPointerDown={(event) => {
-        if (unavailable === true) event.preventDefault();
+        if (off !== undefined) event.preventDefault();
         onPointerDown?.(event);
       }}
       onKeyDown={(event) => {
-        if (unavailable === true && OPENING_KEYS.has(event.key)) event.preventDefault();
+        if (off !== undefined && OPENING_KEYS.has(event.key)) event.preventDefault();
         onKeyDown?.(event);
       }}
     />
   );
   if (tooltip === undefined && unavailable === undefined) return button;
-  // While it's unavailable its tooltip is why (UR-11), in the shared piece as every reason is;
-  // while it's available, only `availableTooltip`, never a reason.
-  let shown: ReactNode = tooltip;
-  if (unavailable === false) shown = availableTooltip;
-  else if (unavailable === true && tooltip !== undefined) {
-    shown = <DisabledReason>{tooltip}</DisabledReason>;
-  }
   return (
     <WithTooltip
-      tooltip={shown}
+      // What it does, then why it's off (UR-11), as every control's tooltip says it.
+      tooltip={tipWithReason(tooltip, off)}
       disableable={props.disabled !== undefined || unavailable !== undefined}
     >
       {button}

@@ -188,8 +188,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
               <Button
                 size="sm"
                 type="submit"
-                unavailable={key === ""}
-                tooltip={key === "" ? reason("assistant.provider.saveKey.empty") : undefined}
+                unavailable={key === "" && reason("assistant.provider.saveKey.empty")}
               >
                 {t("assistant.provider.saveKey")}
               </Button>

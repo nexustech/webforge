@@ -132,15 +132,11 @@ export function FindReplacePanel({
           <Button
             size="sm"
             variant="outline"
-            unavailable={total === 0}
-            tooltip={
-              total > 0
-                ? undefined
-                : reason(
-                    state.query === ""
-                      ? "findReplace.replaceAll.empty"
-                      : "findReplace.replaceAll.none",
-                  )
+            unavailable={
+              total === 0 &&
+              reason(
+                state.query === "" ? "findReplace.replaceAll.empty" : "findReplace.replaceAll.none",
+              )
             }
             onClick={onReplaceAll}
           >
