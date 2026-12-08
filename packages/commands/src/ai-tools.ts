@@ -37,10 +37,10 @@ const ANIMATION_VALUES = THEME_ANIMATIONS.map((value) => `"${value}"`).join(", "
  * set them (Blank, or one made before format 25) has no `animations` in its theme to read.
  */
 export const DESIGN_GUIDANCE =
-  "Movement: to add or change animation, set the site's Animations with setThemeTokens " +
-  `({ animations: "subtle" }; it takes ${ANIMATION_VALUES}), ` +
-  "and every section left at its theme setting follows it. Give a section or element its own " +
-  "entrance only when one should differ. Less is more: Subtle suits most sites. Never give the " +
+  "Animations: to add or change animation, set the site's Animations with setThemeTokens " +
+  `({ tokens: { animations: "subtle" } }; it takes ${ANIMATION_VALUES}), and every page ` +
+  "section left at its theme setting follows it. Give a section or element its own entrance " +
+  'only when one should differ. Less is more: "subtle" suits most sites. Never give the ' +
   "page's main heading or its first picture an entrance: what a visitor sees first must be there " +
   "at once.";
 
