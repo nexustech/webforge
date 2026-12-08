@@ -26,6 +26,9 @@ export const EXAMPLES_RULE =
   "opening hours into a text: the site shows them from its Site Settings. A testimonial you " +
   "write is always an example: flag it.";
 
+/** The theme's Animations values, as an AI writes them. */
+const ANIMATION_VALUES = THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ");
+
 /**
  * What an AI is told about design, for the in-app assistant and AI apps alike, from one place.
  * Today it holds the lines on animations (MO-3, 5.48): the site's Animations setting rather than
@@ -35,7 +38,7 @@ export const EXAMPLES_RULE =
  */
 export const DESIGN_GUIDANCE =
   "Movement: to add or change animation, set the site's Animations with setThemeTokens " +
-  `({ animations: "subtle" }; it takes ${THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ")}), ` +
+  `({ animations: "subtle" }; it takes ${ANIMATION_VALUES}), ` +
   "and every section left at its theme setting follows it. Give a section or element its own " +
   "entrance only when one should differ. Less is more: Subtle suits most sites. Never give the " +
   "page's main heading or its first picture an entrance: what a visitor sees first must be there " +
