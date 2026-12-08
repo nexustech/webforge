@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Styling
@@ -55,7 +55,7 @@ Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when h
 
 **Entrance animation** sets how an item appears as visitors scroll to it: _Fade in_, _Slide up_, _Slide in from the left_, _Slide in from the right_ or _Zoom in_. Add a **Delay** to make items appear one after another. It plays once, and never for visitors whose device asks for less motion.
 
-A section's list starts with _Same as theme_, which is what a section shows until you choose: it follows the Theme tab's **Animations** (see [Animations](themes.md#animations)). _Off_ moves nothing, _Subtle_ fades sections in, and _Lively_ slides them up. A section's own choice always wins. _None_ keeps it still, even when the Animations are on; before there was an Animations setting, _None_ and an unset section were the same. Only the page's own sections follow the setting: a section inside a Section moves only with an entrance of its own. The first section a visitor sees never moves in, so the top of the page shows at once. Elements don't follow the theme: an element moves only with an entrance of its own.
+A section's list starts with _Same as theme_, which is what a section shows until you choose: it follows the Theme tab's **Animations** (see [Animations](themes.md#animations)). _Off_ moves nothing, _Subtle_ fades sections in, and _Lively_ slides them up. A site made from a template or an example starts on _Subtle_. A Blank site starts _Off_, as does a site made before {appName} had the setting, so nothing moves there until you turn Animations on or choose an entrance yourself. A section's own choice always wins. _None_ keeps it still, even when the Animations are on; before there was an Animations setting, _None_ and an unset section were the same. On _Lively_, the cards of any section that moves in come in one after another, whichever entrance the section has: those of Features, Stats, Team and Testimonials in their _Cards_ layout, and Pricing's plans in either layout. Their other layouts move in with their section. Only the page's own sections follow the setting: a section inside a Section moves only with an entrance of its own, and without one, its cards move with the Section, all at once. What's already on screen when a page opens shows at once, without moving in. Elements don't follow the theme: an element moves only with an entrance of its own.
 
 The page in the editor stays still while you work on it. Open **Preview** to see the sections move.
 

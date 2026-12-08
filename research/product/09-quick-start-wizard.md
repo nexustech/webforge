@@ -136,7 +136,7 @@ Webforge:
 
 ## 8. Addendum: a site from a description
 
-**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 for QS-9 to QS-12 ([§8.8](#88-decisions)); QS-13 is still for decision. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`).
+**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 for QS-9 to QS-12 ([§8.8](#88-decisions)); QS-13 is still for decision. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`), except QS-12 with DG-4, which is 5.63 (PH5-9).
 
 **The idea,** from the product owner (7 Dec 2026): creating a website from an AI prompt, as an option when creating a new site.
 
@@ -202,13 +202,13 @@ About 8 days with QS-12.
 
 Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and listed in `spec/04`'s Phase 9 (PH5-7).
 
-| #     | Decision                                                                                                                                                      |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| QS-9  | ✅ **After v1.0:** _Describe your site_ as a way to start a new site                                                                                          |
-| QS-10 | ✅ **On the start screen,** a third way in beside the quick start and _Choose a template yourself_. Amends SC-3 and QS-4 when it is built                     |
-| QS-11 | ✅ **Shown to everyone;** without the assistant on, it leads to the assistant's setup first                                                                   |
-| QS-12 | ✅ **Measured before it ships:** DG-4's set of briefs, run through this route with two models. This adopts DG-4 of [product/32](32-design-guidance-for-ai.md) |
+| #     | Decision                                                                                                                                                                                |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QS-9  | ✅ **After v1.0:** _Describe your site_ as a way to start a new site                                                                                                                    |
+| QS-10 | ✅ **On the start screen,** a third way in beside the quick start and _Choose a template yourself_. Amends SC-3 and QS-4 when it is built                                               |
+| QS-11 | ✅ **Shown to everyone;** without the assistant on, it leads to the assistant's setup first                                                                                             |
+| QS-12 | ✅ **Measured before it ships:** DG-4's set of briefs, run through this route with two models. This adopts DG-4 of [product/32](32-design-guidance-for-ai.md) (QS-12/DG-4: 5.63, PH5-9) |
 
 QS-13 (the wait) was not put and is still for decision. QS-14 proposes nothing.
 
-**Filed** as [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9, a group issue split when that phase is planned. Read against the code, three things it needs don't exist: a site that isn't saved until **Keep**, consent for a site with no id yet, and the assistant's setup reached from the start screen; and DG-4's briefs are a new harness, as no test calls a real model.
+**Filed** as [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9, a group issue split when that phase is planned. Read against the code, three things it needs don't exist: a site that isn't saved until **Keep**, consent for a site with no id yet, and the assistant's setup reached from the start screen; and DG-4's briefs are a new harness, as no test calls a real model. DG-4 moved to 5.63 [#2177](https://github.com/nexustech/webforge/issues/2177) on 8 Dec 2026 (PH5-9), a trial in Phase 5 with a local model, which also measures whether a whole site fits one reply.

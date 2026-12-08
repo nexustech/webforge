@@ -8,6 +8,7 @@ import {
   type SiteDoc,
   SiteFormatError,
   sha256HexSchema,
+  type ThemeAnimations,
   type ThemeTokens,
 } from "@webforge/model";
 import { z } from "zod";
@@ -28,6 +29,14 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
  * no business type, so New Site shows it as its own choice, not among the templates.
  */
 export const BLANK_TEMPLATE_ID = "blank" satisfies TemplateId;
+
+/**
+ * The Animations a new site from a template starts on (MO-2, 5.47; product owner, 7 Dec 2026), so
+ * it moves on its first preview: every template but Blank, and _Try an example_'s sites. Set where a
+ * new site is made, not in the presets, so taking a theme never turns movement on, nor in
+ * `template.json`, whose theme a new site doesn't use. Sites that exist don't change.
+ */
+export const NEW_SITE_ANIMATIONS: ThemeAnimations = "subtle";
 
 /**
  * The licences a template's image may have (Q6): free to copy into every site made from it and
@@ -113,7 +122,8 @@ export type Template = z.infer<typeof templateSchema>;
 
 /**
  * The site a new site starts as when made from `template` (2.14a): the template's pages, layout,
- * menu and settings, named `name` and in `theme`, with Media for every image in `images`. The
+ * menu and settings, named `name` and in `theme`, with Media for every image in `images`. Every
+ * template but Blank starts with Animations on {@link NEW_SITE_ANIMATIONS} (MO-2). The
  * images' bytes go into the site file as their Media items say (the main process stores them).
  */
 export function siteFromTemplate(
@@ -139,6 +149,9 @@ export function siteFromTemplate(
   // Its kind of business is its template's (3.15, SEO-1): what its structured data says it is.
   if (template.category !== null) site.settings.general.businessType ??= template.category;
   site.theme = copyTheme(options.theme);
+  // Blank starts still, in the theme as given (MO-2). A theme that already says, which no caller
+  // passes today, keeps its own choice.
+  if (template.id !== BLANK_TEMPLATE_ID) site.theme.animations ??= NEW_SITE_ANIMATIONS;
   for (const image of images) {
     const meta: ImageMeta = {
       id: image.mediaId,

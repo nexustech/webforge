@@ -31,10 +31,23 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import {
+  BUDGET,
+  checkReserve,
+  counted,
+  cutShort,
+  isE2eJob,
+  jobsOf,
+  listRuns,
+  pooled,
+  RUN_LIMIT,
+  readLog,
+  wouldPass,
+} from "@webforge/tools/lib/ci-runs";
 import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
+import { spread } from "@webforge/tools/lib/stats";
 import { z } from "zod";
 
 /** A step main timed in an opening, with its ms. */
@@ -55,13 +68,8 @@ export type Work = Source & {
   readonly wallBudget: number;
 };
 
-/** A set of numbers summed up: how many, their median, their 90th percentile and the largest. */
-export type Spread = {
-  readonly count: number;
-  readonly median: number;
-  readonly p90: number;
-  readonly max: number;
-};
+/** What to do when the budget would be passed. */
+const ADVICE = "give a shorter window, --os, or --max-calls";
 
 /** A step slower than this is listed, with its opening. */
 export const SLOW_MS = 200;
@@ -116,19 +124,6 @@ export function linesOf(log: string, source: Source): { steps: Steps[]; work: Wo
     if (cost !== undefined) work.push(cost);
   }
   return { steps, work };
-}
-
-/** `values` summed up; all zeros when there are none. */
-export function spread(values: readonly number[]): Spread {
-  const sorted = values.toSorted((a, b) => a - b);
-  const at = (share: number) =>
-    sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
-  if (sorted.length === 0) return { count: 0, median: 0, p90: 0, max: 0 };
-  const middle = sorted.length / 2;
-  const median = Number.isInteger(middle)
-    ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
-    : (sorted[Math.floor(middle)] ?? 0);
-  return { count: sorted.length, median, p90: at(0.9) ?? 0, max: sorted.at(-1) ?? 0 };
 }
 
 /** `n` rounded for a table: one decimal under 100, none above. */
@@ -200,135 +195,12 @@ export function report(steps: readonly Steps[], work: readonly Work[]): string {
   return out.join("\n");
 }
 
-/** The systems an E2E job runs on, by the name `--os` takes. */
-const SYSTEMS = { windows: "windows-latest", ubuntu: "ubuntu-latest", macos: "macos-latest" };
-
-/** Whether a job is one of the E2E suite's, on `os` when given. */
-export function isE2eJob(name: string, os?: keyof typeof SYSTEMS): boolean {
-  return os === undefined ? name.startsWith("E2E (") : name.startsWith(`E2E (${SYSTEMS[os]},`);
-}
-
-/** The most runs read: `gh run list`'s own limit. */
-export const RUN_LIMIT = 1000;
-
-/**
- * Whether `gh run list` gave as many runs as it was asked for, so older ones in the window were
- * left out. Judged on everything it listed, before cancelled and skipped runs are dropped: a list
- * cut at the limit with any of those in it would otherwise look whole.
- */
-export function cutShort(listed: number): boolean {
-  return listed >= RUN_LIMIT;
-}
-
-const runsSchema = z.array(z.object({ databaseId: z.number(), conclusion: z.string() }));
-const jobSchema = z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable() });
-
-/** A run's job, as {@link readJobsPage} reads it. */
-export type Job = z.infer<typeof jobSchema>;
-
-/** The jobs a page of a run's job list holds at most. */
-export const JOBS_PAGE = 100;
-
-/** What `gh run list --limit 1000` costs at most: its pages of 100 runs (#1903). */
-export const RUN_LIST_CALLS = Math.ceil(RUN_LIMIT / 100);
-
-/**
- * One page of a run's jobs, as `gh api …/jobs?per_page=100&page=<n> --jq '{total: .total_count,
- * jobs: [.jobs[] | {id, name, conclusion}]}'` gives it: a run re-run a few times has more than one.
- */
-export function readJobsPage(page: string): { total: number; jobs: Job[] } {
-  return z.object({ total: z.number(), jobs: z.array(jobSchema) }).parse(JSON.parse(page));
-}
-
-/** The calls one run may make, and how many of the hour's it leaves for every other session. */
-export const BUDGET = { calls: 800, reserve: 1000 } as const;
-
-/** How long it waits before trying a failed call again: twice, then it gives up. */
-export const RETRY_PAUSES_MS: readonly number[] = [3000, 10_000];
-
-/**
- * Whether a failed call is worth trying again: a server error (5xx) or a dropped connection. A
- * refusal (4xx: a log no longer kept, or the rate limit) would only fail again.
- */
-export function retryable(error: unknown): boolean {
-  const text = error instanceof Error ? error.message : String(error);
-  if (/HTTP 4\d\d/.test(text)) return false;
-  return /HTTP 5\d\d|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset/i.test(text);
-}
-
-/** Thrown when a call would pass the budget: the run stops, saying so. */
-export class BudgetSpent extends Error {}
-
-/** A {@link GhAsync} that counts its calls: see {@link counted}. */
-export type Counted = {
-  /** Runs `gh` with `args`, counted as `weight` calls a try (`gh run list`'s pages: 10). */
-  readonly call: (args: readonly string[], weight?: number) => Promise<string>;
-  readonly used: () => number;
-};
-
-/**
- * `gh`, counting every call against `budget`, each retry included, and trying a
- * {@link retryable} failure again after each of {@link RETRY_PAUSES_MS}. It refuses a call past
- * the budget, with {@link BudgetSpent}.
- */
-export function counted(
-  gh: GhAsync,
-  budget: number,
-  pause: (ms: number) => Promise<unknown> = sleep,
-): Counted {
-  let used = 0;
-  const charge = (calls: number) => {
-    if (used + calls > budget) {
-      throw new BudgetSpent(
-        `Stopped at the budget of ${budget} GitHub API calls, retries included: give a shorter window, --os, or --max-calls.`,
-      );
-    }
-    used += calls;
-  };
-  const call = async (args: readonly string[], weight = 1) => {
-    for (let attempt = 0; ; attempt++) {
-      charge(weight);
-      try {
-        return await gh(args);
-      } catch (error) {
-        const wait = RETRY_PAUSES_MS[attempt];
-        if (wait === undefined || !retryable(error)) throw error;
-        await pause(wait);
-      }
-    }
-  };
-  return { call, used: () => used };
-}
-
-/** `work` over `items`, `limit` at a time, in their order. */
-async function pooled<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>) {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const at = next++;
-      results[at] = await work(items[at] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}
-
 /** What {@link main} runs with: the real `gh` and pauses unless a test gives others. */
 export type MainOptions = {
   readonly gh?: GhAsync;
   readonly pause?: (ms: number) => Promise<unknown>;
   readonly print?: (line: string) => void;
 };
-
-/** Stops with `why` before a stage whose first tries would pass the budget. */
-function wouldPass(spent: Counted, calls: number, budget: number, stage: string): void {
-  if (spent.used() + calls > budget) {
-    throw new BudgetSpent(
-      `${stage} would take ${calls} more GitHub API calls, ${spent.used() + calls} in all, past the budget of ${budget}: give a shorter window, --os, or --max-calls.`,
-    );
-  }
-}
 
 /** Collects and prints the report for the arguments `argv`. */
 export async function main(argv: readonly string[], options: MainOptions = {}): Promise<void> {
@@ -360,63 +232,17 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     .parse(values["max-calls"] ?? BUDGET.calls);
   const gh = options.gh ?? ghAsync;
 
-  // The hour's calls are shared: this run may not leave fewer than the reserve for the rest.
-  const [remaining = 0, reset = 0] = (
-    await gh(["api", "rate_limit", "--jq", ".resources.core.remaining, .resources.core.reset"])
-  )
-    .trim()
-    .split(/\s+/)
-    .map(Number);
-  if (remaining < budget + BUDGET.reserve) {
-    throw new BudgetSpent(
-      `${remaining} of the hour's GitHub API calls are left, shared by every session here: a budget of ${budget} would leave fewer than ${BUDGET.reserve}. Wait until ${new Date(reset * 1000).toISOString()}, or lower --max-calls.`,
-    );
-  }
-  const spent = counted(gh, budget, options.pause);
-  const listed = runsSchema.parse(
-    JSON.parse(
-      await spent.call(
-        [
-          "run",
-          "list",
-          "--workflow",
-          "ci.yml",
-          "--status",
-          "completed",
-          "--limit",
-          String(RUN_LIMIT),
-          "--created",
-          `${since}..${until}`,
-          "--json",
-          "databaseId,conclusion",
-        ],
-        RUN_LIST_CALLS,
-      ),
-    ),
-  );
+  await checkReserve(gh, budget);
+  const spent = counted(gh, budget, ADVICE, options.pause);
+  const listed = await listRuns(spent, { limit: RUN_LIMIT, created: `${since}..${until}` });
   const runs = listed
     .filter((run) => run.conclusion === "success" || run.conclusion === "failure")
     .map((run) => String(run.databaseId));
-  wouldPass(spent, runs.length, budget, `Listing the jobs of ${runs.length} runs`);
-  const jobsOf = async (run: string): Promise<Job[]> => {
-    const jobs: Job[] = [];
-    for (let page = 1; ; page++) {
-      const read = readJobsPage(
-        await spent.call([
-          "api",
-          `repos/{owner}/{repo}/actions/runs/${run}/jobs?per_page=${JOBS_PAGE}&filter=all&page=${page}`,
-          "--jq",
-          "{total: .total_count, jobs: [.jobs[] | {id, name, conclusion}]}",
-        ]),
-      );
-      jobs.push(...read.jobs);
-      if (read.jobs.length < JOBS_PAGE || jobs.length >= read.total) return jobs;
-    }
-  };
+  wouldPass(spent, runs.length, budget, `Listing the jobs of ${runs.length} runs`, ADVICE);
   const jobs = (
     await pooled(runs, 8, async (run) =>
       (
-        await jobsOf(run)
+        await jobsOf(spent, run)
       )
         .filter(
           (job) =>
@@ -426,19 +252,11 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
         .map((job) => ({ run, job: job.name, id: String(job.id) })),
     )
   ).flat();
-  wouldPass(spent, jobs.length, budget, `Reading the logs of ${jobs.length} E2E jobs`);
+  wouldPass(spent, jobs.length, budget, `Reading the logs of ${jobs.length} E2E jobs`, ADVICE);
   // A log GitHub no longer has, or won't give, is counted and said, never taken as no openings.
   // Over the budget, the run stops instead: a partial report would look whole.
-  const readLog = (id: string) =>
-    // A log prints colours, which `gh api` won't pass on without being told to.
-    spent
-      .call(["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${id}/logs`])
-      .catch((error: unknown) => {
-        if (error instanceof BudgetSpent) throw error;
-        return undefined;
-      });
   const logs = await pooled(jobs, 8, async ({ run, job, id }) => {
-    const log = await readLog(id);
+    const log = await readLog(spent, id);
     return log === undefined ? undefined : linesOf(log, { run, job });
   });
   const found = logs.filter((each) => each !== undefined);

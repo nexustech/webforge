@@ -189,6 +189,8 @@ Nothing from the web and nothing that runs: X1 and S22's limits stand. The expor
 
 ## The build, proposed
 
+**Adopted by the product owner on 7 Dec 2026 (PH5-8),** as proposed below: F1 after the first beta sessions, C1 and what needs it after v1.0 (point 6), and plan review §3.3's refactors first. **Placed by the coordinator the same day:** F1 is plan item 5.62 ([#2158](https://github.com/nexustech/webforge/issues/2158)) in Phase 5; C1–C16 are 6.21–6.36 ([#2159](https://github.com/nexustech/webforge/issues/2159)–[#2174](https://github.com/nexustech/webforge/issues/2174)) in Phase 9, the release set by Phase 9's order. The text below is the proposal as it was put.
+
 **For the product owner to decide, with its milestones** (MO-11 puts it after the first beta sessions). The estimates come from the trial; F1's from the places it found. The coordinator puts this to the product owner once this ADR has merged, and the plan change that adds the items follows that decision.
 
 | Item                                                | What                                                                                                                                                                                                                                                                                                                                                                                                                                               |   Days |

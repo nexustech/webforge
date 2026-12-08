@@ -1,112 +1,10 @@
+import { BUDGET } from "@webforge/tools/lib/ci-runs";
 import type { GhAsync } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import {
-  BUDGET,
-  BudgetSpent,
-  counted,
-  cutShort,
-  isE2eJob,
-  linesOf,
-  main,
-  parseSteps,
-  parseWork,
-  RETRY_PAUSES_MS,
-  RUN_LIMIT,
-  RUN_LIST_CALLS,
-  readJobsPage,
-  report,
-  retryable,
-  spread,
-} from "./ci-openings.js";
+import { linesOf, main, parseSteps, parseWork, report } from "./ci-openings.js";
 
-describe("cutShort", () => {
-  it("says the list was cut when gh gave as many runs as asked, cancelled ones included", () => {
-    // 1,000 listed, 40 of them cancelled: what's read is 960, but older runs were left out.
-    expect(cutShort(RUN_LIMIT)).toBe(true);
-    expect(cutShort(RUN_LIMIT - 1)).toBe(false);
-  });
-});
-
-describe("readJobsPage", () => {
-  it("reads a page of a run's jobs and how many there are in all", () => {
-    const page = JSON.stringify({
-      total: 2,
-      jobs: [
-        { conclusion: "success", id: 143213688130, name: "Changes" },
-        { conclusion: null, id: 143213731999, name: "E2E (windows-latest, app-3)" },
-      ],
-    });
-    expect(readJobsPage(page)).toEqual({
-      total: 2,
-      jobs: [
-        { id: 143213688130, name: "Changes", conclusion: "success" },
-        { id: 143213731999, name: "E2E (windows-latest, app-3)", conclusion: null },
-      ],
-    });
-    expect(() => readJobsPage('{"total":1,"jobs":[{"id":"one"}]}')).toThrow();
-  });
-});
-
-/** A failure as `gh` gives one: its message ends with what it printed. */
-const failure = (status: string) => new Error(`Command failed: gh api …\ngh: ${status}`);
-
-describe("retryable (#1903)", () => {
-  it("tries a server error or a dropped connection again, never a refusal", () => {
-    expect(retryable(failure("Server Error (HTTP 502)"))).toBe(true);
-    expect(retryable(new Error("read ECONNRESET"))).toBe(true);
-    expect(retryable(failure("Not Found (HTTP 404)"))).toBe(false);
-    expect(retryable(failure("API rate limit exceeded (HTTP 403)"))).toBe(false);
-    expect(retryable(failure("Gone (HTTP 410)"))).toBe(false);
-    expect(retryable(new Error("something else"))).toBe(false);
-  });
-});
-
-describe("counted (#1903)", () => {
-  const noPause = async () => undefined;
-
-  it("tries a 502 again after each pause, counting every try", async () => {
-    const answers = [failure("Server Error (HTTP 502)"), "the log"];
-    const pauses: number[] = [];
-    const gh: GhAsync = async () => {
-      const next = answers.shift();
-      if (next instanceof Error) throw next;
-      return next ?? "";
-    };
-    const spent = counted(gh, 10, async (ms) => pauses.push(ms));
-
-    await expect(spent.call(["api", "x"])).resolves.toBe("the log");
-    expect(pauses).toEqual([RETRY_PAUSES_MS[0]]);
-    expect(spent.used()).toBe(2);
-  });
-
-  it("gives up after its retries, and never retries a refusal", async () => {
-    let tries = 0;
-    const always502: GhAsync = async () => {
-      tries++;
-      throw failure("Server Error (HTTP 502)");
-    };
-    const spent = counted(always502, 10, noPause);
-    await expect(spent.call(["api", "x"])).rejects.toThrow("HTTP 502");
-    expect(tries).toBe(1 + RETRY_PAUSES_MS.length);
-
-    tries = 0;
-    const notFound: GhAsync = async () => {
-      tries++;
-      throw failure("Not Found (HTTP 404)");
-    };
-    await expect(counted(notFound, 10, noPause).call(["api", "x"])).rejects.toThrow("404");
-    expect(tries).toBe(1);
-  });
-
-  it("refuses a call past its budget, a weighted one and retries included", async () => {
-    const spent = counted(async () => "ok", 12, noPause);
-    await spent.call(["run", "list"], RUN_LIST_CALLS);
-    await spent.call(["api", "x"]);
-    await spent.call(["api", "x"]);
-    await expect(spent.call(["api", "x"])).rejects.toBeInstanceOf(BudgetSpent);
-    expect(spent.used()).toBe(12);
-  });
-});
+/** What listing ci-openings' 1,000 runs costs: its 10 pages. */
+const RUN_LIST_CALLS = 10;
 
 describe("main's budget (#1903)", () => {
   const RUN = 46957789553;
@@ -262,31 +160,6 @@ describe("linesOf", () => {
     const found = linesOf(`setup\r\n${STEPS}\r\n${WORK}\r\ndone`, SOURCE);
     expect(found.steps).toHaveLength(1);
     expect(found.work).toHaveLength(1);
-  });
-});
-
-describe("spread", () => {
-  it("gives the count, median, 90th percentile and largest", () => {
-    expect(spread([5, 1, 3, 2, 4, 6, 7, 8, 9, 10])).toEqual({
-      count: 10,
-      median: 5.5,
-      p90: 10,
-      max: 10,
-    });
-    expect(spread([3, 1, 2])).toEqual({ count: 3, median: 2, p90: 3, max: 3 });
-  });
-
-  it("gives zeros for nothing", () => {
-    expect(spread([])).toEqual({ count: 0, median: 0, p90: 0, max: 0 });
-  });
-});
-
-describe("isE2eJob", () => {
-  it("takes the E2E suite's jobs, on one system when asked", () => {
-    expect(isE2eJob("E2E (windows-latest, app-3)")).toBe(true);
-    expect(isE2eJob("E2E (windows-latest, app-3)", "windows")).toBe(true);
-    expect(isE2eJob("E2E (macos-latest, app-3)", "windows")).toBe(false);
-    expect(isE2eJob("Storybook (editor-ui, 1/3)")).toBe(false);
   });
 });
 

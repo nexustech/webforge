@@ -3,6 +3,7 @@ import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_THEME } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { NEW_SITE_ANIMATIONS } from "@webforge/templates";
 import { readTemplates, TEMPLATES_DIR, type TemplateFolder } from "@webforge/templates/node";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
@@ -77,7 +78,8 @@ describe("fillNewSite (2.14a)", () => {
       const site = store.readSite();
       const [{ template, images, imagesDir }] = templates as [TemplateFolder];
       expect(site.settings.general.name).toBe("Rosa's Bakery");
-      expect(site.theme).toEqual(themePreset("atelier"));
+      // Every template but Blank starts with Animations on Subtle (MO-2).
+      expect(site.theme).toEqual({ ...themePreset("atelier"), animations: NEW_SITE_ANIMATIONS });
       expect(site.pageOrder).toHaveLength(template.site.pageOrder.length);
       expect(site.layout).toEqual(template.site.layout);
       expect(Object.keys(site.media).toSorted()).toEqual(
@@ -126,7 +128,9 @@ describe("fillNewSite (2.14a)", () => {
       shipped,
     );
 
-    expect(store.readSite().theme).toEqual(themeTokens);
+    // The quick start's theme as it sent it, with Animations on Subtle, as a brief's site gets too
+    // (it's made by the quick start's request): MO-2.
+    expect(store.readSite().theme).toEqual({ ...themeTokens, animations: NEW_SITE_ANIMATIONS });
   });
 
   it("puts the person's business in place of the template's sample, when it is given (QS-2)", async () => {
@@ -254,7 +258,9 @@ describe("fillNewSite (2.14a)", () => {
     expect(site.settings.general.name).toBe("Hightown Plumbing");
     // The Header shows the site's name from its settings.
     expect(site.layout.header[0]?.props.bindings).toEqual({ siteName: "general.name" });
+    // Blank starts still: no Animations setting at all (MO-2).
     expect(site.theme).toEqual(themePreset("workshop"));
+    expect(site.theme.animations).toBeUndefined();
     expect(
       site.pageOrder.flatMap((id) =>
         site.pages[id]?.kind === "page" ? [site.pages[id].title] : [],
