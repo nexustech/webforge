@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NameDialog } from "./NameDialog.js";
 
@@ -30,7 +31,9 @@ function setUp(initialValue = "") {
 describe("NameDialog (2.21)", () => {
   it("adds the name trimmed, describing it as it's typed, within the model's limit", async () => {
     const { onSubmit, field, confirm, user } = setUp();
-    expect(confirm()).toHaveProperty("disabled", true);
+    // Off, saying why, until there's a name (#1756).
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(confirm())).toBe("No name yet: type one first.");
     expect(field().getAttribute("maxlength")).toBe("20");
 
     await user.type(field(), " About ");
@@ -66,16 +69,22 @@ describe("NameDialog (2.21)", () => {
     expect(onSubmit).toHaveBeenCalledWith("", false);
   });
 
-  it("says why a name can't be used, with the confirm button off", async () => {
+  it("says why a name can't be used, with the confirm button off saying it's taken", async () => {
     const { onSubmit, field, confirm, user } = setUp();
 
     await user.type(field(), "Home");
-
-    expect(field().getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText("A page is called that")).toBeTruthy();
-    expect(confirm()).toHaveProperty("disabled", true);
+    // The button says why at once; the field, once it's left (#1756).
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(confirm())).toBe("That name is taken: choose another.");
+    expect(screen.queryByText("A page is called that")).toBeNull();
     await user.keyboard("{Enter}");
     expect(onSubmit).not.toHaveBeenCalled();
+
+    // Tab past Cancel, the way out, to the button: the field was left.
+    await user.tab();
+    await user.tab();
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("A page is called that")).toBeTruthy();
   });
 
   it("selects the name it opens with, to type over it", () => {

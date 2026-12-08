@@ -441,8 +441,8 @@ describe("View menu and devices (F-ED-25)", () => {
     await user().type(dialog.getByRole("spinbutton", { name: "Width in pixels" }), "1080");
     await user().type(dialog.getByRole("spinbutton", { name: "Height in pixels" }), "100");
     // Too small for the canvas.
-    expect((dialog.getByRole("button", { name: "Add Device" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(dialog.getByRole("button", { name: "Add Device" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
     await user().type(dialog.getByRole("spinbutton", { name: "Height in pixels" }), "0");
     await user().click(dialog.getByRole("button", { name: "Add Device" }));

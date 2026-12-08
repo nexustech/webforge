@@ -1,5 +1,5 @@
 import { FormDialog, type FormField, type FormSchema, type FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonKey, reason, t } from "@webforge/i18n";
 import {
   anchorIdSchema,
   collectionIdSchema,
@@ -75,6 +75,21 @@ const MESSAGES: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   "link.mediaId": "link.error.file",
   label: "link.error.label",
 };
+
+/**
+ * Why Save is off, by the path of the first problem (#1756): what's missing or not yet in the form
+ * it should be. A problem on the kind is that Media has no file to link to.
+ */
+const HELD = {
+  "link.address": "link.held.email",
+  "link.number": "link.held.phone",
+  "link.href": "link.held.url",
+  "link.pageId": "link.held.page",
+  "link.mediaId": "link.held.file",
+  kind: "link.held.file",
+  label: "link.held.label",
+  "link.anchor": "link.held.section",
+} as const satisfies Readonly<Record<string, DisabledReasonKey>>;
 
 /**
  * The section's anchor, whether the link's or the one it's given (`anchor.*`), as one path: the
@@ -354,7 +369,13 @@ function linkSpec(
         : [],
     // Another page has other sections: its top first.
     adjust: (next, previous) => (next.pageId === previous.pageId ? next : { ...next, section: "" }),
-    validateOn: "change",
+    // Save off, saying why, until the link can be made (#1756).
+    holdSave: (_values, problems) => {
+      const first = problems[0];
+      if (first === undefined) return false;
+      const key = first.path.map(String).join(".");
+      return reason(key in HELD ? HELD[key as keyof typeof HELD] : "link.held.other");
+    },
   };
 }
 

@@ -2,7 +2,7 @@
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -71,10 +71,10 @@ const spec: FormSpec<Values, z.infer<typeof schema>> = {
 const initial: Values = { name: "Rosa", phone: "", open: false, service: "formspree", value: "x1" };
 
 /** The form in a host with a Save button, which reports what saving gave to `saved`. */
-function setUp(form: FormSpec<Values, z.infer<typeof schema>> = spec) {
+function setUp(form: FormSpec<Values, z.infer<typeof schema>> = spec, start: Values = initial) {
   const saved = vi.fn<(result: FormSubmit<z.infer<typeof schema>>) => void>();
   function Host() {
-    const state = useForm(form, initial);
+    const state = useForm(form, start);
     return (
       <>
         <Form form={state} groupsLabel="Sections" />
@@ -332,15 +332,50 @@ describe("Form (2.21)", () => {
     expect(screen.getByText("Give it a name")).toBeTruthy();
   });
 
-  it("shows problems as the person types when the form asks, and makes the values consistent", async () => {
-    const { user } = setUp({ ...spec, validateOn: "change" });
-    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
-    expect(screen.getByText("Give it a name")).toBeTruthy();
+  it("shows a changed field's problem as the focus leaves it, never on a key (UR-3, #1756)", async () => {
+    const { user } = setUp();
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    await user.clear(name);
+    // Still in the field: nothing yet, however it reads.
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    expect(name.getAttribute("aria-invalid")).not.toBe("true");
 
+    await user.tab();
+    // Left: shown under it, marked, and its description, so a screen reader hears it.
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(name.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Give it a name",
+    );
+    // Cleared as it's corrected, and back if a change brings it back.
+    await user.type(name, "R");
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    await user.clear(name);
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("shows nothing for a field that starts wrong until it's changed and left, or Save is pressed (#1756)", async () => {
+    const { user } = setUp(spec, { ...initial, name: "" });
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    // Visited and left unchanged: still nothing.
+    await user.click(name);
+    await user.tab();
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // Save shows it.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("makes the values consistent, and shows what a change made wrong once that field is left", async () => {
+    const { user } = setUp();
     await user.click(screen.getByRole("tab", { name: "Contact" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Service" }), "web3forms");
-    // The value's field is the new service's, and starts empty.
-    expect(screen.getByRole("textbox", { name: "Access key" })).toHaveProperty("value", "");
+    // The value's field is the new service's, and starts empty, with nothing said yet.
+    const key = screen.getByRole("textbox", { name: "Access key" });
+    expect(key).toHaveProperty("value", "");
+    expect(screen.queryByText("Give the form ID")).toBeNull();
+    await user.click(key);
+    await user.tab();
     expect(screen.getByText("Give the form ID")).toBeTruthy();
   });
 
@@ -548,6 +583,52 @@ describe("an empty field's message (#1737)", () => {
 });
 
 describe("FormDialog (2.21, B4)", () => {
+  /** The form in a dialog, as `FormDialog` draws it. */
+  const dialog = (form: FormSpec<Values, z.infer<typeof schema>> = spec) => {
+    render(
+      <FormDialog
+        open
+        title="Site Settings"
+        confirm="Save"
+        spec={form}
+        initial={initial}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+
+  it("shows no problem when the field is left for Cancel or the X, as the dialog goes (#1756)", async () => {
+    for (const way of ["Cancel", "Close"]) {
+      const user = dialog();
+      await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+      // The pointer pressed on the way out takes the focus from the field first.
+      await user.pointer({
+        keys: "[MouseLeft>]",
+        target: screen.getAllByRole("button", { name: way }).at(-1) as Element,
+      });
+      expect(screen.queryByText("Give it a name"), way).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
+    const user = dialog({
+      ...spec,
+      holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
+    });
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("false");
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "No name yet: type one first.",
+    );
+    await user.type(screen.getByRole("textbox", { name: "Site name" }), "Rosa");
+    expect(save.getAttribute("aria-disabled")).toBe("false");
+  });
+
   it("saves with the groups that changed, or shows what to fix and stays open", async () => {
     const onSave = vi.fn();
     render(

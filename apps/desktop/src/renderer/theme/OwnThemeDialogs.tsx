@@ -10,7 +10,7 @@ import {
   FormDialog,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { THEME_NAME_MAX, type ThemeTokens } from "@webforge/model";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
@@ -77,7 +77,8 @@ function NewThemeDialog({
     ],
     schema,
     toModel: (values) => values,
-    validateOn: "change",
+    // A name is all it needs: own themes may share one (#1756).
+    holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
   };
   return (
     <FormDialog

@@ -61,8 +61,9 @@ export type FormDialogProps<V extends FormValues, Out> = {
 
 /**
  * A dialog of one form (2.21, B4): its title, the form's fields (`Form`), and Cancel and the
- * confirm button. Enter saves. A form that checks as the person types (`validateOn: "change"`)
- * keeps Save off until its values pass; others show what to fix when Save is pressed. Dialogs
+ * confirm button. Enter saves. A field's problem shows as the focus leaves it (UR-3, #1756). A
+ * form that holds Save (`holdSave`) keeps it off, saying why, until its values pass; others show
+ * what to fix when Save is pressed. Dialogs
  * declare a {@link FormSpec} instead of drawing their own fields. In a window too short for the
  * whole form, the fields scroll between the title and the buttons, which stay in view (#1172).
  * With a side nav (`size="xl"`, Settings) it keeps one height whichever section is shown, no
@@ -323,7 +324,15 @@ function FormDialogBody<V extends FormValues, Out>({
         ) : (
           <DialogCancel onClick={exit.run} />
         )}
-        <Button type="submit" disabled={spec.validateOn === "change" && !form.valid}>
+        {/* Off, saying why, while a form that holds Save can't be saved (#1756). Unavailable, it
+            ignores its click, Enter's in a field included, so nothing is sent. Given only to such a
+            form, and then for good, so no other Save gains a tooltip's wrapper. */}
+        <Button
+          type="submit"
+          {...(spec.holdSave === undefined
+            ? {}
+            : { unavailable: spec.holdSave(form.values, form.problems) })}
+        >
           {confirm}
         </Button>
       </DialogFooter>

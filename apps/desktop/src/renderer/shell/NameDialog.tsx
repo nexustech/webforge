@@ -1,4 +1,5 @@
 import { FormDialog, type FormSpec } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import "./form-messages.js";
 
@@ -26,7 +27,10 @@ export type NameDialogProps = {
   readonly empty?: string;
   /** The longest name the field takes: the model's limit for what is named. */
   readonly maxLength: number;
-  /** Why a name can't be used, if it can't: said under the field, with the confirm button off. */
+  /**
+   * Why a name can't be used, if it can't: said under the field, with the confirm button off and
+   * saying the name is taken (#1756), which is what every caller checks for.
+   */
   readonly problem?: (value: string) => string | undefined;
   /**
    * A switch under the name, shown while `shown` says for the name typed: a page's _Keep the old
@@ -112,7 +116,11 @@ export function NameDialog({
       const issue = typed === "" ? undefined : problem?.(typed);
       return issue === undefined ? [] : [{ path: ["name"], message: issue }];
     },
-    validateOn: "change",
+    // Save off, saying why, while there's no name or it's taken (#1756).
+    holdSave: ({ name }, problems) => {
+      if (problems.length === 0) return false;
+      return name.trim() === "" ? reason("form.held.noName") : reason("form.held.nameTaken");
+    },
   };
   return (
     <FormDialog

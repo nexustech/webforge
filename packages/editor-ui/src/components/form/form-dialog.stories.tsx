@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import { FormDialog } from "./form-dialog.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 
-/** A device's name and size, checked as the person types, as *Add device…* is. */
+/** A device's name and size, each checked as it's left, Save held until both pass, as *Add device…*'s. */
 const device: FormSpec<FormValues, unknown> = {
   fields: [
     { kind: "text", name: "name", label: "Name", maxLength: 40 },
@@ -14,7 +15,7 @@ const device: FormSpec<FormValues, unknown> = {
     width: z.coerce.number().int().min(320, "Use 320 or more.").max(2560, "Use 2560 or less."),
   }),
   toModel: (values) => values,
-  validateOn: "change",
+  holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
 };
 
 /** Site settings on tabs, checked when Save is pressed, as Site Settings are. */

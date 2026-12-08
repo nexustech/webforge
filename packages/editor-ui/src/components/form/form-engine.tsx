@@ -177,7 +177,11 @@ export function Form<V extends FormValues, Out>({
           : {})}
         renderers={renderers}
         stacked={layout === "stacked"}
-        onChange={(value) => form.change(field.name, value)}
+        onChange={(value) => {
+          form.change(field.name, value);
+          if (!TYPED.has(field.kind)) form.leave(field.name);
+        }}
+        onLeave={() => form.leave(field.name)}
       />
       {after[field.name]}
     </Fragment>
@@ -373,6 +377,56 @@ const isWide = (field: FormField) =>
   (field.kind === "text" && field.multiline === true);
 
 /**
+ * The kinds whose value is typed, key by key: their problem waits for the focus to leave them
+ * (UR-3, #1756). Any other kind's change is a choice made whole (a select's option, a radio, a
+ * switch), so its problem shows at once, as leaving it would.
+ */
+const TYPED: ReadonlySet<string> = new Set([
+  "text",
+  "number",
+  "time",
+  "list",
+  "box",
+  "spacing",
+  "code",
+  "classes",
+]);
+
+/** A dialog's way out: Cancel, Close or the X. */
+const WAY_OUT = '[data-way-out], [data-slot="dialog-x"]';
+
+/**
+ * Whether the focus leaving `field` (its control's box) for `next` is the person moving on in the
+ * form, so its problem shows (UR-3, #1756). Not while it stays inside the field (a list's next
+ * control), not for the dialog's way out (Cancel, Close, the X), which mustn't flash a problem as
+ * the dialog goes, and not for another dialog over this one ("Discard your changes?"). The focus
+ * going nowhere (a click on the dialog's background) is moving on.
+ */
+function leftFor(field: HTMLElement, next: EventTarget | null): boolean {
+  if (!(next instanceof Element)) return true;
+  if (field.contains(next) || next.closest(WAY_OUT) !== null) return false;
+  const dialog = field.closest('[role="dialog"], [role="alertdialog"]');
+  return dialog === null || dialog.contains(next);
+}
+
+/**
+ * Calls `onLeave` once the focus has left `field`'s box for good ({@link leftFor}). Left for a way
+ * out, it counts once the focus moves on from there inside the dialog, as Tab past Cancel to Save
+ * does, and never as the dialog closes.
+ */
+function watchLeaving(field: HTMLElement, next: EventTarget | null, onLeave: () => void): void {
+  if (leftFor(field, next)) {
+    onLeave();
+    return;
+  }
+  if (next instanceof HTMLElement && next.closest(WAY_OUT) !== null) {
+    next.addEventListener("blur", (event) => watchLeaving(field, event.relatedTarget, onLeave), {
+      once: true,
+    });
+  }
+}
+
+/**
  * One field of a form, in a two-column row (LF-7) unless it is wide: its label, its control (by its
  * kind's renderer), its problem and help.
  */
@@ -385,6 +439,7 @@ function FormFieldRow({
   renderers,
   stacked,
   onChange,
+  onLeave,
 }: {
   readonly field: FormField;
   readonly value: unknown;
@@ -395,6 +450,8 @@ function FormFieldRow({
   /** Its label above it whatever its kind ({@link FormProps.layout}). */
   readonly stacked: boolean;
   readonly onChange: (value: unknown) => void;
+  /** The focus has left the field for another place in its form (#1756): see {@link watchLeaving}. */
+  readonly onLeave: () => void;
 }) {
   const control = (props: Omit<FieldRendererProps, "field" | "value" | "onChange" | "onCommit">) =>
     drawField(
@@ -411,7 +468,15 @@ function FormFieldRow({
         onCommit: () => undefined,
       } as FieldRendererProps,
     );
-  const wide = (node: ReactNode) => <div className={cn(WIDTH[field.width ?? "full"])}>{node}</div>;
+  const wide = (node: ReactNode) => (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hears the focus leaving the control inside (#1756), and takes no input itself.
+    <div
+      className={cn(WIDTH[field.width ?? "full"])}
+      onBlur={(event) => watchLeaving(event.currentTarget, event.relatedTarget, onLeave)}
+    >
+      {node}
+    </div>
+  );
   return (
     <Field
       name={field.name}

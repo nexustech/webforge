@@ -15,15 +15,23 @@ export type FormState<V extends FormValues, Out> = Pick<FormActions, "validate">
   readonly values: V;
   readonly fields: readonly FormField[];
   /**
-   * The problems to show now (`validateOn`): none until Save is tried, or, checking as the person
-   * types, those of the fields they have changed; after a Save, all of them, and after a
-   * `validate`, those it counts.
+   * The problems to show now (UR-3, #1756): those of the fields the person has changed and then
+   * left, as they are now, so each clears as it's corrected; after a Save, all of them, and after
+   * a `validate`, those it counts. Never one on a key of a field still being typed in, nor one of
+   * a field that started wrong and hasn't been changed.
    */
   readonly issues: readonly FormIssue[];
-  /** Whether the values pass now: a dialog checking as the person types keeps Save off until then. */
+  /** Every problem the values have now, shown or not: why a held Save is off (`holdSave`). */
+  readonly problems: readonly FormIssue[];
+  /** Whether the values pass now. */
   readonly valid: boolean;
   /** Sets field `name`'s value; a `list` field takes a {@link ListChange}. */
   readonly change: (name: string, value: unknown) => void;
+  /**
+   * The focus has left field `name` (#1756): once it has been changed, its problems show from now
+   * on. Leaving for the dialog's way out isn't leaving it (`Form` doesn't call this then).
+   */
+  readonly leave: (name: string) => void;
   /** Checks the values; from now on their problems show as they change. */
   readonly submit: () => FormSubmit<Out>;
   /**
@@ -203,9 +211,11 @@ export function useForm<V extends FormValues, Out>(
   spec: FormSpec<V, Out>,
   initial: V,
 ): FormState<V, Out> {
-  const [{ values, touched }, setState] = useState({
+  // `touched`: the fields whose value changed; `left`: those of them the focus has since left.
+  const [{ values, touched, left }, setState] = useState({
     values: initial,
     touched: new Set<string>(),
+    left: new Set<string>(),
   });
   const [first] = useState(initial);
   const [attempts, setAttempts] = useState(0);
@@ -218,17 +228,13 @@ export function useForm<V extends FormValues, Out>(
       ? counts.only === undefined
         ? all
         : all.filter(counts.only)
-      : spec.validateOn === "change"
-        ? all.filter((issue) =>
-            fields.some(
-              (field) => touched.has(field.name) && issueOf(field, [issue]) !== undefined,
-            ),
-          )
-        : [];
+      : all.filter((issue) =>
+          fields.some((field) => left.has(field.name) && issueOf(field, [issue]) !== undefined),
+        );
 
   // From the values as they are when the change applies, so changes made together (a link and its
   // anchor, a preset filling several fields) all count.
-  // Every field whose value it changes (adjust's too) is touched: its problems show.
+  // Every field whose value it changes (adjust's too) is touched: its problems show once it's left.
   const change = (name: string, value: unknown) =>
     setState((current) => {
       const field = fieldsOf(spec, current.values).find((each) => each.name === name);
@@ -239,8 +245,16 @@ export function useForm<V extends FormValues, Out>(
       const changed = { ...current.values, [name]: next } as V;
       const adjusted = spec.adjust?.(changed, current.values) ?? changed;
       const moved = Object.keys(adjusted).filter((key) => adjusted[key] !== current.values[key]);
-      return { values: adjusted, touched: new Set([...current.touched, ...moved]) };
+      return { ...current, values: adjusted, touched: new Set([...current.touched, ...moved]) };
     });
+
+  // Only a field that changed counts as left: one that started wrong stays quiet until then.
+  const leave = (name: string) =>
+    setState((current) =>
+      current.touched.has(name) && !current.left.has(name)
+        ? { ...current, left: new Set([...current.left, name]) }
+        : current,
+    );
 
   const validate = (only?: (issue: FormIssue) => boolean) => {
     setAttempts(attempts + 1);
@@ -263,8 +277,10 @@ export function useForm<V extends FormValues, Out>(
     values,
     fields,
     issues,
+    problems: all,
     valid: all.length === 0,
     change,
+    leave,
     submit,
     validate,
     attempts,
