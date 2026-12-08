@@ -295,7 +295,7 @@ MO-4 to MO-6 were chosen from a list that proposed v1.1 for MO-5 and MO-6; where
 - **No draw holds up start-up or the opening of a site.** Each component's label, fields and defaults are kept in the site file, and a placeholder shows until it is drawn. As first built, one hostile component held up the editor's start for 6.7 s on Windows and 50 s on macOS.
 - **The draw timeout and a memory limit for each view bound a component,** not the renderer, which let one allocate for 3 minutes on Linux. A component whose draw fails is drawn again alone, and marked failing, not drawn again, only if it fails there too.
 - **Type errors from TypeScript 6,** in a process of its own that starts with the code view, worded for people.
-- **The build (section 8.3's phases 1 to 4) is proposed at about 37 days with F1,** after the first beta sessions (item 87), for the product owner to decide. Its new part of the site file can't merge during the beta.
+- **The build (section 8.3's phases 1 to 4) is proposed at about 37 days with F1,** after the first beta sessions (item 87), for the product owner to decide (decided: item 88, PH5-8). Its new part of the site file can't merge during the beta.
 
 ## Sources
 
