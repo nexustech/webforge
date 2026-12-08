@@ -264,7 +264,19 @@ export type {
   SiteMigration,
 } from "./migrations.js";
 export { MIGRATIONS, migrateSite, migrateSiteWith, SiteFormatError } from "./migrations.js";
-export { findNode, findParent, removeNode } from "./node-tree.js";
+export {
+  type ChildList,
+  childListsOf,
+  eachNode,
+  type FieldKindsOf,
+  findNode,
+  findParent,
+  isChildList,
+  mapNodes,
+  type NodeVisit,
+  removeNode,
+  slotFieldsOf,
+} from "./node-tree.js";
 export { oneOffColours } from "./one-off-colours.js";
 export {
   colorFieldsIn,

@@ -1,5 +1,5 @@
 import {
-  isNodeDoc,
+  childListsOf,
   isSharedCopy,
   type NodeDoc,
   pageEntryOf,
@@ -59,25 +59,17 @@ export function locate(
 ): Placed | undefined {
   for (const [index, node] of nodes.entries()) {
     if (node.props.id === id) return { node, parent, slot, list: nodes, index };
-    for (const [name, value] of Object.entries(node.props)) {
-      if (!isSlot(value)) continue;
-      const found = locate(value, id, node, name);
+    for (const [name, children] of childListsOf(node)) {
+      const found = locate(children, id, node, name);
       if (found !== undefined) return found;
     }
   }
   return undefined;
 }
 
-/** Whether `value` is a slot's list of nodes, not a list field's plain items. */
-export function isSlot(value: unknown): value is NodeDoc[] {
-  return Array.isArray(value) && value.every(isNodeDoc);
-}
-
 /** Whether `ancestor` holds `id` in one of its slots, at any depth. */
 export function holds(ancestor: NodeDoc, id: string): boolean {
-  return Object.values(ancestor.props).some(
-    (value) => isSlot(value) && locate(value, id) !== undefined,
-  );
+  return childListsOf(ancestor).some(([, children]) => locate(children, id) !== undefined);
 }
 
 /** The pages that show `location`'s elements: the Header or Footer, or a shared section's copies. */
@@ -103,6 +95,6 @@ function hasCopy(nodes: readonly NodeDoc[], id: string): boolean {
   return nodes.some(
     (node) =>
       (isSharedCopy(node) && node.props.sharedSectionId === id) ||
-      Object.values(node.props).some((value) => isSlot(value) && hasCopy(value, id)),
+      childListsOf(node).some(([, children]) => hasCopy(children, id)),
   );
 }

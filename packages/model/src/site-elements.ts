@@ -1,6 +1,7 @@
 import { type Collection, isCollectionIn } from "./collections.js";
-import { isNodeDoc, type NodeDoc } from "./documents.js";
+import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
+import { childListsOf } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { isSharedCopy } from "./shared-sections.js";
@@ -62,10 +63,9 @@ function walk(
   for (const node of nodes) {
     if (skipHidden && node.props.hidden === true) continue;
     visit(node, on, ancestors);
-    for (const value of Object.values(node.props)) {
-      if (!Array.isArray(value)) continue;
+    for (const [, children] of childListsOf(node)) {
       ancestors.push(node);
-      walk(value.filter(isNodeDoc), on, visit, skipHidden, ancestors);
+      walk(children, on, visit, skipHidden, ancestors);
       ancestors.pop();
     }
   }
