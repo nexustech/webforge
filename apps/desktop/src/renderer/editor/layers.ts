@@ -175,9 +175,19 @@ export function layersOf(
   });
 }
 
-/** The theme's Animations for a layer looked up alone: a page's own (`top`) only, as in the tree. */
-const followed = (site: Pick<SiteDoc, "theme">, top: boolean) =>
-  top ? site.theme.animations : undefined;
+/**
+ * The Layers of a page's own `nodes`, or a design's part: at the top of it (`top`, which a node
+ * looked up alone may not be), a section that sets no entrance follows the theme's Animations (5.46).
+ */
+function ownLayers(
+  site: Pick<SiteDoc, "sharedSections" | "theme">,
+  nodes: readonly NodeDoc[],
+  library: ComponentLibrary,
+  top = true,
+): Layer[] {
+  const animations = top ? site.theme.animations : undefined;
+  return layersOf(nodes, library, site.sharedSections, undefined, animations);
+}
 
 /**
  * Page `pageId`'s whole Layers tree (#673), as the canvas draws it: the shared Header first, then
@@ -200,21 +210,18 @@ export function pageLayers(
     }));
   const page = site.pages[pageId];
   const design = page === undefined ? undefined : collectionOf(site, page)?.design;
-  const { animations } = site.theme;
   const part = (which: keyof CollectionDesign): Layer[] =>
     design === undefined
       ? []
-      : layersOf(design[which], library, site.sharedSections, undefined, animations).map(
-          (layer) => ({
-            ...layer,
-            design: which,
-            locked: true,
-          }),
-        );
+      : ownLayers(site, design[which], library).map((layer) => ({
+          ...layer,
+          design: which,
+          locked: true,
+        }));
   return [
     ...region("header"),
     ...part("before"),
-    ...layersOf(page?.doc.content ?? [], library, site.sharedSections, undefined, animations),
+    ...ownLayers(site, page?.doc.content ?? [], library),
     ...part("after"),
     ...region("footer"),
   ];
@@ -301,13 +308,7 @@ function target(session: LayersSession, id: string) {
   const node = page === undefined ? undefined : findNode(page.content, (n) => n.props.id === own);
   if (node !== undefined) {
     const top = page?.content.some((each) => each.props.id === own) === true;
-    const [layer] = layersOf(
-      [node],
-      session.library,
-      site.sharedSections,
-      undefined,
-      followed(site, top),
-    );
+    const [layer] = ownLayers(site, [node], session.library, top);
     return layer === undefined ? undefined : { pageId, layer, own };
   }
   const collection = entry === undefined ? undefined : collectionOf(site, entry);
@@ -316,13 +317,7 @@ function target(session: LayersSession, id: string) {
     const designNode = findNode(nodes, (n) => n.props.id === id);
     if (collection === undefined || designNode === undefined) continue;
     const top = nodes.some((each) => each.props.id === id);
-    const [layer] = layersOf(
-      [designNode],
-      session.library,
-      site.sharedSections,
-      undefined,
-      followed(site, top),
-    );
+    const [layer] = ownLayers(site, [designNode], session.library, top);
     if (layer === undefined) return undefined;
     const home: SharedHome = { collection: collection.id, part };
     return { pageId, layer: top ? { ...layer, design: part, locked: true } : layer, own: id, home };
@@ -556,10 +551,7 @@ export function shownLayer(session: LayersSession, id: string): Layer | undefine
   const content = site.pages[session.ui.getState().pageId]?.doc.content;
   return content === undefined
     ? undefined
-    : findLayer(
-        layersOf(content, session.library, site.sharedSections, undefined, site.theme.animations),
-        id,
-      );
+    : findLayer(ownLayers(site, content, session.library), id);
 }
 
 /**

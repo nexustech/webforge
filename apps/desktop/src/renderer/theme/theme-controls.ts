@@ -93,15 +93,17 @@ export const tokenKey = (control: TokenControl) => control.path.join(".");
  * first value, which is what it means: Animations absent is Off (5.44).
  */
 export function tokenValue(theme: ThemeTokens, control: TokenControl): unknown {
-  const [key, inner] = control.path;
-  const group: unknown = (theme as Readonly<Record<string, unknown>>)[key];
-  const value =
-    inner === undefined
-      ? group
-      : typeof group === "object" && group !== null
-        ? (group as Readonly<Record<string, unknown>>)[inner]
-        : undefined;
+  const value = valueAt(theme, control.path);
   return value === undefined && control.values !== "toggle" ? control.values[0] : value;
+}
+
+/** The value at `path` in `theme`, as stored: undefined where it has none. */
+function valueAt(theme: ThemeTokens, [key, inner]: TokenControl["path"]): unknown {
+  const value: unknown = (theme as Readonly<Record<string, unknown>>)[key];
+  if (inner === undefined) return value;
+  return typeof value === "object" && value !== null
+    ? (value as Readonly<Record<string, unknown>>)[inner]
+    : undefined;
 }
 
 /**
