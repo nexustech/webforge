@@ -235,6 +235,33 @@ describe("createRecordingProxy: what it records", () => {
 });
 
 describe("createRecordingProxy: what it forwards", () => {
+  it("sends every call to the model it was priced for, one answer, max_tokens its only bound", async () => {
+    const seen = nothingSeen();
+    const { proxy } = await proxyFor({ upstream: await fakeUpstream(seen), model: "json" });
+    await (
+      await chat(proxy, "pricier/model", {
+        extra: {
+          max_tokens: 100,
+          max_completion_tokens: 50_000,
+          models: ["pricier/model", "dearest/model"],
+          route: "fallback",
+          n: 4,
+        },
+      })
+    ).text();
+    expect(seen.calls[0]).toMatchObject({ model: "json", max_tokens: 100, n: 1 });
+    expect(seen.calls[0]).not.toHaveProperty("max_completion_tokens");
+    expect(seen.calls[0]).not.toHaveProperty("models");
+    expect(seen.calls[0]).not.toHaveProperty("route");
+  });
+
+  it("passes the client's key to a local server when it adds none of its own", async () => {
+    const seen = nothingSeen();
+    const { proxy } = await proxyFor({ upstream: await fakeUpstream(seen) });
+    await (await chat(proxy, "json", { headers: { authorization: "Bearer local-key" } })).text();
+    expect(seen.calls[0]).toMatchObject({ headers: { authorization: "Bearer local-key" } });
+  });
+
   it("forwards only content-type and accept of the client's headers, and adds its own", async () => {
     const seen = nothingSeen();
     const { proxy } = await proxyFor({
@@ -299,7 +326,7 @@ describe("createRecordingProxy: what it forwards", () => {
 });
 
 describe("createRecordingProxy: the cost cap", () => {
-  const price = { promptUsdPerToken: 0, completionUsdPerToken: 0.00001 };
+  const price = { promptUsdPerToken: 0, completionUsdPerToken: 0.00001, requestUsd: 0 };
 
   it("needs a price", () => {
     expect(() =>
@@ -346,13 +373,48 @@ describe("createRecordingProxy: the cost cap", () => {
     ]);
   });
 
-  it("works out a call's most from its size and its max_tokens", () => {
+  it("works out a call's most: its fee, a token a byte and some a message, and max_tokens", () => {
     const most = worstCaseUsd(
-      { promptUsdPerToken: 0.000003, completionUsdPerToken: 0.00001 },
+      { promptUsdPerToken: 0.000001, completionUsdPerToken: 0.00001, requestUsd: 0.005 },
       3000,
+      2,
       1000,
     );
-    expect(most).toBeCloseTo(0.013);
+    // 0.005 + (3000 + 2 × 16) × 0.000001 + 1000 × 0.00001
+    expect(most).toBeCloseTo(0.018032);
+  });
+
+  it("holds each call's most while it runs, so calls sent at the same time can't all pass", async () => {
+    const seen = nothingSeen();
+    const { proxy, records } = await proxyFor({
+      upstream: await fakeUpstream(seen),
+      costCapUsd: 0.05,
+      price,
+    });
+    // Each could cost 0.041: one goes, and the other is refused while the first is held.
+    const answers = await Promise.all([chat(proxy, "json"), chat(proxy, "json")]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 402]);
+    await Promise.all(answers.map((answer) => answer.text()));
+    await settled();
+    expect(seen.calls).toHaveLength(1);
+    expect(records.map((record) => record.refused).sort()).toEqual(["cost-cap", null]);
+  });
+
+  it("gives back what a call held beyond what it cost, so the next fits", async () => {
+    const { proxy } = await proxyFor({
+      upstream: await fakeUpstream(),
+      costCapUsd: 0.05,
+      price,
+    });
+    // json answers with no cost: it stays at its most. stream reports 0.25 itself.
+    const cheap = await proxyFor({ upstream: await fakeUpstream(), costCapUsd: 0.3, price });
+    await (await chat(cheap.proxy, "stream")).text();
+    await settled();
+    // 0.25 spent of 0.3: a call whose most is 0.041 fits.
+    expect((await chat(cheap.proxy, "stream")).status).toBe(200);
+    await (await chat(proxy, "json")).text();
+    await settled();
+    expect((await chat(proxy, "json")).status).toBe(402);
   });
 });
 

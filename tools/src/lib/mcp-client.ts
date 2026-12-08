@@ -90,11 +90,14 @@ export class McpClient {
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
   #next = 1;
+  /** Set once the bridge has stopped or failed: a request after that is refused at once. */
+  #stopped = false;
 
   constructor(child: ChildProcess) {
     this.#child = child;
     // A bridge that can't start, or a pipe that breaks, fails what's waiting rather than throwing.
     const failAll = () => {
+      this.#stopped = true;
       for (const waiting of this.#pending.values())
         waiting.reject(new Error("The bridge stopped."));
       this.#pending.clear();
@@ -125,6 +128,7 @@ export class McpClient {
   }
 
   request(method: string, params: object = {}): Promise<unknown> {
+    if (this.#stopped) return Promise.reject(new Error("The bridge stopped."));
     const id = this.#next++;
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve, reject });

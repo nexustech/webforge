@@ -119,8 +119,15 @@ export class CallTally {
 /** The most `max_tokens` a call is sent with; a call that names none is sent with this. */
 export const MAX_TOKENS_CEILING = 32_768;
 
-/** A model's prices, in US dollars a token, as OpenRouter's list of models gives them. */
-export type Price = { readonly promptUsdPerToken: number; readonly completionUsdPerToken: number };
+/**
+ * A model's prices in US dollars, as OpenRouter's list of models gives them: a token of the prompt,
+ * a token written, and a fee for each call.
+ */
+export type Price = {
+  readonly promptUsdPerToken: number;
+  readonly completionUsdPerToken: number;
+  readonly requestUsd: number;
+};
 
 export type ProxyOptions = {
   /** The model server's base address, as a client would be given it, e.g. `http://mac:1234/v1`. */
@@ -135,6 +142,11 @@ export type ProxyOptions = {
    */
   readonly costCapUsd?: number;
   readonly price?: Price;
+  /**
+   * The model each chat call is sent to, whatever the client named: the one `price` is for. A
+   * request's `models` (fallbacks) and `route` are taken out, so the server can't choose another.
+   */
+  readonly model?: string;
   readonly record: (call: CallRecord) => void;
   readonly now?: () => number;
 };
@@ -147,7 +159,11 @@ const read = (request: IncomingMessage) =>
     request.on("error", reject);
   });
 
-const bodySchema = z.object({ stream: z.boolean().optional(), max_tokens: z.number().optional() });
+const bodySchema = z.object({
+  stream: z.boolean().optional(),
+  max_tokens: z.number().optional(),
+  messages: z.array(z.unknown()).optional(),
+});
 
 /** The only requests forwarded, by method and exact path, and the upstream path each goes to. */
 const ROUTES: Readonly<Record<string, { readonly method: string; readonly path: string }>> = {
@@ -157,15 +173,30 @@ const ROUTES: Readonly<Record<string, { readonly method: string; readonly path: 
   "/models": { method: "GET", path: "/models" },
 };
 
-/** The client's headers that go on; the rest (cookies, a client's own key) stay here. */
-const FORWARDED_HEADERS = ["content-type", "accept"] as const;
+/**
+ * The client's headers that go on; the rest (cookies) stay here. The client's `authorization` goes
+ * on only when the proxy adds none of its own: a local server that wants a key gets the client's,
+ * and OpenRouter gets the key typed for the run, never the client's.
+ */
+const FORWARDED_HEADERS = ["content-type", "accept", "authorization"] as const;
+
+/** Tokens counted for each message beyond its bytes: its role and the server's framing. */
+const TOKENS_A_MESSAGE = 16;
 
 /**
- * The most a call can cost: its prompt, over-counted as a token for each 3 bytes of the request,
- * and its whole `max_tokens` written.
+ * The most a call can cost: its per-call fee; its prompt, counted as a token for each byte of the
+ * request (no tokenizer gives more tokens than bytes) and some for each message; and its whole
+ * `max_tokens` written.
  */
-export const worstCaseUsd = (price: Price, requestBytes: number, maxTokens: number) =>
-  (requestBytes / 3) * price.promptUsdPerToken + maxTokens * price.completionUsdPerToken;
+export const worstCaseUsd = (
+  price: Price,
+  requestBytes: number,
+  messages: number,
+  maxTokens: number,
+) =>
+  price.requestUsd +
+  (requestBytes + messages * TOKENS_A_MESSAGE) * price.promptUsdPerToken +
+  maxTokens * price.completionUsdPerToken;
 
 const refuse = (response: ServerResponse, status: number, message: string) => {
   response.writeHead(status, { "content-type": "application/json" });
@@ -223,14 +254,24 @@ export function createRecordingProxy(options: ProxyOptions): Server {
         stream = fields.success ? fields.data.stream === true : false;
         const asked = fields.success ? fields.data.max_tokens : undefined;
         maxTokens = Math.min(asked ?? MAX_TOKENS_CEILING, MAX_TOKENS_CEILING);
+        // One answer, bounded by max_tokens alone, from the model priced, chosen by nothing else.
+        const {
+          max_completion_tokens: _limit,
+          models: _fallbacks,
+          route: _route,
+          ...rest
+        } = json as Record<string, unknown>;
         body = Buffer.from(
           JSON.stringify({
-            ...json,
+            ...rest,
+            ...(options.model === undefined ? {} : { model: options.model }),
             max_tokens: maxTokens,
+            n: 1,
             ...(options.askCost ? { usage: { include: true } } : {}),
           }),
         );
-        worst = options.price ? worstCaseUsd(options.price, body.length, maxTokens) : 0;
+        const messages = fields.success ? (fields.data.messages?.length ?? 0) : 0;
+        worst = options.price ? worstCaseUsd(options.price, body.length, messages, maxTokens) : 0;
         if (options.costCapUsd !== undefined && spent + worst > options.costCapUsd) {
           refuse(response, 402, "This call could take the run past its cost cap.");
           options.record({
@@ -246,6 +287,8 @@ export function createRecordingProxy(options: ProxyOptions): Server {
           });
           return;
         }
+        // Held until the call ends, so calls sent at the same time can't all pass the cap.
+        spent += worst;
       }
       const headers: Record<string, string> = {};
       for (const name of FORWARDED_HEADERS) {
@@ -301,8 +344,9 @@ export function createRecordingProxy(options: ProxyOptions): Server {
       }
       if (!isChat) return;
       const numbers = tally.numbers;
-      // What wasn't reported is counted at its most, as it may still have been paid for.
-      spent += numbers.costUsd ?? worst;
+      // The reported cost in place of the most held; what wasn't reported stays at its most, as it
+      // may still have been paid for.
+      spent += (numbers.costUsd ?? worst) - worst;
       options.record({
         kind: "call",
         at: new Date(started).toISOString(),

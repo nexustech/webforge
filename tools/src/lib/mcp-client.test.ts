@@ -85,6 +85,8 @@ describe("McpClient", () => {
       const waiting = client.request("initialize");
       (fail === "child" ? child : child.stdin).emit("error", new Error("spawn node ENOENT"));
       await expect(waiting).rejects.toThrow("The bridge stopped.");
+      // And at once after that, rather than waiting on a bridge that's gone.
+      await expect(client.request("tools/list")).rejects.toThrow("The bridge stopped.");
     }
   });
 

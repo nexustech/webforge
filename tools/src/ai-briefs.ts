@@ -114,24 +114,28 @@ export const runFile = (
   return join(out, `${header.brief}-${header.path}-${header.maxTokens}-${model}-${at}.jsonl`);
 };
 
-const pricingSchema = z.object({
-  data: z.array(
-    z.object({
-      id: z.string(),
-      pricing: z.object({ prompt: z.coerce.number(), completion: z.coerce.number() }),
-    }),
-  ),
+/** A price as OpenRouter writes it, a string of dollars; anything but a finite 0 or more fails. */
+const usd = z.coerce.number().pipe(z.number().finite().nonnegative());
+
+const listSchema = z.object({
+  data: z.array(z.object({ id: z.string(), pricing: z.unknown() })),
 });
+
+const pricingSchema = z.object({ prompt: usd, completion: usd, request: usd.optional() });
 
 /** `model`'s price from OpenRouter's list of models, which needs no key. */
 export async function openRouterPrice(model: string, get: typeof fetch): Promise<Price> {
   const answer = await get(`${OPENROUTER}/models`);
   if (!answer.ok) throw new Error("OpenRouter's list of models couldn't be read.");
-  const found = pricingSchema.parse(await answer.json()).data.find((each) => each.id === model);
+  const found = listSchema.parse(await answer.json()).data.find((each) => each.id === model);
   if (found === undefined) throw new Error(`OpenRouter has no model ${model}.`);
+  // A router such as openrouter/auto lists -1: its price isn't known, so no cap can hold it.
+  const pricing = pricingSchema.safeParse(found.pricing);
+  if (!pricing.success) throw new Error(`${model} has no fixed price, so no cost cap can hold it.`);
   return {
-    promptUsdPerToken: found.pricing.prompt,
-    completionUsdPerToken: found.pricing.completion,
+    promptUsdPerToken: pricing.data.prompt,
+    completionUsdPerToken: pricing.data.completion,
+    requestUsd: pricing.data.request ?? 0,
   };
 }
 
@@ -232,7 +236,7 @@ async function startProxy(
     ...(key ? { headers: { authorization: `Bearer ${key}` } } : {}),
     askCost: openRouter,
     ...(upstream.costCapUsd === undefined ? {} : { costCapUsd: upstream.costCapUsd }),
-    ...(price === undefined ? {} : { price }),
+    ...(price === undefined ? {} : { price, model }),
     record: (call: CallRecord) => {
       // One after another, so the run's last line follows its calls.
       written = written.then(() => writeLine(file, call));

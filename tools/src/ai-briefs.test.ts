@@ -147,19 +147,33 @@ describe("runFile", () => {
 
 describe("openRouterPrice", () => {
   const list = {
-    data: [{ id: "big/model", pricing: { prompt: "0.000003", completion: "0.000015" } }],
+    data: [
+      {
+        id: "big/model",
+        pricing: { prompt: "0.000003", completion: "0.000015", request: "0.001" },
+      },
+      { id: "plain/model", pricing: { prompt: "0", completion: "0.000002" } },
+      { id: "openrouter/auto", pricing: { prompt: "-1", completion: "-1" } },
+      { id: "odd/model", pricing: { prompt: "Infinity", completion: "1" } },
+    ],
   };
   const answering = (status: number) =>
     (async () => new Response(JSON.stringify(list), { status })) as unknown as typeof fetch;
 
-  it("reads a model's price from OpenRouter's list", async () => {
+  it("reads a model's price from OpenRouter's list, its per-call fee too", async () => {
     expect(await openRouterPrice("big/model", answering(200))).toEqual({
       promptUsdPerToken: 0.000003,
       completionUsdPerToken: 0.000015,
+      requestUsd: 0.001,
     });
+    expect(await openRouterPrice("plain/model", answering(200))).toMatchObject({ requestUsd: 0 });
   });
 
-  it("refuses a model it doesn't list, and a list it can't read", async () => {
+  it("refuses a router's -1, a price that isn't finite, a model it doesn't list, and no list", async () => {
+    await expect(openRouterPrice("openrouter/auto", answering(200))).rejects.toThrow(
+      "no fixed price",
+    );
+    await expect(openRouterPrice("odd/model", answering(200))).rejects.toThrow("no fixed price");
     await expect(openRouterPrice("other", answering(200))).rejects.toThrow("no model other");
     await expect(openRouterPrice("big/model", answering(500))).rejects.toThrow("couldn't be read");
   });
