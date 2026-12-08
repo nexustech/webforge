@@ -611,10 +611,10 @@ jobs:
             debs=("$HOME"/apt-archives/*.deb)
             # In apt's own download folder too: a version the image's lists also name is taken
             # from there rather than fetched, and the rest from the files named.
-            [ ! -e "${debs[0]}" ] || sudo cp "${debs[@]}" /var/cache/apt/archives/
             apt_cached=(sudo apt-get install --no-download --no-remove --no-install-recommends -y -q)
             # No .debs: the image had every package already.
-            if [ ! -e "${debs[0]}" ] || "${apt_cached[@]}" "${debs[@]}"; then
+            if [ ! -e "${debs[0]}" ] ||
+              { sudo cp "${debs[@]}" /var/cache/apt/archives/ && "${apt_cached[@]}" "${debs[@]}"; }; then
               echo "The system packages came from the cache."
               # shellcheck disable=SC2086
               pnpm --filter @webforge/e2e exec playwright install $BROWSERS
