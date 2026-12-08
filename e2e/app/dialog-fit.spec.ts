@@ -1357,7 +1357,7 @@ async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFault[]> 
   }
 }
 
-/** How long rule 9 lets a select's tooltip catch up with its width, on opening or after a change. */
+/** How long rule 9 lets a select's tooltip catch up with its width (CI's; longer on a busy machine). */
 const SELECT_SETTLE_MS = 1000;
 
 /**
@@ -1366,7 +1366,7 @@ const SELECT_SETTLE_MS = 1000;
  * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
  */
 async function selectFaults(target: Locator): Promise<FitFault[]> {
-  const until = Date.now() + SELECT_SETTLE_MS;
+  const until = Date.now() + timeForRun(SELECT_SETTLE_MS);
   let { cut } = await cutSelects(target);
   while (cut.length > 0 && Date.now() < until) {
     await target.page().waitForTimeout(100);

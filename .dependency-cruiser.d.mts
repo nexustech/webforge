@@ -6,7 +6,10 @@
 declare const config: {
   readonly forbidden: readonly {
     readonly name: string;
-    readonly to?: { readonly pathNot?: string | readonly string[] };
+    readonly to?: {
+      readonly path?: string | readonly string[];
+      readonly pathNot?: string | readonly string[];
+    };
   }[];
 };
 export default config;
