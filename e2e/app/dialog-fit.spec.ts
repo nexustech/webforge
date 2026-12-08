@@ -529,7 +529,7 @@ const CASES: readonly FitCase[] = [
       await studio.getByRole("button", { name: "New Theme…" }).click();
       return shown(page.getByRole("dialog", { name: "New Theme" }));
     },
-    changes: [leftWrong("Name", "")],
+    changes: [leftWrong("Theme name", "")],
   },
   {
     name: "Choose an Image",
