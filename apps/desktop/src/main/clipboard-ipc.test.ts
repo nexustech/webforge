@@ -123,7 +123,8 @@ describe("registerClipboardHandlers (1.25)", () => {
     const invoke = handlers(createElementClipboard(system, join(dir, "kept")), project);
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");
-    const write = vi.spyOn(SiteFileWriter.prototype, "put");
+    const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
+    const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
     const pasted = invoke("clipboard:read", opened.project.sessionId);
     await project.create(join(dir, "Florist.wforge"));
@@ -132,6 +133,7 @@ describe("registerClipboardHandlers (1.25)", () => {
     await expect(pasted).resolves.toEqual({ status: "failed", reason: "stale-session" });
     expect(store).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
+    expect(writeBlobs).not.toHaveBeenCalled();
     await project.close();
   });
 });

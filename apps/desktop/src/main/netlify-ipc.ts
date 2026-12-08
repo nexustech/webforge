@@ -112,7 +112,7 @@ export function registerNetlifyHandlers(
     deps.site(sessionId).withStore<string | undefined>(
       "shared",
       async (store) => {
-        const destination = store.readPublishDestinations().find((each) => each.id === id);
+        const destination = store.readMeta("publishDestinations").find((each) => each.id === id);
         if (destination?.kind !== "netlify") return undefined;
         const saved = await deps.secrets.signInFor(store.info.projectId, destination);
         return saved !== undefined && "token" in saved.signIn ? saved.signIn.token : undefined;
@@ -161,7 +161,7 @@ export function registerNetlifyHandlers(
     const siteId = await deps.site(sessionId).withStore<string | undefined>(
       "shared",
       (store) => {
-        const destination = store.readPublishDestinations().find((each) => each.id === id);
+        const destination = store.readMeta("publishDestinations").find((each) => each.id === id);
         return destination?.kind === "netlify" ? destination.siteId : undefined;
       },
       () => undefined,
@@ -226,7 +226,7 @@ export function registerNetlifyHandlers(
             // `keep`: the token saved for the destination as the site file names it now (S32),
             // then saved for the site the person chose. A file edited to another site has none.
             const before = existing
-              ? store.readPublishDestinations().find((each) => each.id === destination.id)
+              ? store.readMeta("publishDestinations").find((each) => each.id === destination.id)
               : undefined;
             const kept =
               "keep" in ref && before?.kind === "netlify"

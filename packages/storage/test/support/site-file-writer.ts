@@ -41,16 +41,19 @@ for (let seq = 1; ; seq += 1) {
     mime: "image/png",
     originalName: "photo.png",
   };
-  writer.put(
-    seq === holdAt
-      ? {
-          ...asset,
-          get originalName() {
-            return holdInTransaction();
-          },
-        }
-      : asset,
-  );
+  writer.putAll([
+    {
+      asset:
+        seq === holdAt
+          ? {
+              ...asset,
+              get originalName() {
+                return holdInTransaction();
+              },
+            }
+          : asset,
+    },
+  ]);
   // Synchronous write: the parent must see every acknowledgement sent before the kill.
   writeSync(1, `${seq}\n`);
 }

@@ -1,18 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
-  DEFAULT_EXPORT_CHOICES,
-  type EditorMode,
-  type ExportChoices,
-  editorModeSchema,
-  exportChoicesSchema,
   migrateSite,
-  type PublishDestination,
   pageDocumentId,
-  publishDestinationsFrom,
-  publishDestinationsSchema,
   type SiteDoc,
-  siteCheckIgnoredSchema,
   siteDocuments,
   siteFromDocuments,
   type VersionPublish,
@@ -23,19 +14,26 @@ import type Database from "better-sqlite3";
 import { z } from "zod";
 import {
   blobsReachedBy,
-  collectGarbage,
   decodeDocument,
-  type GarbageReport,
   type JsonValue,
   parseDocument,
   parseManifest,
   type VersionSpace,
   versionSpace,
 } from "./blob-reach.js";
-import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./connection.js";
+import {
+  assetRow,
+  blobRow,
+  configureWrites,
+  connect,
+  INSERT_BLOB,
+  sha256,
+  UPSERT_ASSET,
+} from "./connection.js";
 import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError, StoreWriteError } from "./errors.js";
+import { type AnyMetaEntry, META, type MetaName, type MetaRead, type MetaValue } from "./meta.js";
 import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {
   migrateSchema,
@@ -58,7 +56,6 @@ import {
   type CreateProjectOptions,
   type DocumentChange,
   kindOf,
-  type MetaKey,
   type NewAsset,
   type NewVersion,
   type OpenProjectOptions,
@@ -98,6 +95,24 @@ const renamedColumn = (name: string | undefined): string | null => {
   const renamed = name?.trim() ?? "";
   return renamed === "" ? null : renamed;
 };
+
+/**
+ * {@link META}'s entry for `name`, which must be one of its own: never `constructor` or another
+ * name an object has from its prototype (#1968).
+ */
+function metaEntry(name: string): AnyMetaEntry {
+  if (!Object.hasOwn(META, name)) throw new TypeError(`"${name}" isn't one of the site's settings`);
+  return META[name as MetaName];
+}
+
+/** `value` read as JSON; `undefined` when it isn't a string of JSON. */
+function jsonOf(value: unknown): unknown {
+  try {
+    return typeof value === "string" ? JSON.parse(value) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A `.wforge` project file: an SQLite database holding the working copy as JSON documents,
@@ -591,14 +606,7 @@ export class ProjectStore {
   putAsset(asset: NewAsset): AssetInfo {
     return this.#write(() => {
       const hash = this.#insertBlob(asset.data, asset.mime);
-      this.#prepare(UPSERT_ASSET).run(
-        asset.mediaId,
-        hash,
-        asset.mime,
-        asset.width ?? null,
-        asset.height ?? null,
-        asset.originalName,
-      );
+      this.#prepare(UPSERT_ASSET).run(...assetRow(asset, hash));
       return {
         mediaId: asset.mediaId,
         hash,
@@ -638,24 +646,6 @@ export class ProjectStore {
   }
 
   /**
-   * Deletes blobs nothing refers to any more, and the assets that point at them (06: "garbage
-   * collection"). A blob is kept when the working copy or any version stores a document in it, a
-   * hash in such a document names it (media metadata), or it is a version's picture.
-   *
-   * Run it only when no undo step can bring a reference back: when a site is opened, before any
-   * editing, or when it is closed, after the last save. A deleted image stays restorable by Undo
-   * until then. Freed pages are reused by later writes; the file does not shrink until a VACUUM.
-   * The app cleans a site's file up as it closes, on the storage writer's connection
-   * (`SiteFileWriter.cleanUp`, ADR 0013).
-   *
-   * With nothing to remove it writes nothing (see `#write`): the file's bytes and modified time
-   * stay as they were, so a site opened and closed unchanged isn't synced or backed up again.
-   */
-  collectGarbage(): GarbageReport {
-    return this.#write(() => collectGarbage(this.#db));
-  }
-
-  /**
    * Copies the project to `path` with SQLite's online backup API (06: "Backups"): a consistent
    * copy even while the site is being edited, written in steps so the main process stays
    * responsive. The copy is built under a temporary name and renamed into place, so `path` never
@@ -673,96 +663,33 @@ export class ProjectStore {
     }
   }
 
-  /** The editor's mode for this site; Design until someone switches it. */
-  readEditorMode(): EditorMode {
-    const mode = editorModeSchema.safeParse(this.#readMeta("editor_mode"));
-    return mode.success ? mode.data : "design";
-  }
-
-  /** Remembers the editor's mode for this site. */
-  writeEditorMode(mode: EditorMode): void {
-    this.#writeMeta("editor_mode", editorModeSchema.parse(mode));
-  }
-
-  /** What the person last chose when exporting this site; the defaults until then. */
-  readExportChoices(): ExportChoices {
-    const choices = exportChoicesSchema.safeParse(this.#readMetaJson("export_choices"));
-    return choices.success ? choices.data : DEFAULT_EXPORT_CHOICES;
-  }
-
-  /** Remembers what the person chose when exporting this site. */
-  writeExportChoices(choices: ExportChoices): void {
-    const value = JSON.stringify(exportChoicesSchema.parse(choices));
-    this.#writeMeta("export_choices", value);
-  }
-
-  /** What the person ignored in Site Check (3.6), by finding; nothing until then. */
-  readSiteCheckIgnored(): string[] {
-    const ignored = siteCheckIgnoredSchema.safeParse(this.#readMetaJson("site_check_ignored"));
-    return ignored.success ? ignored.data : [];
-  }
-
-  /** Remembers what the person ignored in Site Check, replacing what was remembered. */
-  writeSiteCheckIgnored(ignored: readonly string[]): void {
-    const value = JSON.stringify(siteCheckIgnoredSchema.parse(ignored));
-    this.#writeMeta("site_check_ignored", value);
-  }
-
   /**
-   * When this site last went live (4.5): ISO 8601, UTC, or `undefined` if it never has. Kept apart
-   * from the versions, so deleting the one a publish saved doesn't lose it; Site Check reads it for
-   * the year a published site shows (F-CM-8).
+   * The site's setting `name` (#1992, see {@link META}), checked: its value as the file holds it,
+   * or its fallback when the file has none or one its schema doesn't take. A setting with a more
+   * lenient `read` keeps what it can of a damaged value.
    */
-  readLastPublishedAt(): string | undefined {
-    const at = z.iso.datetime().safeParse(this.#readMeta("last_published_at"));
-    return at.success ? at.data : undefined;
-  }
-
-  /** Remembers that this site went live at `at`, an ISO 8601 time in UTC. */
-  writeLastPublishedAt(at: string): void {
-    const value = z.iso.datetime().parse(at);
-    this.#writeMeta("last_published_at", value);
-  }
-
-  /**
-   * Where this site is published to (4.4a, ADR 0018 §2): beside the site document, so never undone
-   * or copied into a version. A damaged entry is left out, keeping the others; none until then.
-   */
-  readPublishDestinations(): PublishDestination[] {
-    return publishDestinationsFrom(this.#readMetaJson("publish_destinations"));
-  }
-
-  /** Remembers where this site is published to, replacing the list that was there. */
-  writePublishDestinations(destinations: readonly PublishDestination[]): void {
-    const value = JSON.stringify(publishDestinationsSchema.parse(destinations));
-    this.#writeMeta("publish_destinations", value);
-  }
-
-  /** Meta's value for `key` as the file holds it; `undefined` when it has none. */
-  #readMeta(key: MetaKey): unknown {
-    const row = this.#prepare("SELECT value FROM meta WHERE key = ?").get(key) as
+  readMeta<K extends MetaName>(name: K): MetaRead<K> {
+    const entry = metaEntry(name);
+    const stored = this.#prepare("SELECT value FROM meta WHERE key = ?").get(entry.key) as
       | { value: unknown }
       | undefined;
-    return row?.value;
+    const value = entry.json ? jsonOf(stored?.value) : stored?.value;
+    if (entry.read !== undefined) return entry.read(value) as MetaRead<K>;
+    const checked = entry.schema.safeParse(value);
+    // A copy, so a caller that changes what it's given can't change the next read's fallback.
+    return (checked.success ? checked.data : structuredClone(entry.fallback)) as MetaRead<K>;
   }
 
-  /** Meta's value for `key` read as JSON; `undefined` when it has none, or it isn't JSON. */
-  #readMetaJson(key: MetaKey): unknown {
-    const value = this.#readMeta(key);
-    try {
-      return typeof value === "string" ? JSON.parse(value) : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** Sets meta's `key` to `value`, already checked, in a write of its own. */
-  #writeMeta(key: MetaKey, value: string): void {
+  /** Remembers the site's setting `name` (#1992, see {@link META}) as `value`, checked first. */
+  writeMeta<K extends MetaName>(name: K, value: MetaValue<K>): void {
+    const entry = metaEntry(name);
+    const checked: unknown = entry.schema.parse(value);
+    const stored = entry.json ? JSON.stringify(checked) : z.string().parse(checked);
     this.#write(() => {
       this.#prepare(
         `INSERT INTO meta (key, value) VALUES (?, ?)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      ).run(key, value);
+      ).run(entry.key, stored);
     });
   }
 
@@ -836,7 +763,7 @@ export class ProjectStore {
 
   #insertBlob(data: Uint8Array, mime: string): string {
     const hash = sha256(data);
-    this.#prepare(INSERT_BLOB).run(hash, mime, data.byteLength, data);
+    this.#prepare(INSERT_BLOB).run(...blobRow(hash, mime, data));
     return hash;
   }
 

@@ -59,7 +59,7 @@ The architecture review of 30 Oct 2026 (A5) found that garbage collection, and t
 - **A thread that crashes** (an error nothing in it caught, out of memory too, or an exit it didn't ask for) fails what it was doing, like one that was stopped, and writes a local crash report, once (R3, #671). The next job starts another thread. A stop is not a crash.
 - **The thread answers a message it can't read** (one past the protocol's limits, such as more than 1000 files) as failed, whenever it has an id, so the turn that sent it lets the store gate go.
 - **The writer's turn refuses a read-only site** (`read-only`), whatever it writes: its own connection can't tell, as the store's can.
-- The main connection keeps its reads, its commits and the backups. `ProjectStore.collectGarbage` stays for tests and tools.
+- The main connection keeps its reads, its commits and the backups. Garbage collection runs only on the writer's connection (`SiteFileWriter.cleanUp`); `ProjectStore` has no collector of its own since #1992, as only tests called it.
 
 ## Addendum (2026-12-02, #1852): a new site's images in one transaction
 

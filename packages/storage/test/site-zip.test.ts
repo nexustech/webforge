@@ -56,9 +56,9 @@ function contents(store: ProjectStore) {
     site: siteOf(store),
     versions,
     assets,
-    editorMode: store.readEditorMode(),
-    exportChoices: store.readExportChoices(),
-    siteCheckIgnored: store.readSiteCheckIgnored(),
+    editorMode: store.readMeta("editorMode"),
+    exportChoices: store.readMeta("exportChoices"),
+    siteCheckIgnored: store.readMeta("siteCheckIgnored"),
   };
 }
 
@@ -181,8 +181,8 @@ function projectFrom(plan: Plan): ProjectStore {
     if (home !== undefined) home.title = `${home.title} ${index}`;
     store.saveSite(site);
   });
-  if (plan.content) store.writeEditorMode("content");
-  store.writeSiteCheckIgnored(plan.ignored);
+  if (plan.content) store.writeMeta("editorMode", "content");
+  store.writeMeta("siteCheckIgnored", plan.ignored);
   return store;
 }
 
@@ -239,7 +239,7 @@ describe("a site's ZIP (4.7)", () => {
 
   it("gives the new site its own project id, so publishing tells it from the original (A8)", async () => {
     const store = projectFrom(PLAIN);
-    store.writePublishDestinations([
+    store.writeMeta("publishDestinations", [
       {
         id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
         name: "My host",
@@ -251,7 +251,7 @@ describe("a site's ZIP (4.7)", () => {
 
     expect(copy.info.projectId).not.toBe(store.info.projectId);
     // Nor does it carry the original's destinations: the copy adds its own (ADR 0018 §2).
-    expect(copy.readPublishDestinations()).toEqual([]);
+    expect(copy.readMeta("publishDestinations")).toEqual([]);
     store.close();
     copy.close();
   });
@@ -275,7 +275,7 @@ describe("a site's ZIP (4.7)", () => {
     ]);
     expect(manifest.project).toEqual({
       editorMode: "design",
-      exportChoices: store.readExportChoices(),
+      exportChoices: store.readMeta("exportChoices"),
       siteCheckIgnored: [],
     });
     expect(siteZipEntries(store)).toEqual(entries);

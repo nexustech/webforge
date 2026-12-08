@@ -124,7 +124,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
       { keep: true },
     );
     expect(renamed).toMatchObject({ status: "saved", destination: { name: "Shop" } });
-    const destination = store.readPublishDestinations()[0];
+    const destination = store.readMeta("publishDestinations")[0];
     if (destination === undefined) throw new Error("No destination");
     expect((await secrets.signInFor(store.info.projectId, destination))?.signIn).toEqual({
       password: PASSWORD,
@@ -154,7 +154,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     const handle = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 
     savedId(await save({ name: "Key", settings }, { keyHandle: handle, passphrase: "pass" }));
-    const destination = store.readPublishDestinations()[0];
+    const destination = store.readMeta("publishDestinations")[0];
     if (destination === undefined) throw new Error("No destination");
     expect((await secrets.signInFor(store.info.projectId, destination))?.signIn).toEqual({
       privateKey: "PRIVATE KEY TEXT",
@@ -166,13 +166,13 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
       status: "failed",
       reason: "bad-key",
     });
-    expect(store.readPublishDestinations()).toHaveLength(1);
+    expect(store.readMeta("publishDestinations")).toHaveLength(1);
   });
 
   it("removes a destination with its sign-in", async () => {
     const { save, invoke, list, secrets, store } = handlers();
     const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
-    const [destination] = store.readPublishDestinations();
+    const [destination] = store.readMeta("publishDestinations");
 
     expect(await invoke("publish:removeDestination", SESSION, id)).toEqual({ status: "removed" });
     expect(await list()).toEqual({ status: "listed", destinations: [] });
@@ -225,7 +225,8 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
 
   it("refuses more destinations than a site may have", async () => {
     const { save, store } = handlers();
-    store.writePublishDestinations(
+    store.writeMeta(
+      "publishDestinations",
       Array.from({ length: PUBLISH_DESTINATIONS_MAX }, (_, n) => ({
         id: `6f1c1b6e-8a3e-4c1e-9d55-${n.toString(16).padStart(12, "0")}`,
         name: `Host ${n}`,
@@ -249,7 +250,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
       reason: "no-keychain",
     });
     // The list went back as it was.
-    expect(noKeychain.store.readPublishDestinations()).toEqual([]);
+    expect(noKeychain.store.readMeta("publishDestinations")).toEqual([]);
 
     const readOnly = handlers({ readOnly: true });
     expect(
