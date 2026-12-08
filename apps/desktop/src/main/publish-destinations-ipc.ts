@@ -83,7 +83,7 @@ export function registerDestinationHandlers(
         const { projectId } = store.info;
         // Its Publish is the dialog's one primary (#1744).
         const last = lastPublishedTo(store);
-        const listed = store.readPublishDestinations().map(async (destination) => ({
+        const listed = store.readMeta("publishDestinations").map(async (destination) => ({
           destination,
           ...(await secrets.state(projectId, destination)),
           ...(destination.id === last ? { lastPublished: true as const } : {}),
@@ -130,9 +130,12 @@ export function registerDestinationHandlers(
     deps.site(sessionId).withStore<RemoveDestinationResult>(
       "shared",
       async (store) => {
-        const before = store.readPublishDestinations();
+        const before = store.readMeta("publishDestinations");
         try {
-          store.writePublishDestinations(before.filter((each) => each.id !== id));
+          store.writeMeta(
+            "publishDestinations",
+            before.filter((each) => each.id !== id),
+          );
         } catch (error) {
           return failure(error, "Webforge could not remove a publish destination");
         }
@@ -159,7 +162,7 @@ export function registerDestinationHandlers(
         .withStore<PublishSignIn | ReturnType<typeof gone> | undefined>(
           "shared",
           async (store) => {
-            const existing = store.readPublishDestinations().find((each) => each.id === id);
+            const existing = store.readMeta("publishDestinations").find((each) => each.id === id);
             if (existing === undefined) return undefined;
             const destination: PublishDestination = {
               ...existing,
@@ -178,10 +181,7 @@ export function registerDestinationHandlers(
 }
 
 /** What a destination's save reads and writes of the open site's file. */
-type DestinationsStore = Pick<
-  ProjectStore,
-  "info" | "readPublishDestinations" | "writePublishDestinations"
->;
+type DestinationsStore = Pick<ProjectStore, "info" | "readMeta" | "writeMeta">;
 
 /**
  * Saves the destination `make` gives for its id (`id` for one already in the list, a new one
@@ -203,7 +203,7 @@ export async function saveDestination(
   ) => Promise<PublishSignIn | Exclude<SaveDestinationResult, { status: "saved" }>>,
   trust: FileTransferTrust,
 ): Promise<SaveDestinationResult> {
-  const before = store.readPublishDestinations();
+  const before = store.readMeta("publishDestinations");
   const existing = before.find((each) => each.id === id);
   if (id !== undefined && existing === undefined) {
     // Removed meanwhile, in another window of this site's or by a hand-off.
@@ -220,7 +220,7 @@ export async function saveDestination(
       ? [...before, destination]
       : before.map((each) => (each.id === destination.id ? destination : each));
   try {
-    store.writePublishDestinations(after);
+    store.writeMeta("publishDestinations", after);
   } catch (error) {
     return failure(error, "Webforge could not save a publish destination");
   }
@@ -228,7 +228,7 @@ export async function saveDestination(
     await secrets.save(store.info.projectId, destination, signIn, trust);
   } catch (error) {
     try {
-      store.writePublishDestinations(before);
+      store.writeMeta("publishDestinations", before);
     } catch (undo) {
       logFailure("Webforge could not put the publish destinations back", undo);
     }

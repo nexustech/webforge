@@ -10,7 +10,7 @@ import type { Actor, CommandHost, CommandResult } from "./types.js";
 /** What a query answers: its data, or why there is none. */
 export type QueryResult =
   | { readonly status: "done"; readonly data: unknown }
-  | { readonly status: "invalid" | "not-found" | "busy"; readonly message: string };
+  | { readonly status: "invalid" | "not-found" | "refused" | "busy"; readonly message: string };
 
 /** The command layer AI apps use (F-AI-1, 4.8): queries that read the site, commands that change it. */
 export type CommandApi = {
@@ -182,6 +182,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
         ...(entryId === undefined ? {} : { entryId }),
         ...(target === undefined ? {} : { target }),
         ...(plan.clearedAlt === undefined ? {} : { note: clearedAltNote(plan.clearedAlt) }),
+        ...(plan.contrast === undefined ? {} : { contrast: plan.contrast }),
       };
     },
   };

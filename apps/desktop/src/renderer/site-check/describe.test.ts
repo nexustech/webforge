@@ -54,6 +54,33 @@ describe("describePlace", () => {
     expect(name(at({ kind: "element", on: "footer", nodeId: "small" }))).toBe("Text in the Footer");
   });
 
+  it("names an element after a form whose choice field has options (#2199)", () => {
+    // An option is a list item, not an element: the search used to read its `props` and throw.
+    const withForm: SiteDoc = {
+      ...doc,
+      layout: {
+        ...doc.layout,
+        footer: [
+          {
+            type: "Form",
+            props: {
+              id: "form",
+              fields: [
+                {
+                  type: "FormField",
+                  props: { id: "size", kind: "choice", options: [{ label: "Small" }] },
+                },
+              ],
+            },
+          },
+          { type: "Text", props: { id: "after", text: "<p>Thanks</p>" } },
+        ],
+      },
+    };
+    const place = at({ kind: "element", on: "footer", nodeId: "after" });
+    expect(describePlace(place, withForm, siteLibrary)).toBe("Text in the Footer");
+  });
+
   it("tells an example to check apart by its text, unless it has a name given in Layers (#1449)", () => {
     const footer = { kind: "element", on: "footer", nodeId: "small" } as const;
     expect(name(at(footer, { exampleText: "Margaret" }))).toBe("Text “Margaret” in the Footer");

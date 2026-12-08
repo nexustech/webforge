@@ -171,6 +171,15 @@ export default {
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
+          // arrow, which E2E's cut-select check measures with, without loading React, #2050).
+          "^packages/editor-ui/src/lib/select-chrome\\.ts$",
+          // Declared subpath export: @webforge/help/pages (the help pages read, checked and
+          // searched, with no relative imports, so `pnpm help-check` runs it under plain Node).
+          "^packages/help/src/pages\\.ts$",
+          // Declared subpath export: @webforge/site-components/schema (the components' schema,
+          // types only, so a tool reads a component's fields without React or Vite, R7).
+          "^packages/site-components/src/schema\\.ts$",
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).
           "^packages/test-utils/src/netlify\\.ts$",
@@ -244,16 +253,16 @@ export default {
         "The catalogue as data, the rich-text cleaning it offers, what a field may hold " +
         "(field-values, #667), which fields are hidden (hidden-fields, #670) and which pictures are " +
         "behind the content (picture-behind, #670) and which fields colour text " +
-        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982) and what a slot holds once (held-once, 5.39), " +
+        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643) and what a slot holds once (held-once, 5.39), " +
         "load without " +
         "React or the components (4.8).",
       from: {
-        path: "^packages/site-components/src/(catalogue-data|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|picture-behind|text-colour-fields)\\.ts$",
+        path: "^packages/site-components/src/(catalogue-data|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|collects|picture-behind|text-colour-fields)\\.ts$",
       },
       to: {
         path: [REACT, "^packages/site-components/src/"],
         pathNot:
-          "^packages/site-components/src/(catalogue-data\\.(ts|json)|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|picture-behind\\.ts|text-colour-fields\\.ts)$",
+          "^packages/site-components/src/(catalogue-data\\.(ts|json)|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|collects\\.ts|picture-behind\\.ts|text-colour-fields\\.ts)$",
       },
     },
     {

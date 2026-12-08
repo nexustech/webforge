@@ -68,6 +68,7 @@ function libraryAsData(): unknown {
       mainHeading,
       titleField,
       noMainHeading,
+      collects,
     } = def;
     const has = group.filter((name) => Object.hasOwn(fields, name));
     const appearance =
@@ -114,6 +115,7 @@ function libraryAsData(): unknown {
         mainHeading,
         titleField,
         noMainHeading,
+        collects,
       },
     ];
   });

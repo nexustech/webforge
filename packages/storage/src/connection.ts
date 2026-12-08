@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import Database from "better-sqlite3";
+import type { NewAsset } from "./store-types.js";
 
 /**
  * Hardens a connection before anything is read from a possibly untrusted file
@@ -70,3 +71,21 @@ export const UPSERT_ASSET = `INSERT INTO assets (media_id, blob_hash, mime, widt
 /** Stores `data` under its hash unless a blob has it already. */
 export const INSERT_BLOB =
   "INSERT OR IGNORE INTO blobs (hash, mime, size, data) VALUES (?, ?, ?, ?)";
+
+/**
+ * {@link UPSERT_ASSET}'s parameters for `asset`, naming the blob `hash` (#1992): `ProjectStore` and
+ * `SiteFileWriter` each run it on a statement of their own.
+ */
+export const assetRow = (asset: Omit<NewAsset, "data">, hash: string) =>
+  [
+    asset.mediaId,
+    hash,
+    asset.mime,
+    asset.width ?? null,
+    asset.height ?? null,
+    asset.originalName,
+  ] as const;
+
+/** {@link INSERT_BLOB}'s parameters for `data`, stored under `hash` as `mime` (#1992). */
+export const blobRow = (hash: string, mime: string, data: Uint8Array) =>
+  [hash, mime, data.byteLength, data] as const;

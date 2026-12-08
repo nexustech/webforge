@@ -787,14 +787,18 @@ describe("the page picker's width (#1769)", () => {
       font: "",
       measureText: (text: string) => ({ width: text.length * 8 }),
     } as never);
-  const picker = (title: string) => {
+  const picker = (
+    title: string,
+    shownPageId: PageId = ABOUT,
+    pages = [
+      { id: ABOUT, title },
+      { id: HOME, title: "Home" },
+    ],
+  ) => {
     render(
       <CanvasToolbar
-        pages={[
-          { id: ABOUT, title },
-          { id: HOME, title: "Home" },
-        ]}
-        shownPageId={ABOUT}
+        pages={pages}
+        shownPageId={shownPageId}
         onShowPage={vi.fn()}
         viewport="desktop"
         onViewportChange={vi.fn()}
@@ -827,5 +831,27 @@ describe("the page picker's width (#1769)", () => {
     expect(select.className).toContain("text-ellipsis");
     await userEvent.hover(select);
     expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
+  });
+
+  it("measures the page it shows when the one asked for isn't listed: the first (#2150)", async () => {
+    onTestFinished(measuring().mockRestore);
+    const title = "Boiler Servicing, Repairs and Emergency Callouts Across Town";
+    // A page being deleted, or a site changing: not among the pages for a moment.
+    const select = picker(title, "page-gone" as PageId);
+    expect(select).toHaveProperty("value", ABOUT);
+    // The first page's title, measured and cut as the select shows it, with its tooltip.
+    expect(select.style.minWidth).toBe("196px");
+    await userEvent.hover(select);
+    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
+  });
+
+  it("draws an empty picker with no tooltip while the site has no pages (#2150)", async () => {
+    onTestFinished(measuring().mockRestore);
+    const select = picker("", "page-gone" as PageId, []);
+    expect(select).toHaveProperty("value", "");
+    expect(select.querySelectorAll("option")).toHaveLength(0);
+    await userEvent.hover(select);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });

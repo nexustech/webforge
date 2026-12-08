@@ -7,6 +7,7 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { colorClass, onAnyDevice } from "./library.js";
+import { DEVICES, rangeClasses } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 
 /**
@@ -531,17 +532,6 @@ const colourOf =
     return name === "" ? "" : `${variant}${name}!`;
   };
 
-/** The devices, smallest first, and the variant for each run of them that share a value. */
-export const DEVICES: readonly Breakpoint[] = ["mobile", "tablet", "desktop"];
-const DEVICE_RANGE: Readonly<Record<string, string>> = {
-  mobile: "max-md:",
-  tablet: "md:max-lg:",
-  desktop: "lg:",
-  "mobile tablet": "max-lg:",
-  "tablet desktop": "md:",
-  "mobile tablet desktop": "",
-};
-
 /**
  * The classes of a value that may be set per device, by `one`: each device's only across its own
  * widths (`max-md:` Mobile, `md:max-lg:` Tablet, `lg:` Desktop; joined where neighbours agree), so
@@ -550,22 +540,12 @@ const DEVICE_RANGE: Readonly<Record<string, string>> = {
  */
 export function perDevice(value: unknown, one: (value: unknown) => string): string {
   if (!isResponsiveValue(value as Responsive<unknown>)) return one(value);
-  const runs: { devices: Breakpoint[]; classes: string }[] = [];
-  for (const device of DEVICES) {
-    const classes = one(resolveResponsive(value as Responsive<unknown>, device));
-    const last = runs.at(-1);
-    if (last !== undefined && last.classes === classes) last.devices.push(device);
-    else runs.push({ devices: [device], classes });
-  }
-  return runs
-    .flatMap(({ devices, classes }) => {
-      const range = DEVICE_RANGE[devices.join(" ")] ?? "";
-      return classes
-        .split(" ")
-        .filter((name) => name !== "")
-        .map((name) => `${range}${name}`);
-    })
-    .join(" ");
+  return rangeClasses(
+    DEVICES.map((device) => {
+      const classes = one(resolveResponsive(value as Responsive<unknown>, device));
+      return { device, classes: classes.split(" ").filter((name) => name !== ""), same: classes };
+    }),
+  ).join(" ");
 }
 
 /** The Appearance values among a component's, as its render or the document has them. */

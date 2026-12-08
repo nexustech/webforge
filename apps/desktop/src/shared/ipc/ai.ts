@@ -1,5 +1,6 @@
 import { BUSINESS_TYPES, SITE_NAME_MAX, siteSettingsSchema } from "@webforge/model";
 import { businessDetailsSchema, TEMPLATE_IDS } from "@webforge/templates";
+import { themeContrastSchema } from "@webforge/themes";
 import { z } from "zod";
 import { sessionIdSchema } from "./project.js";
 
@@ -93,6 +94,8 @@ const aiResponseSchema = z.union([
     /** What the app should tell the person, or ask them: a picture's cleared alt text (#1371). */
     // As long as a request may be: a plan's note names each element whose alt text went.
     note: z.string().min(1).max(AI_INPUT_MAX_CHARS).optional(),
+    /** What a theme change leaves hard to read, and the shades that read (AS-6). */
+    contrast: themeContrastSchema.optional(),
   }),
   z.strictObject({
     status: z.enum(["invalid", "not-found", "refused", "busy", "declined"]),

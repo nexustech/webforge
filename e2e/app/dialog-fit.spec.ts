@@ -1408,9 +1408,21 @@ async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFault[]> 
   }
 }
 
-/** Rule 9: each select drawn in `target` whose choice is cut short with no tooltip saying it. */
+/** How long rule 9 lets a select's tooltip catch up with its width (CI's; longer on a busy machine). */
+const SELECT_SETTLE_MS = 1000;
+
+/**
+ * Rule 9: each select drawn in `target` whose choice is cut short with no tooltip saying it.
+ * `Select` gives its tooltip after a `ResizeObserver` and a render, so a cut one is measured again
+ * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
+ */
 async function selectFaults(target: Locator): Promise<FitFault[]> {
-  const { cut } = await cutSelects(target);
+  const until = Date.now() + timeForRun(SELECT_SETTLE_MS);
+  let { cut } = await cutSelects(target);
+  while (cut.length > 0 && Date.now() < until) {
+    await target.page().waitForTimeout(100);
+    ({ cut } = await cutSelects(target));
+  }
   return cut.map((says) => ({ rule: 9, says: `a select's choice cut short: ${says}` }));
 }
 

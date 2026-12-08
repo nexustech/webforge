@@ -25,12 +25,22 @@ import {
   valuesWithLook,
 } from "@webforge/model";
 import { cloneElement, createElement, isValidElement, type ReactNode } from "react";
+import type { Collects } from "./collects.js";
 import { hasElementRoot } from "./column-form.js";
 import { isDocumentPath } from "./document-path.js";
 import { countOfType } from "./held-once.js";
 import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
 import type { MainHeading } from "./main-heading.js";
 import type { PictureBehind } from "./picture-behind.js";
+import {
+  BREAKPOINT_PREFIX,
+  DEVICE_MEDIA,
+  DEVICE_RANGE,
+  DEVICES,
+  mobileFirstClasses,
+  PREFIX_DEVICES,
+  rangeClasses,
+} from "./responsive-classes.js";
 import type {
   BehaviourName,
   ComponentPlace,
@@ -164,6 +174,12 @@ export type ComponentDef = {
    * None for a component that writes none.
    */
   readonly mainHeading?: MainHeading;
+  /**
+   * What it collects from a visitor (#1643): a message through the form service, or a sign-up to
+   * the person's own address, and for which of its values. Site Check finds forms by it, never by
+   * a component's name. None for a component that collects nothing.
+   */
+  readonly collects?: Collects;
   /**
    * The field its title is in, which `SectionTitle` draws: a titled section's `title`, set by
    * `defineSection`. On a page with no main heading of its own, the first section with a title
@@ -437,13 +453,6 @@ export function optionValue<T extends string>(value: unknown, options: readonly 
   return options.find((option) => option === value) ?? options[0];
 }
 
-/** Where each device's classes start, mobile first: Tablet from `md`, Desktop from `lg`. */
-const BREAKPOINT_PREFIX: readonly (readonly [Breakpoint, string])[] = [
-  ["mobile", ""],
-  ["tablet", "md:"],
-  ["desktop", "lg:"],
-];
-
 /**
  * The classes for a value that may differ per device (F-ED-4), mobile first: the Mobile value's
  * classes as they are, then Tablet's with `md:` and Desktop's with `lg:` where they differ from the
@@ -458,21 +467,12 @@ export function responsiveClasses<T>(
   if (!isResponsiveValue(value)) {
     return classesFor(value);
   }
-  const parts: string[] = [];
-  let previous: string | undefined;
-  for (const [breakpoint, prefix] of BREAKPOINT_PREFIX) {
-    const classes = classesFor(resolveResponsive(value, breakpoint));
-    if (classes !== previous) {
-      parts.push(
-        ...classes
-          .split(/\s+/)
-          .filter((name) => name !== "")
-          .map((name) => `${prefix}${name}`),
-      );
-    }
-    previous = classes;
-  }
-  return parts.join(" ");
+  return mobileFirstClasses(
+    DEVICES.map((device) => {
+      const classes = classesFor(resolveResponsive(value, device));
+      return { device, classes: classes.split(/\s+/).filter((name) => name !== ""), same: classes };
+    }),
+  ).join(" ");
 }
 
 /** Tailwind spacing units of each token (C4): padding and margin have scales of their own. */
@@ -499,16 +499,6 @@ const BOX_AXES = [
   ["x", ["left", "l"], ["right", "r"]],
   ["y", ["top", "t"], ["bottom", "b"]],
 ] as const;
-
-/** The variant for a run of devices, smallest first: `max-md:` for Mobile alone, and so on. */
-const DEVICE_RANGE: Readonly<Record<string, string>> = {
-  mobile: "max-md:",
-  tablet: "md:max-lg:",
-  desktop: "lg:",
-  "mobile tablet": "max-lg:",
-  "tablet desktop": "md:",
-  "mobile tablet desktop": "",
-};
 
 /**
  * Every class {@link boxClasses} can give, with the sizes the site's components use for sides left
@@ -556,27 +546,6 @@ export function underHeaderPxClasses(classes: Iterable<string>): string[] {
   }
   return [...found];
 }
-
-/**
- * Where Tailwind's `md:` and `lg:` start ({@link BREAKPOINT_PREFIX}), as its compiled CSS has them:
- * the themes' phone width, then a desktop's.
- */
-const BREAKPOINT_START: Readonly<Record<Exclude<Breakpoint, "mobile">, string>> = {
-  tablet: "48rem",
-  desktop: "64rem",
-};
-
-/** Each device's own widths, as a media query: the canvas shows one device at a time. */
-const DEVICE_MEDIA: Readonly<Record<Breakpoint, string>> = {
-  mobile: `(width < ${BREAKPOINT_START.tablet})`,
-  tablet: `(width >= ${BREAKPOINT_START.tablet}) and (width < ${BREAKPOINT_START.desktop})`,
-  desktop: `(width >= ${BREAKPOINT_START.desktop})`,
-};
-
-/** The devices each prefix {@link boxClasses} gives applies on, smallest first. */
-const PREFIX_DEVICES: ReadonlyMap<string, readonly Breakpoint[]> = new Map(
-  Object.entries(DEVICE_RANGE).map(([run, prefix]) => [prefix, run.split(" ") as Breakpoint[]]),
-);
 
 /** Each side's letter in a class, and the pair it belongs to (`x` or `y`). */
 const SIDE_CLASS: Readonly<Record<BoxSide, { readonly short: string; readonly axis: string }>> = {
@@ -711,8 +680,8 @@ export function boxClasses(
   for (const [axis, ...pair] of BOX_AXES) {
     const read = pair.filter(([side]) => sides.includes(side));
     let complete = true;
-    const perDevice = BREAKPOINT_PREFIX.map(([breakpoint, prefix]) => {
-      const box = resolveResponsive(stored, breakpoint);
+    const perDevice = DEVICES.map((device) => {
+      const box = resolveResponsive(stored, device);
       const sizes = read.map(([side, short]) => {
         const size = sideClass(box[side], units, defaults[side]);
         if (size === undefined) complete = false;
@@ -735,25 +704,11 @@ export function boxClasses(
                       : `${kind}${short}-${size.value}`,
                   ],
             );
-      return { breakpoint, prefix, classes, joined: classes.join(" ") };
+      return { device, classes, same: classes.join(" ") };
     });
-    if (complete) {
-      let previous: string | undefined;
-      for (const { prefix, classes, joined } of perDevice) {
-        if (joined !== previous) parts.push(...classes.map((name) => `${prefix}${name}`));
-        previous = joined;
-      }
-      continue;
-    }
-    // Each run of devices with the same classes gets them for those devices only.
-    let start = 0;
-    for (const [index, device] of perDevice.entries()) {
-      if (perDevice[index + 1]?.joined === device.joined) continue;
-      const run = perDevice.slice(start, index + 1).map(({ breakpoint }) => breakpoint);
-      const range = DEVICE_RANGE[run.join(" ")] ?? "";
-      parts.push(...device.classes.map((name) => `${range}${name}`));
-      start = index + 1;
-    }
+    // Each run of devices with the same classes gets them for those devices only, unless every
+    // device gives each side a class.
+    parts.push(...(complete ? mobileFirstClasses(perDevice) : rangeClasses(perDevice)));
   }
   return parts.join(" ");
 }

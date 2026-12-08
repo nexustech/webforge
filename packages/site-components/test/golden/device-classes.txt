@@ -1,0 +1,1363 @@
+# responsiveClasses
+"small" → py-8
+"large" → py-24 gap-8
+"spaced" → py-24  gap-8
+"none" → 
+{"$responsive":{"desktop":"small"}} → py-8
+{"$responsive":{"desktop":"large"}} → py-24 gap-8
+{"$responsive":{"desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"desktop":"none"}} → 
+{"$responsive":{"tablet":"small"}} → py-8
+{"$responsive":{"tablet":"small","desktop":"small"}} → py-8
+{"$responsive":{"tablet":"small","desktop":"large"}} → py-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"small","desktop":"spaced"}} → py-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"small","desktop":"none"}} → py-8
+{"$responsive":{"tablet":"large"}} → py-24 gap-8
+{"$responsive":{"tablet":"large","desktop":"small"}} → py-24 gap-8 lg:py-8
+{"$responsive":{"tablet":"large","desktop":"large"}} → py-24 gap-8
+{"$responsive":{"tablet":"large","desktop":"spaced"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"large","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"tablet":"spaced"}} → py-24 gap-8
+{"$responsive":{"tablet":"spaced","desktop":"small"}} → py-24 gap-8 lg:py-8
+{"$responsive":{"tablet":"spaced","desktop":"large"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"spaced","desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"tablet":"spaced","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"tablet":"none"}} → 
+{"$responsive":{"tablet":"none","desktop":"small"}} → lg:py-8
+{"$responsive":{"tablet":"none","desktop":"large"}} → lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"none","desktop":"spaced"}} → lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"none","desktop":"none"}} → 
+{"$responsive":{"mobile":"small"}} → py-8
+{"$responsive":{"mobile":"small","desktop":"small"}} → py-8
+{"$responsive":{"mobile":"small","desktop":"large"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","desktop":"spaced"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","desktop":"none"}} → py-8
+{"$responsive":{"mobile":"small","tablet":"small"}} → py-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"small"}} → py-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"large"}} → py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"spaced"}} → py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"none"}} → py-8
+{"$responsive":{"mobile":"small","tablet":"large"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"small"}} → py-8 md:py-24 md:gap-8 lg:py-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"large"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"spaced"}} → py-8 md:py-24 md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"none"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"small"}} → py-8 md:py-24 md:gap-8 lg:py-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"large"}} → py-8 md:py-24 md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"spaced"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"none"}} → py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"none"}} → py-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"small"}} → py-8 lg:py-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"large"}} → py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"spaced"}} → py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"none"}} → py-8
+{"$responsive":{"mobile":"large"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","desktop":"small"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"large","desktop":"large"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","desktop":"spaced"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"large","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","tablet":"small"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"small"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"large"}} → py-24 gap-8 md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"spaced"}} → py-24 gap-8 md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"none"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"large","tablet":"large"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"small"}} → py-24 gap-8 lg:py-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"large"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"spaced"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"small"}} → py-24 gap-8 md:py-24 md:gap-8 lg:py-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"large"}} → py-24 gap-8 md:py-24 md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"spaced"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"none"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"large","tablet":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"small"}} → py-24 gap-8 lg:py-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"large"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"spaced"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","desktop":"small"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"spaced","desktop":"large"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"spaced","desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","tablet":"small"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"small"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"large"}} → py-24 gap-8 md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"spaced"}} → py-24 gap-8 md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"none"}} → py-24 gap-8 md:py-8
+{"$responsive":{"mobile":"spaced","tablet":"large"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"small"}} → py-24 gap-8 md:py-24 md:gap-8 lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"large"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"spaced"}} → py-24 gap-8 md:py-24 md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"none"}} → py-24 gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"small"}} → py-24 gap-8 lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"large"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"small"}} → py-24 gap-8 lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"large"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"spaced"}} → py-24 gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"none"}} → py-24 gap-8
+{"$responsive":{"mobile":"none"}} → 
+{"$responsive":{"mobile":"none","desktop":"small"}} → md:py-8
+{"$responsive":{"mobile":"none","desktop":"large"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","desktop":"spaced"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","desktop":"none"}} → 
+{"$responsive":{"mobile":"none","tablet":"small"}} → md:py-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"small"}} → md:py-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"large"}} → md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"spaced"}} → md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"none"}} → md:py-8
+{"$responsive":{"mobile":"none","tablet":"large"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"small"}} → md:py-24 md:gap-8 lg:py-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"large"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"spaced"}} → md:py-24 md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"none"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"small"}} → md:py-24 md:gap-8 lg:py-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"large"}} → md:py-24 md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"spaced"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"none"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"none"}} → 
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"small"}} → lg:py-8
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"large"}} → lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"spaced"}} → lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"none"}} → 
+# perDevice
+"small" → py-8
+"large" → py-24 gap-8
+"spaced" → py-24  gap-8
+"none" → 
+{"$responsive":{"desktop":"small"}} → py-8
+{"$responsive":{"desktop":"large"}} → py-24 gap-8
+{"$responsive":{"desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"desktop":"none"}} → 
+{"$responsive":{"tablet":"small"}} → max-lg:py-8
+{"$responsive":{"tablet":"small","desktop":"small"}} → py-8
+{"$responsive":{"tablet":"small","desktop":"large"}} → max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"small","desktop":"spaced"}} → max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"small","desktop":"none"}} → max-lg:py-8
+{"$responsive":{"tablet":"large"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"tablet":"large","desktop":"small"}} → max-lg:py-24 max-lg:gap-8 lg:py-8
+{"$responsive":{"tablet":"large","desktop":"large"}} → py-24 gap-8
+{"$responsive":{"tablet":"large","desktop":"spaced"}} → max-lg:py-24 max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"large","desktop":"none"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"tablet":"spaced"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"tablet":"spaced","desktop":"small"}} → max-lg:py-24 max-lg:gap-8 lg:py-8
+{"$responsive":{"tablet":"spaced","desktop":"large"}} → max-lg:py-24 max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"spaced","desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"tablet":"spaced","desktop":"none"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"tablet":"none"}} → 
+{"$responsive":{"tablet":"none","desktop":"small"}} → lg:py-8
+{"$responsive":{"tablet":"none","desktop":"large"}} → lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"none","desktop":"spaced"}} → lg:py-24 lg:gap-8
+{"$responsive":{"tablet":"none","desktop":"none"}} → 
+{"$responsive":{"mobile":"small"}} → max-md:py-8
+{"$responsive":{"mobile":"small","desktop":"small"}} → py-8
+{"$responsive":{"mobile":"small","desktop":"large"}} → max-md:py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","desktop":"spaced"}} → max-md:py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","desktop":"none"}} → max-md:py-8
+{"$responsive":{"mobile":"small","tablet":"small"}} → max-lg:py-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"small"}} → py-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"large"}} → max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"spaced"}} → max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"small","desktop":"none"}} → max-lg:py-8
+{"$responsive":{"mobile":"small","tablet":"large"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"small"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"large"}} → max-md:py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"spaced"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"large","desktop":"none"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"small"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"large"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"spaced"}} → max-md:py-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"small","tablet":"spaced","desktop":"none"}} → max-md:py-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"none"}} → max-md:py-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"small"}} → max-md:py-8 lg:py-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"large"}} → max-md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"spaced"}} → max-md:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"small","tablet":"none","desktop":"none"}} → max-md:py-8
+{"$responsive":{"mobile":"large"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"large","desktop":"small"}} → max-md:py-24 max-md:gap-8 md:py-8
+{"$responsive":{"mobile":"large","desktop":"large"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"large","desktop":"none"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"large","tablet":"small"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"small"}} → max-md:py-24 max-md:gap-8 md:py-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"large"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"small","desktop":"none"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8
+{"$responsive":{"mobile":"large","tablet":"large"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"small"}} → max-lg:py-24 max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"large"}} → py-24 gap-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"spaced"}} → max-lg:py-24 max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"large","desktop":"none"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"small"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"large"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"large","tablet":"spaced","desktop":"none"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"none"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"small"}} → max-md:py-24 max-md:gap-8 lg:py-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"large"}} → max-md:py-24 max-md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"large","tablet":"none","desktop":"none"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"spaced"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"spaced","desktop":"small"}} → max-md:py-24 max-md:gap-8 md:py-8
+{"$responsive":{"mobile":"spaced","desktop":"large"}} → max-md:py-24 max-md:gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"spaced","desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","desktop":"none"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"small"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"small"}} → max-md:py-24 max-md:gap-8 md:py-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"large"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"small","desktop":"none"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"large"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"small"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"large"}} → max-md:py-24 max-md:gap-8 md:py-24 md:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"large","desktop":"none"}} → max-md:py-24 max-md:gap-8 md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"small"}} → max-lg:py-24 max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"large"}} → max-lg:py-24 max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"spaced"}} → py-24 gap-8
+{"$responsive":{"mobile":"spaced","tablet":"spaced","desktop":"none"}} → max-lg:py-24 max-lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"small"}} → max-md:py-24 max-md:gap-8 lg:py-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"large"}} → max-md:py-24 max-md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"spaced"}} → max-md:py-24 max-md:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"spaced","tablet":"none","desktop":"none"}} → max-md:py-24 max-md:gap-8
+{"$responsive":{"mobile":"none"}} → 
+{"$responsive":{"mobile":"none","desktop":"small"}} → md:py-8
+{"$responsive":{"mobile":"none","desktop":"large"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","desktop":"spaced"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","desktop":"none"}} → 
+{"$responsive":{"mobile":"none","tablet":"small"}} → md:max-lg:py-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"small"}} → md:py-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"large"}} → md:max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"spaced"}} → md:max-lg:py-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"small","desktop":"none"}} → md:max-lg:py-8
+{"$responsive":{"mobile":"none","tablet":"large"}} → md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"small"}} → md:max-lg:py-24 md:max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"large"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"spaced"}} → md:max-lg:py-24 md:max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"large","desktop":"none"}} → md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced"}} → md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"small"}} → md:max-lg:py-24 md:max-lg:gap-8 lg:py-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"large"}} → md:max-lg:py-24 md:max-lg:gap-8 lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"spaced"}} → md:py-24 md:gap-8
+{"$responsive":{"mobile":"none","tablet":"spaced","desktop":"none"}} → md:max-lg:py-24 md:max-lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"none"}} → 
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"small"}} → lg:py-8
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"large"}} → lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"spaced"}} → lg:py-24 lg:gap-8
+{"$responsive":{"mobile":"none","tablet":"none","desktop":"none"}} → 
+# boxClasses: padding, a section's defaults
+{} → px-4 py-16
+{"top":"s"} → px-4 pt-8 pb-16
+{"top":"m","bottom":"m"} → px-4 py-16
+{"left":"l","right":"l","top":"none"} → px-24 pt-0 pb-16
+{"top":12,"bottom":"xl"} → px-4 pt-[12px] pb-32
+{"$responsive":{"desktop":{}}} → px-4 py-16
+{"$responsive":{"desktop":{"top":"s"}}} → px-4 pt-8 pb-16
+{"$responsive":{"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0 pb-16
+{"$responsive":{"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32
+{"$responsive":{"tablet":{}}} → px-4 py-16
+{"$responsive":{"tablet":{},"desktop":{}}} → px-4 py-16
+{"$responsive":{"tablet":{},"desktop":{"top":"s"}}} → px-4 py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"top":"s"}}} → px-4 pt-8 pb-16 lg:py-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-8 pb-16 lg:py-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-8 pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 lg:py-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-8 pb-16 lg:pt-0 lg:pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 py-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"}}} → px-24 lg:px-4 pt-0 pb-16 lg:py-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-24 lg:px-4 pt-0 pb-16 lg:py-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-24 lg:px-4 pt-0 pb-16 lg:pt-8 lg:pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-24 lg:px-4 pt-0 pb-16 lg:py-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0 pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 lg:px-4 pt-0 pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32 lg:py-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[12px] pb-32 lg:py-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[12px] pb-32 lg:pt-8 lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 lg:py-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[12px] pb-32 lg:pt-0 lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32
+{"$responsive":{"mobile":{}}} → px-4 py-16
+{"$responsive":{"mobile":{},"desktop":{}}} → px-4 py-16
+{"$responsive":{"mobile":{},"desktop":{"top":"s"}}} → px-4 py-16 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 py-16 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{},"tablet":{}}} → px-4 py-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{}}} → px-4 py-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"s"}}} → px-4 py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":"s"}}} → px-4 py-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{}}} → px-4 py-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 py-16 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 md:pt-8 md:pb-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-8 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 py-16 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 md:pt-[12px] md:pb-32 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"s"}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-8 pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-8 pb-16 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-8 pb-16 md:py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-8 pb-16 md:py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"}}} → px-4 pt-8 pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-8 pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-8 pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-8 pb-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-8 pb-16 md:py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-8 pb-16 md:py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 pt-8 pb-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 pt-8 pb-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 pt-8 pb-16 md:pt-0 md:pb-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 pt-8 pb-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-8 pb-16 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 pt-8 pb-16 md:pt-0 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-8 pb-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-8 pb-16 md:pt-[12px] md:pb-32 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-8 pb-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-8 pb-16 md:pt-[12px] md:pb-32 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-8 pb-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 py-16 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 py-16 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"s"}}} → px-4 py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"}}} → px-4 py-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{}}} → px-4 py-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 py-16 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 md:pt-8 md:pb-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-8 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 py-16 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 py-16 md:pt-0 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 py-16 md:pt-[12px] md:pb-32 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 py-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0 pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-0 pb-16 md:py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{}}} → px-24 md:px-4 pt-0 pb-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-0 pb-16 md:pt-8 md:pb-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-8 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-0 pb-16 md:py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-0 pb-16 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-24 lg:px-4 pt-0 pb-16 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-24 lg:px-4 pt-0 pb-16 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-24 lg:px-4 pt-0 pb-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-24 lg:px-4 pt-0 pb-16 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0 pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 lg:px-4 pt-0 pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-24 md:px-4 pt-0 pb-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-[12px] md:pb-32 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-0 pb-16 md:pt-[12px] md:pb-32 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-0 pb-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[12px] pb-32 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[12px] pb-32 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-[12px] pb-32 md:py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[12px] pb-32 md:py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"}}} → px-4 pt-[12px] pb-32 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-[12px] pb-32 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[12px] pb-32 md:pt-8 md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 md:pt-8 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[12px] pb-32 md:pt-8 md:pb-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32 md:pt-8 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[12px] pb-32 md:py-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[12px] pb-32 md:py-16 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 pt-[12px] pb-32 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 pt-[12px] pb-32 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 pt-[12px] pb-32 md:pt-0 md:pb-16 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 pt-[12px] pb-32 md:pt-0 md:pb-16 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[12px] pb-32 md:pt-0 md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 pt-[12px] pb-32 md:pt-0 md:pb-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[12px] pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[12px] pb-32 lg:pt-8 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[12px] pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[12px] pb-32 lg:pt-0 lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[12px] pb-32
+# boxClasses: padding, a section's defaults, under a joined Header
+{} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"top":"s"} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16
+{"top":"m","bottom":"m"} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"left":"l","right":"l","top":"none"} → px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16
+{"top":12,"bottom":"xl"} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32
+{"$responsive":{"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16
+{"$responsive":{"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16
+{"$responsive":{"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32
+{"$responsive":{"tablet":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"tablet":{},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"tablet":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32
+{"$responsive":{"mobile":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{},"tablet":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*8)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*16)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 lg:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 md:px-4 lg:px-24 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-24 md:px-4 pt-[calc(var(--wf-header-h)+var(--spacing)*0)] pb-16 md:pt-[calc(var(--wf-header-h)+12px)] md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 md:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 md:px-24 lg:px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 md:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] md:pb-16 lg:pt-[calc(var(--wf-header-h)+12px)] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*8)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*16)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-4 lg:px-24 pt-[calc(var(--wf-header-h)+12px)] pb-32 lg:pt-[calc(var(--wf-header-h)+var(--spacing)*0)] lg:pb-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → px-4 pt-[calc(var(--wf-header-h)+12px)] pb-32
+# boxClasses: padding, no defaults
+{} → 
+{"top":"s"} → pt-8
+{"top":"m","bottom":"m"} → py-16
+{"left":"l","right":"l","top":"none"} → px-24 pt-0
+{"top":12,"bottom":"xl"} → pt-[12px] pb-32
+{"$responsive":{"desktop":{}}} → 
+{"$responsive":{"desktop":{"top":"s"}}} → pt-8
+{"$responsive":{"desktop":{"top":"m","bottom":"m"}}} → py-16
+{"$responsive":{"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0
+{"$responsive":{"desktop":{"top":12,"bottom":"xl"}}} → pt-[12px] pb-32
+{"$responsive":{"tablet":{}}} → 
+{"$responsive":{"tablet":{},"desktop":{}}} → 
+{"$responsive":{"tablet":{},"desktop":{"top":"s"}}} → lg:pt-8
+{"$responsive":{"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → lg:py-16
+{"$responsive":{"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 lg:pt-0
+{"$responsive":{"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"top":"s"}}} → max-lg:pt-8
+{"$responsive":{"tablet":{"top":"s"},"desktop":{}}} → max-lg:pt-8
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"s"}}} → pt-8
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:pt-8 lg:py-16
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-lg:pt-8 lg:pt-0
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"top":"m","bottom":"m"}}} → max-lg:py-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-lg:py-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-lg:py-16 lg:pt-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → py-16
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-lg:py-16 lg:pt-0
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"}}} → max-lg:px-24 max-lg:pt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-lg:px-24 max-lg:pt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-lg:px-24 max-lg:pt-0 lg:pt-8
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:px-24 max-lg:pt-0 lg:py-16
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:px-24 max-lg:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"}}} → max-lg:pt-[12px] max-lg:pb-32
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-lg:pt-[12px] max-lg:pb-32
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-lg:pt-[12px] max-lg:pb-32 lg:pt-8
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → pt-[12px] pb-32 lg:py-16
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-lg:pt-[12px] max-lg:pb-32 lg:pt-0
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → pt-[12px] pb-32
+{"$responsive":{"mobile":{}}} → 
+{"$responsive":{"mobile":{},"desktop":{}}} → 
+{"$responsive":{"mobile":{},"desktop":{"top":"s"}}} → md:pt-8
+{"$responsive":{"mobile":{},"desktop":{"top":"m","bottom":"m"}}} → md:py-16
+{"$responsive":{"mobile":{},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 md:pt-0
+{"$responsive":{"mobile":{},"desktop":{"top":12,"bottom":"xl"}}} → md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{},"tablet":{}}} → 
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{}}} → 
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"s"}}} → lg:pt-8
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → lg:py-16
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 lg:pt-0
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":"s"}}} → md:max-lg:pt-8
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{}}} → md:max-lg:pt-8
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → md:pt-8
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:pt-8 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 md:max-lg:pt-8 lg:pt-0
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"}}} → md:max-lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → md:max-lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → md:max-lg:py-16 lg:pt-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → md:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 md:max-lg:py-16 lg:pt-0
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:px-24 md:max-lg:pt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:px-24 md:max-lg:pt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:px-24 md:max-lg:pt-0 lg:pt-8
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:px-24 md:max-lg:pt-0 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 md:pt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:px-24 md:max-lg:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"}}} → md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-8
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:pt-[12px] md:max-lg:pb-32 lg:py-16
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-0
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"s"}}} → max-md:pt-8
+{"$responsive":{"mobile":{"top":"s"},"desktop":{}}} → max-md:pt-8
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"s"}}} → pt-8
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:pt-8 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 max-md:pt-8 md:pt-0
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:pt-8 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{}}} → max-md:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{}}} → max-md:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"s"}}} → max-md:pt-8 lg:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:pt-8 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:pt-8 lg:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"}}} → max-lg:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{}}} → max-lg:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:pt-8 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-lg:pt-8 lg:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"}}} → max-md:pt-8 md:max-lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:pt-8 md:max-lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:pt-8 md:max-lg:py-16 lg:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → max-md:pt-8 md:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:pt-8 md:max-lg:py-16 lg:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:pt-8 md:max-lg:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:px-24 max-md:pt-8 md:max-lg:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:px-24 max-md:pt-8 md:max-lg:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:px-24 max-md:pt-8 md:max-lg:pt-0 lg:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:px-24 max-md:pt-8 md:max-lg:pt-0 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 max-md:pt-8 md:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:px-24 max-md:pt-8 md:max-lg:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:pt-8 md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:pt-8 md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:pt-8 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → max-md:pt-8 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:pt-8 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:pt-8 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"}}} → max-md:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:py-16 md:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 max-md:py-16 md:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → py-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{}}} → max-md:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{}}} → max-md:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"s"}}} → max-md:py-16 lg:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:py-16 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:py-16 lg:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"}}} → max-md:py-16 md:max-lg:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{}}} → max-md:py-16 md:max-lg:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:py-16 md:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:py-16 md:max-lg:pt-8 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:py-16 md:max-lg:pt-8 lg:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:py-16 md:max-lg:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"}}} → max-lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-lg:py-16 lg:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-lg:py-16 lg:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:px-24 max-md:py-16 md:max-lg:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:px-24 max-md:py-16 md:max-lg:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:px-24 max-md:py-16 md:max-lg:pt-0 lg:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:px-24 max-md:py-16 md:max-lg:pt-0 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 max-md:py-16 md:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:px-24 max-md:py-16 md:max-lg:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:py-16 md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:py-16 md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:py-16 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → py-16 md:pt-[12px] md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:py-16 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → py-16 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"}}} → max-md:px-24 max-md:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-md:px-24 max-md:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-md:px-24 max-md:pt-0 md:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-md:px-24 max-md:pt-0 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:px-24 max-md:pt-0 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{}}} → max-md:px-24 max-md:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{}}} → max-md:px-24 max-md:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"s"}}} → max-md:px-24 max-md:pt-0 lg:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:px-24 max-md:pt-0 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:px-24 lg:px-24 max-md:pt-0 lg:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:px-24 max-md:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:px-24 max-md:pt-0 md:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-8 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:px-24 lg:px-24 max-md:pt-0 md:max-lg:pt-8 lg:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"}}} → max-md:px-24 max-md:pt-0 md:max-lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:px-24 max-md:pt-0 md:max-lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:px-24 max-md:pt-0 md:max-lg:py-16 lg:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → max-md:px-24 max-md:pt-0 md:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:px-24 lg:px-24 max-md:pt-0 md:max-lg:py-16 lg:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:px-24 max-md:pt-0 md:max-lg:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"}}} → max-lg:px-24 max-lg:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-lg:px-24 max-lg:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-lg:px-24 max-lg:pt-0 lg:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:px-24 max-lg:pt-0 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → px-24 pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:px-24 max-lg:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-[12px] md:max-lg:pb-32
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → max-md:px-24 max-md:pt-0 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:py-16
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:px-24 lg:px-24 max-md:pt-0 md:max-lg:pt-[12px] md:max-lg:pb-32 lg:pt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:px-24 max-md:pt-0 md:pt-[12px] md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"}}} → max-md:pt-[12px] max-md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:pt-[12px] max-md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:pt-[12px] max-md:pb-32 md:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 max-md:pt-[12px] max-md:pb-32 md:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → pt-[12px] pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{}}} → max-md:pt-[12px] max-md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{}}} → max-md:pt-[12px] max-md:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"s"}}} → max-md:pt-[12px] max-md:pb-32 lg:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:pt-[12px] max-md:pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:pt-[12px] max-md:pb-32 lg:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:pt-[12px] max-md:pb-32 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:pt-[12px] max-md:pb-32 md:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-8 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-8 lg:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-8 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:pt-[12px] max-md:pb-32 md:max-lg:py-16 lg:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → pt-[12px] pb-32 md:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:py-16 lg:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → pt-[12px] pb-32 md:py-16 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-0 lg:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-0 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:px-24 max-md:pt-[12px] max-md:pb-32 md:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:px-24 max-md:pt-[12px] max-md:pb-32 md:max-lg:pt-0 lg:pt-[12px] lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"}}} → max-lg:pt-[12px] max-lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-lg:pt-[12px] max-lg:pb-32
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-lg:pt-[12px] max-lg:pb-32 lg:pt-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → pt-[12px] pb-32 lg:py-16
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:px-24 max-lg:pt-[12px] max-lg:pb-32 lg:pt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → pt-[12px] pb-32
+# boxClasses: margin, no defaults
+{} → 
+{"top":"s"} → mt-4
+{"top":"m","bottom":"m"} → my-8
+{"left":"l","right":"l","top":"none"} → mx-16 mt-0
+{"top":12,"bottom":"xl"} → mt-[12px] mb-24
+{"$responsive":{"desktop":{}}} → 
+{"$responsive":{"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"desktop":{"left":"l","right":"l","top":"none"}}} → mx-16 mt-0
+{"$responsive":{"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+{"$responsive":{"tablet":{}}} → 
+{"$responsive":{"tablet":{},"desktop":{}}} → 
+{"$responsive":{"tablet":{},"desktop":{"top":"s"}}} → lg:mt-4
+{"$responsive":{"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → lg:my-8
+{"$responsive":{"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 lg:mt-0
+{"$responsive":{"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"top":"s"}}} → max-lg:mt-4
+{"$responsive":{"tablet":{"top":"s"},"desktop":{}}} → max-lg:mt-4
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mt-4 lg:my-8
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-lg:mt-4 lg:mt-0
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"top":"m","bottom":"m"}}} → max-lg:my-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-lg:my-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-lg:my-8 lg:mt-4
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-lg:my-8 lg:mt-0
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"}}} → max-lg:mx-16 max-lg:mt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-lg:mx-16 max-lg:mt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-lg:mx-16 max-lg:mt-0 lg:mt-4
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mx-16 max-lg:mt-0 lg:my-8
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → mx-16 mt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mx-16 max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-lg:mt-[12px] max-lg:mb-24 lg:mt-4
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 lg:my-8
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-lg:mt-[12px] max-lg:mb-24 lg:mt-0
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+{"$responsive":{"mobile":{}}} → 
+{"$responsive":{"mobile":{},"desktop":{}}} → 
+{"$responsive":{"mobile":{},"desktop":{"top":"s"}}} → md:mt-4
+{"$responsive":{"mobile":{},"desktop":{"top":"m","bottom":"m"}}} → md:my-8
+{"$responsive":{"mobile":{},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 md:mt-0
+{"$responsive":{"mobile":{},"desktop":{"top":12,"bottom":"xl"}}} → md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{},"tablet":{}}} → 
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{}}} → 
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"s"}}} → lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → lg:my-8
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":"s"}}} → md:max-lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{}}} → md:max-lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → md:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"}}} → md:max-lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → md:max-lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → md:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mx-16 md:max-lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:mx-16 md:max-lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:mx-16 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mx-16 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 md:mt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mx-16 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24 lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"s"}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"desktop":{}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:my-8
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 max-md:mt-4 md:mt-0
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"s"}}} → max-md:mt-4 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"}}} → max-lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{}}} → max-lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:mt-4 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:mt-4 md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:mt-4 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:max-lg:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mx-16 max-md:mt-4 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:mx-16 max-md:mt-4 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:mx-16 max-md:mt-4 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mx-16 max-md:mt-4 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 max-md:mt-4 md:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mx-16 max-md:mt-4 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:my-8 md:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 max-md:my-8 md:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"s"}}} → max-md:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:my-8 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"}}} → max-md:my-8 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{}}} → max-md:my-8 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:my-8 md:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:my-8 md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:my-8 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:my-8 md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"}}} → max-lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mx-16 max-md:my-8 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:mx-16 max-md:my-8 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:mx-16 max-md:my-8 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mx-16 max-md:my-8 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 max-md:my-8 md:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mx-16 max-md:my-8 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → my-8 md:mt-[12px] md:mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"}}} → max-md:mx-16 max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-md:mx-16 max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-md:mx-16 max-md:mt-0 md:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mx-16 max-md:mt-0 md:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → mx-16 mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mx-16 max-md:mt-0 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{}}} → max-md:mx-16 max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{}}} → max-md:mx-16 max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"s"}}} → max-md:mx-16 max-md:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:mx-16 max-md:mt-0 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mx-16 lg:mx-16 max-md:mt-0 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mx-16 max-md:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:mx-16 max-md:mt-0 md:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mx-16 lg:mx-16 max-md:mt-0 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:mx-16 max-md:mt-0 md:max-lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mx-16 max-md:mt-0 md:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mx-16 lg:mx-16 max-md:mt-0 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"}}} → max-lg:mx-16 max-lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-lg:mx-16 max-lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-lg:mx-16 max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mx-16 max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → mx-16 mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mx-16 max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mx-16 max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mx-16 lg:mx-16 max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mx-16 max-md:mt-0 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 md:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 max-md:mt-[12px] max-md:mb-24 md:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:mt-[12px] max-md:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 md:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24 md:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mx-16 max-md:mt-[12px] max-md:mb-24 md:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mx-16 max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-lg:mt-[12px] max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mx-16 max-lg:mt-[12px] max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+# boxClasses: margin, top and bottom only
+{} → 
+{"top":"s"} → mt-4
+{"top":"m","bottom":"m"} → my-8
+{"left":"l","right":"l","top":"none"} → mt-0
+{"top":12,"bottom":"xl"} → mt-[12px] mb-24
+{"$responsive":{"desktop":{}}} → 
+{"$responsive":{"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"desktop":{"left":"l","right":"l","top":"none"}}} → mt-0
+{"$responsive":{"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+{"$responsive":{"tablet":{}}} → 
+{"$responsive":{"tablet":{},"desktop":{}}} → 
+{"$responsive":{"tablet":{},"desktop":{"top":"s"}}} → lg:mt-4
+{"$responsive":{"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → lg:my-8
+{"$responsive":{"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mt-0
+{"$responsive":{"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"top":"s"}}} → max-lg:mt-4
+{"$responsive":{"tablet":{"top":"s"},"desktop":{}}} → max-lg:mt-4
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mt-4 lg:my-8
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-lg:mt-4 lg:mt-0
+{"$responsive":{"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"top":"m","bottom":"m"}}} → max-lg:my-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-lg:my-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-lg:my-8 lg:mt-4
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-lg:my-8 lg:mt-0
+{"$responsive":{"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"}}} → max-lg:mt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-lg:mt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-lg:mt-0 lg:mt-4
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mt-0 lg:my-8
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → mt-0
+{"$responsive":{"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-lg:mt-[12px] max-lg:mb-24 lg:mt-4
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 lg:my-8
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-lg:mt-[12px] max-lg:mb-24 lg:mt-0
+{"$responsive":{"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+{"$responsive":{"mobile":{}}} → 
+{"$responsive":{"mobile":{},"desktop":{}}} → 
+{"$responsive":{"mobile":{},"desktop":{"top":"s"}}} → md:mt-4
+{"$responsive":{"mobile":{},"desktop":{"top":"m","bottom":"m"}}} → md:my-8
+{"$responsive":{"mobile":{},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mt-0
+{"$responsive":{"mobile":{},"desktop":{"top":12,"bottom":"xl"}}} → md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{},"tablet":{}}} → 
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{}}} → 
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"s"}}} → lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → lg:my-8
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":"s"}}} → md:max-lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{}}} → md:max-lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → md:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"}}} → md:max-lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → md:max-lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → md:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → md:max-lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:mt-0
+{"$responsive":{"mobile":{},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24 lg:my-8
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"s"}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"desktop":{}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:my-8
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-4 md:mt-0
+{"$responsive":{"mobile":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{}}} → max-md:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"s"}}} → max-md:mt-4 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"}}} → max-lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{}}} → max-lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:mt-4 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:mt-4 md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-4 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:max-lg:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"}}} → max-md:mt-4 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-md:mt-4 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-md:mt-4 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-4 md:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-4 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":"s"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-4 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:my-8 md:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:my-8 md:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{}}} → max-md:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"s"}}} → max-md:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:my-8 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"}}} → max-md:my-8 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{}}} → max-md:my-8 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:my-8 md:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:my-8 md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:my-8 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:my-8 md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"}}} → max-lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"}}} → max-md:my-8 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-md:my-8 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-md:my-8 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-md:my-8 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:my-8 md:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:my-8 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → my-8 md:mt-[12px] md:mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:my-8 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":"m","bottom":"m"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → my-8 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"}}} → max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-md:mt-0 md:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-0 md:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-0 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{}}} → max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{}}} → max-md:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"s"}}} → max-md:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-0 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-0 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"}}} → max-md:mt-0 md:max-lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{}}} → max-md:mt-0 md:max-lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:mt-0 md:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-0 md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-0 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-0 md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"}}} → max-md:mt-0 md:max-lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:mt-0 md:max-lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:mt-0 md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-0 md:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-0 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-0 md:max-lg:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"}}} → max-lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"}}} → max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:my-8
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-0 md:max-lg:mt-[12px] md:max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"left":"l","right":"l","top":"none"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-0 md:mt-[12px] md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 md:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-[12px] max-md:mb-24 md:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-[12px] max-md:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"s"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-4 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 md:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:my-8 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":"m","bottom":"m"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24 md:my-8 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"s"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":"m","bottom":"m"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-md:mt-[12px] max-md:mb-24 md:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"left":"l","right":"l","top":"none"},"desktop":{"top":12,"bottom":"xl"}}} → max-md:mt-[12px] max-md:mb-24 md:max-lg:mt-0 lg:mt-[12px] lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{}}} → max-lg:mt-[12px] max-lg:mb-24
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"s"}}} → max-lg:mt-[12px] max-lg:mb-24 lg:mt-4
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":"m","bottom":"m"}}} → mt-[12px] mb-24 lg:my-8
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"left":"l","right":"l","top":"none"}}} → max-lg:mt-[12px] max-lg:mb-24 lg:mt-0
+{"$responsive":{"mobile":{"top":12,"bottom":"xl"},"tablet":{"top":12,"bottom":"xl"},"desktop":{"top":12,"bottom":"xl"}}} → mt-[12px] mb-24

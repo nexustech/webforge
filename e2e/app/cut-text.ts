@@ -58,7 +58,8 @@ export function cutText(root: Locator, selector: string): Promise<CutText> {
  * its chosen option's text is measured in the select's font, against the select's width less its
  * own padding, edge and arrow (editor-ui's `FIELD_SELECT_CHROME_PX`). A cut one passes only
  * with a tooltip saying the choice whole (`data-tooltip-text`, as `WithTooltip` marks it). One not
- * drawn isn't counted.
+ * drawn isn't counted. A cut one is reported with what was measured (#2149): "Page colours (no
+ * tooltip: its text 96 px, the select 120 px, 84 px of room)".
  */
 export function cutSelects(root: Locator): Promise<CutText> {
   return root.locator("select").evaluateAll((elements, chromePx) => {
@@ -74,8 +75,13 @@ export function cutSelects(root: Locator): Promise<CutText> {
       const text = element.selectedOptions[0]?.textContent ?? "";
       context.font = getComputedStyle(element).font;
       const room = element.offsetWidth - chromePx;
-      if (context.measureText(text).width <= room + 1) continue;
-      if (element.getAttribute("data-tooltip-text") !== text) cut.push(`${text} (no tooltip)`);
+      const width = context.measureText(text).width;
+      if (width <= room + 1) continue;
+      if (element.getAttribute("data-tooltip-text") !== text) {
+        cut.push(
+          `${text} (no tooltip: its text ${Math.round(width)} px, the select ${element.offsetWidth} px, ${Math.round(room)} px of room)`,
+        );
+      }
     }
     return { checked, cut };
   }, FIELD_SELECT_CHROME_PX);
