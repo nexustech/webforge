@@ -96,6 +96,15 @@ const renamedColumn = (name: string | undefined): string | null => {
   return renamed === "" ? null : renamed;
 };
 
+/**
+ * {@link META}'s entry for `name`, which must be one of its own: never `constructor` or another
+ * name an object has from its prototype (#1968).
+ */
+function metaEntry(name: string): AnyMetaEntry {
+  if (!Object.hasOwn(META, name)) throw new TypeError(`"${name}" isn't one of the site's settings`);
+  return META[name as MetaName];
+}
+
 /** `value` read as JSON; `undefined` when it isn't a string of JSON. */
 function jsonOf(value: unknown): unknown {
   try {
@@ -660,19 +669,20 @@ export class ProjectStore {
    * lenient `read` keeps what it can of a damaged value.
    */
   readMeta<K extends MetaName>(name: K): MetaRead<K> {
-    const entry: AnyMetaEntry = META[name];
+    const entry = metaEntry(name);
     const stored = this.#prepare("SELECT value FROM meta WHERE key = ?").get(entry.key) as
       | { value: unknown }
       | undefined;
     const value = entry.json ? jsonOf(stored?.value) : stored?.value;
     if (entry.read !== undefined) return entry.read(value) as MetaRead<K>;
     const checked = entry.schema.safeParse(value);
-    return (checked.success ? checked.data : entry.fallback) as MetaRead<K>;
+    // A copy, so a caller that changes what it's given can't change the next read's fallback.
+    return (checked.success ? checked.data : structuredClone(entry.fallback)) as MetaRead<K>;
   }
 
   /** Remembers the site's setting `name` (#1992, see {@link META}) as `value`, checked first. */
   writeMeta<K extends MetaName>(name: K, value: MetaValue<K>): void {
-    const entry: AnyMetaEntry = META[name];
+    const entry = metaEntry(name);
     const checked: unknown = entry.schema.parse(value);
     const stored = entry.json ? JSON.stringify(checked) : z.string().parse(checked);
     this.#write(() => {

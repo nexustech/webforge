@@ -103,6 +103,9 @@ describe("the site's settings (#1992)", () => {
     for (const name of Object.keys(META) as (keyof typeof META)[]) {
       expect(empty.readMeta(name), name).toEqual(fallbacks[name]);
     }
+    // A fallback is a copy: changing what one read gave doesn't change the next.
+    empty.readMeta("siteCheckIgnored").push("brokenLinks:x");
+    expect(empty.readMeta("siteCheckIgnored")).toEqual([]);
     empty.close();
 
     // Damaged: not JSON, or not what the setting takes.
@@ -173,8 +176,10 @@ describe("the site's settings (#1992)", () => {
       expect(() => store.writeMeta("editorMode", 3)).toThrow();
       // @ts-expect-error nor is an editor mode export choices
       expect(() => store.writeMeta("exportChoices", "design")).toThrow();
-      // @ts-expect-error a setting that isn't one
-      expect(() => store.readMeta("colour")).toThrow();
+      // @ts-expect-error a setting that isn't one, nor a name an object has from its prototype
+      expect(() => store.readMeta("colour")).toThrow(TypeError);
+      // @ts-expect-error likewise
+      expect(() => store.writeMeta("constructor", "x")).toThrow(TypeError);
       // @ts-expect-error what a read gives is the setting's type: a mode isn't a number
       const wrong: number = store.readMeta("editorMode");
       expect(wrong).toBe("design");
