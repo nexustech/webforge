@@ -30,7 +30,7 @@ async function failure(app: Launched): Promise<Error> {
   throw new Error("The window came");
 }
 
-test("says the stages main reached, and the last of its stderr, when no window comes", async () => {
+test("says the stages main reached, and the last of its output, when no window comes", async () => {
   const app = sayingHowFarItGot(
     stuck(["main-entry at 40 ms", "ready at 812 ms"]),
     // With what a replacement pattern would read as one (`$&`), to be kept as written.
@@ -43,7 +43,7 @@ test("says the stages main reached, and the last of its stderr, when no window c
   expect(error).toBeInstanceOf(errors.TimeoutError);
   expect(error.message).toContain('waiting for event "window"');
   expect(error.message).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
-  expect(error.message).toContain("main's stderr, its last part: \na line costing $& more");
+  expect(error.message).toContain("main's output, its last part: \na line costing $& more");
   // In the stack too, which is what the reporter prints, above the stack's lines.
   const stack = error.stack ?? "";
   expect(stack).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
@@ -51,15 +51,15 @@ test("says the stages main reached, and the last of its stderr, when no window c
   expect(stack.indexOf("Start-up stages")).toBeLessThan(stack.indexOf("    at "));
 });
 
-test("says main is blocked when it doesn't answer for its stages", async () => {
+test("says main didn't answer, maybe blocked, when it doesn't for its stages", async () => {
   const app = sayingHowFarItGot(stuck(undefined), () => "");
 
   const start = Date.now();
   const error = await failure(app);
 
   expect(Date.now() - start).toBeLessThan(10_000);
-  expect(error.message).toContain("its event loop is blocked");
-  expect(error.message).toContain("main's stderr, its last part: (nothing)");
+  expect(error.message).toContain("its event loop may be blocked");
+  expect(error.message).toContain("main's output, its last part: (nothing)");
 });
 
 test("leaves a window that comes, and any other failure, as they were", async () => {

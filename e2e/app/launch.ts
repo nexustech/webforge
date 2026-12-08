@@ -5,6 +5,7 @@ import { rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import {
   type ElectronApplication,
   _electron as electron,
@@ -262,7 +263,13 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     cwd: desktopDir,
     env: { ...env, ...options.env },
   });
-  sayingHowFarItGot(app, outputTail(app.process()));
+  let child: ChildProcess | undefined;
+  try {
+    child = app.process();
+  } catch {
+    // Playwright's app has no process once it has closed by itself, as in closingWithin.
+  }
+  sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
   if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
   const temporary = [
     ...(options.userDataDir === undefined ? [userData] : []),
@@ -279,32 +286,43 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
 /** The prefix of main's start-up marks (`markStartup` in main's startup-timing.ts). */
 const STARTUP_MARK = "webforge:";
 
-/** How long main has to answer for its start-up marks before it's taken as blocked. */
+/** How long main has to answer for its start-up marks before it's taken as maybe blocked. */
 const STAGES_TIMEOUT_MS = 3_000;
 
-/** How much of main's stderr a launch keeps, its last characters, to say what it last wrote. */
+/** How much of main's output a launch keeps, its last characters, to say what it last wrote. */
 const OUTPUT_TAIL = 4_000;
 
-/** What `child` has written to stderr since it started, its last {@link OUTPUT_TAIL} characters. */
+/**
+ * What `child` has written to stdout and stderr since the launch returned (what it wrote before
+ * that isn't kept), its last {@link OUTPUT_TAIL} characters: main's `console.info` goes to stdout,
+ * its errors to stderr. Each stream is decoded as a whole, so a character split between chunks
+ * reads as one.
+ */
 function outputTail(child: ChildProcess): () => string {
   let tail = "";
-  child.stderr?.on("data", (data: Buffer) => {
-    tail = `${tail}${data.toString()}`.slice(-OUTPUT_TAIL);
-  });
+  for (const stream of [child.stdout, child.stderr]) {
+    const decoder = new StringDecoder("utf8");
+    stream?.on("data", (data: Buffer) => {
+      tail = `${tail}${decoder.write(data)}`.slice(-OUTPUT_TAIL);
+    });
+  }
   return () => tail;
 }
 
 /**
  * The start-up stages main has reached (`markStartup`: main-entry, ready, ipc-registered,
  * site-opened, window-created), each with its time since the process started, in order. If main
- * doesn't answer within {@link STAGES_TIMEOUT_MS}, its event loop is blocked, and that's said
- * instead (#2204).
+ * doesn't answer within {@link STAGES_TIMEOUT_MS}, that's said instead (#2204): its event loop may
+ * be blocked, or a loaded runner only slow to answer.
  */
 export async function startupStages(app: Pick<ElectronApplication, "evaluate">): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const blocked = new Promise<string>((resolve) => {
     timer = setTimeout(
-      () => resolve(`main didn't answer within ${STAGES_TIMEOUT_MS} ms: its event loop is blocked`),
+      () =>
+        resolve(
+          `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
+        ),
       STAGES_TIMEOUT_MS,
     );
   });
@@ -330,8 +348,7 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
 
 /**
  * Makes `app`'s `firstWindow` say how far the app's start-up got when no window comes in time
- * (#2204): main's start-up stages ({@link startupStages}) and the last of what it wrote to stderr
- * (`output`), added to the error, so a CI log shows them, and attached to the running test. A
+ * (#2204): main's start-up stages ({@link startupStages}) and the last of what it wrote (`output`), added to the error, so a CI log shows them, and attached to the running test. A
  * relaunch on macOS CI once sat 30 s without a window, alive, with nothing to say where.
  */
 export function sayingHowFarItGot<
@@ -347,13 +364,16 @@ export function sayingHowFarItGot<
       const written = output().trim();
       const said = [
         `Start-up stages reached: ${stages}`,
-        `main's stderr, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
+        `main's output, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
       ].join("\n");
-      await runningTest()?.attach("start-up", { body: said, contentType: "text/plain" });
+      // Never in the way of the timeout's error: an attach can fail once the test has timed out.
+      await runningTest()
+        ?.attach("start-up", { body: said, contentType: "text/plain" })
+        .catch(() => undefined);
       // The stack too: Playwright's reporter prints the message as the stack has it.
       const before = error.message;
       error.message = `${before}\n${said}`;
-      // A function, so a `$&` or `$'` in main's stderr is taken as text, not a pattern.
+      // A function, so a `$&` or `$'` in main's output is taken as text, not a pattern.
       const after = error.message;
       if (error.stack?.includes(before)) error.stack = error.stack.replace(before, () => after);
       throw error;
