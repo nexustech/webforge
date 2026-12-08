@@ -22,6 +22,7 @@ export const theme = {
   "theme.group.shadow": "Shadows",
   "theme.group.border": "Borders",
   "theme.group.effects": "Effects",
+  "theme.group.animations": "Animations",
 
   // The preset (S3); each preset's name is the templates area's (`theme.preset.<name>`).
   "theme.preset.label": "Theme",
@@ -163,6 +164,13 @@ export const theme = {
   "theme.token.spacing.compact": "Compact",
   "theme.token.spacing.normal": "Normal",
   "theme.token.spacing.roomy": "Roomy",
+  // The site's movement (MO-1, 5.44): absent is Off.
+  "theme.token.animations": "Animations",
+  "theme.token.animations.help":
+    "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
+  "theme.token.animations.off": "Off",
+  "theme.token.animations.subtle": "Subtle",
+  "theme.token.animations.lively": "Lively",
   "theme.token.shadow": "Shadows",
   "theme.token.shadow.none": "None",
   "theme.token.shadow.soft": "Soft",
@@ -351,6 +359,7 @@ export const theme = {
   "theme.history.shadow": "Changed shadows",
   "theme.history.border": "Changed border width",
   "theme.history.effects": "Changed effects",
+  "theme.history.animations": "Changed animations",
   "theme.history.look": "Changed the theme's look for {item}",
   "theme.history.lookReset": "Reset the theme's look for {item}",
   "theme.history.created": "Created theme “{name}”",

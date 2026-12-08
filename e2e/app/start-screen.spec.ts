@@ -165,6 +165,13 @@ test("pictures the home page for the Recent list, not the editor with its select
   expect(apart).toBeGreaterThan(6);
 });
 
+/** Opens the Theme tab, for its Animations row (5.46). */
+async function animationsRow(page: Page) {
+  const right = page.getByRole("region", { name: "Right panels" });
+  await right.getByRole("tab", { name: "Theme", exact: true }).click();
+  return right.getByRole("combobox", { name: "Animations", exact: true });
+}
+
 test("creates a blank site, keeps an edit and reopens it from the Recent list", async () => {
   let page = await startWithoutSite();
   await expect(page.getByText("Sites you open or create appear here.")).toBeVisible();
@@ -188,9 +195,12 @@ test("creates a blank site, keeps an edit and reopens it from the Recent list", 
   // The Blank template: Home, About and Contact, and its "Page not found" page.
   const blank = await page.evaluate(async () => {
     const read = await (window as unknown as RendererWindow).webforge.project.readSite();
-    return read as { site: { pageOrder: string[] } };
+    return read as { site: { pageOrder: string[]; theme: { animations?: string } } };
   });
   expect(blank.site.pageOrder).toHaveLength(4);
+  // Blank starts still (MO-2): no Animations, which the Theme tab's row shows as Off (5.46).
+  expect(blank.site.theme.animations).toBeUndefined();
+  await expect(await animationsRow(page)).toHaveValue("off");
 
   const heading = canvas(page).locator("h1 [contenteditable]");
   await heading.hover();
@@ -249,11 +259,17 @@ test("makes a site from a template, named as typed and in the chosen theme, with
   const site = await page.evaluate(async () => {
     const read = await (window as unknown as RendererWindow).webforge.project.readSite();
     return read as {
-      site: { settings: { general: { name: string } }; theme: { preset: string } };
+      site: {
+        settings: { general: { name: string } };
+        theme: { preset: string; animations?: string };
+      };
     };
   });
   expect(site.site.settings.general.name).toBe("Rosa's Bakery");
   expect(site.site.theme.preset).toBe("atelier");
+  // A template's site starts with Animations on Subtle (MO-2), as the Theme tab's row shows (5.46).
+  expect(site.site.theme.animations).toBe("subtle");
+  await expect(await animationsRow(page)).toHaveValue("subtle");
 });
 
 test("makes a Personal / CV site within its opening budget, accessible on the canvas (2.15c)", async () => {

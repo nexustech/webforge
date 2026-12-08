@@ -66,6 +66,24 @@ describe("itemHtml (3.14)", () => {
     expect(flat(html)).toMatch(/^<div class="site-contact space-y-4"><h2/);
   });
 
+  it("moves a page's own section with the theme's Animations, not the Header's sections (#2183)", () => {
+    const sample = sampleSite();
+    const bar = {
+      type: "AnnouncementBar",
+      props: { ...siteLibrary.components.AnnouncementBar?.defaults, id: "bar", entrance: "theme" },
+    };
+    const site = {
+      ...sample,
+      theme: { ...sample.theme, animations: "lively" as const },
+      layout: { ...sample.layout, header: [bar, ...sample.layout.header] },
+    };
+    const entrance = (nodeId: string) =>
+      itemHtml(site, siteLibrary, SIZES, "home", nodeId)?.match(/data-wf-entrance="(\w+)"/)?.[1];
+
+    expect(entrance("intro")).toBe("slideUp");
+    expect(entrance("bar")).toBeUndefined();
+  });
+
   it("writes nothing for a hidden item, and gives up on an unknown page or item", () => {
     const site = sampleSite();
     const home = site.pages.find((each) => each.id === "home");

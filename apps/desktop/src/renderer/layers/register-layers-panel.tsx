@@ -91,20 +91,23 @@ export function registerLayersPanel(
   } = {},
 ): () => void {
   const { history, ui, library } = session;
-  // The tree as last shown, for the page (its content and settings), the shared sections and the
-  // Header and Footer it was made from: rebuilt only when they change, and kept (same object) when
-  // the rebuilt tree is the same, e.g. after typing.
+  // The tree as last shown, for the page (its content and settings), the shared sections, the
+  // Header and Footer and the theme's Animations (which sections move, 5.46) it was made from:
+  // rebuilt only when they change, and kept (same object) when the rebuilt tree is the same, e.g.
+  // after typing.
   let shown: {
     page: unknown;
     shared: unknown;
     layout: unknown;
     collections: unknown;
+    animations: unknown;
     layers: readonly Layer[];
   } = {
     page: undefined,
     shared: undefined,
     layout: undefined,
     collections: undefined,
+    animations: undefined,
     layers: [],
   };
   const currentLayers = () => {
@@ -115,11 +118,13 @@ export function registerLayersPanel(
     const layout = site.layout;
     // A post's Blog design is in its tree too (#936).
     const { collections } = site;
+    const { animations } = site.theme;
     if (
       page === shown.page &&
       shared === shown.shared &&
       layout === shown.layout &&
-      collections === shown.collections
+      collections === shown.collections &&
+      animations === shown.animations
     ) {
       return shown.layers;
     }
@@ -129,7 +134,7 @@ export function registerLayersPanel(
       shown.layers,
       page === undefined ? [] : pageLayers(site, pageId, library),
     );
-    shown = { page, shared, layout, collections, layers };
+    shown = { page, shared, layout, collections, animations, layers };
     return shown.layers;
   };
 

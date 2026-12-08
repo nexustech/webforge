@@ -99,9 +99,11 @@ export {
   ENTRANCE_FIELDS,
   entranceAttributes,
   entranceClasses,
+  followsThemeAnimations,
   HOVER_FIELDS,
   hasEntrance,
   hoverClasses,
+  sectionEntrance,
   themeMoves,
 } from "./motion.js";
 export {
@@ -124,6 +126,7 @@ export {
   renderPage,
   UnknownComponentError,
   walkNodes,
+  withoutAnimations,
   withPageHeading,
 } from "./render-static.js";
 export { sanitizeRichText } from "./rich-text-html.js";

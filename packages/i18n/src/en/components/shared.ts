@@ -32,11 +32,11 @@ export const shared = {
     "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
   // A section's entrance (5.44, MO-1): first, the site's Animations setting (Off, Subtle or Lively),
   // which an unset one follows; None then stays still whatever it says. A site made from a template
-  // or an example starts on Subtle, Blank and older sites Off (MO-2, 5.47). No screen shows the
-  // setting until 5.46 adds its row to the Theme tab, which rewrites this help line.
+  // or an example starts on Subtle, Blank and older sites Off (MO-2, 5.47). The setting is the Theme
+  // tab's Animations row (5.46), which the help line points to.
   "field.entrance.theme": "Same as theme",
   "field.entrance.sectionHelp":
-    "Plays once as visitors scroll to it. Same as theme moves it as the site's Animations setting says: Subtle on a site made from a template or an example, Off on a Blank or older site, and an AI app can change it. None never moves. Visitors who prefer less motion never see it move.",
+    "Same as theme follows the Theme tab's Animations, except inside another section. None never moves, and nothing moves for visitors who prefer less motion.",
   "field.entrance.none": "None",
   "field.entrance.fade": "Fade in",
   "field.entrance.slideUp": "Slide up",

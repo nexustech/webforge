@@ -96,6 +96,18 @@ export function themeMoves(animations: ThemeAnimations | undefined): boolean {
 }
 
 /**
+ * Whether a component with `fields` follows the theme's Animations where it's a page's own: a
+ * section, whose entrance offers **Same as theme** (5.44). An element, the Header and the Footer
+ * don't. Layers marks what follows them by this, as the export draws it (5.46).
+ */
+export function followsThemeAnimations(fields: Readonly<Record<string, FieldDef>>): boolean {
+  const entrance = fields.entrance;
+  return (
+    entrance?.kind === "select" && entrance.options.some((option) => option.value === SAME_AS_THEME)
+  );
+}
+
+/**
  * A section's entrance values with the entrance it draws (5.44, MO-1): its own, if it moves; none
  * for **None**; otherwise, unset or **Same as theme**, the theme's Animations (none when Off or
  * absent). Its delay is its own either way. A Footer column's section draws no entrance at all.

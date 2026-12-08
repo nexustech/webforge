@@ -231,8 +231,12 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
   return withAdvanced(def.render({ id, values, slots, context }), props.advanced);
 }
 
-/** `context` without the theme's Animations, for what a section holds (5.44). */
-function withoutAnimations(context: RenderContext): RenderContext {
+/**
+ * `context` without the theme's Animations (5.44): for what a section holds, and for the Header and
+ * Footer, whose sections move only with an entrance of their own (#2183). Only a page's own sections
+ * follow the theme.
+ */
+export function withoutAnimations(context: RenderContext): RenderContext {
   const { animations: _theme, ...rest } = context;
   return rest;
 }
@@ -305,13 +309,14 @@ export function renderPage(
     ...(below === undefined ? {} : { belowHeader: below }),
   };
   return {
-    header: renderNodesToHtml(regions.header, library, placed),
+    // The Header's and Footer's sections don't follow the theme's Animations (#2183).
+    header: renderNodesToHtml(regions.header, library, withoutAnimations(placed)),
     main: renderNodesToHtml(
       regions.content,
       library,
       typeof first === "string" ? { ...placed, firstSection: first } : placed,
     ),
-    footer: renderNodesToHtml(regions.footer, library, shown),
+    footer: renderNodesToHtml(regions.footer, library, withoutAnimations(shown)),
   };
 }
 
