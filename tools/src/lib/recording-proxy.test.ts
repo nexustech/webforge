@@ -8,6 +8,7 @@ import {
   createRecordingProxy,
   forwardsClientKey,
   type ProxyOptions,
+  perMillionUp,
   worstCaseUsd,
 } from "./recording-proxy.js";
 
@@ -478,11 +479,13 @@ describe("chatBody", () => {
   });
 
   it("tells OpenRouter the most it may charge, and to keep nothing unless the client asked", () => {
-    expect(chatBody({}, 10, { price }).provider).toEqual({
-      zdr: true,
-      data_collection: "deny",
-      max_price: { prompt: 3, completion: 15, request: 0.001 },
-    });
+    const provider = chatBody({}, 10, { price }).provider as {
+      max_price: { prompt: number; completion: number; request: number };
+    };
+    expect(provider).toMatchObject({ zdr: true, data_collection: "deny" });
+    expect(provider.max_price.prompt).toBeCloseTo(3, 6);
+    expect(provider.max_price.completion).toBeCloseTo(15, 6);
+    expect(provider.max_price.request).toBe(0.001);
     expect(
       chatBody({ provider: { zdr: false, data_collection: "allow" } }, 10, { price }).provider,
     ).toMatchObject({ zdr: false, data_collection: "allow" });
@@ -496,9 +499,28 @@ describe("chatBody", () => {
   });
 });
 
+describe("perMillionUp", () => {
+  it("never rounds a price down, so a provider at exactly that price isn't refused", () => {
+    expect(0.0000004 * 1e6).toBeLessThan(0.4);
+    expect(perMillionUp(0.0000004)).toBe(0.4);
+    for (const price of [0.0000004, 0.000003, 0.0000001, 0.00000015, 0]) {
+      expect(perMillionUp(price)).toBeGreaterThanOrEqual(price * 1e6);
+      expect(perMillionUp(price) - price * 1e6).toBeLessThan(1e-8);
+    }
+  });
+
+  it("is what a call's worst case is worked out from", () => {
+    const price = { promptUsdPerToken: 0, completionUsdPerToken: 0.0000004, requestUsd: 0 };
+    expect(worstCaseUsd(price, 0, 0, 1_000_000)).toBeCloseTo(0.4, 12);
+    expect(worstCaseUsd(price, 0, 0, 1_000_000)).toBeGreaterThanOrEqual(0.4);
+  });
+});
+
 describe("forwardsClientKey", () => {
   it("lets a client's key go over https or to this computer, never in the clear over a network", () => {
-    expect(forwardsClientKey("https://openrouter.ai/api/v1")).toBe(true);
+    expect(forwardsClientKey("https://api.example.com/v1")).toBe(true);
+    // OpenRouter gets the run's key, never a client's.
+    expect(forwardsClientKey("https://openrouter.ai/api/v1")).toBe(false);
     expect(forwardsClientKey("http://127.0.0.1:1234/v1")).toBe(true);
     expect(forwardsClientKey("http://localhost:1234/v1")).toBe(true);
     expect(forwardsClientKey("http://[::1]:1234/v1")).toBe(true);

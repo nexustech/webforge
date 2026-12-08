@@ -230,6 +230,7 @@ async function startProxy(
   const openRouter = upstream.kind === "openrouter";
   const price = openRouter ? await openRouterPrice(model, deps.fetch) : undefined;
   const key = openRouter ? await deps.ask("OpenRouter key (hidden): ", true) : "";
+  if (openRouter && key === "") throw new Error("No OpenRouter key was given: nothing was sent.");
   let written = Promise.resolve();
   const server = createRecordingProxy({
     upstream: upstream.base,

@@ -225,6 +225,42 @@ describe("runAssistant", () => {
   });
 });
 
+describe("an OpenRouter run", () => {
+  it("refuses an empty key, before anything is sent", async () => {
+    const out = await tempDir();
+    const list = {
+      data: [{ id: "big/model", pricing: { prompt: "0.000003", completion: "0.000015" } }],
+    };
+    const sent: string[] = [];
+    const deps = testDeps({
+      ask: async () => "",
+      fetch: (async (url: string) => {
+        sent.push(String(url));
+        return new Response(JSON.stringify(list), { status: 200 });
+      }) as unknown as typeof fetch,
+    });
+    await expect(
+      runAssistant(
+        [
+          "--brief",
+          "cafe",
+          "--upstream",
+          "openrouter",
+          "--cost-cap",
+          "1",
+          "--model",
+          "big/model",
+          "--out",
+          out,
+        ],
+        deps,
+      ),
+    ).rejects.toThrow("No OpenRouter key was given");
+    // Only the public list of prices was read.
+    expect(sent).toEqual(["https://openrouter.ai/api/v1/models"]);
+  });
+});
+
 describe("runApp", () => {
   it("runs the model through the app's tools, records its calls and its end, and cleans up", async () => {
     const out = await tempDir();

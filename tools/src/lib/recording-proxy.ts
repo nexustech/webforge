@@ -195,8 +195,15 @@ export const worstCaseUsd = (
   maxTokens: number,
 ) =>
   price.requestUsd +
-  (requestBytes + messages * TOKENS_A_MESSAGE) * price.promptUsdPerToken +
-  maxTokens * price.completionUsdPerToken;
+  ((requestBytes + messages * TOKENS_A_MESSAGE) * perMillionUp(price.promptUsdPerToken)) / 1e6 +
+  (maxTokens * perMillionUp(price.completionUsdPerToken)) / 1e6;
+
+/**
+ * A price a token as dollars a million tokens, rounded up at the ninth decimal: 0.0000004 a token
+ * would otherwise come out at 0.39999…, and a $0.40 provider would fail OpenRouter's `max_price`.
+ * The cap's worst case is worked out from the same figure.
+ */
+export const perMillionUp = (usdPerToken: number) => Math.ceil(usdPerToken * 1e6 * 1e9) / 1e9;
 
 /** The fields of a chat call that go on; any other (`provider`, `plugins`, `models`, `route`) stays. */
 const CHAT_FIELDS = [
@@ -250,8 +257,8 @@ export function chatBody(
       zdr: typeof asked.zdr === "boolean" ? asked.zdr : true,
       data_collection: asked.data_collection === "allow" ? "allow" : "deny",
       max_price: {
-        prompt: options.price.promptUsdPerToken * 1_000_000,
-        completion: options.price.completionUsdPerToken * 1_000_000,
+        prompt: perMillionUp(options.price.promptUsdPerToken),
+        completion: perMillionUp(options.price.completionUsdPerToken),
         request: options.price.requestUsd,
       },
     };
@@ -261,10 +268,13 @@ export function chatBody(
 
 /**
  * Whether the client's own `authorization` may go on to `upstream`: only over https, or to this
- * computer, so a key never crosses the network in the clear (to `http://mac:1234`, say).
+ * computer, so a key never crosses the network in the clear (to `http://mac:1234`, say); and never
+ * to OpenRouter.
  */
 export function forwardsClientKey(upstream: string): boolean {
   const url = new URL(upstream);
+  // OpenRouter gets the key typed for the run, never a client's own.
+  if (url.hostname === "openrouter.ai" || url.hostname.endsWith(".openrouter.ai")) return false;
   return url.protocol === "https:" || ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
 }
 
