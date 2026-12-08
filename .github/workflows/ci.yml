@@ -547,9 +547,9 @@ jobs:
           electron=$(node -p "require('./apps/desktop/node_modules/electron/package.json').version")
           echo "browsers=playwright-${{ runner.os }}-$playwright-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
           echo "electron=electron-${{ runner.os }}-$electron" >> "$GITHUB_OUTPUT"
-          # The system packages change with the runner image, so they're keyed by it.
-          echo "apt=apt-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright" >> "$GITHUB_OUTPUT"
-          echo "apt-prefix=apt-${ImageOS:-unknown}-" >> "$GITHUB_OUTPUT"
+          # The system packages are right for one runner image and one Playwright, so they're keyed
+          # by both: a new image or a Playwright bump misses, never installs another's (#2210).
+          echo "apt=apt-v2-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright" >> "$GITHUB_OUTPUT"
 
       # Downloads are cached so most runs don't fetch browsers, Electron or system packages again.
       # Each cache is restored and saved explicitly, so it's kept even when the tests fail.
@@ -574,39 +574,67 @@ jobs:
         with:
           path: ~/apt-archives
           key: ${{ steps.keys.outputs.apt }}
-          restore-keys: ${{ steps.keys.outputs.apt-prefix }}
 
       - name: Install browsers
         # On Linux this is Chromium only: Firefox and WebKit run in Playwright's container (the
         # `export-browsers` job), because their system packages come from the runners' Ubuntu
-        # mirror, which sometimes slows to a crawl. Chromium's few packages are cached, apt retries
-        # and times out per download, and the step gives up after 10 minutes.
+        # mirror, which sometimes slows to a crawl (#2210). So, on Linux:
+        # - On an exact cache hit, the runner image and Playwright are the ones the cache was filled
+        #   on, and its .debs are what that run installed: they're installed with no network at all
+        #   (no `apt-get update`, `--no-download`), then the browsers without their packages.
+        # - Otherwise, or if that fails, `--with-deps` from the mirror, with apt's retries and one
+        #   more try of the whole install. The step gives up after 10 minutes.
+        # Windows and macOS install no system packages, and are unchanged.
+        id: install
         shell: bash
         timeout-minutes: 10
+        env:
+          APT_HIT: ${{ steps.apt.outputs.cache-hit }}
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
-              | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
-            if compgen -G "$HOME/apt-archives/*.deb" > /dev/null; then
-              sudo cp "$HOME"/apt-archives/*.deb /var/cache/apt/archives/
-            fi
+          if [ "$RUNNER_OS" != Linux ]; then
             # shellcheck disable=SC2086 # BROWSERS is a space-separated list
-            pnpm --filter @webforge/e2e exec playwright install --with-deps $BROWSERS
-          else
-            # shellcheck disable=SC2086
             pnpm --filter @webforge/e2e exec playwright install $BROWSERS
+            exit 0
           fi
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
+          if [ "$APT_HIT" = true ]; then
+            debs=("$HOME"/apt-archives/*.deb)
+            # No .debs: the image had every package already.
+            if [ ! -e "${debs[0]}" ] ||
+              sudo apt-get install -y --no-download --no-install-recommends "${debs[@]}"; then
+              # shellcheck disable=SC2086
+              pnpm --filter @webforge/e2e exec playwright install $BROWSERS
+              exit 0
+            fi
+            # A cache key can't be saved twice, so this one stays: bump its -v suffix in Cache keys.
+            echo "::warning::The cached system packages didn't install; installing from the mirror. Bump the apt key's -v suffix."
+          fi
+          echo "network=true" >> "$GITHUB_OUTPUT"
+          for attempt in 1 2; do
+            # shellcheck disable=SC2086
+            if pnpm --filter @webforge/e2e exec playwright install --with-deps $BROWSERS; then
+              exit 0
+            fi
+            echo "The install from the mirror failed (attempt $attempt of 2)."
+          done
+          exit 1
 
+      # The packages a network install fetched, saved for the next run on this image to install from
+      # the cache. Only after one that succeeded: a partial set saved after a timeout would keep
+      # every later run on this image from installing from the cache. A hit is never saved again,
+      # as a cache key can't be saved twice (a bad one is replaced by bumping its -v suffix).
       - name: Collect system packages (Linux)
-        # Also after a failed or timed-out install, so the next run starts from what was fetched.
-        if: always() && runner.os == 'Linux' && steps.apt.outputs.cache-hit != 'true'
+        if: runner.os == 'Linux' && steps.install.outputs.network == 'true' && steps.apt.outputs.cache-hit != 'true'
         shell: bash
         run: |
           mkdir -p "$HOME/apt-archives"
           cp /var/cache/apt/archives/*.deb "$HOME/apt-archives/" 2> /dev/null || true
+          # A cache needs a file: none here means the image had every package already.
+          touch "$HOME/apt-archives/.collected"
 
       - name: Upload system packages to the cache (Linux)
-        if: always() && runner.os == 'Linux' && steps.apt.outputs.cache-hit != 'true'
+        if: runner.os == 'Linux' && steps.install.outputs.network == 'true' && steps.apt.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/apt-archives
