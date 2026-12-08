@@ -354,6 +354,35 @@ describe("Form (2.21)", () => {
     expect(screen.getByText("Give it a name")).toBeTruthy();
   });
 
+  it("counts what's drawn after a field as part of it: going to its button isn't leaving (#1756)", async () => {
+    const { user } = setUp({
+      ...spec,
+      after: () => ({ name: <button type="button">Check the name</button> }),
+    });
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    // A token's Connect, beside it: pressing it isn't moving on.
+    await user.click(screen.getByRole("button", { name: "Check the name" }));
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // On from there, it is.
+    await user.tab();
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("shows a problem left by a press once the press is over, so what's pressed doesn't move first (#1756)", async () => {
+    const { user } = setUp();
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    const open = screen.getByRole("checkbox", { name: "Show a button" });
+    // Pressed: the focus has moved to it, but the problem waits, as a line shown above it would
+    // move it from under the pointer before the release.
+    await user.pointer({ keys: "[MouseLeft>]", target: open });
+    expect(document.activeElement).toBe(open);
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // Released: its click landed, and then the problem shows.
+    await user.pointer({ keys: "[/MouseLeft]", target: open });
+    expect((open as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText("Give it a name")).toBeTruthy();
+  });
+
   it("shows nothing for a field that starts wrong until it's changed and left, or Save is pressed (#1756)", async () => {
     const { user } = setUp(spec, { ...initial, name: "" });
     const name = screen.getByRole("textbox", { name: "Site name" });
