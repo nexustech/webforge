@@ -33,7 +33,8 @@ async function failure(app: Launched): Promise<Error> {
 test("says the stages main reached, and the last of its stderr, when no window comes", async () => {
   const app = sayingHowFarItGot(
     stuck(["main-entry at 40 ms", "ready at 812 ms"]),
-    () => "a line\n",
+    // With what a replacement pattern would read as one (`$&`), to be kept as written.
+    () => "a line costing $& more\n",
   );
 
   const error = await failure(app);
@@ -42,7 +43,12 @@ test("says the stages main reached, and the last of its stderr, when no window c
   expect(error).toBeInstanceOf(errors.TimeoutError);
   expect(error.message).toContain('waiting for event "window"');
   expect(error.message).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
-  expect(error.message).toContain("main's stderr, its last part: \na line");
+  expect(error.message).toContain("main's stderr, its last part: \na line costing $& more");
+  // In the stack too, which is what the reporter prints, above the stack's lines.
+  const stack = error.stack ?? "";
+  expect(stack).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
+  expect(stack).toContain("a line costing $& more");
+  expect(stack.indexOf("Start-up stages")).toBeLessThan(stack.indexOf("    at "));
 });
 
 test("says main is blocked when it doesn't answer for its stages", async () => {
@@ -88,7 +94,7 @@ test("reads a real app's stages, in order, its window's last", async () => {
     expect(names[0]).toBe("main-entry");
     expect(names).toContain("ready");
     expect(names).toContain("site-opened");
-    expect(names).toContain("window-created");
+    expect(names.at(-1)).toBe("window-created");
   } finally {
     await app.close();
   }

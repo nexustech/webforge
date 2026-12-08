@@ -350,7 +350,12 @@ export function sayingHowFarItGot<
         `main's stderr, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
       ].join("\n");
       await runningTest()?.attach("start-up", { body: said, contentType: "text/plain" });
-      error.message = `${error.message}\n${said}`;
+      // The stack too: Playwright's reporter prints the message as the stack has it.
+      const before = error.message;
+      error.message = `${before}\n${said}`;
+      // A function, so a `$&` or `$'` in main's stderr is taken as text, not a pattern.
+      const after = error.message;
+      if (error.stack?.includes(before)) error.stack = error.stack.replace(before, () => after);
       throw error;
     }
   };
