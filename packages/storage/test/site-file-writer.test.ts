@@ -430,7 +430,9 @@ describe("SiteFileWriter", () => {
   // Version History's order, the live site's versions and pruning all rest on `versions`' implicit
   // rowid, which SQLite says a VACUUM may change in a table without an INTEGER PRIMARY KEY. The
   // bundled SQLite keeps them; this fails on an upgrade that doesn't, and the fix is then an
-  // explicit order (a `seq` column, with a format step).
+  // explicit order (a `seq` column, with a format step). A failure on the rowids alone, with the
+  // list, the live site's versions and pruning unchanged, is harmless: say, rowids renumbered in
+  // their own order, which closes the gaps. Then only the rowids' check needs changing.
   it("keeps the versions' order through a clean-up's VACUUM (#2205)", () => {
     const path = projectWithVersions();
     const before = versionOrder(path);
@@ -456,9 +458,9 @@ describe("SiteFileWriter", () => {
     expect(after.listed.map(({ id }) => id).sort()).toEqual(
       before.listed.map(({ id }) => id).sort(),
     );
-    expect(after.listed).not.toEqual(before.listed);
+    expect(after.listed.map(({ id }) => id)).not.toEqual(before.listed.map(({ id }) => id));
     expect(after.listed.filter(({ liveSite }) => liveSite).map(({ id }) => id)).toEqual(["v3"]);
-    expect(after.pruned).not.toEqual(before.pruned);
+    expect([...after.pruned].sort()).not.toEqual([...before.pruned].sort());
     expect(after.rowids).not.toEqual(before.rowids);
   });
 });
