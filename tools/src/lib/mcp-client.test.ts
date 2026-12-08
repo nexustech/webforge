@@ -1,0 +1,95 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { strToU8, zipSync } from "fflate";
+import { afterEach, describe, expect, it } from "vitest";
+import { type Bridge, connect, type McpClient, unpackExtension } from "./mcp-client.js";
+
+/** A bridge stand-in: answers initialize, tools/list and tools/call, and echoes the key's length. */
+const FAKE_BRIDGE = `
+import { createInterface } from "node:readline";
+const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
+process.stdout.write("not json\\n");
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const { id, method, params } = JSON.parse(line);
+  if (id === undefined) return;
+  if (method === "initialize") send({ id, result: { instructions: "Use the tools." } });
+  else if (method === "tools/list")
+    send({ id, result: { tools: [{ name: "runSiteCheck", inputSchema: { type: "object" } }] } });
+  else if (method === "tools/call" && params.name === "keyLength")
+    send({ id, result: { content: [{ type: "text", text: String(process.env.WEBFORGE_KEY.length) }] } });
+  else if (method === "tools/call")
+    send({ id, result: { content: [{ type: "text", text: "a" }, { type: "text", text: "b" }], isError: true } });
+  else if (method === "exit") process.exit(0);
+  else send({ id, error: { message: "unknown method" } });
+});
+`;
+
+const extension = (entry: string | undefined, withManifest = true) => {
+  const files: Record<string, Uint8Array> = {};
+  if (withManifest) {
+    files["manifest.json"] = strToU8(
+      JSON.stringify({
+        server: {
+          entry_point: "server/index.mjs",
+          mcp_config: {
+            command: "node",
+            env: {
+              WEBFORGE_ADDRESS: "http://127.0.0.1:4100/mcp",
+              // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's own placeholder, as Webforge writes it.
+              WEBFORGE_KEY: "${user_config.key}",
+            },
+          },
+        },
+      }),
+    );
+  }
+  if (entry !== undefined) files["server/index.mjs"] = strToU8(entry);
+  return zipSync(files);
+};
+
+const bridges: Bridge[] = [];
+const clients: McpClient[] = [];
+afterEach(async () => {
+  for (const client of clients.splice(0)) client.close();
+  await Promise.all(bridges.splice(0).map((bridge) => bridge.remove()));
+});
+
+describe("unpackExtension", () => {
+  it("unpacks the bridge and its settings, without the key's placeholder, and removes them", async () => {
+    const bridge = await unpackExtension(extension(FAKE_BRIDGE));
+    expect(await readFile(bridge.entry, "utf8")).toBe(FAKE_BRIDGE);
+    expect(bridge.env).toEqual({ WEBFORGE_ADDRESS: "http://127.0.0.1:4100/mcp" });
+    await bridge.remove();
+    expect(existsSync(bridge.entry)).toBe(false);
+  });
+
+  it("refuses an archive with no manifest or no bridge", async () => {
+    await expect(unpackExtension(extension(FAKE_BRIDGE, false))).rejects.toThrow("no manifest");
+    await expect(unpackExtension(extension(undefined))).rejects.toThrow("no bridge");
+  });
+});
+
+describe("McpClient", () => {
+  it("initializes, lists tools and calls them through the bridge, with the key it was given", async () => {
+    const bridge = await unpackExtension(extension(FAKE_BRIDGE));
+    bridges.push(bridge);
+    const client = connect(bridge, "k".repeat(43));
+    clients.push(client);
+
+    expect(await client.initialize()).toBe("Use the tools.");
+    expect(await client.tools()).toEqual([
+      { name: "runSiteCheck", inputSchema: { type: "object" } },
+    ]);
+    expect(await client.call("keyLength", {})).toEqual({ text: "43", isError: false });
+    expect(await client.call("other", {})).toEqual({ text: "a\nb", isError: true });
+    await expect(client.request("nothing")).rejects.toThrow("unknown method");
+  });
+
+  it("fails what's waiting when the bridge stops", async () => {
+    const bridge = await unpackExtension(extension(FAKE_BRIDGE));
+    bridges.push(bridge);
+    const client = connect(bridge, "key");
+    clients.push(client);
+    await expect(client.request("exit")).rejects.toThrow("The bridge stopped.");
+  });
+});
