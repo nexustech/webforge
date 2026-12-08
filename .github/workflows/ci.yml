@@ -581,9 +581,11 @@ jobs:
         # mirror, which sometimes slows to a crawl (#2210). So, on Linux:
         # - On an exact cache hit, the runner image and Playwright are the ones the cache was filled
         #   on, and its .debs are what that run installed (new packages and the upgrades they
-        #   needed): `dpkg -i` installs them with no network and no package lists, then the
-        #   browsers go in without their packages. Not `apt-get install --no-download`: without
-        #   `apt-get update`, apt resolves against the image's older lists and wants to download.
+        #   needed): `dpkg -i` installs them with no network and no package lists (with
+        #   `--auto-deconfigure`, as apt runs it, so a library whose new data package breaks the old
+        #   one is replaced in the same run), then the browsers go in without their packages. Not
+        #   `apt-get install --no-download`: without `apt-get update`, apt resolves against the
+        #   image's older lists and wants to download.
         # - Otherwise, or if that fails, `--with-deps` from the mirror, with apt's retries and one
         #   more try of the whole install. The step gives up after 10 minutes.
         # Windows and macOS install no system packages, and are unchanged.
@@ -603,7 +605,7 @@ jobs:
           if [ "$APT_HIT" = true ]; then
             debs=("$HOME"/apt-archives/*.deb)
             # No .debs: the image had every package already.
-            if [ ! -e "${debs[0]}" ] || sudo dpkg -i "${debs[@]}"; then
+            if [ ! -e "${debs[0]}" ] || sudo dpkg -i --auto-deconfigure "${debs[@]}"; then
               # shellcheck disable=SC2086
               pnpm --filter @webforge/e2e exec playwright install $BROWSERS
               exit 0
