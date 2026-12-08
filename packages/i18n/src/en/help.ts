@@ -222,6 +222,8 @@ export const help = {
   "help.report.issue": "Open a GitHub Issue",
   "help.report.mail": "Write an Email",
   "help.report.status.copied": "Copied, with the version and system.",
+  "help.report.status.copied-alone":
+    "Copied. Your version and system couldn't be read, so they aren't in it.",
   "help.report.status.opened-issue":
     "The form opened in your browser, filled in. Send it from there, then clear your message here.",
   "help.report.status.opened-mail":

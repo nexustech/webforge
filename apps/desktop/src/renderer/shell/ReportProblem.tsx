@@ -21,6 +21,8 @@ import type { PreferencesStore } from "./preferences-store.js";
 /** What the person was last told: what became of their last action, if anything. */
 export type ReportStatus =
   | "copied"
+  // Copied without the version and system, which couldn't be read (#2023).
+  | "copied-alone"
   | "opened-issue"
   | "opened-mail"
   | "cut"
@@ -42,8 +44,10 @@ function reportText(text: string, info: ReportInfo): string {
 export type ReportProblemDialogProps = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  /** The version and system sent with it, once main has said; where it can be sent. */
-  /** The version and system sent with it: `null` while they're read, `"unreadable"` if they can't be. */
+  /**
+   * The version and system sent with it, and where it can be sent: `null` while they're read,
+   * `"unreadable"` if they can't be.
+   */
   readonly info: ReportInfo | "unreadable" | null;
   readonly text: string;
   readonly onTextChange: (text: string) => void;
@@ -266,7 +270,7 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
       onCopy={() => {
         if (info === null) return;
         void copyText(info === "unreadable" ? text.trim() : reportText(text, info)).then(
-          () => setStatus("copied"),
+          () => setStatus(info === "unreadable" ? "copied-alone" : "copied"),
           (error: unknown) => reportFailure("report.copy", error),
         );
       }}

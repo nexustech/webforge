@@ -133,6 +133,12 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     expect(dialog.queryByText(/Sent with it/)).toBeNull();
     await user.click(copy);
     expect(copyText).toHaveBeenCalledWith("It froze");
+    // And says so: not "with the version and system".
+    expect(
+      await dialog.findByText(
+        "Copied. Your version and system couldn't be read, so they aren't in it.",
+      ),
+    ).toBeDefined();
   });
 
   it("keeps the message until it's cleared, opens it as an issue, and copies it", async () => {
