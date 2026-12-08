@@ -227,20 +227,20 @@ test.describe("Edit panel", () => {
     // and gives it the tooltip, which passes; with its tooltip taken off, the check fails it.
     const squeezed = await page.addStyleTag({ content: "select { width: 48px !important; }" });
     const visible = panel().locator("select").locator("visible=true");
-    // Every one squeezed has its tooltip, once each has measured itself (#2149).
-    expect(await visible.count()).toBeGreaterThan(0);
-    for (const each of await visible.all()) await expect(each).toHaveAttribute("data-tooltip-text");
-    const tooltipped = await cutSelects(panel());
-    expect(tooltipped.checked).toBeGreaterThan(0);
-    expect(tooltipped.cut).toEqual([]);
-    // Taken off, and kept to put back after, so this step can sit anywhere in the file (#2149).
-    const kept = await visible.evaluateAll((all) =>
-      all.map((each) => {
+    // Every one cut has its tooltip, once each has measured itself: one whose text still fits
+    // gets none, so it isn't waited on (#2149).
+    await expect.poll(async () => (await cutSelects(panel())).cut).toEqual([]);
+    expect((await cutSelects(panel())).checked).toBeGreaterThan(0);
+    // Taken off, each kept on its own select to put back after, so this step can sit anywhere in
+    // the file, whatever is drawn again in between (#2149).
+    await visible.evaluateAll((all) => {
+      for (const each of all) {
         const tip = each.getAttribute("data-tooltip-text");
+        if (tip === null) continue;
+        each.setAttribute("data-kept-tooltip", tip);
         each.removeAttribute("data-tooltip-text");
-        return tip;
-      }),
-    );
+      }
+    });
     const cut = (await cutSelects(panel())).cut;
     // What it measured, in the fault: "Page colours (no tooltip: its text 96 px, the select…".
     expect(
@@ -248,12 +248,14 @@ test.describe("Edit panel", () => {
         /\(no tooltip: its text \d+ px, the select \d+ px, -?\d+ px of room\)$/.test(text),
       ),
     ).toBe(true);
-    await visible.evaluateAll((all, tips) => {
-      all.forEach((each, index) => {
-        const tip = tips[index];
-        if (typeof tip === "string") each.setAttribute("data-tooltip-text", tip);
+    await panel()
+      .locator("select[data-kept-tooltip]")
+      .evaluateAll((all) => {
+        for (const each of all) {
+          each.setAttribute("data-tooltip-text", each.getAttribute("data-kept-tooltip") ?? "");
+          each.removeAttribute("data-kept-tooltip");
+        }
       });
-    }, kept);
     await squeezed.evaluate((element) => element.parentNode?.removeChild(element));
   });
 
