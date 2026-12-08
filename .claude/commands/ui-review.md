@@ -16,7 +16,7 @@ Review pull request $ARGUMENTS against the rules the editor's interface is held 
 ## 2. Read the pull request
 
 - `gh pr view $ARGUMENTS --json title,body,files,headRefOid` and `gh pr diff $ARGUMENTS`
-- The screenshots it shows: the story screenshots it changed, and anything under `docs/pr-screenshots/$ARGUMENTS/`. Open them; don't judge a screen from its code alone when a picture of it is there.
+- The screenshots it shows: the story screenshots it changed, and the images its description links (put up with `pnpm pr-shots`, under `refs/pr-screenshots/$ARGUMENTS`; a PR made before 8 Dec 2026 committed them under `docs/pr-screenshots/$ARGUMENTS/`). Open them; don't judge a screen from its code alone when a picture of it is there.
 - Its description's _UI rules_ section, which says which rules its author checked and how.
 
 If it changes nothing people see (no file under `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n` or `docs/help`, and no string main shows), say so in one line and stop.

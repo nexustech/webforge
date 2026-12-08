@@ -11,8 +11,9 @@ name: CI
 #   every night, as a new advisory needs no commit). "Run workflow"
 #   (`gh workflow run ci.yml --ref <branch>`) runs everything at once.
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
-#   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5).
-#   Storybook runs only when the editor UI or what its stories render
+#   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
+#   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
+#   `refs/pr-screenshots/<n>` with `pnpm pr-shots` (#2142). Storybook runs only when the editor UI or what its stories render
 #   changed. Firefox and WebKit (exported-site tests) run only when the exported site can have
 #   changed; on Linux they run in Playwright's container (`export-browsers`), so their system
 #   packages never come from the runners' slow Ubuntu mirror. On a pull request Firefox runs on
@@ -91,7 +92,18 @@ jobs:
           }
           case "$EVENT" in
             pull_request)
-              files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')
+              # Each file's status and name, a tab between.
+              changed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | "\(.status)\t\(.filename)"')
+              files=$(cut -f2- <<< "$changed")
+              # PR screenshots go to refs/pr-screenshots/<n> with `pnpm pr-shots`, never into the
+              # repository, which every clone carries (#2142). Deleting the old ones is fine.
+              shots=$(grep -P '^(?!removed\t)[^\t]*\tdocs/pr-screenshots/' <<< "$changed" | cut -f2- || true)
+              if [ -n "$shots" ]; then
+                while IFS= read -r shot; do
+                  echo "::error file=$shot::PR screenshots don't go in the repository: put them up with 'pnpm pr-shots $PR <files>' and paste the Markdown it prints into the description (docs/commands.md)."
+                done <<< "$shots"
+                exit 1
+              fi
               # The files API lists at most 3000 files; run everything for anything that large.
               [ "$(wc -l <<< "$files")" -lt 3000 ] || everything
               ;;
