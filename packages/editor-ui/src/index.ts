@@ -255,3 +255,5 @@ export {
   parseShortcut,
   withKeys,
 } from "./lib/shortcuts.js";
+
+// A test of #2215: a change to the editor UI alone runs no macOS leg. Never merged.
