@@ -51,7 +51,10 @@
     "check:quick": "node tools/src/heavy-run.ts check:quick",
     "check:quick:run": "node tools/src/check-quick.ts",
     "machine-busy": "node tools/src/machine-busy.ts",
+    "merge-stages": "node tools/src/merge-stages.ts",
     "ci-openings": "node tools/src/ci-openings.ts",
+    "e2e-durations": "node tools/src/e2e-durations.ts",
+    "e2e-groups": "node tools/src/e2e-groups.ts",
     "check:static": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm licence-check && pnpm ui-strings && pnpm help-check && pnpm react-compiler"
   },
   "commitlint": {

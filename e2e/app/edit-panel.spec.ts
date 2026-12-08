@@ -193,7 +193,7 @@ test.describe("Edit panel", () => {
     });
   }
 
-  test("fails a label cut short or split inside a word, so the check above can catch one (#1719)", async () => {
+  test("fails a label cut short or split inside a word, and a cut select without its tooltip, so the checks above catch them (#1719, #2050)", async () => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
     await page
@@ -222,6 +222,22 @@ test.describe("Edit panel", () => {
     expect(split.cut.some((text) => text.startsWith("Space between elements (split:"))).toBe(true);
     // Whole again with neither.
     expect((await cutText(panel(), LABELS)).cut).toEqual([]);
+
+    // A select too narrow for its choice (#2050, dialog-fit's rule 9): `Select` measures it cut
+    // and gives it the tooltip, which passes; with its tooltip taken off, the check fails it.
+    const squeezed = await page.addStyleTag({ content: "select { width: 48px !important; }" });
+    const selects = panel().locator("select");
+    await expect(selects.locator("visible=true").first()).toHaveAttribute("data-tooltip-text");
+    const tooltipped = await cutSelects(panel());
+    expect(tooltipped.checked).toBeGreaterThan(0);
+    expect(tooltipped.cut).toEqual([]);
+    await selects.evaluateAll((all) => {
+      for (const each of all) each.removeAttribute("data-tooltip-text");
+    });
+    expect((await cutSelects(panel())).cut.some((text) => text.endsWith("(no tooltip)"))).toBe(
+      true,
+    );
+    await squeezed.evaluate((element) => element.parentNode?.removeChild(element));
   });
 
   test("asks for a selection, then shows the selected element's fields", async () => {

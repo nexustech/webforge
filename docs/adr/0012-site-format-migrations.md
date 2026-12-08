@@ -37,3 +37,9 @@ The architecture review of 23 Oct 2026 asked for one mechanism.
   - **The carrier:** the elements ride through the chain in a site holding nothing else. Their nodes are a page's content, their Media items the site's Media, and it has no theme, settings or shared sections.
   - **What that asks of every step:** it must take such a site, as every step up to format 12 does. A step that reads a part the carrier lacks must leave it absent, or build it from nothing as format 5's theme step does.
   - **The test:** `clipboard.test.ts` carries format 1 elements through the whole chain, so a new step that fails on the carrier fails it.
+
+## Amendment, 7 Dec 2026 (ADR 0028): a site's components
+
+- **A `components` part is added to the site file,** with each component's source, descriptor, contract version and whether it is kept ([ADR 0028](0028-custom-components.md), point 6). It is a new part, so it takes a format step, a fixture and an inverse, as point 1 requires.
+- **It is not the optional value the 7 Dec 2026 ruling covers.** That ruling exempts an optional setting with a safe default from the beta's freeze, and still gives it a version step. A new part of the file is a format change, so it can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.
+- **A component's contract version is not the site's format.** A component records the version of the contract it was written for. A later Webforge migrates a component from its contract version, separately from the chain.

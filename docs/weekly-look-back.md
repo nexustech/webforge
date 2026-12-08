@@ -11,7 +11,8 @@ Each Monday the coordinating session reports to the product owner on the week be
 - the exported-site tests run again for `net::ERR_NO_BUFFER_SPACE` (#1892): the CI jobs' notices titled "Ran again on ERR_NO_BUFFER_SPACE (#1892)", by system and test, as the one retry allowed (standards §5);
 - faults found a second time;
 - the week ahead (product owner, 2026-11-28): each stream's next two or three items, with each one's `Implementation plan` read again against the week's merges, and any whose plan no longer holds, or that now needs a piece another open issue needs;
-- the merge stages (product owner, 2026-12-07, in place of #1698's metrics): for the week's code PRs, the median and p75 from ready to the first green "CI passed", from green to auto-merge on, and from auto-merge on to merged, against the week before (the first week measured, 30 Nov–6 Dec: 40, 3 and 42 minutes);
+- the merge stages (product owner, 2026-12-07, in place of #1698's metrics): for the week's code PRs, the median and p75 from ready to the first green "CI passed", from green to auto-merge on, and from auto-merge on to merged, against the week before (the first week measured, 30 Nov–6 Dec: 40, 3 and 42 minutes), from `pnpm merge-stages --since <Monday> --until <Sunday>` (#2133);
+- the E2E parts' balance (#2133): whether each system's `app-N` parts finished within a few minutes of each other in the week's runs. When they didn't, or app specs were added, removed or split, `pnpm e2e-durations` is run again and `e2e/app-durations.json` committed;
 - the machine's load, from the coordinating session's load monitor while it runs (product owner, 2026-12-07): the minutes at 90% CPU or more, and heavy runs that overlapped, with when and for how long.
 
 It proposes one or two changes from them. Those the product owner adopts go into `CLAUDE.md`, and a mistake found a second time goes into `docs/anti-patterns.md`.

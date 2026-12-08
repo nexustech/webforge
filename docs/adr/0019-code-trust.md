@@ -47,3 +47,13 @@ An export wrote it as it stood, and Preview ran it in the owner's everyday brows
 - **4.5 (publish):** its job carries a `SiteDoc` (ADR 0018 §3). Main must filter it with `withKeptCode` and the site's `trusted` predicate before the job, and the renderer must ask through `codeTrust.confirm` before publishing, as the export does.
 - **4.6 (Version History):** a restore must not call `codeWritten`, so the code a version brings back is asked about like any other the owner hasn't confirmed. Whatever kind of step it records, it trusts nothing.
 - The Site Check panel shows the allow-list as unconfirmed until main answers, a moment after the site opens.
+
+## Amendment, 7 Dec 2026 (ADR 0028): a custom component's source
+
+- **A custom component's source is a piece of code, trusted or not,** like a Custom Code element. Its trust is recorded in `code-trust.json` by the SHA-256 of its text, never in the site file.
+- **Code an AI wrote is untrusted until its owner keeps it** (MO-10). The review card shows it drawn, in a hidden view of its own (ADR 0028, points 2 and 3), which has no preload, no network and no route to the editor; _Keep_ trusts it. That a component is an AI's draft is known only from this session's tool call and review card, in main's memory, never from the site file.
+- **An imported component, one in someone else's site file, or an AI's draft once the site has been reopened, is untrusted until its owner confirms it,** as other code is. It isn't drawn until then, and shows a placeholder (research note 33 §8.2). The site file's `kept` flag only marks a draft for the editor; it never stands in for trust, whatever it says.
+- **A component the file flags as an AI's draft** (`kept: false`), once the site is reopened or in someone else's file, is trusted only through `codeTrust.confirm`, like any other piece. _Keep_ is offered only for a draft this session's AI wrote, and the editor never shows a flagged component as written by the owner's AI, so a file can't pass its code off as their draft and skip the prompt.
+- **Untrusted code goes into no export, preview or publish,** through the filter each path already uses: `withTrustedCode` for the export and the preview, and `withKeptCode` for a publish (4.5, above). In `withKeptCode`, "kept" means kept by the trust predicate it is given, not the file's `kept` flag.
+- **C1 and C5 add a component's source to `site-code-pieces.ts`** (`packages/model`) as a piece of code beside Custom Code's, so both filters, the prompt's list and Version History's restore see it.
+- **A fix by the owner to someone else's component** leaves the whole component to the prompt, as for any other piece.
