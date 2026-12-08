@@ -217,11 +217,12 @@ describe("ProjectSession", () => {
     ) {
       return { ...info?.call(this), readOnly: true };
     });
-    const collect = vi.spyOn(ProjectStore.prototype, "collectGarbage");
+    // The clean-up a site's close runs on the storage writer (#1992: the store has no collector).
+    const cleanUp = vi.spyOn(SiteFileWriter.prototype, "cleanUp");
 
     await session.close();
 
-    expect(collect).not.toHaveBeenCalled();
+    expect(cleanUp).not.toHaveBeenCalled();
     expect(vi.mocked(console.error)).not.toHaveBeenCalled();
   });
 
@@ -637,7 +638,7 @@ describe("ProjectSession export choices (3.3)", () => {
 
   it("keeps the earlier choices of a site it can't write to, without failing", async () => {
     await session.create(join(dir, "Bakery.wforge"));
-    const write = vi.spyOn(ProjectStore.prototype, "writeExportChoices");
+    const write = vi.spyOn(ProjectStore.prototype, "writeMeta");
     write.mockImplementationOnce(() => {
       throw new ReadOnlyProjectError();
     });
@@ -684,7 +685,7 @@ describe("ProjectSession editor mode", () => {
     await session.create(path);
     await session.close();
     const store = ProjectStore.open(path);
-    store.writePublishDestinations([
+    store.writeMeta("publishDestinations", [
       { id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10", name: "Live", kind: "netlify" },
     ]);
     store.close();
@@ -706,7 +707,7 @@ describe("ProjectSession editor mode", () => {
         check: "live",
       },
     });
-    store.writeLastPublishedAt("2027-01-03T09:00:00.000Z");
+    store.writeMeta("lastPublishedAt", "2027-01-03T09:00:00.000Z");
     store.deleteVersion(version.id);
     store.close();
 
@@ -726,7 +727,7 @@ describe("ProjectSession editor mode", () => {
 
   it("reports a read-only site or a write error instead of throwing", async () => {
     await session.create(join(dir, "Bakery.wforge"));
-    const write = vi.spyOn(ProjectStore.prototype, "writeEditorMode");
+    const write = vi.spyOn(ProjectStore.prototype, "writeMeta");
 
     write.mockImplementationOnce(() => {
       throw new ReadOnlyProjectError();

@@ -185,7 +185,7 @@ test("adds an SFTP destination and keeps its password in the keychain, never the
   expect(file.includes("SHA256:")).toBe(false);
   const store = ProjectStore.open(path, { readOnly: true });
   try {
-    expect(store.readPublishDestinations()).toEqual([
+    expect(store.readMeta("publishDestinations")).toEqual([
       expect.objectContaining({ name: "Test host", kind: "file-transfer" }),
     ]);
     expect(store.readSite().settings.address.url).toBe("https://www.rosas-bakery.example");
@@ -253,7 +253,7 @@ test("publishes the site to an SFTP host, then keeps the version it went live wi
       publishedTo: expect.objectContaining({ check: "unchecked" }),
     });
     // And when it last went live, for the year Site Check says it shows (F-CM-8).
-    expect(store.readLastPublishedAt()).toBe(versions[0]?.publishedTo?.publishedAt);
+    expect(store.readMeta("lastPublishedAt")).toBe(versions[0]?.publishedTo?.publishedAt);
   } finally {
     store.close();
   }
@@ -343,7 +343,7 @@ test("republishes an earlier version, the site as it is left be, and says where 
     expect(listed.filter(({ reason }) => reason === "on-publish")).toHaveLength(1);
     const republished = listed.find(({ name }) => name === "With About");
     expect(republished?.publishedTo).toMatchObject({ check: "unchecked" });
-    expect(store.readLastPublishedAt()).toBe(republished?.publishedTo?.publishedAt);
+    expect(store.readMeta("lastPublishedAt")).toBe(republished?.publishedTo?.publishedAt);
   } finally {
     store.close();
   }

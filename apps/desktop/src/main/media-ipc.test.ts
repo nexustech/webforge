@@ -261,7 +261,8 @@ describe("registerMediaHandlers and a hand-off (R6)", () => {
     registerMediaHandlers(ipc, (url) => url === APP_URL, project, { chooseMediaFiles });
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");
-    const write = vi.spyOn(SiteFileWriter.prototype, "put");
+    const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
+    const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
     const chosen = handlers.get("media:choose")?.(
       { senderFrame: { url: APP_URL } } as IpcMainInvokeEvent,
@@ -273,6 +274,7 @@ describe("registerMediaHandlers and a hand-off (R6)", () => {
     await expect(chosen).resolves.toEqual({ status: "failed", reason: "stale-session" });
     expect(store).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
+    expect(writeBlobs).not.toHaveBeenCalled();
     await project.close();
     vi.restoreAllMocks();
   });

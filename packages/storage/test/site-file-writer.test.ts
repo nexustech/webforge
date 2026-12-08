@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { ProjectFileError, ProjectStore, SiteFileWriter } from "../src/index.js";
+import { collectGarbageAt } from "./support/collect-garbage.js";
 
 // The storage writer's connection (R13b, ADR 0013): it writes imports, pasted and downloaded files
 // beside the store's own connection, with the content fingerprint, so the file still opens, and
@@ -48,9 +50,9 @@ describe("SiteFileWriter", () => {
     const store = ProjectStore.open(path);
     const writer = SiteFileWriter.open(path);
 
-    const hash = writer.put(asset("shop"));
+    const [hash = ""] = writer.putAll([{ asset: asset("shop") }]);
     // The same bytes again: one blob, a second asset naming it.
-    expect(writer.put(asset("again"))).toBe(hash);
+    expect(writer.putAll([{ asset: asset("again") }])).toEqual([hash]);
     writer.close();
 
     expect(hash).toBe(sha(photo));
@@ -112,12 +114,12 @@ describe("SiteFileWriter", () => {
   it("leaves an import nothing in the site names to garbage collection", () => {
     const path = createProject();
     const writer = SiteFileWriter.open(path);
-    const hash = writer.put(asset("shop"));
+    const [hash = ""] = writer.putAll([{ asset: asset("shop") }]);
     writer.close();
 
     const store = ProjectStore.open(path);
     try {
-      expect(store.collectGarbage().blobs).toBe(1);
+      expect(collectGarbageAt(path).blobs).toBe(1);
       expect(store.hasBlob(hash)).toBe(false);
       expect(store.readAsset("shop")).toBeUndefined();
     } finally {
@@ -232,7 +234,7 @@ describe("SiteFileWriter", () => {
     const store = ProjectStore.open(path);
     store.putBlob(new Uint8Array(8 * 1024 * 1024).fill(3), "image/png");
     // Collected at an earlier close, which left the space free.
-    expect(store.collectGarbage().blobs).toBe(1);
+    expect(collectGarbageAt(path).blobs).toBe(1);
     store.close();
     const before = readFileSync(path);
     const modified = statSync(path).mtimeMs;
@@ -322,5 +324,34 @@ describe("SiteFileWriter", () => {
 
     expect(() => SiteFileWriter.open(path)).toThrow(ProjectFileError);
     expect(() => SiteFileWriter.open(join(tempDir(), "missing.wforge"))).toThrow();
+  });
+
+  it("writes only blobs and assets, which every format since 2 keeps the same way (#1992)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.saveSite(testSite());
+    store.saveVersion("First", "manual");
+    store.writeMeta("editorMode", "content");
+    store.close();
+    const others = ["meta", "documents", "versions"].map((table) =>
+      rowsOf(path, `SELECT * FROM ${table} ORDER BY 1`),
+    );
+
+    const writer = SiteFileWriter.open(path);
+    writer.putAll([{ asset: asset("shop") }]);
+    writer.putBlobs([{ data: new Uint8Array([9, 9]), mime: "image/png" }], {
+      mediaId: "pasted",
+      originalName: "pasted.png",
+    });
+    writer.cleanUp({ vacuum: "always" });
+    writer.close();
+
+    expect(
+      ["meta", "documents", "versions"].map((table) =>
+        rowsOf(path, `SELECT * FROM ${table} ORDER BY 1`),
+      ),
+    ).toEqual(others);
+    // The file still opens: the fingerprint `stamped` recorded matches its rows.
+    expect(() => ProjectStore.open(path).close()).not.toThrow();
   });
 });
