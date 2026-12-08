@@ -288,7 +288,7 @@ export const QUERIES = {
   },
   /** A theme change checked, not made (AS-6): what it would change, and what it'd leave hard to read. */
   checkThemeTokens: {
-    description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed), each with the key of its fix in fixes, a shade that reads, whose tokens setThemeTokens takes as they are. Or the refusal setThemeTokens would give.`,
+    description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed), each with the key of its fix in fixes, a shade that reads, whose tokens setThemeTokens takes as they are. Your own colours (ownColors) aren't checked here: Site Check checks one where an element uses it as text. Or the refusal setThemeTokens would give.`,
     input: themeTokensInput,
     read: (site: SiteDoc, input: { tokens: Record<string, unknown> }) => {
       const next = nextTheme(site, input.tokens);

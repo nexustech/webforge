@@ -135,6 +135,7 @@ export const help = {
   "diagnostics.name.tool.updatePageSettings": "Changing Page Settings",
   "diagnostics.name.tool.updateSettings": "Changing Site Settings",
   "diagnostics.name.tool.setThemeTokens": "Changing the theme",
+  "diagnostics.name.tool.checkThemeTokens": "Checking a change to the theme",
   "diagnostics.name.tool.plan": "Several changes at once",
   "diagnostics.name.outcome.done": "Done",
   "diagnostics.name.outcome.invalid": "Not understood",
