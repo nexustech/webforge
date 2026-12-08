@@ -14,7 +14,7 @@ import {
   sectionEntrance,
   themeMoves,
 } from "./motion.js";
-import { renderNodesToHtml } from "./render-static.js";
+import { renderNodesToHtml, renderPage } from "./render-static.js";
 
 const html = (type: string, props: Record<string, unknown>) =>
   renderNodesToHtml([{ type, props: { id: "n", ...props } }], siteLibrary, EDITOR_RENDER_CONTEXT);
@@ -185,6 +185,41 @@ describe("the theme's Animations (5.44, MO-1)", () => {
       'data-wf-entrance="slideUp"',
       'data-wf-entrance="zoom"',
     ]);
+  });
+
+  it("never moves the Header's or Footer's sections with the theme, only with their own entrance (#2183)", () => {
+    const moving = { ...EDITOR_RENDER_CONTEXT, animations: "lively" as const };
+    const section = (type: string, id: string, props: Record<string, unknown> = {}): NodeDoc => ({
+      type,
+      props: { ...siteLibrary.components[type]?.defaults, id, ...props },
+    });
+    const entrances = (html: string) => html.match(/data-wf-entrance="[a-zA-Z]+"/g) ?? [];
+    const page = (header: NodeDoc, footer: NodeDoc) =>
+      renderPage(
+        {
+          header: [header],
+          content: [section("TextSection", "own", { title: "Hi" })],
+          footer: [footer],
+        },
+        siteLibrary,
+        moving,
+      );
+
+    // Same as theme: the page's own section moves; the Announcement bar and Contact buttons don't.
+    const following = page(
+      section("AnnouncementBar", "bar", { entrance: "theme" }),
+      section("ContactButtons", "buttons", { entrance: "theme" }),
+    );
+    expect(entrances(following.main)).toEqual(['data-wf-entrance="slideUp"']);
+    expect(entrances(following.header)).toEqual([]);
+    expect(entrances(following.footer)).toEqual([]);
+    // Their own entrance still plays.
+    const own = page(
+      section("AnnouncementBar", "bar", { entrance: "fade" }),
+      section("ContactButtons", "buttons", { entrance: "zoom" }),
+    );
+    expect(entrances(own.header)).toEqual(['data-wf-entrance="fade"']);
+    expect(entrances(own.footer)).toEqual(['data-wf-entrance="zoom"']);
   });
 
   it("offers a section Same as theme first, which an unset one shows", () => {

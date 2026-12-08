@@ -126,6 +126,7 @@ export {
   renderPage,
   UnknownComponentError,
   walkNodes,
+  withoutAnimations,
   withPageHeading,
 } from "./render-static.js";
 export { sanitizeRichText } from "./rich-text-html.js";
