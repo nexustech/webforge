@@ -29,7 +29,9 @@ export function isChildList(value: unknown): value is NodeDoc[] {
  */
 export function childListsOf(node: NodeDoc): ChildList[] {
   const lists: ChildList[] = [];
-  for (const [name, value] of Object.entries(node.props)) {
+  const props = node.props as Record<string, unknown>;
+  for (const name of Object.keys(props)) {
+    const value = props[name];
     if (isChildList(value)) lists.push([name, value]);
   }
   return lists;
@@ -93,8 +95,8 @@ export function findNode(
 ): NodeDoc | undefined {
   for (const node of nodes) {
     if (matches(node)) return node;
-    for (const [, children] of childListsOf(node)) {
-      const found = findNode(children, matches);
+    for (const value of Object.values(node.props)) {
+      const found = isChildList(value) ? findNode(value, matches) : undefined;
       if (found !== undefined) return found;
     }
   }

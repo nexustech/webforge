@@ -1,7 +1,7 @@
 import { type Collection, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
-import { childListsOf } from "./node-tree.js";
+import { isChildList } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { isSharedCopy } from "./shared-sections.js";
@@ -63,9 +63,10 @@ function walk(
   for (const node of nodes) {
     if (skipHidden && node.props.hidden === true) continue;
     visit(node, on, ancestors);
-    for (const [, children] of childListsOf(node)) {
+    for (const value of Object.values(node.props)) {
+      if (!isChildList(value)) continue;
       ancestors.push(node);
-      walk(children, on, visit, skipHidden, ancestors);
+      walk(value, on, visit, skipHidden, ancestors);
       ancestors.pop();
     }
   }
