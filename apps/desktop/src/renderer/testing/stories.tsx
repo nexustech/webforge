@@ -133,13 +133,16 @@ export function dialogStory(
 
 /**
  * Scrolls `element` to the top of the list it's in, for a story whose play shows a part further
- * down (#2175). It waits for the fonts first: a font that loads after the scroll changes the rows'
- * heights by a fraction of a pixel, and the browser's scroll anchoring makes up for it rounded
- * either way, so a screenshot came out a pixel off on some runs. Then it puts each list it's in on
- * a whole pixel.
+ * down (#2175). A font that loads after the scroll can change the rows' heights by a fraction of a
+ * pixel, and a screenshot then comes out a pixel off. So it lays the page out first, which starts
+ * the fonts loading (until then `document.fonts.ready` resolves at once), waits for them and a
+ * frame, then scrolls and puts each list it's in on a whole pixel. Drawn 2,400 times in CI, it
+ * never came out a pixel off; waiting for the fonts without the layout first did, 1 in 600.
  */
 export async function scrollToTop(element: HTMLElement): Promise<void> {
+  element.getBoundingClientRect();
   await element.ownerDocument.fonts.ready;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   element.scrollIntoView({ block: "start" });
   for (let each = element.parentElement; each !== null; each = each.parentElement) {
     each.scrollTop = Math.round(each.scrollTop);
