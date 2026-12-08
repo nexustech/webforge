@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { starterSite } from "../../shared/starter-site.js";
+import { scrollToTop } from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
 
 /** A bakery's site with some settings filled in. */
@@ -63,7 +64,7 @@ export const LabelsOnYourSite: Story = {
       (each) => each.childElementCount === 0 && each.textContent === t("site.settings.labels"),
     );
     if (heading === undefined) throw new Error("No Labels on your site");
-    heading.scrollIntoView({ block: "start" });
+    await scrollToTop(heading);
   },
 };
 

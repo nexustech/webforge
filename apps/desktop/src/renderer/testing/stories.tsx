@@ -130,3 +130,18 @@ export function dialogStory(
 ): DrawnStory {
   return { render: () => <DialogHost draw={draw} {...fixture} /> };
 }
+
+/**
+ * Scrolls `element` to the top of the list it's in, for a story whose play shows a part further
+ * down (#2175). It waits for the fonts first: a font that loads after the scroll changes the rows'
+ * heights by a fraction of a pixel, and the browser's scroll anchoring makes up for it rounded
+ * either way, so a screenshot came out a pixel off on some runs. Then it puts each list it's in on
+ * a whole pixel.
+ */
+export async function scrollToTop(element: HTMLElement): Promise<void> {
+  await element.ownerDocument.fonts.ready;
+  element.scrollIntoView({ block: "start" });
+  for (let each = element.parentElement; each !== null; each = each.parentElement) {
+    each.scrollTop = Math.round(each.scrollTop);
+  }
+}
