@@ -3,6 +3,7 @@ import {
   designAt,
   type ElementPlace,
   elementsAt,
+  findNode,
   isPageIn,
   type NodeDoc,
   pageEntryOf,
@@ -20,24 +21,12 @@ import { elementKind, givenElementName } from "./labels.js";
 const layoutRegion = (on: ElementPlace): "header" | "footer" | undefined =>
   on === "header" ? "header" : on === "footer" ? "footer" : undefined;
 
-/** The element `nodeId` kept `on`, at any depth, if it's there. */
-function findNode(site: SiteDoc, on: ElementPlace, nodeId: string): NodeDoc | undefined {
-  const roots = elementsAt(site, on);
-  const search = (nodes: readonly unknown[]): NodeDoc | undefined => {
-    for (const node of nodes) {
-      if (typeof node !== "object" || node === null) continue;
-      const each = node as NodeDoc;
-      if (each.props.id === nodeId) return each;
-      for (const value of Object.values(each.props)) {
-        if (!Array.isArray(value)) continue;
-        const found = search(value);
-        if (found !== undefined) return found;
-      }
-    }
-    return undefined;
-  };
-  return search(roots);
-}
+/**
+ * The element `nodeId` kept `on`, at any depth, if it's there: in slots only, never in a list field's
+ * items, such as a form field's options (#2199).
+ */
+const elementAt = (site: SiteDoc, on: ElementPlace, nodeId: string): NodeDoc | undefined =>
+  findNode(elementsAt(site, on), (node) => node.props.id === nodeId);
 
 /** The component type a Puck id starts with: `FaqItem` of `FaqItem-1777…`. */
 const PUCK_ID = /^([A-Z][A-Za-z0-9]*)-/;
@@ -95,7 +84,7 @@ export function elementPlaceName(
   onPage: (element: string, page: string) => string = ON_PAGE,
   text?: string,
 ): string {
-  const node = findNode(site, on, nodeId);
+  const node = elementAt(site, on, nodeId);
   const element =
     node === undefined
       ? missingElement(nodeId, library)
