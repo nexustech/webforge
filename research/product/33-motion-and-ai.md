@@ -1,6 +1,6 @@
 # Movement on a site, and asking an AI for it
 
-**Status:** ✅ Decided 2026-12-07 ([§11](#11-decisions)), except MO-8, kept open. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). The product owner's direction of 6 Dec 2026 is custom components (MO-7, planned in section 8).
+**Status:** ✅ Decided 2026-12-07 ([§11](#11-decisions)), except MO-8, kept open. Recorded in `spec/02` §7 items 87 and 88; planned in `spec/04` §3 as PH5-7 and, for the custom-components build, PH5-8. The product owner's direction of 6 Dec 2026 is custom components (MO-7, planned in section 8).
 
 **Date:** 2026-12-06
 
@@ -255,7 +255,7 @@ Adopting MO-7 also replaces "no runtime plugin loader" (2.19) and brings GA4's l
 
 ## 11. Decisions
 
-Product owner, 2026-12-07, asked in two rounds. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`). The issues are in [the implementation plan](../../docs/reviews/2026-12-07-motion-and-ai-plan.md#8-the-issues).
+Product owner, 2026-12-07, asked in two rounds. Recorded in `spec/02` §7 items 87 and 88; planned in `spec/04` §3 as PH5-7 and, for the custom-components build, PH5-8. The issues are in [the implementation plan](../../docs/reviews/2026-12-07-motion-and-ai-plan.md#8-the-issues).
 
 | #     | Decision                                                                                                                                                                                                                           |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -269,7 +269,7 @@ Product owner, 2026-12-07, asked in two rounds. Recorded in `spec/02` §7 item 8
 | MO-8  | ⏳ **Kept open:** timelines and keyframes. Looked at again after the beta                                                                                                                                                          |
 | MO-9  | ✅ **Static HTML.** A custom component is written in React and exported as HTML; no React in the exported site                                                                                                                     |
 | MO-10 | ✅ **Yes, with the safeguards:** an AI may write a custom component's code, behind the check, the hidden view, the review card and trusted code. S19 is amended for custom components only; Custom Code stays out of an AI's reach |
-| MO-11 | ✅ **The trial now, the build after the first beta sessions**                                                                                                                                                                      |
+| MO-11 | ✅ **The trial now, the build after the first beta sessions.** Planned as PH5-8 (7 Dec 2026): F1 in Phase 5 after the first beta sessions, C1–C16 in Phase 9 ([ADR 0028](../../docs/adr/0028-custom-components.md))                |
 | MO-12 | ✅ **Adopted:** the trial, the ADR and the security review of phase 0, 3–4 days                                                                                                                                                    |
 | MO-13 | ✅ **A copy, with updates offered**                                                                                                                                                                                                |
 
@@ -295,7 +295,7 @@ MO-4 to MO-6 were chosen from a list that proposed v1.1 for MO-5 and MO-6; where
 - **No draw holds up start-up or the opening of a site.** Each component's label, fields and defaults are kept in the site file, and a placeholder shows until it is drawn. As first built, one hostile component held up the editor's start for 6.7 s on Windows and 50 s on macOS.
 - **The draw timeout and a memory limit for each view bound a component,** not the renderer, which let one allocate for 3 minutes on Linux. A component whose draw fails is drawn again alone, and marked failing, not drawn again, only if it fails there too.
 - **Type errors from TypeScript 6,** in a process of its own that starts with the code view, worded for people.
-- **The build (section 8.3's phases 1 to 4) is proposed at about 37 days with F1,** after the first beta sessions (item 87), for the product owner to decide. Its new part of the site file can't merge during the beta.
+- **The build (section 8.3's phases 1 to 4) is proposed at about 37 days with F1,** after the first beta sessions (item 87), for the product owner to decide (decided: item 88, PH5-8). Its new part of the site file can't merge during the beta.
 
 ## Sources
 
