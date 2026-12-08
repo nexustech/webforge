@@ -64,7 +64,7 @@ function setUp() {
 }
 
 describe("Help › Diagnostics… (5.41, BD-2)", () => {
-  it("says why Clear… is off for the moment the counts are read (#2023)", async () => {
+  it("says why Clear… and Save Report… are off for the moment the counts are read (#2023)", async () => {
     const { api, open } = setUp();
     let read: () => void = () => undefined;
     vi.mocked(api.getDiagnostics).mockImplementation(
@@ -74,13 +74,20 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
         }),
     );
     const dialog = await open();
-    const clear = dialog.getByRole("button", { name: "Clear…" });
-    expect(clear.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(clear.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Still reading the counts: wait a moment.",
-    );
+    const why = (name: string) => {
+      const button = dialog.getByRole("button", { name });
+      return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+    };
+    for (const name of ["Clear…", "Save Report…"]) {
+      expect(dialog.getByRole("button", { name }).getAttribute("aria-disabled"), name).toBe("true");
+      expect(why(name), name).toBe("Still reading the counts: wait a moment.");
+    }
     await act(async () => read());
-    expect(clear.getAttribute("aria-disabled")).toBe("false");
+    for (const name of ["Clear…", "Save Report…"]) {
+      expect(dialog.getByRole("button", { name }).getAttribute("aria-disabled"), name).toBe(
+        "false",
+      );
+    }
   });
 
   it("says why Clear… is off while nothing is counted, and asks nothing (#1451)", async () => {
@@ -92,6 +99,12 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(clear.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(clear.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       "Nothing to clear yet.",
+    );
+    // Save Report… too: there's nothing to save (#2023).
+    const save = dialog.getByRole("button", { name: "Save Report…" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Nothing to save yet.",
     );
     await user.click(clear);
     expect(screen.queryByRole("alertdialog")).toBeNull();

@@ -211,7 +211,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
               // Off for the moment they're read (#2023), or while nothing is counted (#1451).
               unavailable={
                 diagnostics === undefined
-                  ? reason("diagnostics.clear.reading")
+                  ? reason("diagnostics.reading")
                   : diagnostics === null && reason("diagnostics.clear.nothing")
               }
               onClick={() => setConfirming(true)}
@@ -223,7 +223,12 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
             </Button>
             <DialogCloseButton />
             <Button
-              disabled={diagnostics === undefined || diagnostics === null}
+              // Off for the moment they're read, or while nothing is counted, saying why (#2023).
+              unavailable={
+                diagnostics === undefined
+                  ? reason("diagnostics.reading")
+                  : diagnostics === null && reason("diagnostics.save.nothing")
+              }
               onClick={props.onSave}
             >
               {t("diagnostics.save")}
