@@ -1,7 +1,22 @@
+import { THEME_ANIMATIONS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { AI_TOOLS, toMcpTool, UNTRUSTED_SITE_TEXT } from "./ai-tools.js";
+import { AI_TOOLS, DESIGN_GUIDANCE, toMcpTool, UNTRUSTED_SITE_TEXT } from "./ai-tools.js";
 import { COMMANDS } from "./commands.js";
 import { QUERIES } from "./queries.js";
+
+describe("the design guidance every AI is given (MO-3, 5.48)", () => {
+  it("names the command, the theme token and each of its values, which no site may show it", () => {
+    expect(DESIGN_GUIDANCE).toContain("setThemeTokens");
+    expect(DESIGN_GUIDANCE).toContain("animations:");
+    for (const value of THEME_ANIMATIONS) expect(DESIGN_GUIDANCE).toContain(`"${value}"`);
+    expect(Object.keys(COMMANDS)).toContain("setThemeTokens");
+  });
+
+  it("says to keep it light and off what a visitor sees first", () => {
+    expect(DESIGN_GUIDANCE).toContain("Less is more");
+    expect(DESIGN_GUIDANCE).toContain("main heading or its first picture");
+  });
+});
 
 describe("AI apps' tools (4.9)", () => {
   it("are every query and command, once, by its own name", () => {

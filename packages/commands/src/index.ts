@@ -1,5 +1,11 @@
 export type { McpTool, ToolDef } from "./ai-tools.js";
-export { AI_TOOLS, EXAMPLES_RULE, toMcpTool, UNTRUSTED_SITE_TEXT } from "./ai-tools.js";
+export {
+  AI_TOOLS,
+  DESIGN_GUIDANCE,
+  EXAMPLES_RULE,
+  toMcpTool,
+  UNTRUSTED_SITE_TEXT,
+} from "./ai-tools.js";
 export type { CommandApi, QueryResult } from "./api.js";
 export { createCommandApi } from "./api.js";
 export { APP_PARSE } from "./app-errors.js";

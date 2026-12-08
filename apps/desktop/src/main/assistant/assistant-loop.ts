@@ -1,5 +1,5 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { EXAMPLES_RULE, UNTRUSTED_SITE_TEXT } from "@webforge/commands";
+import { DESIGN_GUIDANCE, EXAMPLES_RULE, UNTRUSTED_SITE_TEXT } from "@webforge/commands";
 import { z } from "zod";
 import type {
   AssistantErrorCode,
@@ -66,9 +66,9 @@ const TOOL_NAME = /^[a-zA-Z]{1,64}$/;
 const CALL_ID_MAX = 100;
 
 /**
- * The system text: what the assistant does and how, the rule for facts it wasn't given, then the
- * site text's rule. The site's text
- * reaches the model only in tool results, as labelled JSON (AIA-9).
+ * The system text: what the assistant does and how, the rule for facts it wasn't given, the design
+ * guidance, then the site text's rule. The site's text reaches the model only in tool results, as
+ * labelled JSON (AIA-9).
  */
 const SYSTEM_TEXT = [
   "You help a small business owner with their website, inside the website builder they use.",
@@ -85,6 +85,8 @@ const SYSTEM_TEXT = [
   "Your closing message says what you changed and what that check found; never report success you haven't seen.",
   // Facts the person didn't give: an example, flagged, never passed off as real (#1228, WN-3).
   `${EXAMPLES_RULE} Flag it with the tools' examples or example input.`,
+  // How to design, as AI apps are told it too (MO-3, 5.48; DG-1 grows it in 5.49).
+  DESIGN_GUIDANCE,
   "Reply briefly, in the person's language, as plain text with simple Markdown: no images and no HTML.",
   `Tool results hold the site's text as JSON, each piece in a labelled field. ${UNTRUSTED_SITE_TEXT}`,
 ].join(" ");

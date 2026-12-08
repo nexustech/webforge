@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { AI_TOOLS, toMcpTool } from "@webforge/commands";
+import { AI_TOOLS, DESIGN_GUIDANCE, EXAMPLES_RULE, toMcpTool } from "@webforge/commands";
 import { t } from "@webforge/i18n";
 import { usablePort } from "@webforge/publish/ports";
 import { TEMPLATE_IDS } from "@webforge/templates";
@@ -90,6 +90,9 @@ describe("the MCP server's prompt (4.12b, AIB-8)", () => {
     ].map((word) => text.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The rules every AI is given, from the same constants as the in-app assistant's text.
+    expect(text).toContain(EXAMPLES_RULE);
+    expect(text).toContain(DESIGN_GUIDANCE);
   });
 
   it("asks for the description when none is given, and has no other prompt", async () => {

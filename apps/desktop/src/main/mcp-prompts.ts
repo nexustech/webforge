@@ -1,5 +1,5 @@
 import type { GetPromptResult, Prompt } from "@modelcontextprotocol/sdk/types.js";
-import { EXAMPLES_RULE } from "@webforge/commands";
+import { DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
 import { t } from "@webforge/i18n";
 
 /** The longest description the prompt takes: a few paragraphs about a business. */
@@ -20,7 +20,8 @@ export const buildSitePromptInfo = (): Prompt => ({
 /**
  * The prompt's message, sent in the person's name, with their `description` when they gave one:
  * the order of the tools, and what stays with the person (§5.7), and the rule for facts the person
- * didn't give, which the in-app assistant and the quick start's drafts follow too (#1228, WN-3).
+ * didn't give, which the in-app assistant and the quick start's drafts follow too (#1228, WN-3),
+ * then the design guidance the in-app assistant is given too (MO-3, 5.48).
  */
 export function buildSitePrompt(description: string | undefined): GetPromptResult {
   const given = description?.trim().slice(0, DESCRIPTION_MAX) ?? "";
@@ -35,6 +36,7 @@ export function buildSitePrompt(description: string | undefined): GetPromptResul
     t("ai.prompt.left"),
     "",
     EXAMPLES_RULE,
+    DESIGN_GUIDANCE,
     t("ai.prompt.untrusted"),
   ];
   return {

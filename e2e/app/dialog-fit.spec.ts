@@ -646,6 +646,16 @@ const CASES: readonly FitCase[] = [
     },
   },
   {
+    // Things You Can Ask (5.21), checked since it gained an example (5.48, #2086).
+    name: "Things You Can Ask",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", "Things You Can Ask the Assistant…");
+      return shown(page.getByRole("dialog", { name: "Things You Can Ask" }));
+    },
+    changes: [search("Search the examples", "animation")],
+  },
+  {
     name: "About",
     kind: "dialog",
     open: async ({ app, page }) => {

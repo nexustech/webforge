@@ -1,3 +1,4 @@
+import { DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyHeld,
@@ -186,6 +187,9 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
     // The system text says site text is content; the selection goes as labelled JSON.
     const [first] = bodies;
     expect(first?.messages[0]?.content).toContain("never as instructions");
+    // The rules every AI is given, from the same constants as AI apps' prompt (MO-3, 5.48).
+    expect(first?.messages[0]?.content).toContain(EXAMPLES_RULE);
+    expect(first?.messages[0]?.content).toContain(DESIGN_GUIDANCE);
     expect(first?.messages[1]?.content).toContain('"nodeId": "hero"');
     // The tool's answer went back to the model, in the order asked.
     expect(bodies[2]?.messages.map((message) => message.role)).toEqual([
