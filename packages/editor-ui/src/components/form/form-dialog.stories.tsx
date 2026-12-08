@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import { FormDialog } from "./form-dialog.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 
-/** A device's name and size, checked as the person types, as *Add device…* is. */
+/** A device's name and size, each checked as it's left, Save held until both pass, as *Add device…*'s. */
 const device: FormSpec<FormValues, unknown> = {
   fields: [
     { kind: "text", name: "name", label: "Name", maxLength: 40 },
@@ -14,7 +15,14 @@ const device: FormSpec<FormValues, unknown> = {
     width: z.coerce.number().int().min(320, "Use 320 or more.").max(2560, "Use 2560 or less."),
   }),
   toModel: (values) => values,
-  validateOn: "change",
+  // Its first problem's reason, as Add device's.
+  holdSave: (_values, problems) => {
+    const first = problems[0];
+    if (first === undefined) return false;
+    return first.path[0] === "name"
+      ? reason("form.held.noName")
+      : reason("canvasToolbar.addDevice.held.size", { min: 320, max: 2560 });
+  },
 };
 
 /** Site settings on tabs, checked when Save is pressed, as Site Settings are. */
@@ -59,8 +67,8 @@ type Story = StoryObj<typeof meta>;
 /** Opened empty: nothing is wrong yet, and Add stays off until the device is described. */
 export const Empty: Story = {};
 
-/** Checked as the person types: the problem shows on the field they changed. */
-export const InvalidWhileTyping: Story = {
+/** Checked as the person leaves a field they changed: its problem shows under it (UR-3, #1756). */
+export const InvalidOnLeaving: Story = {
   args: { initial: { name: "Kiosk", width: "" } },
   play: async ({ canvasElement }) => {
     const width = canvasElement.ownerDocument.querySelector<HTMLInputElement>("input[type=number]");
@@ -69,6 +77,8 @@ export const InvalidWhileTyping: Story = {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     set?.call(width, "5000");
     width.dispatchEvent(new Event("input", { bubbles: true }));
+    // Then left, as Tab or a click elsewhere does.
+    width.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
   },
 };
 
