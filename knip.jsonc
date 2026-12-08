@@ -1,7 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // Golden output and the UI-string guard's fixtures are read as data, never imported.
-  "ignore": ["**/test/golden/**", "tools/test/fixtures/**"],
+  // Golden output and the UI-string guard's fixtures are read as data, never imported. The
+  // dependency-cruiser config's declaration is read by TypeScript beside the config, which
+  // tools/src/subpath-exports.test.ts imports (#2149), never imported itself.
+  "ignore": ["**/test/golden/**", "tools/test/fixtures/**", ".dependency-cruiser.d.mts"],
   "workspaces": {
     ".": {
       // Loaded by dependency-cruiser at runtime (parser: "swc"); never imported directly.
