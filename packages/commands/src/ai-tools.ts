@@ -36,9 +36,10 @@ export const EXAMPLES_RULE =
 export const DESIGN_GUIDANCE =
   "Movement: to add or change animation, set the site's Animations with setThemeTokens " +
   `({ animations: "subtle" }; it takes ${THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ")}), ` +
-  "and every section left at its theme setting follows it. Give a section or element its own entrance only when " +
-  "one should differ. Less is more: Subtle suits most sites. Never give the page's main heading " +
-  "or its first picture an entrance: what a visitor sees first must be there at once.";
+  "and every section left at its theme setting follows it. Give a section or element its own " +
+  "entrance only when one should differ. Less is more: Subtle suits most sites. Never give the " +
+  "page's main heading or its first picture an entrance: what a visitor sees first must be there " +
+  "at once.";
 
 /** A tool's input as JSON Schema: always an object, as MCP's tools take. */
 export type ToolInputSchema = { readonly type: "object" } & Readonly<Record<string, unknown>>;
