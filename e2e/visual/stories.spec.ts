@@ -188,6 +188,21 @@ const KNOWN_CUT: ReadonlyMap<
   { readonly issue: number; readonly texts: readonly (string | RegExp)[] }
 > = new Map();
 
+/**
+ * Screenshots quarantined while a fault that comes and goes is found out (CLAUDE.md, _Tests_), by
+ * file name, each with its issue. Only the screenshot is skipped: the story's other checks run,
+ * and the report notes the skip. An entry comes out with the fix.
+ */
+const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([
+  // 1 px off on some runs, dark and light: fewer since scrollToTop, but not none (#2175).
+  ["dialogs-style-this-groups--shadow-and-spacing--dark.png", 2175],
+  ["dialogs-style-this-groups--shadow-and-spacing--light.png", 2175],
+]);
+
+/** The file name of a story's screenshot in `theme`, on `device` when it's drawn on one. */
+const screenshotName = (id: string, theme: string, device?: Device) =>
+  device === undefined ? `${id}--${theme}.png` : `${id}--${theme}--${device.name}.png`;
+
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
   found.length > 0 &&
@@ -250,6 +265,23 @@ function playFailure(page: Page): Promise<string | null> {
       : null,
   );
 }
+
+// Every screenshot QUARANTINED_SCREENSHOTS names is one a story of some build can take (#2175):
+// one renamed or gone would stay skipped unseen.
+test("quarantines only screenshots there are", () => {
+  const names = new Set(
+    BUILDS.flatMap((build) =>
+      storiesOf(build).flatMap((story) =>
+        build.themes.flatMap((theme) =>
+          [undefined, ...build.devices, TABLET].map((device) =>
+            screenshotName(story.id, theme, device),
+          ),
+        ),
+      ),
+    ),
+  );
+  expect([...QUARANTINED_SCREENSHOTS.keys()].filter((name) => !names.has(name))).toEqual([]);
+});
 
 for (const build of BUILDS) {
   const all = storiesOf(build);
@@ -468,11 +500,13 @@ for (const build of BUILDS) {
             await page.locator("[data-story-hover]").first().hover();
           }
           if (SCREENSHOTS && screenshot) {
-            const name =
-              device === undefined
-                ? `${story.id}--${theme}.png`
-                : `${story.id}--${theme}--${device.name}.png`;
-            await expect(page).toHaveScreenshot(name, { fullPage: true });
+            const name = screenshotName(story.id, theme, device);
+            const quarantined = QUARANTINED_SCREENSHOTS.get(name);
+            if (quarantined === undefined) {
+              await expect(page).toHaveScreenshot(name, { fullPage: true });
+            } else {
+              test.info().annotations.push({ type: "quarantined", description: `#${quarantined}` });
+            }
           }
 
           // Every field, toggle row and switch has an edge at 3:1 on what it sits on, at rest
