@@ -15,6 +15,7 @@ import {
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
 
+export { type Collects, collectsOf } from "./collects.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).
 export { fieldValueSchema, ICON_NAMES_TAKEN } from "./field-values.js";
 // The fields a component's layout or values leave unused, as the Edit panel hides them (#670).
@@ -192,6 +193,20 @@ export const catalogueComponentSchema = z.strictObject({
    * its own (#1173), as `pageHeadings` decides.
    */
   titleField: z.string().optional(),
+  /** What it collects from a visitor, which Site Check finds forms by (#1643): see `collectsOf`. */
+  collects: z
+    .discriminatedUnion("what", [
+      z.strictObject({
+        what: z.literal("message"),
+        when: z.record(z.string(), z.string()).optional(),
+      }),
+      z.strictObject({
+        what: z.literal("signup"),
+        addressField: z.string(),
+        when: z.record(z.string(), z.string()).optional(),
+      }),
+    ])
+    .optional(),
   /** Nothing in it writes the page's main heading, as `pageHeadings` counts (a Footer column's). */
   noMainHeading: z.literal(true).optional(),
 });

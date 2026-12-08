@@ -19,6 +19,7 @@ import {
   ProjectStore,
   ReadOnlyProjectError,
 } from "../src/index.js";
+import { collectGarbageAt } from "./support/collect-garbage.js";
 
 const tempDir = tempDirFactory();
 
@@ -584,15 +585,16 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
   });
 
   it("keeps a version's picture when cleaning up, and lets it go with the version", () => {
-    const store = ProjectStore.open(createProject());
+    const path = createProject();
+    const store = ProjectStore.open(path);
     store.commit([page("One")]);
     const picture = store.putBlob(new Uint8Array([7, 7]), "image/png");
     const version = store.saveVersion("With a picture", "manual", { thumbnailHash: picture });
 
-    expect(store.collectGarbage().blobs).toBe(0);
+    expect(collectGarbageAt(path).blobs).toBe(0);
     expect(store.hasBlob(picture)).toBe(true);
     store.deleteVersion(version.id);
-    expect(store.collectGarbage().blobs).toBe(1);
+    expect(collectGarbageAt(path).blobs).toBe(1);
     expect(store.hasBlob(picture)).toBe(false);
     store.close();
   });
@@ -610,10 +612,10 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     const blob = store.readBlob(hash);
     expect(blob?.mime).toBe("image/jpeg");
     expect([...(blob?.data ?? [])]).toEqual([...jpeg]);
-    expect(store.collectGarbage().blobs).toBe(0);
+    expect(collectGarbageAt(path).blobs).toBe(0);
     // Nothing for a version that isn't there, and no picture left behind for it.
     expect(store.setVersionThumbnail("no-such-version", new Uint8Array([9]))).toBe(false);
-    expect(store.collectGarbage().blobs).toBe(0);
+    expect(collectGarbageAt(path).blobs).toBe(0);
     store.close();
     // The file opens with its content check passing.
     const reopened = ProjectStore.open(path);
@@ -895,15 +897,15 @@ describe("ProjectStore export choices (3.3)", () => {
   it("starts from the defaults and remembers the last choices across opens", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
-    expect(store.readExportChoices()).toEqual(DEFAULT_EXPORT_CHOICES);
+    expect(store.readMeta("exportChoices")).toEqual(DEFAULT_EXPORT_CHOICES);
 
     const choices = { format: "zip", minify: true, developerFiles: false, askWebAddress: false };
-    store.writeExportChoices({ ...choices, format: "folder" });
-    store.writeExportChoices(choices as ExportChoices);
+    store.writeMeta("exportChoices", { ...choices, format: "folder" });
+    store.writeMeta("exportChoices", choices as ExportChoices);
     store.close();
 
     const reopened = ProjectStore.open(path);
-    expect(reopened.readExportChoices()).toEqual(choices);
+    expect(reopened.readMeta("exportChoices")).toEqual(choices);
     reopened.close();
   });
 
@@ -916,7 +918,7 @@ describe("ProjectStore export choices (3.3)", () => {
 
       const store = ProjectStore.open(path);
 
-      expect(store.readExportChoices(), value).toEqual(DEFAULT_EXPORT_CHOICES);
+      expect(store.readMeta("exportChoices"), value).toEqual(DEFAULT_EXPORT_CHOICES);
       store.close();
     }
   });
@@ -924,7 +926,9 @@ describe("ProjectStore export choices (3.3)", () => {
   it("refuses to change a read-only site's choices", () => {
     const store = ProjectStore.open(createProject(), { readOnly: true });
 
-    expect(() => store.writeExportChoices(DEFAULT_EXPORT_CHOICES)).toThrow(ReadOnlyProjectError);
+    expect(() => store.writeMeta("exportChoices", DEFAULT_EXPORT_CHOICES)).toThrow(
+      ReadOnlyProjectError,
+    );
     store.close();
   });
 });
@@ -933,18 +937,21 @@ describe("ProjectStore Site Check ignores (3.6)", () => {
   it("remembers what was ignored across opens, nothing at first", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
-    expect(store.readSiteCheckIgnored()).toEqual([]);
+    expect(store.readMeta("siteCheckIgnored")).toEqual([]);
 
-    store.writeSiteCheckIgnored(["altText:page-1/hero/image", "underlinedText:footer/text"]);
-    store.close();
-
-    const reopened = ProjectStore.open(path);
-    expect(reopened.readSiteCheckIgnored()).toEqual([
+    store.writeMeta("siteCheckIgnored", [
       "altText:page-1/hero/image",
       "underlinedText:footer/text",
     ]);
-    reopened.writeSiteCheckIgnored([]);
-    expect(reopened.readSiteCheckIgnored()).toEqual([]);
+    store.close();
+
+    const reopened = ProjectStore.open(path);
+    expect(reopened.readMeta("siteCheckIgnored")).toEqual([
+      "altText:page-1/hero/image",
+      "underlinedText:footer/text",
+    ]);
+    reopened.writeMeta("siteCheckIgnored", []);
+    expect(reopened.readMeta("siteCheckIgnored")).toEqual([]);
     reopened.close();
   });
 
@@ -956,7 +963,7 @@ describe("ProjectStore Site Check ignores (3.6)", () => {
       );
       const store = ProjectStore.open(path);
 
-      expect(store.readSiteCheckIgnored()).toEqual([]);
+      expect(store.readMeta("siteCheckIgnored")).toEqual([]);
       store.close();
     }
   });
@@ -964,7 +971,7 @@ describe("ProjectStore Site Check ignores (3.6)", () => {
   it("refuses to change a read-only site's ignores", () => {
     const store = ProjectStore.open(createProject(), { readOnly: true });
 
-    expect(() => store.writeSiteCheckIgnored(["a:b"])).toThrow(ReadOnlyProjectError);
+    expect(() => store.writeMeta("siteCheckIgnored", ["a:b"])).toThrow(ReadOnlyProjectError);
     store.close();
   });
 });
@@ -973,14 +980,14 @@ describe("ProjectStore last publish (4.5, F-CM-8)", () => {
   it("remembers when the site last went live across opens, apart from its versions", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
-    expect(store.readLastPublishedAt()).toBeUndefined();
+    expect(store.readMeta("lastPublishedAt")).toBeUndefined();
 
-    store.writeLastPublishedAt("2026-12-30T09:00:00.000Z");
-    store.writeLastPublishedAt("2027-01-03T09:00:00.000Z");
+    store.writeMeta("lastPublishedAt", "2026-12-30T09:00:00.000Z");
+    store.writeMeta("lastPublishedAt", "2027-01-03T09:00:00.000Z");
     store.close();
 
     const reopened = ProjectStore.open(path);
-    expect(reopened.readLastPublishedAt()).toBe("2027-01-03T09:00:00.000Z");
+    expect(reopened.readMeta("lastPublishedAt")).toBe("2027-01-03T09:00:00.000Z");
     reopened.close();
   });
 
@@ -991,15 +998,15 @@ describe("ProjectStore last publish (4.5, F-CM-8)", () => {
     );
     const store = ProjectStore.open(path);
 
-    expect(store.readLastPublishedAt()).toBeUndefined();
-    expect(() => store.writeLastPublishedAt("yesterday")).toThrow();
+    expect(store.readMeta("lastPublishedAt")).toBeUndefined();
+    expect(() => store.writeMeta("lastPublishedAt", "yesterday")).toThrow();
     store.close();
   });
 
   it("refuses to change a read-only site's", () => {
     const store = ProjectStore.open(createProject(), { readOnly: true });
 
-    expect(() => store.writeLastPublishedAt("2027-01-03T09:00:00.000Z")).toThrow(
+    expect(() => store.writeMeta("lastPublishedAt", "2027-01-03T09:00:00.000Z")).toThrow(
       ReadOnlyProjectError,
     );
     store.close();
@@ -1029,15 +1036,15 @@ describe("ProjectStore publish destinations (4.4a, ADR 0018 §2)", () => {
   it("remembers the destinations across opens, none at first", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
-    expect(store.readPublishDestinations()).toEqual([]);
+    expect(store.readMeta("publishDestinations")).toEqual([]);
 
-    store.writePublishDestinations([sftp, ftps]);
+    store.writeMeta("publishDestinations", [sftp, ftps]);
     store.close();
 
     const reopened = ProjectStore.open(path);
-    expect(reopened.readPublishDestinations()).toEqual([sftp, ftps]);
-    reopened.writePublishDestinations([ftps]);
-    expect(reopened.readPublishDestinations()).toEqual([ftps]);
+    expect(reopened.readMeta("publishDestinations")).toEqual([sftp, ftps]);
+    reopened.writeMeta("publishDestinations", [ftps]);
+    expect(reopened.readMeta("publishDestinations")).toEqual([ftps]);
     reopened.close();
   });
 
@@ -1045,13 +1052,13 @@ describe("ProjectStore publish destinations (4.4a, ADR 0018 §2)", () => {
     const store = ProjectStore.open(createProject());
     store.saveSite(testSite());
     const version = store.saveVersion("Before", "manual");
-    store.writePublishDestinations([sftp]);
+    store.writeMeta("publishDestinations", [sftp]);
     store.saveSite(store.readSite());
 
     expect(store.readSite().settings).not.toHaveProperty("publish");
     expect(JSON.stringify(store.readVersion(version.id))).not.toContain(sftp.id);
     store.saveSite(store.readVersionSite(version.id) ?? store.readSite());
-    expect(store.readPublishDestinations()).toEqual([sftp]);
+    expect(store.readMeta("publishDestinations")).toEqual([sftp]);
     store.close();
   });
 
@@ -1067,19 +1074,21 @@ describe("ProjectStore publish destinations (4.4a, ADR 0018 §2)", () => {
       );
       const store = ProjectStore.open(path);
 
-      expect(store.readPublishDestinations(), value).toEqual(kept);
+      expect(store.readMeta("publishDestinations"), value).toEqual(kept);
       store.close();
     }
   });
 
   it("refuses a list that isn't valid, and to change a read-only site's", () => {
     const store = ProjectStore.open(createProject());
-    expect(() => store.writePublishDestinations([sftp, { ...ftps, id: sftp.id }])).toThrow();
-    expect(store.readPublishDestinations()).toEqual([]);
+    expect(() =>
+      store.writeMeta("publishDestinations", [sftp, { ...ftps, id: sftp.id }]),
+    ).toThrow();
+    expect(store.readMeta("publishDestinations")).toEqual([]);
     store.close();
 
     const readOnly = ProjectStore.open(createProject(), { readOnly: true });
-    expect(() => readOnly.writePublishDestinations([sftp])).toThrow(ReadOnlyProjectError);
+    expect(() => readOnly.writeMeta("publishDestinations", [sftp])).toThrow(ReadOnlyProjectError);
     readOnly.close();
   });
 });
@@ -1088,16 +1097,16 @@ describe("ProjectStore editor mode", () => {
   it("starts in Design mode and remembers Content mode across opens", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
-    expect(store.readEditorMode()).toBe("design");
+    expect(store.readMeta("editorMode")).toBe("design");
 
-    store.writeEditorMode("content");
-    store.writeEditorMode("content");
+    store.writeMeta("editorMode", "content");
+    store.writeMeta("editorMode", "content");
     store.close();
 
     const reopened = ProjectStore.open(path);
-    expect(reopened.readEditorMode()).toBe("content");
-    reopened.writeEditorMode("design");
-    expect(reopened.readEditorMode()).toBe("design");
+    expect(reopened.readMeta("editorMode")).toBe("content");
+    reopened.writeMeta("editorMode", "design");
+    expect(reopened.readMeta("editorMode")).toBe("design");
     reopened.close();
   });
 
@@ -1107,14 +1116,14 @@ describe("ProjectStore editor mode", () => {
 
     const store = ProjectStore.open(path);
 
-    expect(store.readEditorMode()).toBe("design");
+    expect(store.readMeta("editorMode")).toBe("design");
     store.close();
   });
 
   it("refuses to change a read-only site's mode", () => {
     const store = ProjectStore.open(createProject(), { readOnly: true });
 
-    expect(() => store.writeEditorMode("content")).toThrow(ReadOnlyProjectError);
+    expect(() => store.writeMeta("editorMode", "content")).toThrow(ReadOnlyProjectError);
     store.close();
   });
 });

@@ -192,14 +192,3 @@ export type CreateProjectOptions = {
    */
   readonly timed?: CreateStepTimer;
 };
-
-/**
- * The meta rows a store reads and writes after it opens: the site's own settings outside its
- * document, each checked when read, so a bad value never stops the file opening.
- */
-export type MetaKey =
-  | "editor_mode"
-  | "export_choices"
-  | "site_check_ignored"
-  | "last_published_at"
-  | "publish_destinations";

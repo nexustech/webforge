@@ -304,6 +304,9 @@ export default defineConfig(({ command }) => {
             "export-worker": "src/worker/export-worker.ts",
             "storage-writer": "src/worker/storage-writer.ts",
           },
+          // Main's bundle keeps licence comments and `__PURE__` annotations, not JSDoc (#2207): the
+          // code's own documentation is in the source, and its size isn't what starts the app.
+          output: { comments: { legal: true, annotation: true, jsdoc: false } },
         },
       },
     },

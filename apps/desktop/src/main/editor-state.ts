@@ -9,12 +9,12 @@ export function uiState(site: SiteStore): Promise<SiteUiState | null> {
   return site.withStore(
     "shared",
     (store) => {
-      const published = store.readLastPublishedAt();
+      const published = store.readMeta("lastPublishedAt");
       return {
-        editorMode: store.readEditorMode(),
-        siteCheckIgnored: store.readSiteCheckIgnored(),
+        editorMode: store.readMeta("editorMode"),
+        siteCheckIgnored: store.readMeta("siteCheckIgnored"),
         ...(published === undefined ? {} : { lastPublishedAt: published }),
-        onNetlify: store.readPublishDestinations().some(({ kind }) => kind === "netlify"),
+        onNetlify: store.readMeta("publishDestinations").some(({ kind }) => kind === "netlify"),
       };
     },
     () => null,
@@ -30,9 +30,9 @@ export function setUiState(site: SiteStore, change: SiteUiChange): Promise<UiSta
     "shared",
     (store) => {
       try {
-        if (change.editorMode !== undefined) store.writeEditorMode(change.editorMode);
+        if (change.editorMode !== undefined) store.writeMeta("editorMode", change.editorMode);
         if (change.siteCheckIgnored !== undefined) {
-          store.writeSiteCheckIgnored(change.siteCheckIgnored);
+          store.writeMeta("siteCheckIgnored", change.siteCheckIgnored);
         }
         return { status: "saved" };
       } catch (error) {
