@@ -54,17 +54,32 @@ test("an AI app adds a section and changes the theme, each one undo step", async
   await expect(canvas().getByText("Fresh bread every morning")).toBeVisible();
   await expect(step("AI (Claude): Added Hero")).toBeVisible();
 
-  // The theme is on every page: the window asks the person first.
+  // Checking a theme change asks nothing and changes nothing (AS-6): a pale main colour.
+  const pale = { colors: { primary: { l: 0.85, c: 0.12, h: 150 } } };
+  expect(
+    await ask({ kind: "query", name: "checkThemeTokens", input: { tokens: pale } }),
+  ).toMatchObject({
+    status: "done",
+    data: { changes: [{ path: "colors.primary" }], contrast: { fixes: { "colors.primary": {} } } },
+  });
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  // The theme is on every page: the window asks the person first. Its answer says what the
+  // change leaves hard to read, through the window's bridge as an AI app gets it.
   const theme = ask({
     kind: "command",
     name: "setThemeTokens",
-    input: { tokens: { spacing: "roomy" } },
+    input: { tokens: { spacing: "roomy", ...pale } },
     app: "Claude",
   });
   const question = page.getByRole("alertdialog");
   await expect(question).toHaveAccessibleName("Allow Claude to Change the Theme?");
   await question.getByRole("button", { name: "Allow" }).click();
-  expect(await theme).toMatchObject({ status: "done", label: "AI (Claude): Changed the theme" });
+  expect(await theme).toMatchObject({
+    status: "done",
+    label: "AI (Claude): Changed the theme",
+    contrast: { fixes: { "colors.primary": {} } },
+  });
   await expect(step("AI (Claude): Changed the theme")).toBeVisible();
 
   // Undo takes an AI app's steps back as any other.

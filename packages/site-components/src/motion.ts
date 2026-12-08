@@ -6,9 +6,10 @@ import {
   resolveResponsive,
   type ThemeAnimations,
 } from "@webforge/model";
-import { APPEARANCE_GROUP, DEVICES, perDevice } from "./appearance.js";
+import { APPEARANCE_GROUP, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
 import { onAnyDevice } from "./library.js";
+import { DEVICES } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 
 /** How a section or element moves in as visitors scroll to it (F-DS-5); `none` doesn't. */
