@@ -92,7 +92,7 @@ function handlers({
     versionId = store.saveVersion("Before the menu", "manual").id;
   }
   store.saveSite(site);
-  store.writePublishDestinations([to]);
+  store.writeMeta("publishDestinations", [to]);
   const runner = {
     publish: vi.fn<ExportRunner["publish"]>(async (job, options) => {
       options.onProgress?.({ stage: "uploading", done: 1, total: 12 });
@@ -225,7 +225,7 @@ describe("Publish (4.5, ADR 0018)", () => {
       manifest.map(({ id, kind }) => ({ id, kind })),
     );
     // When it went live, kept apart from the versions for Site Check (F-CM-8).
-    expect(store.readLastPublishedAt()).toBe("2026-11-01T14:02:00.000Z");
+    expect(store.readMeta("lastPublishedAt")).toBe("2026-11-01T14:02:00.000Z");
   });
 
   it("sends a publish to Netlify to the API main was given, and nothing else there (#70)", async () => {
@@ -336,7 +336,7 @@ describe("Publish (4.5, ADR 0018)", () => {
       expect(holdManifest).toHaveBeenCalledWith(store.readManifest());
       expect(held.size).toBe(0);
       // Only a publish that went live is recorded as one (F-CM-8).
-      expect(store.readLastPublishedAt()).toBe(
+      expect(store.readMeta("lastPublishedAt")).toBe(
         end.type === "published" ? "2026-11-01T14:02:00.000Z" : undefined,
       );
     },
@@ -413,7 +413,7 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(await publish()).toMatchObject({ status: "published", versionSaved: false });
     expect(store.listVersions()).toEqual([]);
     // It went live all the same.
-    expect(store.readLastPublishedAt()).toBe("2026-11-01T14:02:00.000Z");
+    expect(store.readMeta("lastPublishedAt")).toBe("2026-11-01T14:02:00.000Z");
   });
 
   it("opens only where a publish of its own went live (Open, 4.5)", async () => {
@@ -473,7 +473,7 @@ describe("Republish a version (4.6b, ADR 0018 §3)", () => {
       },
     });
     // When it went live, for Site Check's year (F-CM-8), as a publish of the site records it.
-    expect(store.readLastPublishedAt()).toBe("2026-11-01T14:02:00.000Z");
+    expect(store.readMeta("lastPublishedAt")).toBe("2026-11-01T14:02:00.000Z");
   });
 
   it("won't republish a version with a script from another site, building nothing (A6, X5)", async () => {
@@ -486,7 +486,7 @@ describe("Republish a version (4.6b, ADR 0018 §3)", () => {
     expect(await republish()).toEqual({ status: "must-fix", count: 1 });
     expect(runner.publish).not.toHaveBeenCalled();
     expect(store.listVersions()[0]?.publishedTo).toBeUndefined();
-    expect(store.readLastPublishedAt()).toBeUndefined();
+    expect(store.readMeta("lastPublishedAt")).toBeUndefined();
   });
 
   it("gates the version, not the site as it is: a site with something to fix republishes a version without", async () => {
@@ -507,7 +507,7 @@ describe("Republish a version (4.6b, ADR 0018 §3)", () => {
     });
     expect(await republish()).toEqual({ status: "failed", reason: "network" });
     expect(store.listVersions()[0]?.publishedTo).toBeUndefined();
-    expect(store.readLastPublishedAt()).toBeUndefined();
+    expect(store.readMeta("lastPublishedAt")).toBeUndefined();
     expect(held.size).toBe(0);
   });
 
@@ -538,6 +538,6 @@ describe("Republish a version (4.6b, ADR 0018 §3)", () => {
     });
     expect(await setUp.republish()).toMatchObject({ status: "published", versionSaved: false });
     expect(deleted).toBe(true);
-    expect(setUp.store.readLastPublishedAt()).toBe("2026-11-01T14:02:00.000Z");
+    expect(setUp.store.readMeta("lastPublishedAt")).toBe("2026-11-01T14:02:00.000Z");
   });
 });

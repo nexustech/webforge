@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_EXPORT_CHOICES } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { ProjectStore } from "../src/index.js";
+import { collectGarbageAt } from "./support/collect-garbage.js";
 
 // Opening checks a project's content against the fingerprint every write records (#295). A write
 // that changed documents, assets or versions without recording it would make a healthy file open
@@ -34,11 +34,7 @@ const READERS = [
   "blobsReachedBy",
   "readAsset",
   "listAssets",
-  "readEditorMode",
-  "readExportChoices",
-  "readSiteCheckIgnored",
-  "readPublishDestinations",
-  "readLastPublishedAt",
+  "readMeta",
   "backupTo",
   "close",
 ];
@@ -82,12 +78,7 @@ const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
     store.saveVersion("Daily", "daily");
     return store.pruneAutoVersions(0);
   },
-  writeEditorMode: (store) => store.writeEditorMode("content"),
-  writeExportChoices: (store) => store.writeExportChoices(DEFAULT_EXPORT_CHOICES),
-  writeSiteCheckIgnored: (store) => store.writeSiteCheckIgnored(["brokenLinks:a"]),
-  writePublishDestinations: (store) => store.writePublishDestinations([]),
-  writeLastPublishedAt: (store) => store.writeLastPublishedAt("2026-10-30T10:00:00.000Z"),
-  collectGarbage: (store) => store.collectGarbage(),
+  writeMeta: (store) => store.writeMeta("editorMode", "content"),
 };
 
 describe("ProjectStore's writes (#295)", () => {
@@ -127,11 +118,11 @@ describe("ProjectStore's writes (#295)", () => {
     const data = new Uint8Array([1, 2, 3]);
     const blob = store.putBlob(data, "application/octet-stream");
     store.commit([{ type: "put", id: "page:home", kind: "page", content: { blob } }]);
-    store.collectGarbage();
+    collectGarbageAt(path);
     const before = readFileSync(path);
 
     // Nothing to collect, and a blob it already has.
-    expect(store.collectGarbage()).toEqual({ blobs: 0, bytes: 0, assets: 0 });
+    expect(collectGarbageAt(path)).toEqual({ blobs: 0, bytes: 0, assets: 0 });
     store.putBlob(data, "application/octet-stream");
     store.close();
 

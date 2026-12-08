@@ -33,7 +33,7 @@ async function recordLive(site: Pick<SiteStore, "withStore">, at: Date): Promise
   try {
     await site.withStore(
       "shared",
-      (store) => store.writeLastPublishedAt(at.toISOString()),
+      (store) => store.writeMeta("lastPublishedAt", at.toISOString()),
       () => undefined,
     );
   } catch (error) {
@@ -221,7 +221,9 @@ export function registerPublishRun(
                   versionId === undefined
                     ? undefined
                     : store.listVersions().find(({ id }) => id === versionId)?.publishedTo,
-                destination: store.readPublishDestinations().find(({ id }) => id === destinationId),
+                destination: store
+                  .readMeta("publishDestinations")
+                  .find(({ id }) => id === destinationId),
                 projectId: store.info.projectId,
               };
             },

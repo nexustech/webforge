@@ -211,7 +211,7 @@ describe("the versions IPC calls (4.6)", () => {
     await session.site(sessionId).withStore(
       "shared",
       (store) => {
-        store.writePublishDestinations([destination]);
+        store.writeMeta("publishDestinations", [destination]);
         store.recordPublish(summer?.id ?? "", at(destination.id));
         // Published to a destination removed since.
         store.recordPublish(spring?.id ?? "", at("0b9a8f6e-3c2d-4e1f-8a7b-6c5d4e3f2a10"));
