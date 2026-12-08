@@ -68,7 +68,8 @@ describe("scrollToTop (#2175)", () => {
     const { heading, scrolled, loaded } = list(120);
 
     const done = scrollToTop(heading);
-    await Promise.resolve();
+    // Long enough for a frame to pass, so only the wait for the fonts can hold the scroll back.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(scrolled).not.toHaveBeenCalled();
 
     loaded();
