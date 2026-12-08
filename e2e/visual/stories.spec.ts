@@ -198,6 +198,10 @@ const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([
   ["dialogs-style-this-groups--shadow-and-spacing--dark.png", 2175],
 ]);
 
+/** The file name of a story's screenshot in `theme`, on `device` when it's drawn on one. */
+const screenshotName = (id: string, theme: string, device?: Device) =>
+  device === undefined ? `${id}--${theme}.png` : `${id}--${theme}--${device.name}.png`;
+
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
   found.length > 0 &&
@@ -260,6 +264,23 @@ function playFailure(page: Page): Promise<string | null> {
       : null,
   );
 }
+
+// Every screenshot QUARANTINED_SCREENSHOTS names is one a story of some build can take (#2175):
+// one renamed or gone would stay skipped unseen.
+test("quarantines only screenshots there are", () => {
+  const names = new Set(
+    BUILDS.flatMap((build) =>
+      storiesOf(build).flatMap((story) =>
+        build.themes.flatMap((theme) =>
+          [undefined, ...build.devices, TABLET].map((device) =>
+            screenshotName(story.id, theme, device),
+          ),
+        ),
+      ),
+    ),
+  );
+  expect([...QUARANTINED_SCREENSHOTS.keys()].filter((name) => !names.has(name))).toEqual([]);
+});
 
 for (const build of BUILDS) {
   const all = storiesOf(build);
@@ -337,14 +358,6 @@ for (const build of BUILDS) {
     test("lists only stories there are in KNOWN_CUT (#1731)", () => {
       const ids = new Set(all.map((story) => story.id));
       expect([...KNOWN_CUT.keys()].filter((id) => !ids.has(id))).toEqual([]);
-    });
-
-    // Every screenshot QUARANTINED_SCREENSHOTS names is one a story takes (#2175).
-    test("quarantines only screenshots there are", () => {
-      const names = new Set(
-        all.flatMap((story) => build.themes.map((theme) => `${story.id}--${theme}.png`)),
-      );
-      expect([...QUARANTINED_SCREENSHOTS.keys()].filter((name) => !names.has(name))).toEqual([]);
     });
   }
 
@@ -486,10 +499,7 @@ for (const build of BUILDS) {
             await page.locator("[data-story-hover]").first().hover();
           }
           if (SCREENSHOTS && screenshot) {
-            const name =
-              device === undefined
-                ? `${story.id}--${theme}.png`
-                : `${story.id}--${theme}--${device.name}.png`;
+            const name = screenshotName(story.id, theme, device);
             const quarantined = QUARANTINED_SCREENSHOTS.get(name);
             if (quarantined === undefined) {
               await expect(page).toHaveScreenshot(name, { fullPage: true });
