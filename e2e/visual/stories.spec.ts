@@ -191,17 +191,37 @@ const KNOWN_CUT: ReadonlyMap<
 /**
  * Screenshots quarantined while a fault that comes and goes is found out (CLAUDE.md, _Tests_), by
  * file name, each with its issue. Only the screenshot is skipped: the story's other checks run,
- * and the report notes the skip. An entry comes out with the fix.
+ * and the report and the log note the skip. `--update` (`changed` or `all`) still takes it, so a
+ * change to the story can redraw it. An entry comes out with the fix.
  */
-const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([
-  // 1 px off on some runs, dark and light: fewer since scrollToTop, but not none (#2175).
-  ["dialogs-style-this-groups--shadow-and-spacing--dark.png", 2175],
-  ["dialogs-style-this-groups--shadow-and-spacing--light.png", 2175],
-]);
+const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map();
 
 /** The file name of a story's screenshot in `theme`, on `device` when it's drawn on one. */
 const screenshotName = (id: string, theme: string, device?: Device) =>
   device === undefined ? `${id}--${theme}.png` : `${id}--${theme}--${device.name}.png`;
+
+/**
+ * Each way the spec draws `story` of `build`: in each of its themes (one, for a story that shows
+ * its own theme, as it looks the same in every one), on each of its devices, or on none.
+ */
+function drawsOf(build: Build, story: { readonly tags: readonly string[] }) {
+  const themes = story.tags.includes("own-theme") ? build.themes.slice(0, 1) : build.themes;
+  const devices =
+    build.devices.length > 0 && story.tags.includes("tablet")
+      ? [...build.devices, TABLET]
+      : build.devices;
+  return themes.flatMap((theme) =>
+    (devices.length === 0 ? [undefined] : devices).map((device) => ({ theme, device })),
+  );
+}
+
+/**
+ * Whether a story of `build` drawn in `theme` is screenshotted: in the development presets; the
+ * curated themes' look is the theme stories' own screenshots (2.13), and the nightly run checks
+ * them with axe.
+ */
+const screenshotted = (build: Build, theme: string) =>
+  build.package !== "site-components" || PR_PRESETS.includes(theme);
 
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
@@ -272,11 +292,9 @@ test("quarantines only screenshots there are", () => {
   const names = new Set(
     BUILDS.flatMap((build) =>
       storiesOf(build).flatMap((story) =>
-        build.themes.flatMap((theme) =>
-          [undefined, ...build.devices, TABLET].map((device) =>
-            screenshotName(story.id, theme, device),
-          ),
-        ),
+        drawsOf(build, story)
+          .filter(({ theme }) => screenshotted(build, theme))
+          .map(({ theme, device }) => screenshotName(story.id, theme, device)),
       ),
     ),
   );
@@ -363,181 +381,170 @@ for (const build of BUILDS) {
   }
 
   for (const story of stories) {
-    // A story that shows its own theme (the themes' pages, 2.13) looks the same in every one.
-    const themes = story.tags.includes("own-theme") ? build.themes.slice(0, 1) : build.themes;
-    for (const theme of themes) {
-      const devices =
-        build.devices.length > 0 && story.tags.includes("tablet")
-          ? [...build.devices, TABLET]
-          : build.devices;
-      for (const device of devices.length === 0 ? [undefined] : devices) {
-        const shown = device === undefined ? theme : `${theme}, ${device.name}`;
-        test(`${story.title} › ${story.name} (${shown})`, async ({ page }) => {
-          const errors: string[] = [];
-          page.on("pageerror", (error) => errors.push(error.message));
+    for (const { theme, device } of drawsOf(build, story)) {
+      const shown = device === undefined ? theme : `${theme}, ${device.name}`;
+      test(`${story.title} › ${story.name} (${shown})`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
 
-          // Whole-window stories (the UI1 parity story) get a window-sized page, and those that
-          // show a dialog filling a large window (CT-11) a full-HD one.
-          if (story.tags.includes("full-window")) {
-            await page.setViewportSize({ width: 1280, height: 800 });
-          }
-          if (story.tags.includes("wide-window")) {
-            await page.setViewportSize({ width: 1920, height: 1080 });
-          }
-          // A dialog in the app's smallest window (#1172): its buttons stay in view.
-          if (story.tags.includes("short-window")) {
-            await page.setViewportSize({ width: 960, height: 600 });
-          }
-          if (device !== undefined) {
-            await page.setViewportSize({ width: device.width, height: device.height });
-          }
-          await showStory(page, build, story.id, theme);
-          expect(
-            await playsThrow(page),
-            `${story.title} › ${story.name} sets throwPlayFunctionExceptions back, so its play's ` +
-              "errors would go unseen: remove that setting from the story or its file (#1858)",
-          ).toBe(true);
-          // A story that draws after it renders says so until it has (the app's panelStory():
-          // its panels register in an effect), so a slow story is waited for, not failed (#365).
-          await expect(
-            page.locator('[data-story-state="drawing"]'),
-            `${story.title} › ${story.name} is still drawing: its panels never registered`,
-          ).toHaveCount(0, { timeout: 15_000 });
-          expect(
-            await playFailure(page),
-            `${story.title} › ${story.name} failed its checks`,
-          ).toBeNull();
-          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-          if (build.package === "site-components" && !story.tags.includes("own-theme")) {
-            // The preset's stylesheet is on the page (2.16): a theme that fails to load fails here,
-            // nightly too, where most presets have no screenshots to show it (PH2-16).
-            const stylesheet = await page
-              .locator("style#webforge-theme")
-              .evaluate((style) => style.textContent?.length ?? 0);
-            expect(stylesheet, `${theme}'s stylesheet`).toBeGreaterThan(1000);
-          }
-          await page.evaluate(() => document.fonts.ready);
+        // Whole-window stories (the UI1 parity story) get a window-sized page, and those that
+        // show a dialog filling a large window (CT-11) a full-HD one.
+        if (story.tags.includes("full-window")) {
+          await page.setViewportSize({ width: 1280, height: 800 });
+        }
+        if (story.tags.includes("wide-window")) {
+          await page.setViewportSize({ width: 1920, height: 1080 });
+        }
+        // A dialog in the app's smallest window (#1172): its buttons stay in view.
+        if (story.tags.includes("short-window")) {
+          await page.setViewportSize({ width: 960, height: 600 });
+        }
+        if (device !== undefined) {
+          await page.setViewportSize({ width: device.width, height: device.height });
+        }
+        await showStory(page, build, story.id, theme);
+        expect(
+          await playsThrow(page),
+          `${story.title} › ${story.name} sets throwPlayFunctionExceptions back, so its play's ` +
+            "errors would go unseen: remove that setting from the story or its file (#1858)",
+        ).toBe(true);
+        // A story that draws after it renders says so until it has (the app's panelStory():
+        // its panels register in an effect), so a slow story is waited for, not failed (#365).
+        await expect(
+          page.locator('[data-story-state="drawing"]'),
+          `${story.title} › ${story.name} is still drawing: its panels never registered`,
+        ).toHaveCount(0, { timeout: 15_000 });
+        expect(
+          await playFailure(page),
+          `${story.title} › ${story.name} failed its checks`,
+        ).toBeNull();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        if (build.package === "site-components" && !story.tags.includes("own-theme")) {
+          // The preset's stylesheet is on the page (2.16): a theme that fails to load fails here,
+          // nightly too, where most presets have no screenshots to show it (PH2-16).
+          const stylesheet = await page
+            .locator("style#webforge-theme")
+            .evaluate((style) => style.textContent?.length ?? 0);
+          expect(stylesheet, `${theme}'s stylesheet`).toBeGreaterThan(1000);
+        }
+        await page.evaluate(() => document.fonts.ready);
 
-          const results = await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-            .analyze();
-          // axe checked the story: a story that drew nothing passes no rule (PH2-16).
-          expect(results.passes.length, "axe checked the story").toBeGreaterThan(0);
-          const summarise = (violation: (typeof results.violations)[number]) =>
-            `${violation.id}: ${violation.nodes.map((node) => node.target).join(", ")}`;
-          const serious = results.violations.filter(
-            (violation) => violation.impact === "serious" || violation.impact === "critical",
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        // axe checked the story: a story that drew nothing passes no rule (PH2-16).
+        expect(results.passes.length, "axe checked the story").toBeGreaterThan(0);
+        const summarise = (violation: (typeof results.violations)[number]) =>
+          `${violation.id}: ${violation.nodes.map((node) => node.target).join(", ")}`;
+        const serious = results.violations.filter(
+          (violation) => violation.impact === "serious" || violation.impact === "critical",
+        );
+        const reported = build.contrastReported
+          ? serious.filter((violation) => violation.id === "color-contrast")
+          : [];
+        for (const violation of reported) {
+          test.info().annotations.push({ type: "contrast", description: summarise(violation) });
+          console.warn(`Contrast in ${story.id} (${theme}): ${summarise(violation)}`);
+        }
+        expect(serious.filter((violation) => !reported.includes(violation)).map(summarise)).toEqual(
+          [],
+        );
+        expect(errors).toEqual([]);
+
+        // Every dialog's footer follows the rule (#1444, docs/extending.md): other actions, the
+        // way out (Cancel or Close, filled grey), Back in a dialog of steps, then the primary.
+        if (build.package === "editor-ui") {
+          const footers = await page.evaluate(() =>
+            [
+              ...document.querySelectorAll<HTMLElement>(
+                '[data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]',
+              ),
+            ]
+              .filter((footer) => footer.checkVisibility())
+              .map((footer) =>
+                [...footer.querySelectorAll<HTMLElement>("button")]
+                  .filter((button) => button.checkVisibility())
+                  .map((button) => ({
+                    text: button.textContent?.trim() ?? "",
+                    variant: button.dataset.variant ?? "",
+                    wayOut: button.dataset.wayOut !== undefined,
+                  })),
+              ),
           );
-          const reported = build.contrastReported
-            ? serious.filter((violation) => violation.id === "color-contrast")
-            : [];
-          for (const violation of reported) {
-            test.info().annotations.push({ type: "contrast", description: summarise(violation) });
-            console.warn(`Contrast in ${story.id} (${theme}): ${summarise(violation)}`);
+          for (const buttons of footers) {
+            expect(footerFaults(buttons), `${story.title} › ${story.name}'s footer`).toEqual([]);
           }
-          expect(
-            serious.filter((violation) => !reported.includes(violation)).map(summarise),
-          ).toEqual([]);
-          expect(errors).toEqual([]);
 
-          // Every dialog's footer follows the rule (#1444, docs/extending.md): other actions, the
-          // way out (Cancel or Close, filled grey), Back in a dialog of steps, then the primary.
-          if (build.package === "editor-ui") {
-            const footers = await page.evaluate(() =>
-              [
-                ...document.querySelectorAll<HTMLElement>(
-                  '[data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]',
-                ),
-              ]
-                .filter((footer) => footer.checkVisibility())
-                .map((footer) =>
-                  [...footer.querySelectorAll<HTMLElement>("button")]
-                    .filter((button) => button.checkVisibility())
-                    .map((button) => ({
-                      text: button.textContent?.trim() ?? "",
-                      variant: button.dataset.variant ?? "",
-                      wayOut: button.dataset.wayOut !== undefined,
-                    })),
-                ),
+          // A confirmation's button is red only for what Undo can't bring back (#1445).
+          const red = await page.evaluate(() => {
+            const shown = [
+              ...document.querySelectorAll<HTMLElement>('[data-slot="alert-dialog-content"]'),
+            ].some((content) => content.checkVisibility());
+            if (!shown) return null;
+            return [
+              ...document.querySelectorAll<HTMLElement>('[data-slot="alert-dialog-footer"] button'),
+            ].some(
+              (button) => button.checkVisibility() && button.dataset.variant === "destructive",
             );
-            for (const buttons of footers) {
-              expect(footerFaults(buttons), `${story.title} › ${story.name}'s footer`).toEqual([]);
-            }
-
-            // A confirmation's button is red only for what Undo can't bring back (#1445).
-            const red = await page.evaluate(() => {
-              const shown = [
-                ...document.querySelectorAll<HTMLElement>('[data-slot="alert-dialog-content"]'),
-              ].some((content) => content.checkVisibility());
-              if (!shown) return null;
-              return [
-                ...document.querySelectorAll<HTMLElement>(
-                  '[data-slot="alert-dialog-footer"] button',
-                ),
-              ].some(
-                (button) => button.checkVisibility() && button.dataset.variant === "destructive",
-              );
-            });
-            if (red !== null) {
-              const outsideUndo = CONFIRMATIONS.get(story.id);
-              expect(
-                outsideUndo,
-                `${story.id} shows a confirmation: add it to CONFIRMATIONS, saying whether Undo can bring back what it does`,
-              ).toBeDefined();
-              expect(
-                red,
-                `${story.title} › ${story.name}: red only when Undo can't bring it back (T6)`,
-              ).toBe(outsideUndo);
-            }
-          }
-
-          // Screenshots in the development presets; the curated themes' look is the theme
-          // stories' own screenshots (2.13), and the nightly run checks them with axe.
-          const screenshot = build.package !== "site-components" || PR_PRESETS.includes(theme);
-          // A story tagged "hovered" is drawn with the pointer on what its play marked with
-          // `data-story-hover` (#1794): a hover's look, which a synthetic event can't give.
-          if (story.tags.includes("hovered")) {
-            await page.locator("[data-story-hover]").first().hover();
-          }
-          if (SCREENSHOTS && screenshot) {
-            const name = screenshotName(story.id, theme, device);
-            const quarantined = QUARANTINED_SCREENSHOTS.get(name);
-            if (quarantined === undefined) {
-              await expect(page).toHaveScreenshot(name, { fullPage: true });
-            } else {
-              test.info().annotations.push({ type: "quarantined", description: `#${quarantined}` });
-            }
-          }
-
-          // Every field, toggle row and switch has an edge at 3:1 on what it sits on, at rest
-          // (WCAG 1.4.11, #1683): `--control-edge`, which a control styled by hand would miss.
-          // After the screenshot, as moving the pointer away could change it.
-          if (build.package === "editor-ui") {
-            await page.mouse.move(0, 0);
+          });
+          if (red !== null) {
+            const outsideUndo = CONFIRMATIONS.get(story.id);
             expect(
-              await page.evaluate(controlEdgeFaults),
-              `${story.title} › ${story.name}: controls' edges under 3:1`,
-            ).toEqual([]);
-
-            // No text cut short without a tooltip to read it whole (#1865, UI rules §1, §8.4):
-            // `WithTooltip whenCut`. One filed and not yet fixed is in KNOWN_CUT.
-            const cut = await page.evaluate(cutTextFaults);
-            const found = cut.map(describeCut).join("; ");
-            const known = KNOWN_CUT.get(story.id);
-            if (known === undefined) {
-              expect(
-                cut.map(faultKey),
-                `${story.title} › ${story.name}: text cut short with no tooltip, or squeezed: ${found}`,
-              ).toEqual([]);
-            } else {
-              expect(
-                cutAsKnown(cut.map(faultKey), known.texts),
-                `${story.title} › ${story.name}: KNOWN_CUT allows #${known.issue}'s faults (${known.texts.join("; ")}): one not listed is new, and none means it's fixed, so remove its entry. Found: ${found || "none"}`,
-              ).toBe(true);
-            }
+              outsideUndo,
+              `${story.id} shows a confirmation: add it to CONFIRMATIONS, saying whether Undo can bring back what it does`,
+            ).toBeDefined();
+            expect(
+              red,
+              `${story.title} › ${story.name}: red only when Undo can't bring it back (T6)`,
+            ).toBe(outsideUndo);
           }
-        });
-      }
+        }
+
+        // A story tagged "hovered" is drawn with the pointer on what its play marked with
+        // `data-story-hover` (#1794): a hover's look, which a synthetic event can't give.
+        if (story.tags.includes("hovered")) {
+          await page.locator("[data-story-hover]").first().hover();
+        }
+        if (SCREENSHOTS && screenshotted(build, theme)) {
+          const name = screenshotName(story.id, theme, device);
+          const quarantined = QUARANTINED_SCREENSHOTS.get(name);
+          const updating = ["changed", "all"].includes(test.info().config.updateSnapshots);
+          if (quarantined === undefined || updating) {
+            await expect(page).toHaveScreenshot(name, { fullPage: true });
+          } else {
+            test.info().annotations.push({ type: "quarantined", description: `#${quarantined}` });
+            console.warn(`Screenshot ${name} skipped: quarantined (#${quarantined})`);
+          }
+        }
+
+        // Every field, toggle row and switch has an edge at 3:1 on what it sits on, at rest
+        // (WCAG 1.4.11, #1683): `--control-edge`, which a control styled by hand would miss.
+        // After the screenshot, as moving the pointer away could change it.
+        if (build.package === "editor-ui") {
+          await page.mouse.move(0, 0);
+          expect(
+            await page.evaluate(controlEdgeFaults),
+            `${story.title} › ${story.name}: controls' edges under 3:1`,
+          ).toEqual([]);
+
+          // No text cut short without a tooltip to read it whole (#1865, UI rules §1, §8.4):
+          // `WithTooltip whenCut`. One filed and not yet fixed is in KNOWN_CUT.
+          const cut = await page.evaluate(cutTextFaults);
+          const found = cut.map(describeCut).join("; ");
+          const known = KNOWN_CUT.get(story.id);
+          if (known === undefined) {
+            expect(
+              cut.map(faultKey),
+              `${story.title} › ${story.name}: text cut short with no tooltip, or squeezed: ${found}`,
+            ).toEqual([]);
+          } else {
+            expect(
+              cutAsKnown(cut.map(faultKey), known.texts),
+              `${story.title} › ${story.name}: KNOWN_CUT allows #${known.issue}'s faults (${known.texts.join("; ")}): one not listed is new, and none means it's fixed, so remove its entry. Found: ${found || "none"}`,
+            ).toBe(true);
+          }
+        }
+      });
     }
   }
 }

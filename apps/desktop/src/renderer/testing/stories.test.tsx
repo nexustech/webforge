@@ -76,6 +76,28 @@ describe("scrollToTop (#2175)", () => {
     expect(scrolled).toHaveBeenCalledWith({ block: "start" });
   });
 
+  it("lays the page out before it waits for the fonts, as a load starts only at layout", async () => {
+    const { heading, loaded } = list(120);
+    const order: string[] = [];
+    const { ready } = document.fonts;
+    Object.defineProperty(document, "fonts", {
+      get: () => {
+        order.push("fonts");
+        return { ready };
+      },
+      configurable: true,
+    });
+    heading.getBoundingClientRect = () => {
+      order.push("layout");
+      return new DOMRect();
+    };
+
+    loaded();
+    await scrollToTop(heading);
+
+    expect(order).toEqual(["layout", "fonts"]);
+  });
+
   it("puts the list it's in on a whole pixel", async () => {
     const { outer, heading, loaded } = list(120.6);
 
