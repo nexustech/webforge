@@ -15,7 +15,14 @@ const device: FormSpec<FormValues, unknown> = {
     width: z.coerce.number().int().min(320, "Use 320 or more.").max(2560, "Use 2560 or less."),
   }),
   toModel: (values) => values,
-  holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
+  // Its first problem's reason, as Add device's.
+  holdSave: (_values, problems) => {
+    const first = problems[0];
+    if (first === undefined) return false;
+    return first.path[0] === "name"
+      ? reason("form.held.noName")
+      : reason("canvasToolbar.addDevice.held.size", { min: 320, max: 2560 });
+  },
 };
 
 /** Site settings on tabs, checked when Save is pressed, as Site Settings are. */

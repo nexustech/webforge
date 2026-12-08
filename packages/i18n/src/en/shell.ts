@@ -50,6 +50,7 @@ export const shell = {
   // device's, a new or renamed theme's.
   "form.held.noName": "No name yet: type one first.",
   "form.held.nameTaken": "That name is taken: choose another.",
+  "form.held.tooLong": "“{label}” is too long: shorten it to {max} characters or fewer.",
   // The same, naming the field, where the form knows its label (#1737): as it's shown, in quotes.
   "form.error.emptyNamed": "Fill in “{label}”.",
   "form.error.tooShort": "Use at least {min} characters.",

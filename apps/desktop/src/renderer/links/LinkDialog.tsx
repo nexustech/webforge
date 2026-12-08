@@ -62,14 +62,14 @@ type LinkOutput = { readonly label: string } & LinkFieldChange & { readonly link
 const withScheme = (address: string) =>
   /^[a-z][a-z0-9+.-]*:/i.test(address) ? address : `https://${address}`;
 
+/** An issue's path as one key, `link.address`, as {@link MESSAGES} and {@link HELD} have them. */
+const pathKey = (path: readonly PropertyKey[]) => path.map(String).join(".");
+
 /**
  * The dialog's own wording for a value the model's link schema refuses (#391), by the path it
  * checks: an address, a number or a web address not in the form it should be, a page or document
  * not chosen. Too long or empty says so in the editor's general words (`form.error.*`).
  */
-/** An issue's path as one key, `link.address`, as {@link MESSAGES} and {@link HELD} have them. */
-const pathKey = (path: readonly PropertyKey[]) => path.map(String).join(".");
-
 const MESSAGES: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   "link.address": "link.error.email",
   "link.number": "link.error.phone",
@@ -373,11 +373,19 @@ function linkSpec(
     // Another page has other sections: its top first.
     adjust: (next, previous) => (next.pageId === previous.pageId ? next : { ...next, section: "" }),
     // Save off, saying why, until the link can be made (#1756).
-    holdSave: (_values, problems) => {
+    holdSave: (values, problems) => {
       const first = problems[0];
       if (first === undefined) return false;
+      // Too long is said as such, not as a link not made yet: a label or a subject it opened with.
+      const key = pathKey(first.path);
+      if (key === "label" && values.label.trim().length > MENU_LABEL_MAX) {
+        return reason("form.held.tooLong", { label: t("link.label"), max: MENU_LABEL_MAX });
+      }
+      if (key === "link.subject" && values.subject.trim().length > EMAIL_SUBJECT_MAX) {
+        return reason("form.held.tooLong", { label: t("link.subject"), max: EMAIL_SUBJECT_MAX });
+      }
       const held: Readonly<Partial<Record<string, (typeof HELD)[keyof typeof HELD]>>> = HELD;
-      return reason(held[pathKey(first.path)] ?? "link.held.other");
+      return reason(held[key] ?? "link.held.other");
     },
   };
 }

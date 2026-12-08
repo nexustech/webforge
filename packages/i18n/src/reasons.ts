@@ -75,6 +75,7 @@ export const DISABLED_REASON_KEYS = [
   "newSite.create.noName",
   "form.held.noName",
   "form.held.nameTaken",
+  "form.held.tooLong",
   "canvasToolbar.addDevice.held.size",
   "canvasToolbar.width.held",
   "link.held.page",

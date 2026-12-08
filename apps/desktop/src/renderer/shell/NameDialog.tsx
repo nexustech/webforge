@@ -54,8 +54,8 @@ type NameValues = { readonly name: string; readonly option: boolean };
 
 /**
  * Asks for a name: a page's when adding or renaming it, a folder's when moving a page into one, a
- * shared section's when saving one. A form (2.21): checked as the person types, against a schema
- * of the model's limit, so the editor's words say what is wrong.
+ * shared section's when saving one. A form (2.21): checked as the person leaves the field (#1756),
+ * against a schema of the model's limit, so the editor's words say what is wrong.
  */
 export function NameDialog({
   open,
@@ -116,10 +116,13 @@ export function NameDialog({
       const issue = typed === "" ? undefined : problem?.(typed);
       return issue === undefined ? [] : [{ path: ["name"], message: issue }];
     },
-    // Save off, saying why, while there's no name or it's taken (#1756).
+    // Save off, saying why, while there's no name, it's too long, or it's taken (#1756).
     holdSave: ({ name }, problems) => {
       if (problems.length === 0) return false;
-      return name.trim() === "" ? reason("form.held.noName") : reason("form.held.nameTaken");
+      const typed = name.trim();
+      if (typed === "") return reason("form.held.noName");
+      if (typed.length > maxLength) return reason("form.held.tooLong", { label, max: maxLength });
+      return reason("form.held.nameTaken");
     },
   };
   return (

@@ -41,7 +41,7 @@ function baseOf(value: string, site: ThemeTokens, own: readonly OwnTheme[]): The
 
 /**
  * Theme Studio's *New theme* (2.23, PH2-17): what it starts from (the site's theme, one of the
- * person's own, or a built-in one) and its name, checked as it's typed.
+ * person's own, or a built-in one) and its name, checked as the person leaves it (#1756).
  */
 function NewThemeDialog({
   site,
@@ -77,8 +77,13 @@ function NewThemeDialog({
     ],
     schema,
     toModel: (values) => values,
-    // A name is all it needs: own themes may share one (#1756).
-    holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
+    // A name is all it needs, within the limit: own themes may share one (#1756).
+    holdSave: ({ name }, problems) => {
+      if (problems.length === 0) return false;
+      return name.trim() === ""
+        ? reason("form.held.noName")
+        : reason("form.held.tooLong", { label: t("theme.own.name"), max: THEME_NAME_MAX });
+    },
   };
   return (
     <FormDialog

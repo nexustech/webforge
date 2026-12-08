@@ -12,7 +12,10 @@ type DeviceValues = { readonly name: string; readonly width: string; readonly he
 /** A size as typed, as the schema checks it: nothing while it's empty. */
 const sizeOf = (typed: string) => (typed.trim() === "" ? undefined : Number(typed));
 
-/** The form: a name, a width and a height, checked as the person types against the prefs' schema. */
+/**
+ * The form: a name, a width and a height, each checked as the person leaves it (#1756), against the
+ * prefs' schema.
+ */
 const SPEC: FormSpec<DeviceValues, NewDevice> = {
   fields: () => {
     const range = t("canvasToolbar.addDevice.range", DEVICE_SIZE);
