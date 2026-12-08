@@ -24,12 +24,16 @@
 // whole, through a literal ending in a dot that starts it, through a template whose fixed text
 // starts it, or as a plural through its base, in any tracked .ts, .tsx or .json outside the
 // catalogues. An entry of a list about keys (`REFUSAL_KEYS`) isn't a read; `UNUSED_KEY_EXCEPTIONS`
-// keeps a key on purpose, with why.
+// keeps a key on purpose, with why. Also with `--catalogue`, it fails on a file of the app's or a
+// package's source (not the catalogue's) that quotes a name before passing it to `t()`, through
+// `history.namedItem` or `“${…}`, as the message quotes its own placeholders and would show it
+// twice; `NAME_QUOTERS` lists the few that quote for a placeholder the catalogue's check doesn't
+// cover, with why, and an entry whose file no longer does fails too (#1941, #2151).
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseSync } from "@swc/core";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
@@ -587,6 +591,94 @@ export function formatUnquotedNames(violations: readonly UnquotedNameViolation[]
   ].join("\n");
 }
 
+/**
+ * The files that may quote a name before passing it to `t()` (#1941), with why. A message quotes
+ * its own name's placeholders, so a caller passes the name itself; these quote one for a
+ * placeholder the catalogue's check doesn't cover. Through `history.namedItem`, or by hand in a
+ * template literal (`“${title}”`).
+ */
+export const NAME_QUOTERS: Readonly<Record<string, string>> = {
+  "apps/desktop/src/renderer/editor/labels.ts":
+    "quotedName: {item}, a kind word or a name in quotes (D2)",
+  "apps/desktop/src/renderer/clipboard/element-clipboard.ts":
+    "the {item} of cantPaste and of a cut copy",
+  "apps/desktop/src/renderer/media/MediaPanel.tsx": "{names}, a list of names each in quotes",
+  "packages/commands/src/plan-command.ts": "{pages}, a list of names each in quotes",
+};
+
+/**
+ * Whether the name-quoting check reads `path`: the app's and every package's source but the
+ * catalogue's own (`packages/i18n`), tests and stories left out.
+ */
+export function isNameQuotingChecked(path: string): boolean {
+  return (
+    /^(apps\/desktop\/src|packages\/(?!i18n\/)[^/]+\/src)\//.test(path) &&
+    /\.tsx?$/.test(path) &&
+    !/\.(test|stories)\.tsx?$/.test(path)
+  );
+}
+
+/** The first line of `text` that quotes a name before `t()`, counted from 1, if one does. */
+function nameQuotingLine(text: string): number | undefined {
+  const at = text
+    .split("\n")
+    .findIndex((line) => line.includes('"history.namedItem"') || line.includes("“${"));
+  return at === -1 ? undefined : at + 1;
+}
+
+/** A file that quotes a name before `t()` without a reason, or a reason whose file no longer does. */
+export type NameQuoterViolation =
+  | { readonly kind: "unlisted"; readonly file: string; readonly line: number }
+  | { readonly kind: "stale"; readonly file: string };
+
+/**
+ * The files of `files` that quote a name before `t()` without an entry in `allowed`, and the
+ * entries whose file no longer does (#1941, #2151). Pure: `checkNameQuoters` reads the files.
+ */
+export function findNameQuoters(
+  files: readonly { readonly path: string; readonly text: string }[],
+  allowed: Readonly<Record<string, string>> = NAME_QUOTERS,
+): NameQuoterViolation[] {
+  const quoting = new Map<string, number>();
+  for (const { path, text } of files) {
+    if (!isNameQuotingChecked(path)) continue;
+    const line = nameQuotingLine(text);
+    if (line !== undefined) quoting.set(path, line);
+  }
+  return [
+    ...[...quoting]
+      .filter(([file]) => allowed[file] === undefined)
+      .map(([file, line]) => ({ kind: "unlisted" as const, file, line })),
+    ...Object.keys(allowed)
+      .filter((file) => !quoting.has(file))
+      .map((file) => ({ kind: "stale" as const, file })),
+  ].toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+}
+
+/** {@link findNameQuoters} over the repository's tracked source files under `root`. */
+export function checkNameQuoters(root: string): NameQuoterViolation[] {
+  return findNameQuoters(
+    trackedFiles(root)
+      .filter(isNameQuotingChecked)
+      .map((path) => ({ path, text: readFileSync(resolve(root, path), "utf8") })),
+  );
+}
+
+/** The report of files that quote a name before `t()`, and of entries to delete. */
+export function formatNameQuoters(violations: readonly NameQuoterViolation[]): string {
+  return [
+    `${violations.length} file(s) quote a name before t(), or are listed as doing so and no longer do (#1941):`,
+    ...violations.map((violation) =>
+      violation.kind === "unlisted"
+        ? `  ${violation.file}:${violation.line}  quotes a name before t() ("history.namedItem", or “\${…}” in a template)`
+        : `  NAME_QUOTERS in tools/src/check-ui-strings.ts: "${violation.file}" no longer quotes a name before t(): delete its entry`,
+    ),
+    "A message quotes its own name's placeholders, so pass the name itself, or it shows quoted",
+    "twice. Only for a placeholder the catalogue's check doesn't cover, add the file to",
+    "NAME_QUOTERS with why.",
+  ].join("\n");
+}
+
 /** A comment that lets the message under it through, with its reason. */
 const WORDS_ESCAPE = /^\s*\/\/\s*words:\s*(\S.*)$/;
 
@@ -817,7 +909,10 @@ export function checkUnusedKeys(folder: string, root: string): UnusedKeyViolatio
   ];
 }
 
-/** The repository's tracked .ts, .tsx and .json files, as paths from `root`. */
+/**
+ * The repository's tracked .ts, .tsx and .json files, as paths from `root`: those still on disk, as
+ * one deleted but not yet staged is still tracked, and reading it would stop the check.
+ */
 function trackedFiles(root: string): string[] {
   return execFileSync("git", ["ls-files", "-z", "--", "*.ts", "*.tsx", "*.json"], {
     cwd: root,
@@ -825,7 +920,7 @@ function trackedFiles(root: string): string[] {
     maxBuffer: 64 * 1024 * 1024,
   })
     .split("\0")
-    .filter((file) => file !== "");
+    .filter((file) => file !== "" && existsSync(resolve(root, file)));
 }
 
 /** The report of keys nothing reads, and of stale exceptions. */
@@ -1288,6 +1383,12 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  const quoters = catalogue === undefined ? [] : checkNameQuoters(process.cwd());
+  if (quoters.length > 0) {
+    console.error(formatNameQuoters(quoters));
+    process.exitCode = 1;
+    return;
+  }
   const words = catalogue === undefined ? [] : checkCatalogueWords(catalogue, process.cwd());
   const avoided = words.filter(failsWords);
   if (avoided.length > 0) {
@@ -1325,6 +1426,8 @@ function main(): void {
         `  ${violation.file}:${violation.line}  ${violation.where}: ${violation.escaped}`,
       );
     }
+    console.log("No source quotes a name before t() but these, each for its reason:");
+    for (const [file, why] of Object.entries(NAME_QUOTERS)) console.log(`  ${file}: ${why}`);
     console.log(`No message in ${catalogue} uses a word the glossary avoids. Let through:`);
     for (const violation of words) {
       console.log(
