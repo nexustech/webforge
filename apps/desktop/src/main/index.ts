@@ -36,3 +36,5 @@ void startApp(electron, {
     return electronUpdater(nsis);
   },
 });
+
+// A test of #2215: a change to main runs the macOS legs. Never merged.
