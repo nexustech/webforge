@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   type CallRecord,
   CallTally,
+  chatBody,
   createRecordingProxy,
+  forwardsClientKey,
   type ProxyOptions,
   worstCaseUsd,
 } from "./recording-proxy.js";
@@ -430,6 +432,100 @@ describe("CallTally", () => {
       toolCalls: 0,
       largestToolArgsChars: 0,
       costUsd: null,
+    });
+  });
+});
+
+describe("chatBody", () => {
+  const price = { promptUsdPerToken: 0.000003, completionUsdPerToken: 0.000015, requestUsd: 0.001 };
+
+  it("keeps only a chat call's own fields, and drops what could raise its cost", () => {
+    const body = chatBody(
+      {
+        model: "asked/model",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [],
+        stream: true,
+        temperature: 0.2,
+        plugins: [{ id: "web" }],
+        web_search_options: { search_context_size: "high" },
+        provider: { order: ["dearest"], zdr: false },
+        transforms: ["middle-out"],
+        unknown_field: 1,
+      },
+      4096,
+      { model: "priced/model", price, askCost: true },
+    );
+    expect(Object.keys(body).sort()).toEqual(
+      [
+        "max_tokens",
+        "messages",
+        "model",
+        "n",
+        "provider",
+        "stream",
+        "temperature",
+        "tools",
+        "usage",
+      ].sort(),
+    );
+    expect(body).toMatchObject({
+      model: "priced/model",
+      max_tokens: 4096,
+      n: 1,
+      usage: { include: true },
+    });
+  });
+
+  it("tells OpenRouter the most it may charge, and to keep nothing unless the client asked", () => {
+    expect(chatBody({}, 10, { price }).provider).toEqual({
+      zdr: true,
+      data_collection: "deny",
+      max_price: { prompt: 3, completion: 15, request: 0.001 },
+    });
+    expect(
+      chatBody({ provider: { zdr: false, data_collection: "allow" } }, 10, { price }).provider,
+    ).toMatchObject({ zdr: false, data_collection: "allow" });
+  });
+
+  it("holds a thinking budget within max_tokens, and adds no provider without a price", () => {
+    const body = chatBody({ reasoning: { effort: "high", max_tokens: 50_000 } }, 4096, {});
+    expect(body.reasoning).toEqual({ effort: "high", max_tokens: 4096 });
+    expect(body).not.toHaveProperty("provider");
+    expect(chatBody({ reasoning: "high" }, 10, {}).reasoning).toBe("high");
+  });
+});
+
+describe("forwardsClientKey", () => {
+  it("lets a client's key go over https or to this computer, never in the clear over a network", () => {
+    expect(forwardsClientKey("https://openrouter.ai/api/v1")).toBe(true);
+    expect(forwardsClientKey("http://127.0.0.1:1234/v1")).toBe(true);
+    expect(forwardsClientKey("http://localhost:1234/v1")).toBe(true);
+    expect(forwardsClientKey("http://[::1]:1234/v1")).toBe(true);
+    expect(forwardsClientKey("http://192.168.1.20:1234/v1")).toBe(false);
+    expect(forwardsClientKey("http://macbook.local:1234/v1")).toBe(false);
+  });
+});
+
+describe("createRecordingProxy: the body it sends with a price", () => {
+  it("drops plugins, search and unknown fields, and sets the price ceiling", async () => {
+    const seen = nothingSeen();
+    const { proxy } = await proxyFor({
+      upstream: await fakeUpstream(seen),
+      model: "json",
+      price: { promptUsdPerToken: 0, completionUsdPerToken: 0.000001, requestUsd: 0 },
+      costCapUsd: 1,
+    });
+    await (
+      await chat(proxy, "json", {
+        extra: { max_tokens: 100, plugins: [{ id: "web" }], web_search_options: {}, odd: 1 },
+      })
+    ).text();
+    expect(seen.calls[0]).not.toHaveProperty("plugins");
+    expect(seen.calls[0]).not.toHaveProperty("web_search_options");
+    expect(seen.calls[0]).not.toHaveProperty("odd");
+    expect(seen.calls[0]).toMatchObject({
+      provider: { zdr: true, data_collection: "deny", max_price: { completion: 1 } },
     });
   });
 });

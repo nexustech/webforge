@@ -175,8 +175,8 @@ const ROUTES: Readonly<Record<string, { readonly method: string; readonly path: 
 
 /**
  * The client's headers that go on; the rest (cookies) stay here. The client's `authorization` goes
- * on only when the proxy adds none of its own: a local server that wants a key gets the client's,
- * and OpenRouter gets the key typed for the run, never the client's.
+ * on only when the proxy adds none of its own, and only over https or to this computer
+ * ({@link forwardsClientKey}): OpenRouter gets the key typed for the run, never the client's.
  */
 const FORWARDED_HEADERS = ["content-type", "accept", "authorization"] as const;
 
@@ -198,6 +198,76 @@ export const worstCaseUsd = (
   (requestBytes + messages * TOKENS_A_MESSAGE) * price.promptUsdPerToken +
   maxTokens * price.completionUsdPerToken;
 
+/** The fields of a chat call that go on; any other (`provider`, `plugins`, `models`, `route`) stays. */
+const CHAT_FIELDS = [
+  "model",
+  "messages",
+  "tools",
+  "tool_choice",
+  "parallel_tool_calls",
+  "stream",
+  "stream_options",
+  "max_tokens",
+  "temperature",
+  "top_p",
+  "stop",
+  "seed",
+  "response_format",
+  "reasoning",
+] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The body a chat call goes on with: only {@link CHAT_FIELDS}, one answer of at most `maxTokens`
+ * (thinking included), to the model priced. With a price, OpenRouter is told the most it may charge
+ * (`provider.max_price`, in dollars a million tokens, and a call) and, as the assistant asks, to keep
+ * nothing (`zdr`, `data_collection`), unless the client asked otherwise.
+ */
+export function chatBody(
+  json: Readonly<Record<string, unknown>>,
+  maxTokens: number,
+  options: Pick<ProxyOptions, "model" | "price" | "askCost">,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const field of CHAT_FIELDS) {
+    if (field in json) body[field] = json[field];
+  }
+  if (isRecord(body.reasoning) && typeof body.reasoning.max_tokens === "number") {
+    body.reasoning = {
+      ...body.reasoning,
+      max_tokens: Math.min(body.reasoning.max_tokens, maxTokens),
+    };
+  }
+  if (options.model !== undefined) body.model = options.model;
+  body.max_tokens = maxTokens;
+  body.n = 1;
+  if (options.askCost) body.usage = { include: true };
+  if (options.price !== undefined) {
+    const asked = isRecord(json.provider) ? json.provider : {};
+    body.provider = {
+      zdr: typeof asked.zdr === "boolean" ? asked.zdr : true,
+      data_collection: asked.data_collection === "allow" ? "allow" : "deny",
+      max_price: {
+        prompt: options.price.promptUsdPerToken * 1_000_000,
+        completion: options.price.completionUsdPerToken * 1_000_000,
+        request: options.price.requestUsd,
+      },
+    };
+  }
+  return body;
+}
+
+/**
+ * Whether the client's own `authorization` may go on to `upstream`: only over https, or to this
+ * computer, so a key never crosses the network in the clear (to `http://mac:1234`, say).
+ */
+export function forwardsClientKey(upstream: string): boolean {
+  const url = new URL(upstream);
+  return url.protocol === "https:" || ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+}
+
 const refuse = (response: ServerResponse, status: number, message: string) => {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify({ error: { message } }));
@@ -214,6 +284,7 @@ export function createRecordingProxy(options: ProxyOptions): Server {
     throw new Error("A cost cap needs the model's price.");
   }
   const now = options.now ?? Date.now;
+  const clientKeyGoes = forwardsClientKey(options.upstream);
   let spent = 0;
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     void (async () => {
@@ -254,21 +325,8 @@ export function createRecordingProxy(options: ProxyOptions): Server {
         stream = fields.success ? fields.data.stream === true : false;
         const asked = fields.success ? fields.data.max_tokens : undefined;
         maxTokens = Math.min(asked ?? MAX_TOKENS_CEILING, MAX_TOKENS_CEILING);
-        // One answer, bounded by max_tokens alone, from the model priced, chosen by nothing else.
-        const {
-          max_completion_tokens: _limit,
-          models: _fallbacks,
-          route: _route,
-          ...rest
-        } = json as Record<string, unknown>;
         body = Buffer.from(
-          JSON.stringify({
-            ...rest,
-            ...(options.model === undefined ? {} : { model: options.model }),
-            max_tokens: maxTokens,
-            n: 1,
-            ...(options.askCost ? { usage: { include: true } } : {}),
-          }),
+          JSON.stringify(chatBody(json as Record<string, unknown>, maxTokens, options)),
         );
         const messages = fields.success ? (fields.data.messages?.length ?? 0) : 0;
         worst = options.price ? worstCaseUsd(options.price, body.length, messages, maxTokens) : 0;
@@ -293,6 +351,7 @@ export function createRecordingProxy(options: ProxyOptions): Server {
       const headers: Record<string, string> = {};
       for (const name of FORWARDED_HEADERS) {
         const value = request.headers[name];
+        if (name === "authorization" && !clientKeyGoes) continue;
         if (typeof value === "string") headers[name] = value;
       }
       const cancel = new AbortController();
