@@ -581,8 +581,9 @@ jobs:
         # mirror, which sometimes slows to a crawl (#2210). So, on Linux:
         # - On an exact cache hit, the runner image and Playwright are the ones the cache was filled
         #   on, and its .debs are what that run installed (new packages and the upgrades they
-        #   needed). apt installs those files with `--no-download`, then the browsers go in
-        #   without their packages. apt resolves them against the runner's own state, so a conflict
+        #   needed). apt installs those files with `--no-download`, and without what they only
+        #   recommend, as Playwright's own install does, then the browsers go in without their
+        #   packages. apt resolves them against the runner's own state, so a conflict
         #   with what this image has fails here, before anything changes, and `--no-remove` keeps it
         #   from removing anything. The files, not their names: by name, apt resolves against the
         #   image's older package lists and wants versions the cache doesn't hold.
@@ -605,7 +606,7 @@ jobs:
           if [ "$APT_HIT" = true ]; then
             debs=("$HOME"/apt-archives/*.deb)
             # No .debs: the image had every package already.
-            if [ ! -e "${debs[0]}" ] || sudo apt-get install --no-download --no-remove -y -q "${debs[@]}"; then
+            if [ ! -e "${debs[0]}" ] || sudo apt-get install --no-download --no-remove --no-install-recommends -y -q "${debs[@]}"; then
               echo "The system packages came from the cache."
               # shellcheck disable=SC2086
               pnpm --filter @webforge/e2e exec playwright install $BROWSERS
