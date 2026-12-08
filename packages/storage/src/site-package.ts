@@ -1,12 +1,7 @@
-import {
-  editorModeSchema,
-  exportChoicesSchema,
-  type SiteDoc,
-  siteCheckIgnoredSchema,
-  siteDocuments,
-} from "@webforge/model";
+import { type SiteDoc, siteDocuments } from "@webforge/model";
 import { z } from "zod";
 import { reachableBlobs } from "./blob-reach.js";
+import { META, PACKAGED_META, type PackagedMetaName } from "./meta.js";
 import type { ProjectStore } from "./project-store.js";
 import type { NewAsset, StoredBlob } from "./store-types.js";
 
@@ -16,8 +11,8 @@ import type { NewAsset, StoredBlob } from "./store-types.js";
 
 /**
  * What a project keeps beside its site that a package carries: the person's choices for the site,
- * which a lossless round trip keeps. Design or Content mode, the last export's choices and what
- * Site Check ignores.
+ * which a lossless round trip keeps, the settings `META` marks `packaged` (#1992). Design or Content
+ * mode, the last export's choices and what Site Check ignores.
  *
  * Not carried, so a package always opens as a new site: the project's id and creation time (the
  * new file has its own, so publishing tells the copy from the original, A8), its storage format,
@@ -25,11 +20,11 @@ import type { NewAsset, StoredBlob } from "./store-types.js";
  * the original's folder unasked), and its saved publish passwords and code trust, which the app
  * keeps in its own data under the project id (security review S1 and S2).
  */
-export const sitePackageProjectSchema = z.strictObject({
-  editorMode: editorModeSchema,
-  exportChoices: exportChoicesSchema,
-  siteCheckIgnored: siteCheckIgnoredSchema,
-});
+export const sitePackageProjectSchema = z.strictObject(
+  Object.fromEntries(PACKAGED_META.map((name) => [name, META[name].schema])) as {
+    [K in PackagedMetaName]: (typeof META)[K]["schema"];
+  },
+);
 
 /** See {@link sitePackageProjectSchema}. */
 export type SitePackageProject = z.infer<typeof sitePackageProjectSchema>;
@@ -50,11 +45,9 @@ export type SitePackage = {
 
 /** What `store` keeps beside its site that a package carries. */
 export function packageProject(store: ProjectStore): SitePackageProject {
-  return {
-    editorMode: store.readEditorMode(),
-    exportChoices: store.readExportChoices(),
-    siteCheckIgnored: store.readSiteCheckIgnored(),
-  };
+  return Object.fromEntries(
+    PACKAGED_META.map((name) => [name, store.readMeta(name)]),
+  ) as SitePackageProject;
 }
 
 /**
@@ -108,7 +101,5 @@ export function fillFromSitePackage(store: ProjectStore, pack: SitePackage): voi
   for (const file of pack.files) store.putBlob(file.data, file.mime);
   for (const item of pack.media) store.putAsset(item);
   store.saveSite(pack.site);
-  store.writeEditorMode(pack.project.editorMode);
-  store.writeExportChoices(pack.project.exportChoices);
-  store.writeSiteCheckIgnored(pack.project.siteCheckIgnored);
+  for (const name of PACKAGED_META) store.writeMeta(name, pack.project[name]);
 }
