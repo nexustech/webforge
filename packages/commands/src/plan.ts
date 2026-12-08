@@ -1,4 +1,5 @@
 import { type PageId, pageEntryOf, type SiteDoc } from "@webforge/model";
+import type { ThemeContrast } from "@webforge/themes";
 import type { ChangeKind, Confirmation, Refusal } from "./types.js";
 
 /** What a command will do: one undo step, and the confirmation it waits for, if any (D7). */
@@ -18,6 +19,8 @@ export type Plan = {
   readonly removesPages?: readonly PageId[];
   /** Where a new picture cleared the alt text that described the old one (#1371). */
   readonly clearedAlt?: readonly ClearedAlt[];
+  /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
+  readonly contrast?: ThemeContrast;
 };
 
 /** An element's image field whose alt text a new picture cleared (#1371). */

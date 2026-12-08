@@ -108,18 +108,26 @@ export type ContrastIssue = {
   readonly required: number;
 };
 
+/** A pair of a theme's colours, as {@link contrastIssues} measures it: which, and in which palette. */
+export type ContrastPair = Pick<ContrastIssue, "palette" | "background" | "foreground">;
+
 /**
  * The pairs of `tokens`' colours that fail WCAG AA (2.1), in the page's colours and then the
  * inverse sections' (the theme's own, or its fallback), for the Theme panel's contrast warnings
- * (2.3). An empty list: every pair passes.
+ * (2.3). An empty list: every pair passes. With `only`, just the pairs it keeps are measured: a
+ * theme change's answer (AS-6) tries a colour's shades against the pairs it's in, many times.
  */
-export function contrastIssues(tokens: ThemeTokens): ContrastIssue[] {
+export function contrastIssues(
+  tokens: ThemeTokens,
+  only?: (pair: ContrastPair) => boolean,
+): ContrastIssue[] {
   const palettes = [
     ["colors", tokens.colors],
     ["inverse", inverseColors(tokens)],
   ] as const;
   return palettes.flatMap(([palette, colors]) =>
     pairsOf(tokens).flatMap(([background, foreground, required]) => {
+      if (only !== undefined && !only({ palette, background, foreground })) return [];
       const ratio = contrastRatio(colors[foreground], colors[background]);
       return ratio < required
         ? [{ palette, background, foreground, ratio: Math.floor(ratio * 100) / 100, required }]
