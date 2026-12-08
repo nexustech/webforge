@@ -194,8 +194,9 @@ const KNOWN_CUT: ReadonlyMap<
  * and the report notes the skip. An entry comes out with the fix.
  */
 const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([
-  // 1 px off on some runs: the play scrolled before the fonts loaded (#2175).
+  // 1 px off on some runs, dark and light: fewer since scrollToTop, but not none (#2175).
   ["dialogs-style-this-groups--shadow-and-spacing--dark.png", 2175],
+  ["dialogs-style-this-groups--shadow-and-spacing--light.png", 2175],
 ]);
 
 /** The file name of a story's screenshot in `theme`, on `device` when it's drawn on one. */
