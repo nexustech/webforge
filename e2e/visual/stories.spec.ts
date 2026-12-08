@@ -188,6 +188,16 @@ const KNOWN_CUT: ReadonlyMap<
   { readonly issue: number; readonly texts: readonly (string | RegExp)[] }
 > = new Map();
 
+/**
+ * Screenshots quarantined while a fault that comes and goes is found out (CLAUDE.md, _Tests_), by
+ * file name, each with its issue. Only the screenshot is skipped: the story's other checks run,
+ * and the report notes the skip. An entry comes out with the fix.
+ */
+const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([
+  // 1 px off on some runs: the play scrolled before the fonts loaded (#2175).
+  ["dialogs-style-this-groups--shadow-and-spacing--dark.png", 2175],
+]);
+
 /** Whether `found`, the texts a story cuts, are some of its known ones, `texts`, and not none. */
 const cutAsKnown = (found: readonly string[], texts: readonly (string | RegExp)[]) =>
   found.length > 0 &&
@@ -327,6 +337,14 @@ for (const build of BUILDS) {
     test("lists only stories there are in KNOWN_CUT (#1731)", () => {
       const ids = new Set(all.map((story) => story.id));
       expect([...KNOWN_CUT.keys()].filter((id) => !ids.has(id))).toEqual([]);
+    });
+
+    // Every screenshot QUARANTINED_SCREENSHOTS names is one a story takes (#2175).
+    test("quarantines only screenshots there are", () => {
+      const names = new Set(
+        all.flatMap((story) => build.themes.map((theme) => `${story.id}--${theme}.png`)),
+      );
+      expect([...QUARANTINED_SCREENSHOTS.keys()].filter((name) => !names.has(name))).toEqual([]);
     });
   }
 
@@ -472,7 +490,12 @@ for (const build of BUILDS) {
               device === undefined
                 ? `${story.id}--${theme}.png`
                 : `${story.id}--${theme}--${device.name}.png`;
-            await expect(page).toHaveScreenshot(name, { fullPage: true });
+            const quarantined = QUARANTINED_SCREENSHOTS.get(name);
+            if (quarantined === undefined) {
+              await expect(page).toHaveScreenshot(name, { fullPage: true });
+            } else {
+              test.info().annotations.push({ type: "quarantined", description: `#${quarantined}` });
+            }
           }
 
           // Every field, toggle row and switch has an edge at 3:1 on what it sits on, at rest
