@@ -188,6 +188,7 @@ export const assistant = {
   "assistant.example.theme.warmer": "Make the site's colours warmer.",
   "assistant.example.theme.font": "Use a friendlier font for the headings.",
   "assistant.example.theme.corners": "Make the corners rounder.",
+  "assistant.example.theme.animation": "Add some animation to my site.",
   "assistant.examples.topic.search": "Search engines",
   "assistant.example.search.descriptions": "Write a search description for every page.",
   "assistant.example.search.title": "Give the Home page a title that says what we do and where.",

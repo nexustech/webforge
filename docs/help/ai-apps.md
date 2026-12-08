@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # AI apps
@@ -109,6 +109,8 @@ It can't change publishing, forms, analytics, Custom Code or search engines' ver
 ### Examples, never made-up facts
 
 An AI never passes off a made-up fact as yours. If it needs one you didn't give, such as a price, an opening time or a phone number, it writes an example, and {appName} marks that text as one. {appName} also marks any text that holds such a detail it can't find in what you told it, in [Site Settings](site-settings.md) or elsewhere on your site, whether the AI said so or not. A testimonial an AI writes is always an example. [Site Check](site-check.md)'s **Examples to check** lists each, and publishing waits until you've edited it or clicked **This Is Correct**. On the page, an example has a dotted violet outline and an **Example** chip (see [Examples](editing-on-the-page.md#examples)).
+
+An AI app is also told how the site's **Animations** work, as the [assistant](assistant.md) is: to set them for the whole site rather than section by section, to keep them gentle, and never to animate a page's main heading or first image, which visitors should see at once.
 
 Some changes ask you first, with **Allow**:
 
