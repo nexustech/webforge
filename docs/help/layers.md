@@ -4,7 +4,7 @@ id: layers
 title: Layers
 summary: See everything on the page as a list, and select, reorder, hide, leave off your website and rename it.
 related: [editing-on-the-page, header-and-footer, blog, keyboard-shortcuts]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Layers
@@ -19,7 +19,7 @@ It's the easiest way to reach something small or hidden, or to see how a page is
 
 - **Link:** a linked copy of a [shared section](header-and-footer.md#shared-sections). On the Header and Footer, it means they're on every page; on a blog's design, on every post.
 - **Lock:** the item can't be moved or deleted, only changed: the blog design's own sections.
-- **Sparkles:** the item moves in as visitors scroll to it: it has an entrance animation, or it's a section following the theme's [Animations](themes.md#animations).
+- **Sparkles:** the item is set to move in as visitors scroll to it: it has an entrance animation, or it's a section following the theme's [Animations](themes.md#animations). What's already on screen as a page opens shows at once, without moving in.
 - **Crossed-out name and a crossed-out eye:** the item isn't published. It's dimmed on the page, with a [Not published](editing-on-the-page.md#not-published) badge.
 - **Dimmed row:** the item is inside one that isn't published, so it isn't on your website either. Its own eye still says how it shows by itself, for when the item around it is shown again.
 - **Name in italics:** the item is hidden while you edit. It isn't on the page in the editor, but it's on your website.

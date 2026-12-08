@@ -70,7 +70,10 @@ export type Layer = {
    * are: a top-level section of a Blog's design (#936).
    */
   readonly locked?: boolean;
-  /** It has an entrance animation (UX-12, 2.12); Layers marks it. */
+  /**
+   * It's set to move in as visitors scroll to it (UX-12, 2.12), so Layers marks it: it has an
+   * entrance of its own, or it's a page's own section following the theme's Animations (5.46).
+   */
   readonly animated?: boolean;
   /**
    * The shared Header or Footer it is (#673): first or last on every page, marked as shared,

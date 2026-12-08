@@ -1,5 +1,6 @@
 import { type ThemeTokens, themeTokensSchema } from "@webforge/model";
 import { z } from "zod";
+import { named } from "./theme-words.js";
 
 /**
  * A theme token the Theme tab offers as a choice (2.3a, PH2-15): read from the model's theme
@@ -87,6 +88,13 @@ export const TOKEN_CONTROLS: readonly TokenControl[] = Object.entries(themeToken
 
 /** A token's name in the words' keys: `buttons.style`. */
 export const tokenKey = (control: TokenControl) => control.path.join(".");
+
+/**
+ * A token's help line, where it has one (`theme.token.<path>.help`): Animations' (5.46), under its
+ * row in the Theme tab and in Theme Studio.
+ */
+export const tokenHelp = (control: TokenControl): string | undefined =>
+  named(`theme.token.${tokenKey(control)}.help`);
 
 /**
  * The value of `control`'s token in `theme`. An optional token the theme doesn't set reads as its

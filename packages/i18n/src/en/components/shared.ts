@@ -35,7 +35,8 @@ export const shared = {
   // or an example starts on Subtle, Blank and older sites Off (MO-2, 5.47). The setting is the Theme
   // tab's Animations row (5.46), which the help line points to.
   "field.entrance.theme": "Same as theme",
-  "field.entrance.sectionHelp": "Same as theme follows the Theme tab's Animations.",
+  "field.entrance.sectionHelp":
+    "Same as theme follows the Theme tab's Animations, except inside another section. None never moves, and nothing moves for visitors who prefer less motion.",
   "field.entrance.none": "None",
   "field.entrance.fade": "Fade in",
   "field.entrance.slideUp": "Slide up",
