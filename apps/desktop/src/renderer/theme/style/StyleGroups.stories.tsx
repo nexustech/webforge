@@ -3,7 +3,7 @@ import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
 import { createPreferencesStore } from "../../shell/preferences-store.js";
-import { dialogStory } from "../../testing/stories.js";
+import { dialogStory, scrollToTop } from "../../testing/stories.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
 import { createStyleDialog } from "./style-state.js";
@@ -60,7 +60,7 @@ const groupStory = (
     // By its name, which leaves out the dot that marks a changed group (#1835).
     const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog");
     const heading = await within(dialog).findByRole("button", { name: group, expanded: true });
-    heading.scrollIntoView({ block: "start" });
+    await scrollToTop(heading);
   },
 });
 

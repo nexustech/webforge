@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PanelRegistry } from "../shell/panels.js";
-import { panelStory } from "./stories.js";
+import { panelStory, scrollToTop } from "./stories.js";
 
 afterEach(cleanup);
 
@@ -29,5 +29,59 @@ describe("panelStory (2.20, B6)", () => {
     expect(container.querySelector("[data-story-state]")?.getAttribute("data-story-state")).toBe(
       "drawing",
     );
+  });
+});
+
+describe("scrollToTop (#2175)", () => {
+  /** A list scrolled by `scrollIntoView` to `to`, in a document whose fonts load on `loaded`. */
+  function list(to: number) {
+    let loaded = () => {};
+    const ready = new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
+    Object.defineProperty(document, "fonts", { value: { ready }, configurable: true });
+    const outer = document.createElement("div");
+    const heading = document.createElement("h3");
+    outer.append(heading);
+    document.body.append(outer);
+    let top = 0;
+    Object.defineProperty(outer, "scrollTop", {
+      get: () => top,
+      set: (value: number) => {
+        top = value;
+      },
+      configurable: true,
+    });
+    const scrolled = vi.fn(() => {
+      top = to;
+    });
+    heading.scrollIntoView = scrolled;
+    return { outer, heading, scrolled, loaded };
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, "fonts");
+    document.body.replaceChildren();
+  });
+
+  it("scrolls only once the fonts have loaded", async () => {
+    const { heading, scrolled, loaded } = list(120);
+
+    const done = scrollToTop(heading);
+    await Promise.resolve();
+    expect(scrolled).not.toHaveBeenCalled();
+
+    loaded();
+    await done;
+    expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+  });
+
+  it("puts the list it's in on a whole pixel", async () => {
+    const { outer, heading, loaded } = list(120.6);
+
+    loaded();
+    await scrollToTop(heading);
+
+    expect(outer.scrollTop).toBe(121);
   });
 });
