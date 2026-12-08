@@ -34,7 +34,7 @@
 
 **Now (13 Nov 2026):** Phases 0–4 are done, and their milestones are closed on GitHub. Phase 5's milestone has 87 issues closed and 28 open: the plan items 0.1, 0.5 (its part 0.5b), 5.2, 5.4a, 5.7, 5.8 and the assistant's 6.9a–d, and 17 out of plan ([table under Phase 5](#out-of-plan-work-in-phase-5)). 0.5b, 5.2, 5.7 and 5.8 wait on code-signing enrolment (PH5-2).
 
-**7 Dec 2026:** the product owner's decisions on AI as the way in add eighteen items to Phase 5 (5.44 to 5.61, 26.5 days, PH5-7, [§3](#3-timeline)): animations, a trial of custom components, AI styling and the Theme Studio foundation. The same day the product owner adopted the custom-components build (PH5-8): F1 joins Phase 5 as 5.62 (4 days), after the first beta sessions, and C1–C16 go to Phase 9. On 8 Dec 2026 a trial joins it, 5.63 (2 days, PH5-9): a site from a description, measured with a local model before 5.49 merges. What is left of Phase 5 otherwise waits on code-signing enrolment (PH5-2).
+**7 Dec 2026:** the product owner's decisions on AI as the way in add eighteen items to Phase 5 (5.44 to 5.61, 26.5 days, PH5-7, [§3](#3-timeline)): animations, a trial of custom components, AI styling and the Theme Studio foundation. The same day the product owner adopted the custom-components build (PH5-8): F1 joins Phase 5 as 5.62 (4 days), after the first beta sessions, and C1–C16 go to Phase 9. On 8 Dec 2026 a trial joins Phase 5, 5.63 (2 days, PH5-9): a site from a description, measured with a local model before 5.49 merges. What is left of Phase 5 otherwise waits on code-signing enrolment (PH5-2).
 
 The workspaces: `apps/desktop`, and the packages `commands`, `editor-ui`, `engine`, `errors`, `help`, `history`, `i18n`, `mcp-bridge`, `model`, `pipeline`, `publish`, `site-check`, `site-components`, `storage`, `templates`, `test-utils` and `themes` ([architecture §4](01-architecture.md#4-package--module-structure-pnpm-monorepo)). Code size (approx. lines of TypeScript in each `src/`, tests and stories left out): desktop 70k · site-components 11k · model 8.3k · engine 7.6k · editor-ui 6.1k · pipeline 4.7k · i18n 4.5k · storage 2.8k · themes 2.6k · publish 2.5k · commands 2.3k · site-check 2.3k · test-utils 1.1k · history 0.8k · templates 0.7k · mcp-bridge 0.6k · help 0.4k · errors under 0.1k.
 
@@ -525,6 +525,8 @@ gantt
     5.46 Animations – the Theme tab's row :t5_46, after t5_44, 1d
     5.47 Animations – new sites on Subtle :t5_47, after t5_44, 0.5d
     5.48 AI – told about animations :t5_48, after t5_47, 0.5d
+    %% Added on 8 Dec 2026 (PH5-9); its baseline comes before 5.49 merges
+    5.63 Trial – a site from a description, measured :t5_63, after t5_47, 2d
     5.49 AI – design guidance :t5_49, after t5_48 t5_63, 1d
     5.50 Custom components – the trial :t5_50, after t5_43, 3d
     5.51 Custom components – a type check tried :t5_51, after t5_50, 0.5d
@@ -540,8 +542,6 @@ gantt
     5.61 Assistant – a subscription sign-in trial :t5_61, after t5_52, 1d
     %% Added on 7 Dec 2026 with the custom-components build (PH5-8). It waits for the first beta sessions, which run in 5.8 to 5.43's script; the chart can't draw a dependency on part of 5.8
     5.62 Custom components – the site's own list :t5_62, after t5_53 t5_43, 4d
-    %% Added on 8 Dec 2026 (PH5-9); its baseline comes before 5.49 merges
-    5.63 Trial – a site from a description, measured :t5_63, after t5_47, 2d
 ```
 
 ## 4. Start now: lead-time items
