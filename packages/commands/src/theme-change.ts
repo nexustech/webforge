@@ -2,6 +2,7 @@ import {
   isResponsiveValue,
   oklchSchema,
   type SiteDoc,
+  sameJson,
   type ThemeTokens,
   themeTokensSchema,
 } from "@webforge/model";
@@ -85,15 +86,6 @@ export type ThemeValueChange = {
   readonly after: unknown;
 };
 
-/** Whether `a` and `b` hold the same value, whatever the order of their keys. */
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) => same(Reflect.get(a, key), Reflect.get(b, key)));
-}
-
 /**
  * Whether the value at `path` is one value to an AI, not a group to look inside: a font, a colour
  * (in `colors`, `inverse` or anywhere else), a list, a value per screen size.
@@ -111,7 +103,7 @@ const isOneValue = (path: readonly string[], value: unknown) =>
 export function themeChanges(before: ThemeTokens, after: ThemeTokens): ThemeValueChange[] {
   const found: ThemeValueChange[] = [];
   const walk = (path: readonly string[], was: unknown, now: unknown) => {
-    if (same(was, now)) return;
+    if (sameJson(was, now)) return;
     if (path.length > 0 && (isOneValue(path, was) || isOneValue(path, now))) {
       found.push({ path: path.join("."), now: was ?? null, after: now ?? null });
       return;

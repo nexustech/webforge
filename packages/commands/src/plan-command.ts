@@ -225,7 +225,7 @@ export function planCommand(commands: Readonly<Record<string, Command>>) {
         });
       }
       const switches = switchesChanged(site, working);
-      // What the theme the whole plan leaves would make hard to read (AS-6), once, not per step.
+      // What the theme the whole plan leaves is hard to read in (AS-6): its last step's theme, not each.
       const contrast = summary.theme ? themeContrast(site.theme, working.theme) : undefined;
       return {
         action: input.title,
