@@ -9,7 +9,7 @@ import {
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { inverseColors } from "./colors.js";
-import { contrastIssues, readableShade } from "./contrast.js";
+import { type ContrastIssue, contrastIssues, readableShade } from "./contrast.js";
 import { CURATED_THEMES } from "./curated/index.js";
 import {
   MOST_CONTRAST_PAIRS,
@@ -25,18 +25,26 @@ const PALE: Oklch = { l: 0.85, c: 0.12, h: 150 };
 const withColors = (theme: ThemeTokens, colors: Partial<Record<ColorRole, Oklch>>) =>
   themeTokensSchema.parse({ ...theme, colors: { ...theme.colors, ...colors } });
 
-/** `theme` with a fix's tokens sent, as setThemeTokens merges them: a colour, or every reversed one. */
-function fixed(theme: ThemeTokens, tokens: Record<string, unknown>): ThemeTokens {
-  const { colors, inverse } = tokens as {
-    colors?: Partial<ThemeTokens["colors"]>;
-    inverse?: ThemeTokens["colors"];
-  };
-  return themeTokensSchema.parse({
-    ...theme,
-    colors: { ...theme.colors, ...colors },
-    ...(inverse === undefined ? {} : { inverse }),
-  });
+/**
+ * `theme` with a fix's tokens sent, as setThemeTokens merges them: page colours over the page's,
+ * and reversed ones over the theme's own, or as its own when it has none (which must then be all).
+ */
+function sent(theme: ThemeTokens, tokens: ThemeContrast["fixes"][string]["tokens"]): ThemeTokens {
+  return themeTokensSchema.parse(
+    "colors" in tokens
+      ? { ...theme, colors: { ...theme.colors, ...tokens.colors } }
+      : { ...theme, inverse: { ...theme.inverse, ...tokens.inverse } },
+  );
 }
+
+/** Whether `pair` reads in `theme`. */
+const reads = (theme: ThemeTokens, pair: ContrastIssue) =>
+  !contrastIssues(theme).some(
+    (issue) =>
+      issue.palette === pair.palette &&
+      issue.background === pair.background &&
+      issue.foreground === pair.foreground,
+  );
 
 /** The pairs of `theme` that fail with `role` in them, in `palette`. */
 const failingWith = (theme: ThemeTokens, palette: string, role: string) =>
@@ -61,14 +69,21 @@ describe("themeContrast (AS-6)", () => {
   });
 
   it("gives no fix for a colour no lightness makes readable", () => {
-    // Light's reversed main colour: on dark grounds, beside light text and its own light label.
+    // Light's reversed main colour: below AA on its reversed grounds at any lightness (#312).
     const contrast = reported(READS, DEFAULT_THEME);
-    const reversed = contrast.pairs.filter((pair) => pair.palette === "inverse");
+    const reversed = contrast.pairs.filter(
+      (pair) => pair.palette === "inverse" && pair.foreground === "primary",
+    );
     expect(reversed.length).toBeGreaterThan(0);
-    expect(readableShade(DEFAULT_THEME, "primary", "inverse")).toBeUndefined();
-    expect(
-      reversed.filter((pair) => pair.foreground === "primary" && pair.fix !== undefined),
-    ).toEqual([]);
+    expect(reversed.filter((pair) => pair.fix !== undefined)).toEqual([]);
+    const primary = inverseColors(DEFAULT_THEME).primary;
+    const withPrimary = (issue: ContrastIssue) =>
+      issue.palette === "inverse" &&
+      (issue.background === "primary" || issue.foreground === "primary");
+    for (let l = 0; l <= 1; l += 0.01) {
+      const tried = sent(DEFAULT_THEME, { inverse: { primary: { ...primary, l } } });
+      expect(contrastIssues(tried).some(withPrimary)).toBe(true);
+    }
   });
 
   it("lists each pair as Site Check's contrast rule finds it, with a shade of the colour the change set", () => {
@@ -85,7 +100,7 @@ describe("themeContrast (AS-6)", () => {
     expect(fix?.color).toEqual(readableShade(after, "primary"));
     expect(fix?.tokens).toEqual({ colors: { primary: fix?.color } });
     if (fix === undefined) throw new Error("no fix");
-    expect(failingWith(fixed(after, fix.tokens), "colors", "primary")).toEqual([]);
+    expect(failingWith(sent(after, fix.tokens), "colors", "primary")).toEqual([]);
   });
 
   it("lists the pairs the change made before those that failed already", () => {
@@ -123,23 +138,65 @@ describe("themeContrast (AS-6)", () => {
     expect(Object.keys(contrast.fixes).sort()).toEqual([...new Set(keys)].sort());
   });
 
-  it("puts a reversed colour right with the whole reversed palette, keeping every other colour", () => {
-    // No reversed colours of its own: they're worked out from the page's, neutral as the ground.
-    const before = themeTokensSchema.parse(withoutInverse);
-    const after = withColors(before, { "neutral-content": { l: 0.35, c: 0, h: 0 } });
-    const contrast = reported(before, after);
+  it("puts two reversed colours right with each colour alone, on a theme with its own", () => {
+    const own = inverseColors(READS);
+    // Reversed sections' text, and their main colour's label, each the colour under it.
+    const after = themeTokensSchema.parse({
+      ...READS,
+      inverse: { ...own, "base-content": own["base-100"], "primary-content": own.primary },
+    });
+    const contrast = reported(READS, after);
 
-    const reversed = contrast.pairs.find(
-      (pair) => pair.palette === "inverse" && pair.foreground === "base-content",
-    );
-    expect(reversed?.fix).toBe("inverse.base-content");
-    const fix = contrast.fixes["inverse.base-content"];
+    const text = contrast.fixes["inverse.base-content"];
+    const label = contrast.fixes["inverse.primary-content"];
+    if (text === undefined || label === undefined) throw new Error("no fixes");
+    expect(text.tokens).toEqual({ inverse: { "base-content": text.color } });
+    expect(label.tokens).toEqual({ inverse: { "primary-content": label.color } });
+    // Sent in turn, either way round, neither undoes the other.
+    for (const both of [
+      sent(sent(after, text.tokens), label.tokens),
+      sent(sent(after, label.tokens), text.tokens),
+    ]) {
+      expect(contrast.pairs.every((pair) => pair.fix === undefined || reads(both, pair))).toBe(
+        true,
+      );
+    }
+  });
+
+  /** A curated theme's colours with no reversed colours of its own: nine reversed pairs fail. */
+  const withoutOwn = themeTokensSchema.parse({ ...withoutInverse, colors: READS.colors });
+
+  it("puts a page colour right where reversed sections copy it too, on a theme without its own", () => {
+    // Neutral is reversed sections' ground: a pale one fails on the page and in them.
+    const after = withColors(withoutOwn, { neutral: PALE });
+    const contrast = reported(withoutOwn, after);
+
+    const made = contrast.pairs.filter((pair) => pair.new);
+    expect(made.some((pair) => pair.palette === "inverse")).toBe(true);
+    expect(made.every((pair) => pair.fix === "colors.neutral")).toBe(true);
+    const fix = contrast.fixes["colors.neutral"];
     if (fix === undefined) throw new Error("no fix");
-    expect(fix.tokens).toEqual({ inverse: { ...inverseColors(after), "base-content": fix.color } });
-    const sent = fixed(after, fix.tokens);
-    expect(failingWith(sent, "inverse", "base-content")).toEqual([]);
-    const { "base-content": _changed, ...others } = inverseColors(after);
-    expect(inverseColors(sent)).toMatchObject(others);
+    expect(fix.tokens).toEqual({ colors: { neutral: fix.color } });
+    const fixed = sent(after, fix.tokens);
+    expect(made.every((pair) => reads(fixed, pair))).toBe(true);
+  });
+
+  it("sends every reversed fix with the whole palette, the others' shades in it, on a theme without its own", () => {
+    // A near-black second colour: it reads on the page, not on reversed sections' dark ground.
+    const after = withColors(withoutOwn, { secondary: { l: 0, c: 0.2, h: 0 } });
+    const contrast = reported(withoutOwn, after);
+    const reversed = Object.entries(contrast.fixes).filter(([key]) => key.startsWith("inverse."));
+    expect(reversed.length).toBeGreaterThanOrEqual(2);
+    const [first, second] = reversed;
+    if (first === undefined || second === undefined) throw new Error("no fixes");
+    expect(first[1].tokens).toEqual(second[1].tokens);
+    expect(Object.keys("inverse" in first[1].tokens ? first[1].tokens.inverse : {})).toHaveLength(
+      COLOR_ROLES.length,
+    );
+    const both = sent(sent(after, first[1].tokens), second[1].tokens);
+    const given = contrast.pairs.filter((pair) => pair.fix === first[0] || pair.fix === second[0]);
+    expect(given.length).toBeGreaterThanOrEqual(2);
+    expect(given.every((pair) => reads(both, pair))).toBe(true);
   });
 
   const color = fc.record({
@@ -148,27 +205,36 @@ describe("themeContrast (AS-6)", () => {
     h: fc.double({ min: 0, max: 359, noNaN: true }),
   });
 
-  it("gives a fix that reads for every colour that has one, and none where no lightness does", () => {
+  const someRoles = fc.dictionary(fc.constantFrom(...COLOR_ROLES), color, { maxKeys: 3 });
+
+  it("gives fixes that, sent in any order, leave every pair they're given for reading", () => {
     fc.assert(
-      fc.property(fc.constantFrom(...COLOR_ROLES), color, (role, value) => {
-        const after = withColors(DEFAULT_THEME, { [role]: value });
-        const contrast = themeContrast(DEFAULT_THEME, after);
-        if (contrast === undefined) return;
-        for (const pair of contrast.pairs) {
-          const target =
-            pair.fix?.split(".")[1] ??
-            (pair.background === role && pair.foreground !== role
-              ? pair.background
-              : pair.foreground);
-          const fix = pair.fix === undefined ? undefined : contrast.fixes[pair.fix];
-          if (fix === undefined) {
-            expect(readableShade(after, target as ColorRole, pair.palette)).toBeUndefined();
-          } else {
-            expect(failingWith(fixed(after, fix.tokens), pair.palette, target)).toEqual([]);
+      fc.property(
+        fc.constantFrom(READS, withoutOwn),
+        someRoles,
+        someRoles,
+        fc.integer({ min: 0, max: 1000 }),
+        (before, page, reversed, seed) => {
+          const after = themeTokensSchema.parse({
+            ...before,
+            colors: { ...before.colors, ...page },
+            ...(before.inverse === undefined
+              ? {}
+              : { inverse: { ...before.inverse, ...reversed } }),
+          });
+          const contrast = themeContrast(before, after);
+          if (contrast === undefined) return;
+          themeContrastSchema.parse(contrast);
+          const fixes = Object.values(contrast.fixes);
+          // One order or another, as an app might send them.
+          const order = seed % 2 === 0 ? fixes : [...fixes].reverse();
+          const all = order.reduce((theme, fix) => sent(theme, fix.tokens), after);
+          for (const pair of contrast.pairs) {
+            if (pair.fix !== undefined) expect(reads(all, pair)).toBe(true);
           }
-        }
-      }),
-      { numRuns: 60 },
+        },
+      ),
+      { numRuns: 80 },
     );
   });
 });
