@@ -122,6 +122,19 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     expect(why()).toBe("");
   });
 
+  it("copies the message alone when the version and system can't be read, never waiting for good (#2023)", async () => {
+    const { api, copyText, open, user } = setUp("It froze");
+    vi.mocked(api.getReportInfo).mockRejectedValue(new Error("No details"));
+    const dialog = await open();
+    const copy = dialog.getByRole("button", { name: "Copy My Message" });
+    await vi.waitFor(() => expect(copy.getAttribute("aria-disabled")).toBe("false"));
+    expect(describedText(copy)).toBe("");
+    // Nothing said to be sent with it, as nothing is.
+    expect(dialog.queryByText(/Sent with it/)).toBeNull();
+    await user.click(copy);
+    expect(copyText).toHaveBeenCalledWith("It froze");
+  });
+
   it("keeps the message until it's cleared, opens it as an issue, and copies it", async () => {
     const { api, copyText, preferences, open, user } = setUp("Left from last time");
     const dialog = await open();

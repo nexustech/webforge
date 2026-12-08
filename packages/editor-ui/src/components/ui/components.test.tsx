@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AlertDialog,
@@ -570,6 +570,19 @@ describe("Tooltip", () => {
       </>,
     );
     expect(screen.getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("stays unavailable with an empty reason: only false or none makes it available (#2023)", async () => {
+    const onClick = vi.fn();
+    render(
+      <Button unavailable={"" as DisabledReasonText} onClick={onClick}>
+        Reset
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Reset" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.setup().click(button);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it("shows what it does, why it's off, or both, what it does first (#2023)", async () => {

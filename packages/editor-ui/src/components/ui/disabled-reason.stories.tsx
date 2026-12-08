@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
 import { ClipboardPasteIcon } from "lucide-react";
-import { Button } from "./button.js";
+import { Button, buttonVariants } from "./button.js";
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from "./command.js";
 import { DisabledReason, LabelWithReason, reasonRow, tipWithReason } from "./disabled-reason.js";
 import {
@@ -96,14 +96,16 @@ export const InATooltip: Story = {
     <div className="p-16">
       <Tooltip open>
         <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
+          {/* A plain one, aria-disabled as an unavailable Button is: a Button would bring its own
+              tooltip under this one. */}
+          <button
+            type="button"
             aria-label="Paste group"
-            unavailable={reason("editPanel.group.paste.nothing")}
+            aria-disabled="true"
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
           >
             <ClipboardPasteIcon />
-          </Button>
+          </button>
         </TooltipTrigger>
         <TooltipContent>
           {tipWithReason("Paste group", reason("editPanel.group.paste.nothing"))}

@@ -172,8 +172,9 @@ export const help = {
   "diagnostics.clear.nothing": "Nothing to clear yet.",
   // Why Clear… and Save Report… are off for the moment the counts are read (#2023).
   "diagnostics.reading": "Still reading the counts: wait a moment.",
-  // Why Save Report… is off while nothing is counted (#2023).
-  "diagnostics.save.nothing": "Nothing to save yet.",
+  // Why Save Report… is off while there's nothing to show, as the dialog says, or the counts
+  // couldn't be read (#2023).
+  "diagnostics.save.nothing": "Nothing to save yet: try again in a moment.",
   "diagnostics.status.saved": "Report saved. Attach it to your report or email.",
   "diagnostics.status.save-failed": "The report couldn't be saved. Try another folder.",
   "diagnostics.status.folder-failed": "The folder didn't open. Try again.",

@@ -101,7 +101,7 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     // Save Report… too: there's nothing to save (#2023).
     const save = dialog.getByRole("button", { name: "Save Report…" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(save)).toBe("Nothing to save yet.");
+    expect(describedText(save)).toBe("Nothing to save yet: try again in a moment.");
     await user.click(clear);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });

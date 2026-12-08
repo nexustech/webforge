@@ -201,7 +201,7 @@ export function DialogClose(props: ComponentProps<typeof DialogPrimitive.Close>)
 export function DialogCancel({
   children,
   ...props
-}: Omit<ButtonProps, "variant" | "type"> & {
+}: Omit<ButtonProps, "variant" | "type" | "unavailable"> & {
   readonly onClick: () => void;
 }) {
   return (
@@ -220,7 +220,7 @@ export function DialogCancel({
 export function DialogCloseButton({
   children,
   ...props
-}: Omit<ButtonProps, "variant" | "type" | "asChild">) {
+}: Omit<ButtonProps, "variant" | "type" | "asChild" | "unavailable">) {
   return (
     <DialogPrimitive.Close asChild>
       <Button type="button" variant="secondary" data-way-out="" {...props}>

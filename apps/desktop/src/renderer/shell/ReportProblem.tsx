@@ -43,7 +43,8 @@ export type ReportProblemDialogProps = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** The version and system sent with it, once main has said; where it can be sent. */
-  readonly info: ReportInfo | null;
+  /** The version and system sent with it: `null` while they're read, `"unreadable"` if they can't be. */
+  readonly info: ReportInfo | "unreadable" | null;
   readonly text: string;
   readonly onTextChange: (text: string) => void;
   /** The screenshot taken, as a small JPEG, or none. */
@@ -66,10 +67,13 @@ export type ReportProblemDialogProps = {
 export function ReportProblemDialog(props: ReportProblemDialogProps) {
   const id = useId();
   const { info, text, screenshot, status } = props;
+  // What's sent with the message, once read.
+  const details = info === null || info === "unreadable" ? undefined : info;
   const empty = text.trim() === "";
   // Why its buttons are off, said to the keyboard too (#1451).
   const why = empty && reason("help.report.writeFirst");
-  // Copy is also off for the moment the version and system are read, which says so (#2023).
+  // Copy is also off for the moment the version and system are read, which says so (#2023). If
+  // they can't be read, it copies the message alone.
   const copyWhy = why || (info === null && reason("help.report.copy.reading"));
   // Clear's own: "write first" would ask for what Clear removes (#1797).
   const clearWhy = empty && reason("help.report.clearNothing");
@@ -95,10 +99,13 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
               onChange={(event) => props.onTextChange(event.currentTarget.value)}
             />
           </div>
-          {info === null ? null : (
+          {details === undefined ? null : (
             <p className="m-0 text-sm text-muted-foreground">
               {t("help.report.sentWith", {
-                details: t("help.report.details", { version: info.version, system: info.system }),
+                details: t("help.report.details", {
+                  version: details.version,
+                  system: details.system,
+                }),
               })}
             </p>
           )}
@@ -149,7 +156,7 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
           <Button variant="outline" unavailable={copyWhy} onClick={props.onCopy}>
             {t("help.report.copy")}
           </Button>
-          {info?.mail === true ? (
+          {details?.mail === true ? (
             <Button variant="outline" unavailable={why} onClick={() => props.onOpen("mail")}>
               {t("help.report.mail")}
             </Button>
@@ -190,7 +197,7 @@ const nextPaint = () =>
 export function ReportProblem({ api, copyText, preferences }: ReportProblemProps) {
   const registry = useCommandRegistry();
   const [open, setOpen] = useState(false);
-  const [info, setInfo] = useState<ReportInfo | null>(null);
+  const [info, setInfo] = useState<ReportInfo | "unreadable" | null>(null);
   const [text, setText] = useState(() => preferences.getState().preferences.reportDraft);
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -219,9 +226,11 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
         run: () => {
           setStatus(null);
           setOpen(true);
-          api
-            .getReportInfo()
-            .then(setInfo, (error: unknown) => reportFailure("report.info", error));
+          api.getReportInfo().then(setInfo, (error: unknown) => {
+            reportFailure("report.info", error);
+            // Not "still reading" for good: Copy then copies the message alone (#2023).
+            setInfo("unreadable");
+          });
         },
       }),
     [registry, api],
@@ -256,7 +265,7 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
       status={status}
       onCopy={() => {
         if (info === null) return;
-        void copyText(reportText(text, info)).then(
+        void copyText(info === "unreadable" ? text.trim() : reportText(text, info)).then(
           () => setStatus("copied"),
           (error: unknown) => reportFailure("report.copy", error),
         );

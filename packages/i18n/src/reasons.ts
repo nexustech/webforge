@@ -88,7 +88,6 @@ export const REASONS_WITHOUT_ACTION = [
   "command.openRecent.isOpen",
   "editPanel.group.reset.nothing",
   "diagnostics.clear.nothing",
-  "diagnostics.save.nothing",
   "assistant.newConversation.empty",
   "theme.components.none",
   "versionHistory.savingFirst.reason",
