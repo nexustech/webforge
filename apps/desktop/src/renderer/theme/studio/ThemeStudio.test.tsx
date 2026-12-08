@@ -382,10 +382,13 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     // No draft's bar, and nothing to compare: what shows is the theme.
     expect(dialog().queryByRole("button", { name: "Apply Changes" })).toBeNull();
     expect(dialog().queryByRole("radio", { name: "Theme now" })).toBeNull();
-    // The reset is in the bar, always there (#1517): unavailable while nothing is set, saying why.
+    // The reset is in the bar, always there (#1517): unavailable while nothing is set, saying
+    // what it does, then why it's off (#2023).
     const reset = () => dialog().getByRole("button", { name: "Reset Button to Default" });
     expect(reset().getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(reset())).toBe(t("theme.components.none", { item: "Button" }));
+    expect(describedText(reset())).toBe(
+      `${t("theme.components.resetHelp", { item: "Button" })} ${t("theme.components.none", { item: "Button" })}`,
+    );
     expect(kinds().querySelector('option[value="Button"]')?.textContent).toBe("Button");
 
     await user.selectOptions(button().getByRole("combobox", { name: "Corners" }), "full");
@@ -413,7 +416,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     expect(corners.closest("[data-field]")?.querySelector("[data-changed-dot]")).not.toBeNull();
     expect(corners.closest("[data-field]")?.textContent).toContain("Set here");
     expect(reset().getAttribute("aria-disabled")).toBe("false");
-    // Available, its tooltip says what it does instead (#1796: `availableTooltip`).
+    // Available, its tooltip says what it does alone.
     await act(async () => {
       reset().focus();
     });

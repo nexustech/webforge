@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { t } from "@webforge/i18n";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DIAGNOSTIC_COUNTS } from "../../shared/diagnostic-counts.js";
 import type { Diagnostics } from "../../shared/diagnostics.js";
@@ -64,6 +65,29 @@ function setUp() {
 }
 
 describe("Help › Diagnostics… (5.41, BD-2)", () => {
+  it("says why Clear… and Save Report… are off for the moment the counts are read (#2023)", async () => {
+    const { api, open } = setUp();
+    let read: () => void = () => undefined;
+    vi.mocked(api.getDiagnostics).mockImplementation(
+      () =>
+        new Promise((done) => {
+          read = () => done(SHOWN);
+        }),
+    );
+    const dialog = await open();
+    const why = (name: string) => describedText(dialog.getByRole("button", { name }));
+    for (const name of ["Clear…", "Save Report…"]) {
+      expect(dialog.getByRole("button", { name }).getAttribute("aria-disabled"), name).toBe("true");
+      expect(why(name), name).toBe("Still reading the counts: wait a moment.");
+    }
+    await act(async () => read());
+    for (const name of ["Clear…", "Save Report…"]) {
+      expect(dialog.getByRole("button", { name }).getAttribute("aria-disabled"), name).toBe(
+        "false",
+      );
+    }
+  });
+
   it("says why Clear… is off while nothing is counted, and asks nothing (#1451)", async () => {
     const { api, open, user } = setUp();
     vi.mocked(api.getDiagnostics).mockResolvedValue(null);
@@ -74,6 +98,10 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(document.getElementById(clear.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       "Nothing to clear yet.",
     );
+    // Save Report… too: there's nothing to save (#2023).
+    const save = dialog.getByRole("button", { name: "Save Report…" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(save)).toBe("Nothing to save yet: try again in a moment.");
     await user.click(clear);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });

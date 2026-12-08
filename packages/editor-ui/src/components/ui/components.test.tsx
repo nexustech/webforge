@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AlertDialog,
@@ -535,7 +535,7 @@ describe("Tooltip", () => {
     const onClick = vi.fn();
     const user = userEvent.setup();
     const view = render(
-      <Button tooltip={NOTHING_CHANGED} unavailable onClick={onClick}>
+      <Button unavailable={NOTHING_CHANGED} onClick={onClick}>
         Reset
       </Button>,
     );
@@ -551,7 +551,7 @@ describe("Tooltip", () => {
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
     view.rerender(
-      <Button tooltip={NOTHING_CHANGED} unavailable={false} onClick={onClick}>
+      <Button unavailable={false} onClick={onClick}>
         Reset
       </Button>,
     );
@@ -559,54 +559,62 @@ describe("Tooltip", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("takes its reason from reason() only while unavailable, any tooltip otherwise (#1796)", () => {
-    // Written out, the first's reason wouldn't be held to UR-11's form. TypeScript says "Types of
-    // property 'tooltip' are incompatible. Type 'string' is not assignable to type
-    // 'DisabledReasonText'."
+  it("is unavailable only with a reason from reason(), never a bare true or text written out (#1796, #2023)", () => {
     render(
       <>
-        {/* @ts-expect-error: a reason comes from reason(key) only. */}
-        <Button unavailable tooltip="Nothing to undo.">
-          Undo
-        </Button>
-        <Button tooltip="Undo (Ctrl+Z)">Redo</Button>
+        {/* @ts-expect-error: "Type 'true' is not assignable to type 'false | DisabledReasonText'": a control that's off says why (UR-11). */}
+        <Button unavailable>Undo</Button>
+        {/* @ts-expect-error: "Type 'string' is not assignable to type 'false | DisabledReasonText'": a reason comes from reason(key) only. */}
+        <Button unavailable="Nothing to undo.">Redo</Button>
+        <Button tooltip="Undo (Ctrl+Z)">Cut</Button>
       </>,
     );
-    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(screen.getAllByRole("button")).toHaveLength(3);
   });
 
-  it("says what it does while available and why while not, from availableTooltip and tooltip (#1796)", async () => {
+  it("stays unavailable with an empty reason: only false or none makes it available (#2023)", async () => {
+    const onClick = vi.fn();
+    render(
+      <Button unavailable={"" as DisabledReasonText} onClick={onClick}>
+        Reset
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Reset" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.setup().click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("shows what it does, why it's off, or both, what it does first (#2023)", async () => {
+    const tip = "Every button takes the theme's colours again.";
     const reset = (off: boolean) => (
-      <Button
-        unavailable={off}
-        tooltip={off ? NOTHING_CHANGED : undefined}
-        availableTooltip="Every button takes the theme's colours again."
-      >
+      <Button tooltip={tip} unavailable={off && NOTHING_CHANGED}>
         Reset
       </Button>
     );
     const view = render(reset(false));
     const button = screen.getByRole("button", { name: "Reset" });
+    const description = () =>
+      document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+    // What it does alone, while it's available.
     await act(async () => {
       button.focus();
     });
-    expect((await screen.findByRole("tooltip")).textContent).toBe(
-      "Every button takes the theme's colours again.",
-    );
+    expect((await screen.findByRole("tooltip")).textContent).toBe(tip);
+
+    // Both while it's off: what it does, then why, as tipWithReason says them, on the same button.
     view.rerender(reset(true));
-    // The same button, now described by why it's off, and never by what it does.
     expect(screen.getByRole("button", { name: "Reset" })).toBe(button);
-    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    expect(description?.textContent).toBe(NOTHING_CHANGED);
+    expect(description()).toBe(`${tip} ${NOTHING_CHANGED}`);
+
+    // Why alone, where it has no tooltip.
+    view.rerender(<Button unavailable={NOTHING_CHANGED}>Reset</Button>);
+    expect(description()).toBe(NOTHING_CHANGED);
   });
 
   it("says why only while unavailable, without remounting the button as the reason comes and goes (#1451)", async () => {
     const user = userEvent.setup();
-    const button = (off: boolean) => (
-      <Button unavailable={off} tooltip={off ? WRITE_FIRST : undefined}>
-        Copy
-      </Button>
-    );
+    const button = (off: boolean) => <Button unavailable={off && WRITE_FIRST}>Copy</Button>;
     const view = render(button(true));
     const copy = screen.getByRole("button", { name: "Copy" });
     const describedBy = () => copy.getAttribute("aria-describedby") ?? "";
@@ -631,9 +639,7 @@ describe("Tooltip", () => {
     const menu = (off: boolean) => (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button unavailable={off} tooltip={off ? FULL : undefined}>
-            Add Destination
-          </Button>
+          <Button unavailable={off && FULL}>Add Destination</Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem>Netlify…</DropdownMenuItem>

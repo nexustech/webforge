@@ -159,8 +159,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
                 <Button
                   size="sm"
                   type="submit"
-                  unavailable={!limitValid}
-                  tooltip={limitValid ? undefined : reason("assistant.settings.setLimit.invalid")}
+                  unavailable={!limitValid && reason("assistant.settings.setLimit.invalid")}
                 >
                   {t("assistant.settings.setLimit")}
                 </Button>
