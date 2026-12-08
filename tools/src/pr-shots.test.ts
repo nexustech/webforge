@@ -200,4 +200,23 @@ describe("publish", () => {
     expect(() => publish(io, REQUEST)).toThrow();
     expect(disposed).toEqual([0]);
   });
+
+  it("pushes nothing when it can't name the repository for the links", () => {
+    const { io, calls } = fakeIo({ remote: [undefined], commits: [NEW] });
+    const noRepo: Io = {
+      ...io,
+      gh: () => {
+        throw new Error("no GitHub remote");
+      },
+    };
+    expect(() => publish(noRepo, REQUEST)).toThrow("no GitHub remote");
+    expect(calls).toEqual([]);
+  });
+
+  it("leaves brackets out of an image's text", () => {
+    const { io } = fakeIo({ remote: [undefined], commits: [NEW] });
+    expect(publish(io, { pr: 1, files: [{ path: "/a[1].png", name: "a[1].png" }] })).toBe(
+      `![a1.png](https://github.com/nexustech/webforge/blob/${NEW}/1/a%5B1%5D.png?raw=true)`,
+    );
+  });
 });

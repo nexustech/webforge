@@ -109,6 +109,8 @@ function buildCommit(io: Io, request: Request, parent: string | undefined): stri
  */
 export function publish(io: Io, request: Request): string {
   const ref = `${SHOTS_REF}/${request.pr}`;
+  // Read first, so a push is never left without the links that show it.
+  const repo = io.gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
   let parent = remoteCommit(io.git, ref);
   let commit = buildCommit(io, request, parent);
   try {
@@ -122,11 +124,11 @@ export function publish(io: Io, request: Request): string {
     commit = buildCommit(io, request, parent);
     io.git(["push", "origin", `${commit}:${ref}`]);
   }
-  const repo = io.gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
   return request.files
     .map(
       (file) =>
-        `![${file.name}](https://github.com/${repo}/blob/${commit}/${request.pr}/${encodeURIComponent(file.name)}?raw=true)`,
+        // Brackets would end the image's text early.
+        `![${file.name.replace(/[[\]]/g, "")}](https://github.com/${repo}/blob/${commit}/${request.pr}/${encodeURIComponent(file.name)}?raw=true)`,
     )
     .join("\n");
 }
