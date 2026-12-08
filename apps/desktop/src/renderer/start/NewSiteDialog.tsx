@@ -229,11 +229,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
       <DialogFooter>
         <DialogCancel onClick={onCancel}>{t("newSite.cancel")}</DialogCancel>
         {/* Off without a name, saying so (#1451); the form's submit checks it too, for Enter. */}
-        <Button
-          type="submit"
-          unavailable={trimmed === ""}
-          tooltip={trimmed === "" ? reason("newSite.create.noName") : undefined}
-        >
+        <Button type="submit" unavailable={trimmed === "" && reason("newSite.create.noName")}>
           {t("newSite.create")}
         </Button>
       </DialogFooter>

@@ -131,15 +131,13 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           <Button
             size="sm"
             type="submit"
-            unavailable={url === undefined}
-            tooltip={
-              url === undefined
-                ? reason(
-                    address.trim() === ""
-                      ? "assistant.provider.save.noAddress"
-                      : "assistant.provider.save.badAddress",
-                  )
-                : undefined
+            unavailable={
+              url === undefined &&
+              reason(
+                address.trim() === ""
+                  ? "assistant.provider.save.noAddress"
+                  : "assistant.provider.save.badAddress",
+              )
             }
           >
             {t("assistant.provider.useServer")}
@@ -188,8 +186,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
             <Button
               size="sm"
               type="submit"
-              unavailable={code.trim() === ""}
-              tooltip={code.trim() === "" ? reason("assistant.signIn.finish.empty") : undefined}
+              unavailable={code.trim() === "" && reason("assistant.signIn.finish.empty")}
             >
               {t("assistant.signIn.finish")}
             </Button>
@@ -237,8 +234,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           <Button
             size="sm"
             type="submit"
-            unavailable={key === ""}
-            tooltip={key === "" ? reason("assistant.provider.saveKey.empty") : undefined}
+            unavailable={key === "" && reason("assistant.provider.saveKey.empty")}
           >
             {t("assistant.provider.saveKey")}
           </Button>

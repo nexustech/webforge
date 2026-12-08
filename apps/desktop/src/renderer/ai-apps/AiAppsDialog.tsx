@@ -688,8 +688,7 @@ export function AiAppsDialog({
             // Off until AI apps may connect, saying so to the keyboard too (#1451).
             <Button
               variant="outline"
-              unavailable={!enabled}
-              tooltip={enabled ? undefined : reason("aiApps.add.off")}
+              unavailable={!enabled && reason("aiApps.add.off")}
               onClick={() => choose(DEFAULT_CLIENT)}
             >
               {t("aiApps.add")}

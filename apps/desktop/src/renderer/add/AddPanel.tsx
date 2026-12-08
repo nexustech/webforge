@@ -173,7 +173,7 @@ function AddButton({
       variant="ghost"
       // Relative: the canvas's drag handle covers the button.
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
-      {...(why === undefined ? { disabled } : { unavailable: true, tooltip: why })}
+      {...(why === undefined ? { disabled } : { unavailable: why })}
       onClick={() => onAdd(item.type)}
     >
       <Icon aria-hidden className="text-muted-foreground" />

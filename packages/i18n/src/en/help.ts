@@ -171,6 +171,11 @@ export const help = {
   "diagnostics.clear": "Clear…",
   // Why Clear… is off, while nothing is counted (#1451).
   "diagnostics.clear.nothing": "Nothing to clear yet.",
+  // Why Clear… and Save Report… are off for the moment the counts are read (#2023).
+  "diagnostics.reading": "Still reading the counts: wait a moment.",
+  // Why Save Report… is off while there's nothing to show, as the dialog says, or the counts
+  // couldn't be read (#2023).
+  "diagnostics.save.nothing": "Nothing to save yet: try again in a moment.",
   "diagnostics.status.saved": "Report saved. Attach it to your report or email.",
   "diagnostics.status.save-failed": "The report couldn't be saved. Try another folder.",
   "diagnostics.status.folder-failed": "The folder didn't open. Try again.",
@@ -211,11 +216,15 @@ export const help = {
   "help.report.writeFirst": "Nothing written yet: say what happened first.",
   // Why Clear Message is off while the message is empty: there's nothing to do (#1797).
   "help.report.clearNothing": "Nothing to clear.",
+  // Why Copy My Message is off for the moment the version and system are read (#2023).
+  "help.report.copy.reading": "Still reading your version and system: wait a moment.",
   "help.report.clear": "Clear Message",
   "help.report.copy": "Copy My Message",
   "help.report.issue": "Open a GitHub Issue",
   "help.report.mail": "Write an Email",
   "help.report.status.copied": "Copied, with the version and system.",
+  "help.report.status.copied-alone":
+    "Copied. Your version and system couldn't be read, so they aren't in it.",
   "help.report.status.opened-issue":
     "The form opened in your browser, filled in. Send it from there, then clear your message here.",
   "help.report.status.opened-mail":

@@ -109,8 +109,7 @@ export function StylesheetPanel({
         <Button
           size="sm"
           variant="outline"
-          unavailable={!hasSelection}
-          tooltip={hasSelection ? undefined : reason("stylesheet.target.none")}
+          unavailable={!hasSelection && reason("stylesheet.target.none")}
           onClick={onTarget}
         >
           <CrosshairIcon aria-hidden="true" />
@@ -119,8 +118,7 @@ export function StylesheetPanel({
         <Button
           size="sm"
           variant="outline"
-          unavailable={!hasSelection}
-          tooltip={hasSelection ? undefined : reason("stylesheet.target.none")}
+          unavailable={!hasSelection && reason("stylesheet.target.none")}
           onClick={onMoveLook}
         >
           <PaintbrushIcon aria-hidden="true" />

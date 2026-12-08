@@ -477,14 +477,14 @@ export function PublishDialog({
   const editedSettings =
     edited?.destination.kind === "file-transfer" ? edited.destination.settings : undefined;
   const editedNetlify = edited?.destination.kind === "netlify" ? edited.destination : undefined;
-  const cannotAdd =
-    listed === undefined || listed === "unreadable" || listed.length >= PUBLISH_DESTINATIONS_MAX;
-  // Why Add Destination is off at the limit, to the keyboard too (#1451). While the list loads it's
-  // off for a moment with no reason; one that can't be read hides it, and says so.
+  // Why Add Destination is off, to the keyboard too (#1451): for the moment the list is read
+  // (#2023), or at the limit. A list that can't be read hides it, and says so.
   const whyNotAdd =
-    Array.isArray(listed) && listed.length >= PUBLISH_DESTINATIONS_MAX
-      ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
-      : undefined;
+    listed === undefined
+      ? reason("publish.destinations.add.reading")
+      : Array.isArray(listed) && listed.length >= PUBLISH_DESTINATIONS_MAX
+        ? reason("publish.destinations.failed.full", { max: PUBLISH_DESTINATIONS_MAX })
+        : false;
 
   // A Netlify destination is published to here only with 4.2's IPC.
   const canEdit = ({ destination }: ListedDestination) =>
@@ -642,8 +642,7 @@ export function PublishDialog({
                 {listed === "unreadable" || listed?.length === 0 ? null : netlify === undefined ? (
                   <Button
                     variant="outline"
-                    unavailable={cannotAdd}
-                    tooltip={whyNotAdd}
+                    unavailable={whyNotAdd}
                     data-destination-add=""
                     onClick={() => edit({ kind: "file-transfer", listed: undefined }, ADD_BUTTON)}
                   >
@@ -655,12 +654,7 @@ export function PublishDialog({
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       {/* Unavailable holds the menu closed too, as Radix opens it on pointer down. */}
-                      <Button
-                        variant="outline"
-                        unavailable={cannotAdd}
-                        tooltip={whyNotAdd}
-                        data-destination-add=""
-                      >
+                      <Button variant="outline" unavailable={whyNotAdd} data-destination-add="">
                         {t("publish.destinations.add")}
                         <ChevronDownIcon aria-hidden />
                       </Button>
