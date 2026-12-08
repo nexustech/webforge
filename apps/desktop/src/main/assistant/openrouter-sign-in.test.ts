@@ -75,7 +75,9 @@ async function authUrl(fake: ReturnType<typeof openRouter>): Promise<URL> {
 
 /**
  * Makes the next binds of `::1` fail with `codes`, in turn, as another program holding the port
- * or a computer without IPv6 would; gives the `127.0.0.1` listeners made meanwhile, and their ports.
+ * or a computer without IPv6 would; gives the `127.0.0.1` listeners made meanwhile, their ports,
+ * and the port the sign-in asked for at each `::1` bind, stubbed or not (#2188). A port browsers
+ * refuse is given up before any `::1` bind (`onUsablePort`), so those asks are exact.
  *
  * Once the codes run out, `::1` is bound at a port the system picks (0), not the one the sign-in
  * drew: on a busy machine another program may hold that one at `::1`, and the sign-in would draw
@@ -83,14 +85,20 @@ async function authUrl(fake: ReturnType<typeof openRouter>): Promise<URL> {
  * to `127.0.0.1`, so nothing here uses the `::1` listener's port. That the sign-in pairs `::1` on
  * the browser's port is checked by "listens at ::1 too, on the port the browser is sent to".
  */
-function failIpv6Binds(...codes: string[]): { loopback4: Server[]; ports: number[] } {
+function failIpv6Binds(...codes: string[]): {
+  loopback4: Server[];
+  ports: number[];
+  ipv6Asked: number[];
+} {
   const loopback4: Server[] = [];
   const ports: number[] = [];
+  const ipv6Asked: number[] = [];
   const realListen = Server.prototype.listen;
   vi.spyOn(Server.prototype, "listen").mockImplementation(function (
     this: Server,
     ...args: unknown[]
   ) {
+    if (args[1] === "::1") ipv6Asked.push(Number(args[0]));
     const code = args[1] === "::1" ? codes.shift() : undefined;
     if (code !== undefined) {
       process.nextTick(() => this.emit("error", Object.assign(new Error(code), { code })));
@@ -103,7 +111,7 @@ function failIpv6Binds(...codes: string[]): { loopback4: Server[]; ports: number
     }
     return Reflect.apply(realListen, this, args) as Server;
   });
-  return { loopback4, ports };
+  return { loopback4, ports, ipv6Asked };
 }
 
 describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
@@ -160,6 +168,7 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
     expect(await signedIn).toMatchObject({ status: "signed-in" });
   });
 
+  // It needs an IPv6 loopback, which CI's three systems and the development machines have.
   it("listens at ::1 too, on the port the browser is sent to", async () => {
     const fake = openRouter();
     const signedIn = signInWith(fake).start("browser");
@@ -176,7 +185,7 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
   });
 
   it("draws another port when another program holds the first at ::1, where localhost may go", async () => {
-    const { loopback4, ports } = failIpv6Binds("EADDRINUSE", "EADDRINUSE");
+    const { loopback4, ports, ipv6Asked } = failIpv6Binds("EADDRINUSE", "EADDRINUSE");
     const fake = openRouter();
     const signedIn = signInWith(fake).start("browser");
     const url = await authUrl(fake);
@@ -187,6 +196,9 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
     expect(loopback4.at(-1)?.listening).toBe(true);
     const callback = new URL(url.searchParams.get("callback_url") ?? "");
     expect(Number(callback.port)).toBe(ports.at(-1));
+    // Three tries at ::1, the last paired on the port the browser is sent to.
+    expect(ipv6Asked).toHaveLength(3);
+    expect(ipv6Asked.at(-1)).toBe(Number(callback.port));
     const page = await get(`${callback}?code=the-code&state=${url.searchParams.get("state")}`);
     expect(page.status).toBe(200);
     expect(await signedIn).toEqual({ status: "signed-in", key: "sk-or-v1-new" });
@@ -205,7 +217,7 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
   });
 
   it("carries on at 127.0.0.1 alone on a computer without IPv6", async () => {
-    const { loopback4, ports } = failIpv6Binds("EADDRNOTAVAIL");
+    const { loopback4, ports, ipv6Asked } = failIpv6Binds("EADDRNOTAVAIL");
     const fake = openRouter();
     const signedIn = signInWith(fake).start("browser");
     const url = await authUrl(fake);
@@ -215,19 +227,35 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
     expect(loopback4.at(-1)?.listening).toBe(true);
     const callback = new URL(url.searchParams.get("callback_url") ?? "");
     expect(Number(callback.port)).toBe(ports.at(-1));
+    // Alone: one try at ::1, on that port, and no other drawn for it.
+    expect(ipv6Asked).toEqual([Number(callback.port)]);
     const page = await get(`${callback}?code=the-code&state=${url.searchParams.get("state")}`);
     expect(page.status).toBe(200);
     expect(await signedIn).toEqual({ status: "signed-in", key: "sk-or-v1-new" });
   });
 
-  it("ends as failed when ::1 stays taken, or won't bind for another reason", async () => {
-    failIpv6Binds("EADDRINUSE", "EADDRINUSE", "EADDRINUSE", "EADDRINUSE", "EADDRINUSE");
+  it("ends as failed when ::1 stays taken", async () => {
+    const { ipv6Asked } = failIpv6Binds(
+      "EADDRINUSE",
+      "EADDRINUSE",
+      "EADDRINUSE",
+      "EADDRINUSE",
+      "EADDRINUSE",
+    );
     const fake = openRouter();
     expect(await signInWith(fake).start("browser")).toEqual({ status: "failed" });
     expect(fake.opened).toHaveLength(0);
+    expect(ipv6Asked).toHaveLength(5);
+  });
 
-    failIpv6Binds("EACCES");
-    expect(await signInWith(openRouter()).start("browser")).toEqual({ status: "failed" });
+  // Its own test: `failIpv6Binds` spies on `listen`, so a second call in one test would spy on
+  // its own spy and recurse (#2188).
+  it("ends as failed when ::1 won't bind for another reason", async () => {
+    const { ipv6Asked } = failIpv6Binds("EACCES");
+    const fake = openRouter();
+    expect(await signInWith(fake).start("browser")).toEqual({ status: "failed" });
+    expect(fake.opened).toHaveLength(0);
+    expect(ipv6Asked).toHaveLength(1);
   });
 
   it("signs in with a pasted code where the browser can't call back, and takes a retry", async () => {
