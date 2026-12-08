@@ -211,4 +211,4 @@ Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and listed in `spe
 
 QS-13 (the wait) was not put and is still for decision. QS-14 proposes nothing.
 
-**Filed** as [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9, a group issue split when that phase is planned. Read against the code, three things it needs don't exist: a site that isn't saved until **Keep**, consent for a site with no id yet, and the assistant's setup reached from the start screen; and DG-4's briefs are a new harness, as no test calls a real model.
+**Filed** as [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9, a group issue split when that phase is planned. Read against the code, three things it needs don't exist: a site that isn't saved until **Keep**, consent for a site with no id yet, and the assistant's setup reached from the start screen; and DG-4's briefs are a new harness, as no test calls a real model. DG-4 moved to 5.63 [#2177](https://github.com/nexustech/webforge/issues/2177) on 8 Dec 2026 (PH5-9), a trial in Phase 5 with a local model, which also measures whether a whole site fits one reply.

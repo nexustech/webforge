@@ -1,6 +1,6 @@
 # Better-designed sites from AI: Impeccable, and what to take from it
 
-**Status:** 🟡 Partly decided 2026-12-07 ([§9](#9-decisions)): DG-1 and DG-4 are adopted; the others are still for decision. Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`).
+**Status:** 🟡 Partly decided 2026-12-07 ([§9](#9-decisions)): DG-1 and DG-4 are adopted; the others are still for decision. Recorded in `spec/02` §7 items 87 and 89; DG-1 and DG-4 are planned in `spec/04` §3 (PH5-7, PH5-9).
 
 **Date:** 2026-12-03
 
@@ -106,4 +106,4 @@ About 5 days for all of it.
 | DG-1 | ✅ **Adopted, before v1.0** (product owner, 2026-12-07): the shared design guidance, with MO-3's lines on animation in it. Item M5b of the [implementation plan](../../docs/reviews/2026-12-07-motion-and-ai-plan.md)                                                      |
 | DG-4 | ✅ **Adopted** (product owner, 2026-12-07, as QS-12 of [product/09 §8](09-quick-start-wizard.md#8-addendum-a-site-from-a-description)): the set of briefs to measure against, run before _Describe your site_ ships. Recorded in `spec/02` §7 item 87; not yet in the plan |
 
-DG-1 is plan item 5.49 [#2087](https://github.com/nexustech/webforge/issues/2087) (PH5-7); DG-4 is part of [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9. DG-2, DG-3, DG-5 and DG-6 are still for decision. MO-3 of [product/33](33-motion-and-ai.md), adopted on 7 Dec 2026, was written as lines in DG-1's text.
+DG-1 is plan item 5.49 [#2087](https://github.com/nexustech/webforge/issues/2087) (PH5-7); DG-4 is plan item 5.63 [#2177](https://github.com/nexustech/webforge/issues/2177) (PH5-9, 8 Dec 2026): run now as a trial in Phase 5 with a local model only, its baseline before 5.49 merges; it was the first part of [#2124](https://github.com/nexustech/webforge/issues/2124), in Phase 9. DG-2, DG-3, DG-5 and DG-6 are still for decision. MO-3 of [product/33](33-motion-and-ai.md), adopted on 7 Dec 2026, was written as lines in DG-1's text.
