@@ -166,6 +166,17 @@ export function Form<V extends FormValues, Out>({
 
   const after = form.spec.after?.(form.values, { validate: form.validate, show }) ?? {};
   const leave = useLeaveAfterPress(form.leave);
+  // The fields whose problem has shown. Each is read out as it first shows, as the field is left
+  // (#1756), so a screen reader hears it on the way to the next field: the field's own
+  // `aria-invalid` and description are read only once the focus comes back. Never again on a key,
+  // nor after a Save, whose footer says what to fix and focuses the first.
+  const [said, setSaid] = useState<ReadonlySet<string>>(() => new Set());
+  const unsaid = fields
+    .filter((field) => !said.has(field.name) && issueOf(field, issues) !== undefined)
+    .map(({ name }) => name);
+  useEffect(() => {
+    if (unsaid.length > 0) setSaid((before) => new Set([...before, ...unsaid]));
+  });
   const row = (field: FormField) => (
     <FormFieldRow
       key={field.name}
@@ -183,6 +194,7 @@ export function Form<V extends FormValues, Out>({
         if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
       }}
       onLeave={() => leave(field.name)}
+      announce={form.attempts === 0 && !said.has(field.name)}
       after={after[field.name]}
     />
   );
@@ -417,10 +429,11 @@ const WAY_OUT = "[data-way-out]";
  * form, so its problem shows (UR-3, #1756). Not while it stays inside the field (a list's next
  * control), not for the dialog's way out (Cancel, Close, the X), which mustn't flash a problem as
  * the dialog goes, and not for another dialog over this one ("Discard your changes?"). The focus
- * going nowhere (a click on the dialog's background) is moving on.
+ * going nowhere in the window (a click on the dialog's background) is moving on; the window losing
+ * it (Alt+Tab, a system file dialog) isn't, as the focus comes back to the field.
  */
 function leftFor(field: HTMLElement, next: EventTarget | null): boolean {
-  if (!(next instanceof Element)) return true;
+  if (!(next instanceof Element)) return field.ownerDocument.hasFocus();
   if (field.contains(next) || next.closest(WAY_OUT) !== null) return false;
   const dialog = field.closest('[role="dialog"], [role="alertdialog"]');
   return dialog === null || dialog.contains(next);
@@ -434,19 +447,18 @@ function leftFor(field: HTMLElement, next: EventTarget | null): boolean {
 function useLeaveAfterPress(leave: (name: string) => void): (name: string) => void {
   const pressed = useRef(false);
   useEffect(() => {
-    const press = () => {
-      pressed.current = true;
+    // The main button's press only: a right-click opens a menu, whose release may never come.
+    const press = (event: PointerEvent) => {
+      if (event.button === 0) pressed.current = true;
     };
     const release = () => {
       pressed.current = false;
     };
     document.addEventListener("pointerdown", press, true);
-    document.addEventListener("pointerup", release, true);
-    document.addEventListener("pointercancel", release, true);
+    const stop = whenPressEnds(release, { always: true });
     return () => {
       document.removeEventListener("pointerdown", press, true);
-      document.removeEventListener("pointerup", release, true);
-      document.removeEventListener("pointercancel", release, true);
+      stop();
     };
   }, []);
   return (name) => {
@@ -454,15 +466,34 @@ function useLeaveAfterPress(leave: (name: string) => void): (name: string) => vo
       leave(name);
       return;
     }
-    const released = () => {
-      document.removeEventListener("pointerup", released, true);
-      document.removeEventListener("pointercancel", released, true);
-      // After the click, which the browser sends straight after the release, in the same task.
-      setTimeout(() => leave(name), 0);
-    };
-    document.addEventListener("pointerup", released, true);
-    document.addEventListener("pointercancel", released, true);
+    // After the click, which the browser sends straight after the release, in the same task.
+    whenPressEnds(() => setTimeout(() => leave(name), 0));
   };
+}
+
+/**
+ * The ways a press ends: its release, or, where that never comes (a menu or a system popup taking
+ * the pointer, the window losing the focus), its click, a context menu, a cancel or the blur.
+ */
+const PRESS_ENDS = ["pointerup", "pointercancel", "click", "contextmenu"] as const;
+
+/**
+ * Calls `ended` when a press ends ({@link PRESS_ENDS}): once, or `always`, each time, until the
+ * returned function stops it.
+ */
+function whenPressEnds(ended: () => void, { always = false } = {}): () => void {
+  const view = document.defaultView;
+  const handle = () => {
+    if (!always) stop();
+    ended();
+  };
+  const stop = () => {
+    for (const type of PRESS_ENDS) document.removeEventListener(type, handle, true);
+    view?.removeEventListener("blur", handle);
+  };
+  for (const type of PRESS_ENDS) document.addEventListener(type, handle, true);
+  view?.addEventListener("blur", handle);
+  return stop;
 }
 
 /**
@@ -496,6 +527,7 @@ function FormFieldRow({
   stacked,
   onChange,
   onLeave,
+  announce,
   after,
 }: {
   readonly field: FormField;
@@ -509,6 +541,8 @@ function FormFieldRow({
   readonly onChange: (value: unknown) => void;
   /** The focus has left the field for another place in its form (#1756): see {@link watchLeaving}. */
   readonly onLeave: () => void;
+  /** Whether its error is read out as it appears ({@link Field}'s `announce`). */
+  readonly announce: boolean;
   /** What the form's spec draws after it (`FormSpec.after`), such as Connect beside a token. */
   readonly after: ReactNode;
 }) {
@@ -543,6 +577,7 @@ function FormFieldRow({
         hint={field.help}
         error={error}
         reserveError={reserveError}
+        announce={announce}
         layout={stacked || isWide(field) ? "stacked" : "row"}
       >
         {(ids, { labelId, hintId, errorId }) =>

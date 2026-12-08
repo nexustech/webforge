@@ -212,7 +212,7 @@ export function useForm<V extends FormValues, Out>(
   initial: V,
 ): FormState<V, Out> {
   // `touched`: the fields whose value changed; `left`: those of them the focus has since left.
-  const [{ values, touched, left }, setState] = useState({
+  const [{ values, left }, setState] = useState({
     values: initial,
     touched: new Set<string>(),
     left: new Set<string>(),

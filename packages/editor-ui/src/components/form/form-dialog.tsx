@@ -248,6 +248,8 @@ function FormDialogBody<V extends FormValues, Out>({
   if (refused !== undefined && refusedFor?.refusal !== refused) {
     setRefusedFor({ refusal: refused, values: form.values, count: (refusedFor?.count ?? 0) + 1 });
   }
+  // Why Save is held, if the form holds it: `false` while it can save.
+  const held = spec.holdSave?.(form.values, form.problems);
   const refusal =
     refusedFor !== undefined && sameJson(refusedFor.values, form.values)
       ? refusedFor.refusal.message
@@ -325,13 +327,22 @@ function FormDialogBody<V extends FormValues, Out>({
           <DialogCancel onClick={exit.run} />
         )}
         {/* Off, saying why, while a form that holds Save can't be saved (#1756). Unavailable, it
-            ignores its click, Enter's in a field included, so nothing is sent. Given only to such a
-            form, and then for good, so no other Save gains a tooltip's wrapper. */}
+            ignores its click, Enter's in a field included, so nothing is sent; but that click is
+            still a Save tried, so every problem shows, the first focused, and the footer says why
+            (ui-rules 9.3). Given only to such a form, and then for good, so no other Save gains a
+            tooltip's wrapper. */}
         <Button
           type="submit"
-          {...(spec.holdSave === undefined
+          {...(held === undefined
             ? {}
-            : { unavailable: spec.holdSave(form.values, form.problems) })}
+            : {
+                unavailable: held,
+                onClickCapture: () => {
+                  if (held === false) return;
+                  setSaveTried(true);
+                  form.validate();
+                },
+              })}
         >
           {confirm}
         </Button>
