@@ -1,7 +1,13 @@
-import { createServer, type Server } from "node:http";
+import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { type CallRecord, CallTally, createRecordingProxy } from "./recording-proxy.js";
+import {
+  type CallRecord,
+  CallTally,
+  createRecordingProxy,
+  type ProxyOptions,
+  worstCaseUsd,
+} from "./recording-proxy.js";
 
 /** Text that must never reach a record: a prompt's, a reply's and a tool call's. */
 const SECRETS = ["The Little Kettle", "01632 960 418", "a reply about cakes", "addSection"];
@@ -38,9 +44,10 @@ const streamed = sse([
 
 const servers: Server[] = [];
 afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))),
-  );
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 async function listen(server: Server): Promise<string> {
@@ -49,8 +56,15 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-/** A model server that answers a chat call with `streamed`, or JSON when not asked to stream. */
-async function fakeUpstream(seen: unknown[]): Promise<string> {
+/** What the fake model server saw: each chat call's body and headers, and calls given up on. */
+type Seen = { calls: Record<string, unknown>[]; closedEarly: number };
+const nothingSeen = (): Seen => ({ calls: [], closedEarly: 0 });
+
+/**
+ * A model server whose answer the call's `model` chooses: `stream`, `json`, `break` (half a stream,
+ * then the connection cut) or `slow` (no answer, until the caller goes).
+ */
+async function fakeUpstream(seen: Seen = nothingSeen()): Promise<string> {
   const server = createServer((request, response) => {
     let body = "";
     request.on("data", (part: Buffer) => {
@@ -62,9 +76,23 @@ async function fakeUpstream(seen: unknown[]): Promise<string> {
         response.end('{"data":[{"id":"qwen3-8b"}]}');
         return;
       }
-      const json = JSON.parse(body) as { stream?: boolean };
-      seen.push({ ...json, authorization: request.headers.authorization });
-      if (json.stream) {
+      const json = JSON.parse(body) as { model: string };
+      seen.calls.push({ ...json, headers: request.headers });
+      if (json.model === "slow") {
+        response.on("close", () => {
+          seen.closedEarly += 1;
+        });
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        response.write(": waiting\n\n");
+        return;
+      }
+      if (json.model === "break") {
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        response.write(streamed.slice(0, 120));
+        setTimeout(() => response.destroy(), 10);
+        return;
+      }
+      if (json.model === "stream") {
         response.writeHead(200, { "content-type": "text/event-stream" });
         // In two parts, split inside a line, as a network can.
         response.write(streamed.slice(0, 101));
@@ -88,33 +116,58 @@ async function fakeUpstream(seen: unknown[]): Promise<string> {
   return `${await listen(server)}/v1`;
 }
 
-const chat = (proxy: string, stream: boolean) =>
+type ChatOptions = {
+  readonly extra?: Record<string, unknown>;
+  readonly headers?: Record<string, string>;
+  readonly signal?: AbortSignal;
+};
+
+const chat = (proxy: string, model: string, options: ChatOptions = {}) =>
   fetch(`${proxy}/v1/chat/completions`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...options.headers },
     body: JSON.stringify({
-      model: "qwen3-8b",
-      stream,
-      max_tokens: 4096,
+      model,
+      stream: model !== "json",
       messages: [{ role: "user", content: "The Little Kettle, 01632 960 418" }],
+      ...(options.extra ?? { max_tokens: 4096 }),
     }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 
-/** Waits for the proxy to record, which it does once the answer has ended. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
-
-describe("createRecordingProxy", () => {
-  it("passes a streamed answer through unchanged and records its numbers", async () => {
-    const records: CallRecord[] = [];
-    const upstream = await fakeUpstream([]);
-    const proxy = await listen(
-      createRecordingProxy({ upstream, record: (call) => records.push(call) }),
+/** A request sent as written, its path and headers untouched, as fetch wouldn't. */
+function raw(proxy: string, method: string, path: string, headers: Record<string, string> = {}) {
+  const url = new URL(proxy);
+  return new Promise<number>((resolve, reject) => {
+    const sent = httpRequest(
+      { host: url.hostname, port: url.port, method, path, headers, setHost: !("host" in headers) },
+      (answer) => {
+        answer.resume();
+        resolve(answer.statusCode ?? 0);
+      },
     );
+    sent.on("error", reject);
+    sent.end(method === "POST" ? '{"model":"json"}' : undefined);
+  });
+}
 
-    const answer = await chat(proxy, true);
+/** Waits for the proxy to record, which it does once the answer has ended. */
+const settled = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function proxyFor(options: Partial<ProxyOptions> & Pick<ProxyOptions, "upstream">) {
+  const records: CallRecord[] = [];
+  const proxy = await listen(
+    createRecordingProxy({ record: (call) => records.push(call), ...options }),
+  );
+  return { proxy, records };
+}
+
+describe("createRecordingProxy: what it records", () => {
+  it("passes a streamed answer through unchanged and records its numbers", async () => {
+    const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
+    const answer = await chat(proxy, "stream");
     expect(await answer.text()).toBe(streamed);
     await settled();
-
     expect(records).toEqual([
       expect.objectContaining({
         kind: "call",
@@ -129,16 +182,14 @@ describe("createRecordingProxy", () => {
         largestToolArgsChars: '{"commands":["addSection"]}'.length,
         costUsd: 0.25,
         refused: null,
+        failed: false,
       }),
     ]);
   });
 
   it("records an answer that isn't streamed, and a call cut at its max_tokens", async () => {
-    const records: CallRecord[] = [];
-    const proxy = await listen(
-      createRecordingProxy({ upstream: await fakeUpstream([]), record: (c) => records.push(c) }),
-    );
-    await (await chat(proxy, false)).text();
+    const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
+    await (await chat(proxy, "json")).text();
     await settled();
     expect(records[0]).toMatchObject({
       stream: false,
@@ -150,71 +201,158 @@ describe("createRecordingProxy", () => {
   });
 
   it("keeps no prompt, reply or tool call text in what it records", async () => {
-    const records: CallRecord[] = [];
-    const proxy = await listen(
-      createRecordingProxy({ upstream: await fakeUpstream([]), record: (c) => records.push(c) }),
-    );
-    await (await chat(proxy, true)).text();
-    await (await chat(proxy, false)).text();
+    const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
+    await (await chat(proxy, "stream")).text();
+    await (await chat(proxy, "json")).text();
     await settled();
-    const written = JSON.stringify(records);
     expect(records).toHaveLength(2);
+    const written = JSON.stringify(records);
     for (const secret of SECRETS) expect(written).not.toContain(secret);
   });
 
-  it("adds its headers and asks for the cost, and refuses calls once the cap is reached", async () => {
-    const records: CallRecord[] = [];
-    const seen: unknown[] = [];
-    const proxy = await listen(
-      createRecordingProxy({
-        upstream: await fakeUpstream(seen),
-        headers: { authorization: "Bearer test-key" },
-        askCost: true,
-        costCapUsd: 0.2,
-        record: (c) => records.push(c),
-      }),
-    );
-    await (await chat(proxy, true)).text();
+  it("records a call that fails part way, and one the server never answers, as failed", async () => {
+    const { proxy, records } = await proxyFor({ upstream: await fakeUpstream() });
+    await (await chat(proxy, "break")).text().catch(() => "");
+    await settled(60);
+    const unreachable = await proxyFor({ upstream: "http://127.0.0.1:9/v1" });
+    expect((await chat(unreachable.proxy, "json")).status).toBe(502);
     await settled();
-    const refused = await chat(proxy, true);
-    expect(refused.status).toBe(402);
-    await settled();
+    expect(records).toEqual([expect.objectContaining({ failed: true, status: 200 })]);
+    expect(unreachable.records).toEqual([expect.objectContaining({ failed: true, status: 502 })]);
+  });
 
-    expect(seen).toEqual([
-      expect.objectContaining({ usage: { include: true }, authorization: "Bearer test-key" }),
-    ]);
+  it("cancels its call to the server when the client gives up, and records it as failed", async () => {
+    const seen = nothingSeen();
+    const { proxy, records } = await proxyFor({ upstream: await fakeUpstream(seen) });
+    const giveUp = new AbortController();
+    const answer = await chat(proxy, "slow", { extra: {}, signal: giveUp.signal });
+    expect(answer.status).toBe(200);
+    giveUp.abort();
+    await settled(100);
+    expect(seen.closedEarly).toBe(1);
+    expect(records).toEqual([expect.objectContaining({ failed: true })]);
+  });
+});
+
+describe("createRecordingProxy: what it forwards", () => {
+  it("forwards only content-type and accept of the client's headers, and adds its own", async () => {
+    const seen = nothingSeen();
+    const { proxy } = await proxyFor({
+      upstream: await fakeUpstream(seen),
+      headers: { authorization: "Bearer test-key" },
+    });
+    await (
+      await chat(proxy, "json", {
+        headers: { cookie: "session=1", authorization: "Bearer client", accept: "*/*" },
+      })
+    ).text();
+    const headers = seen.calls[0]?.headers as Record<string, string>;
+    expect(headers.authorization).toBe("Bearer test-key");
+    expect(headers.accept).toBe("*/*");
+    expect(headers.cookie).toBeUndefined();
+  });
+
+  it("sends at most 32768 max_tokens, and that when the client names none", async () => {
+    const seen = nothingSeen();
+    const { proxy, records } = await proxyFor({ upstream: await fakeUpstream(seen) });
+    await (await chat(proxy, "json", { extra: { max_tokens: 100_000 } })).text();
+    await (await chat(proxy, "json", { extra: {} })).text();
+    await settled();
+    expect(seen.calls.map((call) => call.max_tokens)).toEqual([32768, 32768]);
+    expect(records.map((record) => record.maxTokens)).toEqual([32768, 32768]);
+  });
+
+  it("forwards nothing but the two exact paths, so .. and %2e reach nothing", async () => {
+    const seen = nothingSeen();
+    const { proxy } = await proxyFor({ upstream: await fakeUpstream(seen) });
+    for (const path of [
+      "/v1/chat/completions/../../keys",
+      "/v1/chat/completions/%2e%2e/%2e%2e/keys",
+      "/v1/%2E%2E/keys",
+      "/v1/chat/completions?x=1",
+      "/v1/files",
+    ]) {
+      expect(await raw(proxy, "POST", path)).toBe(404);
+    }
+    expect(await raw(proxy, "GET", "/v1/chat/completions")).toBe(404);
+    expect(seen.calls).toEqual([]);
+    expect(await raw(proxy, "GET", "/v1/models")).toBe(200);
+  });
+
+  it("refuses a request for another host name, and any from a browser", async () => {
+    const seen = nothingSeen();
+    const { proxy } = await proxyFor({ upstream: await fakeUpstream(seen) });
+    const port = new URL(proxy).port;
+    const path = "/v1/chat/completions";
+    expect(await raw(proxy, "POST", path, { host: `evil.example:${port}` })).toBe(403);
+    expect(await raw(proxy, "POST", path, { host: "127.0.0.1" })).toBe(403);
+    expect(await raw(proxy, "POST", path, { origin: "http://evil.example" })).toBe(403);
+    expect(await raw(proxy, "POST", path, { host: `localhost:${port}` })).toBe(200);
+    expect(seen.calls).toHaveLength(1);
+  });
+
+  it("refuses a chat call whose body isn't a JSON object", async () => {
+    const { proxy } = await proxyFor({ upstream: await fakeUpstream() });
+    const answer = await fetch(`${proxy}/v1/chat/completions`, { method: "POST", body: "[1]" });
+    expect(answer.status).toBe(400);
+  });
+});
+
+describe("createRecordingProxy: the cost cap", () => {
+  const price = { promptUsdPerToken: 0, completionUsdPerToken: 0.00001 };
+
+  it("needs a price", () => {
+    expect(() =>
+      createRecordingProxy({ upstream: "http://x/v1", costCapUsd: 1, record: () => undefined }),
+    ).toThrow("needs the model's price");
+  });
+
+  it("refuses before forwarding a call whose most could pass the cap, and asks for the cost", async () => {
+    const seen = nothingSeen();
+    const { proxy, records } = await proxyFor({
+      upstream: await fakeUpstream(seen),
+      askCost: true,
+      costCapUsd: 0.05,
+      price,
+    });
+    // At most 0.041: forwarded. The server says it cost 0.25, so the next is refused.
+    await (await chat(proxy, "stream")).text();
+    await settled();
+    expect((await chat(proxy, "stream", { extra: { max_tokens: 10 } })).status).toBe(402);
+    // 32768 tokens could cost 0.33: refused before it's sent, though nothing is spent yet.
+    const fresh = await proxyFor({ upstream: await fakeUpstream(seen), costCapUsd: 0.05, price });
+    expect((await chat(fresh.proxy, "stream", { extra: { max_tokens: 32768 } })).status).toBe(402);
+    await settled();
+    expect(seen.calls).toHaveLength(1);
+    expect(seen.calls[0]).toMatchObject({ usage: { include: true } });
     expect(records.map((record) => record.refused)).toEqual([null, "cost-cap"]);
-    expect(JSON.stringify(records)).not.toContain("test-key");
+    expect(fresh.records.map((record) => record.refused)).toEqual(["cost-cap"]);
   });
 
-  it("passes other requests through without recording them", async () => {
-    const records: CallRecord[] = [];
-    const proxy = await listen(
-      createRecordingProxy({ upstream: await fakeUpstream([]), record: (c) => records.push(c) }),
-    );
-    const models = await fetch(`${proxy}/v1/models`);
-    expect(await models.json()).toEqual({ data: [{ id: "qwen3-8b" }] });
+  it("counts a call that failed at its most, as it may have been paid for", async () => {
+    const { proxy, records } = await proxyFor({
+      upstream: await fakeUpstream(),
+      costCapUsd: 0.06,
+      price,
+    });
+    await (await chat(proxy, "break")).text().catch(() => "");
+    await settled(60);
+    // 0.041 counted for the failed call; another 0.041 would pass 0.06.
+    expect((await chat(proxy, "json")).status).toBe(402);
     await settled();
-    expect(records).toEqual([]);
+    expect(records.map((record) => [record.failed, record.refused])).toEqual([
+      [true, null],
+      [false, "cost-cap"],
+    ]);
   });
 
-  it("forwards nothing but chat calls and the list of models", async () => {
-    const seen: unknown[] = [];
-    const proxy = await listen(
-      createRecordingProxy({ upstream: await fakeUpstream(seen), record: () => undefined }),
+  it("works out a call's most from its size and its max_tokens", () => {
+    const most = worstCaseUsd(
+      { promptUsdPerToken: 0.000003, completionUsdPerToken: 0.00001 },
+      3000,
+      1000,
     );
-    const other = await fetch(`${proxy}/v1/files`, { method: "POST", body: "{}" });
-    expect(other.status).toBe(404);
-    expect(seen).toEqual([]);
-  });
-
-  it("answers 502 when the model server can't be reached", async () => {
-    const records: CallRecord[] = [];
-    const proxy = await listen(
-      createRecordingProxy({ upstream: "http://127.0.0.1:9/v1", record: (c) => records.push(c) }),
-    );
-    expect((await chat(proxy, true)).status).toBe(502);
-    expect(records).toEqual([]);
+    expect(most).toBeCloseTo(0.013);
   });
 });
 

@@ -3,6 +3,7 @@ import {
   autoScore,
   BRIEFS,
   briefOf,
+  readScores,
   scoreRowSchema,
   siteCheckLevels,
   summarise,
@@ -129,6 +130,7 @@ describe("summarise", () => {
   const call = (completion: number, finish: string, args: number, refused: string | null = null) =>
     JSON.stringify({
       kind: "call",
+      at: "2026-12-08T02:00:00.000Z",
       ms: 2000,
       promptTokens: 1000,
       completionTokens: completion,
@@ -180,5 +182,96 @@ describe("summarise", () => {
   it("times a run with no loop line by its calls, and gives no stop", () => {
     const summary = summarise([JSON.stringify(header), call(10, "stop", 0)]);
     expect(summary).toMatchObject({ calls: 1, seconds: 2, stop: null });
+  });
+});
+
+describe("autoScore: the name, the phone and the head", () => {
+  const cafe = briefOf("cafe");
+
+  it("doesn't take the name from the home page's head, only its body", () => {
+    const html =
+      "<html><head><title>The Little Kettle</title><meta name='x' content='The Little Kettle'></head><body>Welcome</body></html>";
+    expect(autoScore(cafe, [{ file: "index.html", html }]).nameOnHome).toBe(false);
+  });
+
+  it("finds the phone on one page as written, or with +44 for its leading 0, not across two", () => {
+    const page = (html: string) => [{ file: "index.html", html }];
+    expect(autoScore(cafe, page("Call +44 1632 960 418")).phoneFound).toBe(true);
+    expect(
+      autoScore(cafe, [
+        { file: "index.html", html: "01632" },
+        { file: "contact.html", html: "960 418" },
+      ]).phoneFound,
+    ).toBe(false);
+  });
+});
+
+describe("summarise: the assistant's time", () => {
+  it("times the assistant from its first call's start to its last call's end, not the person's", () => {
+    const header = {
+      kind: "run",
+      brief: "cafe",
+      path: "assistant",
+      maxTokens: 4096,
+      commit: "1a2cf0803",
+      at: "2026-12-08T02:00:00.000Z",
+      model: "qwen/qwen3-8b",
+      upstream: "local",
+    };
+    const call = (at: string, ms: number) =>
+      JSON.stringify({
+        kind: "call",
+        at,
+        ms,
+        promptTokens: 1,
+        completionTokens: 1,
+        reasoningTokens: null,
+        finishReason: "stop",
+        toolCalls: 0,
+        largestToolArgsChars: 0,
+        costUsd: null,
+        refused: null,
+        failed: false,
+      });
+    const summary = summarise([
+      JSON.stringify(header),
+      call("2026-12-08T02:00:10.000Z", 5000),
+      call("2026-12-08T02:00:20.000Z", 15000),
+      // The person took ten minutes to say how it ended.
+      JSON.stringify({
+        kind: "loop",
+        stop: "done",
+        modelCalls: 2,
+        toolCalls: 0,
+        toolErrors: 0,
+        ms: 600000,
+      }),
+    ]);
+    expect(summary).toMatchObject({ seconds: 25, stop: "done" });
+  });
+});
+
+describe("readScores", () => {
+  it("reads each row and refuses one that isn't a score's", () => {
+    const row = {
+      kind: "score",
+      brief: "cafe",
+      path: "app",
+      maxTokens: 4096,
+      commit: "c",
+      at: "a",
+      pages: 1,
+      pagesAskedFound: 1,
+      pagesAsked: 3,
+      nameOnHome: true,
+      phoneFound: true,
+      emailFound: true,
+      siteCheck: null,
+      offComputerRequests: 0,
+      sidewaysAtPhone: 0,
+      marks: {},
+    };
+    expect(readScores(`${JSON.stringify(row)}\n\n`)).toEqual([row]);
+    expect(() => readScores(JSON.stringify({ ...row, kind: "call" }))).toThrow();
   });
 });

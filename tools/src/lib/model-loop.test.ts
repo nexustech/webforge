@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type LoopCaps, type LoopOptions, runModelLoop } from "./model-loop.js";
 
 const CAPS: LoopCaps = { toolCalls: 25, modelCalls: 12, maxTokens: 4096, timeMs: 600_000 };
 
-const message = (calls: readonly { name: string; args: string }[]) => ({
+const message = (calls: readonly { name: string; args: string }[], finish = "stop") => ({
   choices: [
     {
+      finish_reason: finish,
       message: {
         content: null,
         tool_calls: calls.map((call, index) => ({
@@ -65,7 +66,10 @@ describe("runModelLoop", () => {
       messages: [
         { role: "system" },
         { role: "user" },
-        { role: "assistant" },
+        {
+          role: "assistant",
+          tool_calls: [{ id: "call-0", type: "function", function: { name: "plan" } }],
+        },
         { role: "tool", tool_call_id: "call-0", content: "done" },
       ],
     });
@@ -127,5 +131,48 @@ describe("runModelLoop", () => {
     expect(
       await runModelLoop(options({ fetch: fakeModel([new Error("connection refused")]) })),
     ).toMatchObject({ stop: "model-error", modelCalls: 1 });
+  });
+});
+
+describe("runModelLoop: the trial's questions", () => {
+  it("says a reply cut off at its max_tokens with no tool call ended at the token limit", async () => {
+    const result = await runModelLoop(options({ fetch: fakeModel([message([], "length")]) }));
+    expect(result).toMatchObject({ stop: "token-limit", modelCalls: 1, toolCalls: 0 });
+  });
+
+  it("keeps a tool call's type as the model wrote it", async () => {
+    const sent: unknown[] = [];
+    const typed = {
+      choices: [
+        {
+          message: {
+            tool_calls: [
+              { id: "t", type: "function", function: { name: "plan", arguments: "{}" } },
+            ],
+          },
+        },
+      ],
+    };
+    await runModelLoop(options({ fetch: fakeModel([typed, message([])], sent) }));
+    expect(sent[1]).toMatchObject({
+      messages: [{}, {}, { tool_calls: [{ id: "t", type: "function" }] }, { role: "tool" }],
+    });
+  });
+
+  it("ends at the time limit while a tool call hasn't answered", async () => {
+    vi.useFakeTimers();
+    try {
+      const running = runModelLoop(
+        options({
+          caps: { ...CAPS, timeMs: 1000 },
+          fetch: fakeModel([message([{ name: "plan", args: "{}" }])]),
+          callTool: () => new Promise(() => undefined),
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(1001);
+      expect(await running).toMatchObject({ stop: "time", modelCalls: 1, toolCalls: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

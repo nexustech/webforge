@@ -15,7 +15,14 @@ export type LoopCaps = {
 };
 
 /** Why the loop ended, in the assistant's words where it has them. */
-export type LoopStop = "done" | "tool-cap" | "model-call-cap" | "time" | "model-error";
+/** `token-limit`: a reply cut off at its `max_tokens` with no tool call, the trial's main question. */
+export type LoopStop =
+  | "done"
+  | "token-limit"
+  | "tool-cap"
+  | "model-call-cap"
+  | "time"
+  | "model-error";
 
 export type LoopResult = {
   readonly stop: LoopStop;
@@ -40,6 +47,8 @@ export type LoopOptions = {
 
 const toolCallSchema = z.object({
   id: z.string(),
+  // Sent back as the model wrote it: a strict server refuses a tool call without its type.
+  type: z.literal("function").default("function"),
   function: z.object({ name: z.string(), arguments: z.string() }),
 });
 
@@ -47,6 +56,7 @@ const answerSchema = z.object({
   choices: z
     .array(
       z.object({
+        finish_reason: z.string().nullish(),
         message: z.object({
           content: z.string().nullish(),
           tool_calls: z.array(toolCallSchema).nullish(),
@@ -61,7 +71,23 @@ const ASK =
   "Build the whole website this person describes, with every page they ask for, using the " +
   "tools. Choose a template and a theme that suit them, then fill each page with their details.";
 
-/** Runs the loop; never throws for what the model or the app does, only says why it stopped. */
+/** `answer`, or `undefined` once `ms` have passed. */
+async function within<T>(answer: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Runs the loop; never throws for what the model or the app does, only says why it stopped. The
+ * time limit covers the model's calls and the tools': a tool that never answers ends the run.
+ */
 export async function runModelLoop(options: LoopOptions): Promise<LoopResult> {
   const send = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
@@ -87,7 +113,7 @@ export async function runModelLoop(options: LoopOptions): Promise<LoopResult> {
     if (modelCalls >= options.caps.modelCalls) return result("model-call-cap");
     if (now() >= ends) return result("time");
     modelCalls += 1;
-    let message: z.infer<typeof answerSchema>["choices"][number]["message"];
+    let first: z.infer<typeof answerSchema>["choices"][number];
     try {
       const answer = await send(`${options.base.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
@@ -102,25 +128,28 @@ export async function runModelLoop(options: LoopOptions): Promise<LoopResult> {
         signal: AbortSignal.timeout(Math.max(1, ends - now())),
       });
       if (!answer.ok) return result("model-error");
-      const first = answerSchema.parse(await answer.json()).choices[0];
-      if (first === undefined) return result("model-error");
-      message = first.message;
+      const choice = answerSchema.parse(await answer.json()).choices[0];
+      if (choice === undefined) return result("model-error");
+      first = choice;
     } catch {
       return result(now() >= ends ? "time" : "model-error");
     }
+    const message = first.message;
     messages.push({ role: "assistant", ...message });
     const calls = message.tool_calls ?? [];
-    if (calls.length === 0) return result("done");
+    if (calls.length === 0)
+      return result(first.finish_reason === "length" ? "token-limit" : "done");
     for (const call of calls) {
       if (toolCalls >= options.caps.toolCalls) return result("tool-cap");
       if (now() >= ends) return result("time");
       toolCalls += 1;
       let content: string;
       try {
-        const answer = await options.callTool(
-          call.function.name,
-          JSON.parse(call.function.arguments),
+        const answer = await within(
+          options.callTool(call.function.name, JSON.parse(call.function.arguments)),
+          ends - now(),
         );
+        if (answer === undefined) return result("time");
         if (answer.isError) toolErrors += 1;
         content = answer.text;
       } catch (error) {

@@ -21,9 +21,12 @@ const manifestSchema = z.object({
 /** A paired app's bridge, unpacked from its extension: run it with {@link connect}. */
 export type Bridge = {
   readonly entry: string;
-  /** The bridge's settings from the manifest, the key's placeholder left out. */
+  /**
+   * The bridge's settings from the manifest: only its own (`WEBFORGE_*`), the key's placeholder left
+   * out. The pairing's proof is among them, held in memory and passed to the bridge only.
+   */
   readonly env: Readonly<Record<string, string>>;
-  /** Deletes the unpacked folder, which holds the pairing's proof. */
+  /** Deletes the unpacked folder, which holds the bridge's script. */
   readonly remove: () => Promise<void>;
 };
 
@@ -40,7 +43,7 @@ export async function unpackExtension(archive: Uint8Array): Promise<Bridge> {
   await writeFile(entry, entryBytes, { mode: 0o600 });
   const env = Object.fromEntries(
     Object.entries(manifest.server.mcp_config.env).filter(
-      ([, value]) => !value.includes("${user_config"),
+      ([name, value]) => name.startsWith("WEBFORGE_") && !value.includes("${user_config"),
     ),
   );
   return { entry, env, remove: () => rm(folder, { recursive: true, force: true }) };
@@ -90,6 +93,14 @@ export class McpClient {
 
   constructor(child: ChildProcess) {
     this.#child = child;
+    // A bridge that can't start, or a pipe that breaks, fails what's waiting rather than throwing.
+    const failAll = () => {
+      for (const waiting of this.#pending.values())
+        waiting.reject(new Error("The bridge stopped."));
+      this.#pending.clear();
+    };
+    child.on("error", failAll);
+    child.stdin?.on("error", failAll);
     if (child.stdout === null) throw new Error("The bridge has no stdout.");
     createInterface({ input: child.stdout }).on("line", (line) => {
       let message: unknown;
@@ -106,12 +117,7 @@ export class McpClient {
       if (parsed.data.error) waiting.reject(new Error(parsed.data.error.message));
       else waiting.resolve(parsed.data.result);
     });
-    child.on("exit", () => {
-      for (const waiting of this.#pending.values()) {
-        waiting.reject(new Error("The bridge stopped."));
-      }
-      this.#pending.clear();
-    });
+    child.on("exit", failAll);
   }
 
   #send(message: object) {

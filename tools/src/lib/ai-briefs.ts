@@ -120,9 +120,10 @@ function titleOf(html: string): string {
   return /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]?.trim() ?? "";
 }
 
-/** The text of `html` with its tags, scripts and styles taken out. */
+/** The text of `html`'s body: its head, tags, scripts and styles taken out. */
 function textOf(html: string): string {
   return html
+    .replace(/<head[\s>][\s\S]*?<\/head>/gi, " ")
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&")
@@ -143,7 +144,10 @@ export type AutoScore = {
 /** Scores `pages` against `brief`. The home page is `index.html`. */
 export function autoScore(brief: Brief, pages: readonly ExportedPage[]): AutoScore {
   const home = pages.find((page) => page.file === "index.html");
-  const all = pages.map((page) => textOf(page.html)).join(" ");
+  const texts = pages.map((page) => textOf(page.html));
+  const phone = digitsOf(brief.phone);
+  // The same number written for callers from abroad: +44 in place of its leading 0.
+  const abroad = phone.startsWith("0") ? `44${phone.slice(1)}` : phone;
   const found = brief.pages.filter((wanted) => {
     const word = wanted.toLowerCase();
     return pages.some(
@@ -156,8 +160,11 @@ export function autoScore(brief: Brief, pages: readonly ExportedPage[]): AutoSco
     pagesAskedFound: found.length,
     pagesAsked: brief.pages.length,
     nameOnHome: home !== undefined && textOf(home.html).includes(brief.name),
-    phoneFound: digitsOf(all).includes(digitsOf(brief.phone)),
-    emailFound: all.toLowerCase().includes(brief.email.toLowerCase()),
+    phoneFound: texts.some((text) => {
+      const digits = digitsOf(text);
+      return digits.includes(phone) || digits.includes(abroad);
+    }),
+    emailFound: texts.join(" ").toLowerCase().includes(brief.email.toLowerCase()),
   };
 }
 
@@ -242,6 +249,7 @@ export const loopLineSchema = z.strictObject({
 
 const callLineSchema = z.object({
   kind: z.literal("call"),
+  at: z.string(),
   ms: z.number(),
   promptTokens: z.number().nullable(),
   completionTokens: z.number().nullable(),
@@ -274,6 +282,17 @@ export type RunSummary = RunLabel & {
   readonly stop: string | null;
 };
 
+/**
+ * From the first call's start to the last one's end, in milliseconds: the assistant's time, not the
+ * person's, who sends the brief and says how the reply ended.
+ */
+function spanOf(calls: readonly { readonly at: string; readonly ms: number }[]): number {
+  if (calls.length === 0) return 0;
+  const starts = calls.map((call) => Date.parse(call.at));
+  const ends = calls.map((call, index) => (starts[index] ?? 0) + call.ms);
+  return Math.max(...ends) - Math.min(...starts);
+}
+
 /** Sums one run file's lines (JSON Lines: a header, its calls, and for the app path its loop). */
 export function summarise(lines: readonly string[]): RunSummary {
   const parsed = lines
@@ -303,7 +322,15 @@ export function summarise(lines: readonly string[]): RunSummary {
     toolCalls: sum((call) => call.toolCalls),
     largestToolArgsChars: Math.max(0, ...calls.map((call) => call.largestToolArgsChars)),
     costUsd: sum((call) => call.costUsd),
-    seconds: loop?.data ? loop.data.ms / 1000 : sum((call) => call.ms) / 1000,
+    seconds: header.path === "app" && loop?.data ? loop.data.ms / 1000 : spanOf(calls) / 1000,
     stop: loop?.data?.stop ?? null,
   };
+}
+
+/** The rows of `scores.jsonl`, each checked: a row that isn't a score's is an error. */
+export function readScores(text: string): ScoreRow[] {
+  return text
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => scoreRowSchema.parse(JSON.parse(line)));
 }

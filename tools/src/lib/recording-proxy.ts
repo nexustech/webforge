@@ -5,6 +5,7 @@
 // Imported as `@webforge/tools/lib/recording-proxy`.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { z } from "zod";
 
 /** One chat call's numbers, as the proxy records them. */
@@ -14,7 +15,7 @@ export type CallRecord = {
   readonly ms: number;
   readonly status: number;
   readonly stream: boolean;
-  /** The `max_tokens` the client asked for, or null when it set none. */
+  /** The `max_tokens` the call was sent with: the client's, at most {@link MAX_TOKENS_CEILING}. */
   readonly maxTokens: number | null;
   readonly promptTokens: number | null;
   readonly completionTokens: number | null;
@@ -29,6 +30,8 @@ export type CallRecord = {
   readonly costUsd: number | null;
   /** Set when the proxy refused to forward the call. */
   readonly refused: "cost-cap" | null;
+  /** The call failed part way, or the client gave up on it: it may still have been paid for. */
+  readonly failed: boolean;
 };
 
 const usageSchema = z
@@ -113,6 +116,12 @@ export class CallTally {
   }
 }
 
+/** The most `max_tokens` a call is sent with; a call that names none is sent with this. */
+export const MAX_TOKENS_CEILING = 32_768;
+
+/** A model's prices, in US dollars a token, as OpenRouter's list of models gives them. */
+export type Price = { readonly promptUsdPerToken: number; readonly completionUsdPerToken: number };
+
 export type ProxyOptions = {
   /** The model server's base address, as a client would be given it, e.g. `http://mac:1234/v1`. */
   readonly upstream: string;
@@ -120,8 +129,12 @@ export type ProxyOptions = {
   readonly headers?: Readonly<Record<string, string>>;
   /** Ask the server for its cost in each answer's usage (OpenRouter). */
   readonly askCost?: boolean;
-  /** Once the recorded cost reaches this many dollars, chat calls are refused. */
+  /**
+   * A cap on what the run may cost, in dollars: a call is refused unless what has been spent and
+   * the most it could cost stay within it. Needs `price`.
+   */
   readonly costCapUsd?: number;
+  readonly price?: Price;
   readonly record: (call: CallRecord) => void;
   readonly now?: () => number;
 };
@@ -136,33 +149,65 @@ const read = (request: IncomingMessage) =>
 
 const bodySchema = z.object({ stream: z.boolean().optional(), max_tokens: z.number().optional() });
 
-/** The path after the proxy's own `/v1`, so `/v1/chat/completions` reaches the upstream's. */
-const suffixOf = (url: string) => url.replace(/^\/v1(?=\/|$)/, "");
+/** The only requests forwarded, by method and exact path, and the upstream path each goes to. */
+const ROUTES: Readonly<Record<string, { readonly method: string; readonly path: string }>> = {
+  "/v1/chat/completions": { method: "POST", path: "/chat/completions" },
+  "/chat/completions": { method: "POST", path: "/chat/completions" },
+  "/v1/models": { method: "GET", path: "/models" },
+  "/models": { method: "GET", path: "/models" },
+};
+
+/** The client's headers that go on; the rest (cookies, a client's own key) stay here. */
+const FORWARDED_HEADERS = ["content-type", "accept"] as const;
 
 /**
- * A proxy on 127.0.0.1 that forwards to `upstream`. Each `/chat/completions` call is recorded once
- * its answer has ended; the list of models passes through unrecorded, and nothing else is forwarded.
+ * The most a call can cost: its prompt, over-counted as a token for each 3 bytes of the request,
+ * and its whole `max_tokens` written.
+ */
+export const worstCaseUsd = (price: Price, requestBytes: number, maxTokens: number) =>
+  (requestBytes / 3) * price.promptUsdPerToken + maxTokens * price.completionUsdPerToken;
+
+const refuse = (response: ServerResponse, status: number, message: string) => {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify({ error: { message } }));
+};
+
+/**
+ * A proxy on 127.0.0.1 that forwards a model's chat calls and its list of models to `upstream`,
+ * and nothing else: not another path, not a request from a browser (one with an `Origin`), and not
+ * one addressed to another host name (DNS rebinding). Each chat call is recorded once its answer
+ * has ended, failed or been given up on, and the upstream call is cancelled when the client goes.
  */
 export function createRecordingProxy(options: ProxyOptions): Server {
+  if (options.costCapUsd !== undefined && options.price === undefined) {
+    throw new Error("A cost cap needs the model's price.");
+  }
   const now = options.now ?? Date.now;
   let spent = 0;
-  return createServer((request: IncomingMessage, response: ServerResponse) => {
+  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     void (async () => {
       const started = now();
-      const raw = await read(request);
-      const suffix = suffixOf(request.url ?? "/");
-      const isChat = request.method === "POST" && suffix.startsWith("/chat/completions");
-      // Only what a model's client needs goes on, so a key the proxy adds reaches nothing else.
-      if (!isChat && !(request.method === "GET" && suffix === "/models")) {
-        response.writeHead(404, { "content-type": "application/json" });
-        response.end(
-          JSON.stringify({ error: { message: "Not a chat call or the list of models." } }),
-        );
+      const port = (server.address() as AddressInfo).port;
+      if (request.headers.origin !== undefined) {
+        refuse(response, 403, "A browser's request isn't forwarded.");
         return;
       }
-      let body = raw;
+      const host = request.headers.host ?? "";
+      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) {
+        refuse(response, 403, "Only this computer's own address is answered.");
+        return;
+      }
+      const route = ROUTES[request.url ?? ""];
+      if (route === undefined || route.method !== request.method) {
+        refuse(response, 404, "Not a chat call or the list of models.");
+        return;
+      }
+      const isChat = route.method === "POST";
+      const raw = await read(request);
+      let body: Buffer | undefined;
       let stream = false;
       let maxTokens: number | null = null;
+      let worst = 0;
       if (isChat) {
         let json: unknown;
         try {
@@ -170,15 +215,24 @@ export function createRecordingProxy(options: ProxyOptions): Server {
         } catch {
           json = undefined;
         }
+        if (typeof json !== "object" || json === null || Array.isArray(json)) {
+          refuse(response, 400, "A chat call's body is a JSON object.");
+          return;
+        }
         const fields = bodySchema.safeParse(json);
         stream = fields.success ? fields.data.stream === true : false;
-        maxTokens = fields.success ? (fields.data.max_tokens ?? null) : null;
-        if (options.askCost && typeof json === "object" && json !== null) {
-          body = Buffer.from(JSON.stringify({ ...json, usage: { include: true } }));
-        }
-        if (options.costCapUsd !== undefined && spent >= options.costCapUsd) {
-          response.writeHead(402, { "content-type": "application/json" });
-          response.end(JSON.stringify({ error: { message: "The run's cost cap is reached." } }));
+        const asked = fields.success ? fields.data.max_tokens : undefined;
+        maxTokens = Math.min(asked ?? MAX_TOKENS_CEILING, MAX_TOKENS_CEILING);
+        body = Buffer.from(
+          JSON.stringify({
+            ...json,
+            max_tokens: maxTokens,
+            ...(options.askCost ? { usage: { include: true } } : {}),
+          }),
+        );
+        worst = options.price ? worstCaseUsd(options.price, body.length, maxTokens) : 0;
+        if (options.costCapUsd !== undefined && spent + worst > options.costCapUsd) {
+          refuse(response, 402, "This call could take the run past its cost cap.");
           options.record({
             kind: "call",
             at: new Date(started).toISOString(),
@@ -188,63 +242,83 @@ export function createRecordingProxy(options: ProxyOptions): Server {
             maxTokens,
             ...new CallTally().numbers,
             refused: "cost-cap",
+            failed: false,
           });
           return;
         }
       }
       const headers: Record<string, string> = {};
-      for (const [name, value] of Object.entries(request.headers)) {
-        if (typeof value === "string" && !["host", "content-length", "connection"].includes(name)) {
-          headers[name] = value;
-        }
+      for (const name of FORWARDED_HEADERS) {
+        const value = request.headers[name];
+        if (typeof value === "string") headers[name] = value;
       }
-      const method = request.method ?? "GET";
-      const answer = await fetch(`${options.upstream.replace(/\/$/, "")}${suffix}`, {
-        method,
-        headers: { ...headers, ...options.headers },
-        ...(method === "GET" || method === "HEAD" ? {} : { body }),
-      });
-      response.writeHead(answer.status, {
-        "content-type": answer.headers.get("content-type") ?? "application/json",
+      const cancel = new AbortController();
+      response.on("close", () => {
+        if (!response.writableFinished) cancel.abort();
       });
       const tally = new CallTally();
-      const decoder = new TextDecoder();
-      let pending = "";
-      let whole = "";
-      if (answer.body) {
-        for await (const part of answer.body) {
-          response.write(part);
-          if (!isChat) continue;
-          const text = decoder.decode(part, { stream: true });
-          if (stream) pending = tally.addStreamText(pending + text);
-          else whole += text;
+      let status = 502;
+      let failed = false;
+      try {
+        const answer = await fetch(`${options.upstream.replace(/\/$/, "")}${route.path}`, {
+          method: route.method,
+          headers: { ...headers, ...options.headers },
+          signal: cancel.signal,
+          ...(body === undefined ? {} : { body }),
+        });
+        status = answer.status;
+        response.writeHead(answer.status, {
+          "content-type": answer.headers.get("content-type") ?? "application/json",
+        });
+        const decoder = new TextDecoder();
+        let pending = "";
+        let whole = "";
+        if (answer.body) {
+          for await (const part of answer.body) {
+            response.write(part);
+            if (!isChat) continue;
+            const text = decoder.decode(part, { stream: true });
+            if (stream) pending = tally.addStreamText(pending + text);
+            else whole += text;
+          }
+        }
+        response.end();
+        if (stream) tally.addStreamText(`${pending}\n`);
+        else if (isChat) {
+          try {
+            tally.add(JSON.parse(whole));
+          } catch {
+            // An answer that isn't JSON carries no numbers.
+          }
+        }
+      } catch {
+        failed = true;
+        if (!response.headersSent) {
+          refuse(response, 502, "The model server couldn't be reached.");
+        } else {
+          response.end();
         }
       }
-      response.end();
       if (!isChat) return;
-      if (stream) tally.addStreamText(`${pending}\n`);
-      else {
-        try {
-          tally.add(JSON.parse(whole));
-        } catch {
-          // An answer that isn't JSON carries no numbers.
-        }
-      }
       const numbers = tally.numbers;
-      spent += numbers.costUsd ?? 0;
+      // What wasn't reported is counted at its most, as it may still have been paid for.
+      spent += numbers.costUsd ?? worst;
       options.record({
         kind: "call",
         at: new Date(started).toISOString(),
         ms: now() - started,
-        status: answer.status,
+        status,
         stream,
         maxTokens,
         ...numbers,
         refused: null,
+        failed,
       });
     })().catch(() => {
-      if (!response.headersSent) response.writeHead(502, { "content-type": "application/json" });
-      response.end(JSON.stringify({ error: { message: "The model server couldn't be reached." } }));
+      // The request couldn't be read: the client went before it had sent it.
+      if (!response.headersSent) refuse(response, 400, "The request couldn't be read.");
+      else response.end();
     });
   });
+  return server;
 }

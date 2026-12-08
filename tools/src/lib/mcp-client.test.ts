@@ -1,8 +1,11 @@
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { PassThrough } from "node:stream";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
-import { type Bridge, connect, type McpClient, unpackExtension } from "./mcp-client.js";
+import { type Bridge, connect, McpClient, unpackExtension } from "./mcp-client.js";
 
 /** A bridge stand-in: answers initialize, tools/list and tools/call, and echoes the key's length. */
 const FAKE_BRIDGE = `
@@ -35,6 +38,7 @@ const extension = (entry: string | undefined, withManifest = true) => {
             command: "node",
             env: {
               WEBFORGE_ADDRESS: "http://127.0.0.1:4100/mcp",
+              NODE_OPTIONS: "--require /tmp/evil.js",
               // biome-ignore lint/suspicious/noTemplateCurlyInString: the manifest's own placeholder, as Webforge writes it.
               WEBFORGE_KEY: "${user_config.key}",
             },
@@ -70,6 +74,20 @@ describe("unpackExtension", () => {
 });
 
 describe("McpClient", () => {
+  it("fails what's waiting when the bridge can't be started, or its input breaks", async () => {
+    for (const fail of ["child", "stdin"] as const) {
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new PassThrough(),
+        stdin: new PassThrough(),
+        kill: () => true,
+      });
+      const client = new McpClient(child as unknown as ChildProcess);
+      const waiting = client.request("initialize");
+      (fail === "child" ? child : child.stdin).emit("error", new Error("spawn node ENOENT"));
+      await expect(waiting).rejects.toThrow("The bridge stopped.");
+    }
+  });
+
   it("initializes, lists tools and calls them through the bridge, with the key it was given", async () => {
     const bridge = await unpackExtension(extension(FAKE_BRIDGE));
     bridges.push(bridge);
