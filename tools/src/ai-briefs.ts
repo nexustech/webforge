@@ -115,13 +115,15 @@ async function ask(question: string, hidden = false): Promise<string> {
 /** Starts the proxy for `upstream` on 127.0.0.1, recording into `file`; resolves to its address. */
 async function startProxy(upstream: Upstream, file: string, port: number) {
   const key = upstream.kind === "openrouter" ? await ask("OpenRouter key (hidden): ", true) : "";
+  let written = Promise.resolve();
   const server = createRecordingProxy({
     upstream: upstream.base,
     ...(key ? { headers: { authorization: `Bearer ${key}` } } : {}),
     askCost: upstream.kind === "openrouter",
     ...(upstream.costCapUsd === undefined ? {} : { costCapUsd: upstream.costCapUsd }),
     record: (call: CallRecord) => {
-      void writeLine(file, call);
+      // One after another, so the run's last line follows its calls.
+      written = written.then(() => writeLine(file, call));
       const note = call.refused ? " (refused: the cost cap)" : "";
       process.stdout.write(
         `  call: ${call.completionTokens ?? "?"} tokens out, ${call.toolCalls} tool calls, ` +
@@ -130,7 +132,12 @@ async function startProxy(upstream: Upstream, file: string, port: number) {
     },
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
-  return { server, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1` };
+  return {
+    server,
+    base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    /** Resolves once every call so far is written. */
+    written: () => written,
+  };
 }
 
 async function runAssistant(args: readonly string[]) {
@@ -150,11 +157,8 @@ async function runAssistant(args: readonly string[]) {
   };
   const file = runFile(out, header);
   await writeLine(file, header);
-  const { server, base } = await startProxy(
-    upstream,
-    file,
-    Number(optionIn(args, "--port") ?? 11500),
-  );
+  const proxy = await startProxy(upstream, file, Number(optionIn(args, "--port") ?? 11500));
+  const { server, base } = proxy;
   const started = Date.now();
   process.stdout.write(
     `\nIn Webforge: set the assistant's endpoint to a server of your own at ${base}, model ` +
@@ -169,6 +173,7 @@ async function runAssistant(args: readonly string[]) {
   );
   clearTimeout(timer);
   server.close();
+  await proxy.written();
   const lines = (await readFile(file, "utf8")).split("\n");
   const summary = summarise(lines);
   await writeLine(file, {
@@ -201,7 +206,8 @@ async function runApp(args: readonly string[]) {
   const file = runFile(out, header);
   const bridge = await unpackExtension(await readFile(required(args, "--extension")));
   const appKey = await ask("The paired app's key from Webforge (hidden): ", true);
-  const { server, base } = await startProxy(upstream, file, 0);
+  const proxy = await startProxy(upstream, file, 0);
+  const { server, base } = proxy;
   const client = connect(bridge, appKey);
   try {
     await writeLine(file, header);
@@ -221,6 +227,7 @@ async function runApp(args: readonly string[]) {
       callTool: (name, input) => client.call(name, input),
       caps: { ...ASSISTANT_CAPS, maxTokens, timeMs: TIME_MS },
     });
+    await proxy.written();
     await writeLine(file, { kind: "loop", ...result, ms: Date.now() - started });
     process.stdout.write(`Ended: ${result.stop}. Recorded in ${file}.\n`);
   } finally {

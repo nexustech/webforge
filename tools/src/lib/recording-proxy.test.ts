@@ -198,6 +198,16 @@ describe("createRecordingProxy", () => {
     expect(records).toEqual([]);
   });
 
+  it("forwards nothing but chat calls and the list of models", async () => {
+    const seen: unknown[] = [];
+    const proxy = await listen(
+      createRecordingProxy({ upstream: await fakeUpstream(seen), record: () => undefined }),
+    );
+    const other = await fetch(`${proxy}/v1/files`, { method: "POST", body: "{}" });
+    expect(other.status).toBe(404);
+    expect(seen).toEqual([]);
+  });
+
   it("answers 502 when the model server can't be reached", async () => {
     const records: CallRecord[] = [];
     const proxy = await listen(

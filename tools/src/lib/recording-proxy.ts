@@ -141,7 +141,7 @@ const suffixOf = (url: string) => url.replace(/^\/v1(?=\/|$)/, "");
 
 /**
  * A proxy on 127.0.0.1 that forwards to `upstream`. Each `/chat/completions` call is recorded once
- * its answer has ended; anything else (a list of models) passes through unrecorded.
+ * its answer has ended; the list of models passes through unrecorded, and nothing else is forwarded.
  */
 export function createRecordingProxy(options: ProxyOptions): Server {
   const now = options.now ?? Date.now;
@@ -152,6 +152,14 @@ export function createRecordingProxy(options: ProxyOptions): Server {
       const raw = await read(request);
       const suffix = suffixOf(request.url ?? "/");
       const isChat = request.method === "POST" && suffix.startsWith("/chat/completions");
+      // Only what a model's client needs goes on, so a key the proxy adds reaches nothing else.
+      if (!isChat && !(request.method === "GET" && suffix === "/models")) {
+        response.writeHead(404, { "content-type": "application/json" });
+        response.end(
+          JSON.stringify({ error: { message: "Not a chat call or the list of models." } }),
+        );
+        return;
+      }
       let body = raw;
       let stream = false;
       let maxTokens: number | null = null;
