@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -109,8 +110,7 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     );
     const dialog = await open();
     const copy = dialog.getByRole("button", { name: "Copy My Message" });
-    const why = () =>
-      document.getElementById(copy.getAttribute("aria-describedby") ?? "")?.textContent;
+    const why = () => describedText(copy);
     // Empty: what to do first, whatever is still being read.
     expect(why()).toBe("Nothing written yet: say what happened first.");
     // Written: it waits for what's sent with the message, and says so.
@@ -119,7 +119,7 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     expect(why()).toBe("Still reading your version and system: wait a moment.");
     await act(async () => arrive(INFO));
     expect(copy.getAttribute("aria-disabled")).toBe("false");
-    expect(copy.hasAttribute("aria-describedby")).toBe(false);
+    expect(why()).toBe("");
   });
 
   it("keeps the message until it's cleared, opens it as an issue, and copies it", async () => {

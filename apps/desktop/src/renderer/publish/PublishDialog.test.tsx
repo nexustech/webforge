@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
+import { describedText } from "@webforge/test-utils";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
@@ -803,9 +804,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     );
     const add = await screen.findByRole("button", { name: "Add Destination" });
     expect(add.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(add.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Still reading the destinations: wait a moment.",
-    );
+    expect(describedText(add)).toBe("Still reading the destinations: wait a moment.");
     await act(async () => read());
     await waitFor(() => expect(add.getAttribute("aria-disabled")).toBe("false"));
   });

@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { t } from "@webforge/i18n";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DIAGNOSTIC_COUNTS } from "../../shared/diagnostic-counts.js";
 import type { Diagnostics } from "../../shared/diagnostics.js";
@@ -74,10 +75,7 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
         }),
     );
     const dialog = await open();
-    const why = (name: string) => {
-      const button = dialog.getByRole("button", { name });
-      return document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
-    };
+    const why = (name: string) => describedText(dialog.getByRole("button", { name }));
     for (const name of ["Clear…", "Save Report…"]) {
       expect(dialog.getByRole("button", { name }).getAttribute("aria-disabled"), name).toBe("true");
       expect(why(name), name).toBe("Still reading the counts: wait a moment.");
@@ -103,9 +101,7 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     // Save Report… too: there's nothing to save (#2023).
     const save = dialog.getByRole("button", { name: "Save Report…" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Nothing to save yet.",
-    );
+    expect(describedText(save)).toBe("Nothing to save yet.");
     await user.click(clear);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });

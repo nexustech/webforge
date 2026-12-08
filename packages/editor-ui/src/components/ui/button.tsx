@@ -82,7 +82,7 @@ export function Button({
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
   // The reason it's off, if it is.
-  const off = unavailable === undefined || unavailable === false ? undefined : unavailable;
+  const off = unavailable || undefined;
   const button = (
     <Comp
       data-slot="button"
