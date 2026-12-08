@@ -575,6 +575,10 @@ export function AddToColours({
   const [adding, setAdding] = useState(false);
   /** An add that waits while Version History saves a version first (#1949). */
   const waitingForVersion = adding && savingFirst;
+  // Why Add is off: waiting for a version to be saved first (#1949), or no name.
+  const whyNotAdd = waitingForVersion
+    ? reason("versionHistory.savingFirst.reason")
+    : name.trim() === "" && componentReason("colour.addConfirm.noName");
   const [problem, setProblem] = useState<"full" | "taken" | undefined>(undefined);
   const add = (event: FormEvent) => {
     event.preventDefault();
@@ -627,8 +631,7 @@ export function AddToColours({
           size="sm"
           variant="ghost"
           // While the add waits for a version, Not Now would hide a colour about to be added.
-          unavailable={waitingForVersion}
-          tooltip={waitingForVersion ? reason("versionHistory.savingFirst.reason") : undefined}
+          unavailable={waitingForVersion && reason("versionHistory.savingFirst.reason")}
           onClick={onLater}
         >
           {t("colour.addLater")}
@@ -639,14 +642,7 @@ export function AddToColours({
           // Off for a moment while it adds, which needs no reason; while it waits for a version
           // to be saved first, it says so from the start (#1949, UI rules §3).
           disabled={adding && !savingFirst}
-          unavailable={waitingForVersion || name.trim() === ""}
-          tooltip={
-            waitingForVersion
-              ? reason("versionHistory.savingFirst.reason")
-              : name.trim() === ""
-                ? componentReason("colour.addConfirm.noName")
-                : undefined
-          }
+          unavailable={whyNotAdd}
         >
           {t("colour.addConfirm")}
         </Button>

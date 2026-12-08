@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -96,6 +97,48 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
       expect(button.getAttribute("aria-disabled"), name).toBe("false");
       expect(button.hasAttribute("aria-describedby"), name).toBe(false);
     }
+  });
+
+  it("says Copy is off while the version and system are read, the empty message's reason first (#2023)", async () => {
+    const { api, open, user } = setUp("");
+    let arrive: (info: typeof INFO) => void = () => undefined;
+    vi.mocked(api.getReportInfo).mockImplementation(
+      () =>
+        new Promise((done) => {
+          arrive = done;
+        }),
+    );
+    const dialog = await open();
+    const copy = dialog.getByRole("button", { name: "Copy My Message" });
+    const why = () => describedText(copy);
+    // Empty: what to do first, whatever is still being read.
+    expect(why()).toBe("Nothing written yet: say what happened first.");
+    // Written: it waits for what's sent with the message, and says so.
+    await user.type(dialog.getByRole("textbox", { name: "What happened?" }), "It froze");
+    expect(copy.getAttribute("aria-disabled")).toBe("true");
+    expect(why()).toBe("Still reading your version and system: wait a moment.");
+    await act(async () => arrive(INFO));
+    expect(copy.getAttribute("aria-disabled")).toBe("false");
+    expect(why()).toBe("");
+  });
+
+  it("copies the message alone when the version and system can't be read, never waiting for good (#2023)", async () => {
+    const { api, copyText, open, user } = setUp("It froze");
+    vi.mocked(api.getReportInfo).mockRejectedValue(new Error("No details"));
+    const dialog = await open();
+    const copy = dialog.getByRole("button", { name: "Copy My Message" });
+    await vi.waitFor(() => expect(copy.getAttribute("aria-disabled")).toBe("false"));
+    expect(describedText(copy)).toBe("");
+    // Nothing said to be sent with it, as nothing is.
+    expect(dialog.queryByText(/Sent with it/)).toBeNull();
+    await user.click(copy);
+    expect(copyText).toHaveBeenCalledWith("It froze");
+    // And says so: not "with the version and system".
+    expect(
+      await dialog.findByText(
+        "Copied. Your version and system couldn't be read, so they aren't in it.",
+      ),
+    ).toBeDefined();
   });
 
   it("keeps the message until it's cleared, opens it as an issue, and copies it", async () => {

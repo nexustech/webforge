@@ -102,8 +102,7 @@ export function ListItemsToolbar({
             variant="outline"
             // Named in full ("Add item before"), its visible word included.
             aria-label={t(`listToolbar.${place}Name`)}
-            unavailable={why !== undefined}
-            tooltip={why}
+            unavailable={why ?? false}
             onClick={() => onAdd(place)}
           >
             {t(`listToolbar.${place}`)}

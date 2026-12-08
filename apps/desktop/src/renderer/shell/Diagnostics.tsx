@@ -110,6 +110,12 @@ export type DiagnosticsDialogProps = {
 export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
   const id = useId();
   const { diagnostics, status } = props;
+  // Why Clear… and Save Report… are off: for the moment the counts are read (#2023), or while
+  // nothing is counted (#1451).
+  const whyOff = (nothing: "diagnostics.clear.nothing" | "diagnostics.save.nothing") =>
+    diagnostics === undefined
+      ? reason("diagnostics.reading")
+      : diagnostics === null && reason(nothing);
   const [confirming, setConfirming] = useState(false);
   return (
     <>
@@ -208,9 +214,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
           <DialogFooter className="flex-wrap gap-2">
             <Button
               variant="ghost"
-              // Off while they load (briefly, no reason) or while nothing is counted (#1451).
-              unavailable={diagnostics === undefined || diagnostics === null}
-              tooltip={diagnostics === null ? reason("diagnostics.clear.nothing") : undefined}
+              unavailable={whyOff("diagnostics.clear.nothing")}
               onClick={() => setConfirming(true)}
             >
               {t("diagnostics.clear")}
@@ -219,10 +223,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
               {t("diagnostics.openFolder")}
             </Button>
             <DialogCloseButton />
-            <Button
-              disabled={diagnostics === undefined || diagnostics === null}
-              onClick={props.onSave}
-            >
+            <Button unavailable={whyOff("diagnostics.save.nothing")} onClick={props.onSave}>
               {t("diagnostics.save")}
             </Button>
           </DialogFooter>

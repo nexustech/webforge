@@ -191,9 +191,9 @@ export function ResetLook({
     <Button
       size="sm"
       variant="outline"
-      unavailable={!changed}
-      tooltip={changed ? undefined : reason("theme.components.none", { item: shown.label })}
-      availableTooltip={t("theme.components.resetHelp", { item: shown.label })}
+      // What it does, and why it's off while the look sets nothing (#2023).
+      tooltip={t("theme.components.resetHelp", { item: shown.label })}
+      unavailable={!changed && reason("theme.components.none", { item: shown.label })}
       onClick={onReset}
     >
       {t("theme.components.reset", { item: shown.label })}

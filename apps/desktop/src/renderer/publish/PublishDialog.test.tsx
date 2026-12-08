@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
+import { describedText } from "@webforge/test-utils";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
@@ -774,6 +775,38 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     add.focus();
     await user.keyboard("{Enter}");
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("says Add Destination is off for the moment the destinations are read (#2023)", async () => {
+    const publish = fakePublish([]);
+    let read: () => void = () => undefined;
+    publish.destinations.mockImplementation(
+      () =>
+        new Promise((done) => {
+          read = () =>
+            done({
+              status: "listed",
+              destinations: [{ destination: old, signIn: "saved", trust: {} }],
+            });
+        }),
+    );
+    render(
+      <PublishDialog
+        open
+        publish={publish}
+        netlify={fakeNetlify()}
+        sessionId={() => SESSION}
+        notify={vi.fn()}
+        onSaved={vi.fn()}
+        onPublish={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const add = await screen.findByRole("button", { name: "Add Destination" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(add)).toBe("Still reading the destinations: wait a moment.");
+    await act(async () => read());
+    await waitFor(() => expect(add.getAttribute("aria-disabled")).toBe("false"));
   });
 
   it("lists one by its site, publishes and tests it, and can't before it has its site", async () => {

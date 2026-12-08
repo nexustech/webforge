@@ -411,8 +411,8 @@ function SignIn({
           size="sm"
           // Off while it signs in, which its status line says.
           disabled={waiting}
-          unavailable={!tokenTyped}
-          tooltip={tokenTyped || waiting ? undefined : reason("publish.netlify.connect.noToken")}
+          // No token's reason while it signs in: it's disabled, and its status line says why.
+          unavailable={!tokenTyped && !waiting && reason("publish.netlify.connect.noToken")}
           onClick={onConnect}
         >
           {t("publish.netlify.connect")}

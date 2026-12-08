@@ -11,7 +11,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
-import { ColourField, colourRefName, type OneOffToOwn, shownRatio } from "./ColourField.js";
+import {
+  AddToColours,
+  ColourField,
+  colourRefName,
+  type OneOffToOwn,
+  shownRatio,
+} from "./ColourField.js";
 
 afterEach(cleanup);
 
@@ -468,6 +474,40 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
     await user.click(screen.getByRole("button", { name: "Add to Your Colours" }));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/Your colours are full/);
+  });
+
+  it("says why Add is off: no name, or waiting for a version to be saved first (#1949, #2023)", async () => {
+    let added: (done: boolean) => void = () => undefined;
+    render(
+      <AddToColours
+        uses={2}
+        initialName=""
+        taken={[]}
+        saving={{ savingFirst: () => true, subscribe: () => () => undefined }}
+        onAdd={() =>
+          new Promise((done) => {
+            added = done;
+          })
+        }
+        onLater={() => undefined}
+      />,
+    );
+    const add = screen.getByRole("button", { name: "Add to Your Colours" });
+    const notNow = screen.getByRole("button", { name: "Not Now" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(add)).toBe("No name yet: type one first.");
+    expect(notNow.getAttribute("aria-disabled")).toBe("false");
+
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "Ocean");
+    expect(add.getAttribute("aria-disabled")).toBe("false");
+    await user.click(add);
+    // Waiting while Version History saves a version first: both buttons say so.
+    const saving = "Saving a version first.";
+    expect(describedText(add)).toBe(saving);
+    expect(describedText(notNow)).toBe(saving);
+    await act(async () => added(true));
+    expect(add.getAttribute("aria-disabled")).toBe("false");
   });
 
   it("refuses a name one of the person's colours has, whatever its case", async () => {
