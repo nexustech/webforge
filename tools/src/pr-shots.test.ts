@@ -6,6 +6,7 @@ const OLD = "a".repeat(40);
 const THEIRS = "b".repeat(40);
 const NEW = "c".repeat(40);
 const AGAIN = "d".repeat(40);
+const ORIGIN = "https://github.com/nexustech/webforge.git";
 
 const REQUEST: Request = {
   pr: 2142,
@@ -38,6 +39,8 @@ function fakeIo(options: {
   const git: Git = (args, env) => {
     calls.push(env === undefined ? { args } : { args, env });
     switch (args[0]) {
+      case "remote":
+        return `${ORIGIN}\n`;
       case "ls-remote": {
         const sha = options.remote[Math.min(lsRemote++, options.remote.length - 1)];
         return sha === undefined ? "" : `${sha}\trefs/pr-screenshots/2142\n`;
@@ -58,7 +61,11 @@ function fakeIo(options: {
   return {
     io: {
       git,
-      gh: () => "nexustech/webforge\n",
+      // origin's repository, by its URL: gh's default could be another (a fork's parent).
+      gh: (args) =>
+        args.join(" ") === `repo view ${ORIGIN} --json nameWithOwner --jq .nameWithOwner`
+          ? "nexustech/webforge\n"
+          : "someone/else\n",
       indexFile: () => {
         const at = index++;
         return { path: `/tmp/index-${at}`, dispose: () => disposed.push(at) };
@@ -112,6 +119,7 @@ describe("publish", () => {
     );
     const index = { GIT_INDEX_FILE: "/tmp/index-0" };
     expect(calls).toEqual([
+      { args: ["remote", "get-url", "origin"] },
       { args: ["ls-remote", "origin", "refs/pr-screenshots/2142"] },
       { args: ["read-tree", "--empty"], env: index },
       { args: ["hash-object", "-w", "--", "/shots/before.png"] },
@@ -210,13 +218,26 @@ describe("publish", () => {
       },
     };
     expect(() => publish(noRepo, REQUEST)).toThrow("no GitHub remote");
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([{ args: ["remote", "get-url", "origin"] }]);
+  });
+
+  it("pushes nothing when gh's answer isn't a repository's name", () => {
+    const { io, calls } = fakeIo({ remote: [undefined], commits: [NEW] });
+    expect(() => publish({ ...io, gh: () => "\n" }, REQUEST)).toThrow();
+    expect(calls.map((call) => call.args[0])).toEqual(["remote"]);
   });
 
   it("leaves brackets out of an image's text", () => {
     const { io } = fakeIo({ remote: [undefined], commits: [NEW] });
     expect(publish(io, { pr: 1, files: [{ path: "/a[1].png", name: "a[1].png" }] })).toBe(
       `![a1.png](https://github.com/nexustech/webforge/blob/${NEW}/1/a%5B1%5D.png?raw=true)`,
+    );
+  });
+
+  it("encodes parentheses in a link, which would otherwise end it", () => {
+    const { io } = fakeIo({ remote: [undefined], commits: [NEW] });
+    expect(publish(io, { pr: 1, files: [{ path: "/after).png", name: "after).png" }] })).toBe(
+      `![after).png](https://github.com/nexustech/webforge/blob/${NEW}/1/after%29.png?raw=true)`,
     );
   });
 });

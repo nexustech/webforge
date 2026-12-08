@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { commitSha, type Gh, gh } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
+import { z } from "zod";
 
 // A pull request's screenshots, put up where its description can show them but no clone carries
 // them (#2142). Each PR's go in a commit of their own under `refs/pr-screenshots/<PR number>`, a
@@ -68,6 +69,14 @@ export function parseArgs(
   return { pr: Number(number), files };
 }
 
+/** A repository as gh names it: `owner/name`. */
+const REPO = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
+
+/** `name` as a Markdown link's path takes it: encoded, parentheses too. */
+function inLink(name: string): string {
+  return encodeURIComponent(name).replace(/\(/g, "%28").replace(/\)/g, "%29");
+}
+
 /** The commit `ref` points at on `origin`, or undefined when there's no such ref. */
 function remoteCommit(git: Git, ref: string): string | undefined {
   const line = git(["ls-remote", "origin", ref]).split("\n")[0]?.trim() ?? "";
@@ -109,8 +118,12 @@ function buildCommit(io: Io, request: Request, parent: string | undefined): stri
  */
 export function publish(io: Io, request: Request): string {
   const ref = `${SHOTS_REF}/${request.pr}`;
-  // Read first, so a push is never left without the links that show it.
-  const repo = io.gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
+  // Read first, so a push is never left without the links that show it. The repository is
+  // origin's, where the push goes, not gh's default, which can differ in a fork.
+  const origin = io.git(["remote", "get-url", "origin"]).trim();
+  const repo = REPO.parse(
+    io.gh(["repo", "view", origin, "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim(),
+  );
   let parent = remoteCommit(io.git, ref);
   let commit = buildCommit(io, request, parent);
   try {
@@ -127,8 +140,8 @@ export function publish(io: Io, request: Request): string {
   return request.files
     .map(
       (file) =>
-        // Brackets would end the image's text early.
-        `![${file.name.replace(/[[\]]/g, "")}](https://github.com/${repo}/blob/${commit}/${request.pr}/${encodeURIComponent(file.name)}?raw=true)`,
+        // Brackets would end the image's text early, and a parenthesis its link.
+        `![${file.name.replace(/[[\]]/g, "")}](https://github.com/${repo}/blob/${commit}/${request.pr}/${inLink(file.name)}?raw=true)`,
     )
     .join("\n");
 }

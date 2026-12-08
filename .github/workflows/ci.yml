@@ -13,12 +13,13 @@ name: CI
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
-#   `refs/pr-screenshots/<n>` with `pnpm pr-shots` (#2142). Storybook runs only when the editor UI or what its stories render
-#   changed. Firefox and WebKit (exported-site tests) run only when the exported site can have
-#   changed; on Linux they run in Playwright's container (`export-browsers`), so their system
-#   packages never come from the runners' slow Ubuntu mirror. On a pull request Firefox runs on
-#   Linux only (one engine on every OS); Windows and macOS run it nightly. E2E is skipped when a
-#   PR changes only unit tests, stories, screenshots or tooling.
+#   `refs/pr-screenshots/<n>` with `pnpm pr-shots` (#2142). Storybook runs only when the editor
+#   UI or what its stories render changed. Firefox and WebKit (exported-site tests) run only when
+#   the exported site can have changed; on Linux they run in Playwright's container
+#   (`export-browsers`), so their system packages never come from the runners' slow Ubuntu
+#   mirror. On a pull request Firefox runs on Linux only (one engine on every OS); Windows and
+#   macOS run it nightly. E2E is skipped when a PR changes only unit tests, stories, screenshots
+#   or tooling.
 # - The benchmarks (`bench/`, 5.1, ADR 0022) run when a PR changes what they measure: the PR's
 #   merge commit and the `main` it merges into, in two interleaved rounds in the same job, so the
 #   runner's own speed cancels out. More than 20% slower than `main` in both rounds fails. Nightly,
