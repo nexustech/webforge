@@ -580,8 +580,10 @@ jobs:
         # `export-browsers` job), because their system packages come from the runners' Ubuntu
         # mirror, which sometimes slows to a crawl (#2210). So, on Linux:
         # - On an exact cache hit, the runner image and Playwright are the ones the cache was filled
-        #   on, and its .debs are what that run installed: they're installed with no network at all
-        #   (no `apt-get update`, `--no-download`), then the browsers without their packages.
+        #   on, and its .debs are what that run installed (new packages and the upgrades they
+        #   needed): `dpkg -i` installs them with no network and no package lists, then the
+        #   browsers go in without their packages. Not `apt-get install --no-download`: without
+        #   `apt-get update`, apt resolves against the image's older lists and wants to download.
         # - Otherwise, or if that fails, `--with-deps` from the mirror, with apt's retries and one
         #   more try of the whole install. The step gives up after 10 minutes.
         # Windows and macOS install no system packages, and are unchanged.
@@ -601,14 +603,15 @@ jobs:
           if [ "$APT_HIT" = true ]; then
             debs=("$HOME"/apt-archives/*.deb)
             # No .debs: the image had every package already.
-            if [ ! -e "${debs[0]}" ] ||
-              sudo apt-get install -y --no-download --no-install-recommends "${debs[@]}"; then
+            if [ ! -e "${debs[0]}" ] || sudo dpkg -i "${debs[@]}"; then
               # shellcheck disable=SC2086
               pnpm --filter @webforge/e2e exec playwright install $BROWSERS
               exit 0
             fi
             # A cache key can't be saved twice, so this one stays: bump its -v suffix in Cache keys.
             echo "::warning::The cached system packages didn't install; installing from the mirror. Bump the apt key's -v suffix."
+            # What dpkg left unconfigured, put right before apt installs anything else.
+            sudo apt-get update -q && sudo apt-get install -f -y -q || true
           fi
           echo "network=true" >> "$GITHUB_OUTPUT"
           for attempt in 1 2; do
