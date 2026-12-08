@@ -205,16 +205,54 @@ describe("themeContrast (AS-6)", () => {
     h: fc.double({ min: 0, max: 359, noNaN: true }),
   });
 
-  const someRoles = fc.dictionary(fc.constantFrom(...COLOR_ROLES), color, { maxKeys: 3 });
+  /** Every curated theme, with its own reversed colours and without them. */
+  const bases = CURATED_THEMES.flatMap((theme) => {
+    const { inverse: _own, ...rest } = theme;
+    return [theme, themeTokensSchema.parse(rest)];
+  });
+  // Up to a whole palette, as an AI usually sends one.
+  const somePage = fc.dictionary(fc.constantFrom(...COLOR_ROLES), color, {
+    maxKeys: COLOR_ROLES.length,
+  });
+  const someReversed = fc.dictionary(fc.constantFrom(...COLOR_ROLES), color, { maxKeys: 4 });
+
+  /** Every fix of `contrast` sent to `after`, in order or reversed. */
+  const allSent = (after: ThemeTokens, contrast: ThemeContrast, reversed: boolean) => {
+    const fixes = Object.values(contrast.fixes);
+    return (reversed ? [...fixes].reverse() : fixes).reduce(
+      (theme, fix) => sent(theme, fix.tokens),
+      after,
+    );
+  };
+
+  it("leaves every pair given a fix reading, where a page fix's fallback once undid an earlier one", () => {
+    // Found by the property below on PR 2189's re-review: dark Atelier without reversed colours of
+    // its own, its neutral and accent black. Neutral's fallback undid accent's reversed pairs.
+    const atelier = CURATED_THEMES.find(
+      (theme) => theme.preset === "atelier" && theme.scheme === "dark",
+    );
+    if (atelier === undefined) throw new Error("no dark Atelier");
+    const { inverse: _own, ...rest } = atelier;
+    const before = themeTokensSchema.parse(rest);
+    const black = { l: 0, c: 0, h: 0 };
+    const after = withColors(before, { neutral: black, accent: black });
+    const contrast = reported(before, after);
+    for (const reversed of [false, true]) {
+      const all = allSent(after, contrast, reversed);
+      expect(contrast.pairs.filter((pair) => pair.fix !== undefined && !reads(all, pair))).toEqual(
+        [],
+      );
+    }
+  });
 
   it("gives fixes that, sent in any order, leave every pair they're given for reading", () => {
     fc.assert(
       fc.property(
-        fc.constantFrom(READS, withoutOwn),
-        someRoles,
-        someRoles,
-        fc.integer({ min: 0, max: 1000 }),
-        (before, page, reversed, seed) => {
+        fc.constantFrom(...bases),
+        somePage,
+        someReversed,
+        fc.boolean(),
+        (before, page, reversed, backwards) => {
           const after = themeTokensSchema.parse({
             ...before,
             colors: { ...before.colors, ...page },
@@ -225,16 +263,13 @@ describe("themeContrast (AS-6)", () => {
           const contrast = themeContrast(before, after);
           if (contrast === undefined) return;
           themeContrastSchema.parse(contrast);
-          const fixes = Object.values(contrast.fixes);
-          // One order or another, as an app might send them.
-          const order = seed % 2 === 0 ? fixes : [...fixes].reverse();
-          const all = order.reduce((theme, fix) => sent(theme, fix.tokens), after);
+          const all = allSent(after, contrast, backwards);
           for (const pair of contrast.pairs) {
             if (pair.fix !== undefined) expect(reads(all, pair)).toBe(true);
           }
         },
       ),
-      { numRuns: 80 },
+      { numRuns: 300 },
     );
   });
 });

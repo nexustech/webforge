@@ -7,7 +7,12 @@ import {
 } from "@webforge/model";
 import { z } from "zod";
 import { hexOf, inverseColors } from "./colors.js";
-import { type ContrastIssue, contrastIssues, nearestReadable } from "./contrast.js";
+import {
+  type ContrastIssue,
+  type ContrastPair,
+  contrastIssues,
+  nearestReadable,
+} from "./contrast.js";
 
 /** The most pairs a theme change's answer lists (AS-6): a palette chosen badly can fail dozens. */
 export const MOST_CONTRAST_PAIRS = 20;
@@ -69,7 +74,7 @@ type Palette = ContrastIssue["palette"];
 const colorsOf = (tokens: ThemeTokens, palette: Palette) =>
   palette === "colors" ? tokens.colors : inverseColors(tokens);
 
-const keyOf = (issue: ContrastIssue) => `${issue.palette}/${issue.background}/${issue.foreground}`;
+const keyOf = (pair: ContrastPair) => `${pair.palette}/${pair.background}/${pair.foreground}`;
 
 /**
  * The colour of `issue`'s pair to change: the one the change set, where it set just one of them,
@@ -100,10 +105,12 @@ const withShade = (tokens: ThemeTokens, palette: Palette, role: ColorRole, shade
  * On a theme without reversed colours of its own, a page colour is also copied into reversed
  * sections (as their ground or text, `inverseColors`), so the shade makes its pairs there read too.
  * Where no lightness does that (a reversed pair can fail whatever this colour is), it makes the
- * page's read, and the reversed pairs that read before the change.
+ * page's read, and every reversed pair that read before the change, or that an earlier shade of
+ * this answer put right: one may fail again only if it failed before and nothing here fixed it.
  */
 function shadeFor(
   before: ThemeTokens,
+  after: ThemeTokens,
   tokens: ThemeTokens,
   palette: Palette,
   role: ColorRole,
@@ -115,24 +122,38 @@ function shadeFor(
   const follows = new Set(
     COLOR_ROLES.filter((each) => hexOf(inverseColors(moved)[each]) !== hexOf(shown[each])),
   );
-  const own = (issue: ContrastIssue) =>
-    issue.palette === palette && (issue.background === role || issue.foreground === role);
-  const copied = (issue: ContrastIssue) =>
+  const own = (pair: ContrastPair) =>
+    pair.palette === palette && (pair.background === role || pair.foreground === role);
+  const copied = (pair: ContrastPair) =>
     palette === "colors" &&
-    issue.palette === "inverse" &&
-    (follows.has(issue.background) || follows.has(issue.foreground));
-  const failedBefore = new Set(contrastIssues(before).filter(copied).map(keyOf));
-  const issuesWith = (shade: Oklch) => contrastIssues(withShade(tokens, palette, role, shade));
-  return (
-    nearestReadable(now, (shade) => !issuesWith(shade).some((each) => own(each) || copied(each))) ??
-    nearestReadable(
-      now,
-      (shade) =>
-        !issuesWith(shade).some(
-          (each) => own(each) || (copied(each) && !failedBefore.has(keyOf(each))),
-        ),
-    )
+    pair.palette === "inverse" &&
+    (follows.has(pair.background) || follows.has(pair.foreground));
+  const involved = (pair: ContrastPair) => own(pair) || copied(pair);
+  // Reversed pairs it may leave failing, if it must: those that failed before the change, unless
+  // an earlier shade here put them right (they failed in `after` and read in `tokens`).
+  const failingNow = new Set(contrastIssues(tokens, copied).map(keyOf));
+  const failingAfter = new Set(contrastIssues(after, copied).map(keyOf));
+  const mayFail = new Set(
+    contrastIssues(before, copied)
+      .map(keyOf)
+      .filter((pair) => failingNow.has(pair) || !failingAfter.has(pair)),
   );
+  const issuesWith = (shade: Oklch) =>
+    contrastIssues(withShade(tokens, palette, role, shade), involved);
+  // One pass: the nearest shade that reads everywhere, or else the nearest that reads where it
+  // must. If the colour as it is reads where it must, there's no second: it changes nothing.
+  let fallback: Oklch | undefined;
+  let settled = false;
+  const best = nearestReadable(now, (shade) => {
+    const failing = issuesWith(shade);
+    if (failing.length === 0) return true;
+    if (!settled && failing.every((each) => mayFail.has(keyOf(each)))) {
+      settled = true;
+      if (shade !== now) fallback = shade;
+    }
+    return false;
+  });
+  return best ?? fallback;
 }
 
 /**
@@ -165,24 +186,28 @@ export function themeContrast(before: ThemeTokens, after: ThemeTokens): ThemeCon
     ...keyed.filter((each) => each.issue.palette === "colors"),
     ...keyed.filter((each) => each.issue.palette === "inverse"),
   ];
+  const listedPairs = new Set(listed.map(({ issue }) => keyOf(issue)));
+  const isListed = (pair: ContrastPair) => listedPairs.has(keyOf(pair));
   const shades = new Map<string, { palette: Palette; role: ColorRole; shade: Oklch }>();
   // Each listed pair's fix: its own colour's, or an earlier one that made it read too.
   const fixOf = new Map<string, string>();
   let fixed = after;
   for (const { issue, role, key } of order) {
     if (fixOf.has(keyOf(issue)) || shades.has(key)) continue;
-    const shade = shadeFor(before, fixed, issue.palette, role);
+    const shade = shadeFor(before, after, fixed, issue.palette, role);
     if (shade === undefined) continue;
     shades.set(key, { palette: issue.palette, role, shade });
     fixed = withShade(fixed, issue.palette, role, shade);
-    const still = new Set(contrastIssues(fixed).map(keyOf));
+    const still = new Set(contrastIssues(fixed, isListed).map(keyOf));
     for (const each of keyed) {
       const pair = keyOf(each.issue);
       if (!fixOf.has(pair) && !still.has(pair)) fixOf.set(pair, key);
     }
   }
+  // A pair a later shade left failing again names no fix: none of these puts it right.
+  const unread = new Set(contrastIssues(fixed, isListed).map(keyOf));
   const pairs = keyed.map(({ issue, made }) => {
-    const fix = fixOf.get(keyOf(issue));
+    const fix = unread.has(keyOf(issue)) ? undefined : fixOf.get(keyOf(issue));
     return { ...issue, new: made, ...(fix === undefined ? {} : { fix }) };
   });
   const fixes: ThemeContrast["fixes"] = {};
