@@ -226,17 +226,34 @@ test.describe("Edit panel", () => {
     // A select too narrow for its choice (#2050, dialog-fit's rule 9): `Select` measures it cut
     // and gives it the tooltip, which passes; with its tooltip taken off, the check fails it.
     const squeezed = await page.addStyleTag({ content: "select { width: 48px !important; }" });
-    const selects = panel().locator("select");
-    await expect(selects.locator("visible=true").first()).toHaveAttribute("data-tooltip-text");
+    const visible = panel().locator("select").locator("visible=true");
+    // Every one squeezed has its tooltip, once each has measured itself (#2149).
+    expect(await visible.count()).toBeGreaterThan(0);
+    for (const each of await visible.all()) await expect(each).toHaveAttribute("data-tooltip-text");
     const tooltipped = await cutSelects(panel());
     expect(tooltipped.checked).toBeGreaterThan(0);
     expect(tooltipped.cut).toEqual([]);
-    await selects.evaluateAll((all) => {
-      for (const each of all) each.removeAttribute("data-tooltip-text");
-    });
-    expect((await cutSelects(panel())).cut.some((text) => text.endsWith("(no tooltip)"))).toBe(
-      true,
+    // Taken off, and kept to put back after, so this step can sit anywhere in the file (#2149).
+    const kept = await visible.evaluateAll((all) =>
+      all.map((each) => {
+        const tip = each.getAttribute("data-tooltip-text");
+        each.removeAttribute("data-tooltip-text");
+        return tip;
+      }),
     );
+    const cut = (await cutSelects(panel())).cut;
+    // What it measured, in the fault: "Page colours (no tooltip: its text 96 px, the select…".
+    expect(
+      cut.some((text) =>
+        /\(no tooltip: its text \d+ px, the select \d+ px, -?\d+ px of room\)$/.test(text),
+      ),
+    ).toBe(true);
+    await visible.evaluateAll((all, tips) => {
+      all.forEach((each, index) => {
+        const tip = tips[index];
+        if (typeof tip === "string") each.setAttribute("data-tooltip-text", tip);
+      });
+    }, kept);
     await squeezed.evaluate((element) => element.parentNode?.removeChild(element));
   });
 
