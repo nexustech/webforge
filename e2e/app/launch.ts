@@ -8,6 +8,7 @@ import { join } from "node:path";
 import {
   type ElectronApplication,
   _electron as electron,
+  errors,
   expect,
   type Frame,
   type Page,
@@ -261,6 +262,7 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     cwd: desktopDir,
     env: { ...env, ...options.env },
   });
+  sayingHowFarItGot(app, outputTail(app.process()));
   if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
   const temporary = [
     ...(options.userDataDir === undefined ? [userData] : []),
@@ -272,6 +274,87 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     });
   }
   return closingWithin(app);
+}
+
+/** The prefix of main's start-up marks (`markStartup` in main's startup-timing.ts). */
+const STARTUP_MARK = "webforge:";
+
+/** How long main has to answer for its start-up marks before it's taken as blocked. */
+const STAGES_TIMEOUT_MS = 3_000;
+
+/** How much of main's stderr a launch keeps, its last characters, to say what it last wrote. */
+const OUTPUT_TAIL = 4_000;
+
+/** What `child` has written to stderr since it started, its last {@link OUTPUT_TAIL} characters. */
+function outputTail(child: ChildProcess): () => string {
+  let tail = "";
+  child.stderr?.on("data", (data: Buffer) => {
+    tail = `${tail}${data.toString()}`.slice(-OUTPUT_TAIL);
+  });
+  return () => tail;
+}
+
+/**
+ * The start-up stages main has reached (`markStartup`: main-entry, ready, ipc-registered,
+ * site-opened, window-created), each with its time since the process started, in order. If main
+ * doesn't answer within {@link STAGES_TIMEOUT_MS}, its event loop is blocked, and that's said
+ * instead (#2204).
+ */
+export async function startupStages(app: Pick<ElectronApplication, "evaluate">): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const blocked = new Promise<string>((resolve) => {
+    timer = setTimeout(
+      () => resolve(`main didn't answer within ${STAGES_TIMEOUT_MS} ms: its event loop is blocked`),
+      STAGES_TIMEOUT_MS,
+    );
+  });
+  const marks = app
+    .evaluate(
+      (_electron, prefix) =>
+        performance
+          .getEntriesByType("mark")
+          .filter((mark) => mark.name.startsWith(prefix))
+          .map((mark) => `${mark.name.slice(prefix.length)} at ${Math.round(mark.startTime)} ms`),
+      STARTUP_MARK,
+    )
+    .then(
+      (reached) => (reached.length === 0 ? "no stage marked yet" : reached.join(", ")),
+      (error: unknown) => `main couldn't be asked: ${String(error)}`,
+    );
+  try {
+    return await Promise.race([marks, blocked]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Makes `app`'s `firstWindow` say how far the app's start-up got when no window comes in time
+ * (#2204): main's start-up stages ({@link startupStages}) and the last of what it wrote to stderr
+ * (`output`), added to the error, so a CI log shows them, and attached to the running test. A
+ * relaunch on macOS CI once sat 30 s without a window, alive, with nothing to say where.
+ */
+export function sayingHowFarItGot<
+  App extends Pick<ElectronApplication, "firstWindow" | "evaluate">,
+>(app: App, output: () => string): App {
+  const firstWindow = app.firstWindow.bind(app);
+  app.firstWindow = async (options) => {
+    try {
+      return await firstWindow(options);
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) throw error;
+      const stages = await startupStages(app);
+      const written = output().trim();
+      const said = [
+        `Start-up stages reached: ${stages}`,
+        `main's stderr, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
+      ].join("\n");
+      await runningTest()?.attach("start-up", { body: said, contentType: "text/plain" });
+      error.message = `${error.message}\n${said}`;
+      throw error;
+    }
+  };
+  return app;
 }
 
 /**

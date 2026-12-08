@@ -1,0 +1,95 @@
+import { type ElectronApplication, errors, expect, type Page, test } from "@playwright/test";
+import { launchDesktopApp, sayingHowFarItGot, startupStages } from "./launch.js";
+
+// A launch whose window never comes says how far the app's start-up got (#2204): on macOS CI a
+// relaunch once sat 30 s without a window, alive, with nothing to say where it stopped.
+
+type Launched = Pick<ElectronApplication, "firstWindow" | "evaluate">;
+
+/** An app whose window never comes, its main answering `marks` (or never, if `undefined`). */
+function stuck(marks: readonly string[] | undefined): Launched {
+  return {
+    firstWindow: () =>
+      Promise.reject(
+        new errors.TimeoutError(
+          'electronApplication.firstWindow: Timeout 30000ms exceeded while waiting for event "window"',
+        ),
+      ),
+    evaluate: () =>
+      marks === undefined ? new Promise(() => undefined) : Promise.resolve([...marks]),
+  } as unknown as Launched;
+}
+
+/** The error `app.firstWindow()` fails with. */
+async function failure(app: Launched): Promise<Error> {
+  try {
+    await app.firstWindow();
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("The window came");
+}
+
+test("says the stages main reached, and the last of its stderr, when no window comes", async () => {
+  const app = sayingHowFarItGot(
+    stuck(["main-entry at 40 ms", "ready at 812 ms"]),
+    () => "a line\n",
+  );
+
+  const error = await failure(app);
+
+  // Still Playwright's timeout, so a test reads it as before.
+  expect(error).toBeInstanceOf(errors.TimeoutError);
+  expect(error.message).toContain('waiting for event "window"');
+  expect(error.message).toContain("Start-up stages reached: main-entry at 40 ms, ready at 812 ms");
+  expect(error.message).toContain("main's stderr, its last part: \na line");
+});
+
+test("says main is blocked when it doesn't answer for its stages", async () => {
+  const app = sayingHowFarItGot(stuck(undefined), () => "");
+
+  const start = Date.now();
+  const error = await failure(app);
+
+  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(error.message).toContain("its event loop is blocked");
+  expect(error.message).toContain("main's stderr, its last part: (nothing)");
+});
+
+test("leaves a window that comes, and any other failure, as they were", async () => {
+  const page = {} as Page;
+  const opened = sayingHowFarItGot(
+    {
+      firstWindow: () => Promise.resolve(page),
+      evaluate: () => Promise.resolve([]),
+    } as unknown as Launched,
+    () => "",
+  );
+  expect(await opened.firstWindow()).toBe(page);
+
+  const closed = new Error("Target page, context or browser has been closed");
+  const ended = sayingHowFarItGot(
+    {
+      firstWindow: () => Promise.reject(closed),
+      evaluate: () => Promise.resolve([]),
+    } as unknown as Launched,
+    () => "",
+  );
+  expect(await failure(ended)).toBe(closed);
+  expect(closed.message).not.toContain("Start-up stages");
+});
+
+test("reads a real app's stages, in order, its window's last", async () => {
+  const app = await launchDesktopApp();
+  try {
+    await app.firstWindow();
+    const stages = await startupStages(app);
+    const names = stages.split(", ").map((stage) => stage.split(" at ")[0]);
+    expect(names[0]).toBe("main-entry");
+    expect(names).toContain("ready");
+    expect(names).toContain("site-opened");
+    expect(names).toContain("window-created");
+  } finally {
+    await app.close();
+  }
+});
