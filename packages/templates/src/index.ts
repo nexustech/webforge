@@ -12,6 +12,7 @@ export type { Template, TemplateId, TemplateImage } from "./template.js";
 export {
   BLANK_TEMPLATE_ID,
   imageManifestSchema,
+  NEW_SITE_ANIMATIONS,
   siteFromTemplate,
   TEMPLATE_IDS,
   TEMPLATE_IMAGE_LICENCES,
