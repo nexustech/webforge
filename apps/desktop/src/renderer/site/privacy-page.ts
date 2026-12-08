@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import type { NodeDoc, PageId, SiteDoc } from "@webforge/model";
 import { siteCollects } from "@webforge/site-check";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { businessOf, insertPolicyPage, openingSection, textSection } from "./policy-sections.js";
 
 /**
@@ -14,7 +15,7 @@ import { businessOf, insertPolicyPage, openingSection, textSection } from "./pol
 export function privacyPageContent(site: SiteDoc): NodeDoc[] {
   const { contact, analytics } = site.settings;
   const business = businessOf(site);
-  const { messages, signups, visits } = siteCollects(site);
+  const { messages, signups, visits } = siteCollects(site, CATALOGUE);
   const details = messages || signups;
   const visitText = analytics.consentBanner
     ? t("privacyPage.collectsVisitsConsent")

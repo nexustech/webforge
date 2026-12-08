@@ -77,7 +77,7 @@ type Fields = Readonly<Record<string, FieldDef>>;
  */
 export type ComponentSpec<F extends Fields, Variant extends string = never> = Omit<
   ComponentDef,
-  "fields" | "defaults" | "render" | "textStyle" | "behaviours" | "mainHeading"
+  "fields" | "defaults" | "render" | "textStyle" | "behaviours" | "mainHeading" | "collects"
 > & {
   readonly fields: F;
   /**
@@ -89,6 +89,21 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
     readonly when?: { readonly [name in keyof F & string]?: string };
     readonly html?: true;
   };
+  /**
+   * What it collects from a visitor (#1643), by its own fields: a message through the form
+   * service, or a sign-up posted to the address in `addressField`; with `when`, only while those
+   * fields have those values.
+   */
+  readonly collects?:
+    | {
+        readonly what: "message";
+        readonly when?: { readonly [name in keyof F & string]?: string };
+      }
+    | {
+        readonly what: "signup";
+        readonly addressField: keyof F & string;
+        readonly when?: { readonly [name in keyof F & string]?: string };
+      };
   readonly defaults: DefaultsOf<F>;
   readonly variants?: readonly {
     readonly label: string;

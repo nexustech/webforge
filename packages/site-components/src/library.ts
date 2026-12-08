@@ -25,6 +25,7 @@ import {
   valuesWithLook,
 } from "@webforge/model";
 import { cloneElement, createElement, isValidElement, type ReactNode } from "react";
+import type { Collects } from "./collects.js";
 import { hasElementRoot } from "./column-form.js";
 import { isDocumentPath } from "./document-path.js";
 import { countOfType } from "./held-once.js";
@@ -173,6 +174,12 @@ export type ComponentDef = {
    * None for a component that writes none.
    */
   readonly mainHeading?: MainHeading;
+  /**
+   * What it collects from a visitor (#1643): a message through the form service, or a sign-up to
+   * the person's own address, and for which of its values. Site Check finds forms by it, never by
+   * a component's name. None for a component that collects nothing.
+   */
+  readonly collects?: Collects;
   /**
    * The field its title is in, which `SectionTitle` draws: a titled section's `title`, set by
    * `defineSection`. On a page with no main heading of its own, the first section with a title

@@ -1,18 +1,18 @@
 import { eachElement, type SiteDoc } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import { collectedBy } from "../collected.js";
 import { exportedPlaces } from "../fields.js";
 import type { CheckRule } from "../types.js";
 
 /** What a site collects from its visitors, for its privacy page to say (#855, PH5-1). */
 export type SiteCollects = {
-  /** A Contact form or Form: what a visitor writes, with their name, email and phone (3.7). */
+  /** A form a visitor writes to (a Contact form, a Form): with their name, email and phone (3.7). */
   readonly messages: boolean;
-  /** A Newsletter signup: an email address, and a name if it asks for one. */
+  /** A sign-up (a Newsletter's): an email address, and a name if it asks for one. */
   readonly signups: boolean;
   /** Google Analytics counts visits (B4, B7). */
   readonly visits: boolean;
 };
-
-const MESSAGE_FORMS = new Set(["ContactForm", "Form"]);
 
 /** Videos and maps from another site: they load when the visitor asks, or accepts all (B7). */
 const EMBEDS = new Set(["Video", "Map", "EmbedVideo", "EmbedMap"]);
@@ -38,14 +38,23 @@ const hasAny = (types: ReadonlySet<string>, of: ReadonlySet<string>) =>
   [...of].some((type) => types.has(type));
 
 /**
- * What `site` collects from its visitors: the forms the export draws, and Google Analytics once it
- * has a Measurement ID.
+ * What `site` collects from its visitors: the forms the export draws, by what each component
+ * declares it collects in `catalogue` (#1643), and Google Analytics once it has a Measurement ID.
  */
-export function siteCollects(site: SiteDoc): SiteCollects {
-  const types = exportedTypes(site);
+export function siteCollects(site: SiteDoc, catalogue: Catalogue): SiteCollects {
+  const exported = exportedPlaces(site);
+  const what = new Set<string>();
+  eachElement(
+    site,
+    (node, on) => {
+      const collects = exported(on) ? collectedBy(catalogue, node) : undefined;
+      if (collects !== undefined) what.add(collects.what);
+    },
+    { skipHidden: true },
+  );
   return {
-    messages: hasAny(types, MESSAGE_FORMS),
-    signups: types.has("Newsletter"),
+    messages: what.has("message"),
+    signups: what.has("signup"),
     visits: site.settings.analytics.measurementId !== undefined,
   };
 }
@@ -74,8 +83,8 @@ export function hasPrivacyPage(site: SiteDoc): boolean {
 export const privacyPageRule: CheckRule = {
   id: "privacyPage",
   level: "should",
-  check: ({ site }) => {
-    const { messages, signups, visits } = siteCollects(site);
+  check: ({ site, catalogue }) => {
+    const { messages, signups, visits } = siteCollects(site, catalogue);
     if (!(messages || signups || visits) || hasPrivacyPage(site)) return [];
     return [{ key: "privacyPage", place: { kind: "pages" } }];
   },
