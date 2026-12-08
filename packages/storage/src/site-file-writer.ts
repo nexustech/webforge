@@ -1,6 +1,14 @@
 import type Database from "better-sqlite3";
 import { collectGarbage, type GarbageReport } from "./blob-reach.js";
-import { configureWrites, connect, INSERT_BLOB, sha256, UPSERT_ASSET } from "./connection.js";
+import {
+  assetRow,
+  blobRow,
+  configureWrites,
+  connect,
+  INSERT_BLOB,
+  sha256,
+  UPSERT_ASSET,
+} from "./connection.js";
 import { stamped } from "./content-check.js";
 import { ProjectFileError, StoreWriteError } from "./errors.js";
 import { APPLICATION_ID } from "./schema.js";
@@ -67,7 +75,13 @@ export type BlobAsset = Omit<NewAsset, "data" | "mime">;
  * would wait for the disk there.
  *
  * The file must be one the main process has opened and checked already: this opens it as it is,
- * without checking it again.
+ * without checking it again, and it checks only that it's a Webforge project, not its format.
+ *
+ * So it writes only what every format keeps the same way, and skips what
+ * `ProjectStore.#write` adds (refusing a read-only file, migrating it, `beforeFormatChange`): rows
+ * of `blobs` and `assets`, and the content fingerprint `stamped` records with them, and nothing
+ * else (#1992; a test holds it). A write to any other table, or of a row whose shape a format
+ * changes, goes through `ProjectStore` instead, or first changes this rule.
  */
 export class SiteFileWriter {
   readonly #db: Database.Database;
@@ -92,26 +106,18 @@ export class SiteFileWriter {
   }
 
   /**
-   * Stores an imported file's original bytes, unmodified (X2), and records it as a Media item's
+   * Stores imported files' original bytes, unmodified (X2), and records each as a Media item's
    * asset, in one transaction that records the content fingerprint (#295), as
-   * `ProjectStore.putAsset` does. Gives the bytes' hash: `hash`, when the caller has it already
-   * (the storage writer hashes while it prepares an import, before it may write).
-   */
-  put(asset: NewAsset, hash: string = sha256(asset.data)): string {
-    const [stored = hash] = this.putAll([{ asset, hash }]);
-    return stored;
-  }
-
-  /**
-   * Stores several imported files and their assets, as {@link put} does each, in one transaction:
-   * all or none, in the order given. A new site's template images go in at once (#1852): each
+   * `ProjectStore.putAsset` does: all or none, in the order given. Gives the bytes' hashes: each
+   * file's `hash`, when the caller has it already (the storage writer hashes while it prepares an
+   * import, before it may write). A new site's template images go in at once (#1852): each
    * commit flushes the file, and on Windows a flush now and then waits a second or more.
    */
   putAll(assets: readonly { readonly asset: NewAsset; readonly hash?: string }[]): string[] {
     return stamped(this.#db, () => {
       const insert = this.#db.prepare(INSERT_BLOB);
       return assets.map(({ asset, hash = sha256(asset.data) }) => {
-        insert.run(hash, asset.mime, asset.data.byteLength, asset.data);
+        insert.run(...blobRow(hash, asset.mime, asset.data));
         this.#upsertAsset(asset, hash);
         return hash;
       });
@@ -133,7 +139,7 @@ export class SiteFileWriter {
         if (expected !== undefined && hash !== expected) {
           throw new StoreWriteError("bytes-mismatch", "A file's bytes are not the ones expected");
         }
-        insert.run(hash, mime, data.byteLength, data);
+        insert.run(...blobRow(hash, mime, data));
         return hash;
       });
       const [first] = blobs;
@@ -146,7 +152,7 @@ export class SiteFileWriter {
   }
 
   /**
-   * Cleans the file up as its site closes: garbage collection (see `ProjectStore.collectGarbage`),
+   * Cleans the file up as its site closes: garbage collection (`blob-reach.ts`' `collectGarbage`),
    * then, when that removed something, a VACUUM once enough of the file is free and the file is
    * small enough to rewrite quickly ({@link VACUUM_MAX_KEPT_BYTES}), which gives the space back to
    * the disk. Run it only once no undo step can bring a reference back, or with what one can in
@@ -174,16 +180,7 @@ export class SiteFileWriter {
   }
 
   #upsertAsset(asset: Omit<NewAsset, "data">, hash: string): void {
-    this.#db
-      .prepare(UPSERT_ASSET)
-      .run(
-        asset.mediaId,
-        hash,
-        asset.mime,
-        asset.width ?? null,
-        asset.height ?? null,
-        asset.originalName,
-      );
+    this.#db.prepare(UPSERT_ASSET).run(...assetRow(asset, hash));
   }
 
   /** Closes the connection. */

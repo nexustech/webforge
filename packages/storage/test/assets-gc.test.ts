@@ -5,6 +5,7 @@ import Database from "better-sqlite3";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type DocumentChange, ProjectFileError, ProjectStore } from "../src/index.js";
+import { collectGarbageAt } from "./support/collect-garbage.js";
 
 const tempDir = tempDirFactory();
 
@@ -80,7 +81,7 @@ describe("ProjectStore assets", () => {
   });
 });
 
-describe("ProjectStore.collectGarbage", () => {
+describe("garbage collection (blob-reach's collectGarbage, run by SiteFileWriter.cleanUp)", () => {
   it("removes blobs and assets nothing refers to, and keeps the rest", () => {
     const { store, path } = newStore();
     const used = store.putAsset({
@@ -106,7 +107,7 @@ describe("ProjectStore.collectGarbage", () => {
     store.saveVersion("Before redesign", "manual");
     store.commit([mediaDocument([used.hash])]);
 
-    const report = store.collectGarbage();
+    const report = collectGarbageAt(path);
 
     expect(report).toEqual({ blobs: 1, bytes: 2, assets: 1 });
     expect(store.readBlob(unused.hash)).toBeUndefined();
@@ -120,7 +121,7 @@ describe("ProjectStore.collectGarbage", () => {
       m0: { hash: used.hash },
       m1: { hash: old.hash },
     });
-    expect(store.collectGarbage()).toEqual({ blobs: 0, bytes: 0, assets: 0 });
+    expect(collectGarbageAt(path)).toEqual({ blobs: 0, bytes: 0, assets: 0 });
     store.close();
     const reopened = ProjectStore.open(path);
     expect(reopened.listAssets().map((asset) => asset.mediaId)).toEqual(["old", "used"]);
@@ -138,7 +139,7 @@ describe("ProjectStore.collectGarbage", () => {
         fc.array(fc.array(fc.nat(), { maxLength: 4 }), { maxLength: 4 }),
         fc.array(fc.nat(), { maxLength: 4 }),
         (files, versions, current) => {
-          const { store } = newStore();
+          const { store, path } = newStore();
           const hashes = files.map(
             (data, index) =>
               store.putAsset({
@@ -158,7 +159,7 @@ describe("ProjectStore.collectGarbage", () => {
           }
           store.commit([mediaDocument(pick(current))]);
 
-          store.collectGarbage();
+          collectGarbageAt(path);
 
           for (const hash of new Set(hashes)) {
             expect(store.readBlob(hash) !== undefined).toBe(referenced.has(hash));
@@ -201,7 +202,7 @@ describe("ProjectStore.collectGarbage", () => {
     db.close();
 
     const reopened = ProjectStore.open(path);
-    expect(reopened.collectGarbage()).toEqual({ blobs: 1, bytes: 1, assets: 1 });
+    expect(collectGarbageAt(path)).toEqual({ blobs: 1, bytes: 1, assets: 1 });
     expect(reopened.listAssets().map((asset) => asset.hash)).toEqual([escaped, key]);
     expect(reopened.hasBlob(unused ?? "")).toBe(false);
     reopened.close();

@@ -41,7 +41,7 @@
 
 ### 2. Destinations live in the site file, outside the site document (A3)
 
-- **Stored in the `meta` table** under `publish_destinations`, as JSON, through `ProjectStore.readPublishDestinations` and `writePublishDestinations`. This is the pattern of `export_choices` and `site_check_ignored`.
+- **Stored in the `meta` table** under `publish_destinations`, as JSON, through `ProjectStore.readPublishDestinations` and `writePublishDestinations` (since #1992, `readMeta("publishDestinations")` and `writeMeta`, its entry in `META`). This is the pattern of `export_choices` and `site_check_ignored`.
   - **Not undoable and not versioned.** Autosave and history never touch the list, and restoring a version leaves it as it is.
   - **Main writes it** when the person saves or removes a destination (4.4), and when a first Netlify publish creates or picks a site (`siteId`).
   - **Each entry is checked when read.** An entry that fails its schema is left out, so one damaged entry doesn't lose the others.

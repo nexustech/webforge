@@ -51,7 +51,7 @@ test("tips to publish again when the published site shows last year, and opens P
   const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
   store.saveSite(site);
   // Published in the summer of last year, as the site's file records it.
-  store.writeLastPublishedAt(`${lastYear}-07-01T12:00:00.000Z`);
+  store.writeMeta("lastPublishedAt", `${lastYear}-07-01T12:00:00.000Z`);
   store.close();
 
   app = await launchDesktopApp({ userDataDir: userData, args: [path] });
