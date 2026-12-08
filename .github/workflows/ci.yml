@@ -549,7 +549,7 @@ jobs:
           echo "electron=electron-${{ runner.os }}-$electron" >> "$GITHUB_OUTPUT"
           # The system packages are right for one runner image and one Playwright, so they're keyed
           # by both: a new image or a Playwright bump misses, never installs another's (#2210).
-          echo "apt=apt-v2-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright" >> "$GITHUB_OUTPUT"
+          echo "apt=apt-v3-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright" >> "$GITHUB_OUTPUT"
 
       # Downloads are cached so most runs don't fetch browsers, Electron or system packages again.
       # Each cache is restored and saved explicitly, so it's kept even when the tests fail.
@@ -581,12 +581,13 @@ jobs:
         # mirror, which sometimes slows to a crawl (#2210). So, on Linux:
         # - On an exact cache hit, the runner image and Playwright are the ones the cache was filled
         #   on, and its .debs are what that run installed (new packages and the upgrades they
-        #   needed). apt installs those files, copied into its own download folder as well, with
-        #   `--no-download`, and without what they only recommend, as Playwright's own install
-        #   does; then the browsers go in without their packages. apt resolves them against the runner's own state, so a conflict
-        #   with what this image has fails here, before anything changes, and `--no-remove` keeps it
-        #   from removing anything. The files, not their names: by name, apt resolves against the
-        #   image's older package lists and wants versions the cache doesn't hold.
+        #   needed). apt installs those files with `--no-download`, copied into its own download
+        #   folder as well, and without what they only recommend, as Playwright's own install does;
+        #   then the browsers go in without their packages. apt resolves the files against the
+        #   runner's own state, so a conflict with what this image has fails here, before anything
+        #   changes, and `--no-remove` keeps it from removing anything. The files, not their names:
+        #   by name, apt resolves against the image's older package lists and wants versions the
+        #   cache doesn't hold.
         # - Otherwise, or if that fails, `--with-deps` from the mirror, with apt's retries and one
         #   more try of the whole install. The step gives up after 10 minutes.
         # Windows and macOS install no system packages, and are unchanged.
@@ -601,7 +602,10 @@ jobs:
             pnpm --filter @webforge/e2e exec playwright install $BROWSERS
             exit 0
           fi
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+          # A mirror that stops answering is left after 5 s for the next in the runner's list. The
+          # regional mirror stalls, and at 30 s, waiting once per package ran the step past 10
+          # minutes (#2210). The timeout is between answers, not for a whole download.
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "5";\nAcquire::https::Timeout "5";\n' \
             | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
           if [ "$APT_HIT" = true ]; then
             debs=("$HOME"/apt-archives/*.deb)
