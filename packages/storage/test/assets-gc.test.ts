@@ -81,7 +81,7 @@ describe("ProjectStore assets", () => {
   });
 });
 
-describe("ProjectStore.collectGarbage", () => {
+describe("garbage collection (blob-reach's collectGarbage, run by SiteFileWriter.cleanUp)", () => {
   it("removes blobs and assets nothing refers to, and keeps the rest", () => {
     const { store, path } = newStore();
     const used = store.putAsset({

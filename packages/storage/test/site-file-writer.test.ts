@@ -326,16 +326,20 @@ describe("SiteFileWriter", () => {
     expect(() => SiteFileWriter.open(join(tempDir(), "missing.wforge"))).toThrow();
   });
 
-  it("writes only blobs and assets, which every format since 2 keeps the same way (#1992)", () => {
+  it("writes only blobs and assets, which every format keeps the same way (#1992)", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
     store.saveSite(testSite());
     store.saveVersion("First", "manual");
     store.writeMeta("editorMode", "content");
     store.close();
-    const others = ["meta", "documents", "versions"].map((table) =>
-      rowsOf(path, `SELECT * FROM ${table} ORDER BY 1`),
-    );
+    // Versions with their rowids, which order Version History (#2205); the others have none.
+    const rowsOfOthers = () => [
+      rowsOf(path, "SELECT * FROM meta ORDER BY key"),
+      rowsOf(path, "SELECT * FROM documents ORDER BY id"),
+      rowsOf(path, "SELECT rowid, * FROM versions ORDER BY rowid"),
+    ];
+    const others = rowsOfOthers();
 
     const writer = SiteFileWriter.open(path);
     writer.putAll([{ asset: asset("shop") }]);
@@ -346,11 +350,7 @@ describe("SiteFileWriter", () => {
     writer.cleanUp({ vacuum: "always" });
     writer.close();
 
-    expect(
-      ["meta", "documents", "versions"].map((table) =>
-        rowsOf(path, `SELECT * FROM ${table} ORDER BY 1`),
-      ),
-    ).toEqual(others);
+    expect(rowsOfOthers()).toEqual(others);
     // The file still opens: the fingerprint `stamped` recorded matches its rows.
     expect(() => ProjectStore.open(path).close()).not.toThrow();
   });

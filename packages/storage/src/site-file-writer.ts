@@ -77,7 +77,7 @@ export type BlobAsset = Omit<NewAsset, "data" | "mime">;
  * The file must be one the main process has opened and checked already: this opens it as it is,
  * without checking it again, and it checks only that it's a Webforge project, not its format.
  *
- * So it writes only what every format since 2 keeps the same way, and skips what
+ * So it writes only what every format keeps the same way, and skips what
  * `ProjectStore.#write` adds (refusing a read-only file, migrating it, `beforeFormatChange`): rows
  * of `blobs` and `assets`, and the content fingerprint `stamped` records with them, and nothing
  * else (#1992; a test holds it). A write to any other table, or of a row whose shape a format

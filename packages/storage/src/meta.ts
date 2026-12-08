@@ -45,10 +45,16 @@ const entry = <S extends z.ZodType, F, P extends boolean>(entry: MetaEntry<S, F,
 
 /**
  * The site's own settings outside its document, each read and written through `ProjectStore`'s
- * `readMeta` and `writeMeta` (#1992): a new setting is one entry here. Each is checked when read,
- * so a bad value never stops the file opening; the file's checks on opening take any string for
- * them. The names of those `packaged` are the keys of a package's and ZIP's `project.json`, so they
- * mustn't change.
+ * `readMeta` and `writeMeta` (#1992). Each is checked when read, so a bad value never stops the file
+ * opening; the file's checks on opening take any string for them. The names of those `packaged`
+ * are the keys of the `project` field of a package and of a ZIP's `manifest.json`
+ * (`SITE_ZIP_MANIFEST`), so they mustn't change.
+ *
+ * A new setting is an entry here, and more than that: an older build's checks on opening refuse a
+ * file whose `meta` holds a key they don't know, so a new key needs a format step (a new
+ * `FORMAT_VERSION`, with its fixture). A new `packaged` one also breaks reading a ZIP an earlier
+ * build wrote, which hasn't the key: give it an optional key in the package's schema, read as its
+ * fallback when it's missing.
  */
 export const META = {
   /** The editor's mode for this site; Design until someone switches it. */
