@@ -67,12 +67,16 @@ describe("itemHtml (3.14)", () => {
   });
 
   it("moves a page's own section with the theme's Animations, not the Header's sections (#2183)", () => {
-    const site = sampleSite();
-    site.theme = { ...site.theme, animations: "lively" };
-    site.layout.header.unshift({
+    const sample = sampleSite();
+    const bar = {
       type: "AnnouncementBar",
       props: { ...siteLibrary.components.AnnouncementBar?.defaults, id: "bar", entrance: "theme" },
-    });
+    };
+    const site = {
+      ...sample,
+      theme: { ...sample.theme, animations: "lively" as const },
+      layout: { ...sample.layout, header: [bar, ...sample.layout.header] },
+    };
     const entrance = (nodeId: string) =>
       itemHtml(site, siteLibrary, SIZES, "home", nodeId)?.match(/data-wf-entrance="(\w+)"/)?.[1];
 
