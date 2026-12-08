@@ -202,7 +202,8 @@ const screenshotName = (id: string, theme: string, device?: Device) =>
 
 /**
  * Each way the spec draws `story` of `build`: in each of its themes (one, for a story that shows
- * its own theme, as it looks the same in every one), on each of its devices, or on none.
+ * its own theme, such as the themes' pages (2.13), as it looks the same in every one), on each of
+ * its devices, or on none.
  */
 function drawsOf(build: Build, story: { readonly tags: readonly string[] }) {
   const themes = story.tags.includes("own-theme") ? build.themes.slice(0, 1) : build.themes;
@@ -291,11 +292,13 @@ function playFailure(page: Page): Promise<string | null> {
 test("quarantines only screenshots there are", () => {
   const names = new Set(
     BUILDS.flatMap((build) =>
-      storiesOf(build).flatMap((story) =>
-        drawsOf(build, story)
-          .filter(({ theme }) => screenshotted(build, theme))
-          .map(({ theme, device }) => screenshotName(story.id, theme, device)),
-      ),
+      storiesOf(build)
+        .filter((story) => !story.tags.includes(FAILS_ON_PURPOSE))
+        .flatMap((story) =>
+          drawsOf(build, story)
+            .filter(({ theme }) => screenshotted(build, theme))
+            .map(({ theme, device }) => screenshotName(story.id, theme, device)),
+        ),
     ),
   );
   expect([...QUARANTINED_SCREENSHOTS.keys()].filter((name) => !names.has(name))).toEqual([]);
