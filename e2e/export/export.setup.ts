@@ -20,7 +20,7 @@ import { readTemplates } from "@webforge/templates/node";
 import { sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { launchDesktopApp } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
-import { CARD_ROW_SECTIONS } from "../card-rows.js";
+import { CARD_ROW_SECTIONS, sameHeightTitle } from "../card-rows.js";
 import {
   ANIMATED_SITE_DIR,
   ANNOUNCEMENT_SITE_DIR,
@@ -778,13 +778,24 @@ setup("export a site whose theme moves its sections in (5.44, MO-1)", async () =
   // No entrance of its own anywhere, so only the theme's moves a section; the page's own "Fresh
   // every day" Section is set to None.
   const still = { fresh: "none" };
+  // After the home page's own sections, seven cards of Features and Pricing's plans, which Lively
+  // brings in one after another (5.45).
+  const staggered = CARD_ROW_SECTIONS.filter(
+    (node) => node.props.title === sameHeightTitle(7) || node.type === "Pricing",
+  );
+  const homeId = sample.pages[0]?.id;
+  const withCards = sample.pages.map((page) =>
+    page.id === homeId
+      ? { ...page, doc: { ...page.doc, content: [...page.doc.content, ...staggered] } }
+      : page,
+  );
   // Its pages without their files, through the pipeline alone: only the sections matter here.
   const pages = await exportSnapshot(
     {
       ...sample,
       media: [],
       documents: [],
-      pages: withEntrancesOnly(sample.pages, still),
+      pages: withEntrancesOnly(withCards, still),
       layout: withEntrancesOnly(sample.layout, still),
       theme: { ...sample.theme, animations: "lively" },
     },
