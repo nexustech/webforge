@@ -526,6 +526,8 @@ const CASES: readonly FitCase[] = [
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "Site", "Theme Studio…");
       const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+      // It opens on the section it was last left on.
+      await studio.getByRole("tab", { name: "Themes", exact: true }).click();
       await studio.getByRole("button", { name: "New Theme…" }).click();
       return shown(page.getByRole("dialog", { name: "New Theme" }));
     },

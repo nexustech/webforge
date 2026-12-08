@@ -206,12 +206,17 @@ describe("Editor", () => {
     const confirm = () =>
       document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]');
     await type(" TEAM ");
+    // Rename off at once, saying why; the field's own message once it's left (#1756).
+    expect(confirm()?.getAttribute("aria-disabled")).toBe("true");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "That name is taken: choose another.",
+    );
+    await act(async () => input?.blur());
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
       "A shared section called “Team” already exists",
     );
-    expect(confirm()?.disabled).toBe(true);
     await type("Opening hours");
-    expect(confirm()?.disabled).toBe(false);
+    expect(confirm()?.getAttribute("aria-disabled")).toBe("false");
     await act(async () => confirm()?.click());
     expect(session.history.entries().at(-1)?.label).toBe("Renamed “Welcome” to “Opening hours”");
 
