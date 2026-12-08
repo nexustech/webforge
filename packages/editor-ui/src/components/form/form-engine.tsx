@@ -179,7 +179,7 @@ export function Form<V extends FormValues, Out>({
         stacked={layout === "stacked"}
         onChange={(value) => {
           form.change(field.name, value);
-          if (!TYPED.has(field.kind)) form.leave(field.name);
+          if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
         }}
         onLeave={() => form.leave(field.name)}
       />
@@ -377,23 +377,40 @@ const isWide = (field: FormField) =>
   (field.kind === "text" && field.multiline === true);
 
 /**
- * The kinds whose value is typed, key by key: their problem waits for the focus to leave them
- * (UR-3, #1756). Any other kind's change is a choice made whole (a select's option, a radio, a
- * switch), so its problem shows at once, as leaving it would.
+ * Whether each kind's value is typed, key by key (UR-3, #1756): its problem waits for the focus to
+ * leave it. Otherwise its change is a choice made whole (a select's option, a radio, a switch, a
+ * picker), so its problem shows at once, as leaving it would. Every kind says which, so a new one
+ * must choose.
  */
-const TYPED: ReadonlySet<string> = new Set([
-  "text",
-  "number",
-  "time",
-  "list",
-  "box",
-  "spacing",
-  "code",
-  "classes",
-]);
+const TYPED: Readonly<Record<FieldKind, boolean>> = {
+  text: true,
+  number: true,
+  time: true,
+  list: true,
+  // Its sides' px inputs.
+  box: true,
+  code: true,
+  classes: true,
+  // Its alt text, and its hex code.
+  image: true,
+  themeColor: true,
+  select: false,
+  toggle: false,
+  slider: false,
+  color: false,
+  spacing: false,
+  link: false,
+  icon: false,
+  choice: false,
+  multiChoice: false,
+  imageChoice: false,
+  action: false,
+  font: false,
+  pages: false,
+};
 
-/** A dialog's way out: Cancel, Close or the X. */
-const WAY_OUT = '[data-way-out], [data-slot="dialog-x"]';
+/** A dialog's way out: Cancel, Close or the X, each marked as one. */
+const WAY_OUT = "[data-way-out]";
 
 /**
  * Whether the focus leaving `field` (its control's box) for `next` is the person moving on in the

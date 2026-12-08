@@ -67,6 +67,9 @@ const withScheme = (address: string) =>
  * checks: an address, a number or a web address not in the form it should be, a page or document
  * not chosen. Too long or empty says so in the editor's general words (`form.error.*`).
  */
+/** An issue's path as one key, `link.address`, as {@link MESSAGES} and {@link HELD} have them. */
+const pathKey = (path: readonly PropertyKey[]) => path.map(String).join(".");
+
 const MESSAGES: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   "link.address": "link.error.email",
   "link.number": "link.error.phone",
@@ -120,7 +123,7 @@ function linkSchema(asksLabel: boolean): FormSchema<LinkOutput> {
             if (aboutSection(issue.path)) {
               return { path: SECTION, message: t("link.error.section") };
             }
-            const own = MESSAGES[issue.path.map(String).join(".")];
+            const own = MESSAGES[pathKey(issue.path)];
             const tooLong = issue.code === "too_big";
             return {
               path: issue.path,
@@ -373,8 +376,8 @@ function linkSpec(
     holdSave: (_values, problems) => {
       const first = problems[0];
       if (first === undefined) return false;
-      const key = first.path.map(String).join(".");
-      return reason(key in HELD ? HELD[key as keyof typeof HELD] : "link.held.other");
+      const held: Readonly<Partial<Record<string, (typeof HELD)[keyof typeof HELD]>>> = HELD;
+      return reason(held[pathKey(first.path)] ?? "link.held.other");
     },
   };
 }

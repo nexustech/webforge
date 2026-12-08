@@ -290,8 +290,9 @@ export function DialogContent({
           // Named, with its key, on pointing and on the keyboard's focus (UI rules §8.4, #1743).
           <WithTooltip tooltip={withKeys(t("ui.close"), "Escape")}>
             <DialogPrimitive.Close
-              // Marked, so a form's field left for it shows no problem on the way out (#1756).
-              data-slot="dialog-x"
+              // A way out, as Cancel and Close are: a form's field left for it shows no problem as
+              // the dialog goes (#1756).
+              data-way-out=""
               className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring [&_svg]:size-4"
               aria-label={t("ui.close")}
               // A dialog with nothing to focus before the X gives it the first focus, which
