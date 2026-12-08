@@ -171,6 +171,23 @@ describe("registerLayersPanel", () => {
     expect(toolbar().getByRole("button", { name: "Don't publish Heading" })).toBeTruthy();
   });
 
+  it("marks the page's sections again when the theme's Animations change, and after an undo (5.46)", () => {
+    const { session } = setUp();
+    const marks = () => screen.queryAllByText("Animated").length;
+    // The starter's sections set no entrance of their own, so they follow the theme: Off, none.
+    expect(marks()).toBe(0);
+
+    act(() =>
+      session.edit("props", "Changed animations", (draft) => {
+        draft.theme.animations = "subtle";
+      }),
+    );
+    expect(marks()).toBeGreaterThan(0);
+
+    act(() => session.history.undo());
+    expect(marks()).toBe(0);
+  });
+
   it("marks a linked copy, selected while the copy is, not an element inside it (F-ED-23)", () => {
     const hours = "shared-hours" as SharedSectionId;
     const site = starterSite();

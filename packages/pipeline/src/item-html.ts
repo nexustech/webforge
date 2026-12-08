@@ -5,6 +5,7 @@ import {
   inFooterColumn,
   joinedHeaderOf,
   renderNodesToHtml,
+  withoutAnimations,
   withPageHeading,
 } from "@webforge/site-components";
 import { pagePrefix, pageRender } from "./export-context.js";
@@ -103,10 +104,14 @@ export function itemHtml(
     ...(joined === undefined ? {} : { joinedHeader: joined }),
     ...(below === undefined ? {} : { belowHeader: below }),
   };
+  const drawn = typeof first === "string" ? { ...placed, firstSection: first } : placed;
+  // Only a page's own sections follow the theme's Animations, as `renderPage` draws them (#2183):
+  // not the Header's or Footer's, nor one inside a section, drawn here alone.
+  const own = regions.content.some((each) => each.props.id === nodeId);
   const html = renderNodesToHtml(
     [node],
     library,
-    typeof first === "string" ? { ...placed, firstSection: first } : placed,
+    own ? drawn : withoutAnimations(drawn),
     // A section in a Footer column in its column form, as the export draws it there (5.39).
     { inFooterColumn: inFooterColumn(regions.footer, nodeId) },
   );

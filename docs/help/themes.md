@@ -2,9 +2,9 @@
 
 id: themes
 title: Themes, colours and fonts
-summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme panel or Theme Studio.
+summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Themes, colours and fonts
@@ -13,11 +13,11 @@ Your site's **theme** sets its colours, fonts, text sizes, buttons, corners and 
 
 A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this). A look changed in Theme Studio's **Sections and elements** applies at once, with **Undo**.
 
-You'll find the **Theme** panel in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
+You'll find the **Theme** tab in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
 
 ## Choosing a theme
 
-The **Theme** list at the top of the Theme panel shows your own themes first, then the built-in ones:
+The **Theme** list at the top of the Theme tab shows your own themes first, then the built-in ones:
 
 - **Light**, **Dark** and **High contrast**.
 - Twelve themes made for particular businesses:
@@ -35,11 +35,11 @@ The **Theme** list at the top of the Theme panel shows your own themes first, th
 
 Switching theme changes the colours, fonts and styles on every page. Anything you've styled yourself with a theme colour picks up the new theme's version of that colour.
 
-Switching theme never turns animations on or off: the site keeps its **Animations** setting. A site made from a template or an example starts with it on _Subtle_, and a Blank site starts with it _Off_ (see [Styling](styling.md#entrance-animation)).
+Switching theme never turns animations on or off: the site keeps its **Animations** setting. A site made from a template or an example starts with it on _Subtle_, and a Blank site starts with it _Off_ (see [Animations](#animations)).
 
 ## Changing the theme
 
-The Theme panel lists the theme's settings:
+The Theme tab lists the theme's settings:
 
 - **Colours:** **Brand**, **Accent**, **Second accent**, **Surface** (backgrounds) and **Text**. Click a colour's swatch to choose another in the colour picker (see [The colour picker](#the-colour-picker)).
   - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same.
@@ -49,6 +49,7 @@ The Theme panel lists the theme's settings:
   - Or choose **Headings**, **Body text** and **Accent** fonts yourself. The Accent font is for text whose Font is set to _Accent_.
   - Until you choose an Accent font of its own, it's the same as your Headings font and changes with it, and with a font pairing. Once you've chosen one, it stays.
 - **Text size:** **Smaller**, **Standard** or **Larger**, for all the text on your site at once. **Standard** is the size your theme comes with. It says **Your own** when you've sized kinds of text one by one.
+- **Animations:** how your sections move in as visitors scroll to them (see [Animations](#animations)).
 - **Headings:** capitals or small capitals, and letter spacing.
 - **Buttons:** shape (_Square_, _Rounded_ or _Pill_), size and style.
 - **Links:** underlined always, or only when pointed at.
@@ -70,13 +71,25 @@ While you drag, type or pick a theme colour, or one of [your colours](#your-colo
 
 ### In Advanced mode
 
-In Advanced mode (**View › Use Advanced Mode**), the Theme panel also shows:
+In Advanced mode (**View › Use Advanced Mode**), the Theme tab also shows:
 
 - each colour's code, such as #405f39, which you can type in;
 - how far off a colour that's hard to read is, such as "4.19:1, needs 4.5:1";
 - a size for each heading level, body text and small text, in place of **Text size**.
 
-Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme panel does.
+Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme tab does.
+
+### Animations
+
+**Animations** moves your whole site's sections in as visitors scroll to them, in one choice:
+
+- _Off_: nothing moves, unless a section has an entrance of its own.
+- _Subtle_: sections fade in.
+- _Lively_: sections slide up.
+
+A section's own **Entrance animation** always wins, and _None_ keeps a section still whatever Animations says. Only a page's own sections follow it, never a section inside a Section, nor the Header or Footer. What's already on screen when a page opens shows at once, and nothing moves for visitors whose device asks for less motion. Layers marks with sparkles each section set to move in, the first one too.
+
+Animations belongs to your site rather than its look. Choosing it doesn't save your own version of a built-in theme, and switching to another theme keeps it. The page in the editor stays still while you work: open **Preview** to see the sections move. It's in Theme Studio's **Styles** too. See [Entrance animation](styling.md#entrance-animation) for a section's own.
 
 ## Built-in themes and your own
 
@@ -84,7 +97,7 @@ Built-in themes never change. The first time you change one, {appName} saves **y
 
 ## Theme Studio
 
-**Open Theme Studio**, at the top of the Theme panel (or **Site › Theme Studio…**), shows the whole theme in a window that fills {appName}'s window. Its parts are tabs at the top:
+**Open Theme Studio**, at the top of the Theme tab (or **Site › Theme Studio…**), shows the whole theme in a window that fills {appName}'s window. Its parts are tabs at the top:
 
 - **Themes:** every theme drawn in its own colours and fonts, to compare. Create a **New Theme…** from any theme, and rename or delete your own.
 - **Colours:** every colour and its shades, for the page and for reversed sections side by side, and [your colours](#your-colours). **Colours from an Image…** suggests brand colours from your logo or an image in Media.

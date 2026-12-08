@@ -202,6 +202,20 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     // The buttons' tokens and the card style are in Sections and elements, with their looks (3.12).
     expect(dialog().queryByRole("combobox", { name: "Card style" })).toBeNull();
   });
+
+  it("sets the site's Animations, first in Styles, with its help line as the Theme tab has it (5.46)", async () => {
+    const { dialog, labels, theme, user } = setUp("styles");
+
+    const animations = dialog().getByRole("combobox", { name: "Animations" });
+    expect(dialog().getAllByRole("combobox")[0]).toBe(animations);
+    expect(describedText(animations)).toBe(t("theme.token.animations.help"));
+    await user.selectOptions(animations, "subtle");
+
+    expect(theme().animations).toBe("subtle");
+    expect(labels()).toEqual(["Changed animations"]);
+    // A row with no help line has no description.
+    expect(describedText(dialog().getByRole("combobox", { name: "Image corners" }))).toBe("");
+  });
 });
 
 describe("Theme Studio's My themes (2.23, PH2-17)", () => {

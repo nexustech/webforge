@@ -39,7 +39,7 @@ import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
-import { TOKEN_CONTROLS, tokenKey, tokenValue } from "./theme-controls.js";
+import { TOKEN_CONTROLS, tokenHelp, tokenKey, tokenValue } from "./theme-controls.js";
 import {
   COLOR_WORDS,
   presetName,
@@ -206,6 +206,7 @@ function themeFields(
     ),
     ...TOKEN_CONTROLS.map((control) => {
       const key = tokenKey(control);
+      const help = tokenHelp(control);
       const common = {
         name: `token.${key}`,
         group: "content" as const,
@@ -214,6 +215,7 @@ function themeFields(
           label: named(`theme.group.${control.group}`) ?? control.group,
         },
         label: named(`theme.token.${key}`) ?? key,
+        ...(help === undefined ? {} : { help }),
         value: tokenValue(theme, control),
       };
       return control.values === "toggle"

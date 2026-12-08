@@ -4,7 +4,7 @@ id: glossary
 title: Glossary
 summary: The words {appName} uses, what each one means, and where to read more.
 related: [getting-started, the-editor, pages, publish]
-updated: 2026-12-03
+updated: 2026-12-07
 ---
 
 # Glossary
@@ -49,6 +49,7 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 - **Style This…:** a window that fills {appName}'s window, for an item's look, with a preview, that can also change every item of its kind. See [Style This…](styling.md#style-this).
 - **Gradient:** a background that blends one colour into another, added in **Style This…**. On a background image, **Gradient opacity** sets how much of the image shows through. See [Gradients](styling.md#gradients).
 - **Hover effect:** what a button, image or card does when the pointer is over it, such as lifting or growing. See [Hover effects](styling.md#hover-effects).
+- **Animations:** how the whole site's sections move in as visitors scroll to them: _Off_, _Subtle_ or _Lively_, in the Theme tab. A section's own Entrance animation wins. See [Animations](themes.md#animations).
 - **Entrance animation:** how a section or element moves in as visitors scroll to it. It plays once, and never for visitors who prefer less movement. See [Entrance animation](styling.md#entrance-animation).
 - **Page colours** and **Reversed:** a section's colours: the page's own, or the theme's light and dark colours swapped, for a dark band on a light page. See [Sections](sections.md).
 

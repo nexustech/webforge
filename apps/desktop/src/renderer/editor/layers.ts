@@ -18,13 +18,16 @@ import {
   type SharedCopyNode,
   type SharedSectionsDoc,
   type SiteDoc,
+  type ThemeAnimations,
 } from "@webforge/model";
 import {
   type ComponentLibrary,
   fieldsHiddenBy,
+  followsThemeAnimations,
   hasEntrance,
   holdsOverfullSlot,
   overfillsSlots,
+  sectionEntrance,
 } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementKind, givenElementName, quotedName } from "../editor/labels.js";
@@ -67,7 +70,10 @@ export type Layer = {
    * are: a top-level section of a Blog's design (#936).
    */
   readonly locked?: boolean;
-  /** It has an entrance animation (UX-12, 2.12); Layers marks it. */
+  /**
+   * It's set to move in as visitors scroll to it (UX-12, 2.12), so Layers marks it: it has an
+   * entrance of its own, or it's a page's own section following the theme's Animations (5.46).
+   */
   readonly animated?: boolean;
   /**
    * The shared Header or Footer it is (#673): first or last on every page, marked as shared,
@@ -101,13 +107,21 @@ function sectionOf(shared: SharedSectionsDoc, copy: NodeDoc & SharedCopyNode) {
 /**
  * Whether `node` moves in as it scrolls into view where it is, in `parent` (UX-12): it has an
  * entrance, and draws it there. A section in a Footer column draws its column form, without its
- * entrance (#1334).
+ * entrance (#1334). A page's own section that doesn't set its own follows `animations`, the
+ * theme's (5.46): given only for a page's own nodes, as the export draws only theirs (5.44).
  */
-function animates(node: NodeDoc, library: ComponentLibrary, parent: NodeDoc | undefined): boolean {
-  if (!hasEntrance(node.props)) return false;
+function animates(
+  node: NodeDoc,
+  library: ComponentLibrary,
+  parent: NodeDoc | undefined,
+  animations: ThemeAnimations | undefined,
+): boolean {
   const def = library.components[node.type];
+  const values = { ...def?.defaults, ...node.props };
+  const follows =
+    animations !== undefined && def !== undefined && followsThemeAnimations(def.fields);
+  if (!hasEntrance(follows ? sectionEntrance(values, animations) : node.props)) return false;
   if (def === undefined || parent === undefined) return true;
-  const values = { ...def.defaults, ...node.props };
   const where = { type: parent.type, values: parent.props };
   return !fieldsHiddenBy(def, values, { menuLinksToSections: false, parent: where }).has(
     "entrance",
@@ -118,13 +132,15 @@ function animates(node: NodeDoc, library: ComponentLibrary, parent: NodeDoc | un
  * The Layers tree of `nodes`, held by `parent` (none at the top): each node with the nodes in its
  * slots as children. A linked copy is one layer, named after its shared section unless it has a
  * name of its own; its section's elements are edited on the canvas. A copy of a shared section the
- * site doesn't have shows nothing.
+ * site doesn't have shows nothing. `animations`, the theme's, are given for a page's own nodes
+ * alone: those of its sections that don't set their own entrance move with them ({@link animates}).
  */
 export function layersOf(
   nodes: readonly NodeDoc[],
   library: ComponentLibrary,
   shared: SharedSectionsDoc = {},
   parent?: NodeDoc,
+  animations?: ThemeAnimations,
 ): Layer[] {
   return nodes.flatMap((node): Layer[] => {
     const kind = elementKind(node, library, shared);
@@ -142,8 +158,8 @@ export function layersOf(
           ...(typeof node.props.note === "string" ? { note: node.props.note } : {}),
           children: [],
           sharedSection: entry.name,
-          // A copy shows its shared section, entrance and all.
-          ...(hasEntrance(entry.section.props) ? { animated: true } : {}),
+          // A copy shows its shared section, entrance and all, following the theme as the page's own.
+          ...(animates(entry.section, library, undefined, animations) ? { animated: true } : {}),
         },
       ];
     }
@@ -156,10 +172,24 @@ export function layersOf(
         ...(node.props.editorHidden === true ? { editorHidden: true } : {}),
         ...(typeof node.props.note === "string" ? { note: node.props.note } : {}),
         children: slotsOf(node, library).flatMap((list) => layersOf(list, library, shared, node)),
-        ...(animates(node, library, parent) ? { animated: true } : {}),
+        ...(animates(node, library, parent, animations) ? { animated: true } : {}),
       },
     ];
   });
+}
+
+/**
+ * The Layers of a page's own `nodes`, or a design's part: at the top of it (`top`, which a node
+ * looked up alone may not be), a section that sets no entrance follows the theme's Animations (5.46).
+ */
+function ownLayers(
+  site: Pick<SiteDoc, "sharedSections" | "theme">,
+  nodes: readonly NodeDoc[],
+  library: ComponentLibrary,
+  top = true,
+): Layer[] {
+  const animations = top ? site.theme.animations : undefined;
+  return layersOf(nodes, library, site.sharedSections, undefined, animations);
 }
 
 /**
@@ -167,10 +197,11 @@ export function layersOf(
  * a post's Blog design above it (#936), the page's own sections, the design below it, then the
  * shared Footer. The Header's and Footer's layers are marked with their region, and are hidden
  * while the page's settings hide them, or while hidden themselves, on every page. The design's
- * top-level layers are marked with their part and locked, as the canvas locks them.
+ * top-level layers are marked with their part and locked, as the canvas locks them. The page's own
+ * sections and the design's follow the theme's Animations where they set no entrance (5.46).
  */
 export function pageLayers(
-  site: Pick<SiteDoc, "pages" | "layout" | "sharedSections" | "collections">,
+  site: Pick<SiteDoc, "pages" | "layout" | "sharedSections" | "collections" | "theme">,
   pageId: PageId,
   library: ComponentLibrary,
 ): Layer[] {
@@ -185,7 +216,7 @@ export function pageLayers(
   const part = (which: keyof CollectionDesign): Layer[] =>
     design === undefined
       ? []
-      : layersOf(design[which], library, site.sharedSections).map((layer) => ({
+      : ownLayers(site, design[which], library).map((layer) => ({
           ...layer,
           design: which,
           locked: true,
@@ -193,7 +224,7 @@ export function pageLayers(
   return [
     ...region("header"),
     ...part("before"),
-    ...layersOf(page?.doc.content ?? [], library, site.sharedSections),
+    ...ownLayers(site, page?.doc.content ?? [], library),
     ...part("after"),
     ...region("footer"),
   ];
@@ -279,7 +310,8 @@ function target(session: LayersSession, id: string) {
   const own = page === undefined ? id : ownId(page.content, site.sharedSections, id);
   const node = page === undefined ? undefined : findNode(page.content, (n) => n.props.id === own);
   if (node !== undefined) {
-    const [layer] = layersOf([node], session.library, site.sharedSections);
+    const top = page?.content.some((each) => each.props.id === own) === true;
+    const [layer] = ownLayers(site, [node], session.library, top);
     return layer === undefined ? undefined : { pageId, layer, own };
   }
   const collection = entry === undefined ? undefined : collectionOf(site, entry);
@@ -287,9 +319,9 @@ function target(session: LayersSession, id: string) {
     const nodes = collection?.design[part] ?? [];
     const designNode = findNode(nodes, (n) => n.props.id === id);
     if (collection === undefined || designNode === undefined) continue;
-    const [layer] = layersOf([designNode], session.library, site.sharedSections);
-    if (layer === undefined) return undefined;
     const top = nodes.some((each) => each.props.id === id);
+    const [layer] = ownLayers(site, [designNode], session.library, top);
+    if (layer === undefined) return undefined;
     const home: SharedHome = { collection: collection.id, part };
     return { pageId, layer: top ? { ...layer, design: part, locked: true } : layer, own: id, home };
   }
@@ -522,7 +554,7 @@ export function shownLayer(session: LayersSession, id: string): Layer | undefine
   const content = site.pages[session.ui.getState().pageId]?.doc.content;
   return content === undefined
     ? undefined
-    : findLayer(layersOf(content, session.library, site.sharedSections), id);
+    : findLayer(ownLayers(site, content, session.library), id);
 }
 
 /**
