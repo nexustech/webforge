@@ -40,11 +40,17 @@ function subpathExports(): SubpathExport[] {
   );
 }
 
-/** `no-deep-package-imports`' exceptions: the files another package may import directly. */
+/**
+ * `no-deep-package-imports`' exceptions: the files another package may import directly. One with a
+ * back-reference to the rule's `from` (`^packages/$2/`, the importer's own package) is
+ * dependency-cruiser's syntax, not a RegExp's, and says nothing about another package: left out.
+ */
 function allowed(): RegExp[] {
   const rule = config.forbidden.find(({ name }) => name === "no-deep-package-imports");
   const pathNot = rule?.to?.pathNot ?? [];
-  return (typeof pathNot === "string" ? [pathNot] : pathNot).map((each) => new RegExp(each));
+  return (typeof pathNot === "string" ? [pathNot] : pathNot)
+    .filter((each) => !/\$\d/.test(each))
+    .map((each) => new RegExp(each));
 }
 
 describe("subpath exports (#2149)", () => {
@@ -58,6 +64,9 @@ describe("subpath exports (#2149)", () => {
     const missing = exports.flatMap(({ name, subpath, file }) => {
       if (file === undefined) {
         return [`${name} exports "${subpath}" as conditions, which this test doesn't read yet.`];
+      }
+      if (file.includes("*")) {
+        return [`${name} exports the pattern "${subpath}", which this test doesn't read yet.`];
       }
       // A stylesheet isn't cruised.
       if (!/\.tsx?$/.test(file)) return [];
