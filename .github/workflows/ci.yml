@@ -547,9 +547,10 @@ jobs:
           electron=$(node -p "require('./apps/desktop/node_modules/electron/package.json').version")
           echo "browsers=playwright-${{ runner.os }}-$playwright-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
           echo "electron=electron-${{ runner.os }}-$electron" >> "$GITHUB_OUTPUT"
-          # The system packages are right for one runner image and one Playwright, so they're keyed
-          # by both: a new image or a Playwright bump misses, never installs another's (#2210).
-          echo "apt=apt-v3-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright" >> "$GITHUB_OUTPUT"
+          # The system packages are right for one runner image, one Playwright and its browsers, so
+          # they're keyed by all three: any change misses, never installs another's (#2210). A hit
+          # installs the browsers without their packages, so a new browser must miss.
+          echo "apt=apt-v3-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
 
       # Downloads are cached so most runs don't fetch browsers, Electron or system packages again.
       # Each cache is restored and saved explicitly, so it's kept even when the tests fail.
