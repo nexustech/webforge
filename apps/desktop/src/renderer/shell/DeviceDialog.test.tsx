@@ -43,6 +43,8 @@ describe("DeviceDialog (F-ED-25, 2.21)", () => {
     expect(width.getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Use 2560 or less.")).toBeTruthy();
     expect(add().getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(add())).toBe("A size is out of range: use 320 to 2560 pixels.");
+    expect(describedText(add())).toBe(
+      "A width or height is missing or out of range: use 320 to 2560 pixels.",
+    );
   });
 });
