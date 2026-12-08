@@ -60,8 +60,8 @@ type Story = StoryObj<typeof meta>;
 /** Opened empty: nothing is wrong yet, and Add stays off until the device is described. */
 export const Empty: Story = {};
 
-/** Checked as the person types: the problem shows on the field they changed. */
-export const InvalidWhileTyping: Story = {
+/** Checked as the person leaves a field they changed: its problem shows under it (UR-3, #1756). */
+export const InvalidOnLeaving: Story = {
   args: { initial: { name: "Kiosk", width: "" } },
   play: async ({ canvasElement }) => {
     const width = canvasElement.ownerDocument.querySelector<HTMLInputElement>("input[type=number]");
@@ -70,6 +70,8 @@ export const InvalidWhileTyping: Story = {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     set?.call(width, "5000");
     width.dispatchEvent(new Event("input", { bubbles: true }));
+    // Then left, as Tab or a click elsewhere does.
+    width.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
   },
 };
 

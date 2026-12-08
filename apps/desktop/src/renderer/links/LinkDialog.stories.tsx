@@ -49,12 +49,14 @@ export const Email: Story = {
   args: { link: { kind: "email", address: "hello@example.com", subject: "A cake order" } },
 };
 
-/** An address that isn't one yet: the dialog says what's needed and won't save. */
+/** An address that isn't one yet, left: the dialog says what's needed, and Save, held, says why. */
 export const NotAnAddress: Story = {
   args: { link: undefined },
   play: async () => {
     const dialog = within(document.body);
     await userEvent.click(dialog.getByRole("radio", { name: "Web address" }));
     await userEvent.type(dialog.getByRole("textbox", { name: "Web address" }), "not a web address");
+    // Left for the next control: its problem shows as it's left (#1756).
+    await userEvent.tab();
   },
 };
