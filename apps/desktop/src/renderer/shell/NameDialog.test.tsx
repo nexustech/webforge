@@ -60,7 +60,7 @@ describe("NameDialog (2.21)", () => {
       />,
     );
     const user = userEvent.setup({ delay: null });
-    const field = screen.getByRole("textbox", { name: "Version name" });
+    const field = screen.getByRole("textbox", { name: "Version name (optional)" });
     expect(screen.queryByText("It will be called “Start of the day” again.")).toBeNull();
 
     await user.clear(field);

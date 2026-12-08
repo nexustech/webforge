@@ -2,14 +2,22 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FieldRenderersProvider } from "@webforge/editor-ui";
-import type { CollectionId, MediaId, NodeDoc, PageDoc } from "@webforge/model";
+import {
+  type CollectionId,
+  EMAIL_SUBJECT_MAX,
+  MENU_LABEL_MAX,
+  type MediaId,
+  type NodeDoc,
+  type PageDoc,
+} from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { EditPanelHost } from "../editor/EditPanelHost.js";
 import { currentPage } from "../editor/editor-session.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { LinkDialog } from "./LinkDialog.js";
 import { linkFieldRenderer } from "./LinkField.js";
 
 afterEach(cleanup);
@@ -266,5 +274,39 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
       expect(save.getAttribute("aria-disabled")).toBe("true");
       expect(describedText(save)).toBe("No file in Media yet: add one first, then link to it.");
     });
+  });
+});
+
+describe("LinkDialog's held Save (#1756, #1757)", () => {
+  /** The dialog for a menu item's email link, which asks for a label too. */
+  function openWith(label: string, subject: string) {
+    render(
+      <LinkDialog
+        open
+        link={{ kind: "email", address: "hello@example.com", subject }}
+        label={label}
+        site={starterSite()}
+        targets={[]}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    return screen.getByRole("button", { name: "Save" });
+  }
+
+  it("says a label longer than a menu item's may be is too long", () => {
+    const save = openWith("A".repeat(MENU_LABEL_MAX + 1), "");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(save)).toBe(
+      `“Label” is too long: shorten it to ${MENU_LABEL_MAX} characters or fewer.`,
+    );
+  });
+
+  it("says a subject longer than an email's may be is too long", () => {
+    const save = openWith("Email us", "A".repeat(EMAIL_SUBJECT_MAX + 1));
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(save)).toBe(
+      `“Subject” is too long: shorten it to ${EMAIL_SUBJECT_MAX} characters or fewer.`,
+    );
   });
 });

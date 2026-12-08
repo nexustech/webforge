@@ -24,6 +24,12 @@ export type FormField = FieldSpec & {
    */
   readonly more?: boolean;
   readonly disabled?: boolean;
+  /**
+   * Whether it may be left empty, marked so after its label (UR-4, #1757). Left out, the form
+   * finds it from the schema for a field you type in ({@link optionalOf}); set it where that can't
+   * tell, as when it's needed or not by what other fields hold.
+   */
+  readonly optional?: boolean;
   /** A list's new item's values, when the person adds one (an id is added). */
   readonly newItem?: () => FormValues;
 };

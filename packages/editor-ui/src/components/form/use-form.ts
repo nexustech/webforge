@@ -73,6 +73,26 @@ export function checkForm<V extends FormValues, Out>(
     : { issues };
 }
 
+/** The kinds a person types into, which can be left empty: the only ones marked as optional. */
+const EMPTIABLE: ReadonlySet<string> = new Set(["text", "number", "time", "code"]);
+
+/**
+ * Whether `field` may be left empty (UR-4, #1757): as it says, or for a field typed into, whether
+ * `values` with it emptied pass its checks, its own, the spec's and the schema's, so the mark can't
+ * drift from them. A choice is never marked: it always holds one.
+ */
+export function optionalOf<V extends FormValues, Out>(
+  spec: FormSpec<V, Out>,
+  values: V,
+  field: FormField,
+): boolean {
+  if (field.optional !== undefined) return field.optional;
+  if (!EMPTIABLE.has(field.kind)) return false;
+  if (field.kind === "text" && field.validate?.("") !== undefined) return false;
+  const emptied = { ...values, [field.name]: "" } as V;
+  return issueOf(field, checkForm(spec, emptied).issues) === undefined;
+}
+
 /** A path as a field's pattern: dotted, any list position as `*`. */
 const patternOf = (path: readonly PropertyKey[]) =>
   path.map((key) => (typeof key === "number" ? "*" : String(key))).join(".");

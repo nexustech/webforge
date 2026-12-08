@@ -95,7 +95,8 @@ export function QuestionCard({
             ))}
           </ul>
           <label className="flex flex-col gap-1">
-            <span>{t("assistant.question.note")}</span>
+            {/* Marked as a form marks a field that may be left empty (UR-4, #1757). */}
+            <span>{`${t("assistant.question.note")} ${t("ui.form.optional")}`}</span>
             <input
               type="text"
               value={note}
