@@ -154,7 +154,8 @@
         "**/*.stories.tsx",
         "**/.storybook/*.{ts,tsx}",
         "**/*.d.ts",
-        ".dependency-cruiser.mjs"
+        ".dependency-cruiser.mjs",
+        ".dependency-cruiser.d.mts"
       ],
       "linter": {
         "rules": {

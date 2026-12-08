@@ -211,6 +211,31 @@ export function oklchCss({ l, c, h }: Oklch): string {
 /** `font` as a CSS font stack. The model's family names never contain `"`, `\` or `;`. */
 const fontStack = (font: FontRef) => `"${font.family}", ${FALLBACKS[font.fallback]}`;
 
+/**
+ * The values one daisyUI theme of `tokens` declares, with `colors` and `scheme`, in two groups: its
+ * colours and corners, then its border, depth and noise. A daisyUI theme puts its sizes between them.
+ */
+function daisyValueGroups(
+  tokens: ThemeTokens,
+  colors: ThemeTokens["colors"],
+  scheme: ThemeTokens["scheme"],
+): readonly [readonly string[], readonly string[]] {
+  return [
+    [
+      `  color-scheme: ${scheme};`,
+      ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
+      `  --radius-selector: ${RADIUS[tokens.radius.selector]};`,
+      `  --radius-field: ${RADIUS[tokens.radius.field]};`,
+      `  --radius-box: ${RADIUS[tokens.radius.box]};`,
+    ],
+    [
+      `  --border: ${tokens.border === "thick" ? "2px" : "1px"};`,
+      `  --depth: ${tokens.effects.depth ? 1 : 0};`,
+      `  --noise: ${tokens.effects.noise ? 1 : 0};`,
+    ],
+  ];
+}
+
 /** One daisyUI theme of `tokens`, with `colors`, by `name`. */
 function daisyTheme(
   tokens: ThemeTokens,
@@ -218,23 +243,61 @@ function daisyTheme(
   colors: ThemeTokens["colors"],
   options: { readonly default: boolean; readonly scheme: ThemeTokens["scheme"] },
 ): string {
+  const [coloursAndCorners, edges] = daisyValueGroups(tokens, colors, options.scheme);
   return [
     '@plugin "daisyui/theme" {',
     `  name: "${name}";`,
     `  default: ${options.default};`,
-    `  color-scheme: ${options.scheme};`,
-    ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
-    `  --radius-selector: ${RADIUS[tokens.radius.selector]};`,
-    `  --radius-field: ${RADIUS[tokens.radius.field]};`,
-    `  --radius-box: ${RADIUS[tokens.radius.box]};`,
+    ...coloursAndCorners,
     // The same in every daisyUI theme.
     "  --size-selector: 0.25rem;",
     "  --size-field: 0.25rem;",
-    `  --border: ${tokens.border === "thick" ? "2px" : "1px"};`,
-    `  --depth: ${tokens.effects.depth ? 1 : 0};`,
-    `  --noise: ${tokens.effects.noise ? 1 : 0};`,
+    ...edges,
     "}",
   ].join("\n");
+}
+
+/** The custom properties one daisyUI theme of `tokens` declares, with `colors` and `scheme`. */
+const daisyValues = (
+  tokens: ThemeTokens,
+  colors: ThemeTokens["colors"],
+  scheme: ThemeTokens["scheme"],
+): string[] => daisyValueGroups(tokens, colors, scheme).flat();
+
+/** Links not always underlined are in the main colour, apart from the text (WCAG 1.4.1). */
+const linkColorOf = (tokens: ThemeTokens) =>
+  tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)";
+
+/** Whether the theme's links are underlined, as the variable its link rules read. */
+const linkDecoration = (tokens: ThemeTokens) =>
+  `  --wf-link-decoration: ${tokens.links.underline === "always" ? "underline" : "none"};`;
+
+/** Each text style's size, line height and weight, as the variables Tailwind's `text-*` read. */
+const typeScaleDeclarations = (tokens: ThemeTokens) =>
+  TEXT_STYLES.flatMap((style) => {
+    const step = tokens.typeScale[style];
+    return [
+      `  --text-${style}: ${TEXT_SIZE[step.size]};`,
+      `  --text-${style}--line-height: ${LEADING[step.leading]};`,
+      `  --text-${style}--font-weight: ${step.weight};`,
+    ];
+  });
+
+/**
+ * The page title's size on phones (#419): a size smaller, and never above 4xl, so a display size
+ * (a 6xl title) doesn't overflow a phone's width; the default theme's 5xl is 4xl there.
+ */
+function phoneTitleRules(tokens: ThemeTokens): string[] {
+  const h1 = TEXT_SIZES.indexOf(tokens.typeScale.h1.size);
+  const phoneStep = Math.min(Math.max(h1 - 1, 0), TEXT_SIZES.indexOf(PHONE_H1_MAX));
+  const phoneH1 = TEXT_SIZE[TEXT_SIZES[phoneStep] ?? tokens.typeScale.h1.size];
+  return [
+    `@media (width < ${PHONE_WIDTH}) {`,
+    "  :root {",
+    `    --text-h1: ${phoneH1};`,
+    "  }",
+    "}",
+  ];
 }
 
 /** The colour roles' shades in `colors`, as the variables the shade utilities read. */
@@ -493,13 +556,7 @@ export type ThemeCssOptions = {
  */
 export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): string {
   const inverse = inverseColors(tokens);
-  // Links not always underlined are in the main colour, apart from the text (WCAG 1.4.1).
-  const linkColor = tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)";
-  // On phones the page title is a size smaller (#419), and never above 4xl, so a display size
-  // (a 6xl title) doesn't overflow a phone's width; the default theme's 5xl is 4xl there.
-  const h1 = TEXT_SIZES.indexOf(tokens.typeScale.h1.size);
-  const phoneStep = Math.min(Math.max(h1 - 1, 0), TEXT_SIZES.indexOf(PHONE_H1_MAX));
-  const phoneH1 = TEXT_SIZE[TEXT_SIZES[phoneStep] ?? tokens.typeScale.h1.size];
+  const linkColor = linkColorOf(tokens);
   const themes = [
     daisyTheme(tokens, tokens.preset, tokens.colors, { default: true, scheme: tokens.scheme }),
     daisyTheme(tokens, INVERSE_THEME, inverse, {
@@ -507,14 +564,6 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
       scheme: schemeOf(inverse),
     }),
   ];
-  const typeScale = TEXT_STYLES.flatMap((style) => {
-    const step = tokens.typeScale[style];
-    return [
-      `  --text-${style}: ${TEXT_SIZE[step.size]};`,
-      `  --text-${style}--line-height: ${LEADING[step.leading]};`,
-      `  --text-${style}--font-weight: ${step.weight};`,
-    ];
-  });
   return [
     '@plugin "daisyui" { themes: false; }',
     ...themes,
@@ -524,7 +573,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // The accent font (3.22): the `font-accent` class an element's Font of Accent gives it.
     `  --font-accent: ${fontStack(tokens.fonts.accent)};`,
     `  --spacing: ${SPACING_UNIT[tokens.spacing]};`,
-    ...typeScale,
+    ...typeScaleDeclarations(tokens),
     ...Object.entries(SHADOW_SCALE[tokens.shadow]).map(
       ([step, shadow]) => `  --shadow-${step}: ${shadow};`,
     ),
@@ -534,11 +583,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // A hover's Springy movement (2.28, `ease-spring`): it overshoots a little and settles.
     "  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);",
     "}",
-    `@media (width < ${PHONE_WIDTH}) {`,
-    "  :root {",
-    `    --text-h1: ${phoneH1};`,
-    "  }",
-    "}",
+    ...phoneTitleRules(tokens),
     "@theme inline {",
     ...SHADED_ROLES.flatMap((role) =>
       SHADE_STEPS.map((step) => `  --color-${role}-${step}: var(--wf-color-${role}-${step});`),
@@ -546,7 +591,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...ownColorUtilities(tokens),
     "}",
     `:root, [data-theme="${tokens.preset}"] {`,
-    `  --wf-link-decoration: ${tokens.links.underline === "always" ? "underline" : "none"};`,
+    linkDecoration(tokens),
     // Underlined on hover and focus whatever the theme says: a link must show it's one (WCAG
     // 1.4.1), and in the main colour when it isn't always underlined, apart from the text.
     "  --wf-link-hover-decoration: underline;",
@@ -570,28 +615,34 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
 }
 
 /**
+ * The tokens that are a theme's values (3.2), which {@link themeValuesCss} declares as custom
+ * properties and {@link themeShape} sets to the default theme's: its colours (with its inverse
+ * ones, and its own colours' values), colour scheme, corners, border, depth and noise, spacing,
+ * type scale and links. The buttons' height is one too, though the buttons' other tokens aren't.
+ */
+export const VALUE_TOKENS = [
+  "colors",
+  "scheme",
+  "radius",
+  "border",
+  "effects",
+  "spacing",
+  "typeScale",
+  "links",
+] as const satisfies readonly (keyof ThemeTokens)[];
+
+/**
  * A theme's shape (3.2): everything {@link themeCss} needs Tailwind and daisyUI for, with its
- * values (colours, corners, border, depth and noise, spacing, type scale, links, button height)
- * set to the default theme's. Two themes of one shape compile to the same stylesheet; the values
- * that set them apart are custom properties, which {@link themeValuesCss} declares as plain CSS.
- * Its preset, fonts, shadow, buttons' shape and style, headings, cards, photos and sections'
- * rhythm stay its own: they change the rules, or the fonts the stylesheet loads.
+ * values ({@link VALUE_TOKENS}) set to the default theme's. Two themes of one shape compile to the
+ * same stylesheet; the values that set them apart are custom properties, which
+ * {@link themeValuesCss} declares as plain CSS. Its other tokens stay its own: they change the
+ * rules, or the fonts the stylesheet loads.
  */
 export function themeShape(tokens: ThemeTokens): ThemeTokens {
-  const {
-    colors,
-    scheme,
-    radius,
-    border,
-    effects,
-    spacing,
-    typeScale,
-    links,
-    buttons: { size },
-  } = DEFAULT_THEME;
+  const values = Object.fromEntries(VALUE_TOKENS.map((token) => [token, DEFAULT_THEME[token]]));
   return {
     ...tokens,
-    colors,
+    ...values,
     inverse: inverseColors(DEFAULT_THEME),
     // Its own colours' ids, which its utilities are named for, and the default theme's main colour
     // for each: a value or a name changes no rule.
@@ -604,33 +655,8 @@ export function themeShape(tokens: ThemeTokens): ThemeTokens {
             color: DEFAULT_THEME.colors.primary,
           })),
         }),
-    scheme,
-    radius,
-    border,
-    effects,
-    spacing,
-    typeScale,
-    links,
-    buttons: { ...tokens.buttons, size },
+    buttons: { ...tokens.buttons, size: DEFAULT_THEME.buttons.size },
   };
-}
-
-/** The custom properties one daisyUI theme of `tokens` declares, with `colors` and `scheme`. */
-function daisyValues(
-  tokens: ThemeTokens,
-  colors: ThemeTokens["colors"],
-  scheme: ThemeTokens["scheme"],
-): string[] {
-  return [
-    `  color-scheme: ${scheme};`,
-    ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
-    `  --radius-selector: ${RADIUS[tokens.radius.selector]};`,
-    `  --radius-field: ${RADIUS[tokens.radius.field]};`,
-    `  --radius-box: ${RADIUS[tokens.radius.box]};`,
-    `  --border: ${tokens.border === "thick" ? "2px" : "1px"};`,
-    `  --depth: ${tokens.effects.depth ? 1 : 0};`,
-    `  --noise: ${tokens.effects.noise ? 1 : 0};`,
-  ];
 }
 
 /**
@@ -648,34 +674,20 @@ export const THEME_VALUES_MARKER = "/* The theme's values (Webforge preview) */"
  */
 export function themeValuesCss(tokens: ThemeTokens): string {
   const inverse = inverseColors(tokens);
-  const linkColor = tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)";
-  const h1 = TEXT_SIZES.indexOf(tokens.typeScale.h1.size);
-  const phoneStep = Math.min(Math.max(h1 - 1, 0), TEXT_SIZES.indexOf(PHONE_H1_MAX));
-  const phoneH1 = TEXT_SIZE[TEXT_SIZES[phoneStep] ?? tokens.typeScale.h1.size];
+  const linkColor = linkColorOf(tokens);
   return [
     THEME_VALUES_MARKER,
     `:root, [data-theme="${tokens.preset}"] {`,
     ...daisyValues(tokens, tokens.colors, tokens.scheme),
     `  --spacing: ${SPACING_UNIT[tokens.spacing]};`,
-    ...TEXT_STYLES.flatMap((style) => {
-      const step = tokens.typeScale[style];
-      return [
-        `  --text-${style}: ${TEXT_SIZE[step.size]};`,
-        `  --text-${style}--line-height: ${LEADING[step.leading]};`,
-        `  --text-${style}--font-weight: ${step.weight};`,
-      ];
-    }),
-    `  --wf-link-decoration: ${tokens.links.underline === "always" ? "underline" : "none"};`,
+    ...typeScaleDeclarations(tokens),
+    linkDecoration(tokens),
     `  --wf-link-color: ${linkColor};`,
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
     ...roleShades(tokens.colors),
     ...ownColorValues(tokens, "colors"),
     "}",
-    `@media (width < ${PHONE_WIDTH}) {`,
-    "  :root {",
-    `    --text-h1: ${phoneH1};`,
-    "  }",
-    "}",
+    ...phoneTitleRules(tokens),
     `[data-theme="${INVERSE_THEME}"] {`,
     ...daisyValues(tokens, inverse, schemeOf(inverse)),
     `  --wf-link-color: ${linkColor};`,

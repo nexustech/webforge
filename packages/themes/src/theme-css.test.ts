@@ -7,6 +7,7 @@ import {
   themeCss,
   themeShape,
   themeValuesCss,
+  VALUE_TOKENS,
 } from "./theme-css.js";
 
 /** Themes that differ from the default in each value a shape leaves out, and in its own parts. */
@@ -198,5 +199,42 @@ describe("the theme's dark colours (HH-2)", () => {
     expect(grounds.colors).not.toContain("own-sky");
     // No opacity: a ref is looked up without its own.
     expect(grounds.colors.some((ref) => ref.includes("/"))).toBe(false);
+  });
+});
+
+describe("VALUE_TOKENS (#1999)", () => {
+  /** The default theme with each value token changed: every one has a change here, typed. */
+  const CHANGED: Record<(typeof VALUE_TOKENS)[number], ThemeTokens> = {
+    colors: {
+      ...DEFAULT_THEME,
+      colors: { ...DEFAULT_THEME.colors, primary: { l: 0.5, c: 0.2, h: 30 } },
+    },
+    scheme: { ...DEFAULT_THEME, scheme: "dark" },
+    radius: { ...DEFAULT_THEME, radius: { ...DEFAULT_THEME.radius, box: "xl" } },
+    border: { ...DEFAULT_THEME, border: "thick" },
+    effects: { ...DEFAULT_THEME, effects: { depth: false, noise: true } },
+    spacing: { ...DEFAULT_THEME, spacing: "roomy" },
+    typeScale: {
+      ...DEFAULT_THEME,
+      typeScale: {
+        ...DEFAULT_THEME.typeScale,
+        body: { ...DEFAULT_THEME.typeScale.body, weight: 500 },
+      },
+    },
+    links: { ...DEFAULT_THEME, links: { ...DEFAULT_THEME.links, underline: "hover" } },
+  };
+
+  it.each(VALUE_TOKENS)("%s is a value: it changes the values' CSS, not the shape's", (token) => {
+    const changed = CHANGED[token];
+    expect(themeValuesCss(changed)).not.toBe(themeValuesCss(DEFAULT_THEME));
+    expect(themeCss(themeShape(changed))).toBe(themeCss(themeShape(DEFAULT_THEME)));
+  });
+
+  it("a token that isn't a value changes the shape", () => {
+    const heading = {
+      ...DEFAULT_THEME,
+      fonts: { ...DEFAULT_THEME.fonts, heading: { family: "Lora", fallback: "serif" } },
+    } satisfies ThemeTokens;
+    expect(themeCss(themeShape(heading))).not.toBe(themeCss(themeShape(DEFAULT_THEME)));
   });
 });

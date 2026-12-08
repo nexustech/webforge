@@ -119,7 +119,10 @@ export function CanvasToolbar({
   const fit = useFitLevel(toolbar, FIT.zoom);
   // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
   const pageSelect = useRef<HTMLSelectElement>(null);
-  const shownTitle = pages.find((page) => page.id === shownPageId)?.title ?? "";
+  // One page for the title it measures, the tooltip and the value, as the select shows it: the
+  // first where the shown one isn't listed (#2150), none while the site has no pages.
+  const shown = pages.find((page) => page.id === shownPageId) ?? pages[0];
+  const shownTitle = shown?.title ?? "";
   const title = useSelectTextFit(pageSelect, shownTitle, FIELD_SELECT_CHROME_PX, TITLE_CHARACTERS);
   // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
   // last fold, where nothing else can give way and it shrinks again (#1769).
@@ -251,7 +254,7 @@ export function CanvasToolbar({
                 ? undefined
                 : { width: `max(11rem, ${needed}px)`, ...(keptWide ? { minWidth: needed } : {}) }
             }
-            value={shownPageId}
+            value={shown?.id ?? ""}
             onChange={(event) => {
               const { value } = event.currentTarget;
               const page = pages.find((candidate) => candidate.id === value);

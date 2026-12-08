@@ -1,5 +1,6 @@
 import { copyTheme, DEFAULT_THEME, type ThemeTokens } from "@webforge/model";
 import { CURATED_THEMES } from "./curated/index.js";
+import { ok, WHITE } from "./curated/palette.js";
 
 /** daisyUI's dark colours, which the light preset keeps for inverse sections. */
 const DARK_COLORS = DEFAULT_THEME.inverse ?? DEFAULT_THEME.colors;
@@ -7,9 +8,6 @@ const DARK_COLORS = DEFAULT_THEME.inverse ?? DEFAULT_THEME.colors;
 /** The light preset's tokens without its inverse colours, for presets that set their own. */
 const { inverse: _inverse, ...withoutInverse } = copyTheme(DEFAULT_THEME);
 
-/** A colour in OKLCH. */
-const ok = (l: number, c: number, h: number) => ({ l, c, h });
-const WHITE = ok(1, 0, 0);
 const INK = ok(0.18, 0.01, 265);
 
 /**
@@ -43,6 +41,8 @@ export const THEME_PRESETS: readonly ThemeTokens[] = [
       "accent-content": WHITE,
       neutral: ok(0.25, 0.02, 265),
       "neutral-content": WHITE,
+      // Its status colours are its own, not the curated themes' (curated/palette.ts): warning is a
+      // little lighter and stronger here, on purpose, so its screenshots stay as they are (#1999).
       info: ok(0.45, 0.14, 245),
       "info-content": WHITE,
       success: ok(0.45, 0.12, 150),
