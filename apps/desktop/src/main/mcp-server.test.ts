@@ -5,6 +5,7 @@ import { AI_TOOLS, DESIGN_GUIDANCE, EXAMPLES_RULE, toMcpTool } from "@webforge/c
 import { t } from "@webforge/i18n";
 import { usablePort } from "@webforge/publish/ports";
 import { TEMPLATE_IDS } from "@webforge/templates";
+import { CURATED_THEMES, themeContrast } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../shared/ai-tools.js";
 import { type AiResponse, ANSWER_WITHIN_MS } from "../shared/ipc/ai.js";
@@ -222,6 +223,43 @@ describe("the MCP server (4.9)", () => {
         { type: "text", text: JSON.stringify({ status: "done", data: { name: "Rosa's Bakery" } }) },
       ],
     });
+  });
+
+  it("tells an AI app and the assistant what a theme change leaves hard to read (AS-6)", async () => {
+    const [before] = CURATED_THEMES;
+    if (before === undefined) throw new Error("no curated theme");
+    const pale = { ...before, colors: { ...before.colors, primary: { l: 0.85, c: 0.12, h: 150 } } };
+    const contrast = themeContrast(before, pale);
+    expect(contrast).toBeDefined();
+    const changed: AiResponse = {
+      status: "done",
+      label: "AI (Claude): Changed the theme",
+      entryId: "entry-1",
+      ...(contrast === undefined ? {} : { contrast }),
+    };
+    const shown = async (client: Client) => {
+      ask.mockResolvedValueOnce(changed);
+      const answer = await client.callTool({ name: "setThemeTokens", arguments: { tokens: {} } });
+      const [content] = answer.content as { text: string }[];
+      return JSON.parse(content?.text ?? "null") as unknown;
+    };
+
+    // An AI app: what it should put right, without the assistant's undo step (6.9b).
+    const { entryId: _entry, ...forApps } = changed;
+    expect(await shown(await inMemory())).toEqual(forApps);
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createAssistantMcpServer(INFO, ask).connect(serverSide);
+    const assistant = new Client({ name: "test", version: "1" });
+    await assistant.connect(clientSide);
+    expect(await shown(assistant)).toEqual(changed);
+
+    // Checking a change is a query the window answers, with no version saved first.
+    await (await inMemory()).callTool({ name: "checkThemeTokens", arguments: { tokens: {} } });
+    expect(ask).toHaveBeenLastCalledWith(
+      { kind: "query", name: "checkThemeTokens", input: { tokens: {} } },
+      expect.objectContaining({ answeredBy: "window", savesVersionFirst: false }),
+      expect.any(AbortSignal),
+    );
   });
 
   it("reports progress while a call waits, when the app asks to be told (4.12a)", async () => {
