@@ -13,7 +13,7 @@ Your site's **theme** sets its colours, fonts, text sizes, buttons, corners and 
 
 A new colour or font shows on your pages straight away, so you can try several. A message says how many pages it changed, such as "Brand colour changed on 6 pages", with **Undo** to take it back. Switching to another theme asks you first, and so does making one item's look the theme's look for its kind in [**Style This…**](styling.md#style-this). A look changed in Theme Studio's **Sections and elements** applies at once, with **Undo**.
 
-You'll find the **Theme** panel in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
+You'll find the **Theme** tab in the right column, beside Site and Media, or under **Site › Show Theme Tab**.
 
 ## Choosing a theme
 
