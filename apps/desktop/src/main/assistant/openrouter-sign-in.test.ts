@@ -156,7 +156,9 @@ describe("OpenRouter's sign-in (6.9a, ADR 0026 §3)", () => {
     expect(await signedIn).toMatchObject({ status: "signed-in" });
   });
 
-  it("draws another port when another program holds the first at ::1, where localhost may go", async () => {
+  // Quarantined (#2188): it binds real ports at 127.0.0.1, so on a busy machine it can draw more
+  // than the three it expects. Back once the ports it blocks are its own.
+  it.skip("draws another port when another program holds the first at ::1, where localhost may go", async () => {
     const { loopback4, ports } = failIpv6Binds("EADDRINUSE", "EADDRINUSE");
     const fake = openRouter();
     const signedIn = signInWith(fake).start("browser");

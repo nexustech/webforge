@@ -368,11 +368,13 @@ describe("the version before an AI app's changes (S20)", () => {
 
     const first = await connection(options, claude);
     await first.callTool({ name: "outline", arguments: {} });
+    // Checking a theme change makes none (AS-6).
+    await first.callTool({ name: "checkThemeTokens", arguments: { tokens: { spacing: "roomy" } } });
     expect(saveVersionBefore).not.toHaveBeenCalled();
     await first.callTool({ name: "addPage", arguments: { title: "Menu" } });
     await first.callTool({ name: "addPage", arguments: { title: "Team" } });
     expect(saveVersionBefore).toHaveBeenCalledExactlyOnceWith("Before Claude's changes");
-    expect(ask).toHaveBeenCalledTimes(3);
+    expect(ask).toHaveBeenCalledTimes(4);
 
     // Reconnecting adds none: the app can't push its own version out with versions (S26).
     for (let again = 0; again < 3; again++) {

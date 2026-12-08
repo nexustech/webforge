@@ -1,6 +1,6 @@
 # An in-app AI assistant through OpenRouter, with consent
 
-**Status:** ✅ Decided (AIA-1…AIA-14): AIA-4 on 1 Nov 2026, the rest on 13 Nov 2026 (product owner), with auto-apply and a review card by default and a $5 monthly limit by default. The assistant is built now, in Phase 5, and ships in the beta and v1.0 (PH6-5), not in v1.1. An addendum of 7 Dec 2026 ([§11](#11-addendum-claude-or-copilot-directly)) proposed AIA-15 to AIA-17; the product owner reopened subscription sign-in on 7 Dec 2026 (AIA-17), with a trial. Recorded in [spec/02 §7](../../spec/02-mvp-spec.md) items 44–45, the plan (PH6-5), [ADR 0026](../../docs/adr/0026-assistant.md) and issues [#870](https://github.com/nexustech/webforge/issues/870)–[#873](https://github.com/nexustech/webforge/issues/873) (6.9a–d). The product owner's question (1 Nov 2026): could Webforge ship a built-in assistant that sends the person's requests, with the site context it needs, to a model through OpenRouter (or a similar router, or the person's own key), and applies the model's tool calls locally against the 4.8 commands? How do competitors do it, and what should Webforge do?
+**Status:** ✅ Decided (AIA-1…AIA-18): AIA-4 on 1 Nov 2026, the rest on 13 Nov 2026 (product owner), with auto-apply and a review card by default and a $5 monthly limit by default. The assistant is built now, in Phase 5, and ships in the beta and v1.0 (PH6-5), not in v1.1. An addendum of 7 Dec 2026 ([§11](#11-addendum-claude-or-copilot-directly)) proposed AIA-15 to AIA-17; the product owner reopened subscription sign-in on 7 Dec 2026 (AIA-17), with a trial. The trial answered it on 8 Dec 2026 ([§11.5](#115-what-the-trial-found)): a Copilot subscription is planned after v1.0 (6.37, [#2193](https://github.com/nexustech/webforge/issues/2193)), and a Claude one stays "not now" (AIA-18, `spec/02` §7 item 90). Recorded in [spec/02 §7](../../spec/02-mvp-spec.md) items 44–45, the plan (PH6-5), [ADR 0026](../../docs/adr/0026-assistant.md) and issues [#870](https://github.com/nexustech/webforge/issues/870)–[#873](https://github.com/nexustech/webforge/issues/873) (6.9a–d). The product owner's question (1 Nov 2026): could Webforge ship a built-in assistant that sends the person's requests, with the site context it needs, to a model through OpenRouter (or a similar router, or the person's own key), and applies the model's tool calls locally against the 4.8 commands? How do competitors do it, and what should Webforge do?
 
 **Goal:** a small-business owner types "make the opening friendlier and add our Saturday hours" in a panel beside the canvas. The change lands as ordinary, labelled, undoable edits, and the owner knows beforehand exactly who sees their site's text and who pays. Nobody gets a surprise bill, and nobody's content goes anywhere they didn't agree to.
 
@@ -442,7 +442,7 @@ All read on 1 Nov 2026 unless dated otherwise. Page dates are given where the pa
 
 ## 11. Addendum: Claude or Copilot directly
 
-**Date:** 2026-12-07. **Status:** ✅ Decided 2026-12-07 ([§11.7](#117-decisions)). Recorded in `spec/02` §7 item 87; not yet in the plan (`spec/04`).
+**Date:** 2026-12-07, with the trial's findings of 2026-12-08. **Status:** ✅ Decided 2026-12-07 ([§11.7](#117-decisions)), recorded in `spec/02` §7 item 87. The trial (5.61, [#2115](https://github.com/nexustech/webforge/issues/2115)) answered [§11.5](#115-what-the-trial-found), and AIA-18 was decided on 2026-12-08: a Copilot subscription is planned after v1.0, recorded in `spec/02` §7 item 90.
 
 **The question,** from the product owner (6 Dec 2026): can the assistant connect to Claude or GitHub Copilot directly, without going through an MCP server, and what would adding either to it involve?
 
@@ -464,12 +464,12 @@ Small. AIA-2 left a direct Anthropic key out only because OpenRouter's BYOK cove
 
 Large, and decided "not now" on 13 Nov 2026 (AIA-14). Neither vendor offers a subscription as a model endpoint: each comes as an agent runtime with its own loop and its own tools.
 
-|               | Claude (Agent SDK)                                                                                                                                                                                                            | GitHub Copilot (Copilot SDK)                                                                                                                                                  |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **State**     | Subscription sign-in in other products was banned in February 2026; trade press of May 2026 says apps built on the Agent SDK draw on a separate monthly credit pool from 15 Jun 2026. Anthropic's present terms were not read | Generally available since 2 Jun 2026, for every Copilot plan, Free included; each prompt counts against the plan's premium requests. A person without Copilot can bring a key |
-| **What runs** | Claude Code's loop                                                                                                                                                                                                            | The Copilot CLI's loop, with its file, git and web tools on by default                                                                                                        |
-| **Sign-in**   | Anthropic's                                                                                                                                                                                                                   | GitHub's, through an app of Webforge's                                                                                                                                        |
-| **Licence**   | Proprietary when AIA-14 was decided                                                                                                                                                                                           | Closed-source runtime when AIA-14 was decided; not re-read                                                                                                                    |
+|               | Claude (Agent SDK)                                                                                                                                                                                                                                                   | GitHub Copilot (Copilot SDK)                                                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **State**     | Subscription sign-in in other products was banned in February 2026; trade press of May 2026 says apps built on the Agent SDK draw on a separate monthly credit pool from 15 Jun 2026. The trial read Anthropic's own pages: not allowed without its approval (§11.5) | Generally available since 2 Jun 2026, for every Copilot plan, Free included; each prompt counts against the plan's premium requests. A person without Copilot can bring a key |
+| **What runs** | Claude Code's loop                                                                                                                                                                                                                                                   | The Copilot CLI's loop, with its file, git and web tools on by default                                                                                                        |
+| **Sign-in**   | Anthropic's                                                                                                                                                                                                                                                          | GitHub's, through an app of Webforge's                                                                                                                                        |
+| **Licence**   | Proprietary when AIA-14 was decided, and still (§11.5)                                                                                                                                                                                                               | The SDK is MIT; its runtime is under the GitHub Copilot CLI License (§11.5)                                                                                                   |
 
 **What it would take, for either:**
 
@@ -480,7 +480,7 @@ Large, and decided "not now" on 13 Nov 2026 (AIA-14). Neither vendor offers a su
 - **Consent and privacy again:** who sees what changes with the vendor, and zero-retention routing doesn't apply.
 - **A security review,** as the runtime is another program with the person's sign-in.
 
-**Size:** perhaps 8 to 10 days for the first runtime and fewer for the second, after a trial. A guess.
+**Size:** perhaps 8 to 10 days for the first runtime and fewer for the second, after a trial. A guess, which the trial put at about 9 days for Copilot, after #2004 (§11.5).
 
 **What others do:** Onlook's present app is built this way, on the person's Claude or ChatGPT subscription ([competitors/04](../competitors/04-onlook.md)); questions about using a subscription through another company's app were among the complaints at its launch.
 
@@ -488,24 +488,68 @@ Large, and decided "not now" on 13 Nov 2026 (AIA-14). Neither vendor offers a su
 
 Sizes are rough ideal days.
 
-| #          | Proposal                                                                                                                                                                                                              | Size |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| **AIA-15** | **Try Anthropic's and GitHub Models' OpenAI-format endpoints through _Another server…_,** and write up in the help what works, with the address to type. If both work, AIA-16 may not be needed                       | 0.5  |
-| **AIA-16** | **Anthropic as a provider of its own,** with a pasted key, a model list, prices and its consent wording. Reverses the "not at first" of AIA-2 for Anthropic only                                                      | 2–3  |
-| **AIA-17** | **Subscription sign-in stays "not now"** (AIA-14), and is looked at again when both vendors' present terms have been read, each runtime's licence checked, and owners have asked. A trial of 1 day would then size it | 0    |
+| #          | Proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Size |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| **AIA-15** | **Try Anthropic's and GitHub Models' OpenAI-format endpoints through _Another server…_,** and write up in the help what works, with the address to type. If both work, AIA-16 may not be needed                                                                                                                                                                                                                                                                                                                                                                                                                      | 0.5  |
+| **AIA-16** | **Anthropic as a provider of its own,** with a pasted key, a model list, prices and its consent wording. Reverses the "not at first" of AIA-2 for Anthropic only                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2–3  |
+| **AIA-17** | **Subscription sign-in stays "not now"** (AIA-14), and is looked at again when both vendors' present terms have been read, each runtime's licence checked, and owners have asked. A trial of 1 day would then size it                                                                                                                                                                                                                                                                                                                                                                                                | 0    |
+| **AIA-18** | **From the trial (8 Dec 2026, §11.5): a Claude subscription stays "not now"** unless Anthropic approves it. **A Copilot subscription is built after #2004** (the assistant's service split, 2 days), as a provider of its own, after v1.0. The product owner accepts three costs: the packaged app grows by about 200 MB per platform (the runtime is about 82 MB to download), a reply's cost shown in premium requests rather than money, and GitHub's training on what the person sends unless they opt out. How the check before "done" runs (a follow-up turn, as the trial found) is for 6.37's plan to settle | ~9   |
 
 **What I'd take first:** AIA-15. It costs half a day and may give a person with an Anthropic key or a GitHub account what they asked for with nothing built.
 
-### 11.5 Not confirmed
+### 11.5 What the trial found
 
-- Anthropic's present terms for subscriptions in other products: trade press only, and it changed three times in 2026.
-- Whether Anthropic's and GitHub Models' OpenAI-format endpoints work with the assistant's tool calls and streaming: not tried.
-- Each runtime's licence today, and whether the Copilot SDK lets every built-in tool be turned off and takes tools of an app's own.
-- Whether either runtime can be packaged with the Fuses as they are.
+The trial (5.61, [#2115](https://github.com/nexustech/webforge/issues/2115)), 8 Dec 2026. It ran on a branch that was never merged, with the product owner signing in themselves and only a made-up site sent to the model. The full answer, with each page quoted, is [on the issue](https://github.com/nexustech/webforge/issues/2115#issuecomment-7515154255).
+
+**The terms:**
+
+- **Claude: not allowed without Anthropic's approval.** The Agent SDK's [overview](https://code.claude.com/docs/en/agent-sdk/overview) says Anthropic doesn't allow other developers to offer claude.ai login "unless previously approved". Its [Usage Policy](https://www.anthropic.com/legal/aup) (12 Nov 2026) forbids "services that route requests through consumer subscriptions". There was no live run.
+- **Copilot: allowed, on conditions.** The SDK's [OAuth guide](https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/github-oauth) describes this case, and says "Copilot usage is billed to each user's subscription".
+  - Individual plans come under the [GitHub Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (27 Apr 2026).
+  - The conditions: each person signs in with their own account; no excessive automated use; no reselling without GitHub's written permission.
+  - Under its Section J.3, GitHub may train on what a person sends unless they opt out.
+
+**The licences:**
+
+- `@github/copilot-sdk` is MIT.
+- Its platform runtime (211 MB unpacked on Windows) is the Copilot CLI's runtime, under the GitHub Copilot CLI License. That licence allows shipping it unmodified inside an app, with the licence included. So it would need an entry in `LICENCE_EXCEPTIONS`.
+- The Claude Agent SDK and the Claude Code binary it bundles are proprietary.
+
+**What ran live (Copilot):**
+
+- **Webforge's tools:** each of the assistant's 23 tools was wrapped with the SDK's `defineTool`, calling the server `createAssistantMcpServer` makes. The SDK takes no in-process MCP server object. So `askWith`, `beforeCommand` and the held reply's stage all still apply.
+- **Its own tools off:** with `availableTools: ["custom:*"]`, none of its 15 tools was offered (shell, files, web, sub-agents). Asked to read a file and run a command, it called only Webforge's tools.
+- **A gate before each tool:** `onPermissionRequest` ran before every call, where the 25-call cap could be counted.
+- **Stop:** `session.abort()` during Site Check ended the reply in 40 ms, and the tool's call was stopped too.
+- **Events:** they map onto the panel's contract. `assistant.message_delta` is `text`, `tool.execution_start` is `tool`, and `session.idle` is `reply-done`.
+
+**What changes:**
+
+- **Cost:** a reply's cost comes as premium requests and AI credits (`assistant.usage`), not money. The person's own plan sets the monthly limit.
+- **The check before "done" (5.18):** the runtime's loop decides when a reply ends, so the check would run after it and send what it finds as a follow-up turn.
+- **Unchanged:** the question card, the review card and one undo step a reply, as Webforge's tool layer makes them.
+
+**Packaging:**
+
+- In a packaged build, with the Fuses as they are, the runtime (a native `copilot-runtime.exe`) started in 182 ms once given its path in `app.asar.unpacked`. The SDK's default looks inside `app.asar` and fails.
+- The packaged app grew by about 200 MB.
+- Windows only: macOS signing was not tried.
+
+**Size:** about 9 days after #2004:
+
+- sign-in, 2 days;
+- the provider and its loop, 3 days;
+- packaging, 1.5 days;
+- the panel, help and strings, 1 day;
+- tests, 1.5 days.
+
+#2004 comes first: the service branches on the provider's kind 19 times, and a runtime with its own loop would add to each.
+
+**Still not confirmed:** whether Anthropic's and GitHub Models' OpenAI-format endpoints work through _Another server…_ (AIA-15, not chosen); the runtime on macOS and Linux.
 
 ### 11.6 Sources
 
-Read on 6 Dec 2026, through search summaries where a page didn't load.
+Read on 6 Dec 2026, through search summaries where a page didn't load. The trial's, read on 8 Dec 2026 from the vendors' own pages, are in §11.5.
 
 - GitHub: [Copilot SDK generally available](https://github.blog/changelog/2026-06-02-copilot-sdk-is-now-generally-available/) (2 Jun 2026) · [Build an agent into any app with the Copilot SDK](https://github.blog/ai-and-ml/github-copilot/build-an-agent-into-any-app-with-the-github-copilot-sdk/)
 - Anthropic, from trade press: [The Register on the ban](https://www.theregister.com/2026/02/20/anthropic_clarifies_ban_third_party_claude_access) (20 Feb 2026) · [The Register on the credit pool](https://www.theregister.com/ai-ml/2026/05/14/anthropic-tosses-agents-into-the-api-billing-pool/5240748) (14 May 2026)
@@ -513,10 +557,11 @@ Read on 6 Dec 2026, through search summaries where a page didn't load.
 
 ### 11.7 Decisions
 
-Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and planned as PH5-7: AIA-17's trial is 5.61 [#2115](https://github.com/nexustech/webforge/issues/2115).
+Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and planned as PH5-7: AIA-17's trial is 5.61 [#2115](https://github.com/nexustech/webforge/issues/2115). AIA-18: 2026-12-08, `spec/02` §7 item 90.
 
-| #      | Decision                                                                                                                                                                                                                                                                                                                      |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AIA-15 | ❌ **Not chosen:** trying the two endpoints through _Another server…_. It can be put again                                                                                                                                                                                                                                    |
-| AIA-16 | ❌ **Not chosen:** Anthropic as a provider of its own                                                                                                                                                                                                                                                                         |
-| AIA-17 | ✅ **Subscription sign-in is reopened,** which replaces AIA-14's "not now": a trial of 1 day of the Claude Agent SDK or the Copilot SDK inside the assistant, after both vendors' present terms have been read. The trial decides whether to build; §11.3 lists what a build would take, and §11.5 what the trial must answer |
+| #      | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AIA-15 | ❌ **Not chosen:** trying the two endpoints through _Another server…_. It can be put again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| AIA-16 | ❌ **Not chosen:** Anthropic as a provider of its own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| AIA-17 | ✅ **Subscription sign-in is reopened,** which replaces AIA-14's "not now": a trial of 1 day of the Claude Agent SDK or the Copilot SDK inside the assistant, after both vendors' present terms have been read. The trial decides whether to build; §11.3 lists what a build would take, and [§11.5, What the trial found](#115-what-the-trial-found), its answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| AIA-18 | ✅ **Plan it after v1.0** (product owner, 2026-12-08, on the trial's findings: §11.4, §11.5). A Claude subscription stays "not now": Anthropic's terms don't allow it without its approval. A Copilot subscription is planned as a provider of its own, and the product owner accepts three costs: the packaged app grows by about 200 MB per platform (the runtime is about 82 MB to download), a reply's premium requests rather than money, and GitHub's training on what is sent unless the person opts out, which the app says. **Placed by the coordinator** the same day: [#2004](https://github.com/nexustech/webforge/issues/2004), the assistant's service split, back from Phase 9 to Phase 6's 6b, and the Copilot provider as 6.37 ([#2193](https://github.com/nexustech/webforge/issues/2193), 9 days) in Phase 9, after it |
