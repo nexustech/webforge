@@ -13,7 +13,7 @@ export const ASSISTANT_EXAMPLES = {
   images: ["describe", "place"],
   sections: ["hours", "questions", "move"],
   pages: ["add", "rename", "order"],
-  theme: ["warmer", "font", "corners"],
+  theme: ["warmer", "font", "corners", "animation"],
   search: ["descriptions", "title", "hide"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
