@@ -251,3 +251,21 @@ test("shows the preview's address on the local network as a QR code a phone read
   expect(await served.text()).toContain("<html");
   await page.keyboard.press("Escape");
 });
+
+test("moves the page's sections in once the Theme tab's Animations are on (5.46)", async () => {
+  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
+  await expect.poll(async () => (await opened()).length).toBeGreaterThan(0);
+  const url = (await opened()).at(-1) ?? "";
+  const site = await browser.newPage();
+  await openPreview(site, url);
+  // The page's own sections, set to no entrance of their own, follow the theme: Off, still.
+  const moving = site.locator("main [data-wf-entrance]");
+  await expect(moving).toHaveCount(0);
+
+  const right = page.getByRole("region", { name: "Right panels" });
+  await right.getByRole("tab", { name: "Theme", exact: true }).click();
+  await right.getByRole("combobox", { name: "Animations", exact: true }).selectOption("lively");
+  // The page reloads with them: its sections slide up as visitors scroll to them.
+  await expect(moving.first()).toHaveAttribute("data-wf-entrance", "slideUp", { timeout: 15_000 });
+  await site.close();
+});
