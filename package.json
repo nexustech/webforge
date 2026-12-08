@@ -38,6 +38,7 @@
     "template-index": "node tools/src/build-template-index.ts",
     "scaffold": "node tools/src/scaffold.ts",
     "catalogue-data": "pnpm --filter @webforge/site-components exec vitest run src/catalogue-data.test.ts -u -t \"is the library\"",
+    "ai-briefs": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/ai-briefs.ts",
     "app-icons": "node tools/src/build-app-icons.ts",
     "main-strings": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts apps/desktop/src/main/main-strings-cli.ts && biome format --write packages/i18n/src/en/main.ts",
     "font-catalogue": "node tools/src/build-font-catalogue.ts && biome format --write packages/themes/src/fonts/catalogue.json",
@@ -55,6 +56,7 @@
     "ci-openings": "node tools/src/ci-openings.ts",
     "e2e-durations": "node tools/src/e2e-durations.ts",
     "e2e-groups": "node tools/src/e2e-groups.ts",
+    "pr-shots": "node tools/src/pr-shots.ts",
     "check:static": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm licence-check && pnpm ui-strings && pnpm help-check && pnpm react-compiler"
   },
   "commitlint": {
