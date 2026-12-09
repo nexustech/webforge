@@ -13,6 +13,7 @@ import {
   Select,
   useEditorLevel,
 } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
 import { hexOf, hexToOklch, type OwnColorIssue } from "@webforge/themes";
@@ -111,7 +112,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
           size="sm"
           variant="outline"
           className="ml-auto"
-          disabled={full}
+          unavailable={full && reason("theme.studio.own.add.full")}
           onClick={() => props.onAdd(newName(colors), props.startColor)}
         >
           <PlusIcon aria-hidden />

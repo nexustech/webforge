@@ -305,6 +305,8 @@ export const canvas = {
   // The CSS classes field's suggestions, browser and warning (#276).
   "editPanel.classes.suggestions": "Suggested classes",
   "editPanel.classes.browse": "Browse Classes…",
+  // Why Browse Classes is off until the stylesheet's classes have been read (#2187).
+  "editPanel.classes.browse.reading": "Reading the stylesheet's classes: wait a moment.",
   "editPanel.classes.browseTitle": "Browse Classes",
   "editPanel.classes.browseDescription":
     "Double-click a class, or press Enter, to add it to this element.",

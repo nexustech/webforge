@@ -1,5 +1,5 @@
 import type { FormField, FormSchema, FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import {
   allowListText,
   CODE_PARTS,
@@ -17,7 +17,7 @@ import {
   settingsPart,
 } from "../editor/settings-registry.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 
 /**
@@ -225,7 +225,7 @@ export function registerSiteCode(
   const removeCommand = commands.register({
     id: COMMAND_IDS.customCode,
     label: t("site.code.open"),
-    enabled,
+    ...availability(enabled ? undefined : reason("site.code.open.advanced")),
     run: async () => {
       await registry.show(CODE_SECTION, CODE_SECTION);
     },
@@ -233,7 +233,10 @@ export function registerSiteCode(
   const follow = () => {
     if (shown() === enabled) return;
     enabled = !enabled;
-    commands.update(COMMAND_IDS.customCode, { enabled });
+    commands.update(
+      COMMAND_IDS.customCode,
+      availability(enabled ? undefined : reason("site.code.open.advanced")),
+    );
   };
   const stops = disposers(
     preferences.subscribe(follow),

@@ -82,8 +82,9 @@ export function CommandButton({
             ? "w-auto px-2.5"
             : "@min-[1180px]/title-bar:w-auto @min-[1180px]/title-bar:px-2.5"),
       )}
-      disabled={command.enabled === false}
-      tooltip={tipWithReason(tip, reasonOf(command))}
+      // Off, it says why, and keeps the keyboard's focus (#2187).
+      tooltip={tip}
+      unavailable={command.enabled === false && command.disabledReason}
       // Found by the tour, which points at it (OB-3).
       data-command={commandId}
       // A status alone doesn't say what it counts: the label goes first.

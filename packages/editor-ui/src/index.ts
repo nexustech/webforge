@@ -20,6 +20,7 @@ export {
 } from "./components/edit/editor-level.js";
 export { FieldRenderersProvider } from "./components/edit/field-context.js";
 export type {
+  FieldAvailability,
   FieldChoice,
   FieldKind,
   FieldRenderer,
@@ -32,6 +33,7 @@ export type {
   ListItemFieldSpec,
   PlainFieldKind,
 } from "./components/edit/field-spec.js";
+export { fieldOff } from "./components/edit/field-spec.js";
 export { ListField } from "./components/edit/list-field.js";
 export {
   PasswordInput,

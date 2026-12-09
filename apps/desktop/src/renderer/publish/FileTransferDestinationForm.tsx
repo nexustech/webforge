@@ -6,7 +6,7 @@ import {
   type FormSchema,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import {
   DEFAULT_PORTS,
   DESTINATION_NAME_MAX,
@@ -750,7 +750,7 @@ function TestConnection({
         type="button"
         size="sm"
         variant="outline"
-        disabled={state?.status === "testing"}
+        unavailable={state?.status === "testing" && reason("publish.destinations.testing.reason")}
         onClick={onTest}
       >
         {t("publish.test.button")}

@@ -60,6 +60,8 @@ type AddView = {
   readonly addable: string;
   /** Why no element can be added now, if none can (#1012). */
   readonly noElements: string;
+  /** The same in a reason's form, for each element's button then (#2187). */
+  readonly noElementReason: DisabledReasonText;
   readonly favourites: readonly string[];
 };
 
@@ -208,6 +210,7 @@ export function registerAddPanel(
         .map((item) => item.type)
         .join(","),
       noElements: noElementsHint(session),
+      noElementReason: noElementReason(session),
       favourites: prefs().favourites,
     };
     if (
@@ -277,6 +280,7 @@ export function registerAddPanel(
         }}
         canAdd={(type) => addable.has(type)}
         noElementsHint={shown.noElements}
+        noElementReason={shown.noElementReason}
         point={shown.point === undefined ? null : { after: shown.after }}
         onCancelPoint={() => setState({ point: null })}
         dragSource={dragSource}

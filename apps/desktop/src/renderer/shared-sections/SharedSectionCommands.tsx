@@ -113,7 +113,8 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.save,
       label: t("canvas.saveSharedSection"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         beforeAction();
         const { pageId, nodeId } = session.ui.getState();
@@ -127,7 +128,8 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.rename,
       label: t("canvas.renameSharedSection"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         beforeAction();
         const selected = selectedCopy();
@@ -139,7 +141,8 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.detach,
       label: t("canvas.detachSharedSection"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         beforeAction();
         detachCopy(session);
@@ -149,7 +152,8 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.delete,
       label: t("canvas.deleteSharedSection"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         beforeAction();
         const selected = selectedCopy();

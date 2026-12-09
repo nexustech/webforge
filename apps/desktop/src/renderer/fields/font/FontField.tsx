@@ -6,7 +6,7 @@ import {
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
-import { isMessageKey, type MessageKey, plural, t } from "@webforge/i18n";
+import { isMessageKey, type MessageKey, plural, reason, t } from "@webforge/i18n";
 import { type FontRef, fontRefSchema } from "@webforge/model";
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
 import { DownloadIcon } from "lucide-react";
@@ -116,6 +116,7 @@ export function FontField({
   id,
   labelId,
   disabled = false,
+  disabledReason,
   value,
   onChange,
   onCommit,
@@ -217,7 +218,7 @@ export function FontField({
         aria-labelledby={`${labelId} ${actionId}`}
         aria-describedby={status === null ? undefined : statusId}
         aria-haspopup="dialog"
-        disabled={disabled || busy}
+        unavailable={disabledReason ?? (busy && reason("fonts.choose.downloading"))}
         onClick={() => {
           setStatus(null);
           setPicking(true);

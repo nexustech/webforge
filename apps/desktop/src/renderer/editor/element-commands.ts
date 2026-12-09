@@ -1,7 +1,7 @@
 import type { CanvasEngine } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import { similarTo, toggleSelectedHidden } from "./bulk-layers.js";
 import type { EditorSession } from "./editor-session.js";
 import {
@@ -69,7 +69,8 @@ export function registerElementCommands(
     menu: "edit",
     // Found by what it does, whichever name it has now.
     keywords: [t("canvas.leaveOff"), t("canvas.putBack"), t("canvas.hide"), t("canvas.show")],
-    enabled: false,
+    // Until `update` below says how things stand.
+    ...availability(reason("shell.disabled.noSelection")),
     run: () => {
       const { nodeId } = session.ui.getState();
       if (nodeId === null || locked) return;
@@ -91,7 +92,8 @@ export function registerElementCommands(
     id: "edit.rename",
     label: t("canvas.rename"),
     menu: "edit",
-    enabled: false,
+    // Until `update` below says how things stand.
+    ...availability(reason("shell.disabled.noSelection")),
     run: () => {
       const layer = selectedLayer();
       if (layer !== undefined) rename(layer);
@@ -105,7 +107,8 @@ export function registerElementCommands(
     id: "edit.selectSimilar",
     label: t("canvas.selectSimilar"),
     menu: "edit",
-    enabled: false,
+    // Until `update` below says how things stand.
+    ...availability(reason("shell.disabled.noSelection")),
     run: () => {
       const ids = similar();
       if (ids !== undefined) session.selectElements(ids);
@@ -130,23 +133,23 @@ export function registerElementCommands(
     }
   });
   const update = () => {
+    // Each off says why (#1010, #2187): an element it can't find counts as none selected.
+    const none = reason("shell.disabled.noSelection");
     const hidable = canHide(session.ui.getState().nodeId);
     registry.update("edit.toggleHidden", {
-      enabled: hidable,
+      ...availability(hidable ? undefined : (hideRefusal(session, locked) ?? none)),
       label: toggleLabel(),
-      disabledReason: hidable ? undefined : hideRefusal(session, locked),
     });
     // The layer is found once; why there's none only when there isn't (#1677).
     const layer = selectedLayer();
-    registry.update("edit.rename", {
-      enabled: layer !== undefined,
-      disabledReason: layer === undefined ? renameRefusal(session) : undefined,
-    });
-    const similarOn = similar() !== undefined;
-    registry.update("edit.selectSimilar", {
-      enabled: similarOn,
-      disabledReason: similarOn ? undefined : selectSimilarRefusal(session),
-    });
+    registry.update(
+      "edit.rename",
+      availability(layer === undefined ? (renameRefusal(session) ?? none) : undefined),
+    );
+    registry.update(
+      "edit.selectSimilar",
+      availability(similar() === undefined ? (selectSimilarRefusal(session) ?? none) : undefined),
+    );
   };
   update();
   // The selection, or the page under it, changes what can be hidden.

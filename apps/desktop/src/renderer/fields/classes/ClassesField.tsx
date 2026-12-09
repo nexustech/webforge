@@ -7,7 +7,7 @@ import {
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -101,6 +101,7 @@ export function ClassesField({
   helpId,
   errorId,
   disabled = false,
+  disabledReason,
   field,
   value,
   onChange,
@@ -220,7 +221,9 @@ export function ClassesField({
         variant="outline"
         className="self-start"
         aria-haspopup="dialog"
-        disabled={disabled || catalogue === undefined}
+        unavailable={
+          disabledReason ?? (catalogue === undefined && reason("editPanel.classes.browse.reading"))
+        }
         onClick={() => setBrowsing(true)}
       >
         {t("editPanel.classes.browse")}

@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@webforge/editor-ui";
+import { type DisabledReasonText, reason } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import { type NodeDoc, newId, nodesIn, pastedCopies } from "@webforge/model";
 import {
@@ -81,37 +82,32 @@ function LayoutIcon({ layout, count }: { readonly layout: ColumnLayout; readonly
   );
 }
 
-/** A button named by a tooltip too: its icon is all it shows. The Footer's toolbar has them too. */
+/**
+ * A button named by a tooltip too: its icon is all it shows. The Footer's toolbar has them too.
+ * Off, it says why, after its name (#2187).
+ */
 export function IconButton({
   name,
-  disabled,
+  unavailable,
   onClick,
   children,
 }: {
   readonly name: string;
-  readonly disabled: boolean;
+  readonly unavailable: false | DisabledReasonText;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }) {
   return (
-    <Tooltip>
-      {/* A disabled button gets no pointer events, so the tooltip hangs on a wrapper. */}
-      <TooltipTrigger asChild>
-        <span className="inline-flex">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            aria-label={name}
-            disabled={disabled}
-            onClick={onClick}
-          >
-            {children}
-          </Button>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{name}</TooltipContent>
-    </Tooltip>
+    <Button
+      size="icon-sm"
+      variant="outline"
+      aria-label={name}
+      tooltip={name}
+      unavailable={unavailable}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
   );
 }
 
@@ -172,13 +168,17 @@ export function ColumnsTools({
         </span>
         <IconButton
           name={t("columnsToolbar.removeColumn")}
-          disabled={count <= MIN_COLUMNS}
+          unavailable={count <= MIN_COLUMNS && reason("columnsToolbar.removeColumn.fewest")}
           onClick={onRemove}
         >
           <MinusIcon aria-hidden />
         </IconButton>
         <span className="w-4 text-center text-xs tabular-nums">{count}</span>
-        <IconButton name={t("columnsToolbar.addColumn")} disabled={!canAdd} onClick={onAdd}>
+        <IconButton
+          name={t("columnsToolbar.addColumn")}
+          unavailable={!canAdd && reason("columnsToolbar.addColumn.most")}
+          onClick={onAdd}
+        >
           <PlusIcon aria-hidden />
         </IconButton>
       </fieldset>

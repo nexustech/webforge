@@ -26,7 +26,7 @@ const ICON_ITEMS = ICON_NAMES.map((name) => ({
 export function IconField({
   id,
   labelId,
-  disabled = false,
+  disabledReason,
   value,
   onChange,
   onCommit,
@@ -63,7 +63,7 @@ export function IconField({
           // "Icon, Choose an icon…": the field's label, then what the button does.
           aria-labelledby={`${labelId} ${actionId}`}
           aria-haspopup="dialog"
-          disabled={disabled}
+          unavailable={disabledReason ?? false}
           onClick={() => setPicking(true)}
         >
           <span id={actionId} className="truncate">
@@ -76,7 +76,7 @@ export function IconField({
           type="button"
           size="sm"
           variant="ghost"
-          disabled={disabled}
+          unavailable={disabledReason ?? false}
           onClick={() => choose(undefined)}
         >
           {t("site.icon.remove")}

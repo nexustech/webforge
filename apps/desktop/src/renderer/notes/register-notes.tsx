@@ -53,7 +53,7 @@ export function registerNotes(
     if (key === last) return;
     last = key;
     registry.update(COMMAND_IDS.note, {
-      enabled: layer !== undefined,
+      ...availability(layer === undefined ? reason("shell.disabled.noSelection") : undefined),
       label: t(layer?.note === undefined ? "notes.add" : "notes.edit"),
     });
     registry.update(
@@ -71,7 +71,8 @@ export function registerNotes(
       id: COMMAND_IDS.note,
       label: t("notes.add"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         const layer = selectedLayer(session);
         if (layer !== undefined) state.setState({ editing: layer });
@@ -81,7 +82,7 @@ export function registerNotes(
       id: COMMAND_IDS.resolveNote,
       label: t("notes.resolveCommand"),
       menu: "edit",
-      enabled: false,
+      ...availability(reason("notes.resolve.none")),
       run: () => {
         const layer = selectedLayer(session);
         if (layer?.note !== undefined) setLayerNote(session, layer.id, "");

@@ -1,10 +1,10 @@
 import { toast } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { SaveSiteZipResult } from "../../shared/ipc-contract.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import { siteSession } from "../storage/index.js";
 
 /** What the person is told once a copy is saved, or why it wasn't. */
@@ -34,7 +34,7 @@ export function registerSaveSiteZipCommand(
   save: () => Promise<SaveSiteZipResult>,
 ): () => void {
   const run = async () => {
-    registry.update(COMMAND_IDS.saveSiteZip, { enabled: false });
+    registry.update(COMMAND_IDS.saveSiteZip, availability(reason("site.zip.saving")));
     try {
       tell(await save());
     } catch (error) {

@@ -199,6 +199,8 @@ export const site = {
   // Custom code in Settings (F-ED-15, C7, 3.9): Advanced mode only, where technical words may appear.
   "site.code.title": "Custom Code",
   "site.code.open": "Custom Code…",
+  // Why Custom Code… is off in Simple mode, with no code of the person's own (#2187).
+  "site.code.open.advanced": "Custom code is for Advanced mode: switch to Advanced mode first.",
   "site.code.css": "Stylesheet (custom.css)",
   "site.code.cssHint":
     "CSS for every page, after the site's own styles, so it wins over the theme. In Advanced mode, Site › Stylesheet edits it with suggestions, and shows it on the page as you type.",
@@ -403,6 +405,9 @@ export const site = {
     "For AI tools: adds llms.txt and a plain-text copy of each page when you export. Some AI tools read these; search engines don't.",
   "site.settings.readableByAiOffHint":
     "Off while you ask AI companies not to train on your site: the copies would invite them in.",
+  // The same as the reason its toggle is off (#2187).
+  "site.settings.readableByAi.off":
+    "You ask AI companies not to train on your site: turn that off first to make AI copies.",
   // Asking AI companies' crawlers to stay away, in robots.txt (6.15, CC-9).
   "site.settings.askNoAiTraining": "Ask AI companies not to train on this site",
   "site.settings.askNoAiTrainingHint":
@@ -555,6 +560,10 @@ export const site = {
     "It has everything in your site, its versions too. Open it with File › Open Site from ZIP.",
   // File › Close Site failed: the site stays open (#1016).
   "site.closeFailed": "The site couldn't be closed. Try again.",
+  // Why these commands are off while they run (#2187).
+  "site.close.closing": "Closing the site: wait for it to finish.",
+  "site.keptCopy.saving": "Saving the copy: wait for it to finish.",
+  "site.zip.saving": "Saving the ZIP file: wait for it to finish.",
   "site.zip.saveFailed":
     "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
   "site.zip.ownFile": "A copy can't replace your site's own file: choose another name for it.",

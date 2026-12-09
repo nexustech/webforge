@@ -330,7 +330,7 @@ export function LayersPanel({
 function ToolButton({
   label,
   onClick,
-  reason,
+  reason: why,
   children,
 }: {
   readonly label: string;
@@ -346,8 +346,9 @@ function ToolButton({
       // outline drawn outside (#1734).
       className="focus-visible:focus-ring-inset"
       aria-label={label}
-      tooltip={tipWithReason(label, onClick === undefined ? reason : undefined)}
-      disabled={onClick === undefined}
+      tooltip={label}
+      // Off, it says why: its command's reason, which a command that's off always has (#2187).
+      unavailable={onClick === undefined && (why ?? reason("shell.disabled.noSelection"))}
       onClick={onClick}
     >
       {children}

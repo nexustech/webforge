@@ -12,7 +12,7 @@ import {
   TooltipTrigger,
 } from "@webforge/editor-ui";
 import type { HistoryState, ReadonlyStore } from "@webforge/history";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useCommand } from "./command-context.js";
@@ -43,8 +43,13 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
   // The step the pointer or focus is on: it and every later one are undone together.
   const [focused, setFocused] = useState<number | null>(null);
   const steps = state.entries.slice(0, state.cursor).toReversed().slice(0, UNDO_STEPS_SHOWN);
-  const disabled =
-    undoTo === undefined || undo === undefined || undo.enabled === false || steps.length === 0;
+  // Off with nothing to undo, saying so as Undo does (#2187).
+  const off =
+    undo?.enabled === false
+      ? undo.disabledReason
+      : undoTo === undefined || undo === undefined || steps.length === 0
+        ? reason("editor.undo.none")
+        : undefined;
 
   return (
     <DropdownMenu
@@ -61,8 +66,8 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="-ml-0.5 w-7 [&:disabled_svg]:text-disabled [&_svg]:size-3"
-                disabled={disabled}
+                className="-ml-0.5 w-7 [&_svg]:size-3"
+                unavailable={off ?? false}
                 aria-label={t("shell.undoSteps")}
               >
                 <ChevronDownIcon />

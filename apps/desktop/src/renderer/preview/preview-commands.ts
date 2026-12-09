@@ -1,4 +1,4 @@
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { type PageId, pagePath, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import type { StoreApi } from "zustand/vanilla";
@@ -15,7 +15,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PhoneState } from "./PhonePreviewDialog.js";
 
 /** At most one change of the site sent in this long: the first at once, the last at its end. */
@@ -230,7 +230,9 @@ export function registerPreviewCommands(
    */
   const savePage = (kind: PageFileKind) => {
     const ids = [COMMAND_IDS.savePageImage, COMMAND_IDS.savePagePdf];
-    for (const id of ids) registry.update(id, { enabled: false });
+    for (const id of ids) {
+      registry.update(id, availability(reason("command.savePage.saving")));
+    }
     // A Desktop as wide as a very wide screen is drawn at the widest device a canvas offers.
     const width = Math.min(DEVICE_SIZE.max, Math.max(DEVICE_SIZE.min, Math.round(deps.width())));
     const { pageId } = session.ui.getState();

@@ -1,11 +1,12 @@
 import { componentHelp, helpComponentsOf } from "@webforge/help";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { fieldTarget } from "../editor/field-target.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability } from "../shell/commands.js";
 import { openHelpWith } from "./HelpCommands.js";
 import { bundledHelpLibrary } from "./help-library.js";
 
@@ -40,13 +41,16 @@ export const helpForElementArea: Area<WindowContext> = {
       const now = selected() !== undefined;
       if (now === enabled) return;
       enabled = now;
-      commands.update(COMMAND_IDS.helpForElement, { enabled });
+      commands.update(
+        COMMAND_IDS.helpForElement,
+        availability(enabled ? undefined : reason("shell.disabled.noSelection")),
+      );
     };
     const removers = disposers(
       commands.register({
         id: COMMAND_IDS.helpForElement,
         label: t("command.helpForElement"),
-        enabled,
+        ...availability(reason("shell.disabled.noSelection")),
         run: () => {
           const target = selected();
           if (target !== undefined) openHelpWith(api.help, target);

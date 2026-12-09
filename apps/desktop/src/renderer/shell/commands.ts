@@ -297,7 +297,17 @@ export function createCommandRegistry({
       if (command === undefined) {
         return;
       }
-      const next = { ...command, ...changes };
+      // Its availability changes whole: on drops the reason, off brings its own (#2187).
+      const state: Availability =
+        changes.enabled === false
+          ? { enabled: false, disabledReason: changes.disabledReason }
+          : changes.enabled === true
+            ? { enabled: true, disabledReason: undefined }
+            : command.enabled === false
+              ? { enabled: false, disabledReason: command.disabledReason }
+              : { enabled: true, disabledReason: undefined };
+      // Whole, as `state` comes last; TS can't follow the unions' spread.
+      const next = { ...command, ...changes, ...state } as Command;
       if (
         next.label === command.label &&
         next.enabled === command.enabled &&

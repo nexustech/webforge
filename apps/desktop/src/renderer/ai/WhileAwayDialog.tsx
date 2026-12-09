@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { AwayApp } from "./while-away.js";
 
 /** Props of {@link WhileAwayDialog}. */
@@ -82,7 +82,7 @@ export function WhileAwayDialog({
                 variant="outline"
                 size="sm"
                 className="self-start"
-                disabled={undoing !== undefined}
+                unavailable={undoing !== undefined && reason("ai.away.undoing")}
                 onClick={() => onUndoAll(app)}
               >
                 {t("ai.away.undoAll", { app })}

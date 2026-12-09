@@ -1,5 +1,5 @@
 import { Button } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useId } from "react";
 
 /** Props of {@link SuggestedNext}. */
@@ -33,7 +33,8 @@ export function SuggestedNext({ suggestions, busy, onSend }: SuggestedNextProps)
               variant="outline"
               className="h-auto min-h-7 w-full justify-start whitespace-normal py-1 text-left"
               aria-label={t("assistant.suggestions.send", { suggestion })}
-              disabled={busy}
+              // Sending one starts a reply, which the others wait for.
+              unavailable={busy && reason("assistant.replying.reason")}
               onClick={() => onSend(suggestion)}
             >
               <span className="[overflow-wrap:anywhere]">{suggestion}</span>

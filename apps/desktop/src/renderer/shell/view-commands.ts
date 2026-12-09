@@ -1,10 +1,10 @@
 import type { Viewport } from "@webforge/engine";
-import { type MessageKey, t } from "@webforge/i18n";
+import { type DisabledReasonText, type MessageKey, reason, t } from "@webforge/i18n";
 import { INTERFACE_ZOOM_LEVELS, interfaceZoomStep } from "../../shared/ipc/prefs.js";
 import { disposers } from "../editor/disposers.js";
 import { type CanvasView, zoomStep } from "./canvas-view.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import type { CommandRegistry } from "./commands.js";
+import { availability, type CommandRegistry } from "./commands.js";
 import type { PreferencesStore } from "./preferences-store.js";
 
 /**
@@ -154,35 +154,42 @@ export function registerInterfaceZoomCommands(
     {
       id: COMMAND_IDS.interfaceZoomIn,
       label: "command.interfaceZoomIn",
-      enabled: (now: number) => now < Math.max(...INTERFACE_ZOOM_LEVELS),
+      off: (now: number) =>
+        now < Math.max(...INTERFACE_ZOOM_LEVELS)
+          ? undefined
+          : reason("command.interfaceZoomIn.most"),
       run: () => zoomTo(interfaceZoomStep(zoom(), "in")),
     },
     {
       id: COMMAND_IDS.interfaceZoomOut,
       label: "command.interfaceZoomOut",
-      enabled: (now: number) => now > Math.min(...INTERFACE_ZOOM_LEVELS),
+      off: (now: number) =>
+        now > Math.min(...INTERFACE_ZOOM_LEVELS)
+          ? undefined
+          : reason("command.interfaceZoomOut.most"),
       run: () => zoomTo(interfaceZoomStep(zoom(), "out")),
     },
     {
       id: COMMAND_IDS.interfaceZoomReset,
       label: "command.interfaceZoomReset",
-      enabled: (now: number) => now !== 1,
+      off: (now: number) => (now !== 1 ? undefined : reason("command.interfaceZoomReset.same")),
       run: () => zoomTo(1),
     },
   ] as const satisfies readonly {
     readonly id: string;
     readonly label: MessageKey;
-    readonly enabled: (zoom: number) => boolean;
+    /** Why it's off at the zoom given, if it is (#2187). */
+    readonly off: (zoom: number) => DisabledReasonText | undefined;
     readonly run: () => void;
   }[];
   const removers = disposers(
-    ...commands.map(({ id, label, enabled, run }) =>
-      registry.register({ id, label: t(label), menu: "view", enabled: enabled(zoom()), run }),
+    ...commands.map(({ id, label, off, run }) =>
+      registry.register({ id, label: t(label), menu: "view", ...availability(off(zoom())), run }),
     ),
   );
   removers.add(
     preferences.subscribe(() => {
-      for (const { id, enabled } of commands) registry.update(id, { enabled: enabled(zoom()) });
+      for (const { id, off } of commands) registry.update(id, availability(off(zoom())));
     }),
   );
   return removers.dispose;

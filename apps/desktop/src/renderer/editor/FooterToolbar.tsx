@@ -1,4 +1,5 @@
 import { Button, cn } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import {
   findNode,
@@ -225,7 +226,7 @@ export function FooterTools({
         </span>
         <IconButton
           name={t("footerToolbar.removeColumn")}
-          disabled={count === 0}
+          unavailable={count === 0 && reason("footerToolbar.removeColumn.none")}
           onClick={onRemove}
         >
           <MinusIcon aria-hidden />
@@ -233,7 +234,7 @@ export function FooterTools({
         <span className="w-4 text-center text-xs tabular-nums">{count}</span>
         <IconButton
           name={t("footerToolbar.addColumn")}
-          disabled={count >= MAX_FOOTER_COLUMNS}
+          unavailable={count >= MAX_FOOTER_COLUMNS && reason("footerToolbar.addColumn.most")}
           onClick={onAdd}
         >
           <PlusIcon aria-hidden />

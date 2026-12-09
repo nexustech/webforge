@@ -1,9 +1,10 @@
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useState } from "react";
 import { disposers } from "../editor/disposers.js";
 import type { OpenSettings, SettingsRegistry } from "../editor/settings-registry.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability } from "../shell/commands.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 
 /** Props of {@link SettingsHost}. */
@@ -67,12 +68,15 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
               label: t("site.settings.command"),
               // Site › Site Settings…, with the theme (#1016).
               menu: "site",
-              enabled: hasSite(),
+              ...availability(hasSite() ? undefined : reason("shell.disabled.noSite")),
               run: () => open("site"),
             }),
             // Site Settings… is on while a site's part is there, as other site-only commands are.
             registry.subscribe(() =>
-              commands.update(COMMAND_IDS.siteSettings, { enabled: hasSite() }),
+              commands.update(
+                COMMAND_IDS.siteSettings,
+                availability(hasSite() ? undefined : reason("shell.disabled.noSite")),
+              ),
             ),
           ]
         : []),

@@ -71,6 +71,11 @@ export type AddPanelProps = {
   /** What the Elements tab says when no element can be added, and why (#1012). */
   readonly noElementsHint?: string;
   /**
+   * The same in a reason's form, for each element's button while none can be added (#2187): off
+   * with a reason, as every button is. "Doesn't fit what's selected" when left out.
+   */
+  readonly noElementReason?: DisabledReasonText;
+  /**
    * Set while the canvas's + waits for a section to add at its place: after the named section, or
    * at the top of the page (`null`).
    */
@@ -96,7 +101,6 @@ export type AddPanelProps = {
 function AddButton({
   item,
   kind,
-  disabled,
   why,
   onAdd,
   dragSource,
@@ -106,12 +110,11 @@ function AddButton({
 }: {
   readonly item: AddItem;
   readonly kind: ItemKind;
-  readonly disabled: boolean;
   /**
-   * Why it can't be added, where the panel's hint doesn't say (#1677): it's then unavailable,
-   * keeping the focus, rather than disabled.
+   * Why it can't be added, while it can't (#1677, #2187): it's then unavailable, keeping the
+   * focus, and its tooltip says why.
    */
-  readonly why?: DisabledReasonText | undefined;
+  readonly why: DisabledReasonText | undefined;
   readonly onAdd: (type: string) => void;
   readonly dragSource: AddPanelProps["dragSource"];
   /** Leaves room for the item's "…" menu. */
@@ -126,7 +129,6 @@ function AddButton({
     if (
       element === null ||
       dragSource === undefined ||
-      disabled ||
       why !== undefined ||
       item.sharedSectionId !== undefined ||
       item.preset === true
@@ -134,7 +136,7 @@ function AddButton({
       return;
     }
     return dragSource(element, item.type);
-  }, [dragSource, item.type, item.sharedSectionId, item.preset, disabled, why]);
+  }, [dragSource, item.type, item.sharedSectionId, item.preset, why]);
   const card = preview?.(item);
   const hasCard = card !== undefined && card !== null;
   // The preview card opens on hover from the pointer's own events: the canvas's drag handle
@@ -173,7 +175,7 @@ function AddButton({
       variant="ghost"
       // Relative: the canvas's drag handle covers the button.
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
-      {...(why === undefined ? { disabled } : { unavailable: why })}
+      unavailable={why ?? false}
       onClick={() => onAdd(item.type)}
     >
       <Icon aria-hidden className="text-muted-foreground" />
@@ -267,6 +269,7 @@ export function AddPanel({
   onAdd,
   canAdd,
   noElementsHint = t("add.noSection"),
+  noElementReason,
   point,
   onCancelPoint,
   dragSource,
@@ -286,8 +289,13 @@ export function AddPanel({
 
   const list = (items: readonly AddItem[], kind: ItemKind, hint: string) => {
     const groups = groupItems(items, query);
-    // With nothing here to add, the hint says why; with some, each that can't says so (#1677).
+    // With some to add, each that can't doesn't fit what's selected (#1677). With none, each
+    // says why none can, as the hint does (#2187).
     const someAddable = items.some((item) => canAdd(item.type));
+    const notHere =
+      someAddable || kind !== "element" || noElementReason === undefined
+        ? reason("add.notHere")
+        : noElementReason;
     return (
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>
@@ -334,8 +342,7 @@ export function AddPanel({
                       <AddButton
                         item={item}
                         kind={kind}
-                        disabled={!canAdd(item.type)}
-                        why={someAddable && !canAdd(item.type) ? reason("add.notHere") : undefined}
+                        why={canAdd(item.type) ? undefined : notHere}
                         onAdd={onAdd}
                         dragSource={dragSource}
                         withMenu={shared !== undefined}

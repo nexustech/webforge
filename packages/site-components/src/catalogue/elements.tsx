@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { componentReason, t } from "@webforge/i18n/components";
 import { type Breakpoint, hasLink, type Responsive, resolveResponsive } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { whereOwnColour } from "../appearance.js";
@@ -635,7 +635,7 @@ const list = defineComponent({
       // An icon takes the markers' place, so no style would change anything. A name Lucide doesn't
       // have draws no icon, as the List reads it, so the style still counts then.
       unavailable: (values) =>
-        isIconName(values.icon) ? t("field.listStyle.unavailable") : undefined,
+        isIconName(values.icon) ? componentReason("field.listStyle.unavailable") : undefined,
     },
     // Before each item instead of its markers (F-ED-22).
     icon: { kind: "icon", label: t("field.listIcon"), help: t("field.listIcon.help") },
