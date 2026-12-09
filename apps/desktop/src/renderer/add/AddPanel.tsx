@@ -7,10 +7,10 @@ import {
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  fieldControlClass,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  Input,
   LiveEmptyState,
   RowActions,
   ScrollArea,
@@ -380,11 +380,11 @@ export function AddPanel({
           aria-hidden
           className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground"
         />
-        <input
+        <Input
           type="search"
           aria-label={t("add.search")}
           placeholder={t("add.searchPlaceholder")}
-          className={`${fieldControlClass} pl-7`}
+          className="pl-7"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

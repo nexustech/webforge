@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Input,
   toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -104,10 +104,9 @@ export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogP
               <label htmlFor={searchId} className="text-sm font-medium">
                 {t("licences.search")}
               </label>
-              <input
+              <Input
                 id={searchId}
                 type="search"
-                className={fieldControlClass}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />

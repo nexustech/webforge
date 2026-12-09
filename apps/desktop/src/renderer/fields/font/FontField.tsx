@@ -1,9 +1,8 @@
 import {
   Button,
-  cn,
   type FieldRenderer,
   type FieldRendererProps,
-  fieldControlClass,
+  Input,
   Picker,
   type PickerItem,
 } from "@webforge/editor-ui";
@@ -284,9 +283,9 @@ export function FontField({
             <label htmlFor={sampleId} className="shrink-0 text-xs text-muted-foreground">
               {t("fonts.picker.sampleLabel")}
             </label>
-            <input
+            <Input
               id={sampleId}
-              className={cn(fieldControlClass, "h-7 w-40 text-xs")}
+              className="h-7 w-40 text-xs"
               value={sample}
               maxLength={80}
               onChange={(event) => setSample(event.currentTarget.value)}

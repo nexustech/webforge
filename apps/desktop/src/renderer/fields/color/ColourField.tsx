@@ -1,10 +1,9 @@
 import {
   Button,
   ColourPicker,
-  cn,
   type FieldRenderer,
   type FieldRendererProps,
-  fieldControlClass,
+  Input,
   Select,
   Swatch,
   SwatchField,
@@ -416,17 +415,18 @@ export function ColourField({
             onAddToColours={toOwn === undefined ? undefined : setAsked}
           />
           {readable === undefined || readableHex === undefined ? null : (
-            <button
+            <Button
               type="button"
-              className={cn(
-                fieldControlClass,
-                "flex h-7 w-auto items-center gap-1.5 self-start px-2 text-xs",
-              )}
+              variant="outline"
+              size="sm"
+              className="self-start"
+              // Which colour's shade: the field's, by its label.
+              aria-describedby={labelId}
               onClick={() => choose(withOpacity({ base: { hex: readableHex } }))}
             >
               <Swatch colour={readableHex} className="size-3.5" />
               {t(darker ? "colour.darker" : "colour.lighter")}
-            </button>
+            </Button>
           )}
           <p className="m-0 text-xs text-muted-foreground">{t("colour.offTheme")}</p>
           {toOwn === undefined ? null : offering ? (
@@ -608,9 +608,8 @@ export function AddToColours({
       <label htmlFor={nameId} className="text-muted-foreground">
         {t("colour.addName")}
       </label>
-      <input
+      <Input
         id={nameId}
-        className={fieldControlClass}
         value={name}
         maxLength={OWN_COLOR_NAME_MAX}
         aria-invalid={problem === "taken" ? true : undefined}

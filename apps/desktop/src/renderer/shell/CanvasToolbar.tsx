@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   FIELD_SELECT_CHROME_PX,
   fieldControlClass,
+  Input,
   isSelectTextCut,
   LabelWithReason,
   reasonRow,
@@ -551,13 +552,13 @@ function CustomWidth({
       <label htmlFor={id} className="sr-only">
         {t("canvasToolbar.width")}
       </label>
-      <input
+      <Input
         id={id}
         type="number"
         inputMode="numeric"
         min={DEVICE_SIZE.min}
         max={DEVICE_SIZE.max}
-        className={cn(fieldControlClass, "w-20 text-right")}
+        className="w-20 text-right"
         value={value}
         onChange={(event) => setValue(event.currentTarget.value)}
         onBlur={commit}

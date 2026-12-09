@@ -8,8 +8,7 @@ import {
   AlertDialogTitle,
   Button,
   ColourPicker,
-  cn,
-  fieldControlClass,
+  Input,
   LiveEmptyState,
   Select,
   useEditorLevel,
@@ -128,9 +127,9 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
             : t("theme.studio.own.about")}
       </p>
       {colors.length < SEARCH_FROM ? null : (
-        <input
+        <Input
           type="search"
-          className={cn(fieldControlClass, "w-auto text-xs")}
+          className="w-auto text-xs"
           aria-label={t("theme.studio.own.search")}
           placeholder={t("theme.studio.own.search")}
           value={query}
@@ -155,13 +154,13 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
                       onPreview={(hex) => props.preview?.(colour.id).show(hexToOklch(hex))}
                       onPreviewEnd={(chosen) => props.preview?.(colour.id).end(chosen)}
                     />
-                    <input
+                    <Input
                       // A new key once renamed elsewhere (undo): the field shows the name as it is.
                       key={colour.name}
                       aria-label={t("theme.studio.own.name", { name: colour.name })}
                       defaultValue={colour.name}
                       maxLength={OWN_COLOR_NAME_MAX}
-                      className={cn(fieldControlClass, "flex-1 text-xs")}
+                      className="flex-1 text-xs"
                       onBlur={(event) => {
                         const name = event.currentTarget.value.trim();
                         if (name !== "" && name !== colour.name) props.onRename(colour.id, name);
