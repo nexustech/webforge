@@ -390,20 +390,69 @@ describe("templates at the current site format (#1998)", () => {
     }
   });
 
-  it("are rewritten by pnpm templates-upgrade when behind, and left alone once current", () => {
+  /** The shipped templates, copied into a folder of their own. */
+  function copiedTemplates(): string {
     const dir = tempDir();
     for (const id of TEMPLATE_IDS) {
       cpSync(join(TEMPLATES_DIR, id, "template.json"), join(dir, id, "template.json"));
     }
-    const blank = stored(dir, "blank") as { site: Record<string, unknown> };
-    // Format 5 → 6 only changes a Section's padding sizes, which Blank's don't depend on.
-    const older = { ...blank, site: { ...blank.site, formatVersion: 5 } };
-    writeFileSync(join(dir, "blank", "template.json"), JSON.stringify(older));
+    return dir;
+  }
 
-    expect(upgradeTemplates(dir)).toContain("blank");
-    expect(stored(dir, "blank")).toEqual(currentTemplateJson(older));
-    expect(stored(dir, "blank")).toMatchObject({ site: { formatVersion: SITE_FORMAT_VERSION } });
+  /**
+   * The template `id` in `dir`, stored as the app doesn't read it: a label with spaces round it,
+   * which reading trims. What it was, and what it is now.
+   */
+  function storedUntrimmed(dir: string, id: string) {
+    const original = stored(dir, id) as { site: { settings: { general: object } } };
+    const { site } = original;
+    const untrimmed = {
+      ...original,
+      site: {
+        ...site,
+        settings: {
+          ...site.settings,
+          general: { ...site.settings.general, labels: { "siteText.menu": "  Our menu  " } },
+        },
+      },
+    };
+    writeFileSync(join(dir, id, "template.json"), JSON.stringify(untrimmed));
+    return { original, untrimmed };
+  }
+
+  it("are rewritten by pnpm templates-upgrade when stored otherwise, and left alone once current", () => {
+    const dir = copiedTemplates();
+    const others = TEMPLATE_IDS.filter((id) => id !== "blank").map((id) =>
+      readFileSync(join(dir, id, "template.json")),
+    );
+    const { untrimmed } = storedUntrimmed(dir, "blank");
+
+    expect(upgradeTemplates(dir)).toEqual(["blank"]);
+    expect(stored(dir, "blank")).toEqual(currentTemplateJson(untrimmed));
+    expect(stored(dir, "blank")).toMatchObject({
+      site: {
+        formatVersion: SITE_FORMAT_VERSION,
+        settings: { general: { labels: { "siteText.menu": "Our menu" } } },
+      },
+    });
+    // The others, already as the app reads them, are left byte for byte.
+    const after = TEMPLATE_IDS.filter((id) => id !== "blank").map((id) =>
+      readFileSync(join(dir, id, "template.json")),
+    );
+    expect(after.every((bytes, index) => bytes.equals(others[index] ?? Buffer.alloc(0)))).toBe(
+      true,
+    );
     expect(upgradeTemplates(dir)).toEqual([]);
+  });
+
+  it("writes none when one can't be read, so the templates are never half upgraded", () => {
+    const dir = copiedTemplates();
+    const [first] = TEMPLATE_IDS;
+    const { untrimmed } = storedUntrimmed(dir, first);
+    writeFileSync(join(dir, "blank", "template.json"), JSON.stringify({ id: "blank" }));
+
+    expect(() => upgradeTemplates(dir)).toThrow();
+    expect(stored(dir, first)).toEqual(untrimmed);
   });
 });
 

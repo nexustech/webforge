@@ -62,15 +62,19 @@ export function currentTemplateJson(raw: unknown): unknown {
 /**
  * Rewrites each template's `template.json` in `dir` at the current site format (#1998), as
  * `pnpm templates-upgrade` does after the format moves on: {@link currentTemplateJson}, written
- * only where it differs. Returns the ids it changed, so a second run changes none.
+ * only where it differs. Every template is read and checked before any is written, so one that
+ * can't be read leaves them all as they were. Returns the ids it changed, so a second run changes
+ * none.
  */
 export function upgradeTemplates(dir: string = TEMPLATES_DIR): string[] {
-  return TEMPLATE_IDS.filter((id) => {
+  const changed = TEMPLATE_IDS.flatMap((id) => {
     const file = join(dir, id, "template.json");
     const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
     const current = currentTemplateJson(raw);
-    if (sameJson(raw, current)) return false;
-    writeFileSync(file, `${JSON.stringify(current, null, 2)}\n`);
-    return true;
+    return sameJson(raw, current) ? [] : [{ id, file, current }];
   });
+  for (const { file, current } of changed) {
+    writeFileSync(file, `${JSON.stringify(current, null, 2)}\n`);
+  }
+  return changed.map(({ id }) => id);
 }
