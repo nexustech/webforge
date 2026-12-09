@@ -162,9 +162,11 @@ describe("AddPanel (F-ED-1)", () => {
     expect(onTabChange).toHaveBeenCalledWith("elements");
     show("elements");
 
-    // The hint says why, so each element doesn't (#1677).
-    expect((button("Heading") as HTMLButtonElement).disabled).toBe(true);
-    expect(describedText(button("Heading"))).toBe("");
+    // Each says why, as the hint does (#1677, #2187).
+    expect(button("Heading").getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(button("Heading"))).toBe(
+      "This page has no sections yet: add a Section, then elements inside it.",
+    );
     expect(
       screen.getByText(
         "This page has no sections yet. Add a Section from Sections, then elements inside it.",

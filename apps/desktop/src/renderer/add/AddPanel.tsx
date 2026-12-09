@@ -72,7 +72,7 @@ export type AddPanelProps = {
   readonly noElementsHint?: string;
   /**
    * The same in a reason's form, for each element's button while none can be added (#2187): off
-   * with a reason, as every button is. "Doesn't fit what's selected" when left out.
+   * with a reason, as every button is. No sections yet when left out, as the hint's default says.
    */
   readonly noElementReason?: DisabledReasonText;
   /**
@@ -269,7 +269,7 @@ export function AddPanel({
   onAdd,
   canAdd,
   noElementsHint = t("add.noSection"),
-  noElementReason,
+  noElementReason = reason("add.reason.noSection"),
   point,
   onCancelPoint,
   dragSource,
@@ -292,10 +292,7 @@ export function AddPanel({
     // With some to add, each that can't doesn't fit what's selected (#1677). With none, each
     // says why none can, as the hint does (#2187).
     const someAddable = items.some((item) => canAdd(item.type));
-    const notHere =
-      someAddable || kind !== "element" || noElementReason === undefined
-        ? reason("add.notHere")
-        : noElementReason;
+    const notHere = someAddable || kind !== "element" ? reason("add.notHere") : noElementReason;
     return (
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>

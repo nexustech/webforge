@@ -118,7 +118,7 @@ describe("a List's icon (F-ED-22)", () => {
     expect((await style()).disabled).toBe(true);
     expect(
       screen.getByText(
-        "The list's icon takes the place of its markers. Remove the icon to choose a style.",
+        "The list's icon takes the place of its markers: remove the icon to choose a style.",
       ),
     ).toBeTruthy();
 
