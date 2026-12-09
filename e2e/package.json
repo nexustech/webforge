@@ -17,6 +17,7 @@
     "@types/node": "catalog:",
     "@webforge/editor-ui": "workspace:*",
     "@webforge/engine": "workspace:*",
+    "@webforge/history": "workspace:*",
     "@webforge/model": "workspace:*",
     "@webforge/pipeline": "workspace:*",
     "@webforge/publish": "workspace:*",
