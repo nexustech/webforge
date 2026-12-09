@@ -27,6 +27,7 @@ import {
 import { cloneElement, createElement, isValidElement, type ReactNode } from "react";
 import type { Collects } from "./collects.js";
 import { hasElementRoot } from "./column-form.js";
+import type { ShowsBusiness } from "./component-facts.js";
 import { isDocumentPath } from "./document-path.js";
 import { countOfType } from "./held-once.js";
 import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
@@ -180,6 +181,23 @@ export type ComponentDef = {
    * a component's name. None for a component that collects nothing.
    */
   readonly collects?: Collects;
+  /** It shows something from another site, a video or a map, which may set cookies (#1995). */
+  readonly embedsThirdParty?: true;
+  /** The field holding its own HTML, CSS and script (#1995), which Site Check and the export read. */
+  readonly ownCode?: { readonly field: string };
+  /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
+  readonly sells?: { readonly linkField: string };
+  /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
+  readonly expires?: { readonly lastDayField: string };
+  /** Which of Site Settings' business facts it shows (#1995), which structured data reads. */
+  readonly showsBusiness?: ShowsBusiness;
+  /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */
+  readonly listsPrices?: true;
+  /**
+   * It's made to open a page (a Hero): as its page's first section, its settings lead to the
+   * Header's **Background** (HH-1, #1995).
+   */
+  readonly opensPage?: true;
   /**
    * The field its title is in, which `SectionTitle` draws: a titled section's `title`, set by
    * `defineSection`. On a page with no main heading of its own, the first section with a title

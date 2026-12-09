@@ -1,4 +1,5 @@
 import { eachElement, formServiceUnset, newsletterUnset } from "@webforge/model";
+import { fieldValue, kindIn } from "@webforge/site-components/catalogue-data";
 import { collectedBy } from "../collected.js";
 import { elementPlace, exportedPlaces } from "../fields.js";
 import type { CheckRule, Finding } from "../types.js";
@@ -27,7 +28,12 @@ export const formsRule: CheckRule = {
         const collects = collectedBy(catalogue, node);
         if (collects === undefined) return;
         const usesService = collects.what === "message";
-        const unset = usesService ? service : newsletterUnset(node.props[collects.addressField]);
+        const unset = usesService
+          ? service
+          : // Its address as set, or its kind's default where it isn't, as `when` reads a field.
+            newsletterUnset(
+              fieldValue(node.props, collects.addressField, kindIn(catalogue, node.type)?.defaults),
+            );
         if (unset === undefined) return;
         found.push({
           key: `${on}/${node.props.id}/form`,

@@ -2,8 +2,26 @@ import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement } from "./site-elements.js";
 
-/** The Custom Code element's type (2.11): HTML the person wrote, exported as it is. */
-const CUSTOM_CODE = "CustomCode";
+/**
+ * The kinds of element with HTML, CSS and script of their own, exported as they are, by type, with
+ * the field it's in: Custom Code's `code` (2.11). Named here, as `model` can't read the catalogue,
+ * and as the trust gate runs in main's start-up, which doesn't load it; a test in
+ * `site-components` checks it against the components that declare `ownCode` (#1995).
+ */
+export const OWN_CODE_FIELDS: Readonly<Record<string, string>> = { CustomCode: "code" };
+
+/**
+ * The code `node` holds of its own, and the field it's in, by {@link OWN_CODE_FIELDS}: none for
+ * another kind, or a value that isn't text.
+ */
+export function ownCodeIn(
+  node: NodeDoc,
+): { readonly field: string; readonly code: string } | undefined {
+  const field = Object.hasOwn(OWN_CODE_FIELDS, node.type) ? OWN_CODE_FIELDS[node.type] : undefined;
+  const code =
+    field === undefined || !Object.hasOwn(node.props, field) ? undefined : node.props[field];
+  return field === undefined || typeof code !== "string" ? undefined : { field, code };
+}
 
 /**
  * The parts of Settings' Custom Code the owner confirms (#649, S1): the three that run for the
@@ -81,8 +99,8 @@ export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
   eachElement(
     site,
     (node, on) => {
-      const text = node.props.code;
-      if (node.type === CUSTOM_CODE && typeof text === "string" && text.trim() !== "") {
+      const text = ownCodeIn(node)?.code;
+      if (text !== undefined && text.trim() !== "") {
         pieces.push({ kind: "element", on, nodeId: node.props.id, text });
       }
     },
@@ -115,9 +133,8 @@ export function withKeptCode(site: SiteDoc, keeps: (text: string) => boolean): S
           ? value.map((item) => (isNodeDoc(item) ? (nodes([item])[0] ?? item) : item))
           : value;
       }
-      if (node.type === CUSTOM_CODE && typeof node.props.code === "string") {
-        props.code = part(node.props.code);
-      }
+      const own = ownCodeIn(node);
+      if (own !== undefined) props[own.field] = part(own.code);
       return { ...node, props: props as NodeDoc["props"] };
     });
   return {

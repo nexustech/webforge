@@ -9,6 +9,7 @@ import { ProjectStore } from "@webforge/storage";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
+import { expectGone } from "./gone.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Site-wide confirmations (1.26, D7, F-ED-14): deleting a page, or an element of the shared Footer,
@@ -88,11 +89,13 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
     "3 pages of your site will change. You can undo it afterwards.",
   );
   await confirmation().getByRole("button", { name: "Delete Page" }).click();
+  // Closed first: while it's open, the window behind it is hidden from the accessibility tree, so
+  // About's button would count as gone whether or not it is (#2216). Undo is for the editor, too,
+  // once the question has gone.
+  await expectGone(confirmation(), "The confirmation “Delete Page “About”?”");
+  // Deleted once Version History's version is saved (4.6).
   const about = page.getByRole("list", { name: "Pages" }).getByRole("button", { name: /^About/ });
   await expect(about).toHaveCount(0, UNTIL_SAVED);
-  // Deleted once Version History's version is saved (4.6), while the question still fades out:
-  // Undo is for the editor, once the question has gone.
-  await expect(confirmation()).toHaveCount(0);
 
   await page.keyboard.press("ControlOrMeta+z");
   await expect(about).toHaveCount(1);

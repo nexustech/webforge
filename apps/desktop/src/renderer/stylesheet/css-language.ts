@@ -10,6 +10,7 @@ import {
   unusedCssRules,
   withCodeWords,
 } from "@webforge/site-check";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { themeCss } from "@webforge/themes";
 
 /**
@@ -146,7 +147,7 @@ export function cssDiagnostics(css: string, tree: Tree, data: CssLintData): Diag
     });
   }
   if (data.used !== undefined) {
-    for (const rule of unusedCssRules(css, withCodeWords(data.site, data.used))) {
+    for (const rule of unusedCssRules(css, withCodeWords(data.site, data.used, CATALOGUE))) {
       found.push({
         from: rule.from,
         to: rule.to,
