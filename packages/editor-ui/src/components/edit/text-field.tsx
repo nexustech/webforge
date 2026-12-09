@@ -1,9 +1,13 @@
+import { t } from "@webforge/i18n";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { PasswordInput } from "./password-input.js";
 import { useDraft } from "./use-draft.js";
+
+/** The share of a counted field's limit from which its count shows. */
+const COUNT_FROM = 0.8;
 
 /**
  * A one-line text field. Every keystroke is a change; leaving the field ends the run.
@@ -26,6 +30,15 @@ export function TextField({
   const draft = useDraft(stored);
   const { validate } = field;
   if (validate === undefined) {
+    // How much of its limit a counted field uses, once its text nears it (AS-1, 5.54).
+    const countId = `${id}-count`;
+    const max = field.counted === true ? field.maxLength : undefined;
+    const count =
+      max !== undefined && stored.length >= max * COUNT_FROM ? (
+        <p id={countId} className="m-0 text-2xs text-muted-foreground">
+          {t("form.count", { count: stored.length, max })}
+        </p>
+      ) : null;
     const shared = {
       id,
       value: stored,
@@ -33,7 +46,7 @@ export function TextField({
       maxLength: field.maxLength,
       disabled,
       "aria-invalid": errorId !== undefined,
-      "aria-describedby": describedBy(errorId, helpId),
+      "aria-describedby": describedBy(count === null ? undefined : countId, errorId, helpId),
       onBlur: onCommit,
     };
     if (field.multiline !== true && field.inputType === "password") {
@@ -47,7 +60,10 @@ export function TextField({
       );
     }
     return field.multiline === true ? (
-      <Textarea {...shared} onChange={(event) => onChange(event.target.value)} />
+      <>
+        <Textarea {...shared} onChange={(event) => onChange(event.target.value)} />
+        {count}
+      </>
     ) : (
       <Input
         {...shared}

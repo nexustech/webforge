@@ -1254,3 +1254,36 @@ describe("a form's list (2.21, PH2-13)", () => {
     expect(screen.getByRole("button", { name: long })).toBeTruthy();
   });
 });
+
+describe("a counted text (AS-1, 5.54)", () => {
+  function Host({ text }: { readonly text: string }) {
+    const state = useForm(
+      {
+        fields: [
+          {
+            kind: "text",
+            name: "brief",
+            label: "Style brief",
+            multiline: true,
+            maxLength: 100,
+            counted: true,
+          },
+        ],
+        schema: z.unknown(),
+        toModel: (values) => values,
+      },
+      { brief: text },
+    );
+    return <Form form={state} />;
+  }
+
+  it("says how much of its limit it uses once it nears it, and describes the field by it", () => {
+    render(<Host text={"a".repeat(79)} />);
+    expect(screen.queryByText(t("form.count", { count: 79, max: 100 }))).toBeNull();
+    cleanup();
+    render(<Host text={"a".repeat(85)} />);
+    const count = screen.getByText(t("form.count", { count: 85, max: 100 }));
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(count.id);
+  });
+});

@@ -245,6 +245,9 @@ export const site = {
   "site.settings.siteDescription": "Description",
   "site.settings.siteDescriptionHint":
     "Shown by search engines when a page has no description of its own.",
+  "site.settings.styleBrief": "Style brief",
+  "site.settings.styleBriefHint":
+    "How your site should look and feel, in your own words: its mood, who it's for and what to avoid. AI apps and the assistant read it before they style your site, and ask you before changing it. It's never published.",
   "site.settings.language": "Language",
   "site.settings.languageHint":
     "Spelling checks use it. The words your site writes itself, such as Menu and the days of the week, are in this language when it's French, German or Spanish, and in English for any other.",
@@ -275,6 +278,7 @@ export const site = {
     "Type your wording, or remove this label to keep the standard one.",
   "site.settings.error.labelTwice": "This label is changed above already. Remove one of them.",
   "site.settings.history.labels": "Changed Labels on your site",
+  "site.settings.history.styleBrief": "Changed the style brief",
   // One of General's pictures alone (HF-1, HH-2): "Changed Logo for dark backgrounds".
   "site.settings.history.picture": "Changed {setting}",
   "site.settings.logo": "Logo",

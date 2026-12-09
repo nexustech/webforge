@@ -17,6 +17,7 @@ import {
   SITE_NAME_MAX,
   type SiteSettings,
   SOCIAL_NETWORKS,
+  STYLE_BRIEF_MAX,
   X_HANDLE_MAX,
 } from "@webforge/model";
 
@@ -273,6 +274,16 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           help: t("site.settings.siteDescriptionHint"),
           multiline: true,
           maxLength: SITE_DESCRIPTION_MAX,
+        },
+        // For AIs, never published (AS-1, 5.54): what styling starts from.
+        {
+          kind: "text",
+          name: "styleBrief",
+          label: t("site.settings.styleBrief"),
+          help: t("site.settings.styleBriefHint"),
+          multiline: true,
+          maxLength: STYLE_BRIEF_MAX,
+          counted: true,
         },
         // By name, over the codes the site stores (6.12, CC-1).
         {

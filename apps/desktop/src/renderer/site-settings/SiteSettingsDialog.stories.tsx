@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
-import type { SiteDoc } from "@webforge/model";
+import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
 import { starterSite } from "../../shared/starter-site.js";
 import { scrollToTop } from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
@@ -65,6 +65,36 @@ export const LabelsOnYourSite: Story = {
     );
     if (heading === undefined) throw new Error("No Labels on your site");
     await scrollToTop(heading);
+  },
+};
+
+/** A site's style brief, as the quick start keeps it (AS-1, 5.54), under its description. */
+export const StyleBrief: Story = {
+  args: {
+    site: (() => {
+      const site = bakery();
+      site.settings.general = {
+        ...site.settings.general,
+        styleBrief:
+          "Warm and calm, like the shop: cream and soft browns. For families in Leeds and the people who stop for coffee on the way to work. Nothing loud, no neon, no stock photos of models.",
+      };
+      return site;
+    })(),
+  },
+};
+
+/** A style brief near its limit: the count under it says how much is used (UI rules §9.1). */
+export const StyleBriefNearItsLimit: Story = {
+  args: {
+    site: (() => {
+      const site = bakery();
+      const line = "Warm and calm, for families; cream and soft browns, nothing loud. ";
+      site.settings.general = {
+        ...site.settings.general,
+        styleBrief: line.repeat(Math.ceil((STYLE_BRIEF_MAX * 0.9) / line.length)).trim(),
+      };
+      return site;
+    })(),
   },
 };
 

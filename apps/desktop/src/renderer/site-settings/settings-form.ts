@@ -40,6 +40,8 @@ type FormServiceKind = (typeof FORM_SERVICES)[number];
 export type SettingsForm = {
   readonly name: string;
   readonly description: string;
+  /** The style brief (AS-1, 5.54): how the site should look and feel, for AIs. */
+  readonly styleBrief: string;
   readonly language: string;
   readonly icon: MediaId | undefined;
   /** The business's logo, which the Header shows (HF-1). */
@@ -113,6 +115,7 @@ export function toSettingsForm(settings: SiteSettings): SettingsForm {
   return {
     name: general.name,
     description: general.description ?? "",
+    styleBrief: general.styleBrief ?? "",
     language: general.language,
     icon: general.icon,
     logo: general.logo,
@@ -275,6 +278,7 @@ export function fromSettingsForm(form: SettingsForm, previous: SiteSettings): un
     general: {
       name: form.name.trim(),
       ...optional("description", form.description),
+      ...optional("styleBrief", form.styleBrief),
       language: form.language.trim(),
       ...(form.icon === undefined ? {} : { icon: form.icon }),
       ...(form.logo === undefined ? {} : { logo: form.logo }),
@@ -426,6 +430,16 @@ function savedLabel(before: SiteSettings, after: SiteSettings): string {
     sameJson({ ...before, general: undefined }, { ...after, general: undefined })
   ) {
     return t("site.settings.history.labels");
+  }
+  // The style brief alone (AS-1, 5.54): named for it.
+  const { styleBrief: briefBefore, ...restBefore } = before.general;
+  const { styleBrief: briefAfter, ...restAfter } = after.general;
+  if (
+    briefBefore !== briefAfter &&
+    sameJson(restBefore, restAfter) &&
+    sameJson({ ...before, general: undefined }, { ...after, general: undefined })
+  ) {
+    return t("site.settings.history.styleBrief");
   }
   // One of General's pictures alone (HF-1, HH-2): named for it, as the dialog names it.
   const pictures = PICTURES.filter(({ key }) => before.general[key] !== after.general[key]);
