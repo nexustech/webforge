@@ -4,7 +4,7 @@ import {
   clearsDescription,
   copiedNodeId,
   findNode,
-  isChildList,
+  isNodeDoc,
   MAX_COPIED_NODES,
   type MediaMeta,
   mediaItem,
@@ -319,7 +319,12 @@ function withoutAdvancedOnly(
       }
       const props: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(node.props)) {
-        props[key] = isChildList(value) ? keep(value) : value;
+        // Item by item, whatever the array holds, not by the model's rule for child nodes: this
+        // keeps the site's own code out (#649), so a node in an array that also holds something
+        // else (which only code that skips the schema can make) is checked too, never kept as is.
+        props[key] = Array.isArray(value)
+          ? value.flatMap((item) => (isNodeDoc(item) ? keep([item]) : [item]))
+          : value;
       }
       return [{ ...node, props: props as NodeDoc["props"] }];
     });

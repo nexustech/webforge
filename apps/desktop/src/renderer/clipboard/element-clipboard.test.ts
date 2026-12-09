@@ -87,6 +87,33 @@ describe("pasting Custom Code (#649)", () => {
     expect(notify).toHaveBeenCalledWith(plural("site.clipboard.advancedLeftOut", 1));
   });
 
+  it("leaves it out of an array that holds other things too (#1991)", async () => {
+    const session = sessionWith();
+    select(session, "section-1");
+    const mixed: ClipboardReadResult = {
+      status: "elements",
+      elements: {
+        nodes: [
+          {
+            type: "Section",
+            props: {
+              id: "section-m",
+              content: [{ type: "Heading", props: { id: "kept", text: "Hi" } }],
+              extra: [skimmer("odd"), "x"],
+            },
+          },
+        ],
+        media: [],
+      },
+      missingImages: 0,
+    };
+
+    expect(await pasteElements(session, fakeClipboard(mixed), vi.fn())).toBe(true);
+
+    expect(pasted(session)).not.toContain("skim()");
+    expect(pasted(session)).toContain('"extra":["x"]');
+  });
+
   it("pastes nothing when Custom Code is all there was, and pastes it in Advanced mode", async () => {
     const session = sessionWith();
     const notify = vi.fn();
