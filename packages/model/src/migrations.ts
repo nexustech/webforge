@@ -73,7 +73,11 @@ type RawNode = { type: string; props: Record<string, unknown> };
 const isRawNode = (value: unknown): value is RawNode =>
   isRecord(value) && typeof value.type === "string" && isRecord(value.props);
 
-/** Calls `visit` for every node in `nodes` and in the slot arrays of their props, depth first. */
+/**
+ * Calls `visit` for every node in `nodes` and in the slot arrays of their props, depth first. The
+ * twin of `node-tree.ts`' walker (#1991) for a file not yet checked by the schema: an older one may
+ * have a node without an id, or nodes beside other items, which that walker would pass by.
+ */
 function walkNodes(nodes: unknown, visit: (node: RawNode) => void): void {
   if (!Array.isArray(nodes)) return;
   for (const node of nodes) {

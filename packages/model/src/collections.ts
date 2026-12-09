@@ -99,7 +99,7 @@ const PICTURE_LINK_TYPES: ReadonlySet<string> = new Set(["Image", "GalleryImage"
  * (product owner, 27 Nov 2026). The Edit panel doesn't offer it there; this leaves out one that got
  * there anyway (an AI app, a paste, an older file), as every post's page is drawn.
  */
-export function withoutPictureLinks(nodes: readonly NodeDoc[]): NodeDoc[] {
+export function withoutPictureLinks(nodes: readonly NodeDoc[]): readonly NodeDoc[] {
   return mapNodes(nodes, (node) => {
     if (!PICTURE_LINK_TYPES.has(node.type) || !Object.hasOwn(node.props, "link")) return node;
     const { link: _link, ...props } = node.props as NodeDoc["props"] & { link?: unknown };

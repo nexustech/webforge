@@ -1,15 +1,20 @@
 name: CI
 
 # The repository is public, so GitHub's standard runners cost nothing (spec/03 §7).
-# - Every ready pull request runs on Linux, Windows and macOS, including the packaged app. Draft
-#   PRs don't run CI: their "CI passed" check fails, so a draft can't merge, and marking it ready
-#   starts the real run.
+# - Every ready pull request runs on Linux and Windows, including the packaged app. macOS's E2E
+#   and packaged app run on a PR only where a change can behave differently there (#2215; the
+#   `changes` job's `macos_paths`): main, preload, the renderer's start-up, packaging, Electron or
+#   a native module, this workflow, the E2E helpers that launch the app, and the packaged app's
+#   tests. Its exported-site part also runs when the exported site can change, as Safari's engine.
+#   Draft PRs don't run CI: their "CI passed" check fails, so a draft can't merge, and marking it
+#   ready starts the real run.
 # - "CI passed" is the one required check on `main`, which also requires a branch to be up to
 #   date with `main`. PRs merge themselves with auto-merge once it passes; merge-queue.yml brings
 #   them up to date one at a time.
 # - `main` is also checked once a night (02:30 UTC, only if it changed; the dependency audit runs
-#   every night, as a new advisory needs no commit). "Run workflow"
-#   (`gh workflow run ci.yml --ref <branch>`) runs everything at once.
+#   every night, as a new advisory needs no commit), with every macOS leg. Each job that fails at
+#   night gets a comment on its open `found-by/ci` issue, or opens one (`report-nightly`, #2215).
+#   "Run workflow" (`gh workflow run ci.yml --ref <branch>`) runs everything at once.
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
@@ -76,6 +81,9 @@ jobs:
       help: ${{ steps.decide.outputs.help }}
       bench: ${{ steps.decide.outputs.bench }}
       secrets: ${{ steps.decide.outputs.secrets }}
+      macos: ${{ steps.decide.outputs.macos }}
+      e2e-matrix: ${{ steps.decide.outputs.e2e-matrix }}
+      package-os: ${{ steps.decide.outputs.package-os }}
     steps:
       - name: Decide which jobs to run
         id: decide
@@ -87,8 +95,28 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # The Windows and macOS legs of `e2e` and `package` (#2215). macOS runs on a pull request
+          # only where a change can behave differently there; see `macos_paths` below. $1: macOS's
+          # app parts and packaged app; $2: its export part, which a PR also runs when the exported
+          # site can change, as it's the one place the site opens in WebKit on a Mac (Safari).
+          # Each system's number of app parts is GROUPS in tools/src/e2e-groups.ts (a test checks
+          # they agree): macOS's runners are the slowest (#1808).
+          legs() {
+            local win_groups=3 mac_groups=4 matrix package_os='["windows-latest"]'
+            matrix=$(jq -nc --argjson win "$win_groups" --argjson mac "$mac_groups" \
+              --argjson app "$1" --argjson export "$2" '
+                def legs($os; $n): [range(1; $n + 1) | {os: $os, part: "app-\(.)", "app-groups": $n}];
+                legs("windows-latest"; $win) + [{os: "windows-latest", part: "export", "app-groups": $win}]
+                + (if $app then legs("macos-latest"; $mac) else [] end)
+                + (if $app or $export then [{os: "macos-latest", part: "export", "app-groups": $mac}] else [] end)
+                | {include: .}')
+            [ "$1" = false ] || package_os='["windows-latest", "macos-latest"]'
+            { echo "macos=$1"; echo "e2e-matrix=$matrix"; echo "package-os=$package_os"; } >> "$GITHUB_OUTPUT"
+            echo "macOS: app parts and packaged app $1, export part $([ "$1" = true ] && echo true || echo "$2")."
+          }
           everything() {
             for output in run e2e all-browsers storybook audit transfer help bench secrets; do echo "$output=true" >> "$GITHUB_OUTPUT"; done
+            legs true true
             exit 0
           }
           case "$EVENT" in
@@ -168,11 +196,33 @@ jobs:
           if matches "$shared" || matches "$transfer"; then transfer=true; else transfer=false; fi
           e2e_groups='^tools/(src/(e2e-groups|lib/stats)\.ts|package\.json)$'
           if matches "$shared" || matches "$e2e_groups" || grep -Evq "$unit_only" <<< "$files"; then e2e=true; else e2e=false; fi
+          # What can behave differently on macOS (#2215; the reasons are in the PR that added it):
+          # main and preload, the code they share and the export worker; the renderer's start-up;
+          # packaging; this workflow; the E2E helpers that launch the app, end its processes or
+          # start the packaged one; and the packaged app's tests, which branch on macOS. Unit tests
+          # and snapshots don't count. tools/src/ci-macos-paths.test.ts checks paths against it.
+          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|(app/launch\.ts|processes\.ts|cdp-app\.ts|playwright\.packaged\.config\.ts)$)'
+          code=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|/__snapshots__/' <<< "$files" || true)
+          if grep -Eq "$macos_paths" <<< "$code"; then
+            macos=true
+          elif matches '^(pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'; then
+            # Electron and the native modules: a lockfile, workspace or patch change counts when a
+            # line it adds or removes names one. A patch GitHub leaves out (too large) counts.
+            # electron-to-chromium is browserslist's table, not Electron.
+            changed_lines=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq \
+              '.[] | select(.filename | test("^(pnpm-lock\\.yaml|pnpm-workspace\\.yaml|patches/)")) | (.patch // "+electron (no patch)")')
+            # Into a variable first: with pipefail, a pipe into `grep -q` fails when it stops early.
+            changed_lines=$(grep -E '^[+-]' <<< "$changed_lines" | grep -v 'electron-to-chromium' || true)
+            if grep -Eq 'electron|better-sqlite3' <<< "$changed_lines"; then macos=true; else macos=false; fi
+          else
+            macos=false
+          fi
           measured=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx)$' <<< "$files" || true)
           if matches "$shared" || grep -Eq "$bench" <<< "$measured"; then bench=true; else bench=false; fi
           # Unit tests don't change what the exported site or the stories look like.
           files=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|^packages/[^/]+/test/' <<< "$files" || true)
           if matches "$shared" || matches "$export_site"; then all=true; else all=false; fi
+          legs "$macos" "$all"
           if matches "$shared" || matches "$storybook"; then sb=true; else sb=false; fi
           { echo "e2e=$e2e"; echo "all-browsers=$all"; echo "storybook=$sb"; echo "audit=$audit"; echo "transfer=$transfer"; echo "bench=$bench"; } | tee -a "$GITHUB_OUTPUT"
 
@@ -547,9 +597,10 @@ jobs:
           electron=$(node -p "require('./apps/desktop/node_modules/electron/package.json').version")
           echo "browsers=playwright-${{ runner.os }}-$playwright-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
           echo "electron=electron-${{ runner.os }}-$electron" >> "$GITHUB_OUTPUT"
-          # The system packages change with the runner image, so they're keyed by it.
-          echo "apt=apt-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright" >> "$GITHUB_OUTPUT"
-          echo "apt-prefix=apt-${ImageOS:-unknown}-" >> "$GITHUB_OUTPUT"
+          # The system packages are right for one runner image, one Playwright and its browsers, so
+          # they're keyed by all three: any change misses, never installs another's (#2210). A hit
+          # installs the browsers without their packages, so a new browser must miss.
+          echo "apt=apt-v3-${ImageOS:-unknown}-${ImageVersion:-unknown}-$playwright-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
 
       # Downloads are cached so most runs don't fetch browsers, Electron or system packages again.
       # Each cache is restored and saved explicitly, so it's kept even when the tests fail.
@@ -574,39 +625,90 @@ jobs:
         with:
           path: ~/apt-archives
           key: ${{ steps.keys.outputs.apt }}
-          restore-keys: ${{ steps.keys.outputs.apt-prefix }}
 
       - name: Install browsers
         # On Linux this is Chromium only: Firefox and WebKit run in Playwright's container (the
         # `export-browsers` job), because their system packages come from the runners' Ubuntu
-        # mirror, which sometimes slows to a crawl. Chromium's few packages are cached, apt retries
-        # and times out per download, and the step gives up after 10 minutes.
+        # mirror, which sometimes slows to a crawl (#2210). So, on Linux:
+        # - On an exact cache hit, the runner image and Playwright are the ones the cache was filled
+        #   on, and its .debs are what that run installed (new packages and the upgrades they
+        #   needed). apt installs those files with `--no-download`, copied into its own download
+        #   folder as well, and without what they only recommend, as Playwright's own install does;
+        #   then the browsers go in without their packages. apt resolves the files against the
+        #   runner's own state, so a conflict it finds while resolving fails here, before anything
+        #   changes; a package's own script failing in dpkg can still stop it part-way, which the
+        #   recovery puts right. `--no-remove` keeps both from removing anything. The files, not
+        #   their names: by name, apt resolves against the image's older package lists and wants
+        #   versions the cache doesn't hold.
+        # - Otherwise, or if that fails, or the cache holds no .debs, `--with-deps` from the
+        #   mirror, with apt's retries and one more try of the whole install. The step gives up
+        #   after 10 minutes.
+        # Windows and macOS install no system packages, and are unchanged.
+        id: install
         shell: bash
         timeout-minutes: 10
+        env:
+          APT_HIT: ${{ steps.apt.outputs.cache-hit }}
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
-              | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
-            if compgen -G "$HOME/apt-archives/*.deb" > /dev/null; then
-              sudo cp "$HOME"/apt-archives/*.deb /var/cache/apt/archives/
-            fi
+          if [ "$RUNNER_OS" != Linux ]; then
             # shellcheck disable=SC2086 # BROWSERS is a space-separated list
-            pnpm --filter @webforge/e2e exec playwright install --with-deps $BROWSERS
-          else
-            # shellcheck disable=SC2086
             pnpm --filter @webforge/e2e exec playwright install $BROWSERS
+            exit 0
           fi
+          # A mirror that stops answering is left after 5 s for the next in the runner's list. The
+          # regional mirror stalls, and at 30 s, waiting once per package ran the step past 10
+          # minutes (#2210). The timeout is between answers, not for a whole download.
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "5";\nAcquire::https::Timeout "5";\n' \
+            | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
+          debs=("$HOME"/apt-archives/*.deb)
+          # A cache with no .debs is a miss: its packages can't be told from the image's.
+          if [ "$APT_HIT" = true ] && [ -e "${debs[0]}" ]; then
+            # A dpkg lock held by the image's own updates is waited for, not taken as a failure.
+            apt=(sudo apt-get -o DPkg::Lock::Timeout=60)
+            # In apt's own download folder too: a version the image's lists also name is taken
+            # from there rather than fetched, and the rest from the files named.
+            apt_cached=("${apt[@]}" install --no-download --no-remove --no-install-recommends -y -q)
+            if sudo cp "${debs[@]}" /var/cache/apt/archives/ && "${apt_cached[@]}" "${debs[@]}"; then
+              echo "The system packages came from the cache."
+              # shellcheck disable=SC2086
+              pnpm --filter @webforge/e2e exec playwright install $BROWSERS
+              exit 0
+            fi
+            # A cache key can't be saved twice, so this one stays: bump its -v suffix in Cache keys.
+            echo "::warning::The cached system packages didn't install; installing from the mirror. Bump the apt key's -v suffix."
+            echo "What apt wanted from the mirror:"
+            "${apt_cached[@]}" --print-uris "${debs[@]}" | grep "^'" || true
+            # Whatever a failure part-way through left unconfigured, put right first, removing
+            # nothing the image has.
+            "${apt[@]}" update -q && "${apt[@]}" install -f --no-remove -y -q || true
+          fi
+          echo "network=true" >> "$GITHUB_OUTPUT"
+          for attempt in 1 2; do
+            # shellcheck disable=SC2086
+            if pnpm --filter @webforge/e2e exec playwright install --with-deps $BROWSERS; then
+              exit 0
+            fi
+            echo "The install from the mirror failed (attempt $attempt of 2)."
+          done
+          exit 1
 
+      # The packages a network install fetched, saved for the next run on this image to install from
+      # the cache. Only after one that succeeded: a partial set saved after a timeout would keep
+      # every later run on this image from installing from the cache. A hit is never saved again,
+      # as a cache key can't be saved twice (a bad one is replaced by bumping its -v suffix). None
+      # fetched, the image had them all: nothing is saved, and each run checks with the mirror.
       - name: Collect system packages (Linux)
-        # Also after a failed or timed-out install, so the next run starts from what was fetched.
-        if: always() && runner.os == 'Linux' && steps.apt.outputs.cache-hit != 'true'
+        id: collect
+        if: runner.os == 'Linux' && steps.install.outputs.network == 'true' && steps.apt.outputs.cache-hit != 'true'
         shell: bash
         run: |
           mkdir -p "$HOME/apt-archives"
-          cp /var/cache/apt/archives/*.deb "$HOME/apt-archives/" 2> /dev/null || true
+          if cp /var/cache/apt/archives/*.deb "$HOME/apt-archives/" 2> /dev/null; then
+            echo "debs=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload system packages to the cache (Linux)
-        if: always() && runner.os == 'Linux' && steps.apt.outputs.cache-hit != 'true'
+        if: steps.collect.outputs.debs == 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/apt-archives
@@ -687,23 +789,17 @@ jobs:
     # side by side, as Linux's: the app's specs in groups, as they take longest there, and the
     # exported-site tests. macOS's app specs run in four groups, Windows' in three: on macOS three
     # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
-    # (#1808, from 40 runs, 30 Nov–1 Dec 2026). `app-groups` is set per OS by `include`, not in the
-    # base matrix, so it adds to each OS's legs rather than making new ones; the steps (shared with
-    # `e2e-linux`) read it, and Linux has its own. `GROUPS` in e2e-groups.ts says the same (a test
-    # checks they agree).
+    # (#1808, from 40 runs, 30 Nov–1 Dec 2026). The legs come from the `changes` job's `legs`,
+    # each with its OS's `app-groups`, which the steps (shared with `e2e-linux`) read; Linux has
+    # its own. On a pull request macOS runs only where a change can behave differently there
+    # (#2215): its app parts when `macos` is true, and its export part then or when the exported
+    # site can change. Nightly and "Run workflow" runs have every leg.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.e2e == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-        part: [app-1, app-2, app-3, app-4, export]
-        exclude:
-          - { os: windows-latest, part: app-4 }
-        include:
-          - { os: windows-latest, app-groups: 3 }
-          - { os: macos-latest, app-groups: 4 }
+      matrix: ${{ fromJSON(needs.changes.outputs.e2e-matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: *e2e-env
@@ -853,13 +949,14 @@ jobs:
     # checks that the packaged app opens a .wforge (ADR 0003). macOS runs here only: Windows
     # machines can't build or run the macOS app.
     name: Packaged app (${{ matrix.os }})
-    # Windows and macOS only, while FULL_CI_ENABLED is true.
+    # Windows and macOS only, while FULL_CI_ENABLED is true; macOS on a pull request only when
+    # `macos` is true (#2215, the `changes` job's `legs`).
     needs: changes
     if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.package-os) }}
     runs-on: ${{ matrix.os }}
     # Windows also builds two installers for the update test (0.5a).
     timeout-minutes: 35
@@ -1206,3 +1303,47 @@ jobs:
             exit 1
           fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+
+  report-nightly:
+    # A failed nightly run on `main` reaches someone (#2215). Pull requests run macOS only where a
+    # change can behave differently there, so a fault only macOS shows is first seen at night; and
+    # on 7 Dec 2026 a Windows failure went unseen until the coordinator looked (#2216). Each failed
+    # job gets a comment, with the failed tests its log names, on its open `found-by/ci` issue, or
+    # opens one (tools/src/report-nightly-failures.ts). A re-run of the same night edits its
+    # comment. Pinned actions, as the one job here that can write.
+    name: Report nightly failures
+    needs: passed
+    # Not for a cancelled run: a run started on `main` while the nightly one runs cancels it
+    # (`concurrency` above), and its cancelled jobs aren't faults.
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.passed.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The run's jobs and their logs.
+      actions: read
+      issues: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the tools' dependencies
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
+
+      - name: Report each failed job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node tools/src/report-nightly-failures.ts --run "$RUN_ID" --attempt "$RUN_ATTEMPT"

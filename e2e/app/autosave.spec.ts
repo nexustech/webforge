@@ -106,7 +106,6 @@ test.describe("autosave", () => {
   });
 
   test("saves the last edit when the window closes, without waiting for the pause", async () => {
-    test.fixme(process.platform === "darwin", "flaky on macOS CI: #2204");
     let page = await openSite();
     await expect(saveStatus(page)).toHaveText("Saved");
 

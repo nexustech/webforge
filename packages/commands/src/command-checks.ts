@@ -1,7 +1,10 @@
 import { t } from "@webforge/i18n";
 import {
+  childListsOf,
   colorFieldsIn,
   countOwnColorUses,
+  type FieldKindsOf,
+  isChildList,
   isKeyOf,
   isNodeDoc,
   isPageIn,
@@ -18,6 +21,7 @@ import {
   richTextPageLinks,
   type SiteDoc,
   sharedSectionOf,
+  slotFieldsOf,
   type ThemeTokens,
 } from "@webforge/model";
 import {
@@ -31,7 +35,7 @@ import {
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { offLimits } from "./catalogue.js";
-import { isSlot, type Location, locate, nodesAt, type Placed, pagesShowing } from "./locations.js";
+import { type Location, locate, nodesAt, type Placed, pagesShowing } from "./locations.js";
 import { type Failure, fail, type Plan } from "./plan.js";
 
 // What the commands share (#986, out of `commands.ts`): looking a component up in the catalogue,
@@ -83,9 +87,7 @@ export function untouchable(node: NodeDoc): Failure | undefined {
           : `AI apps can't move or remove this: it holds ${component.label}.`,
       );
     }
-    for (const value of Object.values(next.props)) {
-      if (isSlot(value)) pending.push(...value);
-    }
+    for (const [, children] of childListsOf(next)) pending.push(...children);
   }
   return undefined;
 }
@@ -244,14 +246,16 @@ export function droppedOwnColourInUse(site: SiteDoc, next: ThemeTokens): string 
   return undefined;
 }
 
+/** A component's fields in the catalogue, for `@webforge/model`'s {@link slotFieldsOf}. */
+export const catalogueFields: FieldKindsOf = (type) =>
+  Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type]?.fields : undefined;
+
 /** `node` and everything in its slots, with new ids: a component's defaults keep theirs. */
 export function withNewIds(node: NodeDoc): NodeDoc {
   const props = Object.fromEntries(
     Object.entries(node.props).map(([name, value]) => [
       name,
-      Array.isArray(value) && value.length > 0 && value.every(isNodeDoc)
-        ? value.map(withNewIds)
-        : value,
+      isChildList(value) ? value.map(withNewIds) : value,
     ]),
   );
   return { type: node.type, props: { ...props, id: newId("node") } };
@@ -621,8 +625,8 @@ export function childrenOf(
 ): NodeDoc[] | undefined {
   const parent = locate(nodes, parentId)?.node;
   if (parent === undefined) return undefined;
-  const list = parent.props[slot];
-  if (isSlot(list)) return list;
+  const list = slotFieldsOf(parent, catalogueFields).find(([name]) => name === slot)?.[1];
+  if (list !== undefined) return list;
   const made: NodeDoc[] = [];
   parent.props[slot] = made;
   return made;

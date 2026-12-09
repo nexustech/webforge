@@ -173,8 +173,8 @@ describe("ci.yml", () => {
     expect(ci).toContain(
       `part: [app-1, app-2, app-3, export]\n        app-groups: [${GROUPS.linux}]`,
     );
-    expect(ci).toContain(`- { os: windows-latest, app-groups: ${GROUPS.windows} }`);
-    expect(ci).toContain(`- { os: macos-latest, app-groups: ${GROUPS.macos} }`);
+    // Windows' and macOS's legs come from the `changes` job's `legs` (#2215).
+    expect(ci).toContain(`local win_groups=${GROUPS.windows} mac_groups=${GROUPS.macos} `);
   });
 
   it("takes each part's specs from e2e-groups.ts, not Playwright's --shard", () => {
