@@ -8,7 +8,8 @@ import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
-import { ProjectSession } from "./project-session.js";
+import { log } from "./log.js";
+import { CLEAN_UP_WAIT_MS, ProjectSession } from "./project-session.js";
 import { scoped } from "./project-session.test-helper.js";
 import type { SiteStore } from "./site-store.js";
 import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
@@ -402,22 +403,36 @@ describe("the storage writer thread (R13b)", () => {
     scaledTestTimeout(60_000),
   );
 
+  /**
+   * A site's file holding 120 MB that nothing names any more, as undone imports leave behind: its
+   * close collects the garbage, then VACUUMs the file. Its path, and its size before.
+   */
+  function clutteredSite(): { readonly sitePath: string; readonly before: number } {
+    const sitePath = join(tempDir(), "Cluttered.wforge");
+    const store = ProjectStore.create(sitePath, { name: "Cluttered" });
+    // One buffer, filled afresh for each: 120 MB of garbage left on this thread would be collected
+    // while the close is measured.
+    const blob = new Uint8Array(10 * 1024 * 1024);
+    for (let index = 0; index < 12; index += 1) {
+      store.putBlob(blob.fill(index + 1), "image/png");
+    }
+    store.close();
+    return { sitePath, before: statSync(sitePath).size };
+  }
+
+  /**
+   * A session on the storage writer thread whose clean-up waits as long as the product's, scaled to
+   * the run's load as a timeout is (ADR 0014): on a busy machine the clean-up takes longer, and the
+   * product's fixed wait would stop it, leaving the file for the next close (#2244).
+   */
+  const threadSession = (cleanUpWaitMs = scaledTestTimeout(CLEAN_UP_WAIT_MS)) =>
+    new ProjectSession({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
+
   it(
     "cleans a closing site's file up without keeping the main thread busy (#664)",
     async () => {
-      const sitePath = join(tempDir(), "Cluttered.wforge");
-      const store = ProjectStore.create(sitePath, { name: "Cluttered" });
-      // 120 MB that nothing names any more, as undone imports leave behind: garbage collection, then
-      // a VACUUM that rewrites the file.
-      // One buffer, filled afresh for each: 120 MB of garbage left on this thread would be collected
-      // while the close is measured.
-      const blob = new Uint8Array(10 * 1024 * 1024);
-      for (let index = 0; index < 12; index += 1) {
-        store.putBlob(blob.fill(index + 1), "image/png");
-      }
-      store.close();
-      const before = statSync(sitePath).size;
-      const session = new ProjectSession({}, { writer: createStorageWriter(startThread) });
+      const { sitePath, before } = clutteredSite();
+      const session = threadSession();
       await session.open(sitePath);
 
       const cpu = process.threadCpuUsage();
@@ -428,6 +443,34 @@ describe("the storage writer thread (R13b)", () => {
       // run's load as a timeout is (ADR 0014): a busy machine's switching costs this thread CPU time
       // too, and a full local run read 109 ms once (#1147). A VACUUM here would still take seconds.
       expect((user + system) / 1000).toBeLessThan(scaledTestTimeout(MAIN_THREAD_BUDGET_MS));
+      expect(statSync(sitePath).size).toBeLessThan(before / 10);
+      ProjectStore.open(sitePath).close();
+    },
+    scaledTestTimeout(120_000),
+  );
+
+  it(
+    "leaves a site's file as it was when its clean-up runs out of time, for the next close (#2244)",
+    async () => {
+      const { sitePath, before } = clutteredSite();
+      const error = vi.spyOn(log, "error");
+      try {
+        // Too short for any clean-up: the writer is stopped, and what it had done is rolled back.
+        const hurried = threadSession(1);
+        await hurried.open(sitePath);
+        await hurried.close();
+        expect(error).toHaveBeenCalledWith(
+          "Webforge stopped the storage writer: cleaning up a site file took too long",
+        );
+        expect(statSync(sitePath).size).toBe(before);
+      } finally {
+        error.mockRestore();
+      }
+
+      // The next close, with time enough, cleans it up from the start.
+      const session = threadSession();
+      await session.open(sitePath);
+      await session.close();
       expect(statSync(sitePath).size).toBeLessThan(before / 10);
       ProjectStore.open(sitePath).close();
     },
