@@ -68,7 +68,7 @@ A site saved by a newer version of {appName} doesn't open in an older one. {appN
 A site saved by an early test version of {appName}, before version 0.6.0, doesn't open in this one. {appName} says so and changes nothing in the file. Open the site in {appName} 0.6.0, save it, then open it here.
 
 - **Versions** saved by those early versions can't be shown, restored or published. Version History says so if you choose one.
-- **A site's ZIP** made with an early version opens without those versions.
+- **A site's ZIP** made with an early version doesn't open here either: open it in {appName} 0.6.0 and save the site there. A ZIP of a site that has versions from an early version opens without those versions.
 - **Something copied** in an early version can't be pasted. Copy it again from a site open in this version.
 
 ## If {appName} closes unexpectedly
