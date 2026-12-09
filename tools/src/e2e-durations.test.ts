@@ -1,8 +1,16 @@
-import type { Durations } from "@webforge/tools/e2e-groups";
+import { type Durations, GROUPS, SYSTEMS } from "@webforge/tools/e2e-groups";
 import type { Job } from "@webforge/tools/lib/ci-runs";
 import type { GhAsync } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { appPart, main, medians, passedParts, specSeconds } from "./e2e-durations.js";
+import {
+  appPart,
+  headroom,
+  main,
+  medians,
+  type PartTime,
+  passedParts,
+  specSeconds,
+} from "./e2e-durations.js";
 
 /** A line as `gh run view --job … --log` gives it, from 4 Dec's nightly run. */
 const line = (job: string, text: string) =>
@@ -143,6 +151,71 @@ describe("medians", () => {
   });
 });
 
+describe("headroom", () => {
+  const time = (system: PartTime["system"], part: number, of: number, seconds: number, run = 1) =>
+    ({ system, part, of, seconds, run }) satisfies PartTime;
+  /** Every part of GROUPS on each system, at `seconds`, in run `run`. */
+  const whole = (seconds: number, run = 1) =>
+    SYSTEMS.flatMap((system) =>
+      Array.from({ length: GROUPS[system] }, (_, at) =>
+        time(system, at + 1, GROUPS[system], seconds, run),
+      ),
+    );
+
+  it("gives each part's slowest run against its system's limit, macOS's longer", () => {
+    const { lines, over } = headroom([
+      ...whole(600, 1),
+      ...whole(500, 2),
+      time("macos", 2, 5, 1302, 3),
+    ]);
+    expect(over).toBe(0);
+    expect(lines).toContain("  linux: 2 runs of 3 parts, against 26 minutes:");
+    expect(lines).toContain("    app-1: 600 s in run 1, 38.5%");
+    expect(lines).toContain("  macos: 3 runs of 5 parts, against 30 minutes:");
+    expect(lines).toContain("    app-2: 1302 s in run 3, 72.3%");
+  });
+
+  it("warns of each part over 75% of its limit, to a tenth", () => {
+    const parts = whole(600).map((each) =>
+      each.system === "windows" && each.part === 1 ? { ...each, seconds: 1200 } : each,
+    );
+    // 1170.7 s is 75.04% of 26 minutes: printed and compared as 75.0%, so not over.
+    parts.push(time("linux", 2, 3, 1170.7, 2));
+    const { lines, over } = headroom(parts);
+    expect(over).toBe(1);
+    expect(lines).toContain("    app-1: 1200 s in run 1, 76.9%, over");
+    expect(lines).toContain("    app-2: 1171 s in run 2, 75.0%");
+    expect(lines.at(-1)).toBe(
+      "Warning: 1 part's slowest run took over 75% of the limit: rebalance, add a group or raise the limit (#2224).",
+    );
+  });
+
+  it("leaves out runs from before GROUPS changed, and says so", () => {
+    // #2224's slowest four-part macOS run: 1530 s, under the 26 minutes of its day.
+    const { lines, over } = headroom([...whole(600), time("macos", 1, 4, 1530, 48161240016)]);
+    expect(over).toBe(0);
+    expect(lines).toContain(
+      "  macos: 1 run of 5 parts, against 30 minutes; 1 run with other groups left out:",
+    );
+    expect(lines.some((line) => line.includes("1530"))).toBe(false);
+  });
+
+  it("says a system with no run of its parts has unknown headroom", () => {
+    const { lines, over, unknown } = headroom(
+      [...whole(600).filter((each) => each.system !== "macos"), time("macos", 1, 4, 1530, 7)],
+      100,
+    );
+    expect(over).toBe(0);
+    expect(unknown).toBe(1);
+    expect(lines).toContain(
+      "  macos: no measured run has its 5 parts, so its headroom is unknown; 1 run with other groups left out.",
+    );
+    expect(lines.at(-1)).toBe(
+      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs.",
+    );
+  });
+});
+
 describe("main", () => {
   /**
    * `runs` runs with every system's app parts passed but `failing`'s, each part's log timing one
@@ -153,7 +226,7 @@ describe("main", () => {
     const systems = [
       ["ubuntu-latest", 3],
       ["windows-latest", 3],
-      ["macos-latest", 4],
+      ["macos-latest", GROUPS.macos],
     ] as const;
     const gh: GhAsync = async (args) => {
       const joined = args.join(" ");
@@ -220,9 +293,64 @@ describe("main", () => {
       "app/s1.spec.ts": 20,
       "app/s2.spec.ts": 20,
     });
-    expect(Object.keys(written?.seconds.macos ?? {})).toHaveLength(4);
+    expect(Object.keys(written?.seconds.macos ?? {})).toHaveLength(GROUPS.macos);
     expect(calls.some((call) => call.includes("runs/99/"))).toBe(false);
     expect(printed.at(-1)).toMatch(/^Wrote e2e\/app-durations\.json, in \d+ GitHub API calls\.$/);
+    // Each part's slowest run is run 102's 30 s.
+    expect(printed).toContain("  macos: 3 runs of 5 parts, against 30 minutes:");
+    expect(printed).toContain("    app-5: 30 s in run 102, 1.7%");
+  });
+
+  it("with --check, prints the headroom, writes nothing, and fails when a part is over", async () => {
+    // 1200 s is 77% of Linux's and Windows' 26 minutes, and 67% of macOS's 30.
+    const { gh } = fakeGh(3, () => 1200);
+    const printed: string[] = [];
+    let wrote = false;
+    await expect(
+      main(["--runs", "3", "--check"], {
+        gh,
+        print: (text) => printed.push(text),
+        write: () => {
+          wrote = true;
+        },
+      }),
+    ).rejects.toThrow("An app part's slowest run took over 75% of its limit.");
+    expect(wrote).toBe(false);
+    expect(printed).toContain("    app-1: 1200 s in run 100, 76.9%, over");
+    expect(printed).toContain("    app-1: 1200 s in run 100, 66.7%");
+    expect(printed.at(-1)).toMatch(
+      /^Measured in \d+ GitHub API calls; e2e\/app-durations\.json is unchanged\.$/,
+    );
+  });
+
+  it("with --check, fails when a system's headroom is unknown", async () => {
+    // Every macOS part fails: its times are kept from the file, but nothing measures its headroom.
+    const { gh } = fakeGh(3, () => 60, "macos-latest");
+    const printed: string[] = [];
+    await expect(
+      main(["--runs", "3", "--check"], {
+        gh,
+        print: (text) => printed.push(text),
+        write: () => undefined,
+        existing: () => before,
+      }),
+    ).rejects.toThrow("A system's headroom is unknown");
+    expect(printed).toContain(
+      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs.",
+    );
+  });
+
+  it("with --check, passes when every part is within 75%", async () => {
+    const { gh } = fakeGh(3, () => 60);
+    let wrote = false;
+    await main(["--runs", "3", "--check"], {
+      gh,
+      print: () => undefined,
+      write: () => {
+        wrote = true;
+      },
+    });
+    expect(wrote).toBe(false);
   });
 
   it("stops before reading the logs when they'd pass the budget", async () => {
@@ -233,7 +361,7 @@ describe("main", () => {
         print: () => undefined,
         write: () => undefined,
       }),
-    ).rejects.toThrow("Reading the logs of 30 parts would take 30 more GitHub API calls");
+    ).rejects.toThrow("Reading the logs of 33 parts would take 33 more GitHub API calls");
     expect(calls.some((call) => call.includes("/logs"))).toBe(false);
   });
 

@@ -30,8 +30,8 @@ name: CI
 #   runner's own speed cancels out. More than 20% slower than `main` in both rounds fails. Nightly,
 #   `main` is compared with itself, which shows the runner's spread.
 # - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in groups of
-#   about equal time (three on Linux and Windows, four on macOS; #2133) and the exported-site tests
-#   in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
+#   about equal time (three on Linux and Windows, five on macOS, whose runners vary most; #2133,
+#   #2224) and the exported-site tests in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
 #   their coverage merged before the thresholds are checked (#1347). `export-browsers` waits only
 #   for Linux's E2E, whose export job's site it opens; and the static checks (lint, typecheck,
 #   boundaries, knip, UI strings, React Compiler) run on Linux only, as they read the same source
@@ -102,7 +102,7 @@ jobs:
           # Each system's number of app parts is GROUPS in tools/src/e2e-groups.ts (a test checks
           # they agree): macOS's runners are the slowest (#1808).
           legs() {
-            local win_groups=3 mac_groups=4 matrix package_os='["windows-latest"]'
+            local win_groups=3 mac_groups=5 matrix package_os='["windows-latest"]'
             matrix=$(jq -nc --argjson win "$win_groups" --argjson mac "$mac_groups" \
               --argjson app "$1" --argjson export "$2" '
                 def legs($os; $n): [range(1; $n + 1) | {os: $os, part: "app-\(.)", "app-groups": $n}];
@@ -787,11 +787,14 @@ jobs:
   e2e:
     # Windows and macOS, while FULL_CI_ENABLED is true (see the notes above), each in parts that run
     # side by side, as Linux's: the app's specs in groups, as they take longest there, and the
-    # exported-site tests. macOS's app specs run in four groups, Windows' in three: on macOS three
+    # exported-site tests. macOS's app specs run in five groups, Windows' in three: on macOS three
     # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
-    # (#1808, from 40 runs, 30 Nov–1 Dec 2026). The legs come from the `changes` job's `legs`,
-    # each with its OS's `app-groups`, which the steps (shared with `e2e-linux`) read; Linux has
-    # its own. On a pull request macOS runs only where a change can behave differently there
+    # (#1808, from 40 runs, 30 Nov–1 Dec 2026), and with four, some runners ran a whole group up to
+    # 1.9 times slower than the rest, one past the limit (#2224, from 120 parts, 7–9 Dec 2026). So
+    # macOS's groups take about 12 minutes, against a 30-minute limit there (playwright.config.ts)
+    # and a 40-minute job; `pnpm e2e-durations` says how close each part comes to it. The legs come
+    # from the `changes` job's `legs`, each with its OS's `app-groups`, which the steps (shared
+    # with `e2e-linux`) read; Linux has its own. On a pull request macOS runs only where a change can behave differently there
     # (#2215): its app parts when `macos` is true, and its export part then or when the exported
     # site can change. Nightly and "Run workflow" runs have every leg.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
@@ -801,7 +804,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.e2e-matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    # Playwright's limit and the time for the rest: 26 + 9 minutes, and 30 + 10 on macOS, whose
+    # slowest runners took up to 6.7 minutes outside the tests (#2224).
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 40 || 35 }}
     env: *e2e-env
     steps: *e2e-steps
 
