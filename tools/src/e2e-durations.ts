@@ -17,7 +17,9 @@
 // It also prints each app part's slowest run of those against Playwright's limit on its system
 // (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
 // part far slower than the rest, so a fair share can still meet the limit (#2224). `--check`
-// does only that, writing nothing and failing when a part is over, for the weekly look back.
+// does only that, writing nothing and failing when a part is over, for the weekly look back. It
+// reads passing runs only, so a part that ran out of time isn't among them: that one failed its
+// run, and a nightly failure is reported on its `found-by/ci` issue (#2215).
 //
 // Usage (the root "e2e-durations" script):
 //   pnpm e2e-durations [--runs <n>] [--max-calls <n>] [--check]
@@ -209,8 +211,11 @@ export const HEADROOM = 0.75;
 
 /**
  * Each app part's slowest run in `times` against Playwright's limit on its system
- * ({@link SUITE_MINUTES}), a line a part, and whether any took over {@link HEADROOM} of it. A
+ * ({@link SUITE_MINUTES}), a line a part, and how many took over {@link HEADROOM} of it. A
  * runner's speed varies, so a part balanced to a fair share can still meet the limit (#2224).
+ * A part's time is its tests' summed, a little under Playwright's own clock (10–15 s on the slow
+ * macOS parts of #2224). Only passing runs are measured, so a part that ran out of time isn't
+ * here: it failed its run, and a nightly one is reported on its `found-by/ci` issue (#2215).
  */
 export function headroom(times: readonly PartTime[]): {
   readonly lines: string[];
