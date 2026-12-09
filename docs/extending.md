@@ -200,7 +200,7 @@ A control the person types in or chooses from is one of editor-ui's form control
 - `Select`, which takes its choices as data, groups included, and shows a cut choice whole in a tooltip;
 - `Checkbox`, whose label is its target.
 
-Each takes its element's props and owns the look, so a field's focus ring, error edge and disabled state stay one. A `className` adds a width; it doesn't restyle the control. `fieldControlClass` is for the app's files that haven't moved yet (#2140), not for new code.
+Each takes its element's props and owns the look, so a field's focus ring, error edge and disabled state stay one. A `className` adds a width; it doesn't restyle the control. `fieldControlClass` isn't for new code: outside editor-ui, Biome fails an import of it, save where `biome.json` says why (#2140). That rule is an override, and an override's `noRestrictedImports` replaces the base list rather than adding to it, so it repeats the base's paths: a path added to the base list is added to the override too.
 
 ## Site Check rules
 

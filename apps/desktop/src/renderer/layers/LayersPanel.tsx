@@ -1,8 +1,7 @@
 import {
   Button,
-  cn,
   EmptyState,
-  fieldControlClass,
+  Input,
   type MenuPoint,
   ScrollArea,
   tipWithReason,
@@ -230,12 +229,12 @@ export function LayersPanel({
       </p>
 
       <div className="shrink-0 border-t border-border p-1">
-        <input
+        <Input
           type="search"
           aria-label={t("layers.filter")}
           placeholder={t("layers.filterPlaceholder")}
           value={filter}
-          className={cn(fieldControlClass, "h-7 w-full px-1.5 text-xs")}
+          className="px-1.5 text-xs"
           onChange={(event) => setFilter(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape" && filter !== "") {

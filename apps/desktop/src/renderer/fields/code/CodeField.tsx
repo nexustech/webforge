@@ -1,4 +1,4 @@
-import { cn, type FieldRendererProps, fieldControlClass } from "@webforge/editor-ui";
+import { type FieldRendererProps, Textarea } from "@webforge/editor-ui";
 
 /**
  * The Edit panel's code field (Custom Code's HTML, F-ED-15): a box of lines in a monospace font,
@@ -14,7 +14,7 @@ export function CodeField({
   onCommit,
 }: FieldRendererProps<"code">) {
   return (
-    <textarea
+    <Textarea
       id={id}
       aria-labelledby={labelId}
       aria-describedby={helpId}
@@ -24,7 +24,7 @@ export function CodeField({
       spellCheck={false}
       autoCapitalize="off"
       autoCorrect="off"
-      className={cn(fieldControlClass, "h-auto py-1.5 font-mono text-xs leading-relaxed")}
+      className="h-auto resize py-1.5 font-mono text-xs leading-relaxed"
       value={typeof value === "string" ? value : ""}
       onChange={(event) => onChange(event.target.value)}
       onBlur={onCommit}

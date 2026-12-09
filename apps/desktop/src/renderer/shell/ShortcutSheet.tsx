@@ -6,7 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Input,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
@@ -73,13 +73,13 @@ export function ShortcutSheet({ editor = true }: { readonly editor?: boolean }) 
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-6 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <Input
             ref={field}
             type="search"
             aria-label={t("shortcuts.search")}
             aria-controls={`${id}-groups`}
             placeholder={t("shortcuts.search")}
-            className={`${fieldControlClass} pl-7`}
+            className="pl-7"
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
           />

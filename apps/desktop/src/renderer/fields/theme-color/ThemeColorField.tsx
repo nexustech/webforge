@@ -1,15 +1,10 @@
-import {
-  ColourPicker,
-  cn,
-  type FieldRendererProps,
-  fieldControlClass,
-  Swatch,
-} from "@webforge/editor-ui";
+import { ColourPicker, type FieldRendererProps, Input } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import { type Oklch, oklchSchema } from "@webforge/model";
 import { hexOf, hexToOklch } from "@webforge/themes";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { ShadeButton } from "../ShadeButton.js";
 
 /**
  * What shows a theme colour while it's dragged in the picker (5.30, OL-18): `show` each colour,
@@ -80,10 +75,10 @@ export function ThemeColorField({
             <span id={hexLabelId} className="sr-only">
               {t("colour.hexCode")}
             </span>
-            <input
+            <Input
               id={hexId}
               aria-labelledby={`${labelId} ${hexLabelId}`}
-              className={cn(fieldControlClass, "h-7 w-0 min-w-0 flex-1 font-mono text-xs")}
+              className="w-0 flex-1 font-mono text-xs"
               value={text}
               spellCheck={false}
               disabled={disabled}
@@ -113,16 +108,11 @@ export function ThemeColorField({
           </li>
         ))}
       </ul>
-      {suggestion === undefined || suggested?.success !== true ? null : (
-        <button
-          type="button"
-          className={cn(
-            fieldControlClass,
-            "flex h-7 w-auto items-center gap-1.5 self-start px-2 text-xs",
-          )}
-          disabled={disabled}
-          // Which colour's shade: each failing colour has one, in the same words.
-          aria-describedby={labelId}
+      {/* Not offered while the field can't be changed: it would be a button with nothing to do. */}
+      {suggestion === undefined || suggested?.success !== true || disabled ? null : (
+        <ShadeButton
+          hex={hexOf(suggested.data)}
+          labelId={labelId}
           onClick={() => {
             // As it is: the colour whose contrast was checked, not one rebuilt from text.
             setTyped(null);
@@ -130,9 +120,8 @@ export function ThemeColorField({
             onCommit();
           }}
         >
-          <Swatch colour={hexOf(suggested.data)} className="size-3.5" />
           {suggestion.label}
-        </button>
+        </ShadeButton>
       )}
     </div>
   );

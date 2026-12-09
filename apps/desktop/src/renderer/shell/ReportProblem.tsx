@@ -1,6 +1,5 @@
 import {
   Button,
-  cn,
   Dialog,
   DialogCloseButton,
   DialogContent,
@@ -8,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Textarea,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useRef, useState } from "react";
@@ -93,13 +92,13 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
             <label htmlFor={`${id}-text`} className="text-sm font-semibold">
               {t("help.report.message")}
             </label>
-            <textarea
+            <Textarea
               id={`${id}-text`}
               value={text}
               rows={6}
               maxLength={REPORT_TEXT_MAX}
               placeholder={t("help.report.placeholder")}
-              className={cn(fieldControlClass, "h-auto resize-y py-1")}
+              className="h-auto resize-y"
               onChange={(event) => props.onTextChange(event.currentTarget.value)}
             />
           </div>
