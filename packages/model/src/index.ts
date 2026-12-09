@@ -274,6 +274,7 @@ export {
   isChildList,
   mapNodes,
   type NodeVisit,
+  nodesIn,
   removeNode,
   slotFieldsOf,
 } from "./node-tree.js";

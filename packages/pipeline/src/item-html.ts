@@ -1,4 +1,4 @@
-import { DOCUMENT_EXTENSIONS, isNodeDoc, type NodeDoc, type SiteSnapshot } from "@webforge/model";
+import { DOCUMENT_EXTENSIONS, isChildList, type NodeDoc, type SiteSnapshot } from "@webforge/model";
 import {
   belowHeaderOf,
   type ComponentLibrary,
@@ -31,8 +31,8 @@ function locate(
     const hidden = inHidden || node.props.hidden === true;
     if (node.props.id === id) return { node, hidden };
     for (const value of Object.values(node.props)) {
-      if (!Array.isArray(value)) continue;
-      const found = locate(value.filter(isNodeDoc), id, hidden);
+      if (!isChildList(value)) continue;
+      const found = locate(value, id, hidden);
       if (found !== undefined) return found;
     }
   }

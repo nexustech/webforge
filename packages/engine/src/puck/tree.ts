@@ -1,25 +1,11 @@
-import { isNodeDoc, type NodeDoc, type PageDoc } from "@webforge/model";
+import { eachNode, findNode as findIn, type NodeDoc, nodesIn, type PageDoc } from "@webforge/model";
 
 /** Puck's id for the page's top-level list of sections. */
 export const ROOT_ZONE = "root:default-zone";
 
-/** The slot arrays inside a node's props (e.g. a Section's `content`). */
-function childLists(node: NodeDoc): NodeDoc[][] {
-  return Object.values(node.props).filter(
-    (value): value is NodeDoc[] => Array.isArray(value) && value.every(isNodeDoc),
-  );
-}
-
 /** Finds a node anywhere in the page by id. */
 export function findNode(page: PageDoc, id: string): NodeDoc | undefined {
-  const stack = [...page.content];
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (node.props.id === id) {
-      return node;
-    }
-    stack.push(...childLists(node).flat());
-  }
-  return undefined;
+  return findIn(page.content, (node) => node.props.id === id);
 }
 
 /** The list of nodes a Puck zone (`<parentId>:<slot>`) refers to. */
@@ -29,8 +15,7 @@ export function zoneContent(page: PageDoc, zone: string = ROOT_ZONE): readonly N
   }
   const separator = zone.lastIndexOf(":");
   const parent = findNode(page, zone.slice(0, separator));
-  const list = parent?.props[zone.slice(separator + 1)];
-  return Array.isArray(list) ? list.filter(isNodeDoc) : [];
+  return nodesIn(parent?.props[zone.slice(separator + 1)]);
 }
 
 /** The node at `index` of `zone`. */
@@ -44,13 +29,5 @@ export function nodeAt(
 
 /** Every node in the page, in document order. */
 export function allNodes(page: PageDoc): NodeDoc[] {
-  const nodes: NodeDoc[] = [];
-  const visit = (list: readonly NodeDoc[]) => {
-    for (const node of list) {
-      nodes.push(node);
-      for (const children of childLists(node)) visit(children);
-    }
-  };
-  visit(page.content);
-  return nodes;
+  return Array.from(eachNode(page.content), ({ node }) => node);
 }

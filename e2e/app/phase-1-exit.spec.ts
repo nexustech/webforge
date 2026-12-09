@@ -251,7 +251,9 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await chooseFromMenu(running(), page, "Site", "Site Settings…");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await settings.getByRole("tab", { name: "Contact & hours" }).click();
-  await settings.getByLabel("Email address", { exact: true }).fill("hello@rosas.example");
+  await settings
+    .getByLabel("Email address (optional)", { exact: true })
+    .fill("hello@rosas.example");
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings).toHaveCount(0);
   await expect(saveStatus(page)).toHaveText("Saved", {

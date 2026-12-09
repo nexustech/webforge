@@ -3,6 +3,7 @@ import {
   type BundledFile,
   cssNeedsTrust,
   escapeRegExp,
+  isChildList,
   isNodeDoc,
   type NodeDoc,
   type SiteSnapshot,
@@ -20,7 +21,7 @@ function customCodeIn(nodes: readonly NodeDoc[], found: string[]): string[] {
       found.push(node.props.code);
     }
     for (const value of Object.values(node.props)) {
-      if (Array.isArray(value)) customCodeIn(value.filter(isNodeDoc), found);
+      if (isChildList(value)) customCodeIn(value, found);
     }
   }
   return found;
@@ -37,6 +38,9 @@ export function withCustomCode(
   return nodes.map((node) => {
     const props: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(node.props)) {
+      // Item by item, whatever the array holds, not by the model's rule for child nodes: this
+      // cleans the site's own code (#649), so a node in an array that also holds something else
+      // (which only code that skips the schema can make) is cleaned too, and never kept as it is.
       props[key] = Array.isArray(value)
         ? value.map((item) =>
             isNodeDoc(item) ? (withCustomCode([item], rewrite)[0] ?? item) : item,

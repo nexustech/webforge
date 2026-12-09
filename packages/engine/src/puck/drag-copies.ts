@@ -1,4 +1,4 @@
-import { isNodeDoc, type NodeDoc, type PageDoc } from "@webforge/model";
+import { isChildList, type NodeDoc, type PageDoc } from "@webforge/model";
 import type { Unsubscribe } from "../canvas-engine.js";
 import { findNode, ROOT_ZONE } from "./tree.js";
 
@@ -97,13 +97,24 @@ export function insertedAt(page: PageDoc, zone: string, index: number, node: Nod
       const props = { ...each.props } as Record<string, unknown>;
       let inside = false;
       for (const [key, value] of Object.entries(each.props)) {
-        if (!Array.isArray(value) || !value.every(isNodeDoc)) continue;
-        const nodes = value as readonly NodeDoc[];
-        const updated = each.props.id === parentId && key === slot ? insert(nodes) : visit(nodes);
+        // Puck's zone names the target, its parent and slot, so an empty slot is it too (and one
+        // with no value yet, after this loop). Anywhere else, only a list of nodes leads down.
+        const target = each.props.id === parentId && key === slot;
+        const nodes: readonly NodeDoc[] | undefined = isChildList(value)
+          ? value
+          : target && Array.isArray(value) && value.length === 0
+            ? []
+            : undefined;
+        if (nodes === undefined) continue;
+        const updated = target ? insert(nodes) : visit(nodes);
         if (updated !== nodes) {
           props[key] = updated;
           inside = true;
         }
+      }
+      if (each.props.id === parentId && !Object.hasOwn(each.props, slot)) {
+        props[slot] = insert([]);
+        inside = true;
       }
       if (!inside) return each;
       changed = true;

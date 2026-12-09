@@ -7,7 +7,7 @@ import {
 } from "@puckeditor/core";
 import type { Extensions } from "@tiptap/core";
 import { t } from "@webforge/i18n";
-import { HIDDEN_ATTRIBUTE, isNodeDoc, type NodeDoc } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, isChildList, type NodeDoc } from "@webforge/model";
 import {
   type ComponentDef,
   type ComponentLibrary,
@@ -271,9 +271,7 @@ function withoutChildIds(defaults: Readonly<Record<string, unknown>>): Record<st
   return Object.fromEntries(
     Object.entries(defaults).map(([name, value]) => [
       name,
-      Array.isArray(value) && value.length > 0 && value.every(isNodeDoc)
-        ? value.map(withoutIds)
-        : value,
+      isChildList(value) ? value.map(withoutIds) : value,
     ]),
   );
 }

@@ -206,7 +206,7 @@ export const assistant = {
   "assistant.question.announce": "The assistant asks: {question}",
   "assistant.question.answers": "Answers",
   "assistant.question.recommended": "Recommended",
-  "assistant.question.note": "Add a note (optional)",
+  "assistant.question.note": "Add a note",
   "assistant.question.orType": "Or type your own answer below.",
   "assistant.question.yourAnswer": "Your answer",
   "assistant.question.yourNote": "Your note",

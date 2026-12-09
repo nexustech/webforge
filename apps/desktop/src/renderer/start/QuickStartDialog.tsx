@@ -663,9 +663,7 @@ function DetailsStep({
             <p className="m-0 text-xs text-muted-foreground">{t("quickStart.detailsText")}</p>
           </div>
           <div ref={fields}>
-            {/* Every label above its field: in this column, one beside a short field and above a
-                wide one read as two layouts (#1453). */}
-            <Form form={details} layout="stacked" />
+            <Form form={details} />
           </div>
           <p className="m-0 text-xs text-muted-foreground">{t("quickStart.searchNote")}</p>
         </div>

@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn.js";
 import { Checkbox } from "../ui/checkbox.js";
@@ -24,6 +25,9 @@ export type FieldIds = {
   readonly errorId?: string;
 };
 
+/** The label of a field that may be left empty, `label` already translated (UR-4, #1757). */
+export const optionalLabel = (label: string) => t("ui.form.optional", { label });
+
 /** Props of {@link Field}. */
 export type FieldProps = {
   /** The form field it draws, by its name (`data-field`): what a form's `show` finds it by. */
@@ -35,19 +39,19 @@ export type FieldProps = {
   /** What to fix, if anything (already translated): shown under the control, which it describes. */
   readonly error?: string | undefined;
   /**
-   * `row` (LF-7): the label on the left, about two fifths of the row, and the control, its hint and
-   * its error on the right, as the Edit panel's rows are. `stacked` (the default): one under another.
+   * Whether it may be left empty: its label says so, after its name, so a screen reader hears it
+   * too (UR-4, #1757). Every other field is needed, and says nothing.
    */
-  readonly layout?: "stacked" | "row";
+  readonly optional?: boolean | undefined;
   /**
    * Whether its error's line is kept, empty, while it has none, so an error appearing moves nothing
    * under the pointer (#1441).
    */
   readonly reserveError?: boolean;
   /**
-   * Whether its error is read out as it appears: its line is a polite live region, `off` once
-   * said. For a form that shows a field's error as it's left (#1756), so a screen reader hears it
-   * on the way to the next field. Left out, the line is no live region.
+   * Whether its error is read out as it appears: its line is a polite live region while true, and
+   * `off` while false. For a form that shows a field's error as it's left (#1756), so a screen
+   * reader hears it on the way to the next field. Left out, the line is no live region.
    */
   readonly announce?: boolean;
   /**
@@ -59,15 +63,16 @@ export type FieldProps = {
 };
 
 /**
- * A labelled form field (dialogs: Page Settings, Site Settings, links): the label, the control the
- * field draws, its error and its hint. The form engine of plan item 2.21 draws its fields with it.
+ * A labelled form field (dialogs: Page Settings, Site Settings, links): the label above the control
+ * the field draws, then its error and its hint, in one column (UR-4, #1757). The form engine of plan
+ * item 2.21 draws its fields with it.
  */
 export function Field({
   name,
   label,
   hint,
   error,
-  layout = "stacked",
+  optional = false,
   reserveError = false,
   announce,
   children,
@@ -80,23 +85,14 @@ export function Field({
     hint === undefined ? undefined : hintId,
     error === undefined ? undefined : errorId,
   ].filter((part) => part !== undefined);
-  const row = layout === "row";
-  // In a row, everything but the label goes in the right-hand column.
-  const right = row ? "col-start-2" : undefined;
   return (
-    <div
-      data-field={name}
-      className={cn(
-        "grid gap-1",
-        row && "min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-3",
-      )}
-    >
+    <div data-field={name} className="grid gap-1">
       {label === undefined ? null : (
         <label id={labelId} htmlFor={id} className="text-xs text-muted-foreground">
-          {label}
+          {optional ? optionalLabel(label) : label}
         </label>
       )}
-      <div className={cn("min-w-0", right)}>
+      <div className="min-w-0">
         {children(
           {
             id,
@@ -111,16 +107,16 @@ export function Field({
         )}
       </div>
       {announce === undefined ? (
-        <ErrorText id={errorId} message={error} className={right} reserve={reserveError} />
+        <ErrorText id={errorId} message={error} reserve={reserveError} />
       ) : (
-        // Always there, so the error's appearing in it is heard; `contents`, so the error still
-        // lays out as the field's row, and an empty one adds no gap.
+        // Always there, so the error's appearing in it is heard; `contents`, so it adds no box,
+        // and an empty one no gap.
         <div className="contents" aria-live={announce ? "polite" : "off"}>
-          <ErrorText id={errorId} message={error} className={right} reserve={reserveError} />
+          <ErrorText id={errorId} message={error} reserve={reserveError} />
         </div>
       )}
       {hint !== undefined && (
-        <p id={hintId} className={cn("m-0 text-2xs text-muted-foreground", right)}>
+        <p id={hintId} className="m-0 text-2xs text-muted-foreground">
           {hint}
         </p>
       )}

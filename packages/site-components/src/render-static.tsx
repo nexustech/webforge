@@ -1,9 +1,9 @@
 import { WebforgeError } from "@webforge/errors";
 import {
   imageValueSchema,
-  isNodeDoc,
   linkValueSchema,
   type NodeDoc,
+  nodesIn,
   rewriteRichTextLinks,
   richTextFileLinks,
 } from "@webforge/model";
@@ -39,10 +39,6 @@ function definitionOf(library: ComponentLibrary, node: NodeDoc): ComponentDef {
     throw new UnknownComponentError(node.type);
   }
   return def;
-}
-
-function childrenIn(value: unknown): NodeDoc[] {
-  return Array.isArray(value) ? value.filter(isNodeDoc) : [];
 }
 
 /** Options of {@link walkNodes} and {@link renderNodesToHtml}. */
@@ -89,7 +85,7 @@ export function walkNodes(
     visit(node, def, parent);
     for (const [name, field] of Object.entries(def.fields)) {
       if (field.kind === "slot") {
-        walkNodes(childrenIn(node.props[name]), library, visit, options, node);
+        walkNodes(nodesIn(node.props[name]), library, visit, options, node);
       }
     }
   }
@@ -214,7 +210,7 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
       // its links to the site's pages pointing at their exported files (F-ED-18).
       values[name] = <RichText html={rewriteRichTextLinks(value, context.href)} />;
     } else if (field.kind === "slot") {
-      const children = childrenIn(value);
+      const children = nodesIn(value);
       // As Puck's drop zone holds them on the canvas: in an element of their own, if it is styled.
       slots[name] = ({ className, as: List }) => {
         if (List !== undefined) {

@@ -107,7 +107,8 @@ const aboutSection = (path: readonly PropertyKey[]) =>
 /** The link schema the form checks against, with a label when the dialog asks for one. */
 function linkSchema(asksLabel: boolean): FormSchema<LinkOutput> {
   const schema = z.strictObject({
-    label: asksLabel ? z.string().min(1) : z.string(),
+    // As long as a menu item's label may be (#1757), so Save is held, saying so, beyond it.
+    label: asksLabel ? z.string().min(1).max(MENU_LABEL_MAX) : z.string(),
     link: linkValueSchema,
     anchor: z
       .strictObject({ pageId: pageIdSchema, nodeId: z.string().min(1), anchorId: anchorIdSchema })

@@ -153,6 +153,34 @@ describe("withRunnableCode (#649)", () => {
     expect(JSON.stringify(runs.pages)).not.toContain("skim()");
   });
 
+  it("blanks a Custom Code element's code in an array that holds other things too (#1991)", () => {
+    const base = site();
+    const [home, ...rest] = base.pages;
+    if (home === undefined) throw new Error("no home page");
+    const mixed: SiteSnapshot = {
+      ...base,
+      pages: [
+        {
+          ...home,
+          doc: {
+            ...home.doc,
+            content: [
+              {
+                type: "Section",
+                props: { id: "m", content: [code("odd", "<script>skim()</script>"), "x"] },
+              },
+            ],
+          },
+        },
+        ...rest,
+      ],
+    };
+    const runs = withRunnableCode(mixed, () => false);
+
+    expect(JSON.stringify(runs.pages)).not.toContain("skim()");
+    expect(runs.pages[0]?.doc.content[0]?.props.content).toEqual([code("odd", ""), "x"]);
+  });
+
   it("keeps blank code and CSS without asking, and leaves the site as it is when all may run", () => {
     const asked: string[] = [];
     withRunnableCode(site(), (text) => {

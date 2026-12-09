@@ -1,8 +1,8 @@
 import {
   type ElementPlace,
+  eachNode,
   elementsAt,
   GRADIENT_END_DEFAULTS,
-  isNodeDoc,
   type NodeDoc,
   type Oklch,
   type Responsive,
@@ -188,13 +188,8 @@ export function readableTextColour(
 
 /** The elements from the top of `nodes` down to element `nodeId`, or none if it isn't there. */
 function chainTo(nodes: readonly NodeDoc[], nodeId: string): readonly NodeDoc[] {
-  for (const node of nodes) {
-    if (node.props.id === nodeId) return [node];
-    for (const value of Object.values(node.props)) {
-      if (!Array.isArray(value)) continue;
-      const below = chainTo(value.filter(isNodeDoc), nodeId);
-      if (below.length > 0) return [node, ...below];
-    }
+  for (const { node, ancestors } of eachNode(nodes)) {
+    if (node.props.id === nodeId) return [...ancestors, node];
   }
   return [];
 }

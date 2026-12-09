@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createCommandApi } from "./api.js";
 import { app, content, home, type Setup, setup } from "./api.test-helper.js";
-import { destinationChanges } from "./command-checks.js";
+import { childrenOf, destinationChanges } from "./command-checks.js";
 import type { Confirmation } from "./types.js";
 
 const HOURS = "shared-hours" as SharedSectionId;
@@ -1915,5 +1915,76 @@ describe("ids that every object has, such as constructor (#1968)", () => {
         expect(message, id).toContain("Use one the site gives (outline, pageTree)");
       }
     }
+  });
+});
+
+describe("childrenOf (#1991)", () => {
+  const sectionWith = (content?: unknown): NodeDoc[] => [
+    { type: "Section", props: content === undefined ? { id: "s" } : { id: "s", content } },
+  ];
+
+  it("gives a slot's list as stored, and makes one where the slot has none", () => {
+    const held: NodeDoc[] = [{ type: "Heading", props: { id: "h" } }];
+    expect(childrenOf(sectionWith(held), "s", "content")).toBe(held);
+    const empty: NodeDoc[] = [];
+    expect(childrenOf(sectionWith(empty), "s", "content")).toBe(empty);
+    const none = sectionWith();
+    const made = childrenOf(none, "s", "content");
+    expect(made).toEqual([]);
+    expect(none[0]?.props.content).toBe(made);
+  });
+
+  it("leaves a slot that holds something other than nodes as it is", () => {
+    const mixed = [{ type: "Heading", props: { id: "h" } }, "x"];
+    const nodes = sectionWith(mixed);
+    expect(childrenOf(nodes, "s", "content")).toBeUndefined();
+    expect(nodes[0]?.props.content).toBe(mixed);
+    expect(childrenOf(nodes, "gone", "content")).toBeUndefined();
+  });
+});
+
+describe("a slot that holds something other than elements (#1991)", () => {
+  /** The home page with a Section whose `content` holds text, as a file the editor didn't write may. */
+  const withOddSlot = () =>
+    setup(true, (doc) => {
+      doc.pages[doc.homePageId]?.doc.content.push({
+        type: "Section",
+        props: { id: "odd", content: "x" },
+      });
+    });
+  const REASON = "Section's content holds something other than elements";
+
+  it("refuses an add into it, with the reason, and changes nothing", async () => {
+    const { history, host } = withOddSlot();
+    const api = createCommandApi(host);
+    const location = home(history);
+    const before = history.document.getState();
+
+    const result = await api.run(
+      "addNode",
+      { location, type: "Heading", parentId: "odd", slot: "content" },
+      app,
+    );
+
+    expect(result).toMatchObject({ status: "refused", message: expect.stringContaining(REASON) });
+    expect(history.document.getState()).toBe(before);
+  });
+
+  it("refuses a move into it, with the reason, and the element stays where it was", async () => {
+    const { history, host } = withOddSlot();
+    const api = createCommandApi(host);
+    const location = home(history);
+
+    const result = await api.run(
+      "moveNode",
+      { location, nodeId: "heading", parentId: "odd", slot: "content", index: 0 },
+      app,
+    );
+
+    expect(result).toMatchObject({ status: "refused", message: expect.stringContaining(REASON) });
+    expect(content(history)[0]?.props.content).toEqual([
+      { type: "Heading", props: { id: "heading", text: "Welcome" } },
+    ]);
+    expect(content(history).find((node) => node.props.id === "odd")?.props.content).toBe("x");
   });
 });
