@@ -120,14 +120,18 @@ describe("the shipped templates (2.14a)", () => {
     }
   });
 
-  it("migrate a site of an older format as a site file is, and refuse a newer one", () => {
+  it("migrate a site of the floor's format as a site file is, and refuse an older or newer one", () => {
     const raw = JSON.parse(readFileSync(join(TEMPLATES_DIR, "blank", "template.json"), "utf8")) as {
       site: Record<string, unknown>;
     };
-    // Format 5 → 6 only changes a Section's padding sizes, which Blank's don't depend on.
-    const older = templateSchema.parse({ ...raw, site: { ...raw.site, formatVersion: 5 } });
+    // The floor's format, which only lacks the theme's Animations: read and brought up to date.
+    const older = templateSchema.parse({ ...raw, site: { ...raw.site, formatVersion: 24 } });
 
     expect(older.site.formatVersion).toBe(SITE_FORMAT_VERSION);
+    // A format before the floor is refused (5.53), as a site file's is.
+    expect(
+      templateSchema.safeParse({ ...raw, site: { ...raw.site, formatVersion: 5 } }).success,
+    ).toBe(false);
     expect(
       templateSchema.safeParse({ ...raw, site: { ...raw.site, formatVersion: 99 } }).success,
     ).toBe(false);

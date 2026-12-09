@@ -5,6 +5,7 @@ import {
   type MediaId,
   migrateSite,
   type SiteDoc,
+  SiteFormatError,
   siteFromDocuments,
   VERSION_NAME_MAX,
   VERSION_REASONS,
@@ -42,11 +43,18 @@ const siteOf = (store: ProjectStore) => migrateSite(siteFromDocuments(store.read
  * its Media and the project's choices.
  */
 function contents(store: ProjectStore) {
-  // Not the site format it was saved in: a ZIP holds each version migrated to the current one.
-  const versions = store.listVersions().map(({ siteFormat: _format, ...version }) => ({
-    version,
-    site: migrateSite(siteFromDocuments(store.readVersion(version.id) ?? [])),
-  }));
+  // Not the site format it was saved in: a ZIP holds each version migrated to the current one,
+  // and none from before the floor, which no build opens any more (5.53).
+  const versions = store.listVersions().flatMap(({ siteFormat: _format, ...version }) => {
+    try {
+      return [
+        { version, site: migrateSite(siteFromDocuments(store.readVersion(version.id) ?? [])) },
+      ];
+    } catch (error) {
+      if (error instanceof SiteFormatError && error.code === "older-format") return [];
+      throw error;
+    }
+  });
   const assets = store.listAssets().map((asset) => ({
     ...asset,
     bytes: [...(store.readBlob(asset.hash)?.data ?? [])],
@@ -228,11 +236,14 @@ describe("a site's ZIP (4.7)", () => {
     );
   }, 120_000);
 
-  it("opens the format 1 fixture's site again with nothing lost", async () => {
+  it("opens the format 1 fixture's site again, leaving out its version from before the floor (5.53)", async () => {
     const store = ProjectStore.open(copyWforgeFixture(1, tempDir()));
     const copy = await roundTrip(store);
 
     expect(contents(copy)).toEqual(contents(store));
+    // Its one version was saved at site format 1, which no build opens any more.
+    expect(store.listVersions()).toHaveLength(1);
+    expect(copy.listVersions()).toEqual([]);
     store.close();
     copy.close();
   });

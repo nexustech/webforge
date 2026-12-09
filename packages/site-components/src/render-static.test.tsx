@@ -1,12 +1,9 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import {
   expandSharedCopies,
-  MIGRATIONS,
   type NodeDoc,
-  type RawSite,
   SHARED_COPY_TYPE,
   type SharedSectionId,
-  SITE_FORMAT_VERSION,
 } from "@webforge/model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -612,38 +609,6 @@ describe("renderNodesToHtml", () => {
       parents.push(`${node.props.id} in ${parent?.props.id ?? "nothing"}`),
     );
     expect(parents).toEqual(["footer in nothing", "a in footer", "c in a"]);
-  });
-
-  it("migrates both layouts with the same text, links and Cookie settings (HF-4, 5.39)", () => {
-    const shown = { ...context, cookieSettings: true as const };
-    const footerOf = (variant: string) => {
-      const raw = {
-        formatVersion: 19,
-        layout: {
-          header: [],
-          footer: [{ type: "Footer", props: { id: "footer", text: "© Rosa's", variant } }],
-        },
-      };
-      const migrate = MIGRATIONS[19];
-      if (migrate === undefined) throw new Error("No migration from format 19");
-      return (migrate(raw) as unknown as typeof raw).layout.footer;
-    };
-
-    // Centred becomes Simple: drawn as before, byte for byte.
-    expect(renderNodesToHtml(footerOf("centred"), siteLibrary, shown)).toBe(
-      '<footer class="site-footer footer footer-center bg-base-200 p-8 text-base-content"><p>© Rosa&#x27;s</p><button type="button" class="link link-hover" data-wf-consent-open="" hidden="">Cookie settings</button></footer>',
-    );
-    // Columns stays Columns: the menu's links, then its text and Cookie settings under them (HF-5).
-    const columns = renderNodesToHtml(footerOf("columns"), siteLibrary, shown);
-    expect(columns).toContain(
-      '<p>© Rosa&#x27;s</p><div class="flex flex-wrap items-center gap-x-4 gap-y-1"><button type="button" class="link link-hover" data-wf-consent-open="" hidden="">Cookie settings</button></div></div></footer>',
-    );
-    expect(columns).toContain('<nav aria-label="Footer navigation" class="flex flex-col gap-2">');
-    for (const link of context.navigation.flatMap((item) =>
-      "children" in item ? item.children : [item],
-    )) {
-      expect(columns).toContain(`>${link.label}</a>`);
-    }
   });
 
   it("draws a Footer with no columns as before them, with no empty grid (5.39)", () => {
@@ -1362,73 +1327,6 @@ describe("renderNodesToHtml", () => {
     expect(html).toBe(
       '<section class="site-section px-4 py-8 md:py-24"><div class="mx-auto max-w-none space-y-0 lg:space-y-6"></div></section>',
     );
-  });
-
-  it("renders a page saved before 1.32 exactly as before once format 6 migrates it (R14)", () => {
-    const page = (first: unknown, second: unknown, width?: string): NodeDoc[] => [
-      {
-        type: "Hero",
-        props: { id: "h", title: "Rosa's Bakery", text: "Fresh bread", buttonLabel: "" },
-      },
-      {
-        type: "Section",
-        props: {
-          id: "a",
-          padding: first,
-          ...(width === undefined ? {} : { contentWidth: width }),
-          content: [{ type: "Heading", props: { id: "t", text: "Hi", size: "small" } }],
-        },
-      },
-      {
-        type: "Section",
-        props: {
-          id: "b",
-          padding: second,
-          ...(width === undefined ? {} : { contentWidth: width }),
-        },
-      },
-      {
-        type: "Section",
-        props: { id: "c", ...(width === undefined ? {} : { contentWidth: width }) },
-      },
-    ];
-    // Format 5's padding sizes, as MIGRATIONS[5] turns them into boxes, and the Sections Medium, as
-    // format 10 keeps them (3.21).
-    const raw = {
-      formatVersion: 5,
-      pages: {
-        home: {
-          doc: { content: page("medium", { $responsive: { desktop: "large", mobile: "small" } }) },
-        },
-      },
-    };
-    let migrated: RawSite = raw;
-    for (let version = 5; version < SITE_FORMAT_VERSION; version++) {
-      const migrate = MIGRATIONS[version];
-      if (migrate === undefined) throw new Error(`No migration from format ${version}`);
-      migrated = migrate(migrated);
-    }
-    const legacy = (migrated as unknown as typeof raw).pages.home.doc.content;
-    const html = renderNodesToHtml(legacy, siteLibrary, context);
-
-    // Medium Sections' columns are where they were, padding included, in bands since #643.
-    expect(html).toContain('<section class="site-hero hero bg-base-200 px-4 py-16">');
-    expect(html).toContain(
-      '<section class="site-section"><div class="site-section-column mx-auto max-w-4xl px-4 py-16 space-y-6"><h3 class="site-heading font-heading text-h3">Hi</h3></div></section>',
-    );
-    expect(html).toContain(
-      '<section class="site-section"><div class="site-section-column mx-auto max-w-4xl px-4 py-8 md:py-24 space-y-6"></div></section>',
-    );
-    expect(html).toContain(
-      '<section class="site-section"><div class="site-section-column mx-auto max-w-4xl px-4 py-16 space-y-6"></div></section>',
-    );
-
-    const box = page(
-      { top: "m", bottom: "m" },
-      { $responsive: { desktop: { top: "l", bottom: "l" }, mobile: { top: "s", bottom: "s" } } },
-      "medium",
-    );
-    expect(renderNodesToHtml(box, siteLibrary, context)).toBe(html);
   });
 
   it("renders the padding and margin set per side (1.32)", () => {

@@ -264,7 +264,13 @@ export type {
   SiteFormatErrorCode,
   SiteMigration,
 } from "./migrations.js";
-export { MIGRATIONS, migrateSite, migrateSiteWith, SiteFormatError } from "./migrations.js";
+export {
+  MIGRATIONS,
+  migrateSite,
+  migrateSiteWith,
+  SITE_CHAIN,
+  SiteFormatError,
+} from "./migrations.js";
 export {
   type ChildList,
   childListsOf,
@@ -429,6 +435,7 @@ export type { CreateSiteOptions, PageEntry, PageSettings, SiteDoc } from "./site
 export {
   createSite,
   folderSchema,
+  OLDEST_SITE_FORMAT,
   PAGE_DESCRIPTION_MAX,
   PAGE_FOLDER_MAX,
   PAGE_SLUG_MAX,

@@ -24,6 +24,16 @@ import { copyTheme, DEFAULT_THEME, type ThemeTokens } from "./theme.js";
 /** The format of {@link SiteDoc} this build writes. Bumped with a migration and a fixture. */
 export const SITE_FORMAT_VERSION = 25;
 
+/**
+ * The oldest format of {@link SiteDoc} this build opens (5.53, ADR 0012). Older sites came only
+ * from the prereleases, and 0.6.0 opens them and saves them at 25; this build refuses them as
+ * `older-format`, saying so. It's 24, not 25 (the format the beta ships with), so one real step
+ * (24 → 25) keeps an older-but-readable site in the tests: a copy kept before a format change, the
+ * first save after a migrated read, an older paste or version. It moves up with the first format
+ * change after the beta, which brings its own step.
+ */
+export const OLDEST_SITE_FORMAT = 24;
+
 const SEGMENT = "[a-z0-9]+(?:-[a-z0-9]+)*";
 
 /** The longest file name a page can have, without `.html`. */
