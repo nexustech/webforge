@@ -578,7 +578,7 @@ const CASES: readonly FitCase[] = [
         run: async (target) => {
           await target.getByRole("button", { name: "More Options" }).click();
           // No live check of the site's address: nothing leaves the computer.
-          await target.getByLabel("Web address", { exact: true }).fill("");
+          await target.getByLabel("Web address (optional)", { exact: true }).fill("");
         },
       },
       {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionalLabel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
@@ -201,7 +202,9 @@ describe("the Version History panel (4.6)", () => {
 
     await choose("The old menu", t("versionHistory.rename"));
     const dialog = await screen.findByRole("dialog", { name: t("versionHistory.rename.title") });
-    const field = within(dialog).getByRole("textbox", { name: t("versionHistory.rename.name") });
+    const field = within(dialog).getByRole("textbox", {
+      name: optionalLabel(t("versionHistory.rename.name")),
+    });
     expect((field as HTMLInputElement).value).toBe("The old menu");
     expect(
       within(dialog).getByText(
@@ -232,7 +235,9 @@ describe("the Version History panel (4.6)", () => {
     expect(within(dialog).queryByText(hint)).toBeNull();
 
     await userEvent.type(
-      within(dialog).getByRole("textbox", { name: t("versionHistory.rename.name") }),
+      within(dialog).getByRole("textbox", {
+        name: optionalLabel(t("versionHistory.rename.name")),
+      }),
       " opening",
     );
     expect(await within(dialog).findByText(hint)).toBeTruthy();

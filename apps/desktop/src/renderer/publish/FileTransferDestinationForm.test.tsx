@@ -107,10 +107,10 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     expect(asked().slice(6, -2)).toEqual([
       "Control panel",
       "Connection",
-      "Port",
+      "Port (optional)",
       "Folder",
-      "Web address",
-      "Name",
+      "Web address (optional)",
+      "Name (optional)",
       "Redirect old addresses on Apache hosts (.htaccess)",
     ]);
   });
@@ -188,7 +188,7 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     await fill("Host", "ftp.rosasbakery.co.uk");
     await fill("User name", "rosa");
     await fill("Password", "test-only-password");
-    await fill("Web address", "https://www.rosasbakery.co.uk");
+    await fill("Web address (optional)", "https://www.rosasbakery.co.uk");
     await save();
 
     expect(onSave).toHaveBeenCalledWith({
@@ -309,7 +309,9 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
 
   it("starts a new destination at the site's web address, from Site Settings (#1014)", () => {
     const { field } = setUp(undefined, undefined, undefined, "https://www.rosasbakery.co.uk");
-    expect((field("Web address") as HTMLInputElement).value).toBe("https://www.rosasbakery.co.uk");
+    expect((field("Web address (optional)") as HTMLInputElement).value).toBe(
+      "https://www.rosasbakery.co.uk",
+    );
   });
 
   it("warns once before plain FTP, and remembers it for the destination on this computer (S2)", async () => {
@@ -528,13 +530,48 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
 
   it("names the destination as typed", async () => {
     const { fill, save, onSave } = setUp();
-    await fill("Name", "  My shop  ");
+    await fill("Name (optional)", "  My shop  ");
     await fill("Host", "ftp.rosasbakery.co.uk");
     await fill("User name", "rosa");
     await fill("Password", "test-only-password");
     await save();
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: "My shop" }));
+  });
+
+  it("marks the password optional only while the saved one still applies (#1757)", async () => {
+    const saved: FileTransferDestination = {
+      protocol: "sftp",
+      host: "sftp.rosasbakery.co.uk",
+      user: "rosa",
+      folder: "/site",
+      signIn: "password",
+    };
+    render(
+      <InPublish
+        form={(back) => (
+          <FileTransferDestinationForm
+            destination={saved}
+            name="Live"
+            savedSignIn
+            trust={{ hostKey: HOST_KEY }}
+            publish={fakePublish()}
+            onSave={vi.fn()}
+            onBack={back}
+          />
+        )}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    // Left empty, the saved one is kept: the label says it may be.
+    expect(screen.getByLabelText("Password (optional)", { exact: true })).toBeTruthy();
+
+    // Another user: the saved password no longer applies, and one is needed.
+    const name = screen.getByLabelText("User name", { exact: true });
+    await user.clear(name);
+    await user.type(name, "baker");
+    expect(screen.queryByLabelText("Password (optional)", { exact: true })).toBeNull();
+    expect(screen.getByLabelText("Password", { exact: true })).toBeTruthy();
   });
 
   it("keeps a saved password left empty, while the host, user and key are the same (S2)", async () => {

@@ -26,6 +26,7 @@ import {
   issueOf,
   itemIssuesOf,
   itemsOf,
+  optionalOf,
   unplacedIssues,
 } from "./use-form.js";
 
@@ -71,17 +72,12 @@ export type FormProps<V extends FormValues, Out> = {
   readonly initialGroup?: string;
   /** Drawn at the top of a group's tab, at its end: a **?** for that section (5.4b). */
   readonly groupHelp?: (group: string) => ReactNode;
-  /**
-   * `stacked`: every field's label above it, for a form in a narrow column, where a label beside
-   * a short field and above a wide one read as two layouts (Start a Site's details, #1453). Left
-   * out, a short field's label is beside it and a wide one's above (LF-7).
-   */
-  readonly layout?: "stacked";
 };
 
 /**
  * A form's fields (2.21, B3), drawn by the field renderers as the Edit panel draws its own, each
- * with its label, help and problem (R10's `Field`); on tabs if the form has groups. Problems no
+ * with its label above it, then its problem and help (R10's `Field`), in one column (UR-4, #1757);
+ * a field that may be left empty marked so. On tabs if the form has groups. Problems no
  * field shows are listed above the fields. After a failed Save it shows the first tab with one.
  * Fields marked `more` are folded under **More Options** after the others, which a problem in one
  * of them opens (#1172).
@@ -91,7 +87,6 @@ export function Form<V extends FormValues, Out>({
   groupsLabel,
   initialGroup,
   groupHelp,
-  layout,
 }: FormProps<V, Out>) {
   const renderers: FieldRenderers = { ...PANEL_RENDERERS, ...useFieldRenderers(), ...FORM_OWN };
   const navId = useId();
@@ -166,17 +161,28 @@ export function Form<V extends FormValues, Out>({
 
   const after = form.spec.after?.(form.values, { validate: form.validate, show }) ?? {};
   const leave = useLeaveAfterPress(form.leave);
-  // The fields whose problem has shown. Each is read out as it first shows, as the field is left
-  // (#1756), so a screen reader hears it on the way to the next field: the field's own
-  // `aria-invalid` and description are read only once the focus comes back. Never again on a key,
-  // nor after a Save, whose footer says what to fix and focuses the first.
-  const [said, setSaid] = useState<ReadonlySet<string>>(() => new Set());
-  const unsaid = fields
-    .filter((field) => !said.has(field.name) && issueOf(field, issues) !== undefined)
-    .map(({ name }) => name);
-  useEffect(() => {
-    if (unsaid.length > 0) setSaid((before) => new Set([...before, ...unsaid]));
-  });
+  // The fields whose problem the person has been back to. A field's problem is read out as it
+  // shows, as the field is left (#1756), so a screen reader hears it on the way to the next field:
+  // its own `aria-invalid` and description are read only once the focus comes back. From then on
+  // it's quiet, so its changes aren't read out key by key, and so it is after a Save, whose footer
+  // says what to fix and focuses the first. Not before: a screen reader can take a while to read
+  // out what has just appeared.
+  const [quiet, setQuiet] = useState<ReadonlySet<string>>(() => new Set());
+  // Whether each field may be left empty, found once, from the values it was first drawn with: a
+  // field's mark doesn't come and go as the person types elsewhere.
+  const [optional, setOptional] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const unmarked = fields.filter((field) => !optional.has(field.name));
+  if (unmarked.length > 0) {
+    setOptional(
+      new Map([
+        ...optional,
+        ...unmarked.map(
+          (field) =>
+            [field.name, optionalOf(form.spec, form.values, field, form.problems)] as const,
+        ),
+      ]),
+    );
+  }
   const row = (field: FormField) => (
     <FormFieldRow
       key={field.name}
@@ -188,13 +194,16 @@ export function Form<V extends FormValues, Out>({
         ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
         : {})}
       renderers={renderers}
-      stacked={layout === "stacked"}
+      // As the field says now, where it says: that can follow other fields. Else as first found.
+      // Never while it's disabled.
+      optional={field.disabled !== true && (field.optional ?? optional.get(field.name) === true)}
       onChange={(value) => {
         form.change(field.name, value);
         if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
       }}
       onLeave={() => leave(field.name)}
-      announce={form.attempts === 0 && !said.has(field.name)}
+      onEnter={() => setQuiet((before) => new Set(before).add(field.name))}
+      announce={form.attempts === 0 && !quiet.has(field.name)}
       after={after[field.name]}
     />
   );
@@ -376,19 +385,6 @@ export function Form<V extends FormValues, Out>({
 }
 
 /**
- * Kinds whose control needs the form's width (LF-7): their label sits above them, as in the Edit
- * panel. Lists, choices of several, images and a paragraph of text.
- */
-const isWide = (field: FormField) =>
-  field.kind === "list" ||
-  field.kind === "box" ||
-  field.kind === "multiChoice" ||
-  field.kind === "imageChoice" ||
-  // A row of choices (a link's kind) reads best across the form.
-  field.kind === "choice" ||
-  (field.kind === "text" && field.multiline === true);
-
-/**
  * Whether each kind's value is typed, key by key (UR-3, #1756): its problem waits for the focus to
  * leave it. Otherwise its change is a choice made whole (a select's option, a radio, a switch, a
  * picker), so its problem shows at once, as leaving it would. Every kind says which, so a new one
@@ -514,8 +510,8 @@ function watchLeaving(field: HTMLElement, next: EventTarget | null, onLeave: () 
 }
 
 /**
- * One field of a form, in a two-column row (LF-7) unless it is wide: its label, its control (by its
- * kind's renderer), its problem and help.
+ * One field of a form: its label, then its control (by its kind's renderer), its problem and help,
+ * one under another (UR-4, #1757).
  */
 function FormFieldRow({
   field,
@@ -524,9 +520,10 @@ function FormFieldRow({
   reserveError,
   itemErrors,
   renderers,
-  stacked,
+  optional,
   onChange,
   onLeave,
+  onEnter,
   announce,
   after,
 }: {
@@ -536,11 +533,13 @@ function FormFieldRow({
   readonly reserveError: boolean;
   readonly itemErrors?: FieldRendererProps["itemErrors"];
   readonly renderers: FieldRenderers;
-  /** Its label above it whatever its kind ({@link FormProps.layout}). */
-  readonly stacked: boolean;
+  /** Whether it may be left empty, which its label says ({@link optionalOf}). */
+  readonly optional: boolean;
   readonly onChange: (value: unknown) => void;
   /** The focus has left the field for another place in its form (#1756): see {@link watchLeaving}. */
   readonly onLeave: () => void;
+  /** The focus has come into the field while it shows a problem. */
+  readonly onEnter: () => void;
   /** Whether its error is read out as it appears ({@link Field}'s `announce`). */
   readonly announce: boolean;
   /** What the form's spec draws after it (`FormSpec.after`), such as Connect beside a token. */
@@ -564,11 +563,12 @@ function FormFieldRow({
   const wide = (node: ReactNode) => <div className={cn(WIDTH[field.width ?? "full"])}>{node}</div>;
   return (
     // The field and what's drawn after it, as one: going from a token to its Connect isn't
-    // leaving it. `contents`, so each still lays out as a row of the form's grid.
-    // biome-ignore lint/a11y/noStaticElementInteractions: hears the focus leaving the field (#1756), and takes no input itself.
+    // leaving it. `contents`, so it adds no box, and no gap, of its own.
+    // biome-ignore lint/a11y/noStaticElementInteractions: hears the focus leaving and entering the field (#1756), and takes no input itself.
     <div
       className="contents"
       onBlur={(event) => watchLeaving(event.currentTarget, event.relatedTarget, onLeave)}
+      onFocus={error === undefined ? undefined : onEnter}
     >
       <Field
         name={field.name}
@@ -578,7 +578,7 @@ function FormFieldRow({
         error={error}
         reserveError={reserveError}
         announce={announce}
-        layout={stacked || isWide(field) ? "stacked" : "row"}
+        optional={optional}
       >
         {(ids, { labelId, hintId, errorId }) =>
           wide(
