@@ -66,6 +66,7 @@ What each one builds, checks and writes, and how CI runs it, is in `docs/command
   - `pnpm catalogue-data`: after changing a component's fields or defaults.
   - `pnpm main-strings`: after adding or changing a string main shows.
   - `pnpm app-icons`: after changing one of the logo's masters in `apps/desktop/branding`.
+  - `pnpm templates-upgrade`: after a change to the site format (a new migration), so the templates are stored at it.
 - `/plan-next [phase or item IDs]` (Claude Code command in `.claude/commands/`): plan the next block of work from `spec/04-implementation-plan.md` and the live GitHub milestones and issues. It presents a plan for approval before changing anything.
 - `/ui-review <PR number>` (in the same folder): review a PR against `docs/ui-rules.md`, as the UI part of the author's review and of the merge review. It marks each rule that applies as held, broken or not shown, and lists what only the running app can show.
 - Workspace packages are consumed from source (`exports` → `src/index.ts`). Import them as `@webforge/<name>`, never by path. Relative imports use `.js` extensions (`./foo.js` for `foo.ts`).
