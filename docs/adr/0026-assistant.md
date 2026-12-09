@@ -155,9 +155,9 @@ Main runs it:
 - **The context sent is minimal** (product/14 §5.2):
   - the person's message;
   - the selected section or element and its page, by id and title;
-  - what the model asks for through the read tools.
+  - what the model asks for through the read tools. That includes the site's style brief (AS-1, 5.54), the person's own words on how the site should look, which `outline` gives as labelled JSON once one is written: read on demand, never in the system text, and never sent with each message.
 
-  It never includes Media files, Custom Code, publish settings, credentials or Version History.
+  It never includes Media files, Custom Code, publish settings, credentials or Version History. The style brief is never logged, recorded by the trial's proxy, counted in the usage summary or exported (marker tests in `assistant-defences.test.ts`, `recording-proxy.test.ts`, `usage-never-recorded.test.ts` and `to-snapshot.test.ts`).
 - **Logs** keep the provider's kind, the model's id, token counts, cost and tool names. A marker-string test (6.9b, `assistant-defences.test.ts`) plants a marker in a site's text, a message, a model reply, a tool's arguments and a window's failure, and finds it in no log, console or file.
 
 ### 7. The `assistant` IPC domain: the panel's contract

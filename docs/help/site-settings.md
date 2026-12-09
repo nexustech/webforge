@@ -4,7 +4,7 @@ id: site-settings
 title: Site Settings
 summary: Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.
 related: [settings, forms, pages, site-check, custom-code, moving-from-another-builder]
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # Site Settings
@@ -17,6 +17,7 @@ They're in the same **Settings** window as {appName}'s own preferences, under **
 
 - **Site name:** shown in the Header, in browser tabs and in search results.
 - **Description:** a sentence or two about your business. Search engines show it for any page without a description of its own.
+- **Style brief:** how your site should look and feel, in your own words: its mood, who it's for and what to avoid, such as _Warm and calm, for families; nothing loud_. The [assistant](assistant.md) and [AI apps](ai-apps.md) read it before they style your site, so a site styled over several sittings stays one site. An AI can propose a change to it, but only you can allow one: its question shows the brief before and after, even while it works without asking. It's never published, and a phone number or price written in it isn't taken as one of your business's details. With the assistant on, what you write in the quick start's **Tell us about your business** becomes your first style brief. Up to 2,000 characters: once you're near that, the box shows how many you've used.
 - **Language:** the language your site is written in, chosen by name, such as _English (United Kingdom)_ or _German_. Spelling checks use it too. The words your site writes itself, such as _Menu_, _Back to top_, _Accept all_ and the days of the week, are in this language when it's French, German or Spanish, and in English for any other.
 - **Logo:** your business's logo, from Media. The Header shows it in place of the site's name or beside it; choose which, and its size, in the [Header's options](header-and-footer.md#header-and-footer). Search engines show it too, once your site has a web address. A logo with a transparent background looks best.
 - **Logo for dark backgrounds:** a light version of your logo, such as a white one, from Media. The Header shows it in place of your logo wherever it sits on a dark colour: on a dark theme, on a dark section or on an image under a dark overlay, when its [Background](header-and-footer.md#the-header-on-the-first-section) is the first section's. Without one, your logo shows there too. While you drag a colour in Theme Studio, the Header changes to the other logo once you let go.
