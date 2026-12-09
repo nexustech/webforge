@@ -1,4 +1,4 @@
-import { isNodeDoc, type NodeDoc, type PageDoc } from "@webforge/model";
+import { eachNode, type NodeDoc, type PageDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 
 /** Options of {@link largePage}. */
@@ -45,15 +45,7 @@ export function largePage(options: LargePageOptions = {}): PageDoc {
 
 /** The number of nodes (sections and elements, including nested ones) in `page`. */
 export function countNodes(page: PageDoc): number {
-  const count = (nodes: readonly NodeDoc[]): number =>
-    nodes.reduce(
-      (total, node) =>
-        total +
-        1 +
-        Object.values(node.props)
-          .filter((value): value is unknown[] => Array.isArray(value))
-          .reduce((sum, values) => sum + count(values.filter(isNodeDoc)), 0),
-      0,
-    );
-  return count(page.content);
+  let count = 0;
+  for (const _ of eachNode(page.content)) count += 1;
+  return count;
 }

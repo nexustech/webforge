@@ -9,7 +9,7 @@ import {
   hasLink,
   type ImageValue,
   type ItemValue,
-  isNodeDoc,
+  isChildList,
   isResponsiveValue,
   itemBindingOf,
   type LinkValue,
@@ -754,9 +754,7 @@ export function withSampleLinks(library: ComponentLibrary, doc: NodeDoc): NodeDo
   const fields = library.components[doc.type]?.fields ?? {};
   const props: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(doc.props)) {
-    props[key] = Array.isArray(value)
-      ? value.map((item: unknown) => (isNodeDoc(item) ? withSampleLinks(library, item) : item))
-      : value;
+    props[key] = isChildList(value) ? value.map((item) => withSampleLinks(library, item)) : value;
   }
   for (const [key, field] of Object.entries(fields)) {
     if (field.kind === "link" && field.button !== undefined && !hasLink(props[key])) {

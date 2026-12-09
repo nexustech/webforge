@@ -1,4 +1,4 @@
-import { isNodeDoc, type NodeDoc } from "@webforge/model";
+import { isChildList, type NodeDoc } from "@webforge/model";
 
 /**
  * How a component writes the page's main heading, `<h1>` (#982), which Site Check counts: from
@@ -76,7 +76,7 @@ function ownHeadings(
     if (node.props.hidden === true || kind?.noMainHeading === true) continue;
     count += mainHeadingsOf(kind?.mainHeading, node.props);
     for (const value of Object.values(node.props)) {
-      if (Array.isArray(value)) count += ownHeadings(value.filter(isNodeDoc), kindOf);
+      if (isChildList(value)) count += ownHeadings(value, kindOf);
     }
   }
   return count;

@@ -1,7 +1,9 @@
 import {
   copiedAnchor,
   copiedNodeId,
-  isNodeDoc,
+  eachNode,
+  findNode,
+  isChildList,
   isSharedCopy,
   type NodeDoc,
   type SharedCopyNode,
@@ -20,11 +22,11 @@ function sectionOf(shared: SharedSectionsDoc, copy: Copy): NodeDoc | undefined {
 }
 
 /** The anchors of `node` and everything in it, by element id. */
-function anchorsById(node: NodeDoc, found = new Map<string, string>()): Map<string, string> {
-  const anchor = node.props.advanced?.anchorId;
-  if (anchor !== undefined) found.set(node.props.id, anchor);
-  for (const value of Object.values(node.props)) {
-    if (Array.isArray(value)) for (const item of value.filter(isNodeDoc)) anchorsById(item, found);
+function anchorsById(node: NodeDoc): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const { node: each } of eachNode([node])) {
+    const anchor = each.props.advanced?.anchorId;
+    if (anchor !== undefined) found.set(each.props.id, anchor);
   }
   return found;
 }
@@ -39,9 +41,7 @@ function fromCopy(node: NodeDoc, copy: Copy, anchors: ReadonlyMap<string, string
   const suffix = copy.props.anchorSuffix;
   const props: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(node.props)) {
-    props[name] = Array.isArray(value)
-      ? value.map((item) => (isNodeDoc(item) ? fromCopy(item, copy, anchors) : item))
-      : value;
+    props[name] = isChildList(value) ? value.map((item) => fromCopy(item, copy, anchors)) : value;
   }
   const id = node.props.id;
   props.id = id.startsWith(prefix) ? id.slice(prefix.length) : id;
@@ -136,13 +136,7 @@ export function foldCopies(
 
 /** Whether `nodes`, or anything in their slots, include an element with `id`. */
 function holds(nodes: readonly NodeDoc[], id: string): boolean {
-  return nodes.some(
-    (node) =>
-      node.props.id === id ||
-      Object.values(node.props).some(
-        (value) => Array.isArray(value) && holds(value.filter(isNodeDoc), id),
-      ),
-  );
+  return findNode(nodes, (node) => node.props.id === id) !== undefined;
 }
 
 /**

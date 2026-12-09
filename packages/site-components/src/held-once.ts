@@ -1,4 +1,4 @@
-import { isNodeDoc, type NodeDoc } from "@webforge/model";
+import { findNode, type NodeDoc, nodesIn } from "@webforge/model";
 
 /** What {@link secondOfOne} reads of a component's fields: its slots' `once`. */
 export type OnceFields = (
@@ -9,10 +9,6 @@ export type OnceFields = (
     >
   | undefined;
 
-/** The nodes in a slot's value. */
-const childrenIn = (value: unknown): readonly NodeDoc[] =>
-  Array.isArray(value) ? value.filter(isNodeDoc) : [];
-
 /** How many nodes of `type` `nodes` hold, at any depth, the node `leaving` and its own aside. */
 export function countOfType(nodes: readonly NodeDoc[], type: string, leaving?: string): number {
   let count = 0;
@@ -20,7 +16,7 @@ export function countOfType(nodes: readonly NodeDoc[], type: string, leaving?: s
     if (node.props.id === leaving) continue;
     if (node.type === type) count += 1;
     for (const value of Object.values(node.props)) {
-      count += countOfType(childrenIn(value), type, leaving);
+      count += countOfType(nodesIn(value), type, leaving);
     }
   }
   return count;
@@ -28,11 +24,7 @@ export function countOfType(nodes: readonly NodeDoc[], type: string, leaving?: s
 
 /** Whether `nodes` hold the node `id`, at any depth. */
 const holdsId = (nodes: readonly NodeDoc[], id: string): boolean =>
-  nodes.some(
-    (node) =>
-      node.props.id === id ||
-      Object.values(node.props).some((value) => holdsId(childrenIn(value), id)),
-  );
+  findNode(nodes, (node) => node.props.id === id) !== undefined;
 
 /**
  * The type `adding`, put under `parentId` among `nodes`, would make a second of in a slot that
@@ -51,7 +43,7 @@ export function secondOfOne(
   for (const node of nodes) {
     for (const [name, field] of Object.entries(fieldsOf(node.type) ?? {})) {
       if (field.kind !== "slot") continue;
-      const children = childrenIn(node.props[name]);
+      const children = nodesIn(node.props[name]);
       const under = node.props.id === parentId || holdsId(children, parentId);
       for (const type of under ? (field.once ?? []) : []) {
         if (countOfType(children, type, moving) + countOfType([adding], type) > 1) return type;

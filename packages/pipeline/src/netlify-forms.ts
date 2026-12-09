@@ -1,11 +1,5 @@
-import type { NodeDoc, SiteSnapshot } from "@webforge/model";
+import { isChildList, type NodeDoc, type SiteSnapshot } from "@webforge/model";
 import { serviceFormLabel } from "@webforge/site-components";
-
-const isNode = (value: unknown): value is NodeDoc =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as { type?: unknown }).type === "string" &&
-  typeof (value as { props?: unknown }).props === "object";
 
 /**
  * Each form's name in Netlify Forms, by its element's id (4.2), for a build for Netlify: its label
@@ -42,7 +36,7 @@ export function netlifyFormNames(site: SiteSnapshot): ReadonlyMap<string, string
         names.set(id, name);
       }
       for (const value of Object.values(node.props)) {
-        if (Array.isArray(value)) visit(value.filter(isNode));
+        if (isChildList(value)) visit(value);
       }
     }
   };

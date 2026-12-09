@@ -1,4 +1,4 @@
-import { isNodeDoc, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { isChildList, type NodeDoc, type SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "./library.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
@@ -11,7 +11,7 @@ function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
       const cleaned =
         fields[name]?.kind === "richtext" && typeof value === "string"
           ? sanitizeStoredRichText(value)
-          : Array.isArray(value) && value.length > 0 && value.every(isNodeDoc)
+          : isChildList(value)
             ? withCleanRichText(value, library)
             : value;
       if (cleaned !== value) changed = true;

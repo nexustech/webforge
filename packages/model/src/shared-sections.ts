@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   anchorsIn,
-  isNodeDoc,
   LAYER_NAME_MAX,
   type LayoutDoc,
   NOTE_MAX,
@@ -230,9 +229,7 @@ export function copiedAnchor(anchor: string, suffix: string | undefined): string
 function inCopy(node: NodeDoc, copy: SharedCopyNode): NodeDoc {
   const props: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(node.props)) {
-    props[name] = Array.isArray(value)
-      ? value.map((item) => (isNodeDoc(item) ? inCopy(item, copy) : item))
-      : value;
+    props[name] = isChildList(value) ? value.map((item) => inCopy(item, copy)) : value;
   }
   props.id = copiedNodeId(copy.props.id, node.props.id);
   const advanced = node.props.advanced;

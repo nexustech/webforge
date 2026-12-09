@@ -7,6 +7,7 @@ import {
   findNode,
   findParent,
   isChildList,
+  nodesIn,
   removeNode,
   slotFieldsOf,
 } from "./node-tree.js";
@@ -80,6 +81,30 @@ describe("what holds child nodes (#1991)", () => {
     expect(isChildList([])).toBe(false);
     expect(isChildList(["home"])).toBe(false);
     expect(isChildList([{ question: "Why?" }])).toBe(false);
+  });
+
+  // Only code that skips the schema can make such an array.
+  it("leaves out an array that holds anything but nodes: it's no slot", () => {
+    const heading: NodeDoc = { type: "Heading", props: { id: "mixed-heading" } };
+    const mixed: NodeDoc = { type: "Section", props: { id: "mixed", content: [heading, "x"] } };
+    expect(childListsOf(mixed)).toEqual([]);
+    expect([...eachNode([mixed])].map(({ node }) => node.props.id)).toEqual(["mixed"]);
+    expect(findNode([mixed], (node) => node.props.id === "mixed-heading")).toBeUndefined();
+  });
+
+  it("gives the child nodes a value holds, as stored, or none", () => {
+    expect(nodesIn(section.props.content)).toBe(section.props.content);
+    expect(nodesIn(section.props.aside)).toEqual([]);
+    expect(nodesIn(section.props.leaveOut)).toEqual([]);
+    expect(nodesIn(undefined)).toEqual([]);
+  });
+
+  it("finds the parent of the first node with an id, in document order", () => {
+    const twice: NodeDoc[] = [
+      { type: "Section", props: { id: "first", content: [{ type: "Text", props: { id: "t" } }] } },
+      { type: "Section", props: { id: "second", content: [{ type: "Text", props: { id: "t" } }] } },
+    ];
+    expect(findParent(twice, "t")?.props.id).toBe("first");
   });
 
   it("by the component: its slot fields, an empty one too, and never a list field", () => {

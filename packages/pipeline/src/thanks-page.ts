@@ -1,5 +1,6 @@
 import {
   escapeHtmlText,
+  isChildList,
   type NodeDoc,
   type SitePage,
   type SiteSnapshot,
@@ -12,21 +13,13 @@ import { siteTextOf } from "./site-text.js";
 /** The elements that post to Site Settings' form service: a Newsletter posts to its own. */
 const SERVICE_FORMS = new Set(["ContactForm", "Form"]);
 
-const isNode = (value: unknown): value is NodeDoc =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as { type?: unknown }).type === "string" &&
-  typeof (value as { props?: unknown }).props === "object";
-
 /** Whether `nodes`, or the elements in their slots, hold a form that isn't hidden. */
 function holdsForm(nodes: readonly NodeDoc[]): boolean {
   return nodes.some(
     (node) =>
       node.props.hidden !== true &&
       (SERVICE_FORMS.has(node.type) ||
-        Object.values(node.props).some(
-          (value) => Array.isArray(value) && holdsForm(value.filter(isNode)),
-        )),
+        Object.values(node.props).some((value) => isChildList(value) && holdsForm(value))),
   );
 }
 
