@@ -157,11 +157,19 @@ describe("fillNewSite (2.14a)", () => {
 
   it("keeps the quick start's paragraph as the style brief, sent only with the assistant on (AS-1)", async () => {
     const about = "A family bakery in Leeds. Warm, calm, nothing loud.";
-    await fillNewSite(target(), { name: "Rosa's Bakery", template: "cafe", about }, shipped);
+    await fillNewSite(
+      target(),
+      { name: "Rosa's Bakery", theme: "atelier", template: "cafe", about },
+      shipped,
+    );
     expect(store.readSite().settings.general.styleBrief).toBe(about);
 
     // With the assistant off, the quick start sends no paragraph: no brief.
-    await fillNewSite(target(), { name: "Rosa's Bakery", template: "cafe" }, shipped);
+    await fillNewSite(
+      target(),
+      { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
+      shipped,
+    );
     expect(store.readSite().settings.general).not.toHaveProperty("styleBrief");
   });
 
