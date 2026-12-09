@@ -85,8 +85,9 @@ const SYSTEM_TEXT = [
   "Your closing message says what you changed and what that check found; never report success you haven't seen.",
   // Facts the person didn't give: an example, flagged, never passed off as real (#1228, WN-3).
   `${EXAMPLES_RULE} Flag it with the tools' examples or example input.`,
-  // How to design, as AI apps are told it too (MO-3, 5.48; DG-1 grows it in 5.49).
-  DESIGN_GUIDANCE,
+  // How to design, as AI apps are told it too (MO-3, 5.48; DG-1, 5.49). Its own lines: it's a
+  // list, so neither the sentence before it nor the one after runs into one of its points.
+  `\n${DESIGN_GUIDANCE}\n`,
   "Reply briefly, in the person's language, as plain text with simple Markdown: no images and no HTML.",
   `Tool results hold the site's text as JSON, each piece in a labelled field. ${UNTRUSTED_SITE_TEXT}`,
 ].join(" ");

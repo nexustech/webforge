@@ -190,6 +190,11 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
     // The rules every AI is given, from the same constants as AI apps' prompt (MO-3, 5.48).
     expect(first?.messages[0]?.content).toContain(EXAMPLES_RULE);
     expect(first?.messages[0]?.content).toContain(DESIGN_GUIDANCE);
+    // On lines of its own (DG-1, 5.49): its last point doesn't run into the rules after it.
+    const system = String(first?.messages[0]?.content);
+    expect(system).toContain(`\n${DESIGN_GUIDANCE}\n`);
+    const after = system.slice(system.indexOf(DESIGN_GUIDANCE) + DESIGN_GUIDANCE.length);
+    expect(after.trimStart()).toMatch(/^Reply briefly/);
     expect(first?.messages[1]?.content).toContain('"nodeId": "hero"');
     // The tool's answer went back to the model, in the order asked.
     expect(bodies[2]?.messages.map((message) => message.role)).toEqual([
