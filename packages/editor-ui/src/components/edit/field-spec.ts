@@ -57,7 +57,7 @@ type FieldSpecs = {
         /** Several lines, for a description or a postal address (forms, 2.21). */
         readonly multiline?: boolean;
         /**
-         * With `maxLength`, how much of it is used, shown under the field once the text nears it
+         * With `multiline` and `maxLength`, how much of it is used, shown under the field once the text nears it
          * (UI rules §9.1, a limit said before it's reached): for a long text, such as the style
          * brief (AS-1, 5.54).
          */

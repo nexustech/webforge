@@ -1256,7 +1256,13 @@ describe("a form's list (2.21, PH2-13)", () => {
 });
 
 describe("a counted text (AS-1, 5.54)", () => {
-  function Host({ text }: { readonly text: string }) {
+  function Host({
+    text,
+    multiline = true,
+  }: {
+    readonly text: string;
+    readonly multiline?: boolean;
+  }) {
     const state = useForm(
       {
         fields: [
@@ -1264,7 +1270,7 @@ describe("a counted text (AS-1, 5.54)", () => {
             kind: "text",
             name: "brief",
             label: "Style brief",
-            multiline: true,
+            multiline,
             maxLength: 100,
             counted: true,
           },
@@ -1285,5 +1291,14 @@ describe("a counted text (AS-1, 5.54)", () => {
     const count = screen.getByText(t("form.count", { count: 85, max: 100 }));
     const field = screen.getByRole("textbox", { name: /Style brief/ });
     expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(count.id);
+  });
+
+  it("counts only in a text area, so a one-line field names no count that isn't there", () => {
+    render(<Host text={"a".repeat(85)} multiline={false} />);
+    expect(screen.queryByText(t("form.count", { count: 85, max: 100 }))).toBeNull();
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    for (const described of field.getAttribute("aria-describedby")?.split(" ") ?? []) {
+      expect(document.getElementById(described)).not.toBeNull();
+    }
   });
 });

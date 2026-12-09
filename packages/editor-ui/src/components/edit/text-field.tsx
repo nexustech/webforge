@@ -30,9 +30,10 @@ export function TextField({
   const draft = useDraft(stored);
   const { validate } = field;
   if (validate === undefined) {
-    // How much of its limit a counted field uses, once its text nears it (AS-1, 5.54).
+    // How much of its limit a counted field uses, once its text nears it (AS-1, 5.54). Only a
+    // text area shows one, so nothing names a count that isn't there.
     const countId = `${id}-count`;
-    const max = field.counted === true ? field.maxLength : undefined;
+    const max = field.counted === true && field.multiline === true ? field.maxLength : undefined;
     const count =
       max !== undefined && stored.length >= max * COUNT_FROM ? (
         <p id={countId} className="m-0 text-2xs text-muted-foreground">
