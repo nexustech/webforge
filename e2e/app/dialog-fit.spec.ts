@@ -248,6 +248,23 @@ const tab = (name: string): Change => ({
   run: (target) => target.getByRole("tab", { name, exact: true }).click(),
 });
 
+/**
+ * Field `label` (a textbox, or a spinbutton with `role`) given `text` and left, by a click on the
+ * dialog's title: its problem shows under it as it's left (UR-3, #1756), which mustn't move the
+ * dialog's top (rule 5).
+ */
+const leftWrong = (
+  label: string,
+  text: string,
+  role: "textbox" | "spinbutton" = "textbox",
+): Change => ({
+  name: `${label} left wrong`,
+  run: async (target) => {
+    await target.getByRole(role, { name: label, exact: true }).fill(text);
+    await target.getByRole("heading").first().click();
+  },
+});
+
 /** Types `text` into `target`'s search box named `label`. */
 const search = (label: string, text: string): Change => ({
   name: `a search for "${text}"`,
@@ -462,6 +479,7 @@ const CASES: readonly FitCase[] = [
       await page.getByRole("menuitem", { name: "Blank Page…" }).click();
       return shown(page.getByRole("dialog", { name: "Add Page" }));
     },
+    changes: [leftWrong("Page name", "")],
   },
   {
     name: "Link",
@@ -475,12 +493,45 @@ const CASES: readonly FitCase[] = [
         .click();
       return shown(page.getByRole("dialog", { name: "Link" }));
     },
-    changes: ["Email", "Phone", "Web address", "Page"].map(
-      (kind): Change => ({
-        name: `the ${kind} link type`,
-        run: (target) => target.getByRole("radio", { name: kind, exact: true }).click(),
-      }),
-    ),
+    changes: [
+      ...["Email", "Phone", "Web address"].map(
+        (kind): Change => ({
+          name: `the ${kind} link type`,
+          run: (target) => target.getByRole("radio", { name: kind, exact: true }).click(),
+        }),
+      ),
+      leftWrong("Web address", "not an address"),
+      {
+        name: "the Page link type",
+        run: (target) => target.getByRole("radio", { name: "Page", exact: true }).click(),
+      },
+    ],
+  },
+  {
+    name: "Add a device",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page
+        .getByRole("button", { name: /^Page size|^Devices$/ })
+        .first()
+        .click();
+      await page.getByRole("menuitem", { name: "Add Device…" }).click();
+      return shown(page.getByRole("dialog", { name: "Add a device" }));
+    },
+    changes: [leftWrong("Width in pixels", "99999", "spinbutton")],
+  },
+  {
+    name: "New Theme",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+      // It opens on the section it was last left on.
+      await studio.getByRole("tab", { name: "Themes", exact: true }).click();
+      await studio.getByRole("button", { name: "New Theme…" }).click();
+      return shown(page.getByRole("dialog", { name: "New Theme" }));
+    },
+    changes: [leftWrong("Theme name", "")],
   },
   {
     name: "Choose an Image",

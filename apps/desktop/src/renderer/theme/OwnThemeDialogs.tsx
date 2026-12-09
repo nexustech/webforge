@@ -10,7 +10,7 @@ import {
   FormDialog,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { THEME_NAME_MAX, type ThemeTokens } from "@webforge/model";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
@@ -41,7 +41,7 @@ function baseOf(value: string, site: ThemeTokens, own: readonly OwnTheme[]): The
 
 /**
  * Theme Studio's *New theme* (2.23, PH2-17): what it starts from (the site's theme, one of the
- * person's own, or a built-in one) and its name, checked as it's typed.
+ * person's own, or a built-in one) and its name, checked as the person leaves it (#1756).
  */
 function NewThemeDialog({
   site,
@@ -77,7 +77,13 @@ function NewThemeDialog({
     ],
     schema,
     toModel: (values) => values,
-    validateOn: "change",
+    // A name is all it needs, within the limit: own themes may share one (#1756).
+    holdSave: ({ name }, problems) => {
+      if (problems.length === 0) return false;
+      return name.trim() === ""
+        ? reason("form.held.noName")
+        : reason("form.held.tooLong", { label: t("theme.own.name"), max: THEME_NAME_MAX });
+    },
   };
   return (
     <FormDialog

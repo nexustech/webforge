@@ -151,7 +151,6 @@ export function combineForms(parts: readonly FormPart[]): CombinedForm {
             return withPrefix(adjusted, part.id);
           }),
         ) as FormValues,
-      validateOn: "save",
     },
     initial: Object.assign({}, ...parts.map((part) => withPrefix(part.initial, part.id))),
   };

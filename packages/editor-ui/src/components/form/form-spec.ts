@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { FieldSpec } from "../edit/field-spec.js";
 
@@ -86,10 +87,13 @@ export type FormSpec<V extends FormValues, Out> = {
    */
   readonly moreSummary?: (values: V, group: string | undefined) => string | undefined;
   /**
-   * When problems show: as the person types, or once they try to save (the default), and then as
-   * they fix them.
+   * Why Save is off while the values can't be saved, from `reason(key)` (UR-11), or `false` while
+   * they can (#1756): given `problems`, every problem the values have now, shown or not, so it
+   * names the first. Only a small dialog holds Save (the Link, Device, Name and own theme
+   * dialogs); every other form lets Save be pressed and shows what's wrong. A field's own problem
+   * shows as the focus leaves it, whichever kind.
    */
-  readonly validateOn?: "change" | "save";
+  readonly holdSave?: (values: V, problems: readonly FormIssue[]) => false | DisabledReasonText;
   /**
    * What the form shows after a field besides it, by the field's name, from the values as typed:
    * Page Settings' search result under its title and description (3.16), or a button that checks

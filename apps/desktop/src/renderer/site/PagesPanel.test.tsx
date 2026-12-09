@@ -129,8 +129,9 @@ describe("PagesPanel (F-ED-13)", () => {
     const field = screen.getByRole("textbox", { name: "Page name" });
     expect((field as HTMLInputElement).value).toBe("New page");
     await userEvent.clear(field);
-    expect((screen.getByRole("button", { name: "Add Page" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    // Off, saying why (#1756).
+    expect(screen.getByRole("button", { name: "Add Page" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
     await userEvent.type(field, "Opening Times");
     expect(screen.getByText("File name: opening-times.html")).toBeTruthy();
