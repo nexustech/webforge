@@ -237,21 +237,42 @@ test.describe("Puck canvas with Webforge history", () => {
         MessagePort.prototype.postMessage = post;
       };
     });
+    // The text exactly, its spaces too: `toHaveText` would read "it. " as "it." (#2241).
+    const text = () =>
+      canvas()
+        .locator(".site-text")
+        .evaluate((element) => element.textContent);
     try {
       await page.keyboard.type(" Indeed.", { delay: 20 });
       // Puck has passed the last keystrokes on (after 50 ms), but React hasn't rendered them yet.
       await new Promise((resolve) => setTimeout(resolve, 300));
       await page.keyboard.press("ControlOrMeta+z");
-      await expect(canvas().locator(".site-text")).toHaveText(STARTER_TEXT);
+      // The first Undo reaches the keystrokes React hadn't drawn: the last of the typing is gone.
+      await expect.poll(text).not.toContain("Indeed");
     } finally {
       await page.evaluate(() =>
         (window as { restorePostMessage?: () => void }).restorePostMessage?.(),
       );
     }
 
-    await expectSteps(["Edited Text text"], "Opened page");
-    await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(canvas().locator(".site-text")).toHaveText(`${STARTER_TEXT} Indeed.`);
+    // How many steps the typing made: one, or more where a slow runner's pause of a second split it
+    // (D1, #2241). A split at a pause, never at each keystroke or word: 1 to 3.
+    const labels = await steps().allTextContents();
+    const typing = labels.length - 1;
+    expect(typing, `the typing made ${typing} steps: ${labels.join(", ")}`).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(typing, `the typing made ${typing} steps: ${labels.join(", ")}`).toBeLessThanOrEqual(3);
+    await expectSteps(
+      Array(typing).fill("Edited Text text"),
+      typing === 1 ? "Opened page" : "Edited Text text",
+    );
+    // The rest of the typing, undone; then all of it, redone.
+    for (let more = 1; more < typing; more += 1) await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(text).toBe(STARTER_TEXT);
+    await expect(currentStep()).toHaveText("Opened page");
+    for (let step = 0; step < typing; step += 1) await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(text).toBe(`${STARTER_TEXT} Indeed.`);
   });
 
   test("runs a second Ctrl/Cmd+Z after the first when both follow typing at once", async () => {
