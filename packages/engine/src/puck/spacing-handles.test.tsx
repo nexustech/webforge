@@ -13,6 +13,7 @@ import {
   boxHandleFields,
   firstClearAlong,
   gripShift,
+  pageSize,
   placeAdd,
   placeGrips,
   SpacingHandles,
@@ -326,7 +327,10 @@ describe("spacing handles (1.32)", () => {
     ]);
   });
 
-  /** Lays the section out 100 px in from each side of a 1000 × 1000 page, as happy-dom doesn't. */
+  /**
+   * Lays the section out 100 px in from each side of a 1000 × 1000 page, as happy-dom doesn't: the
+   * page's size is the frame's view (`pageSize`), as every box, the root's too, is the section's.
+   */
   function inMiddleOfPage(): () => void {
     const rects = vi
       .spyOn(Element.prototype, "getBoundingClientRect")
@@ -334,8 +338,8 @@ describe("spacing handles (1.32)", () => {
         () =>
           ({ left: 100, top: 100, right: 900, bottom: 900, width: 800, height: 800 }) as DOMRect,
       );
-    const width = vi.spyOn(document.documentElement, "scrollWidth", "get").mockReturnValue(1000);
-    const height = vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(1000);
+    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1000);
+    const height = vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(1000);
     return () => {
       rects.mockRestore();
       width.mockRestore();
@@ -411,6 +415,57 @@ describe("spacing handles (1.32)", () => {
     // 60 px above is 20 px on screen at 33%: under the margin grip's 24 px target.
     expect(placeGrips(padding, none, { top: 60, bottom: 300 }, 1 / 3).marginEdge).toBe("top");
     expect(placeGrips(padding, none, { top: 75, bottom: 300 }, 1 / 3).marginEdge).toBe("");
+  });
+
+  describe("the page's size, for the room past an element's edges (#2242)", () => {
+    /**
+     * A page 1135 px wide and 2000 tall, in a frame 800 tall, whose scroll size the canvas's own
+     * grips grow past its edges: 12 px to the right, 24 below.
+     */
+    const page = {
+      clientWidth: 1135,
+      clientHeight: 800,
+      scrollWidth: 1147,
+      scrollHeight: 2024,
+      getBoundingClientRect: () => new DOMRect(0, 0, 1135, 2000),
+    };
+    /**
+     * A full-width section at the page's end, its padding enough to hold its grips inside: 64 px
+     * top and bottom, 24 px at the sides.
+     */
+    const section = { left: 0, top: 1600, width: 1135, height: 400 };
+    const padding = { top: 64, right: 24, bottom: 64, left: 24 };
+    const placed = (size: { readonly width: number; readonly height: number }) =>
+      placeGrips(
+        padding,
+        {
+          top: section.top,
+          right: size.width - (section.left + section.width),
+          bottom: size.height - (section.top + section.height),
+          left: section.left,
+        },
+        { top: section.top, bottom: size.height - (section.top + section.height) },
+        1,
+      );
+
+    it("is the page's own box, never its scroll size, which the grips past its edges grow", () => {
+      expect(pageSize(page)).toEqual({ width: 1135, height: 2000 });
+    });
+
+    it("puts a section's right grip, and its bottom grips, onto the page's edge however far a grip overflows it", () => {
+      // Measured by its scroll size, the right grip would read its own 12 px overflow as room for
+      // it past the edge, and stay there, the canvas scrolled sideways (#2242); the bottom's too.
+      expect(placed({ width: page.scrollWidth, height: page.scrollHeight }).edge).toBe("left");
+      expect(placed(pageSize(page))).toMatchObject({
+        edge: "right bottom left",
+        marginEdge: "bottom",
+      });
+    });
+
+    it("is the frame's view for a page shorter than it, which the frame shows above empty canvas", () => {
+      const short = { ...page, getBoundingClientRect: () => new DOMRect(0, 0, 1135, 500) };
+      expect(pageSize(short)).toEqual({ width: 1135, height: 800 });
+    });
   });
 
   it("reads the value of the device the canvas shows", () => {

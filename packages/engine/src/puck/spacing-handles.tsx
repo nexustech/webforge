@@ -206,6 +206,26 @@ const TIGHT_PADDING = 12;
 /** The room, in pixels on screen, a grip outside its edge needs there: its 24 px target (#1821). */
 const ROOM_OUTSIDE = 24;
 
+/** What {@link pageSize} reads of the canvas's page: its root element. */
+type PageRoot = Pick<HTMLElement, "clientWidth" | "clientHeight" | "getBoundingClientRect">;
+
+/**
+ * The size of the page the canvas shows, in its own pixels, for the room past an element's edges:
+ * its root element's box, or the frame's view where the page is smaller (a short page, which the
+ * frame shows above empty canvas). **Never its scroll size** (`scrollWidth`, `scrollHeight`): that
+ * counts what overflows the page, and the canvas's own grips and floating + do, past its edges. A
+ * grip drawn half past the page's edge widened `scrollWidth` by its overflow, the next measure read
+ * that as room for it there, and it stayed, the canvas scrolling sideways (#2242). The root's box
+ * leaves out what's placed absolutely, as all of the canvas's chrome is.
+ */
+export function pageSize(root: PageRoot): { readonly width: number; readonly height: number } {
+  const box = root.getBoundingClientRect();
+  return {
+    width: Math.max(box.width, root.clientWidth),
+    height: Math.max(box.height, root.clientHeight),
+  };
+}
+
 /**
  * Where the grips go, as the sides each attribute lists: padding grips moved outside their edge
  * (`data-tight`) or onto it (`data-edge`), and margin grips onto their edge (`data-margin-edge`).
@@ -466,7 +486,8 @@ export function useAddPlace(
       let next = wrapper.nextElementSibling;
       while (next !== null && !next.matches(COMPONENT)) next = next.nextElementSibling;
       const nextElement = next === null ? null : shownElementOf(next);
-      let roomBelow = document.documentElement.scrollHeight - (edge.bottom + view.scrollY);
+      // To the page's own end, never its scroll size, which this + would grow (#2242, pageSize).
+      let roomBelow = pageSize(document.documentElement).height - (edge.bottom + view.scrollY);
       if (nextElement !== null) {
         const nextBox = paddingBoxOf(nextElement);
         const nextTop = Number.parseFloat(view.getComputedStyle(nextBox).paddingTop) || 0;
@@ -886,7 +907,9 @@ export function SpacingHandles({
       const shown = box.getBoundingClientRect();
       const outer = (element ?? box).getBoundingClientRect();
       const style = frame.getComputedStyle(box);
-      const page = document.documentElement;
+      // The page's own size, never its scroll size: a grip past its edge would read the room it
+      // took there as room for itself, and stay (#2242, pageSize).
+      const page = pageSize(document.documentElement);
       const left = shown.left + frame.scrollX;
       const top = shown.top + frame.scrollY;
       // By the zoom now: a change of zoom renders the outline again, which measures again below.
@@ -899,13 +922,13 @@ export function SpacingHandles({
         },
         {
           top,
-          right: page.scrollWidth - (left + shown.width),
-          bottom: page.scrollHeight - (top + shown.height),
+          right: page.width - (left + shown.width),
+          bottom: page.height - (top + shown.height),
           left,
         },
         {
           top: outer.top + frame.scrollY,
-          bottom: page.scrollHeight - (outer.bottom + frame.scrollY),
+          bottom: page.height - (outer.bottom + frame.scrollY),
         },
         canvasZoom(outline),
       );
