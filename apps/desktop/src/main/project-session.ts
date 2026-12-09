@@ -243,8 +243,8 @@ export type ProjectSessionOptions = {
   readonly writer: StorageWriter;
   /**
    * How long a closing site's clean-up may run before the writer is stopped:
-   * {@link CLEAN_UP_WAIT_MS} unless a test scales it to the run's load (#2244), so it checks the
-   * clean-up's work and not the machine's speed.
+   * {@link CLEAN_UP_WAIT_MS}, unless a test gives it longer (#2244), so it checks the clean-up's
+   * work and not the machine's speed.
    */
   readonly cleanUpWaitMs?: number;
 };

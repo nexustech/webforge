@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vi
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
 import { log } from "./log.js";
-import { CLEAN_UP_WAIT_MS, ProjectSession } from "./project-session.js";
+import { ProjectSession } from "./project-session.js";
 import { scoped } from "./project-session.test-helper.js";
 import type { SiteStore } from "./site-store.js";
 import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
@@ -421,11 +421,13 @@ describe("the storage writer thread (R13b)", () => {
   }
 
   /**
-   * A session on the storage writer thread whose clean-up waits as long as the product's, scaled to
-   * the run's load as a timeout is (ADR 0014): on a busy machine the clean-up takes longer, and the
-   * product's fixed wait would stop it, leaving the file for the next close (#2244).
+   * A session on the storage writer thread whose clean-up may take a minute (#2244). On a busy
+   * machine it takes longer than the app's 5 s, which would stop it and leave the file for the next
+   * close. These tests check what the clean-up does, not how fast: the close ends as soon as it
+   * answers, so a long wait costs nothing when it passes, and it stays well inside each test's
+   * timeout.
    */
-  const threadSession = (cleanUpWaitMs = scaledTestTimeout(CLEAN_UP_WAIT_MS)) =>
+  const threadSession = (cleanUpWaitMs = scaledTestTimeout(60_000)) =>
     new ProjectSession({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
 
   it(
@@ -455,7 +457,7 @@ describe("the storage writer thread (R13b)", () => {
       const { sitePath, before } = clutteredSite();
       const error = vi.spyOn(log, "error");
       try {
-        // Too short for any clean-up: the writer is stopped, and what it had done is rolled back.
+        // Too short for any clean-up: the writer is stopped before it starts.
         const hurried = threadSession(1);
         await hurried.open(sitePath);
         await hurried.close();
