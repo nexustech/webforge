@@ -13,7 +13,14 @@ import {
 } from "./recording-proxy.js";
 
 /** Text that must never reach a record: a prompt's, a reply's and a tool call's. */
-const SECRETS = ["The Little Kettle", "01632 960 418", "a reply about cakes", "addSection"];
+const SECRETS = [
+  "The Little Kettle",
+  "01632 960 418",
+  "a reply about cakes",
+  "addSection",
+  // A site's style brief, as outline gives it in a tool's answer (AS-1, 5.54).
+  "Warm and calm, no neon",
+];
 
 const sse = (chunks: readonly unknown[]) =>
   `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("")}data: [DONE]\n\n`;
@@ -132,7 +139,14 @@ const chat = (proxy: string, model: string, options: ChatOptions = {}) =>
     body: JSON.stringify({
       model,
       stream: model !== "json",
-      messages: [{ role: "user", content: "The Little Kettle, 01632 960 418" }],
+      messages: [
+        { role: "user", content: "The Little Kettle, 01632 960 418" },
+        {
+          role: "tool",
+          tool_call_id: "outline-1",
+          content: '{"styleBrief":"Warm and calm, no neon"}',
+        },
+      ],
       ...(options.extra ?? { max_tokens: 4096 }),
     }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
