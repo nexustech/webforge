@@ -31,20 +31,37 @@ export function fileSpace(db: Database.Database): {
 export type Reclaimable = { readonly bytes: number; readonly fileBytes: number };
 
 /**
- * What Version History's Clean up would give back to the disk from `db`, keeping `keep`, and the
- * file's size (#2247): the blobs nothing refers to, and what SQLite holds free. A dry run, read-only
- * by construction: one read transaction, on a connection that refuses any write while it runs
- * (`query_only`). Not a write, so not `ProjectStore`'s write helper's (#295).
+ * What Version History's Clean up would give back to the disk from `db` that was there when the
+ * site opened, keeping `keep`, and the file's size (#2247): what SQLite holds free, and the blobs
+ * nothing refers to that were stored before the opening (`rowid` up to `lastBlobAtOpen`).
+ *
+ * This sitting's own leftovers are left out: each save writes changed pages as new blobs and leaves
+ * the old ones behind, and the close gives those back by itself. Counting them, an hour's editing
+ * would suggest Clean up for nothing. Together with `keep` (Undo's, which holds what the working
+ * copy reached as the site opened), what's left is what was already unreferenced at the opening:
+ * what a close cut short, or a machine always too slow, left behind.
+ *
+ * Read-only by construction: the connection refuses any write while it runs (`query_only`), and
+ * gets back whatever it was set to. No transaction of its own: it runs on the store gate's shared
+ * side, which the storage writer, the one other writer, never shares (R13b), as `versionSpace` does.
  */
-export function reclaimableIn(db: Database.Database, keep: ReadonlySet<string>): Reclaimable {
+export function reclaimableIn(
+  db: Database.Database,
+  keep: ReadonlySet<string>,
+  lastBlobAtOpen: number,
+): Reclaimable {
+  const was = Number(db.pragma("query_only", { simple: true }));
   db.pragma("query_only = ON");
   try {
-    return db.transaction((): Reclaimable => {
-      const unused = unreferencedBlobs(db, keep).reduce((sum, [, size]) => sum + size, 0);
-      const { fileBytes, freeBytes } = fileSpace(db);
-      return { bytes: unused + freeBytes, fileBytes };
-    })();
+    const sinceOpen = new Set(
+      db.prepare("SELECT hash FROM blobs WHERE rowid > ?").pluck().all(lastBlobAtOpen) as string[],
+    );
+    const unused = unreferencedBlobs(db, keep)
+      .filter(([hash]) => !sinceOpen.has(hash))
+      .reduce((sum, [, size]) => sum + size, 0);
+    const { fileBytes, freeBytes } = fileSpace(db);
+    return { bytes: unused + freeBytes, fileBytes };
   } finally {
-    db.pragma("query_only = OFF");
+    db.pragma(`query_only = ${was === 0 ? "OFF" : "ON"}`);
   }
 }

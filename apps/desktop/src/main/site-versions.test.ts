@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteStore } from "./site-store.js";
 import { listVersions, saveVersionIn } from "./site-versions.js";
 
@@ -77,4 +77,72 @@ it("marks the live site's version as kept by it only when Webforge saved it (#14
     [daily.id, undefined],
     [mine.id, undefined],
   ]);
+});
+
+describe("what Clean up would give back, as the list suggests it (#2247)", () => {
+  const MB = 1024 * 1024;
+  /** The list of `open`'s versions, keeping `keep` as a clean-up would. */
+  const listOf = (open: ProjectStore, keep: ReadonlySet<string> = new Set()) =>
+    listVersions(
+      {
+        withStore: async <T>(_kind: unknown, work: (each: ProjectStore) => T) => work(open),
+      } as unknown as SiteStore,
+      () => keep,
+    );
+  /**
+   * The site file `name`, reopened with `bytes` of garbage stored before this opening; its hash.
+   */
+  function reopenedWith(bytes: number, name = "Bakery.wforge"): string {
+    store.saveSite(
+      createSite({ name: "Bakery", language: "en", homeTitle: "Home", notFoundTitle: "404" }),
+    );
+    const garbage = store.putBlob(new Uint8Array(bytes).fill(7), "image/png");
+    store.close();
+    store = ProjectStore.open(join(dir, name));
+    return garbage;
+  }
+
+  it("suggests it once a site opens with enough garbage, and not with too little", async () => {
+    reopenedWith(8 * MB);
+    const listed = await listOf(store);
+    expect(listed.status === "ok" && listed.cleanUpFrees).toBeGreaterThanOrEqual(8 * MB);
+
+    store.close();
+    store = ProjectStore.create(join(dir, "Small.wforge"), { name: "Small" });
+    reopenedWith(MB, "Small.wforge");
+    expect(await listOf(store)).not.toHaveProperty("cleanUpFrees");
+  });
+
+  it("leaves out what a clean-up keeps, and suggests nothing for a read-only site", async () => {
+    const garbage = reopenedWith(8 * MB);
+    expect(await listOf(store, new Set([garbage]))).not.toHaveProperty("cleanUpFrees");
+
+    store.close();
+    store = ProjectStore.open(join(dir, "Bakery.wforge"), { readOnly: true });
+    expect(await listOf(store)).not.toHaveProperty("cleanUpFrees");
+  });
+
+  it("leaves out this sitting's own leftovers, which the close gives back by itself", async () => {
+    store.saveSite(
+      createSite({ name: "Bakery", language: "en", homeTitle: "Home", notFoundTitle: "404" }),
+    );
+    store.putBlob(new Uint8Array(8 * MB).fill(7), "image/png");
+    expect(await listOf(store)).not.toHaveProperty("cleanUpFrees");
+
+    // Opened again with them still there (a close cut short): suggested then.
+    store.close();
+    store = ProjectStore.open(join(dir, "Bakery.wforge"));
+    expect(await listOf(store)).toHaveProperty("cleanUpFrees");
+  });
+
+  it("lists the versions without the suggestion when it can't be worked out", async () => {
+    reopenedWith(8 * MB);
+    vi.spyOn(store, "reclaimable").mockImplementation(() => {
+      throw new Error("disk gone");
+    });
+
+    const listed = await listOf(store);
+    expect(listed).toMatchObject({ status: "ok", versions: [] });
+    expect(listed).not.toHaveProperty("cleanUpFrees");
+  });
 });

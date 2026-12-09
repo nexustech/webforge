@@ -345,9 +345,12 @@ describe("SiteFileWriter", () => {
 
   it("tells what Clean up would give back, keeping what it's asked to, and writes nothing (#2247)", () => {
     const path = createProject();
+    const stored = ProjectStore.open(path);
+    const kept = stored.putBlob(new Uint8Array(1024 * 1024).fill(1), "image/png");
+    stored.putBlob(new Uint8Array(8 * 1024 * 1024).fill(2), "image/png");
+    stored.close();
+    // Left from before this opening, as a close cut short leaves it.
     const store = ProjectStore.open(path);
-    const kept = store.putBlob(new Uint8Array(1024 * 1024).fill(1), "image/png");
-    store.putBlob(new Uint8Array(8 * 1024 * 1024).fill(2), "image/png");
     const before = readFileSync(path);
     const modified = statSync(path).mtimeMs;
 
@@ -359,8 +362,9 @@ describe("SiteFileWriter", () => {
     expect(all.bytes - keeping.bytes).toBe(1024 * 1024);
     expect(keeping.bytes).toBeGreaterThanOrEqual(8 * 1024 * 1024);
     expect(keeping.fileBytes).toBe(statSync(path).size);
-    // Writes still go through once it's done.
-    store.putBlob(new Uint8Array([9]), "image/png");
+    // Writes still go through once it's done, and this sitting's leftovers aren't counted.
+    store.putBlob(new Uint8Array(2 * 1024 * 1024).fill(9), "image/png");
+    expect(store.reclaimable([kept]).bytes).toBe(keeping.bytes);
     store.close();
 
     // What Clean up then gives back, keeping the same, is about what it said.
@@ -368,6 +372,27 @@ describe("SiteFileWriter", () => {
     const { freedBytes } = writer.cleanUp({ keep: [kept], vacuum: "always" });
     writer.close();
     expect(freedBytes).toBeGreaterThan(keeping.bytes * 0.9);
+  });
+
+  it("counts from where Clean up left the file, whose VACUUM may number blobs afresh (#2247)", () => {
+    const path = createProject();
+    const stored = ProjectStore.open(path);
+    for (let index = 0; index < 4; index += 1) {
+      stored.putBlob(new Uint8Array(2 * 1024 * 1024).fill(index + 1), "image/png");
+    }
+    stored.close();
+    const store = ProjectStore.open(path);
+    expect(store.reclaimable().bytes).toBeGreaterThanOrEqual(8 * 1024 * 1024);
+
+    // Version History's Clean up, on the writer's connection beside the open store.
+    const writer = SiteFileWriter.open(path);
+    writer.cleanUp({ vacuum: "always" });
+    writer.close();
+    store.noteCleanedUp();
+    // What this sitting leaves after it is its own, which the close gives back.
+    store.putBlob(new Uint8Array(6 * 1024 * 1024).fill(9), "image/png");
+    expect(store.reclaimable().bytes).toBeLessThan(1024 * 1024);
+    store.close();
   });
 
   it("is worth giving back from 4 MB and a quarter of the file, for the close and the notice (#2247)", () => {

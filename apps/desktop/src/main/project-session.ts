@@ -632,6 +632,10 @@ export class ProjectSession {
           return storeFailure(error, "Webforge could not save the site");
         }
         this.#site = next.data;
+        // Only a commit of the site's documents sets it: it's what leaves pages behind as garbage
+        // and rewrites the file. Renaming or keeping a version changes a row in place, and saving or
+        // deleting one leaves its garbage for the close's collection, which VACUUMs after removing
+        // it anyway.
         this.#edited = true;
         this.#tell("committed");
         return { status: "saved" };
@@ -734,6 +738,8 @@ export class ProjectSession {
           log.error("Webforge could not clean up a site file");
           return { status: "failed", reason: "unknown" };
         }
+        // Its VACUUM may number the blobs afresh: what's there now is the suggestion's new mark.
+        store.noteCleanedUp();
         return { status: "cleaned", freedBytes: cleaned.freedBytes };
       } finally {
         if (this.#writing === writing) this.#writing = undefined;

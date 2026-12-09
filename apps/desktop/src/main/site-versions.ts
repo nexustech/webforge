@@ -106,7 +106,7 @@ export function listVersions(
         store.readMeta("publishDestinations").map(({ id, name }) => [id, name]),
       );
       const keep = store.info.readOnly ? undefined : keepFor(store);
-      const reclaimable = keep === undefined ? undefined : store.reclaimable(keep);
+      const reclaimable = keep === undefined ? undefined : reclaimableOf(store, keep);
       return {
         status: "ok",
         versions: store.listVersions().map((version) => summaryOf(version, bytes, destinations)),
@@ -118,6 +118,19 @@ export function listVersions(
     },
     failed,
   );
+}
+
+/**
+ * What Clean up would give back of `store` (#2247), or `undefined` if the dry run fails: a
+ * suggestion is never worth losing the list over.
+ */
+function reclaimableOf(store: ProjectStore, keep: ReadonlySet<string>) {
+  try {
+    return store.reclaimable(keep);
+  } catch (error) {
+    logFailure("Webforge could not tell what Clean up would give back", error);
+    return undefined;
+  }
 }
 
 /** What {@link saveVersion} saves. */
