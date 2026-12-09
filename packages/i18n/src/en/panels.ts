@@ -221,7 +221,7 @@ export const panels = {
   "link.top": "Top of the page",
   "link.address": "Email address",
   "link.addressPlaceholder": "hello@example.com",
-  "link.subject": "Subject (optional)",
+  "link.subject": "Subject",
   "link.number": "Phone number",
   "link.numberPlaceholder": "+44 1234 567890",
   "link.url": "Web address",

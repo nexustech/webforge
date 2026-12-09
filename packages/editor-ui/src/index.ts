@@ -60,6 +60,7 @@ export {
   type FieldIds,
   type FieldProps,
   ImageChoice,
+  optionalLabel,
   TextInput,
   type TextInputProps,
 } from "./components/form/form.js";

@@ -44,6 +44,9 @@ export const shell = {
   "ui.form.fixErrors": "Some values can't be saved yet. Fix the ones marked, then save again.",
   // A form's fields most people can leave as they are, folded under a button (#1172).
   "ui.form.moreOptions": "More Options",
+  // The label of a field that may be left empty (UR-4, #1757), with its name. The only string
+  // that says "(optional)": a field is marked by the form, never in its own label.
+  "ui.form.optional": "{label} (optional)",
   // What a form says is wrong with a value, unless its schema says it its own way (2.21).
   "form.error.empty": "Fill in this field.",
   // Why a dialog's Save is off while a name is missing or taken (#1756): a Name dialog's, a

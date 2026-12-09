@@ -5,6 +5,8 @@ import {
   counted,
   cutShort,
   isE2eJob,
+  logArgs,
+  logLineText,
   RETRY_PAUSES_MS,
   RUN_LIMIT,
   readJobsPage,
@@ -112,5 +114,28 @@ describe("isE2eJob", () => {
     expect(isE2eJob("E2E (windows-latest, app-3)", "windows")).toBe(true);
     expect(isE2eJob("E2E (macos-latest, app-3)", "windows")).toBe(false);
     expect(isE2eJob("Storybook (editor-ui, 1/3)")).toBe(false);
+  });
+});
+
+describe("logArgs", () => {
+  it("lets gh print a job's log with its colours", () => {
+    expect(logArgs(9)).toEqual([
+      "api",
+      "--allow-escape-sequences",
+      "repos/{owner}/{repo}/actions/jobs/9/logs",
+    ]);
+  });
+});
+
+describe("logLineText", () => {
+  it("drops colours, a carriage return, the job's and step's names and the time stamp", () => {
+    const esc = String.fromCharCode(27);
+    expect(logLineText(`2026-12-08T02:31:00.1234567Z ${esc}[31m  1 failed${esc}[39m\r`)).toBe(
+      "  1 failed",
+    );
+    expect(logLineText("E2E (macos-latest, app-2)\tRun tests\t2026-12-08T02:31:00Z ok 3")).toBe(
+      "ok 3",
+    );
+    expect(logLineText("plain")).toBe("plain");
   });
 });

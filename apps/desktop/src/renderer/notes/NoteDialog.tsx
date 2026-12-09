@@ -34,6 +34,9 @@ export function NoteDialog({ open, item, note, onSave, onCancel }: NoteDialogPro
         maxLength: NOTE_MAX,
         placeholder: t("notes.placeholder"),
         help: t("notes.help"),
+        // Not marked "(optional)", though empty passes: an emptied note is resolved, which its
+        // help says, not a note left without words (#1757).
+        optional: false,
       },
     ],
     schema: z.string().max(NOTE_MAX),
