@@ -69,6 +69,9 @@ export const versions = {
   "versionHistory.unreadable.gone": "That version is no longer in this site. Choose another one.",
   "versionHistory.unreadable.newer":
     "That version was saved by a newer {appName}, so this one can't open it. Update {appName}, then try again.",
+  // A version saved by a prerelease before the site format's floor (5.53).
+  "versionHistory.unreadable.older":
+    "That version was saved by an earlier {appName}, so this one can't show, restore or publish it. Choose another one.",
   "versionHistory.unreadable.invalid": "That version can't be read. Choose another one.",
   "versionHistory.restore.notSaved":
     "{appName} couldn't save a version of the site as it is now, so nothing was restored. Free some space on the disk, then try again.",

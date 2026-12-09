@@ -6,8 +6,9 @@
 // Usage, after a change to the site format (a new migration in `packages/model/src/migrations.ts`):
 //   pnpm templates-upgrade
 //
-// The root script runs it with `--import ./tools/src/ts-imports.ts`, for the packages' relative
-// imports, then formats the files with Biome. A second run changes nothing.
+// Run it through `pnpm templates-upgrade`, never with node directly: the root script imports
+// `./tools/src/ts-imports.ts` for the packages' relative imports, and formats the files with Biome
+// afterwards, which this file doesn't. A second run changes nothing.
 
 import { upgradeTemplates } from "@webforge/templates/node";
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   migrateSite,
+  OLDEST_SITE_FORMAT,
   pageDocumentId,
   type SiteDoc,
   siteDocuments,
@@ -47,6 +48,7 @@ import {
   ASSET_COLUMNS,
   blobRowSchema,
   documentRowSchema,
+  recordedSiteFormat,
   siteFormatOf,
   toAssetInfo,
   toVersionInfo,
@@ -139,11 +141,15 @@ export class ProjectStore {
 
   private constructor(
     db: Database.Database,
-    info: ProjectInfo,
+    info: Omit<ProjectInfo, "olderSiteFormat">,
     hooks: Pick<OpenProjectOptions, "beforeFormatChange" | "timedWrite"> = {},
   ) {
     this.#db = db;
-    this.#info = info;
+    // Read from the file once, as it opens; `info` is never read from it again.
+    this.#info = {
+      ...info,
+      olderSiteFormat: !info.newerFormat && this.#olderSiteFormat(),
+    };
     this.#beforeFormatChange = info.readOnly ? undefined : hooks.beforeFormatChange;
     this.#timedWrite = hooks.timedWrite;
   }
@@ -268,6 +274,25 @@ export class ProjectStore {
     this.#unsavedMigration =
       storedVersion !== site.formatVersion && !this.#info.readOnly ? site : undefined;
     return site;
+  }
+
+  /**
+   * The site's format as the file stores it, not as {@link readSite} brings it up to date:
+   * `undefined` for a file with no site yet, or a site that records no valid format (damage, which
+   * reading the site reports as such). Opening checks it against the floor (5.53).
+   */
+  storedSiteFormat(): number | undefined {
+    const site = this.readDocument("site");
+    return recordedSiteFormat(site === undefined ? [] : [site]);
+  }
+
+  /**
+   * Whether the site was saved at a format before the floor (5.53): a valid one, below it. A file
+   * with no site, or a damaged one, isn't: reading it says what's wrong instead.
+   */
+  #olderSiteFormat(): boolean {
+    const format = this.storedSiteFormat();
+    return format !== undefined && format < OLDEST_SITE_FORMAT;
   }
 
   /**
@@ -748,7 +773,6 @@ export class ProjectStore {
     const keep = this.#beforeFormatChange;
     if (keep === undefined) return;
     if (this.#info.formatVersion >= FORMAT_VERSION && this.#unsavedMigration === undefined) return;
-    // The site's format as stored, not as `readSite` brought it up to date in memory.
     const site = this.readDocument("site");
     keep({
       fileFormat: this.#info.formatVersion,

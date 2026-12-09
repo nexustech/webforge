@@ -1,23 +1,15 @@
-import {
-  COLOR_ROLES,
-  createSite,
-  DEFAULT_THEME,
-  migrateSite,
-  type ThemeTokens,
-  themeTokensSchema,
-} from "@webforge/model";
+import { COLOR_ROLES, DEFAULT_THEME, type ThemeTokens, themeTokensSchema } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { THEME_PRESETS, themeCss } from "@webforge/themes";
-import daisyThemes from "daisyui/theme/object.js";
 import fc from "fast-check";
-import { compile } from "tailwindcss";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildSiteCss } from "../src/css.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
 
-// The site's CSS from its theme tokens (2.1): what daisyUI's own themes gave before must come out
-// the same, and every theme the model accepts must compile.
+// The site's CSS from its theme tokens (2.1): every theme the model accepts must compile. (That a
+// site migrated from a daisyUI theme looked as daisyUI drew it was checked here until 5.53 removed
+// the steps from those formats.)
 
 let resources: PipelineResources;
 
@@ -40,47 +32,10 @@ function themeVariables(css: string, name: string): Record<string, string> {
   );
 }
 
-/** daisyUI's built-in theme `name`, compiled as Webforge did before 2.1. */
-async function builtIn(name: string): Promise<string> {
-  const compiler = await compile(
-    [
-      "@layer theme, base, components, utilities;",
-      '@import "tailwindcss/theme.css" layer(theme);',
-      `@plugin "daisyui" { themes: ${name} --default; }`,
-    ].join("\n"),
-    {
-      base: "/",
-      loadStylesheet: async (id, base) => ({
-        path: id,
-        base,
-        content: resources.stylesheets[id] ?? "",
-      }),
-      loadModule: async (id, base) => ({ path: id, base, module: resources.daisyui as never }),
-    },
-  );
-  return compiler.build([]);
-}
-
-/** A format 4 site whose theme was daisyUI's `name`, as format 5 opens it. */
-function migrated(name: string): ThemeTokens {
-  const site = createSite({ name: "R", language: "en", homeTitle: "Home", notFoundTitle: "404" });
-  return migrateSite({ ...site, formatVersion: 4, theme: { name } }).theme;
-}
-
 const css = (theme: ThemeTokens) =>
   buildSiteCss(resources, { theme, candidates: ["btn"], fontsUrl: "../fonts/" });
 
 describe("themeCss in the site's stylesheet (2.1)", () => {
-  it.each(Object.keys(daisyThemes))(
-    "styles a site migrated from daisyUI's %s as daisyUI did",
-    async (name) => {
-      const before = themeVariables(await builtIn(name), name);
-      const after = themeVariables(await css(migrated(name)), name);
-
-      expect(after).toEqual(before);
-    },
-  );
-
   it("gives sections that invert the page a theme of their own", async () => {
     const compiled = await css(DEFAULT_THEME);
 

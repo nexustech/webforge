@@ -213,6 +213,17 @@ export const OpeningElsewhere: Story = {
   },
 };
 
+/** Chooses a file with Open, which fails: why it can't be opened shows above the list. */
+async function chooseAFileThatFails(canvasElement: HTMLElement) {
+  const open = await waitFor(() =>
+    [...canvasElement.querySelectorAll<HTMLButtonElement>("aside button")].find(
+      (each) => each.textContent === t("site.start.open"),
+    ),
+  );
+  open.click();
+  await waitFor(() => canvasElement.querySelector('main [role="alert"]'));
+}
+
 /** A file that isn't a site, chosen with Open: why, and what to choose, above the list (#1167). */
 export const NotASite: Story = {
   args: {
@@ -221,15 +232,23 @@ export const NotASite: Story = {
       open: async () => ({ status: "failed", reason: "not-a-project" }),
     },
   },
-  play: async ({ canvasElement }) => {
-    const open = await waitFor(() =>
-      [...canvasElement.querySelectorAll<HTMLButtonElement>("aside button")].find(
-        (each) => each.textContent === t("site.start.open"),
-      ),
-    );
-    open.click();
-    await waitFor(() => canvasElement.querySelector('main [role="alert"]'));
+  play: ({ canvasElement }) => chooseAFileThatFails(canvasElement),
+};
+
+/**
+ * A site from an early version, before the site format's floor (5.53): what it was, and the
+ * release that still opens it, above the list, beside Choose Another File…. In the app's smallest
+ * window, 960 × 600, where the message wraps.
+ */
+export const FromAnEarlyVersion: Story = {
+  tags: ["short-window"],
+  args: {
+    project: {
+      ...project(many),
+      open: async () => ({ status: "failed", reason: "older-format" }),
+    },
   },
+  play: ({ canvasElement }) => chooseAFileThatFails(canvasElement),
 };
 
 /** The Help tab: the shortcuts sheet and Try an example. */
