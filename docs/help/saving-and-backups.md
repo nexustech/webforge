@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 # Saving, copies and backups
@@ -62,6 +62,14 @@ When it keeps one, {appName} says so, with a **Save…** button. **File › Save
 ## A site from a newer version
 
 A site saved by a newer version of {appName} doesn't open in an older one. {appName} says it was saved by a newer version and asks you to update, and it changes nothing in the file.
+
+## A site from an early version
+
+A site saved by an early test version of {appName}, before version 0.6.0, doesn't open in this one. {appName} says so and changes nothing in the file. Open the site in {appName} 0.6.0, save it, then open it here.
+
+- **Versions** saved by those early versions can't be shown, restored or published. Version History says so if you choose one.
+- **A site's ZIP** made with an early version opens without those versions.
+- **Something copied** in an early version can't be pasted. Copy it again from a site open in this version.
 
 ## If {appName} closes unexpectedly
 
