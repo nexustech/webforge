@@ -2,10 +2,8 @@ import { t } from "@webforge/i18n/components";
 import {
   designAt,
   type ElementPlace,
-  elementsAt,
-  findNode,
+  elementAt,
   isPageIn,
-  type NodeDoc,
   pageEntryOf,
   pagePath,
   type SiteDoc,
@@ -20,13 +18,6 @@ import { elementKind, givenElementName } from "./labels.js";
 /** `"header"` or `"footer"` when that is where `on` is. */
 const layoutRegion = (on: ElementPlace): "header" | "footer" | undefined =>
   on === "header" ? "header" : on === "footer" ? "footer" : undefined;
-
-/**
- * The element `nodeId` kept `on`, at any depth, if it's there: in slots only, never in a list field's
- * items, such as a form field's options (#2199).
- */
-const elementAt = (site: SiteDoc, on: ElementPlace, nodeId: string): NodeDoc | undefined =>
-  findNode(elementsAt(site, on), (node) => node.props.id === nodeId);
 
 /** The component type a Puck id starts with: `FaqItem` of `FaqItem-1777…`. */
 const PUCK_ID = /^([A-Z][A-Za-z0-9]*)-/;

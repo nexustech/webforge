@@ -112,7 +112,7 @@ export function insertedAt(page: PageDoc, zone: string, index: number, node: Nod
           inside = true;
         }
       }
-      if (each.props.id === parentId && !Object.hasOwn(each.props, slot)) {
+      if (each.props.id === parentId && each.props[slot] === undefined) {
         props[slot] = insert([]);
         inside = true;
       }

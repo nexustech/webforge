@@ -327,6 +327,15 @@ export type ComponentLibrary = {
 };
 
 /**
+ * A component's fields in `library`, by its type: for `@webforge/model`'s `slotFieldsOf` and
+ * {@link secondOfOne}. None for a type the library doesn't have.
+ */
+export const libraryFields =
+  (library: ComponentLibrary) =>
+  (type: string): ComponentDef["fields"] | undefined =>
+    Object.hasOwn(library.components, type) ? library.components[type]?.fields : undefined;
+
+/**
  * A text field's content: the Site Settings value it is bound to (1.17), the field of the item
  * the page is (6.10a), else its own text. An empty binding shows the context's hint on the canvas
  * and nothing in the export. On a page that isn't an item, an item binding shows the own text.

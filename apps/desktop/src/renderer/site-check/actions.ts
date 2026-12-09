@@ -6,9 +6,9 @@ import {
   exampleFields,
   exampleKey,
   findNode,
+  isChildList,
   isDeviceName,
   isExample,
-  isNodeDoc,
   isPageIn,
   type NodeDoc,
   type PageEntry,
@@ -154,8 +154,8 @@ function firstHeading(nodes: readonly NodeDoc[]): string | undefined {
     const text = node.props[headingField(node.type)];
     if (typeof text === "string" && pageTitle(text) !== "") return pageTitle(text);
     for (const value of Object.values(node.props)) {
-      if (!Array.isArray(value)) continue;
-      const found = firstHeading(value.filter(isNodeDoc));
+      if (!isChildList(value)) continue;
+      const found = firstHeading(value);
       if (found !== undefined) return found;
     }
   }

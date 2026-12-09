@@ -5,7 +5,6 @@ import {
   copiedNodeId,
   copyHolding,
   findNode,
-  isNodeDoc,
   isSharedCopy,
   LAYER_NAME_MAX,
   NOTE_MAX,
@@ -18,6 +17,7 @@ import {
   type SharedCopyNode,
   type SharedSectionsDoc,
   type SiteDoc,
+  slotFieldsOf,
   type ThemeAnimations,
 } from "@webforge/model";
 import {
@@ -26,6 +26,7 @@ import {
   followsThemeAnimations,
   hasEntrance,
   holdsOverfullSlot,
+  libraryFields,
   overfillsSlots,
   sectionEntrance,
 } from "@webforge/site-components";
@@ -89,13 +90,7 @@ export type Layer = {
 
 /** The node lists inside `node`: its slots' contents, in field order. */
 function slotsOf(node: NodeDoc, library: ComponentLibrary): NodeDoc[][] {
-  const fields = library.components[node.type]?.fields ?? {};
-  return Object.entries(fields)
-    .filter(([, field]) => field.kind === "slot")
-    .map(([name]) => {
-      const value = node.props[name];
-      return Array.isArray(value) ? value.filter(isNodeDoc) : [];
-    });
+  return slotFieldsOf(node, libraryFields(library)).map(([, list]) => list);
 }
 
 /** The shared section a linked copy shows, if the site has it. */

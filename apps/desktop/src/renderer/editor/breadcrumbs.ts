@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import { copiedNodeId, isNodeDoc, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
+import { copiedNodeId, eachNode, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { sharedRegionOf, shownLayout } from "./shared-layout.js";
 import { copySelection } from "./shared-sections.js";
@@ -9,12 +9,8 @@ export type Crumb = { readonly id: string | null; readonly label: string };
 
 /** The nodes from one of `nodes` down to the node `id`, in its slots; none if it isn't there. */
 function pathTo(nodes: readonly NodeDoc[], id: string): NodeDoc[] | undefined {
-  for (const node of nodes) {
-    if (node.props.id === id) return [node];
-    for (const value of Object.values(node.props)) {
-      const inside = Array.isArray(value) ? pathTo(value.filter(isNodeDoc), id) : undefined;
-      if (inside !== undefined) return [node, ...inside];
-    }
+  for (const { node, ancestors } of eachNode(nodes)) {
+    if (node.props.id === id) return [...ancestors, node];
   }
   return undefined;
 }

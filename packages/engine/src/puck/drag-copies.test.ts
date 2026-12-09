@@ -73,10 +73,13 @@ describe("insertedAt", () => {
     expect(deep.content[1]).toBe(empty.content[1]);
   });
 
-  it("inserts into a slot that has no value yet (#1991)", () => {
+  it.each([
+    ["no value", { id: "cols" }],
+    ["a key that holds undefined, as Puck's data may", { id: "cols", columns: undefined }],
+  ])("inserts into a slot with %s (#1991)", (_, props) => {
     const bare: PageDoc = {
       root: { props: {} },
-      content: [node("s1", [{ type: "Columns", props: { id: "cols" } }]), node("s2", [])],
+      content: [node("s1", [{ type: "Columns", props }]), node("s2", [])],
     };
     const placed = insertedAt(bare, "cols:columns", 0, node("x"));
     const s1 = placed.content[0]?.props.content as NodeDoc[];

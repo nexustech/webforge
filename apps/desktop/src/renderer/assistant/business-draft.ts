@@ -4,7 +4,7 @@ import {
   factDetailsIn,
   factKeysIn,
   findNode,
-  isNodeDoc,
+  isChildList,
   languageTagSchema,
   markExamples,
   markTestimonial,
@@ -95,7 +95,7 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
           });
         }
         for (const value of Object.values(node.props)) {
-          if (Array.isArray(value)) walk(value.filter(isNodeDoc));
+          if (isChildList(value)) walk(value);
         }
       }
     };

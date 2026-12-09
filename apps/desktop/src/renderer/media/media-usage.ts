@@ -33,7 +33,9 @@ function placedIn(nodes: readonly NodeDoc[], library: ComponentLibrary, into: Se
       } else if (kind === "richtext" && typeof value === "string") {
         for (const link of richTextFileLinks(value)) into.add(link.mediaId);
       } else if (Array.isArray(value)) {
-        // Slots, and anything else that holds elements.
+        // Slots, and anything else that holds elements: item by item, whatever the array holds,
+        // not by the model's rule for child nodes (#1991). A picture counted as unused may be
+        // removed, so a node in an array that also holds something else counts too.
         placedIn(value.filter(isNodeDoc), library, into);
       }
     }

@@ -13,10 +13,10 @@ import {
   countOwnColorUses,
   DEFAULT_THEME,
   designAt,
+  eachNode,
   type FontRef,
   formatColorRef,
   type IsColorField,
-  isNodeDoc,
   isPageIn,
   isSharedCopy,
   type NodeDoc,
@@ -343,12 +343,7 @@ export function setToken(
 
 /** Every node in `nodes`, at any depth: in a section's content, a list's items. */
 function* everyNode(nodes: readonly NodeDoc[]): Generator<NodeDoc> {
-  for (const node of nodes) {
-    yield node;
-    for (const value of Object.values(node.props)) {
-      if (Array.isArray(value)) yield* everyNode(value.filter(isNodeDoc));
-    }
-  }
+  for (const { node } of eachNode(nodes)) yield node;
 }
 
 /**

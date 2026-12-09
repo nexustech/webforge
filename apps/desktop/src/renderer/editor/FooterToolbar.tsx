@@ -2,9 +2,10 @@ import { Button, cn } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
   findNode,
-  isNodeDoc,
+  isChildList,
   type NodeDoc,
   newId,
+  nodesIn,
   pastedCopies,
   type SiteDoc,
 } from "@webforge/model";
@@ -29,17 +30,12 @@ const footerOf = (site: SiteDoc): NodeDoc | undefined =>
   site.layout.footer.find((node) => node.type === "Footer");
 
 /** The Footer's columns, as the document holds them. */
-const columnsOf = (footer: NodeDoc | undefined): NodeDoc[] => {
-  const stored = footer?.props.columns;
-  return Array.isArray(stored) ? stored.filter(isNodeDoc) : [];
-};
+const columnsOf = (footer: NodeDoc | undefined): readonly NodeDoc[] =>
+  nodesIn(footer?.props.columns);
 
 /** How many elements the Footer's columns hold: what *Start from* replaces. */
 const elementsIn = (footer: NodeDoc | undefined): number =>
-  columnsOf(footer).reduce((sum, column) => {
-    const content = column.props.content;
-    return sum + (Array.isArray(content) ? content.filter(isNodeDoc).length : 0);
-  }, 0);
+  columnsOf(footer).reduce((sum, column) => sum + nodesIn(column.props.content).length, 0);
 
 /** `node` with its component's defaults under its own props, and the same for what it holds. */
 function withDefaults(library: ComponentLibrary, node: NodeDoc): NodeDoc {
@@ -48,7 +44,7 @@ function withDefaults(library: ComponentLibrary, node: NodeDoc): NodeDoc {
     ...node.props,
   };
   for (const [name, value] of Object.entries(props)) {
-    if (Array.isArray(value) && value.length > 0 && value.every(isNodeDoc)) {
+    if (isChildList(value)) {
       props[name] = value.map((child) => withDefaults(library, child));
     }
   }

@@ -3,7 +3,7 @@ import {
   type CollectionId,
   elementsAt,
   findNode,
-  isNodeDoc,
+  isChildList,
   isSharedCopy,
   LOOK_FIELDS,
   type NodeDoc,
@@ -128,7 +128,7 @@ function nodesOfType(
   return nodes.flatMap((node) => {
     const hidden = hiddenAbove || node.props.hidden === true;
     const inside = Object.values(node.props).flatMap((value) =>
-      Array.isArray(value) ? nodesOfType(value.filter(isNodeDoc), type, hidden) : [],
+      isChildList(value) ? nodesOfType(value, type, hidden) : [],
     );
     return node.type === type ? [{ node, hidden }, ...inside] : inside;
   });
