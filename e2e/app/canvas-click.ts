@@ -110,6 +110,8 @@ export async function clickOnCanvas(
   await expect(target).toBeVisible();
   await expect(target).toBeEnabled();
   if (!settle) {
+    // Into view first, as Playwright's click scrolls, so the point checked is the one clicked.
+    await target.scrollIntoViewIfNeeded();
     const covered = await coveredAt(target, options.position);
     if (covered !== null) throw new Error(`the click's point on its target hits ${covered}`);
     await target.click({ ...options, force: true });
