@@ -24,7 +24,9 @@ import { desktopDir } from "./launch.js";
  * in the model's chunk main reads site files with, and its export warning in the IPC contract;
  * again with 2% to spare. 1.53 MB with file format 3 (#1484, #1494): its schema and migration in
  * storage, which main opens site files with, a version's own name and whether it's kept in the
- * site's ZIP, and `versions:update` in the IPC contract; with 2% to spare.
+ * site's ZIP, and `versions:update` in the IPC contract; with 2% to spare. Since #2207 main's
+ * build leaves out JSDoc (licence comments and annotations stay), which took the graph from
+ * 1,554,282 bytes to 1,155,885; the budget is unchanged, so it has room again.
  */
 const BUDGET_BYTES = 1_555_000;
 

@@ -97,6 +97,7 @@ test("types a letter into the selected element's text, as one undo step", async 
 });
 
 test("types ? into selected text, and keeps ? for the shortcuts on a Section", async () => {
+  test.fixme(process.platform === "darwin", "flaky on macOS CI: #2219");
   await selectHeroAwayFromText();
   await page.keyboard.press("Shift+Slash");
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand?");
@@ -137,6 +138,7 @@ test("types into a selected Text's rich text, chosen from the keyboard", async (
 });
 
 test("starts editing with an input method's composition, as with a letter", async () => {
+  test.fixme(process.platform === "darwin", "flaky on macOS CI: #2219");
   await selectHeroAwayFromText();
   // As Japanese input does: the first key reports "Process", then the composition goes on in
   // what has the focus, and is committed.

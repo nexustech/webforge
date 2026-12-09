@@ -1,5 +1,6 @@
 import type { PageId, SiteDoc } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { levelIn } from "../check.js";
 import { findIn } from "../test-site.test-helper.js";
@@ -73,12 +74,14 @@ describe("privacy page (#855, PH5-1)", () => {
   });
 
   it("says what a site collects, for its privacy page to say", () => {
-    expect(siteCollects(testSite([testNode("ContactForm", "write")]))).toEqual({
+    expect(siteCollects(testSite([testNode("ContactForm", "write")]), CATALOGUE)).toEqual({
       messages: true,
       signups: false,
       visits: false,
     });
-    expect(siteCollects(withAnalytics(testSite([testNode("Newsletter", "news")])))).toEqual({
+    expect(
+      siteCollects(withAnalytics(testSite([testNode("Newsletter", "news")])), CATALOGUE),
+    ).toEqual({
       messages: false,
       signups: true,
       visits: true,

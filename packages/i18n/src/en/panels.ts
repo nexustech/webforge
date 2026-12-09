@@ -236,6 +236,16 @@ export const panels = {
     "This section's anchor ID can't be used in a link. Change it in the Edit panel's Advanced tab.",
   "link.label": "Label",
   "link.error.label": "Enter a label.",
+  // Why the link dialog's Save is off, by what's missing first (#1756).
+  "link.held.page": "No page chosen yet: choose one first.",
+  "link.held.email": "Not an email address yet: type one such as hello@example.com.",
+  "link.held.phone": "Not a phone number yet: use digits, spaces and an optional +.",
+  "link.held.url": "Not a web address yet: type one such as example.com.",
+  "link.held.file": "No file in Media yet: add one first, then link to it.",
+  "link.held.label": "No label yet: type one first.",
+  "link.held.other": "Not a link yet: fill in what's missing first.",
+  "link.held.section":
+    "This section can't be linked to: change its anchor ID in the Edit panel's Advanced tab.",
 
   // Menu (F-ED-17): the navigation menu editor in the Site panel.
   "menu.title": "Menu",

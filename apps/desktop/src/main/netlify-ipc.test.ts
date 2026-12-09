@@ -146,7 +146,7 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
       status: "saved",
       destination: { name: "Live", kind: "netlify", siteId: ROSAS, url: rosas.url },
     });
-    expect(store.readPublishDestinations()).toEqual([saved.destination]);
+    expect(store.readMeta("publishDestinations")).toEqual([saved.destination]);
     expect(await secrets.signInFor(store.info.projectId, saved.destination)).toEqual({
       signIn: { token: TOKEN },
       trust: {},
@@ -206,7 +206,7 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     });
 
     // The site file edited to name another site: no sign-in for it, to keep or to use.
-    store.writePublishDestinations([
+    store.writeMeta("publishDestinations", [
       { id, name: "Bakery", kind: "netlify", siteId: ROSAS, url: rosas.url },
     ]);
     expect(await invoke("netlify:sites", SESSION, { saved: id })).toEqual({

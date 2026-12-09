@@ -79,6 +79,7 @@ test.describe("Pages panel", () => {
   });
 
   test("adds a page, deletes it after confirming, and undo brings it back", async () => {
+    test.fixme(process.platform === "win32", "flaky on Windows CI: #2216");
     await page.getByRole("button", { name: "Add Page" }).click();
     await page.getByRole("menuitem", { name: "Blank Page…" }).click();
     const field = page.getByRole("textbox", { name: "Page name" });

@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { VersionReason } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { ProjectFileError, ProjectStore, SiteFileWriter } from "../src/index.js";
+import { collectGarbageAt } from "./support/collect-garbage.js";
 
 // The storage writer's connection (R13b, ADR 0013): it writes imports, pasted and downloaded files
 // beside the store's own connection, with the content fingerprint, so the file still opens, and
@@ -42,15 +45,87 @@ const asset = (mediaId: string) => ({
   originalName: "shop.jpg",
 });
 
+/**
+ * Versions saved oldest first, from a site's ZIP as `addVersion` adds them, with ids chosen so the
+ * table's key (`id`) orders them neither as saved nor the reverse; two deleted, so rowids have
+ * gaps; and two publishes on the same date, so which one the live site came from rests on rowid
+ * by both of `LIVE_SITE_VERSIONS`' rules (#2205). Gives the file's path.
+ */
+function projectWithVersions(): string {
+  const path = createProject();
+  const store = ProjectStore.open(path);
+  store.saveSite(testSite());
+  const saved: [string, VersionReason][] = [
+    ["v6", "daily"],
+    ["v3", "on-publish"],
+    ["v8", "daily"],
+    ["v1", "on-publish"],
+    ["v5", "manual"],
+    ["v2", "daily"],
+    ["v7", "manual"],
+    ["v4", "daily"],
+  ];
+  for (const [index, [id, reason]] of saved.entries()) {
+    const createdAt = `2026-11-0${index + 1}T09:00:00.000Z`;
+    store.addVersion({ id, name: id, reason, createdAt }, [
+      { id: "theme", kind: "theme", content: { preset: "light" } },
+    ]);
+  }
+  const publish = { destinationId: "d1", publishedAt: "2026-11-09T10:00:00.000Z" } as const;
+  store.recordPublish("v3", { ...publish, check: "live" });
+  store.recordPublish("v1", { ...publish, check: "live" });
+  store.deleteVersion("v8");
+  store.deleteVersion("v5");
+  // Garbage, so the clean-up has something to collect as well as the space to give back.
+  store.putBlob(new Uint8Array(64 * 1024).fill(3), "image/png");
+  store.close();
+  return path;
+}
+
+/**
+ * What orders the versions of the file at `path`: Version History's list, newest first, with the
+ * versions the live site came from; the versions left once pruning keeps two of Webforge's, on a
+ * copy; and each version's rowid.
+ */
+function versionOrder(path: string) {
+  const store = ProjectStore.open(path);
+  const listed = store.listVersions().map(({ id, liveSite }) => ({ id, liveSite }));
+  store.close();
+  const copy = join(tempDir(), "pruned.wforge");
+  copyFileSync(path, copy);
+  const pruning = ProjectStore.open(copy);
+  pruning.pruneAutoVersions(2);
+  const pruned = pruning.listVersions().map(({ id }) => id);
+  pruning.close();
+  return { listed, pruned, rowids: rowsOf(path, "SELECT id, rowid FROM versions ORDER BY id") };
+}
+
+/**
+ * Copies the versions of the file at `path` back into their table in key order, as a VACUUM that
+ * renumbered rowids would leave it: what the tests of the order must tell apart (#2205).
+ */
+function renumberInKeyOrder(path: string): void {
+  const db = new Database(path);
+  try {
+    db.exec(`BEGIN;
+      CREATE TEMP TABLE copied AS SELECT * FROM versions;
+      DELETE FROM versions;
+      INSERT INTO versions SELECT * FROM copied ORDER BY id;
+      COMMIT;`);
+  } finally {
+    db.close();
+  }
+}
+
 describe("SiteFileWriter", () => {
   it("stores an import beside an open store, which reads it, and the file still opens", () => {
     const path = createProject();
     const store = ProjectStore.open(path);
     const writer = SiteFileWriter.open(path);
 
-    const hash = writer.put(asset("shop"));
+    const [hash = ""] = writer.putAll([{ asset: asset("shop") }]);
     // The same bytes again: one blob, a second asset naming it.
-    expect(writer.put(asset("again"))).toBe(hash);
+    expect(writer.putAll([{ asset: asset("again") }])).toEqual([hash]);
     writer.close();
 
     expect(hash).toBe(sha(photo));
@@ -112,12 +187,12 @@ describe("SiteFileWriter", () => {
   it("leaves an import nothing in the site names to garbage collection", () => {
     const path = createProject();
     const writer = SiteFileWriter.open(path);
-    const hash = writer.put(asset("shop"));
+    const [hash = ""] = writer.putAll([{ asset: asset("shop") }]);
     writer.close();
 
     const store = ProjectStore.open(path);
     try {
-      expect(store.collectGarbage().blobs).toBe(1);
+      expect(collectGarbageAt(path).blobs).toBe(1);
       expect(store.hasBlob(hash)).toBe(false);
       expect(store.readAsset("shop")).toBeUndefined();
     } finally {
@@ -232,7 +307,7 @@ describe("SiteFileWriter", () => {
     const store = ProjectStore.open(path);
     store.putBlob(new Uint8Array(8 * 1024 * 1024).fill(3), "image/png");
     // Collected at an earlier close, which left the space free.
-    expect(store.collectGarbage().blobs).toBe(1);
+    expect(collectGarbageAt(path).blobs).toBe(1);
     store.close();
     const before = readFileSync(path);
     const modified = statSync(path).mtimeMs;
@@ -322,5 +397,70 @@ describe("SiteFileWriter", () => {
 
     expect(() => SiteFileWriter.open(path)).toThrow(ProjectFileError);
     expect(() => SiteFileWriter.open(join(tempDir(), "missing.wforge"))).toThrow();
+  });
+
+  it("writes only blobs and assets, which every format keeps the same way (#1992)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.saveSite(testSite());
+    store.saveVersion("First", "manual");
+    store.writeMeta("editorMode", "content");
+    store.close();
+    // Versions with their rowids, which order Version History (#2205); the others have none.
+    const rowsOfOthers = () => [
+      rowsOf(path, "SELECT * FROM meta ORDER BY key"),
+      rowsOf(path, "SELECT * FROM documents ORDER BY id"),
+      rowsOf(path, "SELECT rowid, * FROM versions ORDER BY rowid"),
+    ];
+    const others = rowsOfOthers();
+
+    const writer = SiteFileWriter.open(path);
+    writer.putAll([{ asset: asset("shop") }]);
+    writer.putBlobs([{ data: new Uint8Array([9, 9]), mime: "image/png" }], {
+      mediaId: "pasted",
+      originalName: "pasted.png",
+    });
+    writer.cleanUp({ vacuum: "always" });
+    writer.close();
+
+    expect(rowsOfOthers()).toEqual(others);
+    // The file still opens: the fingerprint `stamped` recorded matches its rows.
+    expect(() => ProjectStore.open(path).close()).not.toThrow();
+  });
+  // Version History's order, the live site's versions and pruning all rest on `versions`' implicit
+  // rowid, which SQLite says a VACUUM may change in a table without an INTEGER PRIMARY KEY. The
+  // bundled SQLite keeps them; this fails on an upgrade that doesn't, and the fix is then an
+  // explicit order (a `seq` column, with a format step). A failure on the rowids alone, with the
+  // list, the live site's versions and pruning unchanged, is harmless: say, rowids renumbered in
+  // their own order, which closes the gaps. Then only the rowids' check needs changing.
+  it("keeps the versions' order through a clean-up's VACUUM (#2205)", () => {
+    const path = projectWithVersions();
+    const before = versionOrder(path);
+
+    const writer = SiteFileWriter.open(path);
+    expect(writer.cleanUp({ vacuum: "always" })).toMatchObject({ blobs: 1, vacuumed: true });
+    writer.close();
+
+    expect(before.listed.map(({ id }) => id)).toEqual(["v4", "v7", "v2", "v1", "v3", "v6"]);
+    expect(before.listed.filter(({ liveSite }) => liveSite).map(({ id }) => id)).toEqual(["v1"]);
+    expect(before.pruned).toEqual(["v4", "v7", "v2", "v1"]);
+    expect(versionOrder(path)).toEqual(before);
+  });
+
+  it("tells renumbered versions apart, so the test above can fail (#2205)", () => {
+    const path = projectWithVersions();
+    const before = versionOrder(path);
+
+    renumberInKeyOrder(path);
+    const after = versionOrder(path);
+
+    // The same versions, each check finding the change on its own.
+    expect(after.listed.map(({ id }) => id).sort()).toEqual(
+      before.listed.map(({ id }) => id).sort(),
+    );
+    expect(after.listed.map(({ id }) => id)).not.toEqual(before.listed.map(({ id }) => id));
+    expect(after.listed.filter(({ liveSite }) => liveSite).map(({ id }) => id)).toEqual(["v3"]);
+    expect([...after.pruned].sort()).not.toEqual([...before.pruned].sort());
+    expect(after.rowids).not.toEqual(before.rowids);
   });
 });
