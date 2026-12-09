@@ -409,7 +409,7 @@ test.describe("keyboard and floating add", () => {
     const box = await section.boundingBox();
     if (box === null) throw new Error("Section not visible");
     // The Section's bottom padding selects the Section itself.
-    await section.click({ force: true, position: { x: 10, y: box.height - 4 } });
+    await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
 
     await canvas().getByRole("button", { name: "Add a section here" }).click();
     await page

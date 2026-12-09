@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
-import { settled, stillForFrames } from "./settled.js";
+import { coveredAt, settled, stillForFrames } from "./settled.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -67,7 +67,14 @@ export async function settledFit(page: Page): Promise<string> {
 const STILL_MS = 15_000;
 
 /** What a canvas click takes: Playwright's click options, but never `force`, which this decides. */
-type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial">;
+type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial"> & {
+  /**
+   * `false` for a click that must be made at once, such as one straight after typing (ADR 0004):
+   * no waiting for the target to settle and hold still, but the point must still hit it, once
+   * ({@link coveredAt}), so a click something covers fails rather than landing there (#2238).
+   */
+  readonly settle?: boolean;
+};
 
 /**
  * Clicks `target` on the canvas as a user does (#465). Puck's wrapper around each element takes
@@ -82,10 +89,12 @@ type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "fo
  *   (#1850), once any dialog that has just closed is gone (#1478).
  * - and still across two animation frames just before the click, or settled again
  *   ({@link stillForFrames}, #2130).
+ *
+ * With `settle: false`, only the point is checked, once, and the click is made at once.
  */
 export async function clickOnCanvas(
   target: Locator,
-  options: CanvasClickOptions = {},
+  { settle = true, ...options }: CanvasClickOptions = {},
 ): Promise<void> {
   // A dialog fades out over the editor once it has closed, and until it's gone the window takes no
   // clicks: its overlay holds the pointer, and the page has it turned off. An open dialog's overlay
@@ -100,7 +109,13 @@ export async function clickOnCanvas(
   ).toHaveCount(0);
   await expect(target).toBeVisible();
   await expect(target).toBeEnabled();
-  const settle = () =>
+  if (!settle) {
+    const covered = await coveredAt(target, options.position);
+    if (covered !== null) throw new Error(`the click's point on its target hits ${covered}`);
+    await target.click({ ...options, force: true });
+    return;
+  }
+  const settleTarget = () =>
     settled(
       target,
       "the click's target",
@@ -109,7 +124,7 @@ export async function clickOnCanvas(
   // One deadline for settling again, well inside a test's time, so its own message is the one a
   // failure gives.
   const until = Date.now() + timeForRun(STILL_MS);
-  let box = await settle();
+  let box = await settleTarget();
   while (!(await stillForFrames(target))) {
     if (Date.now() > until) {
       throw new Error(
@@ -117,7 +132,7 @@ export async function clickOnCanvas(
       );
     }
     console.log("[settle] the click's target moved as it was about to be clicked (#2130)");
-    box = await settle();
+    box = await settleTarget();
   }
   const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
   await target.click({ ...options, position, force: true });
@@ -161,9 +176,12 @@ export async function selectSection(
   await expect(target).toBeVisible();
   const first = await target.boundingBox();
   if (first === null) throw new Error("Section not visible");
+  // Near its bottom-left corner, in its bottom padding: clear of what the canvas lays over a section.
+  // The spacing grips sit near the middle of each edge, the floating + below the bottom edge's
+  // middle, and a selected element's bar and the text's format bar along the top of what they're for.
   const at = { x: 10, y: first.height - 16 };
   const box = await settled(target, "the section", { at });
-  await target.click({ force: true, position: { x: 10, y: box.height - 16 } });
+  await clickOnCanvas(target, { position: { x: 10, y: box.height - 16 } });
   await expect(
     page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
       name,

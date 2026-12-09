@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
@@ -38,7 +39,7 @@ async function leaveText(): Promise<void> {
   const section = canvas().locator(".site-section");
   const box = await section.boundingBox();
   if (box === null) throw new Error("Section not visible");
-  await section.click({ force: true, position: { x: 10, y: box.height - 4 } });
+  await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
 }
 
 /** Puts the caret in the starter text, in the real Tiptap editor. */

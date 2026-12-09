@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite, type PageId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 
@@ -133,7 +134,7 @@ test("follows no link on the canvas, from a click or Enter: the canvas stays on 
   for (const name of ["Find us", "our cake shop"]) {
     const link = canvas.getByRole("link", { name });
     // Where a person clicks: on the element, which Puck's overlay covers.
-    await link.click({ force: true });
+    await clickOnCanvas(link);
     await link.focus();
     await page.keyboard.press("Enter");
     expect(await where(), name).toBe(before);
