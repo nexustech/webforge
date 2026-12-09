@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Click text and type (LF-17, #1178, the UX/UI review's F6): with an element selected whose own
@@ -22,6 +23,15 @@ test.beforeEach(async () => {
     .getByRole("button", { name: "Hero" })
     .click();
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand");
+  // The section's preview card must not open over the canvas, where it would take the next click
+  // (#2219). Two things open it, each after a delay: the pointer resting on the Hero's button, and
+  // the keyboard's focus on it (Radix's trigger, 400 ms on). So the pointer leaves the list, which
+  // ends the first's wait, and the focus leaves whatever has it, which ends the second's; the
+  // click lands on Puck's handle over the button, so here the focus is still on the Sections tab.
+  // With neither waiting, the card is closed and stays so.
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(page.locator('[data-slot="hover-card-content"]')).toHaveCount(0);
 });
 
 test.afterEach(async () => {
@@ -39,13 +49,28 @@ const actionBar = () => canvas().locator('[class*="_ActionBar_"]').first();
 
 /**
  * Selects the Hero by a click on its own space, away from its text: nothing takes typing yet. The
- * click lands on Puck's overlay over the section, as a person's does, so it's forced past
- * Playwright's check that nothing covers the section.
+ * click checks the point is the canvas's and still ({@link clickOnCanvas}): a forced click on what
+ * covers it (the Add panel's preview card, #2219) leaves the keyboard's focus in the editor, where
+ * a typed `?` opens the shortcut sheet. Adding the Hero already selected it, so the panel's heading
+ * says nothing of the click: the canvas frame's focus does.
  */
 async function selectHeroAwayFromText() {
-  await canvas()
-    .locator(".site-hero")
-    .click({ position: { x: 8, y: 8 }, force: true });
+  await clickOnCanvas(canvas().locator(".site-hero"), { position: { x: 8, y: 8 } });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const active = document.activeElement;
+          if (active === document.querySelector(".editor__canvas iframe"))
+            return "the canvas frame";
+          if (active === null) return "nothing";
+          // What has it instead, so a failure says (#20).
+          const classes = active.getAttribute("class");
+          return `${active.tagName.toLowerCase()}${classes === null ? "" : ` (${classes})`}`;
+        }),
+      { message: "the canvas frame has the keyboard's focus" },
+    )
+    .toBe("the canvas frame");
   await expect(right().getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
   // The canvas has drawn the selection, as someone sees it before typing.
   await expect(actionBar()).toBeVisible();
@@ -85,10 +110,7 @@ test("types a letter into the selected element's text, as one undo step", async 
   // Once something else is selected, the typing is one step, as typing's always is (D1). Not
   // before: while the Hero stays selected, typing after a pause of a second or more is undone
   // chunk by chunk, as on a slow runner between the first character and the rest.
-  await canvas()
-    .locator(".site-section")
-    .first()
-    .click({ position: { x: 8, y: 8 }, force: true });
+  await clickOnCanvas(canvas().locator(".site-section").first(), { position: { x: 8, y: 8 } });
   await expect(right().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
   await expect(steps()).toHaveCount(before + 1);
   await expect(steps().first()).toHaveText("Edited Hero title");
@@ -97,7 +119,6 @@ test("types a letter into the selected element's text, as one undo step", async 
 });
 
 test("types ? into selected text, and keeps ? for the shortcuts on a Section", async () => {
-  test.fixme(process.platform === "darwin", "flaky on macOS CI: #2219");
   await selectHeroAwayFromText();
   await page.keyboard.press("Shift+Slash");
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand?");
@@ -105,10 +126,7 @@ test("types ? into selected text, and keeps ? for the shortcuts on a Section", a
   await page.keyboard.press("Escape");
 
   // The starter page's Section has no text of its own: its Heading and Text are inside it.
-  await canvas()
-    .locator(".site-section")
-    .first()
-    .click({ position: { x: 8, y: 8 }, force: true });
+  await clickOnCanvas(canvas().locator(".site-section").first(), { position: { x: 8, y: 8 } });
   await expect(right().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
   await expect(actionBar()).toBeVisible();
   await page.keyboard.press("Shift+Slash");
@@ -119,10 +137,7 @@ test("types into a selected Text's rich text, chosen from the keyboard", async (
   await left().getByRole("tab", { name: "Undo History" }).click();
   const before = await steps().count();
   // The starter Section, then its first element (the Heading) and the one beside it (the Text).
-  await canvas()
-    .locator(".site-section")
-    .first()
-    .click({ position: { x: 8, y: 8 }, force: true });
+  await clickOnCanvas(canvas().locator(".site-section").first(), { position: { x: 8, y: 8 } });
   await page.keyboard.press("ControlOrMeta+ArrowDown");
   await page.keyboard.press("ControlOrMeta+ArrowRight");
   await expect(right().getByRole("heading", { name: "Text", exact: true })).toBeVisible();
@@ -133,12 +148,16 @@ test("types into a selected Text's rich text, chosen from the keyboard", async (
     "Tell visitors what you do and why they will love it.Open daily.",
   );
   await page.keyboard.press("Escape");
+
+  // Once something else is selected, the typing is one step, as in the letter's test above: while
+  // the Text stays selected, a slow runner's pause mid-typing undoes it chunk by chunk.
+  await clickOnCanvas(canvas().locator(".site-hero"), { position: { x: 8, y: 8 } });
+  await expect(right().getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
   await expect(steps()).toHaveCount(before + 1);
   await expect(steps().first()).toHaveText("Edited Text text");
 });
 
 test("starts editing with an input method's composition, as with a letter", async () => {
-  test.fixme(process.platform === "darwin", "flaky on macOS CI: #2219");
   await selectHeroAwayFromText();
   // As Japanese input does: the first key reports "Process", then the composition goes on in
   // what has the focus, and is committed.

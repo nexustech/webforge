@@ -145,6 +145,10 @@
       "plugins": ["./tools/biome/no-branded-id-cast.grit"]
     },
     {
+      "includes": ["e2e/**/*.ts", "!e2e/app/canvas-click.ts"],
+      "plugins": ["./tools/biome/no-forced-click.grit"]
+    },
+    {
       "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",

@@ -3,7 +3,7 @@
   "category": null,
   "example": false,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "My site",
@@ -24,9 +24,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -236,12 +233,17 @@
           "h": 12.094
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Inter",
           "fallback": "sans-serif"
         },
         "body": {
+          "family": "Inter",
+          "fallback": "sans-serif"
+        },
+        "accent": {
           "family": "Inter",
           "fallback": "sans-serif"
         }
@@ -342,7 +344,8 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "Thanks for visiting."
+            "text": "Thanks for visiting.",
+            "columns": []
           }
         }
       ]
@@ -366,6 +369,7 @@
             {
               "type": "Section",
               "props": {
+                "id": "section-3",
                 "padding": {
                   "top": "l",
                   "bottom": "l"
@@ -374,22 +378,22 @@
                   {
                     "type": "Heading",
                     "props": {
+                      "id": "heading-1",
                       "text": "Welcome",
                       "size": "large",
-                      "id": "heading-1",
                       "lookAlign": "centre"
                     }
                   },
                   {
                     "type": "Text",
                     "props": {
-                      "text": "<p>Say in a sentence or two who you are and what you offer.</p><p>Then add sections from the Add panel: photos, opening hours, prices, a contact form.</p>",
                       "id": "text-2",
+                      "text": "<p>Say in a sentence or two who you are and what you offer.</p><p>Then add sections from the Add panel: photos, opening hours, prices, a contact form.</p>",
                       "lookAlign": "centre"
                     }
                   }
                 ],
-                "id": "section-3"
+                "contentWidth": "medium"
               }
             }
           ]
@@ -434,7 +438,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -458,6 +463,7 @@
             {
               "type": "Section",
               "props": {
+                "id": "section-6",
                 "padding": {
                   "top": "l",
                   "bottom": "l"
@@ -466,20 +472,20 @@
                   {
                     "type": "Heading",
                     "props": {
+                      "id": "heading-4",
                       "text": "About",
-                      "size": "large",
-                      "id": "heading-4"
+                      "size": "large"
                     }
                   },
                   {
                     "type": "Text",
                     "props": {
-                      "text": "<p>Tell visitors your story: how you started, and what you care about.</p>",
-                      "id": "text-5"
+                      "id": "text-5",
+                      "text": "<p>Tell visitors your story: how you started, and what you care about.</p>"
                     }
                   }
                 ],
-                "id": "section-6"
+                "contentWidth": "medium"
               }
             }
           ]
@@ -503,6 +509,7 @@
             {
               "type": "Section",
               "props": {
+                "id": "section-9",
                 "padding": {
                   "top": "l",
                   "bottom": "l"
@@ -511,20 +518,20 @@
                   {
                     "type": "Heading",
                     "props": {
+                      "id": "heading-7",
                       "text": "Contact",
-                      "size": "large",
-                      "id": "heading-7"
+                      "size": "large"
                     }
                   },
                   {
                     "type": "Text",
                     "props": {
-                      "text": "<p>Say how visitors can reach you, and when.</p>",
-                      "id": "text-8"
+                      "id": "text-8",
+                      "text": "<p>Say how visitors can reach you, and when.</p>"
                     }
                   }
                 ],
-                "id": "section-9"
+                "contentWidth": "medium"
               }
             }
           ]
@@ -545,24 +552,25 @@
       "items": [
         {
           "id": "9gS2Heh9OTl6p6VL",
+          "hidden": false,
           "kind": "page",
-          "pageId": "rGHPx2spN9bt6gzT",
-          "hidden": false
+          "pageId": "rGHPx2spN9bt6gzT"
         },
         {
           "id": "GEUKi3EtzQNtW0kv",
+          "hidden": false,
           "kind": "page",
-          "pageId": "K4cfSv8BKMoOABI8",
-          "hidden": false
+          "pageId": "K4cfSv8BKMoOABI8"
         },
         {
           "id": "LpnWAOlo4CMLfyJx",
+          "hidden": false,
           "kind": "page",
-          "pageId": "ldcll6V6B7wXrS1t",
-          "hidden": false
+          "pageId": "ldcll6V6B7wXrS1t"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

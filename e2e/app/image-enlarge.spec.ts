@@ -6,6 +6,7 @@ import { chromium, type ElectronApplication, expect, type Page, test } from "@pl
 import { createSite, type MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
+import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { openPreview } from "./sites.js";
 
@@ -88,7 +89,7 @@ test("selects the Image clicked on the canvas, opening nothing and following no 
   const link = canvas().getByRole("link", { name: NAME });
 
   // Where a person clicks: on the picture, which Puck's overlay covers.
-  await link.click({ force: true });
+  await clickOnCanvas(link);
   await link.focus();
   await page.keyboard.press("Enter");
 

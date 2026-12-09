@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { createSite, type MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto, minimalDocx } from "@webforge/test-utils";
+import { expectGone } from "./gone.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
@@ -408,7 +409,11 @@ test("warns before deleting a placed image, shows a placeholder, undoes it, and 
   // Deleted again, the export leaves the place out: no picture, no image files.
   await panel.getByRole("button", { name: "Shop front.jpg" }).click();
   await panel.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  // Closed before the export, so a press it didn't take says so here, with what kept it, not as
+  // a click on Export that waits out its time behind it (#2216).
+  await expectGone(confirm, "The confirmation to delete “Shop front.jpg”");
   const folder = join(dir, "exported");
   await stubFileDialogs(running(), folder);
   expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");

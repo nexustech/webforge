@@ -316,7 +316,7 @@ No control has the browser's `title` (`pnpm ui-strings` checks the renderer, `ed
 
 ## The site format
 
-A change to what a site file may hold (a new value in a select, a new component, a renamed field) bumps `SITE_FORMAT_VERSION` with a migration step and fixtures ([ADR 0012](adr/0012-site-format-migrations.md)). **A PR that changes the format takes the next number on `main` and never reuses one; a step that does nothing is fine.** Two PRs that bump at once conflict on the number, and the second takes the next one. Gathering every change before a release under one number was considered and dropped (#1644, 28 Nov 2026): later PRs would edit an earlier PR's step, and builds between releases would hold sites changed in different ways under the same number.
+A change to what a site file may hold (a new value in a select, a new component, a renamed field) bumps `SITE_FORMAT_VERSION` with a migration step and fixtures ([ADR 0012](adr/0012-site-format-migrations.md)). It then runs `pnpm templates-upgrade`, so the templates are stored at the new format: a templates test fails until it does (#1998). **A PR that changes the format takes the next number on `main` and never reuses one; a step that does nothing is fine.** Two PRs that bump at once conflict on the number, and the second takes the next one. Gathering every change before a release under one number was considered and dropped (#1644, 28 Nov 2026): later PRs would edit an earlier PR's step, and builds between releases would hold sites changed in different ways under the same number.
 
 ## Tests and stories
 
