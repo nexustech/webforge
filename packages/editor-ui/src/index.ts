@@ -145,6 +145,7 @@ export {
   DisabledReason,
   LabelWithReason,
   reasonRow,
+  reasonsShown,
   tipWithReason,
 } from "./components/ui/disabled-reason.js";
 export {

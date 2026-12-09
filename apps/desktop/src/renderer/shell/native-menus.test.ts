@@ -110,6 +110,20 @@ describe("macOS's menu bar (LF-13)", () => {
     expect(appChannels.setNativeMenus.request.safeParse([menus]).success).toBe(true);
   });
 
+  it("shows a run's shared reason once, under its last item, as the title bar does (#2187)", () => {
+    const registry = createCommandRegistry();
+    const none = reason("shell.disabled.noSelection");
+    for (const id of ["edit.cut", "edit.copy"]) {
+      registry.register({ id, label: id, menu: "edit", ...availability(none), run: vi.fn() });
+    }
+
+    const items = nativeMenusOf(registry)[0]?.items;
+    expect(items?.map((item) => [item.id, item.enabled, item.reason])).toEqual([
+      ["edit.cut", false, undefined],
+      ["edit.copy", false, "Nothing selected: select an element first."],
+    ]);
+  });
+
   it("lists a submenu's commands under the item that opens it, the schema's way (3.18)", () => {
     const { registry } = setUp();
     registry.register({ id: "site.openRecent", label: "Open Recent", menu: "file", run: vi.fn() });

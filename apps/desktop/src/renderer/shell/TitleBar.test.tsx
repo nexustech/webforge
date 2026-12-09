@@ -355,6 +355,30 @@ describe("TitleBar", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Redo (Ctrl+Shift+Z)");
   });
 
+  it("shows a run of items' shared reason once, under the last, each described by it (#2187)", async () => {
+    const registry = createCommandRegistry();
+    const none = reason("shell.disabled.noSelection");
+    for (const [id, label] of [
+      ["edit.cut", "Cut"],
+      ["edit.copy", "Copy"],
+    ] as const) {
+      registry.register({ id, label, menu: "edit", ...availability(none), run: vi.fn() });
+    }
+    registry.register({ id: "edit.paste", label: "Paste", menu: "edit", run: vi.fn() });
+    renderTitleBar(registry);
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const cut = screen.getByRole("menuitem", { name: /^Cut/ });
+    const copy = screen.getByRole("menuitem", { name: /^Copy/ });
+    // Each is described by it, for a screen reader on any of them.
+    expect(cut.getAttribute("aria-description")).toBe(none);
+    expect(copy.getAttribute("aria-description")).toBe(none);
+    // Seen once, under the run's last: Paste, available, ends the run.
+    expect(cut.textContent).not.toContain(none);
+    expect(copy.textContent).toContain(none);
+    expect(screen.getByRole("menuitem", { name: /^Paste/ }).textContent).not.toContain(none);
+  });
+
   it("lists commands in the app menu, by menu", async () => {
     const registry = createCommandRegistry();
     const exportSite = vi.fn();

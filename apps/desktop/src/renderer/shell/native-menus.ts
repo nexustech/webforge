@@ -1,7 +1,9 @@
+import { reasonsShown } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
+import { reasonOf } from "./CommandLabel.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import {
   type Command,
@@ -43,13 +45,14 @@ const MENUS: readonly {
  * A command as an item of macOS's menu bar: its full label or label, whether it can run and why
  * not (#1010), and its keys.
  */
-const nativeItem = (command: Command) => ({
+const nativeItem = (command: Command, reasonShown: boolean) => ({
   id: command.id,
   // The step Undo and Redo will take back or make again (#1739): macOS shows it whole, up to a
   // length no step of the editor's reaches, which keeps it inside what main takes.
   label: shortened(command.fullLabel ?? command.label, NATIVE_LABEL_SHOWN),
   enabled: command.enabled !== false,
-  ...(command.enabled === false ? { reason: command.disabledReason } : {}),
+  // Under the last of a run sharing it only (#2187; product owner), as the title bar's menus do.
+  ...(command.enabled === false && reasonShown ? { reason: command.disabledReason } : {}),
   ...(command.shortcut === undefined ? {} : { accelerator: electronAccelerator(command.shortcut) }),
 });
 
@@ -59,28 +62,38 @@ const nativeItem = (command: Command) => ({
  */
 export function nativeMenusOf(registry: Pick<CommandRegistry, "list">): NativeMenus {
   const commands = registry.list();
-  return MENUS.map(({ id, label }) => ({
-    id,
-    label: label(),
-    items: inGroups(
+  return MENUS.map(({ id, label }) => {
+    const entries = inGroups(
       id,
       menuEntries(commands, (command) =>
         id === "app" ? APP_MENU.has(command.id) : command.menu === id && !APP_MENU.has(command.id),
       ),
-    ).map(({ command, submenu, separated }) => ({
-      ...nativeItem(command),
-      // A group's first item (#1016).
-      ...(separated ? { separated: true as const } : {}),
-      ...(submenu.length === 0
-        ? {}
-        : {
-            submenu: submenu.map((each) => ({
-              ...nativeItem(each),
-              ...(each.separated === true ? { separated: true as const } : {}),
-            })),
-          }),
-    })),
-  })).filter((menu) => menu.items.length > 0);
+    );
+    const shown = reasonsShown(
+      entries,
+      (entry) => reasonOf(entry.command),
+      (entry) => entry.separated,
+    );
+    return {
+      id,
+      label: label(),
+      items: entries.map(({ command, submenu, separated }, index) => ({
+        ...nativeItem(command, shown[index] === true),
+        // A group's first item (#1016).
+        ...(separated ? { separated: true as const } : {}),
+        ...(submenu.length === 0 ? {} : { submenu: nativeSubmenu(submenu) }),
+      })),
+    };
+  }).filter((menu) => menu.items.length > 0);
+}
+
+/** A submenu's items, a run sharing one reason showing it once as the menus' do (#2187). */
+function nativeSubmenu(submenu: readonly Command[]) {
+  const shown = reasonsShown(submenu, reasonOf, (each) => each.separated === true);
+  return submenu.map((each, index) => ({
+    ...nativeItem(each, shown[index] === true),
+    ...(each.separated === true ? { separated: true as const } : {}),
+  }));
 }
 
 /** The editor's Undo and Redo, which are the text's own in a dialog. */
