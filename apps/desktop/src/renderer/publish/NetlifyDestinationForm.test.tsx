@@ -192,8 +192,8 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     const { onSave, user, field, save, connect } = setUp();
     await connect("nfp_token");
     await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
-    await user.type(field("New site's name"), " rosas-shop ");
-    await user.type(field("Name"), "The shop");
+    await user.type(field("New site's name (optional)"), " rosas-shop ");
+    await user.type(field("Name (optional)"), "The shop");
     await save();
 
     expect(onSave).toHaveBeenCalledWith({

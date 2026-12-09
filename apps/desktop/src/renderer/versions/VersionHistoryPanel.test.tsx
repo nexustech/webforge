@@ -201,7 +201,9 @@ describe("the Version History panel (4.6)", () => {
 
     await choose("The old menu", t("versionHistory.rename"));
     const dialog = await screen.findByRole("dialog", { name: t("versionHistory.rename.title") });
-    const field = within(dialog).getByRole("textbox", { name: t("versionHistory.rename.name") });
+    const field = within(dialog).getByRole("textbox", {
+      name: `${t("versionHistory.rename.name")} ${t("ui.form.optional")}`,
+    });
     expect((field as HTMLInputElement).value).toBe("The old menu");
     expect(
       within(dialog).getByText(
@@ -232,7 +234,9 @@ describe("the Version History panel (4.6)", () => {
     expect(within(dialog).queryByText(hint)).toBeNull();
 
     await userEvent.type(
-      within(dialog).getByRole("textbox", { name: t("versionHistory.rename.name") }),
+      within(dialog).getByRole("textbox", {
+        name: `${t("versionHistory.rename.name")} ${t("ui.form.optional")}`,
+      }),
       " opening",
     );
     expect(await within(dialog).findByText(hint)).toBeTruthy();

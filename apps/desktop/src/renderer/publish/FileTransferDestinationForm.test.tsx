@@ -107,10 +107,10 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     expect(asked().slice(6, -2)).toEqual([
       "Control panel",
       "Connection",
-      "Port",
+      "Port (optional)",
       "Folder",
-      "Web address",
-      "Name",
+      "Web address (optional)",
+      "Name (optional)",
       "Redirect old addresses on Apache hosts (.htaccess)",
     ]);
   });
@@ -188,7 +188,7 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     await fill("Host", "ftp.rosasbakery.co.uk");
     await fill("User name", "rosa");
     await fill("Password", "test-only-password");
-    await fill("Web address", "https://www.rosasbakery.co.uk");
+    await fill("Web address (optional)", "https://www.rosasbakery.co.uk");
     await save();
 
     expect(onSave).toHaveBeenCalledWith({
@@ -309,7 +309,9 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
 
   it("starts a new destination at the site's web address, from Site Settings (#1014)", () => {
     const { field } = setUp(undefined, undefined, undefined, "https://www.rosasbakery.co.uk");
-    expect((field("Web address") as HTMLInputElement).value).toBe("https://www.rosasbakery.co.uk");
+    expect((field("Web address (optional)") as HTMLInputElement).value).toBe(
+      "https://www.rosasbakery.co.uk",
+    );
   });
 
   it("warns once before plain FTP, and remembers it for the destination on this computer (S2)", async () => {
@@ -528,7 +530,7 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
 
   it("names the destination as typed", async () => {
     const { fill, save, onSave } = setUp();
-    await fill("Name", "  My shop  ");
+    await fill("Name (optional)", "  My shop  ");
     await fill("Host", "ftp.rosasbakery.co.uk");
     await fill("User name", "rosa");
     await fill("Password", "test-only-password");

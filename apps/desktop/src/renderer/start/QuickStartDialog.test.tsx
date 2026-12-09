@@ -87,6 +87,8 @@ const check = (label: string) =>
   [...document.querySelectorAll<HTMLLabelElement>("label")]
     .find((each) => each.textContent?.startsWith(label))
     ?.querySelector<HTMLInputElement>("input");
+/** A field's label as shown for one that may be left empty (UR-4, #1757). */
+const optional = (label: string) => `${label} ${t("ui.form.optional")}`;
 const field = (label: string) =>
   [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].find(
     (each) => each.labels?.[0]?.textContent === label,
@@ -171,8 +173,8 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     // Colours and details.
     expect(shownStep()).toContain(t("quickStart.step.details"));
     await pickColour(t("quickStart.colours.colour"), "#c0392b");
-    await type(field(t("site.settings.phone")), " +44 1234 567890 ");
-    await type(field(t("site.settings.webAddress")), "https://rosas.example");
+    await type(field(optional(t("site.settings.phone"))), " +44 1234 567890 ");
+    await type(field(optional(t("site.settings.webAddress"))), "https://rosas.example");
     expect(document.body.textContent).toContain(t("quickStart.searchNote"));
     await click(t("quickStart.create"));
 
@@ -277,7 +279,7 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
   it("stops Create on the last step while a detail is in the wrong form, saying why", async () => {
     const { onCreate } = await render({ initialStep: "details" });
 
-    await type(field(t("site.settings.webAddress")), "http://rosas.example");
+    await type(field(optional(t("site.settings.webAddress"))), "http://rosas.example");
     await goTo(t("quickStart.step.business"));
     await click(t("quickStart.create"));
 
@@ -285,7 +287,7 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     expect(shownStep()).toContain(t("quickStart.step.details"));
     expect(document.body.textContent).toContain(t("site.settings.error.webAddress"));
     // Shown where it is: the field with the problem has the focus.
-    expect(document.activeElement).toBe(field(t("site.settings.webAddress")));
+    expect(document.activeElement).toBe(field(optional(t("site.settings.webAddress"))));
   });
 
   it("takes the logo's colours, read here, and says when a picture can't be read", async () => {

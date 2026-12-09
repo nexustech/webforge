@@ -92,7 +92,7 @@ test("Ctrl/Cmd+Z in Site Settings' text undoes the text, not the site's last ste
   await expect(name).not.toHaveValue("Rosa's Bakery");
   // An email field too, whose caret browsers don't report (#425 review).
   await dialog.getByRole("tab", { name: "Contact & hours" }).click();
-  const email = dialog.getByLabel("Email address", { exact: true });
+  const email = dialog.getByLabel("Email address (optional)", { exact: true });
   await email.click();
   await email.pressSequentially("hi@rosas.co", { delay: 20 });
   await page.keyboard.press("ControlOrMeta+z");

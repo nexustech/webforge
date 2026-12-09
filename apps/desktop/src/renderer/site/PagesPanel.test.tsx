@@ -365,7 +365,7 @@ describe("PagesPanel (F-ED-13)", () => {
     await openMenu("Team");
     await userEvent.click(screen.getByRole("menuitem", { name: "Page Settings…" }));
     const dialog = screen.getByRole("dialog", { name: "Settings for “Team”" });
-    const slug = within(dialog).getByRole("textbox", { name: "File name" });
+    const slug = within(dialog).getByRole("textbox", { name: "File name (optional)" });
     await userEvent.clear(slug);
     await userEvent.type(slug, "Our Team");
     expect(within(dialog).getByText("File name: company/our-team.html")).toBeTruthy();
@@ -378,7 +378,7 @@ describe("PagesPanel (F-ED-13)", () => {
     // The description is on its own tab (#1443).
     await userEvent.click(within(dialog).getByRole("tab", { name: "Search engines" }));
     await userEvent.type(
-      within(dialog).getByRole("textbox", { name: "Description" }),
+      within(dialog).getByRole("textbox", { name: "Description (optional)" }),
       "Who we are",
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -423,7 +423,9 @@ describe("PagesPanel (F-ED-13)", () => {
     await openMenu("Page not found");
     await userEvent.click(screen.getByRole("menuitem", { name: "Page Settings…" }));
     const dialog = screen.getByRole("dialog");
-    const file = within(dialog).getByRole("textbox", { name: "File name" }) as HTMLInputElement;
+    const file = within(dialog).getByRole("textbox", {
+      name: "File name (optional)",
+    }) as HTMLInputElement;
     expect(file.value).toBe("404.html");
     expect(file.disabled).toBe(true);
     expect(within(dialog).queryByRole("checkbox", { name: "Hide in menu" })).toBeNull();
@@ -434,7 +436,7 @@ describe("PagesPanel (F-ED-13)", () => {
     expect(
       (
         within(screen.getByRole("dialog")).getByRole("textbox", {
-          name: "File name",
+          name: "File name (optional)",
         }) as HTMLInputElement
       ).value,
     ).toBe("index.html");

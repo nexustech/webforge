@@ -45,7 +45,10 @@ describe("registerPageSettingsCommand (3.17)", () => {
     // On General, as the command opens it; the description is on Search engines (#1443).
     expect(dialog.getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
     await userEvent.click(dialog.getByRole("tab", { name: "Search engines" }));
-    await userEvent.type(dialog.getByRole("textbox", { name: "Description" }), "Who we are.");
+    await userEvent.type(
+      dialog.getByRole("textbox", { name: "Description (optional)" }),
+      "Who we are.",
+    );
     await userEvent.click(dialog.getByRole("button", { name: "Save" }));
 
     expect(session.history.document.getState().pages[about]?.settings.description).toBe(
@@ -85,7 +88,7 @@ describe("registerPageSettingsCommand (3.17)", () => {
 
     const tab = dialog.getByRole("tab", { name: "Search engines" });
     expect(tab.getAttribute("aria-selected")).toBe("true");
-    expect(dialog.getByRole("textbox", { name: "Description" })).toBeDefined();
+    expect(dialog.getByRole("textbox", { name: "Description (optional)" })).toBeDefined();
     // General's fields aren't drawn until its tab is chosen.
     expect(dialog.queryByRole("textbox", { name: "Title" })).toBeNull();
   });
@@ -104,7 +107,9 @@ describe("registerPageSettingsCommand (3.17)", () => {
     act(() => pageSettings.show("search"));
     dialog = await openedDialog("Settings for “About”");
     await waitFor(() =>
-      expect(document.activeElement).toBe(dialog.getByRole("textbox", { name: "Description" })),
+      expect(document.activeElement).toBe(
+        dialog.getByRole("textbox", { name: "Description (optional)" }),
+      ),
     );
   });
 
@@ -142,7 +147,7 @@ describe("registerPageSettingsCommand (3.17)", () => {
     await userEvent.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(search);
     expect(search.getAttribute("aria-selected")).toBe("true");
-    expect(dialog.getByRole("textbox", { name: "Description" })).toBeDefined();
+    expect(dialog.getByRole("textbox", { name: "Description (optional)" })).toBeDefined();
   });
 
   it("removes the command and the dialog when asked", () => {

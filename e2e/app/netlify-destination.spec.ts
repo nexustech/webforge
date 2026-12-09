@@ -179,7 +179,7 @@ test("makes a new Netlify site for the destination, named as asked (4.4b)", asyn
   const { publish, form } = await addNetlify(page, netlify);
   await form.getByLabel("Netlify site").selectOption({ label: "A new site" });
   await form.getByLabel("New site's name").fill("rosas-new");
-  await form.getByLabel("Name", { exact: true }).fill("Rosa's shop");
+  await form.getByLabel("Name (optional)", { exact: true }).fill("Rosa's shop");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toBeHidden();
 
