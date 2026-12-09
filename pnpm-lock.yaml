@@ -1341,6 +1341,9 @@ importers:
       '@webforge/mcp-bridge':
         specifier: workspace:*
         version: link:../packages/mcp-bridge
+      '@webforge/templates':
+        specifier: workspace:*
+        version: link:../packages/templates
       '@webforge/themes':
         specifier: workspace:*
         version: link:../packages/themes

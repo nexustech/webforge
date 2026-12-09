@@ -25,7 +25,13 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { overlayContrastIssue, THEME_PRESETS } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { businessDetailsSchema } from "../src/business.js";
-import { readTemplate, readTemplates, TEMPLATES_DIR } from "../src/node.js";
+import {
+  currentTemplateJson,
+  readTemplate,
+  readTemplates,
+  TEMPLATES_DIR,
+  upgradeTemplates,
+} from "../src/node.js";
 import { insertRecipePage, PAGE_RECIPES, recipesFor } from "../src/recipes.js";
 import {
   BLANK_TEMPLATE_ID,
@@ -369,6 +375,35 @@ describe("readTemplate (2.14a)", () => {
     // A template.json that fails its schema.
     writeFileSync(join(dir, "other", "template.json"), JSON.stringify({ id: "cafe" }));
     expect(() => readTemplate("other", dir)).toThrow();
+  });
+});
+
+describe("templates at the current site format (#1998)", () => {
+  const tempDir = tempDirFactory("webforge-templates-");
+  const stored = (dir: string, id: string): unknown =>
+    JSON.parse(readFileSync(join(dir, id, "template.json"), "utf8"));
+
+  it("are each stored as the app reads them, so none is migrated when read", () => {
+    for (const id of TEMPLATE_IDS) {
+      const raw = stored(TEMPLATES_DIR, id);
+      expect(currentTemplateJson(raw), `${id} is behind: run pnpm templates-upgrade`).toEqual(raw);
+    }
+  });
+
+  it("are rewritten by pnpm templates-upgrade when behind, and left alone once current", () => {
+    const dir = tempDir();
+    for (const id of TEMPLATE_IDS) {
+      cpSync(join(TEMPLATES_DIR, id, "template.json"), join(dir, id, "template.json"));
+    }
+    const blank = stored(dir, "blank") as { site: Record<string, unknown> };
+    // Format 5 → 6 only changes a Section's padding sizes, which Blank's don't depend on.
+    const older = { ...blank, site: { ...blank.site, formatVersion: 5 } };
+    writeFileSync(join(dir, "blank", "template.json"), JSON.stringify(older));
+
+    expect(upgradeTemplates(dir)).toContain("blank");
+    expect(stored(dir, "blank")).toEqual(currentTemplateJson(older));
+    expect(stored(dir, "blank")).toMatchObject({ site: { formatVersion: SITE_FORMAT_VERSION } });
+    expect(upgradeTemplates(dir)).toEqual([]);
   });
 });
 

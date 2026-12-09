@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sameJson } from "@webforge/model";
 import {
   imageManifestSchema,
   TEMPLATE_IDS,
@@ -47,4 +48,29 @@ export function readTemplate(id: string, dir: string = TEMPLATES_DIR): TemplateF
 /** Every template the app ships ({@link TEMPLATE_IDS}), from `dir`. */
 export function readTemplates(dir: string = TEMPLATES_DIR): TemplateFolder[] {
   return TEMPLATE_IDS.map((id) => readTemplate(id, dir));
+}
+
+/**
+ * A template's `template.json` as the app reads it (#1998): its site migrated to the current site
+ * format and validated by {@link templateSchema}, as JSON. A template stored like this is read
+ * without a migration, and shows the shape its components' props have today.
+ */
+export function currentTemplateJson(raw: unknown): unknown {
+  return JSON.parse(JSON.stringify(templateSchema.parse(raw)));
+}
+
+/**
+ * Rewrites each template's `template.json` in `dir` at the current site format (#1998), as
+ * `pnpm templates-upgrade` does after the format moves on: {@link currentTemplateJson}, written
+ * only where it differs. Returns the ids it changed, so a second run changes none.
+ */
+export function upgradeTemplates(dir: string = TEMPLATES_DIR): string[] {
+  return TEMPLATE_IDS.filter((id) => {
+    const file = join(dir, id, "template.json");
+    const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+    const current = currentTemplateJson(raw);
+    if (sameJson(raw, current)) return false;
+    writeFileSync(file, `${JSON.stringify(current, null, 2)}\n`);
+    return true;
+  });
 }
