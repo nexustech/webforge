@@ -45,6 +45,12 @@ export type FieldProps = {
    */
   readonly reserveError?: boolean;
   /**
+   * Whether its error is read out as it appears: its line is a polite live region, `off` once
+   * said. For a form that shows a field's error as it's left (#1756), so a screen reader hears it
+   * on the way to the next field. Left out, the line is no live region.
+   */
+  readonly announce?: boolean;
+  /**
    * Draws the control, spreading `control` on it so the label, hint and error belong to it. A
    * group of controls (radios, a field renderer of the Edit panel) is named by `labelId` instead,
    * with `aria-labelledby`; a field renderer is described by the hint's and error's ids in `ids`.
@@ -63,6 +69,7 @@ export function Field({
   error,
   layout = "stacked",
   reserveError = false,
+  announce,
   children,
 }: FieldProps) {
   const id = useId();
@@ -103,7 +110,15 @@ export function Field({
           },
         )}
       </div>
-      <ErrorText id={errorId} message={error} className={right} reserve={reserveError} />
+      {announce === undefined ? (
+        <ErrorText id={errorId} message={error} className={right} reserve={reserveError} />
+      ) : (
+        // Always there, so the error's appearing in it is heard; `contents`, so the error still
+        // lays out as the field's row, and an empty one adds no gap.
+        <div className="contents" aria-live={announce ? "polite" : "off"}>
+          <ErrorText id={errorId} message={error} className={right} reserve={reserveError} />
+        </div>
+      )}
       {hint !== undefined && (
         <p id={hintId} className={cn("m-0 text-2xs text-muted-foreground", right)}>
           {hint}
