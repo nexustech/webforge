@@ -1299,7 +1299,10 @@ describe("a counted text (AS-1, 5.54)", () => {
     expect(field.hasAttribute("maxlength")).toBe(false);
     fireEvent.change(field, { target: { value: "a".repeat(125) } });
     expect((field as HTMLTextAreaElement).value).toHaveLength(125);
-    expect(screen.getByText(t("form.count", { count: 125, max: 100 }))).toBeTruthy();
+    // Over the limit in the error's colour, as the words say it.
+    expect(screen.getByText(t("form.count", { count: 125, max: 100 })).className).toContain(
+      "text-destructive-text",
+    );
   });
 
   it("reads out its count at 80%, 95% and over the limit, from a region there before (§8.5)", () => {

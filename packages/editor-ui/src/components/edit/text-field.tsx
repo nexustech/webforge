@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { cn } from "../../lib/cn.js";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
@@ -18,8 +19,10 @@ const COUNT_NEARLY = 0.95;
  */
 function countAnnouncement(length: number, max: number): string {
   if (length > max) return t("form.countOver", { max });
-  if (length >= max * COUNT_NEARLY) return t("form.countUsed", { percent: 95, max });
-  if (length >= max * COUNT_FROM) return t("form.countUsed", { percent: 80, max });
+  if (length >= max * COUNT_NEARLY)
+    return t("form.countUsed", { percent: Math.round(COUNT_NEARLY * 100), max });
+  if (length >= max * COUNT_FROM)
+    return t("form.countUsed", { percent: Math.round(COUNT_FROM * 100), max });
   return "";
 }
 
@@ -52,7 +55,14 @@ export function TextField({
     const max = field.counted === true && field.multiline === true ? field.maxLength : undefined;
     const count =
       max !== undefined && stored.length >= max * COUNT_FROM ? (
-        <p id={countId} className="m-0 text-2xs text-muted-foreground">
+        // Over the limit in the error's colour, as the words and the status region say it too.
+        <p
+          id={countId}
+          className={cn(
+            "m-0 text-2xs",
+            stored.length > max ? "text-destructive-text" : "text-muted-foreground",
+          )}
+        >
           {t("form.count", { count: stored.length, max })}
         </p>
       ) : null;
