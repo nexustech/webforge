@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
+import { expectGone } from "./gone.js";
 import { launchDesktopApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
@@ -100,7 +101,7 @@ test.describe("Pages panel", () => {
     await confirm.getByRole("button", { name: "Delete Page" }).click();
     // Closed first: while it's open, the window behind it is hidden from the accessibility tree,
     // so the page's button would count as gone whether or not it is (#2216).
-    await expect(confirm).toHaveCount(0);
+    await expectGone(confirm, "The confirmation “Delete page “About us”?”");
 
     await expect(pageButton("About us")).toHaveCount(0, UNTIL_SAVED);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
