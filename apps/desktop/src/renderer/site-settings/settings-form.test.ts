@@ -1,5 +1,10 @@
 import { t } from "@webforge/i18n";
-import { defaultSiteSettings, type MediaId, type SiteSettings } from "@webforge/model";
+import {
+  defaultSiteSettings,
+  type MediaId,
+  type SiteSettings,
+  STYLE_BRIEF_MAX,
+} from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import {
@@ -412,6 +417,13 @@ describe("the site's labels in the owner's words (6.12, CC-1)", () => {
     expect(trimmed.ok && trimmed.settings.general.styleBrief).toBe("Bold, for students.");
     const cleared = checkSettings(edit(full, { styleBrief: " " }), full);
     expect(cleared.ok && cleared.settings.general).not.toHaveProperty("styleBrief");
+    // The box has no hard cap, so a long paste stays whole: Save says it's too long (§9.1).
+    expect(
+      checkSettings(edit(full, { styleBrief: "a".repeat(STYLE_BRIEF_MAX + 1) }), full),
+    ).toEqual({
+      ok: false,
+      errors: { "general.styleBrief": t("form.error.tooLong", { max: STYLE_BRIEF_MAX }) },
+    });
   });
 
   it("names the undo step for the style brief when only it changed (AS-1)", () => {

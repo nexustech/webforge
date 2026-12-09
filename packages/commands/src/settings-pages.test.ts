@@ -388,7 +388,9 @@ describe("the style brief (AS-1, 5.54)", () => {
   it("is given by outline once written, and none before", () => {
     const { host } = setup();
     const api = createCommandApi(host);
-    expect(api.query("outline", {})).not.toMatchObject({ data: { styleBrief: expect.anything() } });
+    const none = api.query("outline", {});
+    expect(none.status).toBe("done");
+    expect(none.status === "done" && none.data).not.toHaveProperty("styleBrief");
     const { host: briefed } = setup(true, (doc) => {
       doc.settings.general.styleBrief = "Warm and calm, for families.";
     });

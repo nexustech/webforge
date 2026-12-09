@@ -1293,6 +1293,33 @@ describe("a counted text (AS-1, 5.54)", () => {
     expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(count.id);
   });
 
+  it("keeps a paste longer than its limit whole, counting past it (§9.1)", () => {
+    render(<Host text="" />);
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    fireEvent.change(field, { target: { value: "a".repeat(125) } });
+    expect((field as HTMLTextAreaElement).value).toHaveLength(125);
+    expect(screen.getByText(t("form.count", { count: 125, max: 100 }))).toBeTruthy();
+  });
+
+  it("reads out its count at 80%, 95% and over the limit, from a region there before (§8.5)", () => {
+    render(<Host text="" />);
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    const said = (length: number) => {
+      fireEvent.change(field, { target: { value: "a".repeat(length) } });
+      return status.textContent;
+    };
+    expect(said(79)).toBe("");
+    expect(said(80)).toBe(t("form.countUsed", { percent: 80, max: 100 }));
+    // The same words on each key within a step, so nothing more is read out.
+    expect(said(94)).toBe(t("form.countUsed", { percent: 80, max: 100 }));
+    expect(said(95)).toBe(t("form.countUsed", { percent: 95, max: 100 }));
+    expect(said(100)).toBe(t("form.countUsed", { percent: 95, max: 100 }));
+    expect(said(101)).toBe(t("form.countOver", { max: 100 }));
+  });
+
   it("counts only in a text area, so a one-line field names no count that isn't there", () => {
     render(<Host text={"a".repeat(85)} multiline={false} />);
     expect(screen.queryByText(t("form.count", { count: 85, max: 100 }))).toBeNull();

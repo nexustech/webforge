@@ -166,9 +166,10 @@ export function registerProjectHandlers(
       throw new Error(`No template ${id}`);
     },
   } = options;
-  // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: in memory
-  // only, until that opening's editor takes it or another site opens here; only that opening can
-  // take it. Never written or logged.
+  // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: held here
+  // until that opening's editor takes it or another site opens here; only that opening can take
+  // it. The new site's file keeps it as its style brief (AS-1, 5.54, `fillNewSite`), which the
+  // person sees and changes in Site Settings. Never logged.
   let about: { readonly sessionId: string; readonly text: string } | undefined;
   /** A switch's result when a later one took its place while it waited (#1778). */
   const superseded = (): ProjectResult => ({ status: "canceled" });

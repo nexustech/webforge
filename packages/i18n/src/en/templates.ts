@@ -142,7 +142,7 @@ export const templates = {
     "One line, such as “Bread and cakes, baked every morning”. Search engines show it under your site's name.",
   "quickStart.about": "Tell us about your business",
   "quickStart.aboutHint":
-    "A few sentences: what you offer, who for, and what makes you different. Once your site opens, the assistant writes its home and About pages' words from this, for you to check. It's kept as your site's style brief, which the assistant and AI apps follow when they style it: change or clear it in Site Settings.",
+    "A few sentences: what you offer, who for, and what makes you different. Once your site opens, the assistant writes its home and About pages' words from this, for you to check. It's kept as your site's style brief, which the assistant and AI apps read before they style it: change or clear it in Site Settings.",
   // A look.
   "quickStart.templates": "Templates",
   "quickStart.templatesFor": "Templates for {type}",
