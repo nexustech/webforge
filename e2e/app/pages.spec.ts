@@ -79,7 +79,6 @@ test.describe("Pages panel", () => {
   });
 
   test("adds a page, deletes it after confirming, and undo brings it back", async () => {
-    test.fixme(process.platform === "win32", "flaky on Windows CI: #2216");
     await page.getByRole("button", { name: "Add Page" }).click();
     await page.getByRole("menuitem", { name: "Blank Page…" }).click();
     const field = page.getByRole("textbox", { name: "Page name" });
@@ -95,8 +94,13 @@ test.describe("Pages panel", () => {
     await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Delete page “About us”?" });
-    await expect(confirm).toBeVisible();
+    // Ready once it has put the focus on Cancel, as it does on opening: a press sooner was lost
+    // once, on Windows CI, leaving it open (#2216).
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
     await confirm.getByRole("button", { name: "Delete Page" }).click();
+    // Closed first: while it's open, the window behind it is hidden from the accessibility tree,
+    // so the page's button would count as gone whether or not it is (#2216).
+    await expect(confirm).toHaveCount(0);
 
     await expect(pageButton("About us")).toHaveCount(0, UNTIL_SAVED);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
