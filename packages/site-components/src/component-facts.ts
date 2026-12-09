@@ -18,8 +18,8 @@ export type BusinessFact = (typeof BUSINESS_FACTS)[number];
  */
 export type ShowsBusiness = readonly {
   readonly fact: BusinessFact;
-  readonly off?: string;
-  readonly ownField?: string;
+  readonly off?: string | undefined;
+  readonly ownField?: string | undefined;
 }[];
 
 /**
