@@ -207,9 +207,12 @@ jobs:
           elif matches '^(pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'; then
             # Electron and the native modules: a lockfile, workspace or patch change counts when a
             # line it adds or removes names one. A patch GitHub leaves out (too large) counts.
+            # electron-to-chromium is browserslist's table, not Electron.
             changed_lines=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq \
               '.[] | select(.filename | test("^(pnpm-lock\\.yaml|pnpm-workspace\\.yaml|patches/)")) | (.patch // "+electron (no patch)")')
-            if grep -E '^[+-]' <<< "$changed_lines" | grep -Eq 'electron|better-sqlite3'; then macos=true; else macos=false; fi
+            # Into a variable first: with pipefail, a pipe into `grep -q` fails when it stops early.
+            changed_lines=$(grep -E '^[+-]' <<< "$changed_lines" | grep -v 'electron-to-chromium' || true)
+            if grep -Eq 'electron|better-sqlite3' <<< "$changed_lines"; then macos=true; else macos=false; fi
           else
             macos=false
           fi
