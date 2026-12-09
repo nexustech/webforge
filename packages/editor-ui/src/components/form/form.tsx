@@ -109,8 +109,8 @@ export function Field({
       {announce === undefined ? (
         <ErrorText id={errorId} message={error} reserve={reserveError} />
       ) : (
-        // Always there, so the error's appearing in it is heard; `contents`, so the error still
-        // lays out as the field's row, and an empty one adds no gap.
+        // Always there, so the error's appearing in it is heard; `contents`, so it adds no box,
+        // and an empty one no gap.
         <div className="contents" aria-live={announce ? "polite" : "off"}>
           <ErrorText id={errorId} message={error} reserve={reserveError} />
         </div>

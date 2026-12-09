@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import { useState } from "react";
-import type { ListChange, ListItem } from "../edit/field-spec.js";
+import type { FieldKind, ListChange, ListItem } from "../edit/field-spec.js";
 import type { FormActions, FormField, FormIssue, FormSpec, FormValues } from "./form-spec.js";
 
 /** What saving a form gives: the checked value and the groups whose fields changed, or nothing. */
@@ -73,24 +73,55 @@ export function checkForm<V extends FormValues, Out>(
     : { issues };
 }
 
-/** The kinds a person types into, which can be left empty: the only ones marked as optional. */
-const EMPTIABLE: ReadonlySet<string> = new Set(["text", "number", "time", "code"]);
+/**
+ * Whether a kind can be marked as optional (UR-4, #1757): one typed into, whose value can be left
+ * empty. Not a list (it's empty with no items, which its own add button says) nor a choice, which
+ * always holds one. Every kind says which, so a new one must choose.
+ */
+const EMPTIABLE: Readonly<Record<FieldKind, boolean>> = {
+  text: true,
+  number: true,
+  time: true,
+  code: true,
+  list: false,
+  box: false,
+  classes: false,
+  image: false,
+  themeColor: false,
+  select: false,
+  toggle: false,
+  slider: false,
+  color: false,
+  spacing: false,
+  link: false,
+  icon: false,
+  choice: false,
+  multiChoice: false,
+  imageChoice: false,
+  action: false,
+  font: false,
+  pages: false,
+};
 
 /**
  * Whether `field` may be left empty (UR-4, #1757): as it says, or for a field typed into, whether
  * `values` with it emptied pass its checks, its own, the spec's and the schema's, so the mark can't
- * drift from them. A choice is never marked: it always holds one.
+ * drift from them. A choice is never marked: it always holds one. `problems` are `values`' own,
+ * which answer for a field that's empty already, as most are in a new site, with no check of its
+ * own.
  */
 export function optionalOf<V extends FormValues, Out>(
   spec: FormSpec<V, Out>,
   values: V,
   field: FormField,
+  problems: readonly FormIssue[],
 ): boolean {
   if (field.optional !== undefined) return field.optional;
-  if (!EMPTIABLE.has(field.kind)) return false;
+  if (!EMPTIABLE[field.kind as FieldKind]) return false;
   if (field.kind === "text" && field.validate?.("") !== undefined) return false;
-  const emptied = { ...values, [field.name]: "" } as V;
-  return issueOf(field, checkForm(spec, emptied).issues) === undefined;
+  const empty = values[field.name] === "";
+  const issues = empty ? problems : checkForm(spec, { ...values, [field.name]: "" } as V).issues;
+  return issueOf(field, issues) === undefined;
 }
 
 /** A path as a field's pattern: dotted, any list position as `*`. */

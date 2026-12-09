@@ -170,16 +170,15 @@ export function Form<V extends FormValues, Out>({
   const [quiet, setQuiet] = useState<ReadonlySet<string>>(() => new Set());
   // Whether each field may be left empty, found once, from the values it was first drawn with: a
   // field's mark doesn't come and go as the person types elsewhere.
-  const [optional, setOptional] = useState<ReadonlyMap<string, boolean>>(
-    () => new Map(fields.map((field) => [field.name, optionalOf(form.spec, form.values, field)])),
-  );
+  const [optional, setOptional] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const unmarked = fields.filter((field) => !optional.has(field.name));
   if (unmarked.length > 0) {
     setOptional(
       new Map([
         ...optional,
         ...unmarked.map(
-          (field) => [field.name, optionalOf(form.spec, form.values, field)] as const,
+          (field) =>
+            [field.name, optionalOf(form.spec, form.values, field, form.problems)] as const,
         ),
       ]),
     );
@@ -201,11 +200,7 @@ export function Form<V extends FormValues, Out>({
         if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
       }}
       onLeave={() => leave(field.name)}
-      onEnter={() => {
-        if (!quiet.has(field.name) && issueOf(field, issues) !== undefined) {
-          setQuiet(new Set([...quiet, field.name]));
-        }
-      }}
+      onEnter={() => setQuiet((before) => new Set(before).add(field.name))}
       announce={form.attempts === 0 && !quiet.has(field.name)}
       after={after[field.name]}
     />
@@ -541,7 +536,7 @@ function FormFieldRow({
   readonly onChange: (value: unknown) => void;
   /** The focus has left the field for another place in its form (#1756): see {@link watchLeaving}. */
   readonly onLeave: () => void;
-  /** The focus has come into the field. */
+  /** The focus has come into the field while it shows a problem. */
   readonly onEnter: () => void;
   /** Whether its error is read out as it appears ({@link Field}'s `announce`). */
   readonly announce: boolean;
@@ -566,12 +561,12 @@ function FormFieldRow({
   const wide = (node: ReactNode) => <div className={cn(WIDTH[field.width ?? "full"])}>{node}</div>;
   return (
     // The field and what's drawn after it, as one: going from a token to its Connect isn't
-    // leaving it. `contents`, so each still lays out as a row of the form's grid.
+    // leaving it. `contents`, so it adds no box, and no gap, of its own.
     // biome-ignore lint/a11y/noStaticElementInteractions: hears the focus leaving and entering the field (#1756), and takes no input itself.
     <div
       className="contents"
       onBlur={(event) => watchLeaving(event.currentTarget, event.relatedTarget, onLeave)}
-      onFocus={onEnter}
+      onFocus={error === undefined ? undefined : onEnter}
     >
       <Field
         name={field.name}

@@ -1,4 +1,4 @@
-import { Button, fieldControlClass, optionalLabel } from "@webforge/editor-ui";
+import { Button, TextInput } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId } from "react";
 import { NOTE_MAX_CHARS, type QuestionAnswer } from "../../shared/ipc/assistant.js";
@@ -94,18 +94,16 @@ export function QuestionCard({
               </li>
             ))}
           </ul>
-          <label className="flex flex-col gap-1">
-            {/* Marked as a form marks a field that may be left empty (UR-4, #1757). */}
-            <span>{optionalLabel(t("assistant.question.note"))}</span>
-            <input
-              type="text"
-              value={note}
-              maxLength={NOTE_MAX_CHARS}
-              disabled={busy}
-              className={fieldControlClass}
-              onChange={(event) => onNote(event.currentTarget.value)}
-            />
-          </label>
+          {/* A form's field, its label above it and marked as one that may be left empty (UR-4). */}
+          <TextInput
+            name="note"
+            label={t("assistant.question.note")}
+            optional
+            value={note}
+            maxLength={NOTE_MAX_CHARS}
+            disabled={busy}
+            onChange={onNote}
+          />
           <p className="m-0 text-muted-foreground">{t("assistant.question.orType")}</p>
         </>
       ) : (
