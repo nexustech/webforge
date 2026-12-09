@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
-import { settled, stillForFrames } from "./settled.js";
+import { coveredAt, settled, stillForFrames } from "./settled.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -67,7 +67,15 @@ export async function settledFit(page: Page): Promise<string> {
 const STILL_MS = 15_000;
 
 /** What a canvas click takes: Playwright's click options, but never `force`, which this decides. */
-type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial">;
+type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial"> & {
+  /**
+   * `false` for a click that must be made at once, such as one straight after typing (ADR 0004):
+   * no waiting for the target to settle and hold still, only the scroll into view (a couple of
+   * frames, as Playwright's own click), but the point must still hit it, once ({@link coveredAt}),
+   * so a click something covers fails rather than landing there (#2238).
+   */
+  readonly settle?: boolean;
+};
 
 /**
  * Clicks `target` on the canvas as a user does (#465). Puck's wrapper around each element takes
@@ -82,10 +90,12 @@ type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "fo
  *   (#1850), once any dialog that has just closed is gone (#1478).
  * - and still across two animation frames just before the click, or settled again
  *   ({@link stillForFrames}, #2130).
+ *
+ * With `settle: false`, only the point is checked, once, and the click is made at once.
  */
 export async function clickOnCanvas(
   target: Locator,
-  options: CanvasClickOptions = {},
+  { settle = true, ...options }: CanvasClickOptions = {},
 ): Promise<void> {
   // A dialog fades out over the editor once it has closed, and until it's gone the window takes no
   // clicks: its overlay holds the pointer, and the page has it turned off. An open dialog's overlay
@@ -100,7 +110,15 @@ export async function clickOnCanvas(
   ).toHaveCount(0);
   await expect(target).toBeVisible();
   await expect(target).toBeEnabled();
-  const settle = () =>
+  if (!settle) {
+    // Into view first, as Playwright's click scrolls, so the point checked is the one clicked.
+    await target.scrollIntoViewIfNeeded();
+    const covered = await coveredAt(target, options.position);
+    if (covered !== null) throw new Error(`the click's point on its target hits ${covered}`);
+    await target.click({ ...options, force: true });
+    return;
+  }
+  const settleTarget = () =>
     settled(
       target,
       "the click's target",
@@ -109,7 +127,7 @@ export async function clickOnCanvas(
   // One deadline for settling again, well inside a test's time, so its own message is the one a
   // failure gives.
   const until = Date.now() + timeForRun(STILL_MS);
-  let box = await settle();
+  let box = await settleTarget();
   while (!(await stillForFrames(target))) {
     if (Date.now() > until) {
       throw new Error(
@@ -117,7 +135,7 @@ export async function clickOnCanvas(
       );
     }
     console.log("[settle] the click's target moved as it was about to be clicked (#2130)");
-    box = await settle();
+    box = await settleTarget();
   }
   const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
   await target.click({ ...options, position, force: true });
@@ -146,10 +164,14 @@ export async function editOnCanvas(field: Locator): Promise<void> {
 }
 
 /**
- * Selects `section` (the page's first Section by default) by clicking it 10 px in from its left and
- * 16 px up from its bottom, in its bottom padding, once it has settled with that point its own: a
- * grip or the floating + there would take the click (#1831). Waits for the Edit panel to show it,
- * headed `name`: another section, a Hero say, is named for its kind.
+ * Selects `section` (the page's first Section by default) by clicking its own padding, once it has
+ * settled, at the first of four points near its corners that nothing covers: 10 px in from its
+ * left or right, 16 px from its bottom or top. What the canvas lays over a section moves with what
+ * is selected, so the point is measured, not guessed: a grip or the floating + (#1831), or a
+ * selected element's bar, which starts at the element's left edge, above it or below it, and on
+ * Linux, with the text's format menu, spans the whole padding (#2238). Fails, saying what covers
+ * each point, if all four are. Waits for the Edit panel to show it, headed `name`: another
+ * section, a Hero say, is named for its kind.
  */
 export async function selectSection(
   page: Page,
@@ -159,11 +181,33 @@ export async function selectSection(
   const target =
     section ?? page.frameLocator(".editor__canvas iframe").locator(".site-section").first();
   await expect(target).toBeVisible();
-  const first = await target.boundingBox();
-  if (first === null) throw new Error("Section not visible");
-  const at = { x: 10, y: first.height - 16 };
-  const box = await settled(target, "the section", { at });
-  await target.click({ force: true, position: { x: 10, y: box.height - 16 } });
+  await target.scrollIntoViewIfNeeded();
+  const box = await settled(target, "the section", { at: false });
+  const corners = [
+    { name: "bottom-left", x: 10, y: box.height - 16 },
+    { name: "bottom-right", x: box.width - 10, y: box.height - 16 },
+    { name: "top-left", x: 10, y: 16 },
+    { name: "top-right", x: box.width - 10, y: 16 },
+  ];
+  const covered: string[] = [];
+  let point: (typeof corners)[number] | undefined;
+  for (const corner of corners) {
+    const hit = await coveredAt(target, corner);
+    if (hit === null) {
+      point = corner;
+      break;
+    }
+    covered.push(`${corner.name} hits ${hit}`);
+  }
+  if (point === undefined) {
+    throw new Error(`no point of the section's padding is clear: ${covered.join("; ")}`);
+  }
+  // Which one, in the run's log: a change in where the canvas lays its bars shows here, rather
+  // than moving the click without a word.
+  console.log(
+    `[select section] its padding's ${point.name} corner${covered.length === 0 ? "" : `, as ${covered.join("; ")}`}`,
+  );
+  await clickOnCanvas(target, { position: { x: point.x, y: point.y } });
   await expect(
     page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
       name,
