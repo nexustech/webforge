@@ -273,6 +273,8 @@ function fieldsFor(
           help: t(
             keepable ? "publish.fileTransfer.password.saved" : "publish.fileTransfer.password.help",
           ),
+          // Left empty, the saved one is kept, while it still applies (#1757).
+          optional: keepable,
           path: "signIn.password",
         },
       ];

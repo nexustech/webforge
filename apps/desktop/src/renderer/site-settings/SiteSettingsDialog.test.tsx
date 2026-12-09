@@ -59,7 +59,7 @@ describe("SiteSettingsDialog", () => {
     // AI tools' copies are off for a new site, and their switch is in General (3.15, SEO-12).
     await user.click(screen.getByLabelText("Help AI tools read your site"));
     await user.click(screen.getByRole("tab", { name: "Contact & hours" }));
-    await user.type(screen.getByLabelText("Phone number"), "+44 1234 567890");
+    await user.type(screen.getByLabelText("Phone number (optional)"), "+44 1234 567890");
     await user.click(screen.getByRole("button", { name: "Add Opening Hours" }));
     await user.click(screen.getByText("Tue"));
     await user.click(screen.getByRole("tab", { name: "Search engines" }));
@@ -80,7 +80,7 @@ describe("SiteSettingsDialog", () => {
   it("says what to fix, shows its section and keeps the dialog open", async () => {
     const { onSave, user } = setUp();
     await user.click(screen.getByRole("tab", { name: "Contact & hours" }));
-    await user.type(screen.getByLabelText("Email address"), "rosa at example");
+    await user.type(screen.getByLabelText("Email address (optional)"), "rosa at example");
     await user.click(screen.getByRole("tab", { name: "Analytics" }));
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -90,7 +90,7 @@ describe("SiteSettingsDialog", () => {
       "Some values can't be saved yet. Fix the ones marked, then save again.",
     );
     // The first section with something to fix comes forward, the field pointing at its message.
-    const email = screen.getByLabelText("Email address");
+    const email = screen.getByLabelText("Email address (optional)");
     expect(email.getAttribute("aria-invalid")).toBe("true");
     expect(document.getElementById(email.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       "Use an email address such as hello@example.com.",

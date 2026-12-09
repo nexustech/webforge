@@ -26,9 +26,10 @@ import { desktopDir } from "./launch.js";
  * storage, which main opens site files with, a version's own name and whether it's kept in the
  * site's ZIP, and `versions:update` in the IPC contract; with 2% to spare. Since #2207 main's
  * build leaves out JSDoc (licence comments and annotations stay), which took the graph from
- * 1,554,282 bytes to 1,155,885; the budget is unchanged, so it has room again.
+ * 1,554,282 bytes to 1,155,885. 1.18 MB from then (8 Dec 2026, owner: tightened after #2207
+ * dropped JSDoc): 1,156,398 bytes on `main` once #1991's walker merged (#2201), with 2% to spare.
  */
-const BUDGET_BYTES = 1_555_000;
+const BUDGET_BYTES = 1_180_000;
 
 /** Packages only the export worker, a publish, the MCP server or Site Check needs. */
 const NOT_AT_START = [

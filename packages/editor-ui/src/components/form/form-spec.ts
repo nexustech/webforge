@@ -24,6 +24,14 @@ export type FormField = FieldSpec & {
    */
   readonly more?: boolean;
   readonly disabled?: boolean;
+  /**
+   * Whether it may be left empty, marked so after its label (UR-4, #1757), as it says each time
+   * the fields are drawn. Left out, the form finds it from the schema for a field you type in
+   * ({@link optionalOf}), once, from the values it's first drawn with. Set it where that can't
+   * tell: when it's needed or not by what other fields hold, or for a field whose `path` is `""`
+   * (the whole value), which every problem is about. A disabled field is never marked.
+   */
+  readonly optional?: boolean;
   /** A list's new item's values, when the person adds one (an id is added). */
   readonly newItem?: () => FormValues;
 };

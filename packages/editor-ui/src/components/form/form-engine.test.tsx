@@ -169,7 +169,7 @@ describe("Form (2.21)", () => {
   it("shows the schema's message on the field once Save is tried, on the first tab with one", async () => {
     const { saved, user } = setUp();
     await user.click(screen.getByRole("tab", { name: "Contact" }));
-    await user.type(screen.getByRole("textbox", { name: "Phone" }), "0123456");
+    await user.type(screen.getByRole("textbox", { name: "Phone (optional)" }), "0123456");
     await user.click(screen.getByRole("tab", { name: "General" }));
     // Left for another tab: its problem is on Contact's, not shown on General.
     expect(screen.queryByText("At most 5 characters")).toBeNull();
@@ -177,7 +177,7 @@ describe("Form (2.21)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(saved).toHaveBeenCalledWith({ ok: false });
-    const phone = screen.getByRole("textbox", { name: "Phone" });
+    const phone = screen.getByRole("textbox", { name: "Phone (optional)" });
     expect(phone.getAttribute("aria-invalid")).toBe("true");
     expect(phone.getAttribute("aria-describedby")).toBe(
       screen.getByText("At most 5 characters").id,
@@ -201,8 +201,8 @@ describe("Form (2.21)", () => {
     // Typing a new problem moves nothing: only a Save or a check does.
     await user.type(screen.getByRole("textbox", { name: "Site name" }), "Ana");
     await user.click(screen.getByRole("tab", { name: "Contact" }));
-    await user.type(screen.getByRole("textbox", { name: "Phone" }), "0123456");
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Phone" }));
+    await user.type(screen.getByRole("textbox", { name: "Phone (optional)" }), "0123456");
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Phone (optional)" }));
   });
 
   it("folds fields marked more under More Options, which a problem in one opens (#1172)", async () => {
@@ -218,12 +218,12 @@ describe("Form (2.21)", () => {
     const { user, saved } = setUp(plain);
     const more = screen.getByRole("button", { name: "More Options" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("textbox", { name: "Phone" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Phone (optional)" })).toBeNull();
 
     await user.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     const region = document.getElementById(more.getAttribute("aria-controls") ?? "");
-    expect(region?.contains(screen.getByRole("textbox", { name: "Phone" }))).toBe(true);
+    expect(region?.contains(screen.getByRole("textbox", { name: "Phone (optional)" }))).toBe(true);
     await user.clear(screen.getByRole("textbox", { name: "Form ID" }));
     await user.click(more);
     expect(screen.queryByRole("textbox", { name: "Form ID" })).toBeNull();
@@ -383,7 +383,7 @@ describe("Form (2.21)", () => {
     expect(await screen.findByText("Give it a name")).toBeTruthy();
   });
 
-  it("reads a problem out as it shows on leaving, once, never on a key or after a Save (#1756)", async () => {
+  it("reads a problem out as it shows on leaving, until the field is back in focus, never after a Save (#1756, #1757)", async () => {
     const { user } = setUp();
     const name = screen.getByRole("textbox", { name: "Site name" });
     const region = () => name.closest("[data-field]")?.querySelector("[aria-live]");
@@ -393,7 +393,7 @@ describe("Form (2.21)", () => {
     const before = region();
     expect(live()).toBe("polite");
     expect(before?.textContent).toBe("");
-    // Left: the error appears in that region while it's polite, and so is read; then it's off.
+    // Left: the error appears in that region while it's polite, and so is read.
     const changes: string[] = [];
     const observer = new MutationObserver((records) => {
       for (const record of records) {
@@ -414,9 +414,14 @@ describe("Form (2.21)", () => {
     observer.takeRecords();
     observer.disconnect();
     expect(screen.getByText("Give it a name").closest("[aria-live]")).toBe(before);
-    expect(changes).toEqual(["error", "polite → off"]);
-    // Said: back, corrected and wrong again on keys, it shows at once but isn't read again.
+    expect(changes).toEqual(["error"]);
+    // Still polite while the focus is elsewhere: a screen reader may take a while to read it out.
+    await user.tab();
+    expect(live()).toBe("polite");
+    // Back in the field: off, so corrected and wrong again on keys, it shows at once but isn't
+    // read again.
     await user.click(name);
+    expect(live()).toBe("off");
     await user.type(name, "R");
     expect(live()).toBe("off");
     await user.clear(name);
@@ -523,32 +528,88 @@ describe("Form (2.21)", () => {
     expect(screen.getByRole("radio", { name: "shop" })).toHaveProperty("checked", true);
   });
 
-  it("puts every label above its field in a stacked form, and a short one's beside it otherwise (#1453)", () => {
-    function Host({ layout }: { readonly layout?: "stacked" }) {
+  it("puts every field's label above it, in one column, short and wide alike (UR-4, #1757)", () => {
+    function Host() {
       const state = useForm(
         {
           fields: [
-            { kind: "text", name: "email", label: "Email address" },
+            { kind: "text", name: "email", label: "Email address", width: "sm" },
             { kind: "text", name: "address", label: "Address", multiline: true },
+            { kind: "select", name: "size", label: "Size", options: [{ label: "S", value: "s" }] },
           ],
           schema: z.unknown(),
           toModel: (values) => values,
         },
-        {},
+        { size: "s" },
       );
-      return <Form form={state} {...(layout === undefined ? {} : { layout })} />;
+      return <Form form={state} />;
     }
-    const row = (name: string) =>
-      document.querySelector<HTMLElement>(`[data-field="${name}"]`)?.className ?? "";
-    const { unmount } = render(<Host />);
-    expect(row("email")).toContain("grid-cols");
-    expect(row("address")).not.toContain("grid-cols");
-    unmount();
+    render(<Host />);
+    for (const name of ["email", "address", "size"]) {
+      const row = document.querySelector<HTMLElement>(`[data-field="${name}"]`);
+      expect(row?.className).not.toContain("grid-cols");
+      const label = row?.querySelector("label");
+      const control = row?.querySelector("input, textarea, select, button");
+      // The label first, then the control under it.
+      expect(label?.compareDocumentPosition(control as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+  });
 
-    render(<Host layout="stacked" />);
-    expect(row("email")).not.toContain("grid-cols");
-    expect(row("address")).not.toContain("grid-cols");
-    expect(screen.getByRole("textbox", { name: "Email address" })).toBeDefined();
+  it("marks a field that may be left empty from its checks, unless it says otherwise (UR-4, #1757)", () => {
+    const checked = z.object({
+      name: z.string().min(1),
+      phone: z.string().optional(),
+      code: z.string(),
+      size: z.string(),
+    });
+    function Host() {
+      const state = useForm(
+        {
+          fields: [
+            { kind: "text", name: "name", label: "Name" },
+            { kind: "text", name: "phone", label: "Phone" },
+            // Its own check refuses it empty, though the schema doesn't.
+            {
+              kind: "text",
+              name: "code",
+              label: "Code",
+              validate: (text) => (text === "" ? "Type a code" : undefined),
+            },
+            // Needed by what another field holds, which the check of its emptying can't see.
+            { kind: "text", name: "note", label: "Note", optional: false },
+            { kind: "number", name: "port", label: "Port", optional: true },
+            // Fixed: not one to leave empty or fill in, though its schema allows empty.
+            { kind: "text", name: "slug", label: "File name", disabled: true },
+            // A choice always holds one.
+            { kind: "select", name: "size", label: "Size", options: [{ label: "S", value: "s" }] },
+          ],
+          schema: checked,
+          toModel: ({ phone, ...values }) => ({
+            ...values,
+            ...(phone === "" ? {} : { phone }),
+          }),
+        },
+        { name: "Riverside", phone: "", code: "A1", note: "", port: "", slug: "", size: "s" },
+      );
+      return <Form form={state} />;
+    }
+    render(<Host />);
+    const labels = [...document.querySelectorAll("[data-field] label")].map(
+      (label) => label.textContent,
+    );
+    expect(labels).toEqual([
+      "Name",
+      "Phone (optional)",
+      "Code",
+      "Note",
+      "Port (optional)",
+      "File name",
+      "Size",
+    ]);
+    // In the label, so it's part of the field's name.
+    expect(screen.getByRole("textbox", { name: "Phone (optional)" })).toBeDefined();
   });
 
   it("names each image choice by its whole file name, on one line, its box filled as it loads (#1452)", () => {
@@ -642,7 +703,7 @@ describe("Form (2.21)", () => {
     }
     render(<Host />);
     const user = userEvent.setup({ delay: null });
-    const password = screen.getByLabelText<HTMLInputElement>("Password");
+    const password = screen.getByLabelText<HTMLInputElement>("Password (optional)");
     const token = screen.getByLabelText<HTMLInputElement>("Token");
     expect([password.type, token.type]).toEqual(["password", "password"]);
 

@@ -25,6 +25,14 @@ describe("en", () => {
     );
   });
 
+  it("says a field is optional in one string only, the form's mark (UR-4, #1757)", () => {
+    expect(
+      Object.entries(english)
+        .filter(([, message]) => /\(optional\)/i.test(message))
+        .map(([key]) => key),
+    ).toEqual(["ui.form.optional"]);
+  });
+
   it("has no empty messages", () => {
     expect(Object.entries(english).filter(([, message]) => message.trim() === "")).toEqual([]);
   });
