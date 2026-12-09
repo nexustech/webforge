@@ -125,9 +125,12 @@ export const DetailsProblem: Story = {
   args: { initialStep: "details" },
   play: async ({ canvasElement }) => {
     const body = dialog(canvasElement);
-    fireEvent.change(await body.findByLabelText(t("site.settings.webAddress")), {
-      target: { value: "http://rosas.example" },
-    });
+    fireEvent.change(
+      await body.findByLabelText(`${t("site.settings.webAddress")} ${t("ui.form.optional")}`),
+      {
+        target: { value: "http://rosas.example" },
+      },
+    );
     await userEvent.click(body.getByRole("button", { name: t("quickStart.create") }));
     await body.findByText(t("site.settings.error.webAddress"));
   },
