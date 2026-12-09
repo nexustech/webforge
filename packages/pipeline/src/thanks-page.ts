@@ -8,19 +8,23 @@ import {
   THANKS_PATH,
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
+import { collectsOf, kindIn } from "@webforge/site-components/catalogue-data";
 import { siteTextOf } from "./site-text.js";
 
-/** The elements that post to Site Settings' form service: a Newsletter posts to its own. */
-const SERVICE_FORMS = new Set(["ContactForm", "Form"]);
-
-/** Whether `nodes`, or the elements in their slots, hold a form that isn't hidden. */
-function holdsForm(nodes: readonly NodeDoc[]): boolean {
-  return nodes.some(
-    (node) =>
-      node.props.hidden !== true &&
-      (SERVICE_FORMS.has(node.type) ||
-        Object.values(node.props).some((value) => isChildList(value) && holdsForm(value))),
-  );
+/**
+ * Whether `nodes`, or the elements in their slots, hold a form that isn't hidden and posts to Site
+ * Settings' form service: one whose kind collects a message, by what it declares in `library`
+ * (#1643, #1995). A sign-up posts to its own address, with its own page after.
+ */
+function holdsForm(nodes: readonly NodeDoc[], library: ComponentLibrary): boolean {
+  return nodes.some((node) => {
+    if (node.props.hidden === true) return false;
+    const kind = kindIn(library.components, node.type);
+    if (collectsOf(kind?.collects, node.props, kind?.defaults)?.what === "message") return true;
+    return Object.values(node.props).some(
+      (value) => isChildList(value) && holdsForm(value, library),
+    );
+  });
 }
 
 /** A node of `type` with its component's defaults and `props`. */
@@ -107,7 +111,7 @@ export function withThanksPage(
     ...site.pages.map((page) => page.doc.content),
   ];
   const canRedirect = netlify || (redirects && address.startsWith("https://"));
-  if (!canRedirect || !forms.some(holdsForm)) return { site };
+  if (!canRedirect || !forms.some((nodes) => holdsForm(nodes, library))) return { site };
   const thanksPage = `${netlify ? "" : address}/${THANKS_PATH}.html`;
   if (site.pages.some((page) => page.path === THANKS_PATH)) return { site, thanksPage };
   return { site: { ...site, pages: [...site.pages, madeThanksPage(site, library)] }, thanksPage };

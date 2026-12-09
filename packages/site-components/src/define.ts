@@ -23,6 +23,7 @@ import {
   DIALOG_FIELDS,
 } from "./appearance.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
+import type { BusinessFact } from "./component-facts.js";
 import { isIconName } from "./icons.js";
 import {
   type ComponentDef,
@@ -77,7 +78,17 @@ type Fields = Readonly<Record<string, FieldDef>>;
  */
 export type ComponentSpec<F extends Fields, Variant extends string = never> = Omit<
   ComponentDef,
-  "fields" | "defaults" | "render" | "textStyle" | "behaviours" | "mainHeading" | "collects"
+  | "fields"
+  | "defaults"
+  | "render"
+  | "textStyle"
+  | "behaviours"
+  | "mainHeading"
+  | "collects"
+  | "ownCode"
+  | "sells"
+  | "expires"
+  | "showsBusiness"
 > & {
   readonly fields: F;
   /**
@@ -97,13 +108,25 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly collects?:
     | {
         readonly what: "message";
-        readonly when?: { readonly [name in keyof F & string]?: string };
+        readonly when?: { readonly [name in keyof F & string]?: string | boolean };
       }
     | {
         readonly what: "signup";
         readonly addressField: keyof F & string;
-        readonly when?: { readonly [name in keyof F & string]?: string };
+        readonly when?: { readonly [name in keyof F & string]?: string | boolean };
       };
+  /** The field holding its own HTML, CSS and script (#1995): Site Check reads it, and the export. */
+  readonly ownCode?: { readonly field: keyof F & string };
+  /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
+  readonly sells?: { readonly linkField: keyof F & string };
+  /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
+  readonly expires?: { readonly lastDayField: keyof F & string };
+  /** Which of Site Settings' business facts it shows (#1995): see `businessShownBy`. */
+  readonly showsBusiness?: readonly {
+    readonly fact: BusinessFact;
+    readonly off?: keyof F & string;
+    readonly ownField?: keyof F & string;
+  }[];
   readonly defaults: DefaultsOf<F>;
   readonly variants?: readonly {
     readonly label: string;

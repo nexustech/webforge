@@ -8,13 +8,13 @@
 export type Collects =
   | {
       readonly what: "message";
-      readonly when?: { readonly [field: string]: string | undefined } | undefined;
+      readonly when?: { readonly [field: string]: string | boolean | undefined } | undefined;
     }
   | {
       readonly what: "signup";
       /** The field holding the address the sign-up posts to. */
       readonly addressField: string;
-      readonly when?: { readonly [field: string]: string | undefined } | undefined;
+      readonly when?: { readonly [field: string]: string | boolean | undefined } | undefined;
     };
 
 /**

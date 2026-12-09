@@ -8,18 +8,18 @@ import {
   type NodeDoc,
   type SiteSnapshot,
 } from "@webforge/model";
+import { CATALOGUE, kindIn, ownCodeOf } from "@webforge/site-components/catalogue-data";
 
-/** The Custom Code element's type (2.11): HTML the person wrote, exported as it is. */
-const CUSTOM_CODE = "CustomCode";
-
-/** The code of each Custom Code element in `nodes` and the elements in their slots. */
+/**
+ * The code of each element in `nodes`, and in their slots, with HTML, CSS and script of its own,
+ * exported as it is: a Custom Code element's (2.11), found by what its kind declares (#1995).
+ */
 function customCodeIn(nodes: readonly NodeDoc[], found: string[]): string[] {
   for (const node of nodes) {
     // Hidden in Layers: the export leaves it out, and everything in it.
     if (node.props.hidden === true) continue;
-    if (node.type === CUSTOM_CODE && typeof node.props.code === "string") {
-      found.push(node.props.code);
-    }
+    const code = ownCodeOf(kindIn(CATALOGUE, node.type), node.props);
+    if (code !== undefined) found.push(code);
     for (const value of Object.values(node.props)) {
       if (isChildList(value)) customCodeIn(value, found);
     }
@@ -47,9 +47,10 @@ export function withCustomCode(
           )
         : value;
     }
-    if (node.type === CUSTOM_CODE && typeof node.props.code === "string") {
-      props.code = rewrite(node.props.code);
-    }
+    const kind = kindIn(CATALOGUE, node.type);
+    const code = ownCodeOf(kind, node.props);
+    if (code !== undefined && kind?.ownCode !== undefined)
+      props[kind.ownCode.field] = rewrite(code);
     return { ...node, props: props as NodeDoc["props"] };
   });
 }

@@ -28,6 +28,8 @@ const ITEMS_ALIGN_CLASS = { left: "items-start", centre: "items-center", right: 
  */
 const buyButton = defineComponent({
   label: t("element.buyButton"),
+  // Its payment link, which Site Check checks (#1995).
+  sells: { linkField: "link" },
   category: t("category.shop"),
   fields: {
     label: { kind: "text", label: t("field.buyLabel") },

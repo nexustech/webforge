@@ -14,8 +14,19 @@ import {
 } from "@webforge/model";
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
+import { BUSINESS_FACTS } from "./component-facts.js";
 
 export { type Collects, collectsOf } from "./collects.js";
+export {
+  BUSINESS_FACTS,
+  type BusinessFact,
+  businessShownBy,
+  kindIn,
+  lastDayOf,
+  ownCodeOf,
+  type ShowsBusiness,
+  soldLinkOf,
+} from "./component-facts.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).
 export { fieldValueSchema, ICON_NAMES_TAKEN } from "./field-values.js";
 // The fields a component's layout or values leave unused, as the Edit panel hides them (#670).
@@ -198,14 +209,34 @@ export const catalogueComponentSchema = z.strictObject({
     .discriminatedUnion("what", [
       z.strictObject({
         what: z.literal("message"),
-        when: z.record(z.string(), z.string()).optional(),
+        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
       }),
       z.strictObject({
         what: z.literal("signup"),
         addressField: z.string(),
-        when: z.record(z.string(), z.string()).optional(),
+        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
       }),
     ])
+    .optional(),
+  /** It shows something from another site, a video or a map, which may set cookies (#1995). */
+  embedsThirdParty: z.literal(true).optional(),
+  /** The field holding its own HTML, CSS and script (#1995), which Site Check and the export read. */
+  ownCode: z.strictObject({ field: z.string() }).optional(),
+  /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
+  sells: z.strictObject({ linkField: z.string() }).optional(),
+  /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
+  expires: z.strictObject({ lastDayField: z.string() }).optional(),
+  /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */
+  listsPrices: z.literal(true).optional(),
+  /** Which of Site Settings' business facts it shows (#1995): see `businessShownBy`. */
+  showsBusiness: z
+    .array(
+      z.strictObject({
+        fact: z.enum(BUSINESS_FACTS),
+        off: z.string().optional(),
+        ownField: z.string().optional(),
+      }),
+    )
     .optional(),
   /** Nothing in it writes the page's main heading, as `pageHeadings` counts (a Footer column's). */
   noMainHeading: z.literal(true).optional(),

@@ -14,9 +14,6 @@ export type SiteCollects = {
   readonly visits: boolean;
 };
 
-/** Videos and maps from another site: they load when the visitor asks, or accepts all (B7). */
-const EMBEDS = new Set(["Video", "Map", "EmbedVideo", "EmbedMap"]);
-
 /**
  * The kinds of section and element the export draws for `site`: not hidden, and not in a shared
  * section no page holds.
@@ -33,9 +30,6 @@ function exportedTypes(site: SiteDoc): ReadonlySet<string> {
   );
   return types;
 }
-
-const hasAny = (types: ReadonlySet<string>, of: ReadonlySet<string>) =>
-  [...of].some((type) => types.has(type));
 
 /**
  * What `site` collects from its visitors: the forms the export draws, by what each component
@@ -63,8 +57,12 @@ export function siteCollects(site: SiteDoc, catalogue: Catalogue): SiteCollects 
  * Whether the export draws a video (YouTube, Vimeo) or a map for `site`, whose site may set its
  * own cookies once it loads: what its cookie policy says (#866).
  */
-export function siteEmbeds(site: SiteDoc): boolean {
-  return hasAny(exportedTypes(site), EMBEDS);
+export function siteEmbeds(site: SiteDoc, catalogue: Catalogue): boolean {
+  // Videos and maps from another site load when the visitor asks, or accepts all (B7). Found by
+  // what each kind declares, never its name (#1995).
+  return [...exportedTypes(site)].some(
+    (type) => Object.hasOwn(catalogue, type) && catalogue[type]?.embedsThirdParty === true,
+  );
 }
 
 /** Whether `site` has a page marked as its privacy page (Page Settings, or *Add Page › Privacy Page*). */

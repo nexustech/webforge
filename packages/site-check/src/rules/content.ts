@@ -20,7 +20,7 @@ import {
   sampleDetailsIn,
   shortened,
 } from "@webforge/model";
-import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import { type Catalogue, kindIn, lastDayOf } from "@webforge/site-components/catalogue-data";
 import {
   eachFieldValue,
   elementPlace,
@@ -324,29 +324,28 @@ export const outdatedYearRule: CheckRule = {
         ];
   },
 };
-/** The Announcement bar (6.4), by its type: this package reads the components as data. */
-const ANNOUNCEMENT_BAR = "AnnouncementBar";
 /** A date field's value: `YYYY-MM-DD`. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * An Announcement bar past its last day (6.4): the export still writes it, and its script hides
  * it only once the page is drawn, so visitors see it for a moment on every page. A tip to delete
- * it, at each one. Its key has the last day, so a new last day asks again.
+ * it, at each one. Its key has the last day, so a new last day asks again. Found by what each
+ * kind declares (`expires`), never its name (#1995).
  */
 export const pastAnnouncementRule: CheckRule = {
   id: "pastAnnouncement",
   level: "tip",
-  check: ({ site, today }) => {
+  check: ({ site, today, catalogue }) => {
     if (today === undefined) return [];
     const exported = exportedPlaces(site);
     const found: Finding[] = [];
     eachElement(
       site,
       (node, on) => {
-        if (node.type !== ANNOUNCEMENT_BAR || !exported(on)) return;
-        const { lastDay } = node.props;
-        if (typeof lastDay === "string" && DATE.test(lastDay) && lastDay < today) {
+        const lastDay = lastDayOf(kindIn(catalogue, node.type), node.props);
+        if (lastDay === undefined || !exported(on)) return;
+        if (DATE.test(lastDay) && lastDay < today) {
           found.push({
             key: `${on}/${node.props.id}/${lastDay}`,
             place: elementPlace({ on, node }),

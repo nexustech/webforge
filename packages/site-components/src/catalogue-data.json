@@ -5266,7 +5266,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "embedsThirdParty": true
     },
     "Map": {
       "label": "Map",
@@ -5500,7 +5501,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "embedsThirdParty": true
     },
     "EmbedVideo": {
       "label": "Embed video",
@@ -5590,7 +5592,8 @@
       "defaults": {
         "address": "",
         "name": ""
-      }
+      },
+      "embedsThirdParty": true
     },
     "EmbedMap": {
       "label": "Embed map",
@@ -5683,7 +5686,8 @@
       "defaults": {
         "address": "",
         "name": ""
-      }
+      },
+      "embedsThirdParty": true
     },
     "ContactDetails": {
       "label": "Opening hours and contact",
@@ -5967,7 +5971,25 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "showsBusiness": [
+        {
+          "fact": "hours",
+          "off": "showHours"
+        },
+        {
+          "fact": "contact.address",
+          "off": "showContact"
+        },
+        {
+          "fact": "contact.phone",
+          "off": "showContact"
+        },
+        {
+          "fact": "contact.email",
+          "off": "showContact"
+        }
+      ]
     },
     "ContactForm": {
       "label": "Contact form",
@@ -8238,7 +8260,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "listsPrices": true
     },
     "PricingPlan": {
       "label": "Plan",
@@ -8504,6 +8527,9 @@
         "price": "£12",
         "link": "",
         "alignment": "left"
+      },
+      "sells": {
+        "linkField": "link"
       }
     },
     "Tabs": {
@@ -9255,6 +9281,9 @@
       "mainHeading": {
         "field": "code",
         "html": true
+      },
+      "ownCode": {
+        "field": "code"
       }
     },
     "AnnouncementBar": {
@@ -9470,7 +9499,10 @@
         {
           "field": "backgroundImage"
         }
-      ]
+      ],
+      "expires": {
+        "lastDayField": "lastDay"
+      }
     },
     "LatestPosts": {
       "label": "Latest posts",
@@ -9922,7 +9954,19 @@
           "top": "none",
           "bottom": "none"
         }
-      }
+      },
+      "showsBusiness": [
+        {
+          "fact": "contact.phone",
+          "off": "call",
+          "ownField": "phone"
+        },
+        {
+          "fact": "contact.email",
+          "off": "email",
+          "ownField": "emailAddress"
+        }
+      ]
     },
     "Steps": {
       "label": "Steps",

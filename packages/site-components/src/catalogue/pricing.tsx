@@ -39,6 +39,8 @@ const STARTER_PLANS = [
  */
 const pricing = defineSection({
   label: t("section.pricing"),
+  // A price list: a restaurant's menu, which its structured data links to (#1995).
+  listsPrices: true,
   name: "pricing",
   category: t("category.pricing"),
   variants: PRICING_LAYOUTS.map((value) => ({ label: t(`field.pricingLayout.${value}`), value })),

@@ -1,7 +1,21 @@
 import { eachElement, formServiceUnset, newsletterUnset } from "@webforge/model";
+import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
 import { collectedBy } from "../collected.js";
 import { elementPlace, exportedPlaces } from "../fields.js";
 import type { CheckRule, Finding } from "../types.js";
+
+/**
+ * A sign-up's address: `field` as it's set, or its kind's default where it isn't, as `collects`'
+ * `when` reads a field.
+ */
+function signupAddress(
+  props: Readonly<Record<string, unknown>>,
+  field: string,
+  catalogue: Catalogue,
+  type: string,
+): unknown {
+  return Object.hasOwn(props, field) ? props[field] : kindIn(catalogue, type)?.defaults[field];
+}
 
 /**
  * A form with nowhere to send its messages (F-CM-1, 3.7, X5): no form service in Site Settings,
@@ -27,7 +41,9 @@ export const formsRule: CheckRule = {
         const collects = collectedBy(catalogue, node);
         if (collects === undefined) return;
         const usesService = collects.what === "message";
-        const unset = usesService ? service : newsletterUnset(node.props[collects.addressField]);
+        const unset = usesService
+          ? service
+          : newsletterUnset(signupAddress(node.props, collects.addressField, catalogue, node.type));
         if (unset === undefined) return;
         found.push({
           key: `${on}/${node.props.id}/form`,
