@@ -184,25 +184,30 @@ export async function selectSection(
   await target.scrollIntoViewIfNeeded();
   const box = await settled(target, "the section", { at: false });
   const corners = [
-    { x: 10, y: box.height - 16 },
-    { x: box.width - 10, y: box.height - 16 },
-    { x: 10, y: 16 },
-    { x: box.width - 10, y: 16 },
+    { name: "bottom-left", x: 10, y: box.height - 16 },
+    { name: "bottom-right", x: box.width - 10, y: box.height - 16 },
+    { name: "top-left", x: 10, y: 16 },
+    { name: "top-right", x: box.width - 10, y: 16 },
   ];
   const covered: string[] = [];
-  let point: { readonly x: number; readonly y: number } | undefined;
+  let point: (typeof corners)[number] | undefined;
   for (const corner of corners) {
     const hit = await coveredAt(target, corner);
     if (hit === null) {
       point = corner;
       break;
     }
-    covered.push(`(${Math.round(corner.x)}, ${Math.round(corner.y)}) hits ${hit}`);
+    covered.push(`${corner.name} hits ${hit}`);
   }
   if (point === undefined) {
     throw new Error(`no point of the section's padding is clear: ${covered.join("; ")}`);
   }
-  await clickOnCanvas(target, { position: point });
+  // Which one, in the run's log: a change in where the canvas lays its bars shows here, rather
+  // than moving the click without a word.
+  console.log(
+    `[select section] its padding's ${point.name} corner${covered.length === 0 ? "" : `, as ${covered.join("; ")}`}`,
+  );
+  await clickOnCanvas(target, { position: { x: point.x, y: point.y } });
   await expect(
     page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
       name,
