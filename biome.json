@@ -108,6 +108,32 @@
     },
     {
       "includes": [
+        "apps/**/*.{ts,tsx}",
+        "packages/**/*.{ts,tsx}",
+        "!packages/editor-ui/**",
+        "!apps/desktop/src/renderer/shell/CanvasToolbar.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@electron/remote": "Not allowed: use the typed preload API (window.webforge) instead.",
+                  "@webforge/editor-ui": {
+                    "importNames": ["fieldControlClass"],
+                    "message": "Draw editor-ui's Input, Textarea or Select, which own the field's look (#2140). Only the canvas toolbar's page select uses it, as its width follows the title it measures (#2050)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
         "**/*.{ts,tsx}",
         "!packages/model/src/ids.ts",
         "!**/*.test.{ts,tsx}",
@@ -117,6 +143,10 @@
         "!e2e/**"
       ],
       "plugins": ["./tools/biome/no-branded-id-cast.grit"]
+    },
+    {
+      "includes": ["e2e/**/*.ts", "!e2e/app/canvas-click.ts"],
+      "plugins": ["./tools/biome/no-forced-click.grit"]
     },
     {
       "includes": [

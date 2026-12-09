@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { DRAWER_ITEM } from "@webforge/engine/puck-dom";
+import { clickOnCanvas } from "./canvas-click.js";
 import { below, drag } from "./drag.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
@@ -66,7 +67,7 @@ test("the canvas's + opens Add at its place, even with the left panels hidden", 
   const box = await section.boundingBox();
   if (box === null) throw new Error("Section not visible");
   // The Section's bottom padding selects the Section itself.
-  await section.click({ force: true, position: { x: 10, y: box.height - 4 } });
+  await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
 
   await canvas().getByRole("button", { name: "Add a section here" }).click();
   // The place note is one status; the search's empty state, empty for now, is another (#1741).
