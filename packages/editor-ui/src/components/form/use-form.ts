@@ -116,6 +116,8 @@ export function optionalOf<V extends FormValues, Out>(
   field: FormField,
   problems: readonly FormIssue[],
 ): boolean {
+  // A field that can't be changed isn't one to leave empty or fill in.
+  if (field.disabled === true) return false;
   if (field.optional !== undefined) return field.optional;
   if (!EMPTIABLE[field.kind as FieldKind]) return false;
   if (field.kind === "text" && field.validate?.("") !== undefined) return false;

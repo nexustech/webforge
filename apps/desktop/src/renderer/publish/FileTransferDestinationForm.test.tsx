@@ -539,6 +539,41 @@ describe("a file-transfer publish destination (4.3, F-PB-1, B5)", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: "My shop" }));
   });
 
+  it("marks the password optional only while the saved one still applies (#1757)", async () => {
+    const saved: FileTransferDestination = {
+      protocol: "sftp",
+      host: "sftp.rosasbakery.co.uk",
+      user: "rosa",
+      folder: "/site",
+      signIn: "password",
+    };
+    render(
+      <InPublish
+        form={(back) => (
+          <FileTransferDestinationForm
+            destination={saved}
+            name="Live"
+            savedSignIn
+            trust={{ hostKey: HOST_KEY }}
+            publish={fakePublish()}
+            onSave={vi.fn()}
+            onBack={back}
+          />
+        )}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    // Left empty, the saved one is kept: the label says it may be.
+    expect(screen.getByLabelText("Password (optional)", { exact: true })).toBeTruthy();
+
+    // Another user: the saved password no longer applies, and one is needed.
+    const name = screen.getByLabelText("User name", { exact: true });
+    await user.clear(name);
+    await user.type(name, "baker");
+    expect(screen.queryByLabelText("Password (optional)", { exact: true })).toBeNull();
+    expect(screen.getByLabelText("Password", { exact: true })).toBeTruthy();
+  });
+
   it("keeps a saved password left empty, while the host, user and key are the same (S2)", async () => {
     const saved: FileTransferDestination = {
       protocol: "sftp",

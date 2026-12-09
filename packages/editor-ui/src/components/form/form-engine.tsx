@@ -194,7 +194,9 @@ export function Form<V extends FormValues, Out>({
         ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
         : {})}
       renderers={renderers}
-      optional={optional.get(field.name) === true}
+      // As the field says now, where it says: that can follow other fields. Else as first found.
+      // Never while it's disabled.
+      optional={field.disabled !== true && (field.optional ?? optional.get(field.name) === true)}
       onChange={(value) => {
         form.change(field.name, value);
         if (!TYPED[field.kind as FieldKind]) form.leave(field.name);

@@ -423,9 +423,8 @@ describe("PagesPanel (F-ED-13)", () => {
     await openMenu("Page not found");
     await userEvent.click(screen.getByRole("menuitem", { name: "Page Settings…" }));
     const dialog = screen.getByRole("dialog");
-    const file = within(dialog).getByRole("textbox", {
-      name: "File name (optional)",
-    }) as HTMLInputElement;
+    // Fixed, so not marked as one that may be left empty (#1757).
+    const file = within(dialog).getByRole("textbox", { name: "File name" }) as HTMLInputElement;
     expect(file.value).toBe("404.html");
     expect(file.disabled).toBe(true);
     expect(within(dialog).queryByRole("checkbox", { name: "Hide in menu" })).toBeNull();
@@ -436,7 +435,7 @@ describe("PagesPanel (F-ED-13)", () => {
     expect(
       (
         within(screen.getByRole("dialog")).getByRole("textbox", {
-          name: "File name (optional)",
+          name: "File name",
         }) as HTMLInputElement
       ).value,
     ).toBe("index.html");

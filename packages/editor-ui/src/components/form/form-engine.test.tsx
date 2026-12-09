@@ -580,6 +580,8 @@ describe("Form (2.21)", () => {
             // Needed by what another field holds, which the check of its emptying can't see.
             { kind: "text", name: "note", label: "Note", optional: false },
             { kind: "number", name: "port", label: "Port", optional: true },
+            // Fixed: not one to leave empty or fill in, though its schema allows empty.
+            { kind: "text", name: "slug", label: "File name", disabled: true },
             // A choice always holds one.
             { kind: "select", name: "size", label: "Size", options: [{ label: "S", value: "s" }] },
           ],
@@ -589,7 +591,7 @@ describe("Form (2.21)", () => {
             ...(phone === "" ? {} : { phone }),
           }),
         },
-        { name: "Riverside", phone: "", code: "A1", note: "", port: "", size: "s" },
+        { name: "Riverside", phone: "", code: "A1", note: "", port: "", slug: "", size: "s" },
       );
       return <Form form={state} />;
     }
@@ -597,7 +599,15 @@ describe("Form (2.21)", () => {
     const labels = [...document.querySelectorAll("[data-field] label")].map(
       (label) => label.textContent,
     );
-    expect(labels).toEqual(["Name", "Phone (optional)", "Code", "Note", "Port (optional)", "Size"]);
+    expect(labels).toEqual([
+      "Name",
+      "Phone (optional)",
+      "Code",
+      "Note",
+      "Port (optional)",
+      "File name",
+      "Size",
+    ]);
     // In the label, so it's part of the field's name.
     expect(screen.getByRole("textbox", { name: "Phone (optional)" })).toBeDefined();
   });
