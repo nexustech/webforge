@@ -36,6 +36,23 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** every new way to write a field value goes through `acceptsFieldValue` (`packages/site-components/src/field-values.ts`), as changes, paste, list edits and field drags do.
 - **Found by:** arch 1 (R10); architecture review 2 A11.
 
+### 28. A guard moved onto a helper that walks only child nodes
+
+- **Looks like:** #1991 gave every walk of the page tree one rule for what holds child nodes: `isChildList` in `node-tree.ts`, a non-empty array whose every item is a node. Three walks that guard something were moved onto it with the others:
+  - the pipeline's `withCustomCode` (`site-code.ts`), which blanks code the owner hasn't let run (#649);
+  - the clipboard's `withoutAdvancedOnly` (`element-clipboard.ts`), which leaves Custom Code out of a paste in Simple mode (#649, S1);
+  - `media-usage.ts`, which counts the pictures in use, so the rest can be removed.
+
+  They used to look at every node in every array, item by item. Moved, they skipped an array that also holds something other than nodes, Custom Code and pictures included. The merge review of PR 2233 found the first; the author's review of PR 2235 found the other two.
+- **Why it hurts:** the guard fails open. Code nobody allowed is kept, Custom Code reaches a Simple-mode page, or a picture in use is counted as unused and removed. The schema refuses such an array today, so the guard rests on another layer holding, which is [#1](#1-a-guard-on-one-path-and-not-on-its-siblings) again.
+- **Instead:** tell a guard from an ordinary walk by asking what goes wrong if it misses a node. A walk that finds, counts or draws misses nothing a valid site has, and uses the shared rule. A walk that cleans, blanks, refuses or decides something may be removed fails open if it misses one, so it keeps its own walk:
+  - item by item over every array, whatever else it holds (`Array.isArray(value)`, then `isNodeDoc` on each item);
+  - with a comment saying why it doesn't use the shared rule;
+  - with a test of an array that mixes a node with something else.
+
+  `node-tree.ts`' module comment names these walkers as left out on purpose.
+- **Found by:** merge review of PR 2233 (`site-code.ts`); author's review of PR 2235 (`element-clipboard.ts`, `media-usage.ts`), 9 Dec 2026.
+
 ## Structure
 
 ### 5. The same rule written again instead of imported
