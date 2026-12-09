@@ -6207,7 +6207,10 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "collects": {
+        "what": "message"
+      }
     },
     "Newsletter": {
       "label": "Newsletter signup",
@@ -6507,7 +6510,11 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "collects": {
+        "what": "signup",
+        "addressField": "action"
+      }
     },
     "Form": {
       "label": "Form",
@@ -6635,6 +6642,9 @@
         ],
         "label": "Enquiry form",
         "buttonLabel": "Send"
+      },
+      "collects": {
+        "what": "message"
       }
     },
     "FormField": {

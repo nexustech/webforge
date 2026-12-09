@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { z } from "zod";
 import { checkContent } from "./content-check.js";
 import { ProjectFileError } from "./errors.js";
+import { META_KEYS } from "./meta.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA_MIGRATIONS, SCHEMAS } from "./schema.js";
 
 // Checking a project file before anything of it is read, and bringing an older format's tables up
@@ -15,16 +16,11 @@ const metaSchema = z.strictObject({
   project_id: z.uuid(),
   name: z.string().min(1),
   created_at: z.iso.datetime(),
-  /** Checked when read (see `readEditorMode`), so a bad value never stops the file opening. */
-  editor_mode: z.string().optional(),
-  /** JSON, checked when read (see `readExportChoices`), likewise. */
-  export_choices: z.string().optional(),
-  /** JSON, checked when read (see `readSiteCheckIgnored`), likewise. */
-  site_check_ignored: z.string().optional(),
-  /** JSON, checked entry by entry when read (see `readPublishDestinations`), likewise. */
-  publish_destinations: z.string().optional(),
-  /** An ISO time, checked when read (see `readLastPublishedAt`), likewise. */
-  last_published_at: z.string().optional(),
+  /**
+   * The site's settings (`META`, #1992): any string, each checked when read, so a bad value never
+   * stops the file opening.
+   */
+  ...Object.fromEntries(META_KEYS.map((key) => [key, z.string().optional()])),
 });
 
 const schemaRowSchema = z.object({

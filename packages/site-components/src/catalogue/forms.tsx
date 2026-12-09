@@ -125,6 +125,8 @@ const contactForm = defineSection({
   name: "contact-form",
   // The check that a robot didn't send it at once (3.7, B6).
   behaviours: ["form"],
+  // A visitor's message, through Site Settings' form service (#1643).
+  collects: { what: "message" },
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
@@ -255,6 +257,8 @@ const newsletter = defineSection({
   label: t("section.newsletter"),
   name: "newsletter",
   behaviours: ["form"],
+  // An email address, posted to the person's own service's address (#1643).
+  collects: { what: "signup", addressField: "action" },
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
@@ -439,6 +443,8 @@ const starterField = (id: string, kind: FormFieldKind, label: string): NodeDoc =
 const form = defineComponent({
   label: t("element.form"),
   category: t("category.contact"),
+  // A visitor's message, through Site Settings' form service (#1643).
+  collects: { what: "message" },
   fields: {
     fields: { kind: "slot", label: t("field.formFields"), allow: ["FormField"] },
     label: { kind: "text", label: t("field.formLabel"), help: t("field.formLabel.help") },

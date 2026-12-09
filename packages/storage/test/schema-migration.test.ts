@@ -98,7 +98,7 @@ describe("storage format 2 (#664)", () => {
     const versions = kept(store);
     const site = store.readSite();
 
-    store.writeEditorMode("content");
+    store.writeMeta("editorMode", "content");
     expect(store.info.formatVersion).toBe(FORMAT_VERSION);
     store.close();
 
@@ -140,7 +140,7 @@ describe("storage format 2 (#664)", () => {
       }));
     const asRead = facts();
 
-    store.writeEditorMode("content");
+    store.writeMeta("editorMode", "content");
 
     expect(asRead).toEqual([
       { id: "mine", kind: "manual", reason: "manual", siteFormat: 1 },
@@ -248,7 +248,7 @@ describe("storage format 3 (#1484, #1494)", () => {
     const store = ProjectStore.open(path);
     const versions = kept(store);
 
-    store.writeEditorMode("content");
+    store.writeMeta("editorMode", "content");
     store.close();
 
     expect(formatOf(path)).toEqual({
@@ -271,7 +271,7 @@ describe("storage format 3 (#1484, #1494)", () => {
     const store = ProjectStore.open(copyWforgeFixture(1, tempDir()));
     const asRead = kept(store);
 
-    store.writeEditorMode("content");
+    store.writeMeta("editorMode", "content");
 
     expect(store.info.formatVersion).toBe(3);
     expect(kept(store)).toEqual(asRead);

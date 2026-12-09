@@ -10,7 +10,7 @@ import type { SiteStore } from "./site-store.js";
 export function exportChoices(site: SiteStore): Promise<ExportChoices> {
   return site.withStore(
     "shared",
-    (store) => store.readExportChoices(),
+    (store) => store.readMeta("exportChoices"),
     () => DEFAULT_EXPORT_CHOICES,
   );
 }
@@ -25,7 +25,7 @@ export function setExportChoices(site: SiteStore, choices: ExportChoices): Promi
     "shared",
     (store) => {
       try {
-        store.writeExportChoices(choices);
+        store.writeMeta("exportChoices", choices);
       } catch (error) {
         if (!(error instanceof ReadOnlyProjectError)) {
           logFailure("Webforge could not remember the export choices", error);

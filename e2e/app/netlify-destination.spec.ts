@@ -162,7 +162,7 @@ test("adds a Netlify destination by token, offers Netlify Forms, and publishes t
   expect(readFileSync(path).includes(netlify.token)).toBe(false);
   const store = ProjectStore.open(path, { readOnly: true });
   try {
-    expect(store.readPublishDestinations()).toEqual([
+    expect(store.readMeta("publishDestinations")).toEqual([
       expect.objectContaining({ name: "rosas-bakery", kind: "netlify", siteId }),
     ]);
   } finally {
@@ -191,7 +191,7 @@ test("makes a new Netlify site for the destination, named as asked (4.4b)", asyn
   app = undefined;
   const store = ProjectStore.open(path, { readOnly: true });
   try {
-    expect(store.readPublishDestinations()).toEqual([
+    expect(store.readMeta("publishDestinations")).toEqual([
       expect.objectContaining({ name: "Rosa's shop", kind: "netlify", siteId: made }),
     ]);
   } finally {

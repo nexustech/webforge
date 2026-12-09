@@ -95,7 +95,7 @@ export function listVersions(site: SiteStore): Promise<ListVersionsResult> {
       const space = store.versionSpace();
       const bytes = new Map(space.versions.map(({ id, bytes: own }) => [id, own]));
       const destinations = new Map(
-        store.readPublishDestinations().map(({ id, name }) => [id, name]),
+        store.readMeta("publishDestinations").map(({ id, name }) => [id, name]),
       );
       return {
         status: "ok",

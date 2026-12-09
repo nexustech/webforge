@@ -232,7 +232,8 @@ class ProjectStore {
   readBlob(hash: string): StoredBlob | undefined;
   putAsset(asset: NewAsset): AssetInfo;
   listAssets(): AssetInfo[];
-  collectGarbage(): GarbageReport;
+  readMeta<K extends MetaName>(name: K): MetaRead<K>; // the site's settings outside its document (META, #1992)
+  writeMeta<K extends MetaName>(name: K, value: MetaValue<K>): void;
   backupTo(path: string): Promise<void>;
   close(): void;
 }

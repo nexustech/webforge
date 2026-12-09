@@ -139,7 +139,6 @@ describe("ProjectStore.readSite and saveSite", () => {
           originalName: "a",
         }),
       () => readOnly.saveVersion("x", "manual"),
-      () => readOnly.collectGarbage(),
     ];
     for (const write of writes) {
       expect(write).toThrow(ReadOnlyProjectError);

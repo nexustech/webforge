@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n";
 import { ChevronRightIcon } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { BoxField } from "../edit/box-field.js";
 import { ChoiceField } from "../edit/choice-field.js";
@@ -165,22 +165,38 @@ export function Form<V extends FormValues, Out>({
   }, [showing]);
 
   const after = form.spec.after?.(form.values, { validate: form.validate, show }) ?? {};
+  const leave = useLeaveAfterPress(form.leave);
+  // The fields whose problem has shown. Each is read out as it first shows, as the field is left
+  // (#1756), so a screen reader hears it on the way to the next field: the field's own
+  // `aria-invalid` and description are read only once the focus comes back. Never again on a key,
+  // nor after a Save, whose footer says what to fix and focuses the first.
+  const [said, setSaid] = useState<ReadonlySet<string>>(() => new Set());
+  const unsaid = fields
+    .filter((field) => !said.has(field.name) && issueOf(field, issues) !== undefined)
+    .map(({ name }) => name);
+  useEffect(() => {
+    if (unsaid.length > 0) setSaid((before) => new Set([...before, ...unsaid]));
+  });
   const row = (field: FormField) => (
-    <Fragment key={field.name}>
-      <FormFieldRow
-        field={field}
-        value={form.values[field.name]}
-        error={issueOf(field, issues)}
-        reserveError={form.spec.reserveErrorRoom === true && field.kind !== "toggle"}
-        {...(field.kind === "list"
-          ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
-          : {})}
-        renderers={renderers}
-        stacked={layout === "stacked"}
-        onChange={(value) => form.change(field.name, value)}
-      />
-      {after[field.name]}
-    </Fragment>
+    <FormFieldRow
+      key={field.name}
+      field={field}
+      value={form.values[field.name]}
+      error={issueOf(field, issues)}
+      reserveError={form.spec.reserveErrorRoom === true && field.kind !== "toggle"}
+      {...(field.kind === "list"
+        ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
+        : {})}
+      renderers={renderers}
+      stacked={layout === "stacked"}
+      onChange={(value) => {
+        form.change(field.name, value);
+        if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
+      }}
+      onLeave={() => leave(field.name)}
+      announce={form.attempts === 0 && !said.has(field.name)}
+      after={after[field.name]}
+    />
   );
   /** The fields `shown` (a tab's, `key`): those marked `more` folded under **More Options**. */
   const draw = (shown: readonly FormField[], key = UNGROUPED) => {
@@ -373,6 +389,131 @@ const isWide = (field: FormField) =>
   (field.kind === "text" && field.multiline === true);
 
 /**
+ * Whether each kind's value is typed, key by key (UR-3, #1756): its problem waits for the focus to
+ * leave it. Otherwise its change is a choice made whole (a select's option, a radio, a switch, a
+ * picker), so its problem shows at once, as leaving it would. Every kind says which, so a new one
+ * must choose.
+ */
+const TYPED: Readonly<Record<FieldKind, boolean>> = {
+  text: true,
+  number: true,
+  time: true,
+  list: true,
+  // Its sides' px inputs.
+  box: true,
+  code: true,
+  classes: true,
+  // Its alt text, and its hex code.
+  image: true,
+  themeColor: true,
+  select: false,
+  toggle: false,
+  slider: false,
+  color: false,
+  spacing: false,
+  link: false,
+  icon: false,
+  choice: false,
+  multiChoice: false,
+  imageChoice: false,
+  action: false,
+  font: false,
+  pages: false,
+};
+
+/** A dialog's way out: Cancel, Close or the X, each marked as one. */
+const WAY_OUT = "[data-way-out]";
+
+/**
+ * Whether the focus leaving `field` (its control's box) for `next` is the person moving on in the
+ * form, so its problem shows (UR-3, #1756). Not while it stays inside the field (a list's next
+ * control), not for the dialog's way out (Cancel, Close, the X), which mustn't flash a problem as
+ * the dialog goes, and not for another dialog over this one ("Discard your changes?"). The focus
+ * going nowhere in the window (a click on the dialog's background) is moving on; the window losing
+ * it (Alt+Tab, a system file dialog) isn't, as the focus comes back to the field.
+ */
+function leftFor(field: HTMLElement, next: EventTarget | null): boolean {
+  if (!(next instanceof Element)) return field.ownerDocument.hasFocus();
+  if (field.contains(next) || next.closest(WAY_OUT) !== null) return false;
+  const dialog = field.closest('[role="dialog"], [role="alertdialog"]');
+  return dialog === null || dialog.contains(next);
+}
+
+/**
+ * `leave`, held while a pointer is pressed until the press, and the click it makes, are over (#1756).
+ * A field left wrong by pressing a control below it would otherwise show its problem between the
+ * press and the release, moving that control from under the pointer, so its click would be lost.
+ */
+function useLeaveAfterPress(leave: (name: string) => void): (name: string) => void {
+  const pressed = useRef(false);
+  useEffect(() => {
+    // The main button's press only: a right-click opens a menu, whose release may never come.
+    const press = (event: PointerEvent) => {
+      if (event.button === 0) pressed.current = true;
+    };
+    const release = () => {
+      pressed.current = false;
+    };
+    document.addEventListener("pointerdown", press, true);
+    const stop = whenPressEnds(release, { always: true });
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      stop();
+    };
+  }, []);
+  return (name) => {
+    if (!pressed.current) {
+      leave(name);
+      return;
+    }
+    // After the click, which the browser sends straight after the release, in the same task.
+    whenPressEnds(() => setTimeout(() => leave(name), 0));
+  };
+}
+
+/**
+ * The ways a press ends: its release, or, where that never comes (a menu or a system popup taking
+ * the pointer, the window losing the focus), its click, a context menu, a cancel or the blur.
+ */
+const PRESS_ENDS = ["pointerup", "pointercancel", "click", "contextmenu"] as const;
+
+/**
+ * Calls `ended` when a press ends ({@link PRESS_ENDS}): once, or `always`, each time, until the
+ * returned function stops it.
+ */
+function whenPressEnds(ended: () => void, { always = false } = {}): () => void {
+  const view = document.defaultView;
+  const handle = () => {
+    if (!always) stop();
+    ended();
+  };
+  const stop = () => {
+    for (const type of PRESS_ENDS) document.removeEventListener(type, handle, true);
+    view?.removeEventListener("blur", handle);
+  };
+  for (const type of PRESS_ENDS) document.addEventListener(type, handle, true);
+  view?.addEventListener("blur", handle);
+  return stop;
+}
+
+/**
+ * Calls `onLeave` once the focus has left `field`'s box for good ({@link leftFor}). Left for a way
+ * out, it counts once the focus moves on from there inside the dialog, as Tab past Cancel to Save
+ * does, and never as the dialog closes.
+ */
+function watchLeaving(field: HTMLElement, next: EventTarget | null, onLeave: () => void): void {
+  if (leftFor(field, next)) {
+    onLeave();
+    return;
+  }
+  if (next instanceof HTMLElement && next.closest(WAY_OUT) !== null) {
+    next.addEventListener("blur", (event) => watchLeaving(field, event.relatedTarget, onLeave), {
+      once: true,
+    });
+  }
+}
+
+/**
  * One field of a form, in a two-column row (LF-7) unless it is wide: its label, its control (by its
  * kind's renderer), its problem and help.
  */
@@ -385,6 +526,9 @@ function FormFieldRow({
   renderers,
   stacked,
   onChange,
+  onLeave,
+  announce,
+  after,
 }: {
   readonly field: FormField;
   readonly value: unknown;
@@ -395,6 +539,12 @@ function FormFieldRow({
   /** Its label above it whatever its kind ({@link FormProps.layout}). */
   readonly stacked: boolean;
   readonly onChange: (value: unknown) => void;
+  /** The focus has left the field for another place in its form (#1756): see {@link watchLeaving}. */
+  readonly onLeave: () => void;
+  /** Whether its error is read out as it appears ({@link Field}'s `announce`). */
+  readonly announce: boolean;
+  /** What the form's spec draws after it (`FormSpec.after`), such as Connect beside a token. */
+  readonly after: ReactNode;
 }) {
   const control = (props: Omit<FieldRendererProps, "field" | "value" | "onChange" | "onCommit">) =>
     drawField(
@@ -413,25 +563,35 @@ function FormFieldRow({
     );
   const wide = (node: ReactNode) => <div className={cn(WIDTH[field.width ?? "full"])}>{node}</div>;
   return (
-    <Field
-      name={field.name}
-      // An on/off field's label is beside its checkbox, which draws it.
-      label={field.kind === "toggle" ? undefined : field.label}
-      hint={field.help}
-      error={error}
-      reserveError={reserveError}
-      layout={stacked || isWide(field) ? "stacked" : "row"}
+    // The field and what's drawn after it, as one: going from a token to its Connect isn't
+    // leaving it. `contents`, so each still lays out as a row of the form's grid.
+    // biome-ignore lint/a11y/noStaticElementInteractions: hears the focus leaving the field (#1756), and takes no input itself.
+    <div
+      className="contents"
+      onBlur={(event) => watchLeaving(event.currentTarget, event.relatedTarget, onLeave)}
     >
-      {(ids, { labelId, hintId, errorId }) =>
-        wide(
-          control({
-            id: ids.id,
-            labelId,
-            ...(hintId === undefined ? {} : { helpId: hintId }),
-            ...(errorId === undefined ? {} : { errorId }),
-          }),
-        )
-      }
-    </Field>
+      <Field
+        name={field.name}
+        // An on/off field's label is beside its checkbox, which draws it.
+        label={field.kind === "toggle" ? undefined : field.label}
+        hint={field.help}
+        error={error}
+        reserveError={reserveError}
+        announce={announce}
+        layout={stacked || isWide(field) ? "stacked" : "row"}
+      >
+        {(ids, { labelId, hintId, errorId }) =>
+          wide(
+            control({
+              id: ids.id,
+              labelId,
+              ...(hintId === undefined ? {} : { helpId: hintId }),
+              ...(errorId === undefined ? {} : { errorId }),
+            }),
+          )
+        }
+      </Field>
+      {after}
+    </div>
   );
 }
