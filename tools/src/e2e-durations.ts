@@ -45,6 +45,7 @@ import {
   DURATIONS_FILE,
   type Durations,
   durationsSchema,
+  GROUPS,
   readDurations,
   SUITE_MINUTES,
   SYSTEMS,
@@ -213,41 +214,61 @@ export const HEADROOM = 0.75;
  * Each app part's slowest run in `times` against Playwright's limit on its system
  * ({@link SUITE_MINUTES}), a line a part, and how many took over {@link HEADROOM} of it. A
  * runner's speed varies, so a part balanced to a fair share can still meet the limit (#2224).
- * A part's time is its tests' summed, a little under Playwright's own clock (10–15 s on the slow
- * macOS parts of #2224). Only passing runs are measured, so a part that ran out of time isn't
- * here: it failed its run, and a nightly one is reported on its `found-by/ci` issue (#2215).
+ *
+ * Only runs with the system's {@link GROUPS} parts count: a run from before GROUPS changed ran other
+ * groups, under the limit of its day, and is only said to be left out. A system with no such run
+ * is said to be unknown. A part's time is its tests' summed, a little under Playwright's own clock
+ * (10–15 s on the slow macOS parts of #2224). Only passing runs are measured, so a part that ran
+ * out of time isn't here: it failed its run, and a nightly one is reported on its `found-by/ci`
+ * issue (#2215).
  */
 export function headroom(times: readonly PartTime[]): {
   readonly lines: string[];
   readonly over: number;
 } {
-  const slowest = new Map<string, PartTime>();
-  for (const time of times) {
-    const key = `${time.system} app-${time.part} of ${time.of}`;
-    const was = slowest.get(key);
-    if (was === undefined || time.seconds > was.seconds) slowest.set(key, time);
-  }
-  const percent = (share: number) => `${Math.round(share * 100)}%`;
-  const lines = [
-    `Each app part's slowest run against Playwright's limit (${percent(HEADROOM)} at most):`,
-  ];
+  /** A share as a percentage to a tenth, as it's printed and compared. */
+  const percent = (share: number) => Math.round(share * 1000) / 10;
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const limit = percent(HEADROOM);
+  const lines = [`Each app part's slowest run against Playwright's limit (${limit}% at most):`];
   let over = 0;
-  const sorted = [...slowest].toSorted(
-    ([, a], [, b]) =>
-      SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || a.of - b.of || a.part - b.part,
-  );
-  for (const [key, time] of sorted) {
-    const minutes = SUITE_MINUTES[time.system];
-    const share = time.seconds / (minutes * 60);
-    const warn = share > HEADROOM;
-    if (warn) over++;
+  for (const system of SYSTEMS) {
+    const groups = GROUPS[system];
+    const minutes = SUITE_MINUTES[system];
+    const ours = times.filter((time) => time.system === system);
+    const current = ours.filter((time) => time.of === groups);
+    const earlier = new Set(ours.filter((time) => time.of !== groups).map((time) => time.run));
+    const leftOut =
+      earlier.size === 0 ? "" : `; ${plural(earlier.size, "run")} with other groups left out`;
+    if (current.length === 0) {
+      lines.push(
+        `  ${system}: no measured run has its ${groups} parts, so its headroom is unknown${leftOut}.`,
+      );
+      continue;
+    }
+    const runs = new Set(current.map((time) => time.run)).size;
     lines.push(
-      `  ${key}: ${Math.round(time.seconds)} s in run ${time.run}, ${percent(share)} of ${minutes} minutes${warn ? ", over" : ""}`,
+      `  ${system}: ${plural(runs, "run")} of ${groups} parts, against ${minutes} minutes${leftOut}:`,
     );
+    for (let part = 1; part <= groups; part++) {
+      const slowest = current
+        .filter((time) => time.part === part)
+        .reduce<PartTime | undefined>(
+          (most, time) => (most === undefined || time.seconds > most.seconds ? time : most),
+          undefined,
+        );
+      if (slowest === undefined) continue;
+      const share = percent(slowest.seconds / (minutes * 60));
+      const warn = share > limit;
+      if (warn) over++;
+      lines.push(
+        `    app-${part}: ${Math.round(slowest.seconds)} s in run ${slowest.run}, ${share.toFixed(1)}%${warn ? ", over" : ""}`,
+      );
+    }
   }
   if (over > 0) {
     lines.push(
-      `Warning: ${over} part${over === 1 ? "'s" : "s'"} slowest run took over ${percent(HEADROOM)} of the limit: rebalance, add a group or raise the limit (#2224).`,
+      `Warning: ${over} part${over === 1 ? "'s" : "s'"} slowest run took over ${limit}% of the limit: rebalance, add a group or raise the limit (#2224).`,
     );
   }
   return { lines, over };

@@ -186,6 +186,11 @@ describe("ci.yml", () => {
     expect(ci).toContain(`local win_groups=${GROUPS.windows} mac_groups=${GROUPS.macos} `);
   });
 
+  it("gives Linux's E2E job Playwright's limit and 9 minutes for the rest", () => {
+    const linux = ci.slice(ci.indexOf("\n  e2e-linux:"), ci.indexOf("\n  e2e:"));
+    expect(linux).toContain(`\n    timeout-minutes: ${SUITE_MINUTES.linux + 9}\n`);
+  });
+
   it("gives Windows' and macOS's E2E jobs Playwright's limit and time for the rest", () => {
     expect(ci).toContain(
       `timeout-minutes: \${{ matrix.os == 'macos-latest' && ${SUITE_MINUTES.macos + 10} || ${SUITE_MINUTES.windows + 9} }}`,
