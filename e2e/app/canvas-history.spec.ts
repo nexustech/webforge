@@ -165,7 +165,7 @@ test.describe("Puck canvas with Webforge history", () => {
     // The Section's bottom padding: the selected heading's action bar may cover the text.
     const section = canvas().locator(".site-section");
     const sectionBox = await boxOf(section, "Section");
-    await section.click({ force: true, position: { x: 10, y: sectionBox.height - 4 } });
+    await clickOnCanvas(section, { position: { x: 10, y: sectionBox.height - 4 } });
     await expectSteps(["Edited Heading text"], "Edited Heading text");
 
     await focusHost();
@@ -190,7 +190,8 @@ test.describe("Puck canvas with Webforge history", () => {
     await expect(canvas().locator(".site-text")).toHaveText(`${STARTER_TEXT} Really.`);
 
     // Click away straight after typing: the first undo must still reach the editor (ADR 0004).
-    await canvas().locator("h1").click({ force: true });
+    // So no waiting for the heading to settle; the click must still land on it (#2238).
+    await clickOnCanvas(canvas().locator("h1"), { settle: false });
     await expectSteps(["Edited Text text"], "Edited Text text");
 
     await focusHost();
@@ -267,7 +268,7 @@ test.describe("Puck canvas with Webforge history", () => {
     const section = canvas().locator(".site-section");
     const sectionBox = await section.boundingBox();
     if (sectionBox === null) throw new Error("Section not visible");
-    await section.click({ force: true, position: { x: 10, y: sectionBox.height - 4 } });
+    await clickOnCanvas(section, { position: { x: 10, y: sectionBox.height - 4 } });
 
     const editor = canvas().locator(`.site-text ${RICH_TEXT}`);
     await canvas().getByText(STARTER_TEXT).click();

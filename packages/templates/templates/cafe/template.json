@@ -3,7 +3,7 @@
   "category": "food",
   "example": true,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "The Copper Kettle",
@@ -14,6 +14,9 @@
         "profiles": []
       },
       "contact": {
+        "email": "hello@example.com",
+        "phone": "+44 1632 960 123",
+        "address": "7 Bridge Street, Kendal LA9 7DD",
         "openingHours": [
           {
             "days": ["mon", "tue", "wed", "thu", "fri"],
@@ -31,9 +34,6 @@
             "closes": "15:00"
           }
         ],
-        "email": "hello@example.com",
-        "phone": "+44 1632 960 123",
-        "address": "7 Bridge Street, Kendal LA9 7DD",
         "openingHoursNote": "The kitchen closes half an hour before we do."
       },
       "search": {
@@ -44,9 +44,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -256,6 +253,7 @@
           "h": 27
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Playfair Display",
@@ -264,6 +262,10 @@
         "body": {
           "family": "Source Sans 3",
           "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Playfair Display",
+          "fallback": "serif"
         }
       },
       "radius": {
@@ -443,7 +445,9 @@
                 },
                 "image": {
                   "mediaId": "cafe-hero"
-                }
+                },
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
@@ -987,7 +991,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -1008,30 +1013,31 @@
       "items": [
         {
           "id": "menu-home",
+          "hidden": false,
           "kind": "page",
-          "pageId": "cafe-home",
-          "hidden": false
+          "pageId": "cafe-home"
         },
         {
           "id": "menu-menu",
+          "hidden": false,
           "kind": "page",
-          "pageId": "cafe-menu",
-          "hidden": false
+          "pageId": "cafe-menu"
         },
         {
           "id": "menu-about",
+          "hidden": false,
           "kind": "page",
-          "pageId": "cafe-about",
-          "hidden": false
+          "pageId": "cafe-about"
         },
         {
           "id": "menu-visit",
+          "hidden": false,
           "kind": "page",
-          "pageId": "cafe-visit",
-          "hidden": false
+          "pageId": "cafe-visit"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

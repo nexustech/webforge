@@ -6,6 +6,7 @@ import { type ElectronApplication, expect, type Page, test } from "@playwright/t
 import { createSite, type MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
+import { clickOnCanvas } from "./canvas-click.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // The Gallery on the canvas (2.7a): its images are a repeating list in the Edit panel, laid out in
@@ -108,7 +109,7 @@ test("selects an image clicked on the canvas, without following its link to the 
 
   const link = canvas().getByRole("link", { name: "Open larger: Our shop front" });
   // Where a person clicks: on the image, which Puck's overlay covers.
-  await link.click({ force: true });
+  await clickOnCanvas(link);
   await expect(images()).toHaveCount(1);
   await link.focus();
   await page.keyboard.press("Enter");

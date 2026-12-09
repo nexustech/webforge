@@ -3,7 +3,7 @@
   "category": "creative",
   "example": false,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "Rowan Hale Photography",
@@ -14,8 +14,8 @@
         "profiles": []
       },
       "contact": {
-        "openingHours": [],
-        "email": "hello@example.com"
+        "email": "hello@example.com",
+        "openingHours": []
       },
       "search": {
         "allowIndexing": true,
@@ -25,9 +25,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -237,6 +234,7 @@
           "h": 0
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Space Grotesk",
@@ -244,6 +242,10 @@
         },
         "body": {
           "family": "Figtree",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Space Grotesk",
           "fallback": "sans-serif"
         }
       },
@@ -393,6 +395,7 @@
             {
               "type": "Hero",
               "props": {
+                "id": "hero-11",
                 "variant": "background",
                 "colors": "inverse",
                 "alignment": "centre",
@@ -408,12 +411,14 @@
                 "image": {
                   "mediaId": "ynkHvS0gLrPIvhYA"
                 },
-                "id": "hero-11"
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
               "type": "Gallery",
               "props": {
+                "id": "gallery-12",
                 "variant": "featured",
                 "colors": "page",
                 "title": "Recent work",
@@ -468,13 +473,13 @@
                       "caption": "Heather on the moor"
                     }
                   }
-                ],
-                "id": "gallery-12"
+                ]
               }
             },
             {
               "type": "Testimonials",
               "props": {
+                "id": "testimonials-13",
                 "variant": "large",
                 "colors": "inverse",
                 "title": "Kind words",
@@ -488,13 +493,13 @@
                       "role": "Family portrait session"
                     }
                   }
-                ],
-                "id": "testimonials-13"
+                ]
               }
             },
             {
               "type": "CallToAction",
               "props": {
+                "id": "calltoaction-14",
                 "variant": "split",
                 "colors": "page",
                 "title": "Planning a shoot?",
@@ -505,12 +510,12 @@
                   "pageId": "ge5fzHNPTYnWir82",
                   "newTab": false
                 },
-                "id": "calltoaction-14",
                 "backgroundImage": {
                   "mediaId": "U0xiOxBX9WzgBqP0"
                 },
                 "overlay": "80",
-                "overlayColor": "base"
+                "overlayColor": "base",
+                "contentWidth": "wide"
               }
             }
           ]
@@ -555,7 +560,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -579,6 +585,7 @@
             {
               "type": "Gallery",
               "props": {
+                "id": "gallery-15",
                 "variant": "masonry",
                 "colors": "page",
                 "title": "Portfolio",
@@ -664,7 +671,7 @@
                     }
                   }
                 ],
-                "id": "gallery-15"
+                "across": "3"
               }
             }
           ]
@@ -688,19 +695,20 @@
             {
               "type": "TextImage",
               "props": {
+                "id": "textimage-16",
                 "variant": "imageRight",
                 "colors": "page",
                 "title": "About me",
                 "text": "<p>I'm Rowan Hale. I've walked the north coast with a camera for fifteen years, waiting for the light to do something worth keeping.</p><p>Alongside my landscapes I photograph people: families, couples and the people who work by the sea. I like pictures that feel like the day felt.</p>",
                 "image": {
                   "mediaId": "MmunpxZS0esQCty3"
-                },
-                "id": "textimage-16"
+                }
               }
             },
             {
               "type": "Stats",
               "props": {
+                "id": "stats-17",
                 "variant": "row",
                 "colors": "inverse",
                 "title": "Along the way",
@@ -731,7 +739,6 @@
                     }
                   }
                 ],
-                "id": "stats-17",
                 "lookCase": "uppercase"
               }
             }
@@ -756,6 +763,7 @@
             {
               "type": "Pricing",
               "props": {
+                "id": "pricing-18",
                 "variant": "cards",
                 "colors": "page",
                 "title": "Sessions and prints",
@@ -815,13 +823,13 @@
                       "badge": ""
                     }
                   }
-                ],
-                "id": "pricing-18"
+                ]
               }
             },
             {
               "type": "Faq",
               "props": {
+                "id": "faq-19",
                 "variant": "accordion",
                 "colors": "page",
                 "title": "Questions",
@@ -850,8 +858,7 @@
                       "answer": "<p>Yes, anywhere on the coast. Further afield, I add travel costs.</p>"
                     }
                   }
-                ],
-                "id": "faq-19"
+                ]
               }
             }
           ]
@@ -875,12 +882,12 @@
             {
               "type": "ContactForm",
               "props": {
+                "id": "contactform-20",
                 "colors": "page",
                 "title": "Get in touch",
                 "text": "<p>Tell me what you'd like photographed, where and roughly when. I'll reply within two days.</p>",
                 "askPhone": false,
-                "buttonLabel": "Send",
-                "id": "contactform-20"
+                "buttonLabel": "Send"
               }
             }
           ]
@@ -908,36 +915,37 @@
       "items": [
         {
           "id": "M5H12L2S9d4XbTe7",
+          "hidden": false,
           "kind": "page",
-          "pageId": "Md0NeLN7ljy5uXIM",
-          "hidden": false
+          "pageId": "Md0NeLN7ljy5uXIM"
         },
         {
           "id": "XPANXffaVT47DHaQ",
+          "hidden": false,
           "kind": "page",
-          "pageId": "fipURVrKOnLgfdI1",
-          "hidden": false
+          "pageId": "fipURVrKOnLgfdI1"
         },
         {
           "id": "wyXQ0U5KV2WAQolt",
+          "hidden": false,
           "kind": "page",
-          "pageId": "WuVP9a7vXRsqtesp",
-          "hidden": false
+          "pageId": "WuVP9a7vXRsqtesp"
         },
         {
           "id": "fntFTgHvdF254ULB",
+          "hidden": false,
           "kind": "page",
-          "pageId": "SKDmn7x2HAgocDkQ",
-          "hidden": false
+          "pageId": "SKDmn7x2HAgocDkQ"
         },
         {
           "id": "I3bgi7SWeKEOIEuJ",
+          "hidden": false,
           "kind": "page",
-          "pageId": "ge5fzHNPTYnWir82",
-          "hidden": false
+          "pageId": "ge5fzHNPTYnWir82"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

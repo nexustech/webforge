@@ -3,7 +3,7 @@
   "category": "shop",
   "example": false,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "Fern & Clay",
@@ -14,6 +14,9 @@
         "profiles": []
       },
       "contact": {
+        "email": "hello@example.com",
+        "phone": "+44 117 496 0000",
+        "address": "12 Mill Lane, Bristol BS1 4AA",
         "openingHours": [
           {
             "days": ["wed", "thu", "fri", "sat"],
@@ -26,9 +29,6 @@
             "closes": "16:00"
           }
         ],
-        "email": "hello@example.com",
-        "phone": "+44 117 496 0000",
-        "address": "12 Mill Lane, Bristol BS1 4AA",
         "openingHoursNote": "Closed on bank holidays."
       },
       "search": {
@@ -39,9 +39,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -251,6 +248,7 @@
           "h": 27
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Caveat",
@@ -258,6 +256,10 @@
         },
         "body": {
           "family": "Rubik",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Caveat",
           "fallback": "sans-serif"
         }
       },
@@ -424,6 +426,7 @@
             {
               "type": "Hero",
               "props": {
+                "id": "hero-21",
                 "variant": "split",
                 "colors": "page",
                 "alignment": "left",
@@ -438,12 +441,14 @@
                 "image": {
                   "mediaId": "8vHAebOnGm3fegki"
                 },
-                "id": "hero-21"
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
               "type": "Section",
               "props": {
+                "id": "section-22",
                 "content": [
                   {
                     "type": "Heading",
@@ -577,12 +582,13 @@
                     }
                   }
                 ],
-                "id": "section-22"
+                "contentWidth": "medium"
               }
             },
             {
               "type": "Features",
               "props": {
+                "id": "features-23",
                 "variant": "centred",
                 "colors": "page",
                 "title": "Why shop with us",
@@ -616,13 +622,13 @@
                     }
                   }
                 ],
-                "id": "features-23",
                 "hover": "lift"
               }
             },
             {
               "type": "Testimonials",
               "props": {
+                "id": "testimonials-24",
                 "variant": "cards",
                 "colors": "inverse",
                 "title": "Happy customers",
@@ -654,17 +660,16 @@
                       "role": "Bought a gift box"
                     }
                   }
-                ],
-                "id": "testimonials-24"
+                ]
               }
             },
             {
               "type": "Newsletter",
               "props": {
+                "id": "newsletter-25",
                 "colors": "page",
                 "title": "New pots, first",
                 "text": "<p>A short email when a new batch comes out of the kiln. No more than once a month.</p>",
-                "id": "newsletter-25",
                 "backgroundImage": {
                   "mediaId": "PCze3dO4SkCTVacH"
                 },
@@ -714,7 +719,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -738,6 +744,7 @@
             {
               "type": "Section",
               "props": {
+                "id": "section-26",
                 "content": [
                   {
                     "type": "Heading",
@@ -1042,7 +1049,7 @@
                     }
                   }
                 ],
-                "id": "section-26"
+                "contentWidth": "medium"
               }
             }
           ]
@@ -1066,19 +1073,20 @@
             {
               "type": "TextImage",
               "props": {
+                "id": "textimage-27",
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Our story",
                 "text": "<p>Fern & Clay started on a kitchen table in 2019, with one second-hand wheel and a lot of wonky pots.</p><p>Now we make everything in a small studio by the river: thrown, trimmed, glazed and fired by the two of us, a batch at a time.</p>",
                 "image": {
                   "mediaId": "PCze3dO4SkCTVacH"
-                },
-                "id": "textimage-27"
+                }
               }
             },
             {
               "type": "Team",
               "props": {
+                "id": "team-28",
                 "variant": "cards",
                 "colors": "page",
                 "title": "The makers",
@@ -1108,8 +1116,7 @@
                       }
                     }
                   }
-                ],
-                "id": "team-28"
+                ]
               }
             }
           ]
@@ -1133,18 +1140,19 @@
             {
               "type": "ContactDetails",
               "props": {
+                "id": "contactdetails-29",
                 "variant": "split",
                 "colors": "page",
                 "title": "Visit the studio shop",
                 "text": "<p>Come and see the pots, and the kiln if it's a firing day.</p>",
                 "showHours": true,
-                "showContact": true,
-                "id": "contactdetails-29"
+                "showContact": true
               }
             },
             {
               "type": "Faq",
               "props": {
+                "id": "faq-30",
                 "variant": "accordion",
                 "colors": "page",
                 "title": "Delivery and returns",
@@ -1173,19 +1181,18 @@
                       "answer": "<p>Sometimes. Get in touch with what you have in mind and we'll tell you if we can make it.</p>"
                     }
                   }
-                ],
-                "id": "faq-30"
+                ]
               }
             },
             {
               "type": "ContactForm",
               "props": {
+                "id": "contactform-31",
                 "colors": "inverse",
                 "title": "Ask us anything",
                 "text": "<p>We reply within a working day.</p>",
                 "askPhone": false,
-                "buttonLabel": "Send",
-                "id": "contactform-31"
+                "buttonLabel": "Send"
               }
             }
           ]
@@ -1212,30 +1219,31 @@
       "items": [
         {
           "id": "8H5gGRsOvBydmqOS",
+          "hidden": false,
           "kind": "page",
-          "pageId": "doA1OiSblHrn4UJ4",
-          "hidden": false
+          "pageId": "doA1OiSblHrn4UJ4"
         },
         {
           "id": "dkc4O3Vtj97lzuvD",
+          "hidden": false,
           "kind": "page",
-          "pageId": "3L0ZvilIfwnseyYV",
-          "hidden": false
+          "pageId": "3L0ZvilIfwnseyYV"
         },
         {
           "id": "SbL1MaJxBMFtCMwY",
+          "hidden": false,
           "kind": "page",
-          "pageId": "Sz6KP5ZuACmyqmbf",
-          "hidden": false
+          "pageId": "Sz6KP5ZuACmyqmbf"
         },
         {
           "id": "J8osZWANXbq0VPZx",
+          "hidden": false,
           "kind": "page",
-          "pageId": "i46n43SI6BqNiPF5",
-          "hidden": false
+          "pageId": "i46n43SI6BqNiPF5"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

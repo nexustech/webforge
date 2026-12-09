@@ -16,6 +16,97 @@ const SETTLE_MS = 5_000;
 /** A box on the window, as Playwright's `boundingBox` gives it. */
 type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
 
+/**
+ * One look at `target`: its box, whether it was drawn anew since the last look, an animation still
+ * running on it or around it, and what a press at `at` would hit instead of it (`null` when it
+ * hits it), as {@link settled} looks twice and {@link coveredAt} once.
+ */
+function lookAt(target: Locator, at: SettleOptions["at"]) {
+  return target.evaluate(
+    (element, { at, wrapper }) => {
+      const marked = element as Element & { wfSettle?: true };
+      const seen = marked.wfSettle === true;
+      marked.wfSettle = true;
+      const rect = element.getBoundingClientRect();
+      const view = element.ownerDocument.defaultView;
+      const page = {
+        width: view?.innerWidth ?? rect.right,
+        height: view?.innerHeight ?? rect.bottom,
+      };
+      // What shows of it on its page, for a failure to say.
+      const shown = {
+        left: Math.max(rect.left, 0),
+        top: Math.max(rect.top, 0),
+        right: Math.min(rect.right, page.width),
+        bottom: Math.min(rect.bottom, page.height),
+      };
+      const size = (width: number, height: number) =>
+        `${Math.round(width)} × ${Math.round(height)}`;
+      const cut =
+        shown.right - shown.left < rect.width - 0.5 || shown.bottom - shown.top < rect.height - 0.5
+          ? `only ${size(shown.right - shown.left, shown.bottom - shown.top)} of its ${size(rect.width, rect.height)} at ${Math.round(rect.left)}, ${Math.round(rect.top)} shows on its ${size(page.width, page.height)} page`
+          : null;
+      let covered: string | null = null;
+      if (at !== false) {
+        const frame = view?.frameElement as HTMLElement | null | undefined;
+        const zoom =
+          frame !== null && frame !== undefined && frame.offsetWidth > 0
+            ? frame.getBoundingClientRect().width / frame.offsetWidth
+            : 1;
+        const x = at === undefined ? rect.left + rect.width / 2 : rect.left + at.x / zoom;
+        const y = at === undefined ? rect.top + rect.height / 2 : rect.top + at.y / zoom;
+        const named = (hit: Element) =>
+          `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
+        const hit = element.ownerDocument.elementFromPoint(x, y);
+        if (hit === null) covered = `nothing: ${cut ?? "the point is off its page"}`;
+        else if (hit !== element && !element.contains(hit) && hit !== element.closest(wrapper)) {
+          covered = named(hit);
+        } else if (frame !== null && frame !== undefined) {
+          // And in the window, the frame there: the canvas around it may scroll it out of sight
+          // sideways, behind a panel, where the frame's own page still has it (#1850).
+          const box = frame.getBoundingClientRect();
+          const outer = frame.ownerDocument.elementFromPoint(
+            box.left + frame.clientLeft * zoom + x * zoom,
+            box.top + frame.clientTop * zoom + y * zoom,
+          );
+          if (outer === null) covered = "nothing: the point is off the window";
+          else if (outer !== frame) covered = `${named(outer)} in the window, not the canvas`;
+        }
+      }
+      // A finite animation still running on it or around it, such as a dialog's opening zoom.
+      let animation: string | null = null;
+      for (
+        let node: Element | null = element;
+        node !== null && animation === null;
+        node = node.parentElement
+      ) {
+        const running = node
+          .getAnimations()
+          .find(
+            (each) =>
+              each.playState === "running" &&
+              each.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
+          );
+        if (running !== undefined) {
+          const named = running as Animation & { animationName?: string };
+          animation = `${named.animationName ?? running.constructor.name} on ${node.tagName.toLowerCase()}`;
+        }
+      }
+      const tenth = (value: number) => Math.round(value * 10) / 10;
+      return {
+        seen,
+        animation,
+        x: tenth(rect.x),
+        y: tenth(rect.y),
+        width: tenth(rect.width),
+        height: tenth(rect.height),
+        covered,
+      };
+    },
+    { at, wrapper: COMPONENT },
+  );
+}
+
 /** What {@link settled} takes. */
 export type SettleOptions = {
   /**
@@ -57,91 +148,7 @@ export async function settled(
 ): Promise<Box> {
   const at = options.at;
   if (at !== false && options.scroll !== false) await target.scrollIntoViewIfNeeded();
-  const look = () =>
-    target.evaluate(
-      (element, { at, wrapper }) => {
-        const marked = element as Element & { wfSettle?: true };
-        const seen = marked.wfSettle === true;
-        marked.wfSettle = true;
-        const rect = element.getBoundingClientRect();
-        const view = element.ownerDocument.defaultView;
-        const page = {
-          width: view?.innerWidth ?? rect.right,
-          height: view?.innerHeight ?? rect.bottom,
-        };
-        // What shows of it on its page, for a failure to say.
-        const shown = {
-          left: Math.max(rect.left, 0),
-          top: Math.max(rect.top, 0),
-          right: Math.min(rect.right, page.width),
-          bottom: Math.min(rect.bottom, page.height),
-        };
-        const size = (width: number, height: number) =>
-          `${Math.round(width)} × ${Math.round(height)}`;
-        const cut =
-          shown.right - shown.left < rect.width - 0.5 ||
-          shown.bottom - shown.top < rect.height - 0.5
-            ? `only ${size(shown.right - shown.left, shown.bottom - shown.top)} of its ${size(rect.width, rect.height)} at ${Math.round(rect.left)}, ${Math.round(rect.top)} shows on its ${size(page.width, page.height)} page`
-            : null;
-        let covered: string | null = null;
-        if (at !== false) {
-          const frame = view?.frameElement as HTMLElement | null | undefined;
-          const zoom =
-            frame !== null && frame !== undefined && frame.offsetWidth > 0
-              ? frame.getBoundingClientRect().width / frame.offsetWidth
-              : 1;
-          const x = at === undefined ? rect.left + rect.width / 2 : rect.left + at.x / zoom;
-          const y = at === undefined ? rect.top + rect.height / 2 : rect.top + at.y / zoom;
-          const named = (hit: Element) =>
-            `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
-          const hit = element.ownerDocument.elementFromPoint(x, y);
-          if (hit === null) covered = `nothing: ${cut ?? "the point is off its page"}`;
-          else if (hit !== element && !element.contains(hit) && hit !== element.closest(wrapper)) {
-            covered = named(hit);
-          } else if (frame !== null && frame !== undefined) {
-            // And in the window, the frame there: the canvas around it may scroll it out of sight
-            // sideways, behind a panel, where the frame's own page still has it (#1850).
-            const box = frame.getBoundingClientRect();
-            const outer = frame.ownerDocument.elementFromPoint(
-              box.left + frame.clientLeft * zoom + x * zoom,
-              box.top + frame.clientTop * zoom + y * zoom,
-            );
-            if (outer === null) covered = "nothing: the point is off the window";
-            else if (outer !== frame) covered = `${named(outer)} in the window, not the canvas`;
-          }
-        }
-        // A finite animation still running on it or around it, such as a dialog's opening zoom.
-        let animation: string | null = null;
-        for (
-          let node: Element | null = element;
-          node !== null && animation === null;
-          node = node.parentElement
-        ) {
-          const running = node
-            .getAnimations()
-            .find(
-              (each) =>
-                each.playState === "running" &&
-                each.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
-            );
-          if (running !== undefined) {
-            const named = running as Animation & { animationName?: string };
-            animation = `${named.animationName ?? running.constructor.name} on ${node.tagName.toLowerCase()}`;
-          }
-        }
-        const tenth = (value: number) => Math.round(value * 10) / 10;
-        return {
-          seen,
-          animation,
-          x: tenth(rect.x),
-          y: tenth(rect.y),
-          width: tenth(rect.width),
-          height: tenth(rect.height),
-          covered,
-        };
-      },
-      { at, wrapper: COMPONENT },
-    );
+  const look = () => lookAt(target, at);
   const limit = timeForRun(SETTLE_MS);
   const start = Date.now();
   let last = await look();
@@ -177,6 +184,18 @@ export async function settled(
     }
     last = next;
   }
+}
+
+/**
+ * What a press at `at` on `target` would hit instead of it, at once and only once: the target, as
+ * {@link settled} checks it, but without waiting for it to hold still. `null` when the press hits
+ * it, or the Puck wrapper around it. For a press that must be made straight away (#2238).
+ */
+export async function coveredAt(
+  target: Locator,
+  at: { readonly x: number; readonly y: number } | undefined,
+): Promise<string | null> {
+  return (await lookAt(target, at)).covered;
 }
 
 /** How long {@link stillForFrames} waits for two frames before it looks without them. */

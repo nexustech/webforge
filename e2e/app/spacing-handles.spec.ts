@@ -207,7 +207,7 @@ test("keeps clicks on a selected section's padding and its elements selecting th
   const section = canvas().locator(".site-section");
   const box = await section.boundingBox();
   if (box === null) throw new Error("Section not visible");
-  await section.click({ force: true, position: { x: box.width / 2, y: box.height - 16 } });
+  await clickOnCanvas(section, { position: { x: box.width / 2, y: box.height - 16 } });
   await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
   // Only the opened page: selecting is no step.
   await expect(steps()).toHaveCount(1);

@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
-import { settledFit, sizeReadout } from "./canvas-click.js";
+import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { openBothColumns } from "./fits.js";
 import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
 
@@ -718,9 +718,7 @@ test("shows the Header's mobile menu open in the Mobile view, as a preview only 
   const menu = canvas().locator("details[data-wf-menu]");
   const selected = page.getByRole("toolbar", { name: "Selected element" });
   // The shared Header isn't in Layers: it's selected on the canvas, where Puck's overlay takes the click.
-  await canvas()
-    .locator(".site-header")
-    .click({ force: true, position: { x: 400, y: 10 } });
+  await clickOnCanvas(canvas().locator(".site-header"), { position: { x: 400, y: 10 } });
   await expect(
     page.getByRole("navigation", { name: "Where the selection is" }).getByRole("button", {
       name: "Header",
