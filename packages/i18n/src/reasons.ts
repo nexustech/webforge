@@ -128,7 +128,6 @@ export const DISABLED_REASON_KEYS = [
   "command.savePage.saving",
   "command.interfaceZoomIn.most",
   "command.interfaceZoomOut.most",
-  "command.interfaceZoomReset.same",
   "site.code.open.advanced",
   "site.close.closing",
   "site.keptCopy.saving",
@@ -165,7 +164,6 @@ export const REASONS_WITHOUT_ACTION = [
   "shell.disabled.noPanels",
   "command.interfaceZoomIn.most",
   "command.interfaceZoomOut.most",
-  "command.interfaceZoomReset.same",
   "command.noRecent.reason",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
 

@@ -97,6 +97,12 @@ type CommandFields = {
    */
   readonly checked?: boolean | undefined;
   /**
+   * Left out of the menus and the command box while there's nothing it could do, its keys still
+   * running it: Reset Interface Zoom at 100% (#2187; product owner, 9 Dec 2026, "Hide Reset at
+   * 100%"). For a command that only puts something back; anything else is off with a reason.
+   */
+  readonly hidden?: boolean | undefined;
+  /**
    * The title-bar button whose caret menu lists it, by that button's command id (LF-13): Export's
    * caret for a ZIP export, say. A button shows its caret only while some command names it.
    */
@@ -133,11 +139,13 @@ export function menuEntries(
   commands: readonly Command[],
   inMenu: (command: Command) => boolean,
 ): MenuEntry[] {
+  // A hidden one is in no menu (#2187), the title bar's or macOS's.
+  const shown = commands.filter((command) => command.hidden !== true);
   const submenus = Map.groupBy(
-    commands.filter((command) => command.submenu !== undefined),
+    shown.filter((command) => command.submenu !== undefined),
     (command) => command.submenu,
   );
-  return commands
+  return shown
     .filter((command) => command.submenu === undefined && inMenu(command))
     .map((command) => ({ command, submenu: submenus.get(command.id) ?? [] }));
 }
@@ -170,7 +178,7 @@ export type CommandSpec = Omit<
 
 /** What a registered command's owner may change later, such as Undo becoming available. */
 type CommandChanges = Partial<
-  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "checked">
+  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "checked" | "hidden">
 > &
   Availability;
 
@@ -314,7 +322,8 @@ export function createCommandRegistry({
         next.fullLabel === command.fullLabel &&
         next.status === command.status &&
         next.shortStatus === command.shortStatus &&
-        next.checked === command.checked
+        next.checked === command.checked &&
+        next.hidden === command.hidden
       ) {
         return;
       }

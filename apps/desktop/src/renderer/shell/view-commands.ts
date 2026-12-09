@@ -139,8 +139,9 @@ export function registerViewOptionCommands(
  * View → Zoom In Interface, Zoom Out Interface and Reset Interface Zoom (Mod + Alt + =, − and 0):
  * the whole window's scale, as VS Code zooms, unlike the canvas's Zoom In and Zoom Out. A
  * preference, so it's kept after a restart, never an undo step (U6); main zooms the windows when it
- * changes. Each is turned off where it would do nothing: at the largest or smallest level, or at
- * 100%. Returns a function that removes them.
+ * changes. Zoom In and Zoom Out are off at the largest and smallest level, saying why; Reset is
+ * left out of the menus at 100%, where it has nothing to put back, its keys doing nothing then
+ * (#2187; product owner, 9 Dec 2026, "Hide Reset at 100%"). Returns a function that removes them.
  */
 export function registerInterfaceZoomCommands(
   registry: CommandRegistry,
@@ -172,7 +173,8 @@ export function registerInterfaceZoomCommands(
     {
       id: COMMAND_IDS.interfaceZoomReset,
       label: "command.interfaceZoomReset",
-      off: (now: number) => (now !== 1 ? undefined : reason("command.interfaceZoomReset.same")),
+      // Never off: hidden instead at 100% (`hidden` below).
+      off: () => undefined,
       run: () => zoomTo(1),
     },
   ] as const satisfies readonly {
@@ -182,14 +184,25 @@ export function registerInterfaceZoomCommands(
     readonly off: (zoom: number) => DisabledReasonText | undefined;
     readonly run: () => void;
   }[];
+  // Reset in the menus only while there's a zoom to put back.
+  const hidden = (id: string) => id === COMMAND_IDS.interfaceZoomReset && zoom() === 1;
   const removers = disposers(
     ...commands.map(({ id, label, off, run }) =>
-      registry.register({ id, label: t(label), menu: "view", ...availability(off(zoom())), run }),
+      registry.register({
+        id,
+        label: t(label),
+        menu: "view",
+        ...availability(off(zoom())),
+        hidden: hidden(id),
+        run,
+      }),
     ),
   );
   removers.add(
     preferences.subscribe(() => {
-      for (const { id, off } of commands) registry.update(id, availability(off(zoom())));
+      for (const { id, off } of commands) {
+        registry.update(id, { ...availability(off(zoom())), hidden: hidden(id) });
+      }
     }),
   );
   return removers.dispose;

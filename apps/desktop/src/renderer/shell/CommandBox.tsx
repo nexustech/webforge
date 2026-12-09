@@ -82,7 +82,11 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
   // runs nothing: its submenu's commands are listed instead (3.18).
   const openers = submenuOpeners(commands);
   const shown = commands.filter(
-    (command) => command.id !== COMMAND_IDS.commandBox && !openers.has(command.id),
+    (command) =>
+      command.id !== COMMAND_IDS.commandBox &&
+      !openers.has(command.id) &&
+      // Nor one hidden while it has nothing to do (#2187).
+      command.hidden !== true,
   );
   // Each group's commands that can run first, then those that say why not (#1010).
   const inGroup = (group: PaletteGroup | "commands") =>

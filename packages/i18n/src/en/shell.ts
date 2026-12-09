@@ -346,10 +346,9 @@ export const shell = {
   "command.interfaceZoomIn": "Zoom In Interface",
   "command.interfaceZoomOut": "Zoom Out Interface",
   "command.interfaceZoomReset": "Reset Interface Zoom",
-  // Why the interface zoom's commands are off (#2187).
+  // Why Zoom In and Zoom Out Interface are off at their ends (#2187).
   "command.interfaceZoomIn.most": "As large as the interface goes.",
   "command.interfaceZoomOut.most": "As small as the interface goes.",
-  "command.interfaceZoomReset.same": "Already at the usual size.",
   "command.showOutlines": "Show Outlines",
   "command.hideOutlines": "Hide Outlines",
   "command.showElementNames": "Show Element Names",

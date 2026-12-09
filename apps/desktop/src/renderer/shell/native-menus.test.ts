@@ -5,6 +5,8 @@ import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, createCommandRegistry, electronAccelerator } from "./commands.js";
 import { nativeMenusOf, syncNativeMenus } from "./native-menus.js";
+import { createPreferencesStore } from "./preferences-store.js";
+import { registerInterfaceZoomCommands } from "./view-commands.js";
 
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 
@@ -242,6 +244,31 @@ describe("macOS's menu bar (LF-13)", () => {
     const menus = nativeMenusOf(registry);
     expect(menus.map((menu) => menu.id)).toEqual(["app", "file", "edit", "view", "help"]);
     expect(appChannels.setNativeMenus.request.safeParse([menus]).success).toBe(true);
+  });
+
+  it("leaves Reset Interface Zoom out at 100%, and sends it again once the zoom changes (#2187)", () => {
+    const { registry, app, doc } = setUp();
+    const preferences = createPreferencesStore();
+    registerInterfaceZoomCommands(registry, preferences);
+    const stop = syncNativeMenus(registry, app, doc);
+    const viewIds = () =>
+      app.setNativeMenus.mock.lastCall?.[0]
+        .find((menu) => menu.id === "view")
+        ?.items.map((item) => item.id);
+    // "Hide Reset at 100%" (product owner): nothing to put back.
+    expect(viewIds()).toEqual(["view.zoomIn", "view.interfaceZoomIn", "view.interfaceZoomOut"]);
+
+    // The menus come from the renderer's registry, so a zoom changed there sends them again:
+    // main rebuilds macOS's menu bar from what it's sent.
+    registry.run("view.interfaceZoomIn");
+    vi.runAllTimers();
+    expect(viewIds()).toEqual([
+      "view.zoomIn",
+      "view.interfaceZoomIn",
+      "view.interfaceZoomOut",
+      "view.interfaceZoomReset",
+    ]);
+    stop();
   });
 
   it("sends the menus at once, then once per burst of changes, and runs what's chosen there", () => {

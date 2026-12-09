@@ -676,6 +676,27 @@ describe("CommandBox", () => {
     expect(screen.getByRole("option", { name: /^Undo Edited Heading text/ })).toBeTruthy();
   });
 
+  it("leaves out a command hidden while it has nothing to do, its keys still running it (#2187)", async () => {
+    const registry = createCommandRegistry();
+    const reset = vi.fn();
+    registry.register({
+      id: "view.interfaceZoomReset",
+      label: "Reset Interface Zoom",
+      menu: "view",
+      hidden: true,
+      run: reset,
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "reset interface");
+    expect(screen.queryByRole("option", { name: /^Reset Interface Zoom/ })).toBeNull();
+    expect(registry.run("view.interfaceZoomReset")).toBe(true);
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
   it("lists a disabled command off and with why, after those that can run (#1010)", async () => {
     const registry = createCommandRegistry();
     registry.register({

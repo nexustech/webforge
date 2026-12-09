@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-05
+updated: 2026-12-09
 ---
 
 # The editor
@@ -110,7 +110,7 @@ The zoom above changes only the page on the canvas. To make all of {appName} big
 
 - **Zoom In Interface** (Ctrl+Alt+=)
 - **Zoom Out Interface** (Ctrl+Alt+Minus)
-- **Reset Interface Zoom** (Ctrl+Alt+0), back to 100%
+- **Reset Interface Zoom** (Ctrl+Alt+0), back to 100%. It's in the menu once the zoom has changed.
 
 On a Mac, use Cmd+Option. On some keyboards Ctrl+Alt with a key types a character instead, such as } on a German keyboard: use the View menu there. It goes from 80% to 150%, and {appName} remembers it next time you open it. It never changes your site, or how it looks to visitors.
 
