@@ -4,11 +4,11 @@ import { isNodeDoc, type NodeDoc } from "./documents.js";
 //
 // - By the value, for walking: {@link isChildList} is the rule, which the walks call on each prop,
 //   and {@link childListsOf} gives a node's props that keep it, as lists. A prop holds child nodes
-//   when it's a non-empty array whose every item is a node. The file's schema (`documents.ts`' `isSlot`) checks every
-//   item of an array that holds one node as a node, and a list field's items never have `props`,
-//   so in a site that has been read an array is all nodes, all list items or empty. An empty array
-//   is left out: it may be an empty slot or an empty list field (a form field's options, a menu's
-//   pages), and walking it finds nothing either way.
+//   when it's a non-empty array whose every item is a node. The file's schema (`documents.ts`'
+//   `isSlot`) checks every item of an array that holds one node as a node, and a list field's
+//   items never have `props`, so in a site that has been read an array is all nodes, all list items
+//   or empty. An empty array is left out: it may be an empty slot or an empty list field (a form
+//   field's options, a menu's pages), and walking it finds nothing either way.
 // - By the component: {@link slotFieldsOf}, for "can this hold elements". Its fields say which props
 //   are slots, an empty one included.
 //

@@ -83,7 +83,8 @@ describe("what holds child nodes (#1991)", () => {
     expect(isChildList([{ question: "Why?" }])).toBe(false);
   });
 
-  it("leaves out an array that holds anything but nodes: it's no slot (only code that skips the schema makes one)", () => {
+  // Only code that skips the schema can make such an array.
+  it("leaves out an array that holds anything but nodes: it's no slot", () => {
     const heading: NodeDoc = { type: "Heading", props: { id: "mixed-heading" } };
     const mixed: NodeDoc = { type: "Section", props: { id: "mixed", content: [heading, "x"] } };
     expect(childListsOf(mixed)).toEqual([]);
