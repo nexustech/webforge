@@ -58,6 +58,15 @@ describe("mediaUsage", () => {
     expect(usage.get("unused")).toBeUndefined();
   });
 
+  // Counted as unused, a picture may be removed (#1991).
+  it("counts an image in an array that holds other things too", () => {
+    const site = siteWith({
+      about: [{ type: "Section", props: { id: "m", content: [hero("e", "odd"), "x"] } }],
+    });
+
+    expect(mediaUsage(site, siteLibrary).get("odd")).toBe(1);
+  });
+
   it("counts a Header or Footer image on every page that shows it, and share images", () => {
     const site = siteWith({ about: [], shop: [] });
     site.layout.footer = [hero("f", "logo")];

@@ -12,7 +12,7 @@ import {
   TooltipTrigger,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
-import { isNodeDoc, type NodeDoc, newId, pastedCopies } from "@webforge/model";
+import { type NodeDoc, newId, nodesIn, pastedCopies } from "@webforge/model";
 import {
   COLUMN_LAYOUTS,
   type ColumnLayout,
@@ -262,15 +262,11 @@ function columnsOf(session: EditorSession, nodeId: string) {
 }
 
 /** A Columns element's columns, as the document holds them. */
-const columnsIn = (node: NodeDoc | undefined): NodeDoc[] => {
-  const stored = node?.props.columns;
-  return Array.isArray(stored) ? stored.filter(isNodeDoc) : [];
-};
+const columnsIn = (node: NodeDoc | undefined): readonly NodeDoc[] => nodesIn(node?.props.columns);
 
 /** The column a new Columns has first: what Add column adds a copy of. */
 function columnTemplate(library: EditorSession["library"]): NodeDoc | undefined {
-  const placed = library.components.Columns?.defaults.columns;
-  return Array.isArray(placed) ? placed.find(isNodeDoc) : undefined;
+  return nodesIn(library.components.Columns?.defaults.columns)[0];
 }
 
 /**
@@ -321,10 +317,7 @@ function addColumn(session: EditorSession, flush: () => void, nodeId: string): v
   session.edit(
     "insert",
     label,
-    target.recipe("columns", (stored) => [
-      ...(Array.isArray(stored) ? stored.filter(isNodeDoc) : []),
-      column,
-    ]),
+    target.recipe("columns", (stored) => [...nodesIn(stored), column]),
     { selectionAfter: { pageId, viewport, nodeId: `${prefix}${id}` }, apply: true },
   );
 }
@@ -362,9 +355,7 @@ function removeColumn(session: EditorSession, flush: () => void, nodeId: string)
   session.edit(
     "remove",
     label,
-    target.recipe("columns", (stored) =>
-      (Array.isArray(stored) ? stored.filter(isNodeDoc) : []).slice(0, -1),
-    ),
+    target.recipe("columns", (stored) => nodesIn(stored).slice(0, -1)),
     {
       // The toolbar shows for the Columns or one of its columns: the one going hands it on.
       selectionAfter: { pageId, viewport, nodeId: selected === lastId ? found.holderId : selected },

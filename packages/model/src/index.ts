@@ -458,6 +458,7 @@ export {
   designAt,
   type ElementPlace,
   eachElement,
+  elementAt,
   elementsAt,
   pageWithCopy,
   type UnpublishedRoot,

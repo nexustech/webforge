@@ -1,7 +1,7 @@
 import { type Collection, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
-import { isChildList } from "./node-tree.js";
+import { findNode, isChildList } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { isSharedCopy } from "./shared-sections.js";
@@ -34,6 +34,11 @@ export function elementsAt(site: SiteDoc, on: string): readonly NodeDoc[] {
   }
   const design = designAt(site, on)?.design;
   return design === undefined ? [] : [...design.before, ...design.after];
+}
+
+/** The element `nodeId` kept `on` in `site` ({@link elementsAt}), at any depth, or undefined. */
+export function elementAt(site: SiteDoc, on: string, nodeId: string): NodeDoc | undefined {
+  return findNode(elementsAt(site, on), (node) => node.props.id === nodeId);
 }
 
 /** What {@link eachElement} walks over. */

@@ -2,8 +2,8 @@ import { t } from "@webforge/i18n";
 import {
   elementsAt,
   findNode,
+  isChildList,
   isImageMeta,
-  isNodeDoc,
   isPageIn,
   languageTagSchema,
   type MediaId,
@@ -68,7 +68,7 @@ function textOf(nodes: readonly NodeDoc[], library: ComponentLibrary, max: numbe
         length += line.length + 1;
       }
       for (const value of Object.values(node.props)) {
-        if (Array.isArray(value)) walk(value.filter(isNodeDoc));
+        if (isChildList(value)) walk(value);
       }
     }
   };

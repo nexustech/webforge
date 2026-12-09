@@ -12,8 +12,9 @@ import { isNodeDoc, type NodeDoc } from "./documents.js";
 // - By the component: {@link slotFieldsOf}, for "can this hold elements". Its fields say which props
 //   are slots, an empty one included.
 //
-// Code that runs before the schema (the migrations' raw walker) or that must clean every item of
-// every array whatever it holds (Custom Code's cleaners) walks on its own, on purpose.
+// Code that runs before the schema (the migrations' raw walker), or that guards something and so
+// must see every node in every array whatever else it holds (the Custom Code cleaners, and the
+// count of media in use: docs/anti-patterns.md #28), walks on its own, on purpose.
 
 /** A prop of a node that holds child nodes: its name, and its nodes, as stored. */
 export type ChildList = readonly [name: string, nodes: NodeDoc[]];

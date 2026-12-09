@@ -1,6 +1,6 @@
 import { Button, cn } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { isNodeDoc, type NodeDoc, newId, type PageId, type SiteDoc } from "@webforge/model";
+import { type NodeDoc, newId, nodesIn, type PageId, type SiteDoc } from "@webforge/model";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
 import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 import type { EditorSession } from "./editor-session.js";
@@ -66,7 +66,7 @@ function addListItem(
     "insert",
     label,
     target.recipe("items", (stored) => {
-      const items = Array.isArray(stored) ? stored.filter(isNodeDoc) : [];
+      const items = nodesIn(stored);
       const at = items.findIndex((each) => each.props.id === found.itemId);
       const index = place === "end" || at === -1 ? items.length : place === "before" ? at : at + 1;
       return [...items.slice(0, index), item, ...items.slice(index)];

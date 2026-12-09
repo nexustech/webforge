@@ -1,8 +1,8 @@
 import { t } from "@webforge/i18n";
 import {
   copiedNodeId,
+  eachNode,
   findNode,
-  isNodeDoc,
   isSharedCopy,
   type NodeDoc,
   newSharedCopy,
@@ -29,12 +29,7 @@ type Selected = { readonly id: string; readonly own: string; readonly layer: Lay
 
 /** Every node in `nodes` and in their slots, in the page's order. */
 function inOrder(nodes: readonly NodeDoc[]): NodeDoc[] {
-  return nodes.flatMap((node) => [
-    node,
-    ...Object.values(node.props).flatMap((value) =>
-      Array.isArray(value) ? inOrder(value.filter(isNodeDoc)) : [],
-    ),
-  ]);
+  return Array.from(eachNode(nodes), ({ node }) => node);
 }
 
 /**

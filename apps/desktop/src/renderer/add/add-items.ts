@@ -5,10 +5,11 @@ import {
   copiedNodeId,
   copyHolding,
   findNode,
-  isNodeDoc,
+  isChildList,
   type NodeDoc,
   newId,
   newSharedCopy,
+  nodesIn,
   pastedCopies,
   type SharedSectionId,
   type SiteDoc,
@@ -17,6 +18,7 @@ import {
   ABOVE_THE_HEADER,
   BELOW_THE_FOOTER,
   type ComponentLibrary,
+  libraryFields,
   secondOfOne,
 } from "@webforge/site-components";
 import type { AddItem } from "../editor/add-item.js";
@@ -186,10 +188,7 @@ function slotsFor(library: ComponentLibrary, node: NodeDoc, type: string): strin
 }
 
 /** The children of `node` in `slot`. */
-const childrenOf = (node: NodeDoc, slot: string): NodeDoc[] => {
-  const value = node.props[slot];
-  return Array.isArray(value) ? value.filter(isNodeDoc) : [];
-};
+const childrenOf = (node: NodeDoc, slot: string): readonly NodeDoc[] => nodesIn(node.props[slot]);
 
 /** One step from the page's top level down to a node: the node, and where it sits. */
 type Step = {
@@ -210,8 +209,8 @@ function pathTo(
       return [{ node, parent, slot }];
     }
     for (const [name, value] of Object.entries(node.props)) {
-      if (!Array.isArray(value)) continue;
-      const below = pathTo(value.filter(isNodeDoc), id, node, name);
+      if (!isChildList(value)) continue;
+      const below = pathTo(value, id, node, name);
       if (below !== undefined) return [{ node, parent, slot }, ...below];
     }
   }
@@ -397,10 +396,9 @@ export function footerTargetFor(
   const footer = footerHolding(site, selectedId);
   if (footer === undefined) return undefined;
   const target = footerTarget(library, footer, type, selectedId);
-  const fieldsOf = (kind: string) => library.components[kind]?.fields;
   if (target === undefined || target.parentId === null) return target;
   const adding = { type, props: { id: "" } };
-  return secondOfOne(fieldsOf, [footer], target.parentId, adding) === undefined
+  return secondOfOne(libraryFields(library), [footer], target.parentId, adding) === undefined
     ? target
     : undefined;
 }
