@@ -14,10 +14,16 @@
 // of a run far apart (docs/commands.md); then commit the file. A new spec counts as the median
 // until then.
 //
+// It also prints each app part's slowest run of those against Playwright's limit on its system
+// (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
+// part far slower than the rest, so a fair share can still meet the limit (#2224). `--check`
+// does only that, writing nothing and failing when a part is over, for the weekly look back.
+//
 // Usage (the root "e2e-durations" script):
-//   pnpm e2e-durations [--runs <n>] [--max-calls <n>]
+//   pnpm e2e-durations [--runs <n>] [--max-calls <n>] [--check]
 //   --runs <n>       each system's runs to take the median over, 10 by default
 //   --max-calls <n>  the most GitHub API calls it may make, 400 by default
+//   --check          print each part's headroom, write nothing, and fail when one is over 75%
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
@@ -38,6 +44,7 @@ import {
   type Durations,
   durationsSchema,
   readDurations,
+  SUITE_MINUTES,
   SYSTEMS,
   type System,
 } from "@webforge/tools/e2e-groups";
@@ -187,6 +194,60 @@ export function medians(runs: readonly RunSeconds[]): Record<string, number> {
   );
 }
 
+/** One app part's tests in one run: its seconds summed, for {@link headroom}. */
+export type PartTime = {
+  readonly system: System;
+  /** Its number, and how many parts the run had: specs move between parts as GROUPS changes. */
+  readonly part: number;
+  readonly of: number;
+  readonly seconds: number;
+  readonly run: number;
+};
+
+/** The share of Playwright's limit a part's slowest run may take before {@link headroom} warns. */
+export const HEADROOM = 0.75;
+
+/**
+ * Each app part's slowest run in `times` against Playwright's limit on its system
+ * ({@link SUITE_MINUTES}), a line a part, and whether any took over {@link HEADROOM} of it. A
+ * runner's speed varies, so a part balanced to a fair share can still meet the limit (#2224).
+ */
+export function headroom(times: readonly PartTime[]): {
+  readonly lines: string[];
+  readonly over: number;
+} {
+  const slowest = new Map<string, PartTime>();
+  for (const time of times) {
+    const key = `${time.system} app-${time.part} of ${time.of}`;
+    const was = slowest.get(key);
+    if (was === undefined || time.seconds > was.seconds) slowest.set(key, time);
+  }
+  const percent = (share: number) => `${Math.round(share * 100)}%`;
+  const lines = [
+    `Each app part's slowest run against Playwright's limit (${percent(HEADROOM)} at most):`,
+  ];
+  let over = 0;
+  const sorted = [...slowest].toSorted(
+    ([, a], [, b]) =>
+      SYSTEMS.indexOf(a.system) - SYSTEMS.indexOf(b.system) || a.of - b.of || a.part - b.part,
+  );
+  for (const [key, time] of sorted) {
+    const minutes = SUITE_MINUTES[time.system];
+    const share = time.seconds / (minutes * 60);
+    const warn = share > HEADROOM;
+    if (warn) over++;
+    lines.push(
+      `  ${key}: ${Math.round(time.seconds)} s in run ${time.run}, ${percent(share)} of ${minutes} minutes${warn ? ", over" : ""}`,
+    );
+  }
+  if (over > 0) {
+    lines.push(
+      `Warning: ${over} part${over === 1 ? "'s" : "s'"} slowest run took over ${percent(HEADROOM)} of the limit: rebalance, add a group or raise the limit (#2224).`,
+    );
+  }
+  return { lines, over };
+}
+
 /** What {@link main} runs with: the real `gh`, pauses and files unless a test gives others. */
 export type MainOptions = {
   readonly gh?: GhAsync;
@@ -220,8 +281,13 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   const print = options.print ?? console.log;
   const { values } = parseArgs({
     args: [...argv],
-    options: { runs: { type: "string" }, "max-calls": { type: "string" } },
+    options: {
+      runs: { type: "string" },
+      "max-calls": { type: "string" },
+      check: { type: "boolean" },
+    },
   });
+  const check = values.check === true;
   const count = (option: string) =>
     z.coerce
       .number({ error: `${option} is a number` })
@@ -277,6 +343,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   const measured = {} as Durations["measured"];
   const fresh: System[] = [];
   const missing: System[] = [];
+  const times: PartTime[] = [];
   for (const system of SYSTEMS) {
     const perRun: RunSeconds[] = [];
     const started: string[] = [];
@@ -294,9 +361,15 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
         print(`Run ${run.databaseId} has a ${system} part that ran no tests: it isn't counted.`);
         continue;
       }
-      for (const each of read) {
-        for (const [spec, time] of each ?? []) total.set(spec, (total.get(spec) ?? 0) + time);
-      }
+      read.forEach((each, at) => {
+        let sum = 0;
+        for (const [spec, time] of each ?? []) {
+          total.set(spec, (total.get(spec) ?? 0) + time);
+          sum += time;
+        }
+        const part = appPart(parts[at]?.job.name ?? "")?.part ?? 0;
+        times.push({ system, part, of: parts.length, seconds: sum, run: run.databaseId });
+      });
       perRun.push(total);
       started.push(run.createdAt ?? "");
     }
@@ -329,6 +402,14 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     throw new Error(
       `No run of the last ${RUNS_LOOKED_AT} had every ${missing.join(" and ")} app part pass, and the file has no times for it to keep: the file is unchanged.`,
     );
+  }
+  const room = headroom(times);
+  for (const line of room.lines) print(line);
+  if (check) {
+    print(`Measured in ${spent.used()} GitHub API calls; ${DURATIONS_FILE} is unchanged.`);
+    if (room.over > 0)
+      throw new Error(`An app part's slowest run took over ${HEADROOM * 100}% of its limit.`);
+    return;
   }
   const durations = durationsSchema.parse({ measured, seconds });
   (options.write ?? writeDurations)(durations);

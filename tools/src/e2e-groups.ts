@@ -35,9 +35,21 @@ export type System = (typeof SYSTEMS)[number];
 
 /**
  * How many `app-N` parts each system runs, as ci.yml's `app-groups` says (a test checks they
- * agree): macOS's runners are the slowest (#1808).
+ * agree): macOS's runners are the slowest (#1808), and some run a whole part up to 1.9 times
+ * slower than the rest (#2224).
  */
-export const GROUPS: Readonly<Record<System, number>> = { linux: 3, windows: 3, macos: 4 };
+export const GROUPS: Readonly<Record<System, number>> = { linux: 3, windows: 3, macos: 5 };
+
+/**
+ * Playwright's limit on CI for a part's whole run, in minutes, as e2e/playwright.config.ts's
+ * `globalTimeout` says (a test checks they agree). macOS's is longer, for its slowest runners
+ * (#2224); `pnpm e2e-durations` says how close each part comes to it.
+ */
+export const SUITE_MINUTES: Readonly<Record<System, number>> = {
+  linux: 26,
+  windows: 26,
+  macos: 30,
+};
 
 /** A spec's path, as Playwright and the durations file name it: `app/add.spec.ts`. */
 const SPEC = /^app\/[\w./-]+\.spec\.ts$/;

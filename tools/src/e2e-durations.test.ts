@@ -2,7 +2,15 @@ import type { Durations } from "@webforge/tools/e2e-groups";
 import type { Job } from "@webforge/tools/lib/ci-runs";
 import type { GhAsync } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { appPart, main, medians, passedParts, specSeconds } from "./e2e-durations.js";
+import {
+  appPart,
+  headroom,
+  main,
+  medians,
+  type PartTime,
+  passedParts,
+  specSeconds,
+} from "./e2e-durations.js";
 
 /** A line as `gh run view --job … --log` gives it, from 4 Dec's nightly run. */
 const line = (job: string, text: string) =>
@@ -143,6 +151,49 @@ describe("medians", () => {
   });
 });
 
+describe("headroom", () => {
+  const time = (system: PartTime["system"], part: number, of: number, seconds: number, run = 1) =>
+    ({ system, part, of, seconds, run }) satisfies PartTime;
+
+  it("gives each part's slowest run against its system's limit, macOS's longer", () => {
+    const { lines, over } = headroom([
+      time("macos", 2, 5, 700, 1),
+      time("macos", 2, 5, 1302, 2),
+      time("macos", 1, 5, 650, 1),
+      time("linux", 1, 3, 600, 1),
+    ]);
+    expect(over).toBe(0);
+    expect(lines).toEqual([
+      "Each app part's slowest run against Playwright's limit (75% at most):",
+      "  linux app-1 of 3: 600 s in run 1, 38% of 26 minutes",
+      "  macos app-1 of 5: 650 s in run 1, 36% of 30 minutes",
+      "  macos app-2 of 5: 1302 s in run 2, 72% of 30 minutes",
+    ]);
+  });
+
+  it("warns of each part over 75% of its limit", () => {
+    // The timeout of #2224: 1515 s of tests in a part of four, against 26 minutes.
+    const { lines, over } = headroom([
+      time("macos", 2, 4, 1515, 48161343566),
+      time("windows", 1, 3, 1200),
+    ]);
+    expect(over).toBe(2);
+    expect(lines.slice(1)).toEqual([
+      "  windows app-1 of 3: 1200 s in run 1, 77% of 26 minutes, over",
+      "  macos app-2 of 4: 1515 s in run 48161343566, 84% of 30 minutes, over",
+      "Warning: 2 parts' slowest run took over 75% of the limit: rebalance, add a group or raise the limit (#2224).",
+    ]);
+  });
+
+  it("keeps a part of four apart from the same number of five", () => {
+    const { lines } = headroom([time("macos", 2, 4, 900), time("macos", 2, 5, 700)]);
+    expect(lines.slice(1)).toEqual([
+      "  macos app-2 of 4: 900 s in run 1, 50% of 30 minutes",
+      "  macos app-2 of 5: 700 s in run 1, 39% of 30 minutes",
+    ]);
+  });
+});
+
 describe("main", () => {
   /**
    * `runs` runs with every system's app parts passed but `failing`'s, each part's log timing one
@@ -223,6 +274,43 @@ describe("main", () => {
     expect(Object.keys(written?.seconds.macos ?? {})).toHaveLength(4);
     expect(calls.some((call) => call.includes("runs/99/"))).toBe(false);
     expect(printed.at(-1)).toMatch(/^Wrote e2e\/app-durations\.json, in \d+ GitHub API calls\.$/);
+    // Each part's slowest run is run 102's 30 s.
+    expect(printed).toContain("  macos app-4 of 4: 30 s in run 102, 2% of 30 minutes");
+  });
+
+  it("with --check, prints the headroom, writes nothing, and fails when a part is over", async () => {
+    // 1200 s is 77% of Linux's and Windows' 26 minutes, and 67% of macOS's 30.
+    const { gh } = fakeGh(3, () => 1200);
+    const printed: string[] = [];
+    let wrote = false;
+    await expect(
+      main(["--runs", "3", "--check"], {
+        gh,
+        print: (text) => printed.push(text),
+        write: () => {
+          wrote = true;
+        },
+      }),
+    ).rejects.toThrow("An app part's slowest run took over 75% of its limit.");
+    expect(wrote).toBe(false);
+    expect(printed).toContain("  linux app-1 of 3: 1200 s in run 100, 77% of 26 minutes, over");
+    expect(printed).toContain("  macos app-1 of 4: 1200 s in run 100, 67% of 30 minutes");
+    expect(printed.at(-1)).toMatch(
+      /^Measured in \d+ GitHub API calls; e2e\/app-durations\.json is unchanged\.$/,
+    );
+  });
+
+  it("with --check, passes when every part is within 75%", async () => {
+    const { gh } = fakeGh(3, () => 60);
+    let wrote = false;
+    await main(["--runs", "3", "--check"], {
+      gh,
+      print: () => undefined,
+      write: () => {
+        wrote = true;
+      },
+    });
+    expect(wrote).toBe(false);
   });
 
   it("stops before reading the logs when they'd pass the budget", async () => {

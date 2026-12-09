@@ -20,15 +20,18 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   timeout: 60_000,
-  // On CI, the whole run stops after 26 minutes with Playwright's report of the test it was in and
-  // the ones it didn't reach: a run held up past the job's limit was cancelled with no report at
-  // all (#1161). The E2E jobs allow 35 (ci.yml), and the 9 minutes between cover what the job does
-  // besides Playwright: its setup (about 1.5), `pnpm e2e`'s build before the tests, uncached on a
-  // slow runner, and the report's upload after. CI runs the tests in parts (#1286): the app's in
-  // groups balanced by each spec's time (#2133) and the exported site's in a job of their own. On
-  // the times of 7 Dec 2026, a group's tests take about 11 minutes on Linux (3 groups), 15 on
-  // Windows (3) and 15 on macOS (4).
-  globalTimeout: process.env.CI ? 26 * 60_000 : 0,
+  // On CI, the whole run stops after 26 minutes (30 on macOS) with Playwright's report of the test
+  // it was in and the ones it didn't reach: a run held up past the job's limit was cancelled with
+  // no report at all (#1161). The E2E jobs allow 35 (40 on macOS, ci.yml), and the 9 minutes
+  // between (10 on macOS) cover what the job does besides Playwright: its setup (about 1.5), `pnpm e2e`'s build
+  // before the tests, uncached on a slow runner, and the report's upload after (2.3 minutes at the
+  // median on macOS, 6.7 at most). CI runs the tests in parts (#1286): the app's in groups balanced
+  // by each spec's time (#2133) and the exported site's in a job of their own. On the times of
+  // 7 Dec 2026, a group's tests take about 11 minutes on Linux (3 groups), 15 on Windows (3) and
+  // 12 on macOS (5). Some macOS runners run a whole group up to 1.9 times slower (#2224), hence
+  // its fifth group and longer limit; SUITE_MINUTES in tools/src/e2e-groups.ts says the same, and
+  // `pnpm e2e-durations` says how close each part comes to it.
+  globalTimeout: process.env.CI ? (process.env.RUNNER_OS === "macOS" ? 30 : 26) * 60_000 : 0,
   // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
   reporter: process.env.CI
     ? [["list"], ["./stall-watch.reporter.ts"], ["html", { open: "never" }]]
