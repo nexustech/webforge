@@ -1,1 +1,7 @@
-{}
+{
+  "site-check-publish": {
+    "regression": 0.5,
+    "noiseMs": 0.1,
+    "reason": "Temporary, for PR 2201 (#1991 part 1). Under vitest, vite's module runner reads an imported helper (isChildList) through a getter on every call in Site Check's hot loop (#2218). Bundled as the app ships, head and main are level (best 31.7 ms against 31.4 to 33.4 ms). Measured runner rounds reach x1.41. Remove with #2226, or in the PR straight after 2201 merges, once main's baseline includes it."
+  }
+}

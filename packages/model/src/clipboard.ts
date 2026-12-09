@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { isNodeDoc, type NodeDoc, nodeDocSchema, withoutUnsafeKeys } from "./documents.js";
+import { type NodeDoc, nodeDocSchema, withoutUnsafeKeys } from "./documents.js";
 import { newId, type SharedSectionId, sharedSectionIdSchema } from "./ids.js";
 import { isRecord } from "./is-record.js";
 import { type MediaMeta, mediaMetaSchema } from "./media.js";
 import { MIGRATIONS, type MigrateOptions, migrateSiteWith, type RawSite } from "./migrations.js";
+import { isChildList } from "./node-tree.js";
 import { SITE_FORMAT_VERSION } from "./site-doc.js";
 
 /**
@@ -135,9 +136,7 @@ export function pastedCopies(
   // Props are JSON (they come from a site file or the clipboard), so they copy as JSON.
   const copyValue = (value: unknown): unknown => {
     if (Array.isArray(value)) {
-      return value.length > 0 && value.every(isNodeDoc)
-        ? value.map(copyNode)
-        : value.map(copyValue);
+      return isChildList(value) ? value.map(copyNode) : value.map(copyValue);
     }
     return typeof value === "object" && value !== null
       ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copyValue(entry)]))

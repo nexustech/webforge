@@ -1,4 +1,10 @@
-import { effectiveValues, isSharedCopy, type NodeDoc, type SiteDoc } from "@webforge/model";
+import {
+  effectiveValues,
+  isSharedCopy,
+  type NodeDoc,
+  type SiteDoc,
+  slotFieldsOf,
+} from "@webforge/model";
 import {
   CATALOGUE,
   fieldValueSchema,
@@ -15,8 +21,8 @@ import {
   styleFieldDetails,
   usableComponents,
 } from "./catalogue.js";
-import { nodeId } from "./command-checks.js";
-import { isSlot, type Location, locate, locationSchema, nodesAt } from "./locations.js";
+import { catalogueFields, nodeId } from "./command-checks.js";
+import { type Location, locate, locationSchema, nodesAt } from "./locations.js";
 import { failed } from "./plan.js";
 import { nextTheme, themeChanges, themeTokensInput } from "./theme-change.js";
 
@@ -54,12 +60,9 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
       sharedSectionId: node.props.sharedSectionId,
     };
   }
-  const slots = Object.entries(component?.fields ?? {}).flatMap(([name, field]) => {
-    const value = node.props[name];
-    return field.kind === "slot" && isSlot(value)
-      ? [[name, value.map((child) => treeNode(child, site))] as const]
-      : [];
-  });
+  const slots = slotFieldsOf(node, catalogueFields).map(
+    ([name, children]) => [name, children.map((child) => treeNode(child, site))] as const,
+  );
   const anchor = node.props.advanced?.anchorId;
   return {
     id: node.props.id,

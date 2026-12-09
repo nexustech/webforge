@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { NodeDoc } from "./documents.js";
-import { findNode, findParent, removeNode } from "./node-tree.js";
+import {
+  childListsOf,
+  eachNode,
+  type FieldKindsOf,
+  findNode,
+  findParent,
+  isChildList,
+  removeNode,
+  slotFieldsOf,
+} from "./node-tree.js";
 
 const tree = (): NodeDoc[] => [
   {
@@ -38,5 +47,52 @@ describe("the page tree (4.8)", () => {
     expect(removeNode(nodes, "q1")).toBe(false);
     expect(removeNode(nodes, "faq")).toBe(true);
     expect(nodes.map((node) => node.props.id)).toEqual(["section"]);
+  });
+});
+
+describe("what holds child nodes (#1991)", () => {
+  /** A Section with an empty slot, and a form field with an empty list field and a page list. */
+  const section: NodeDoc = {
+    type: "Section",
+    props: {
+      id: "section",
+      content: [{ type: "Heading", props: { id: "heading", text: "Hi" } }],
+      aside: [],
+      options: [],
+      leaveOut: ["home"],
+    },
+  };
+  const FIELDS: FieldKindsOf = (type) =>
+    type === "Section"
+      ? {
+          content: { kind: "slot" },
+          aside: { kind: "slot" },
+          missing: { kind: "slot" },
+          options: { kind: "list" },
+          leaveOut: { kind: "pages" },
+        }
+      : undefined;
+
+  it("by the value: non-empty arrays of nodes only, as stored", () => {
+    const lists = childListsOf(section);
+    expect(lists.map(([name]) => name)).toEqual(["content"]);
+    expect(lists[0]?.[1]).toBe(section.props.content);
+    expect(isChildList([])).toBe(false);
+    expect(isChildList(["home"])).toBe(false);
+    expect(isChildList([{ question: "Why?" }])).toBe(false);
+  });
+
+  it("by the component: its slot fields, an empty one too, and never a list field", () => {
+    const slots = slotFieldsOf(section, FIELDS);
+    expect(slots.map(([name]) => name)).toEqual(["content", "aside"]);
+    expect(slots[1]?.[1]).toBe(section.props.aside);
+    expect(slotFieldsOf({ type: "Unknown", props: { id: "u", content: [] } }, FIELDS)).toEqual([]);
+  });
+
+  it("walks a node's children with where each sits", () => {
+    const [top, heading] = [...eachNode([section])];
+    expect(top).toMatchObject({ node: section, parent: undefined, slot: undefined, index: 0 });
+    expect(heading).toMatchObject({ parent: section, slot: "content", index: 0 });
+    expect(heading?.ancestors).toEqual([section]);
   });
 });

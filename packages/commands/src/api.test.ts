@@ -95,6 +95,29 @@ describe("the command API's queries (4.8)", () => {
     expect(api.query("theme", {})).toMatchObject({ status: "done", data: { preset: "light" } });
   });
 
+  it("lists an empty slot in a page tree, and no list field as one (#1991)", () => {
+    const { history, host } = setup(true, (doc) => {
+      doc.pages[doc.homePageId]?.doc.content.push(
+        { type: "Section", props: { id: "empty", content: [] } },
+        {
+          type: "Form",
+          props: {
+            id: "form",
+            label: "Contact",
+            fields: [{ type: "FormField", props: { id: "field", kind: "choice", options: [] } }],
+          },
+        },
+      );
+    });
+    const tree = createCommandApi(host).query("pageTree", { location: home(history) });
+    expect(tree).toMatchObject({ status: "done" });
+    const nodes = (tree as { data: { id: string; slots?: Record<string, unknown[]> }[] }).data;
+    expect(nodes.find((node) => node.id === "empty")?.slots).toEqual({ content: [] });
+    const form = nodes.find((node) => node.id === "form");
+    expect(form?.slots).toMatchObject({ fields: [{ id: "field" }] });
+    expect((form?.slots?.fields?.[0] as { slots?: unknown } | undefined)?.slots).toBeUndefined();
+  });
+
   it("says what's wrong with a query, or that what it names isn't there", () => {
     const { host } = setup();
     const api = createCommandApi(host);

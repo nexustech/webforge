@@ -105,6 +105,8 @@ export function withKeptCode(site: SiteDoc, keeps: (text: string) => boolean): S
   const part = (text: string) => (leaves(text) ? "" : text);
   /** CSS that changes only how the site looks isn't asked about, and stays (#975). */
   const css = (text: string) => (cssNeedsTrust(text) ? part(text) : text);
+  // Every array's items, one by one, not only child lists (`node-tree.ts`): this blanks code, so
+  // it must miss none, even in an array the schema would refuse (#1991).
   const nodes = (list: readonly NodeDoc[]): NodeDoc[] =>
     list.map((node) => {
       const props: Record<string, unknown> = {};

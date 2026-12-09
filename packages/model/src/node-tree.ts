@@ -1,19 +1,103 @@
 import { isNodeDoc, type NodeDoc } from "./documents.js";
 
+// The page tree, walked one way (#1991). What holds child nodes is decided here, in two ways:
+//
+// - By the value: {@link childListsOf}, for walking. A prop holds child nodes when it's a non-empty
+//   array whose every item is a node. The file's schema (`documents.ts`' `isSlot`) checks every
+//   item of an array that holds one node as a node, and a list field's items never have `props`,
+//   so in a site that has been read an array is all nodes, all list items or empty. An empty array
+//   is left out: it may be an empty slot or an empty list field (a form field's options, a menu's
+//   pages), and walking it finds nothing either way.
+// - By the component: {@link slotFieldsOf}, for "can this hold elements". Its fields say which props
+//   are slots, an empty one included.
+//
+// Code that runs before the schema (the migrations' raw walker) or that must clean every item of
+// every array whatever it holds (Custom Code's cleaners) walks on its own, on purpose.
+
+/** A prop of a node that holds child nodes: its name, and its nodes, as stored. */
+export type ChildList = readonly [name: string, nodes: NodeDoc[]];
+
+/** Whether a prop's `value` holds child nodes: a non-empty array of nodes (see the module's comment). */
+export function isChildList(value: unknown): value is NodeDoc[] {
+  return Array.isArray(value) && value.length > 0 && value.every(isNodeDoc);
+}
+
+/**
+ * The props of `node` that hold child nodes, by their value: each non-empty array whose every item
+ * is a node (see the module's comment). The arrays are the stored ones, never copies, so a caller
+ * can tell whether it changed one.
+ */
+export function childListsOf(node: NodeDoc): ChildList[] {
+  const lists: ChildList[] = [];
+  const props = node.props as Record<string, unknown>;
+  for (const name of Object.keys(props)) {
+    const value = props[name];
+    if (isChildList(value)) lists.push([name, value]);
+  }
+  return lists;
+}
+
+/** A component's fields by kind, as a library or the catalogue's data gives them. */
+export type FieldKindsOf = (
+  type: string,
+) => Readonly<Record<string, { readonly kind: string }>> | undefined;
+
+/**
+ * The slots of `node` by its component's fields (`fieldsOf`): each field of kind `slot` whose value
+ * is an array of nodes, an empty one included, as stored. A slot the node has no value for is left
+ * out.
+ */
+export function slotFieldsOf(node: NodeDoc, fieldsOf: FieldKindsOf): ChildList[] {
+  return Object.entries(fieldsOf(node.type) ?? {}).flatMap(([name, field]): ChildList[] => {
+    const value = node.props[name];
+    return field.kind === "slot" && Array.isArray(value) && value.every(isNodeDoc)
+      ? [[name, value]]
+      : [];
+  });
+}
+
+/** A node {@link eachNode} visits, and where it sits. */
+export type NodeVisit = {
+  readonly node: NodeDoc;
+  /** The node whose slot holds it, or undefined at the top of the nodes walked. */
+  readonly parent: NodeDoc | undefined;
+  /** The name of that slot, or undefined at the top. */
+  readonly slot: string | undefined;
+  /** The list it's in, as stored. */
+  readonly list: readonly NodeDoc[];
+  readonly index: number;
+  /** The nodes above it, outermost first. */
+  readonly ancestors: readonly NodeDoc[];
+};
+
+/** Every node in `nodes` and their slots ({@link childListsOf}), in document order. */
+export function* eachNode(
+  nodes: readonly NodeDoc[],
+  parent?: NodeDoc,
+  slot?: string,
+  ancestors: readonly NodeDoc[] = [],
+): Generator<NodeVisit> {
+  for (const [index, node] of nodes.entries()) {
+    yield { node, parent, slot, list: nodes, index, ancestors };
+    const lists = childListsOf(node);
+    if (lists.length === 0) continue;
+    const below = [...ancestors, node];
+    for (const [name, children] of lists) {
+      yield* eachNode(children, node, name, below);
+    }
+  }
+}
+
 /** The first node in `nodes` or their slots, in document order, that `matches`. */
 export function findNode(
   nodes: readonly NodeDoc[],
   matches: (node: NodeDoc) => boolean,
 ): NodeDoc | undefined {
   for (const node of nodes) {
-    if (matches(node)) {
-      return node;
-    }
+    if (matches(node)) return node;
     for (const value of Object.values(node.props)) {
-      const found = Array.isArray(value) ? findNode(value.filter(isNodeDoc), matches) : undefined;
-      if (found !== undefined) {
-        return found;
-      }
+      const found = isChildList(value) ? findNode(value, matches) : undefined;
+      if (found !== undefined) return found;
     }
   }
   return undefined;
@@ -24,17 +108,15 @@ export function findNode(
  * of `nodes` (a page's section), or one that isn't there.
  */
 export function findParent(nodes: readonly NodeDoc[], id: string): NodeDoc | undefined {
-  return findNode(nodes, (node) =>
-    Object.values(node.props).some(
-      (value) =>
-        Array.isArray(value) && value.some((child) => isNodeDoc(child) && child.props.id === id),
-    ),
-  );
+  for (const { node, parent } of eachNode(nodes)) {
+    if (node.props.id === id) return parent;
+  }
+  return undefined;
 }
 
 /**
- * Removes the node `id` from `nodes` or their slots; whether it was there. Only arrays of nodes are
- * slots: a list field's plain items (an FAQ's questions as data, menu links) are left alone.
+ * Removes the node `id` from `nodes` or their slots; whether it was there. A list field's plain
+ * items (an FAQ's questions as data, menu links) are no slot ({@link childListsOf}).
  */
 export function removeNode(nodes: NodeDoc[], id: string): boolean {
   const index = nodes.findIndex((node) => node.props.id === id);
@@ -42,29 +124,31 @@ export function removeNode(nodes: NodeDoc[], id: string): boolean {
     nodes.splice(index, 1);
     return true;
   }
-  return nodes.some((node) =>
-    Object.values(node.props).some(
-      (value) =>
-        Array.isArray(value) &&
-        value.length > 0 &&
-        value.every(isNodeDoc) &&
-        removeNode(value as NodeDoc[], id),
-    ),
-  );
+  return nodes.some((node) => childListsOf(node).some(([, children]) => removeNode(children, id)));
 }
 
 /**
- * `nodes` as `change` makes each of them, the nodes in their slots changed first: a new tree,
- * `nodes` left as they are. Only arrays of nodes are slots, as {@link removeNode}'s.
+ * `nodes` as `change` makes each of them, the nodes in their slots ({@link childListsOf}) changed
+ * first. Only what changes is new: a node `change` gives back as it was, with nothing below it
+ * changed, is kept, and so are `nodes` themselves when none changed.
  */
-export function mapNodes(nodes: readonly NodeDoc[], change: (node: NodeDoc) => NodeDoc): NodeDoc[] {
-  return nodes.map((node) => {
-    const props = { ...node.props } as Record<string, unknown>;
-    for (const [key, value] of Object.entries(node.props)) {
-      if (Array.isArray(value) && value.length > 0 && value.every(isNodeDoc)) {
-        props[key] = mapNodes(value, change);
-      }
+export function mapNodes(
+  nodes: readonly NodeDoc[],
+  change: (node: NodeDoc) => NodeDoc,
+): readonly NodeDoc[] {
+  let changed = false;
+  const next = nodes.map((node) => {
+    let props: Record<string, unknown> | undefined;
+    for (const [name, children] of childListsOf(node)) {
+      const mapped = mapNodes(children, change);
+      if (mapped === children) continue;
+      props ??= { ...node.props };
+      props[name] = mapped;
     }
-    return change({ ...node, props: props as NodeDoc["props"] });
+    const given = props === undefined ? node : { ...node, props: props as NodeDoc["props"] };
+    const result = change(given);
+    if (result !== node) changed = true;
+    return result;
   });
+  return changed ? next : nodes;
 }
