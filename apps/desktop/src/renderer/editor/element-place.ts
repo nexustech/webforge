@@ -4,7 +4,6 @@ import {
   type ElementPlace,
   elementAt,
   isPageIn,
-  type NodeDoc,
   pageEntryOf,
   pagePath,
   type SiteDoc,
