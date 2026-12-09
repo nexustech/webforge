@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { screen, userEvent } from "storybook/test";
 import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
@@ -48,4 +49,19 @@ export const SignedOut: Story = {
       })}
     />
   ),
+};
+
+/** On, with Advanced open: review before applying, and models that may keep requests (#2140). */
+export const Advanced: Story = {
+  render: () => (
+    <AssistantSettingsDialog
+      open
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({ status: { ...FAKE_STATUS, reviewBeforeApplying: true } })}
+    />
+  ),
+  play: async () => {
+    await userEvent.click(await screen.findByText("Advanced"));
+    await screen.findByRole("checkbox", { name: /Review/ });
+  },
 };
