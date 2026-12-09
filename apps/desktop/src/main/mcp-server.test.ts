@@ -127,6 +127,11 @@ describe("the MCP server's instructions (DG-1, 5.49)", () => {
     const named = DESIGN_GUIDANCE.match(/\b[a-z]+[A-Z]\w*\b/g) ?? [];
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((name) => !tools.includes(name))).toEqual([]);
+    // The assistant has them all but siteChoices, which only the line on making a new site names:
+    // it works on a site that has its theme already.
+    expect(named.filter((name) => !ASSISTANT_TOOL_NAMES.includes(name))).toEqual(["siteChoices"]);
+    const newSite = DESIGN_GUIDANCE.split("\n").find((line) => line.includes("siteChoices"));
+    expect(newSite).toMatch(/^- A new site:/);
   });
 });
 
