@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { FieldRenderersProvider } from "@webforge/editor-ui";
 import type { CollectionId, MediaId, NodeDoc, PageDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { EditPanelHost } from "../editor/EditPanelHost.js";
@@ -127,7 +128,12 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
 
     expect(section.getAttribute("aria-invalid")).toBe("true");
     expect(dialog.getByText(/anchor ID can't be used in a link/)).toBeTruthy();
-    expect((dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    // Save off, saying why (#1756).
+    const save = dialog.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(save)).toBe(
+      "This section can't be linked to: change its anchor ID in the Edit panel's Advanced tab.",
+    );
     await user.selectOptions(section, "Top of the page");
     expect(section.getAttribute("aria-invalid")).not.toBe("true");
     await user.click(dialog.getByRole("button", { name: "Save" }));
@@ -142,12 +148,19 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     await user.click(dialog.getByRole("radio", { name: "Email" }));
     await user.click(dialog.getByRole("textbox", { name: "Email address" }));
     await user.paste("not an address");
+    // Save off, saying why, at once; the field's own problem once it's left (#1756).
+    const save = dialog.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(save)).toBe(
+      "Not an email address yet: type one such as hello@example.com.",
+    );
+    expect(dialog.queryByText(/Enter an email address/)).toBeNull();
+    await user.tab();
     // Under the field, which it describes (#391).
     expect(
       dialog.getByRole("textbox", { name: "Email address" }).getAttribute("aria-invalid"),
     ).toBe("true");
     expect(dialog.getByText(/Enter an email address/)).toBeTruthy();
-    expect((dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
 
     await user.click(dialog.getByRole("radio", { name: "Web address" }));
     await user.click(dialog.getByRole("textbox", { name: "Web address" }));
@@ -249,9 +262,9 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
       await user.click(dialog.getByRole("radio", { name: "File" }));
 
       expect(dialog.getByText("Add a file to Media first, then link to it.")).toBeTruthy();
-      expect((dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(
-        true,
-      );
+      const save = dialog.getByRole("button", { name: "Save" });
+      expect(save.getAttribute("aria-disabled")).toBe("true");
+      expect(describedText(save)).toBe("No file in Media yet: add one first, then link to it.");
     });
   });
 });

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -71,10 +71,10 @@ const spec: FormSpec<Values, z.infer<typeof schema>> = {
 const initial: Values = { name: "Rosa", phone: "", open: false, service: "formspree", value: "x1" };
 
 /** The form in a host with a Save button, which reports what saving gave to `saved`. */
-function setUp(form: FormSpec<Values, z.infer<typeof schema>> = spec) {
+function setUp(form: FormSpec<Values, z.infer<typeof schema>> = spec, start: Values = initial) {
   const saved = vi.fn<(result: FormSubmit<z.infer<typeof schema>>) => void>();
   function Host() {
-    const state = useForm(form, initial);
+    const state = useForm(form, start);
     return (
       <>
         <Form form={state} groupsLabel="Sections" />
@@ -171,7 +171,7 @@ describe("Form (2.21)", () => {
     await user.click(screen.getByRole("tab", { name: "Contact" }));
     await user.type(screen.getByRole("textbox", { name: "Phone" }), "0123456");
     await user.click(screen.getByRole("tab", { name: "General" }));
-    // Nothing shows while the person types (validateOn "save").
+    // Left for another tab: its problem is on Contact's, not shown on General.
     expect(screen.queryByText("At most 5 characters")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -332,15 +332,154 @@ describe("Form (2.21)", () => {
     expect(screen.getByText("Give it a name")).toBeTruthy();
   });
 
-  it("shows problems as the person types when the form asks, and makes the values consistent", async () => {
-    const { user } = setUp({ ...spec, validateOn: "change" });
-    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
-    expect(screen.getByText("Give it a name")).toBeTruthy();
+  it("shows a changed field's problem as the focus leaves it, never on a key (UR-3, #1756)", async () => {
+    const { user } = setUp();
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    await user.clear(name);
+    // Still in the field: nothing yet, however it reads.
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    expect(name.getAttribute("aria-invalid")).not.toBe("true");
 
+    await user.tab();
+    // Left: shown under it, marked, and its description, so a screen reader hears it.
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(name.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Give it a name",
+    );
+    // Cleared as it's corrected, and back if a change brings it back.
+    await user.type(name, "R");
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    await user.clear(name);
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("counts what's drawn after a field as part of it: going to its button isn't leaving (#1756)", async () => {
+    const { user } = setUp({
+      ...spec,
+      after: () => ({ name: <button type="button">Check the name</button> }),
+    });
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    // A token's Connect, beside it: pressing it isn't moving on.
+    await user.click(screen.getByRole("button", { name: "Check the name" }));
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // On from there, it is.
+    await user.tab();
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("shows a problem left by a press once the press is over, so what's pressed doesn't move first (#1756)", async () => {
+    const { user } = setUp();
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    const open = screen.getByRole("checkbox", { name: "Show a button" });
+    // Pressed: the focus has moved to it, but the problem waits, as a line shown above it would
+    // move it from under the pointer before the release.
+    await user.pointer({ keys: "[MouseLeft>]", target: open });
+    expect(document.activeElement).toBe(open);
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // Released: its click landed, and then the problem shows.
+    await user.pointer({ keys: "[/MouseLeft]", target: open });
+    expect((open as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText("Give it a name")).toBeTruthy();
+  });
+
+  it("reads a problem out as it shows on leaving, once, never on a key or after a Save (#1756)", async () => {
+    const { user } = setUp();
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    const region = () => name.closest("[data-field]")?.querySelector("[aria-live]");
+    const live = () => region()?.getAttribute("aria-live");
+    await user.clear(name);
+    // Ready to be heard: polite, and empty, as the field is left.
+    const before = region();
+    expect(live()).toBe("polite");
+    expect(before?.textContent).toBe("");
+    // Left: the error appears in that region while it's polite, and so is read; then it's off.
+    const changes: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        changes.push(
+          record.type === "childList" ? "error" : `${record.oldValue} → ${live() ?? "none"}`,
+        );
+      }
+    });
+    if (before) {
+      observer.observe(before, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ["aria-live"],
+        attributeOldValue: true,
+      });
+    }
+    await user.tab();
+    observer.takeRecords();
+    observer.disconnect();
+    expect(screen.getByText("Give it a name").closest("[aria-live]")).toBe(before);
+    expect(changes).toEqual(["error", "polite → off"]);
+    // Said: back, corrected and wrong again on keys, it shows at once but isn't read again.
+    await user.click(name);
+    await user.type(name, "R");
+    expect(live()).toBe("off");
+    await user.clear(name);
+    expect(
+      screen.getByText("Give it a name").closest("[aria-live]")?.getAttribute("aria-live"),
+    ).toBe("off");
+    // After a Save, the footer's alert says what to fix: no field's line is read out.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      [...document.querySelectorAll("[data-field] [aria-live]")].map((region) =>
+        region.getAttribute("aria-live"),
+      ),
+    ).not.toContain("polite");
+  });
+
+  it("holds no later leaving for a press whose release never comes (#1756)", async () => {
+    const { user } = setUp();
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    // Pressed, then a menu took the pointer: no release, only its context menu.
+    await user.pointer({ keys: "[MouseLeft>]", target: document.body });
+    fireEvent.contextMenu(document.body);
+    await user.clear(name);
+    await user.tab();
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("isn't left as the window loses the focus, which comes back to it (#1756)", async () => {
+    const { user } = setUp();
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    await user.clear(name);
+    // Alt+Tab, or a system file dialog: the focus goes nowhere, and the window has none.
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    act(() => name.blur());
+    hasFocus.mockRestore();
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // A click on nothing in the window is moving on.
+    act(() => name.focus());
+    act(() => name.blur());
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("shows nothing for a field that starts wrong until it's changed and left, or Save is pressed (#1756)", async () => {
+    const { user } = setUp(spec, { ...initial, name: "" });
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    // Visited and left unchanged: still nothing.
+    await user.click(name);
+    await user.tab();
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // Save shows it.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Give it a name")).toBeTruthy();
+  });
+
+  it("makes the values consistent, and shows what a change made wrong once that field is left", async () => {
+    const { user } = setUp();
     await user.click(screen.getByRole("tab", { name: "Contact" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Service" }), "web3forms");
-    // The value's field is the new service's, and starts empty.
-    expect(screen.getByRole("textbox", { name: "Access key" })).toHaveProperty("value", "");
+    // The value's field is the new service's, and starts empty, with nothing said yet.
+    const key = screen.getByRole("textbox", { name: "Access key" });
+    expect(key).toHaveProperty("value", "");
+    expect(screen.queryByText("Give the form ID")).toBeNull();
+    await user.click(key);
+    await user.tab();
     expect(screen.getByText("Give the form ID")).toBeTruthy();
   });
 
@@ -548,6 +687,97 @@ describe("an empty field's message (#1737)", () => {
 });
 
 describe("FormDialog (2.21, B4)", () => {
+  /** The form in a dialog, as `FormDialog` draws it. */
+  const dialog = (form: FormSpec<Values, z.infer<typeof schema>> = spec) => {
+    render(
+      <FormDialog
+        open
+        title="Site Settings"
+        confirm="Save"
+        spec={form}
+        initial={initial}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+
+  it("shows no problem when the field is left for Cancel or the X, as the dialog goes (#1756)", async () => {
+    for (const way of ["Cancel", "Close"]) {
+      const user = dialog();
+      await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+      // The pointer pressed on the way out takes the focus from the field first.
+      await user.pointer({
+        keys: "[MouseLeft>]",
+        target: screen.getAllByRole("button", { name: way }).at(-1) as Element,
+      });
+      expect(screen.queryByText("Give it a name"), way).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("shows no problem when Esc is pressed in a field, asking first or closing (#1756)", async () => {
+    const user = dialog();
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    // A change to throw away: "Discard your changes?" takes the focus, over the dialog.
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+    expect(screen.queryByText("Give it a name")).toBeNull();
+    // Kept: back in the field, still nothing until it's left.
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+    expect(screen.queryByText("Give it a name")).toBeNull();
+  });
+
+  it("shows every problem when a held Save is tried, by Enter in a field or its click (#1756)", async () => {
+    for (const how of ["Enter", "click"]) {
+      const onSave = vi.fn();
+      render(
+        <FormDialog
+          open
+          title="Site Settings"
+          confirm="Save"
+          spec={{
+            ...spec,
+            holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
+          }}
+          initial={{ ...initial, value: "" }}
+          onSave={onSave}
+          onCancel={vi.fn()}
+        />,
+      );
+      const user = userEvent.setup({ delay: null });
+      const name = screen.getByRole("textbox", { name: "Site name" });
+      await user.clear(name);
+      if (how === "Enter") await user.keyboard("{Enter}");
+      else await user.click(screen.getByRole("button", { name: "Save" }));
+      // Nothing sent, but not silence (ui-rules 9.3): every problem, the footer's why, and the
+      // first problem focused.
+      expect(onSave, how).not.toHaveBeenCalled();
+      expect(screen.getByText("Give it a name"), how).toBeTruthy();
+      expect(screen.getByRole("alert").textContent, how).toBe(t("ui.form.fixErrors"));
+      expect(name.getAttribute("aria-invalid"), how).toBe("true");
+      await waitFor(() => expect(document.activeElement, how).toBe(name));
+      cleanup();
+    }
+  });
+
+  it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
+    const user = dialog({
+      ...spec,
+      holdSave: (_values, problems) => problems.length > 0 && reason("form.held.noName"),
+    });
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.getAttribute("aria-disabled")).toBe("false");
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "No name yet: type one first.",
+    );
+    await user.type(screen.getByRole("textbox", { name: "Site name" }), "Rosa");
+    expect(save.getAttribute("aria-disabled")).toBe("false");
+  });
+
   it("saves with the groups that changed, or shows what to fix and stays open", async () => {
     const onSave = vi.fn();
     render(

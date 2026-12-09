@@ -18,7 +18,10 @@ type StartupStage =
   /** The editor's window created, its page starting to load. */
   | "window-created";
 
-/** What every start-up mark's name starts with, so other marks are left out. */
+/**
+ * What every start-up mark's name starts with, so other marks are left out. The E2E launcher reads
+ * the marks with the same prefix (`STARTUP_MARK` in e2e/app/launch.ts, #2204): change both.
+ */
 const PREFIX = "webforge:";
 
 /** Marks `stage` now, in the main process's performance timeline. */
