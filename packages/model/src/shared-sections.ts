@@ -13,6 +13,7 @@ import {
 } from "./documents.js";
 import { newId, type SharedSectionId, sharedSectionIdSchema } from "./ids.js";
 import { ANCHOR_ID_MAX } from "./link.js";
+import { isChildList } from "./node-tree.js";
 
 /**
  * Shared sections (F-ED-23, C5): a section saved once under a name and placed on any page, more
@@ -68,9 +69,7 @@ export function containsCopy(nodes: readonly NodeDoc[]): boolean {
   return nodes.some(
     (node) =>
       node.type === SHARED_COPY_TYPE ||
-      Object.values(node.props).some(
-        (value) => Array.isArray(value) && containsCopy(value.filter(isNodeDoc)),
-      ),
+      Object.values(node.props).some((value) => isChildList(value) && containsCopy(value)),
   );
 }
 
