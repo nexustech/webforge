@@ -32,14 +32,16 @@ const editor = () => canvas().locator(`.site-text ${RICH_TEXT}`);
 const steps = () => page.locator(".undo-history__step");
 
 /**
- * Leaves the text, ending its editing session: a click on the Section's bottom padding, clear of the
- * format toolbar, which sits over the text and the heading above it.
+ * Leaves the text, ending its editing session: a click on the Section's bottom padding, at its right,
+ * clear of the format toolbar, which sits over the text and the heading above it, and of the Text's
+ * own bar, which starts at the Text's left edge, below it where there's no room above (Linux's
+ * fonts leave none, so the bar covered the padding's left end, #2238).
  */
 async function leaveText(): Promise<void> {
   const section = canvas().locator(".site-section");
   const box = await section.boundingBox();
   if (box === null) throw new Error("Section not visible");
-  await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
+  await clickOnCanvas(section, { position: { x: box.width - 10, y: box.height - 4 } });
 }
 
 /** Puts the caret in the starter text, in the real Tiptap editor. */

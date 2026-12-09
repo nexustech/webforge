@@ -178,12 +178,13 @@ export async function selectSection(
   await expect(target).toBeVisible();
   const first = await target.boundingBox();
   if (first === null) throw new Error("Section not visible");
-  // Near its bottom-left corner, in its bottom padding: clear of what the canvas lays over a section.
-  // The spacing grips sit near the middle of each edge, the floating + below the bottom edge's
-  // middle, and a selected element's bar and the text's format bar along the top of what they're for.
-  const at = { x: 10, y: first.height - 16 };
+  // Near its bottom-right corner, in its bottom padding: clear of what the canvas lays over a
+  // section. The spacing grips sit near the middle of each edge, the floating + below the bottom
+  // edge's middle, and a selected element's bar starts at the element's left edge, above it or,
+  // with no room there, below it, over the padding's left end (#2238).
+  const at = { x: first.width - 10, y: first.height - 16 };
   const box = await settled(target, "the section", { at });
-  await clickOnCanvas(target, { position: { x: 10, y: box.height - 16 } });
+  await clickOnCanvas(target, { position: { x: box.width - 10, y: box.height - 16 } });
   await expect(
     page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
       name,
