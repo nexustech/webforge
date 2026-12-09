@@ -10,7 +10,7 @@ import type { NodeDoc } from "./documents.js";
 import type { MediaId } from "./ids.js";
 import type { MediaMeta } from "./media.js";
 import type { RawSite } from "./migrations.js";
-import { SITE_FORMAT_VERSION } from "./site-doc.js";
+import { OLDEST_SITE_FORMAT, SITE_FORMAT_VERSION } from "./site-doc.js";
 import { testHash } from "./testing.js";
 
 const section: NodeDoc = {
@@ -154,55 +154,34 @@ describe("copied elements across builds (ADR 0012)", () => {
     });
   });
 
-  it("brings elements copied in an older format up to this one, through the whole chain", () => {
-    // Format 1: a Hero's image was a media id with its description beside it, and a Section's
-    // padding one size, and full width a toggle.
-    const old = {
-      formatVersion: 1,
-      nodes: [
-        {
-          type: "Section",
-          props: {
-            id: "s",
-            padding: "small",
-            fullWidth: true,
-            content: [
-              { type: "Hero", props: { id: "h", image: "photo", imageDescription: "Our shop" } },
-            ],
-          },
-        },
-      ],
-      media: [photo],
-    };
+  it("brings elements copied at the floor's format up to this one, through the chain (5.53)", () => {
+    const old = { formatVersion: OLDEST_SITE_FORMAT, nodes: [section], media: [photo] };
 
-    const read = readClipboardPayload(old);
-
-    expect(read.status).toBe("elements");
-    if (read.status !== "elements") return;
-    const [copied] = read.elements.nodes;
-    expect(copied?.props.padding).toEqual({ top: "s", bottom: "s" });
-    expect(copied?.props.contentWidth).toBe("full");
-    expect(copied?.props.fullWidth).toBeUndefined();
-    const [hero] = (copied?.props.content ?? []) as readonly NodeDoc[];
-    expect(hero?.props.image).toEqual({ mediaId: "photo", alt: "Our shop" });
-    expect(read.elements.media).toEqual([photo]);
+    expect(readClipboardPayload(old)).toEqual({
+      status: "elements",
+      elements: { nodes: [section], media: [photo] },
+    });
   });
 
-  it("takes elements copied before the clipboard named a format as format 12", () => {
-    const read = readClipboardPayload({ nodes: [section], media: [] });
-    // Brought up to this format: its Hero with the 70% Neutral overlay it drew (format 21, HH-3).
-    const [heading, hero] = section.props.content as readonly NodeDoc[];
-    const migrated = {
-      ...section,
-      props: {
-        ...section.props,
-        content: [
-          heading,
-          { ...hero, props: { ...hero?.props, overlay: "70", overlayColor: "neutral" } },
-        ],
-      },
-    };
-    expect(read).toEqual({ status: "elements", elements: { nodes: [migrated], media: [] } });
+  it("refuses elements copied in a prerelease before the floor, or before formats were named (5.53)", () => {
+    for (const version of [1, 12, OLDEST_SITE_FORMAT - 1]) {
+      expect(
+        readClipboardPayload({ formatVersion: version, nodes: [section], media: [photo] }),
+      ).toEqual({ status: "older-format" });
+    }
+    // Copied before the clipboard named a format: format 12 or older, so older than the floor.
+    expect(readClipboardPayload({ nodes: [section], media: [] })).toEqual({
+      status: "older-format",
+    });
+    // Said only of what looks like elements: anything else is nothing to paste.
+    for (const raw of [
+      { nodes: [], media: [] },
+      { nodes: [{}], media: [] },
+      { formatVersion: 3, nodes: [section] },
+      { formatVersion: 3, nodes: "x", media: [] },
+    ]) {
+      expect(readClipboardPayload(raw)).toEqual({ status: "invalid" });
+    }
   });
 
   it("reads as invalid whatever a step leaves of the carrier, never throwing", () => {
@@ -246,8 +225,8 @@ describe("copied elements across builds (ADR 0012)", () => {
       "nodes",
       { formatVersion: 0, nodes: [section], media: [] },
       { formatVersion: "12", nodes: [section], media: [] },
-      { formatVersion: 3, nodes: "x", media: [] },
-      { formatVersion: 3, nodes: [{ type: "Heading" }], media: [] },
+      { formatVersion: SITE_FORMAT_VERSION, nodes: "x", media: [] },
+      { formatVersion: SITE_FORMAT_VERSION, nodes: [{ type: "Heading" }], media: [] },
       { formatVersion: SITE_FORMAT_VERSION, nodes: [], media: [] },
     ]) {
       expect(readClipboardPayload(raw)).toEqual({ status: "invalid" });

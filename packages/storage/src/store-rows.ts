@@ -74,20 +74,29 @@ export const VERSION_COLUMNS = (format: number) => {
 };
 
 /**
- * The site format `documents`' `site` document records, or 1 when it records none: the one reader
- * of it in storage's JavaScript (#1974), and `V1_SITE_FORMAT`'s rule in SQL. Model's
- * `migrateSite` reads it more strictly, refusing a site without one, as it must know what to
- * migrate from.
+ * The site format `documents`' `site` document records, or `undefined` when there's no `site`
+ * document or it records none that's valid: the one reader of it in storage's JavaScript (#1974).
+ */
+export function recordedSiteFormat(
+  documents: Iterable<{ readonly id: string; readonly content: unknown }>,
+): number | undefined {
+  for (const { id, content } of documents) {
+    if (id !== "site") continue;
+    const site = z.object({ formatVersion: z.int().positive() }).safeParse(content);
+    return site.success ? site.data.formatVersion : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * The site format `documents`' `site` document records, or 1 when it records none: `V1_SITE_FORMAT`'s
+ * rule in SQL. Model's `migrateSite` reads it more strictly, refusing a site without one, as it
+ * must know what to migrate from.
  */
 export function siteFormatOf(
   documents: Iterable<{ readonly id: string; readonly content: unknown }>,
 ): number {
-  for (const { id, content } of documents) {
-    if (id !== "site") continue;
-    const site = z.object({ formatVersion: z.int().positive() }).safeParse(content);
-    return site.success ? site.data.formatVersion : 1;
-  }
-  return 1;
+  return recordedSiteFormat(documents) ?? 1;
 }
 
 const assetRowSchema = z.object({

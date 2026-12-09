@@ -124,7 +124,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         ? t("versionHistory.unreadable.gone")
         : read.status === "unreadable" && read.reason === "newer-format"
           ? t("versionHistory.unreadable.newer")
-          : t("versionHistory.unreadable.invalid"),
+          : read.status === "unreadable" && read.reason === "older-format"
+            ? t("versionHistory.unreadable.older")
+            : t("versionHistory.unreadable.invalid"),
     );
     return undefined;
   };

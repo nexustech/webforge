@@ -9,13 +9,16 @@ import { WebforgeError } from "@webforge/errors";
  *   define; treated as untrusted and never opened.
  * - `newer-format`: saved by a newer Webforge. `ProjectStore.open` now opens such files read-only
  *   instead (`info.newerFormat`); the code stays until the app's IPC reports read-only sites.
+ * - `older-format`: its site saved by a prerelease before the site format's floor (5.53), which the
+ *   app refuses as it opens, writing nothing.
  */
 export type ProjectFileErrorCode =
   | "not-found"
   | "not-a-project"
   | "corrupt"
   | "unexpected-schema"
-  | "newer-format";
+  | "newer-format"
+  | "older-format";
 
 /** A `.wforge` file that cannot be opened. The message is for developers; `code` says what. */
 export class ProjectFileError extends WebforgeError<ProjectFileErrorCode> {
