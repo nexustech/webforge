@@ -343,6 +343,9 @@ export const canvas = {
   // one row's name, as its row shows it, so each row's buttons are told apart (#1934).
   "editPanel.list.add": "Add {item}",
   "editPanel.list.moveUp": "Move “{name}” up",
+  // A list item's Move Up at the top, and Move Down at the foot (#2187).
+  "editPanel.list.first": "Already first.",
+  "editPanel.list.last": "Already last.",
   "editPanel.list.moveDown": "Move “{name}” down",
   "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",

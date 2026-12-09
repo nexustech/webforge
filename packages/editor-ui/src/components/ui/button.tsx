@@ -39,14 +39,19 @@ export const buttonVariants = cva(
 );
 
 /** Props of {@link Button}. `asChild` renders the child element with the button's styles. */
-export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
+export type ButtonProps = Omit<ComponentProps<"button">, "title" | "disabled"> &
   VariantProps<typeof buttonVariants> & {
     readonly asChild?: boolean;
+    /**
+     * Never: a button that's off says why, with {@link ButtonProps.unavailable} (#2187, UR-11). A
+     * bare `disabled` would turn it off with no reason, and out of the keyboard's reach too.
+     */
+    readonly disabled?: never;
     /**
      * What the button does, shown on hover and on keyboard focus, available or not (#1011). The
      * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
      * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
-     * `disabled`) given or not for good: adding or dropping either one remounts the button.
+     * `unavailable`) given or not for good: adding or dropping either one remounts the button.
      */
     readonly tooltip?: ReactNode;
     /**
@@ -116,7 +121,7 @@ export function Button({
     <WithTooltip
       // What it does, then why it's off (UR-11), as every control's tooltip says it.
       tooltip={tipWithReason(tooltip, off)}
-      disableable={props.disabled !== undefined || unavailable !== undefined}
+      disableable={unavailable !== undefined}
     >
       {button}
     </WithTooltip>

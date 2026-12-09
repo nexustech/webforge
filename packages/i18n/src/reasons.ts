@@ -33,8 +33,10 @@ export const DISABLED_REASON_KEYS = [
   "style.command.inShared",
   "style.command.inSharedPart",
   "style.command.inParent",
+  "style.command.none",
   "edit.copyStyle.inParent",
   "edit.copyStyle.contentMode",
+  "edit.copyStyle.none",
   "canvas.sharedSection.selectOne",
   "canvas.saveSharedSection.select",
   "canvas.saveSharedSection.none",
@@ -88,6 +90,9 @@ export const DISABLED_REASON_KEYS = [
   "link.held.other",
   "theme.components.none",
   "versionHistory.savingFirst.reason",
+  "ui.picker.choose.none",
+  "editPanel.list.first",
+  "editPanel.list.last",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**
@@ -105,6 +110,8 @@ export const REASONS_WITHOUT_ACTION = [
   "theme.components.none",
   "versionHistory.savingFirst.reason",
   "help.report.clearNothing",
+  "editPanel.list.first",
+  "editPanel.list.last",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
 
 /**

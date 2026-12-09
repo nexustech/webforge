@@ -25,8 +25,31 @@ export type MenuId = "file" | "edit" | "view" | "site" | "help";
  */
 export type PaletteGroup = "pages" | "add" | "help";
 
+/**
+ * Whether a command can run (#1010, #2187): it can, or it can't and says why. There's no off
+ * without a reason, so one doesn't compile. {@link availability} gives either from a reason.
+ */
+export type Availability =
+  | {
+      /** Defaults to true. */
+      readonly enabled?: true;
+      readonly disabledReason?: undefined;
+    }
+  | {
+      /** Shown, but it can't run. */
+      readonly enabled: false;
+      /**
+       * Why, already translated (#1010): "Nothing to undo". The title bar's tooltip, the menus
+       * and the command box show it.
+       */
+      readonly disabledReason: DisabledReasonText;
+    };
+
 /** One action. `label` is already translated (`t()`). */
-export type Command = {
+export type Command = CommandFields & Availability;
+
+/** Everything a {@link Command} is but whether it can run. */
+type CommandFields = {
   /** Unique, dotted (`edit.undo`, `site.export`). */
   readonly id: string;
   readonly label: string;
@@ -50,13 +73,6 @@ export type Command = {
    * standard.
    */
   readonly everywhere?: boolean;
-  /** Defaults to true; a disabled command is shown but can't run. */
-  readonly enabled?: boolean;
-  /**
-   * Why it's disabled, already translated, while it is (#1010): "Nothing to undo". The title
-   * bar's tooltip, the menus and the command box show it. {@link availability} sets both.
-   */
-  readonly disabledReason?: DisabledReasonText | undefined;
   /**
    * Its label with what it acts on, already translated, where that's more than the label: Undo's
    * "Undo Edited Heading text" (#1011, #1739). The title bar's tooltip, the menus (the title
@@ -142,30 +158,27 @@ const keysOf = (command: Command): readonly string[] => [
  * area, so they can't differ between the menus, the command box and the sheet.
  */
 export type CommandSpec = Omit<
-  Command,
+  CommandFields,
   "shortcut" | "extraShortcuts" | "textKeys" | "everywhere"
-> & {
-  readonly shortcut?: never;
-  readonly extraShortcuts?: never;
-  readonly textKeys?: never;
-  readonly everywhere?: never;
-};
+> &
+  Availability & {
+    readonly shortcut?: never;
+    readonly extraShortcuts?: never;
+    readonly textKeys?: never;
+    readonly everywhere?: never;
+  };
 
 /** What a registered command's owner may change later, such as Undo becoming available. */
 type CommandChanges = Partial<
-  Pick<
-    Command,
-    "label" | "enabled" | "disabledReason" | "fullLabel" | "status" | "shortStatus" | "checked"
-  >
->;
+  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "checked">
+> &
+  Availability;
 
 /**
  * A command's `enabled` and `disabledReason` (#1010): disabled with `reason` when there is one,
  * else enabled, with no reason left over from before.
  */
-export function availability(
-  reason: DisabledReasonText | undefined,
-): Pick<Command, "enabled" | "disabledReason"> {
+export function availability(reason: DisabledReasonText | undefined): Availability {
   return reason === undefined
     ? { enabled: true, disabledReason: undefined }
     : { enabled: false, disabledReason: reason };

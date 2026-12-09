@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -7,7 +7,7 @@ import { disposers } from "../../editor/disposers.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
-import type { CommandRegistry } from "../../shell/commands.js";
+import { availability, type CommandRegistry } from "../../shell/commands.js";
 import { followLayoutLock, type PreferencesStore } from "../../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../../shell/window-dialogs.js";
 import { StyleDialog } from "./StyleDialog.js";
@@ -62,22 +62,22 @@ export function registerStyleDialog(
   const update = () => {
     // Named for the kind in Content mode too, as Apply Look's commands are, and off there.
     const item = styledItem(session);
-    const enabled = !locked && item !== undefined;
     const label =
       item === undefined
         ? t("style.command.any")
         : t("style.command", { item: item.component.label });
-    const disabledReason = enabled
-      ? undefined
-      : ownLookRefusal(
-          session.history.document.getState(),
-          session.library,
-          session.ui.getState(),
-          locked,
-        );
-    if (`${enabled}:${label}:${disabledReason}` === last) return;
-    last = `${enabled}:${label}:${disabledReason}`;
-    registry.update(COMMAND_IDS.styleThis, { enabled, label, disabledReason });
+    const off =
+      !locked && item !== undefined
+        ? undefined
+        : ownLookRefusal(
+            session.history.document.getState(),
+            session.library,
+            session.ui.getState(),
+            locked,
+          );
+    if (`${label}:${off}` === last) return;
+    last = `${label}:${off}`;
+    registry.update(COMMAND_IDS.styleThis, { ...availability(off), label });
   };
   // While it's open, nothing but the person changes the site (AI apps wait, F-AI-1): every step
   // since it opened is its own, to merge or take back.
@@ -101,7 +101,8 @@ export function registerStyleDialog(
       id: COMMAND_IDS.styleThis,
       label: t("style.command.any"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         if (locked || styledItem(session) === undefined || state.getState().open) return;
         state.setState({ open: true, since: openStyle(session), scope: "this" });

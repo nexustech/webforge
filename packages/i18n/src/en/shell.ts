@@ -99,6 +99,8 @@ export const shell = {
   "ui.picker.more.one": "{count} more isn't shown. Search to find it.",
   "ui.picker.more.other": "{count} more aren't shown. Search to find them.",
   "ui.picker.choose": "Choose",
+  // Choose, with nothing chosen in the list yet (#2187).
+  "ui.picker.choose.none": "Nothing chosen: choose one from the list first.",
   "ui.picker.cancel": "Cancel",
 
   // App menu (title bar).
@@ -404,6 +406,8 @@ export const shell = {
   "edit.copyStyle.inParent": "Inside the {parent}: copy the {parent}'s style instead.",
   // Why Copy Style is off in Content mode, which has no Style tab: copying changes nothing (#1815).
   "edit.copyStyle.contentMode": "Styles are for Design mode: switch to Design mode to copy one.",
+  // Copy Style on an element with no style of its own, inside nothing that has one (#2187).
+  "edit.copyStyle.none": "This has no style to copy: select a section or element that has one.",
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
   "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",

@@ -452,10 +452,13 @@ describe("registerLookCommands (2.27)", () => {
     const reasons = () =>
       [LOOK_COMMANDS.page, LOOK_COMMANDS.site].map((id) => registry.get(id)?.disabledReason);
 
-    // An element of the page, with a look: on, so no reason; with nothing selected, none either.
+    // An element of the page, with a look: on, so no reason. With nothing selected, off, saying so.
     expect(reasons()).toEqual([undefined, undefined]);
     session.select(null);
-    expect(reasons()).toEqual([undefined, undefined]);
+    expect(reasons()).toEqual([
+      "Nothing selected: select an element first.",
+      "Nothing selected: select an element first.",
+    ]);
     for (const [id, why] of [
       ["header", "Part of the shared Header: style it in the Edit panel's Style tab."],
       ["footer", "Part of the shared Footer: style it in the Edit panel's Style tab."],

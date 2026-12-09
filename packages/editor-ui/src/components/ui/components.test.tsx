@@ -462,73 +462,16 @@ describe("Tooltip", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Rotate the device");
   });
 
-  it("shows a disabled button's tooltip on hover, from a wrapper (#1011)", async () => {
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
     render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled>
-        U
-      </Button>,
+      <>
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <Button disabled>Undo</Button>
+        {/* @ts-expect-error: nor `disabled={false}`, kept by a button that's never off. */}
+        <Button disabled={false}>Redo</Button>
+      </>,
     );
-    const button = screen.getByRole("button", { name: "Move Up" });
-    expect(button.parentElement?.tagName).toBe("SPAN");
-    await userEvent.hover(button.parentElement ?? button);
-    expect((await screen.findByRole("tooltip")).textContent).toBe("Move Up");
-  });
-
-  it("keeps a button that can be disabled in its wrapper, enabled or not (#1011)", () => {
-    const view = render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled={false}>
-        U
-      </Button>,
-    );
-    const button = screen.getByRole("button", { name: "Move Up" });
-    expect(button.parentElement?.tagName).toBe("SPAN");
-    view.rerender(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled>
-        U
-      </Button>,
-    );
-    // The same element: turning disabled didn't remount it.
-    expect(screen.getByRole("button", { name: "Move Up" })).toBe(button);
-  });
-
-  it("describes a button in a wrapper by its tooltip while it's open (#1011)", async () => {
-    render(
-      <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" disabled={false}>
-        C
-      </Button>,
-    );
-    const button = screen.getByRole("button", { name: "Copy" });
-    expect(button.hasAttribute("aria-describedby")).toBe(false);
-    await userEvent.tab();
-    expect(document.activeElement).toBe(button);
-    await screen.findByRole("tooltip");
-    // The button, not only the wrapper Radix describes: it's what a screen reader is on.
-    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    expect(description?.textContent).toBe("Copy (Ctrl+C)");
-    // Leaving it, the description stays in the page and only stops describing it: removed as the
-    // focus moved on, it threw a dialog's focus back to the dialog (#1672).
-    await userEvent.tab();
-    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
-    expect(button.hasAttribute("aria-describedby")).toBe(false);
-    expect(description?.isConnected).toBe(true);
-  });
-
-  it("describes a disabled button by its tooltip while it's disabled (#1011)", () => {
-    const view = render(
-      <Button size="icon" aria-label="Undo" tooltip="Nothing to undo." disabled>
-        U
-      </Button>,
-    );
-    // Not focusable, so its tooltip never opens from the keyboard: the reason is there anyway.
-    const button = screen.getByRole("button", { name: "Undo" });
-    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    expect(description?.textContent).toBe("Nothing to undo.");
-    view.rerender(
-      <Button size="icon" aria-label="Undo" tooltip="Nothing to undo." disabled={false}>
-        U
-      </Button>,
-    );
-    expect(button.hasAttribute("aria-describedby")).toBe(false);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
   it("keeps an unavailable button reachable, saying why, and ignores its clicks (#1517)", async () => {

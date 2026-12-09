@@ -408,6 +408,8 @@ export const theme = {
   "style.command.inSharedPart": "Part of the shared {region}: select the {region} to style it.",
   // A child item on a page (a List item, an FAQ's Question), styled through what holds it (#1815).
   "style.command.inParent": "Inside the {parent}: style the {parent} instead.",
+  // Style This and Apply Look on what has no look of its own, inside nothing that has one (#2187).
+  "style.command.none": "This has no style of its own: select a section or element that has one.",
   "style.title": "Style This {item}",
   "style.tabs": "What to show",
   "style.description":

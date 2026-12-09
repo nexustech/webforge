@@ -24,7 +24,7 @@ import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 
 /** The option group every section and element has (2.22): its fields are the look. */
@@ -60,10 +60,11 @@ export function ownLookRefusal(
   { pageId, nodeId }: { readonly pageId: PageId; readonly nodeId: string | null },
   locked: boolean,
 ): DisabledReasonText | undefined {
-  if (nodeId === null) return undefined;
+  if (nodeId === null) return reason("shell.disabled.noSelection");
   if (locked) return reason("shell.disabled.layoutLocked");
   const target = fieldTarget(site, library, pageId, nodeId);
-  if (target === undefined || lookFieldsOf(target.component).length > 0) return undefined;
+  if (target === undefined) return reason("shell.disabled.noSelection");
+  if (lookFieldsOf(target.component).length > 0) return undefined;
   if (target.region !== undefined) {
     const region = t(`canvas.sharedRegion.${target.region}`);
     const key =
@@ -71,11 +72,13 @@ export function ownLookRefusal(
     return reason(key, { region });
   }
   // A child item (a List item, an FAQ's Question) is styled through what holds it. Only a child:
-  // an element without a look would be styled nowhere, and its holder's style isn't its own.
-  if (target.component.place !== "child") return undefined;
-  const holder = nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0);
+  // an element without a look is styled nowhere, and its holder's style isn't its own.
+  const holder =
+    target.component.place === "child"
+      ? nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0)
+      : undefined;
   return holder === undefined
-    ? undefined
+    ? reason("style.command.none")
     : reason("style.command.inParent", { parent: holder.label });
 }
 
@@ -478,14 +481,13 @@ export function registerLookCommands(
       target !== undefined && lookFieldsOf(target.component).length > 0
         ? target.component.label
         : undefined;
-    const enabled = !locked && item !== undefined;
-    const disabledReason = enabled
-      ? undefined
-      : ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
+    const off =
+      !locked && item !== undefined
+        ? undefined
+        : ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
     for (const scope of ["page", "site"] as const) {
       registry.update(LOOK_COMMANDS[scope], {
-        enabled,
-        disabledReason,
+        ...availability(off),
         label:
           item === undefined
             ? t(`edit.applyLook.${scope}.any`)
@@ -499,7 +501,8 @@ export function registerLookCommands(
         id: LOOK_COMMANDS[scope],
         label: t(`edit.applyLook.${scope}.any`),
         menu: "edit",
-        enabled: false,
+        // Until `update` below says how things stand.
+        ...availability(reason("shell.disabled.noSelection")),
         run: () => {
           if (locked) return;
           beforeAction();

@@ -113,19 +113,19 @@ function copyStyleRefusal(
   target: FieldTarget | undefined,
   locked: boolean,
 ): DisabledReasonText | undefined {
-  if (session.ui.getState().nodeId === null) return undefined;
+  if (session.ui.getState().nodeId === null || target === undefined) {
+    return reason("shell.disabled.noSelection");
+  }
   // Copying changes nothing: it's off because Content mode has no Style tab.
   if (locked) return reason("edit.copyStyle.contentMode");
-  // Only a child item: an element without a style would have nothing to copy anywhere.
-  if (target === undefined || target.component.place !== "child") return undefined;
   if (styleFieldsOf(target.component).length > 0) return undefined;
-  const holder = nearestHolder(
-    session.library,
-    target,
-    (component) => styleFieldsOf(component).length > 0,
-  );
+  // A child item without a style of its own: its holder's, if it has one.
+  const holder =
+    target.component.place === "child"
+      ? nearestHolder(session.library, target, (component) => styleFieldsOf(component).length > 0)
+      : undefined;
   return holder === undefined
-    ? undefined
+    ? reason("edit.copyStyle.none")
     : reason("edit.copyStyle.inParent", { parent: holder.label });
 }
 
@@ -146,11 +146,7 @@ export function registerStyleCommands(
   const update = () => {
     const target = selectedTarget(session);
     // Content mode has no Style tab, and nothing to paste a style into.
-    const copyOn = !locked && target !== undefined && styleFieldsOf(target.component).length > 0;
-    registry.update("edit.copyStyle", {
-      enabled: copyOn,
-      disabledReason: copyOn ? undefined : copyStyleRefusal(session, target, locked),
-    });
+    registry.update("edit.copyStyle", availability(copyStyleRefusal(session, target, locked)));
     registry.update("edit.pasteStyle", {
       ...availability(
         locked
@@ -172,7 +168,8 @@ export function registerStyleCommands(
       id: "edit.copyStyle",
       label: t("edit.copyStyle"),
       menu: "edit",
-      enabled: false,
+      // Until `update` below says how things stand.
+      ...availability(reason("shell.disabled.noSelection")),
       run: () => {
         if (locked) return;
         beforeAction();
@@ -184,7 +181,7 @@ export function registerStyleCommands(
       id: "edit.pasteStyle",
       label: t("edit.pasteStyle"),
       menu: "edit",
-      enabled: false,
+      ...availability(reason("edit.pasteStyle.nothingCopied")),
       run: () => {
         if (locked || copied === undefined) return;
         beforeAction();
