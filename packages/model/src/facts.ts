@@ -120,9 +120,12 @@ function stringsIn(value: unknown): string[] {
 /**
  * The keys of every detail Site Settings give: the business's contact details, web address and
  * profiles as written, and its opening hours' days and times as they're stored (`tue`, `07:00`).
+ * Not the style brief's (AS-1): it's how the site should look, not a fact about the business, so a
+ * phone number or price written there doesn't stop an invented one being marked as an example.
  */
 export function settingsFactKeys(settings: SiteSettings): ReadonlySet<string> {
-  const keys = new Set(factKeysIn(stringsIn(settings)));
+  const { styleBrief: _, ...general } = settings.general;
+  const keys = new Set(factKeysIn(stringsIn({ ...settings, general })));
   for (const { days, opens, closes } of settings.contact.openingHours) {
     for (const day of days) keys.add(`day:${day}`);
     keys.add(`time:${opens}`);

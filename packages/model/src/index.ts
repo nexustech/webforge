@@ -386,6 +386,7 @@ export {
   SITE_LABEL_MAX,
   SITE_NAME_MAX,
   SOCIAL_NETWORKS,
+  STYLE_BRIEF_MAX,
   siteLabelsOf,
   siteSettingsSchema,
   socialProfileSchema,
