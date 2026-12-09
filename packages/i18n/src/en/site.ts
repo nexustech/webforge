@@ -136,6 +136,9 @@ export const site = {
     "This site is read-only, so nothing can be pasted into it: update {appName}, then open the site again.",
   "site.clipboard.newerFormat":
     "That was copied in a newer version of {appName}. Update {appName} to paste it here.",
+  // Copied in a prerelease before the site format's floor (5.53).
+  "site.clipboard.olderFormat":
+    "That was copied in an early version of {appName}, which this one can't paste. Copy it again from a site open here.",
   // Approved by the product owner (31 Oct 2026, #649).
   "site.clipboard.advancedLeftOut.one":
     "1 Custom Code element wasn't pasted, as it's for Advanced mode.",
@@ -518,6 +521,9 @@ export const site = {
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
+  // A site from a prerelease before the site format's floor (5.53); {release} is 0.6.0.
+  "site.openFailed.older":
+    "This site was saved by an early version of {appName}, which this one can't open. In {appName} {release}, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
   "site.openFailed.missing":
     "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.unknown":

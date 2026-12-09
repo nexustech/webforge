@@ -298,6 +298,10 @@ describe("Version History's actions (4.6)", () => {
       { status: "unreadable", reason: "newer-format" } as const,
       t("versionHistory.unreadable.newer"),
     ],
+    [
+      { status: "unreadable", reason: "older-format" } as const,
+      t("versionHistory.unreadable.older"),
+    ],
     [{ status: "unreadable", reason: "invalid" } as const, t("versionHistory.unreadable.invalid")],
     [{ status: "failed", reason: "unknown" } as const, t("versionHistory.unreadable.invalid")],
   ])("restores nothing from a version that doesn't read (%o)", async (read, message) => {

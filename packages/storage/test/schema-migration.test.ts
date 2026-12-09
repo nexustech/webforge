@@ -212,8 +212,9 @@ describe("storage format 2 (#664)", () => {
       },
       { name: "First version", reason: "manual", thumbnail: false, publishedTo: undefined },
     ]);
-    expect(store.readVersionSite(store.listVersions()[0]?.id ?? "")?.settings.general.name).toBe(
-      "Rosa's Bakery",
+    // Saved at site format 11, before the floor: refused in words, never opened (5.53).
+    expect(() => store.readVersionSite(store.listVersions()[0]?.id ?? "")).toThrow(
+      expect.objectContaining({ code: "older-format", formatVersion: 11 }),
     );
     store.close();
   });

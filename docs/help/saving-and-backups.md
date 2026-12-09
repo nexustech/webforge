@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 # Saving, copies and backups
@@ -31,7 +31,7 @@ To keep your site as it is before a big change, and go back to it later, save a 
 
 ## A copy of your site as a ZIP file
 
-**File › Save a Copy as ZIP…** saves your whole site, with its images, versions and settings, as one ZIP file. Use it to keep a backup somewhere safe, or to move the site to another computer. Passwords for publishing don't go in it.
+**File › Save a Copy as ZIP…** saves your whole site, with its images, versions and settings, as one ZIP file. Use it to keep a backup somewhere safe, or to move the site to another computer. Passwords for publishing don't go in it, nor any version saved by an early test version of {appName} (see [A site from an early version](#a-site-from-an-early-version)), which this one can't open.
 
 **File › Open Site from ZIP…** opens such a ZIP again. {appName} asks where to save it as a new site. Once it's open, a notice says where its file is saved: it's a site of its own, and the ZIP stays as it was.
 
@@ -62,6 +62,16 @@ When it keeps one, {appName} says so, with a **Save…** button. **File › Save
 ## A site from a newer version
 
 A site saved by a newer version of {appName} doesn't open in an older one. {appName} says it was saved by a newer version and asks you to update, and it changes nothing in the file.
+
+## A site from an early version
+
+A site saved by an early test version of {appName}, before version 0.6.0, doesn't open in this one. {appName} says so and changes nothing in the file.
+
+To bring it here, open the site in {appName} 0.6.0 and choose **File › Save a Copy as ZIP…**. Then, in this version, choose **File › Open Site from ZIP…** and open that ZIP. Its versions come with it. Opening and saving the site in 0.6.0 isn't enough: {appName} only rewrites a site in its own format once you change something.
+
+- **Versions** saved by those early versions can't be shown, restored or published. Version History says so if you choose one.
+- **A site's ZIP** made with an early version doesn't open here either: open that ZIP in {appName} 0.6.0 with **Open Site from ZIP…**, then save a new ZIP from it there. A ZIP of a site that has versions from an early version opens without those versions.
+- **Something copied** in an early version can't be pasted. Copy it again from a site open in this version.
 
 ## If {appName} closes unexpectedly
 

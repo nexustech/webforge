@@ -150,10 +150,10 @@ const readSiteResultSchema = z.discriminatedUnion("status", [
   /** The version's site, migrated to this Webforge's site format. */
   z.strictObject({ status: z.literal("ok"), site: siteDocSchema }),
   z.strictObject({ status: z.literal("not-found") }),
-  /** Its documents don't make a valid site, or use a newer site format. */
+  /** Its documents don't make a valid site, or use a newer site format, or one before the floor. */
   z.strictObject({
     status: z.literal("unreadable"),
-    reason: z.enum(["invalid", "newer-format"]),
+    reason: z.enum(["invalid", "newer-format", "older-format"]),
   }),
   failureSchema,
 ]);

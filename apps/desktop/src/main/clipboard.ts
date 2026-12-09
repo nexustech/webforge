@@ -315,8 +315,8 @@ export function createElementClipboard(system: SystemClipboard, dir: string) {
       }
       // Brought up to this build's format, as a site would be (ADR 0012).
       const copied = readClipboardPayload(parsed);
-      if (copied.status === "newer-format") {
-        return { status: "failed", reason: "newer-format" };
+      if (copied.status === "newer-format" || copied.status === "older-format") {
+        return { status: "failed", reason: copied.status };
       }
       if (copied.status !== "elements") {
         return { status: "empty" };
