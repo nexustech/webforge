@@ -194,6 +194,39 @@ describe("ToggleGroup", () => {
     await user.click(screen.getByRole("radio", { name: "Mobile" }));
     expect(onValueChange).toHaveBeenCalledWith("mobile");
   });
+
+  it("keeps an unavailable option reachable, saying why, and doesn't choose it (#2187)", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <ToggleGroup type="single" defaultValue="desktop" onValueChange={onValueChange}>
+        <ToggleGroupItem value="desktop">Desktop</ToggleGroupItem>
+        <ToggleGroupItem value="mobile" unavailable={NOTHING_CHANGED}>
+          Mobile
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    const mobile = screen.getByRole("radio", { name: "Mobile" });
+    expect(mobile.getAttribute("aria-disabled")).toBe("true");
+    expect(mobile.hasAttribute("disabled")).toBe(false);
+    await user.click(mobile);
+    await user.keyboard(" ");
+    expect(onValueChange).not.toHaveBeenCalled();
+    await user.hover(mobile);
+    expect((await screen.findByRole("tooltip")).textContent).toContain(NOTHING_CHANGED);
+  });
+
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
+    render(
+      <ToggleGroup type="single">
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <ToggleGroupItem value="desktop" disabled>
+          Desktop
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    expect(screen.getByRole("radio", { name: "Desktop" })).toBeDefined();
+  });
 });
 
 describe("Dialog", () => {

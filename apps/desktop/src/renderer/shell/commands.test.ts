@@ -85,6 +85,24 @@ describe("createCommandRegistry", () => {
     expect(registry.run("undo")).toBe(true);
   });
 
+  it("can't be off without a reason, in a spec or a change (#2187)", () => {
+    const registry = createCommandRegistry();
+    // @ts-expect-error: off only with why: a disabled command always has a reason.
+    registry.register({ id: "a", label: "A", enabled: false, run: vi.fn() });
+    // @ts-expect-error: nor turned off by a change without one.
+    registry.update("a", { enabled: false });
+    // @ts-expect-error: nor given a reason while it's on.
+    registry.update("a", { enabled: true, disabledReason: reason("editor.undo.none") });
+    registry.update("a", { enabled: false, disabledReason: reason("editor.undo.none") });
+    expect(registry.get("a")?.disabledReason).toBe("Nothing to undo.");
+    // A change of its label alone keeps it off, with its reason.
+    registry.update("a", { label: "B" });
+    expect(registry.get("a")).toMatchObject({ enabled: false, disabledReason: "Nothing to undo." });
+    // On again, it drops the reason.
+    registry.update("a", { enabled: true });
+    expect(registry.get("a")?.disabledReason).toBeUndefined();
+  });
+
   it("takes a reason from reason(key) only, never text written out (#1796)", () => {
     // @ts-expect-error: "Argument of type 'string' is not assignable to parameter of type
     // 'DisabledReasonText'."
