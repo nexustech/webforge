@@ -5,16 +5,7 @@ import { type ComponentLibrary, withLook } from "./library.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 
-/** The Header's type, in the site's layout (C5). */
-const HEADER = "Header";
-
-/**
- * Where the site's Header is in a page's Header region, `header`, shown (not hidden), or -1 where
- * it shows none: the canvas, the export and the editor find it here (#1995).
- */
-export function shownHeaderIn(header: readonly NodeDoc[]): number {
-  return header.findIndex((node) => node.type === HEADER && node.props.hidden !== true);
-}
+import { HEADER, shownHeaderIn } from "./shown-header.js";
 
 /**
  * The page's Header joined to its first section (HH-1), from the Header it shows (`header`, the

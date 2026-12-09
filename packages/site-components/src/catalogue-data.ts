@@ -21,6 +21,7 @@ export {
   BUSINESS_FACTS,
   type BusinessFact,
   businessShownBy,
+  fieldValue,
   kindIn,
   lastDayOf,
   ownCodeOf,

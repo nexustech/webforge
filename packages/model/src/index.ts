@@ -419,6 +419,8 @@ export {
   CODE_PARTS,
   type CodePart,
   cssNeedsTrust,
+  OWN_CODE_FIELDS,
+  ownCodeIn,
   type SiteCodePiece,
   siteCodePieces,
   withKeptCode,

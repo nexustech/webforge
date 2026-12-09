@@ -6,20 +6,21 @@ import {
   isChildList,
   isNodeDoc,
   type NodeDoc,
+  ownCodeIn,
   type SiteSnapshot,
 } from "@webforge/model";
-import { CATALOGUE, kindIn, ownCodeOf } from "@webforge/site-components/catalogue-data";
 
 /**
  * The code of each element in `nodes`, and in their slots, with HTML, CSS and script of its own,
- * exported as it is: a Custom Code element's (2.11), found by what its kind declares (#1995).
+ * exported as it is: a Custom Code element's (2.11), found by `model`'s `OWN_CODE_FIELDS`, which
+ * main's start-up reads without the catalogue (#1995).
  */
 function customCodeIn(nodes: readonly NodeDoc[], found: string[]): string[] {
   for (const node of nodes) {
     // Hidden in Layers: the export leaves it out, and everything in it.
     if (node.props.hidden === true) continue;
-    const code = ownCodeOf(kindIn(CATALOGUE, node.type), node.props);
-    if (code !== undefined) found.push(code);
+    const own = ownCodeIn(node);
+    if (own !== undefined) found.push(own.code);
     for (const value of Object.values(node.props)) {
       if (isChildList(value)) customCodeIn(value, found);
     }
@@ -47,10 +48,8 @@ export function withCustomCode(
           )
         : value;
     }
-    const kind = kindIn(CATALOGUE, node.type);
-    const code = ownCodeOf(kind, node.props);
-    if (code !== undefined && kind?.ownCode !== undefined)
-      props[kind.ownCode.field] = rewrite(code);
+    const own = ownCodeIn(node);
+    if (own !== undefined) props[own.field] = rewrite(own.code);
     return { ...node, props: props as NodeDoc["props"] };
   });
 }

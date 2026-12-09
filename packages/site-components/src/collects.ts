@@ -1,3 +1,5 @@
+import { fieldValue } from "./component-facts.js";
+
 /**
  * What a component collects from a visitor (#1643), which Site Check finds forms by, never by the
  * component's name: a message, posted through Site Settings' form service (a Contact form, a
@@ -30,9 +32,7 @@ export function collectsOf(
 ): Collects | undefined {
   if (collects === undefined) return undefined;
   for (const [field, value] of Object.entries(collects.when ?? {})) {
-    if (value === undefined) continue;
-    const set = Object.hasOwn(values, field) ? values[field] : undefined;
-    if ((set === undefined ? defaults[field] : set) !== value) return undefined;
+    if (value !== undefined && fieldValue(values, field, defaults) !== value) return undefined;
   }
   return collects;
 }

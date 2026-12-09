@@ -11,37 +11,46 @@ import { describe, expect, it } from "vitest";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 /**
- * What Site Check's rules and the export may still name, each with why: making a node of a kind,
- * or a word that isn't a component's (#1995). Asking what a node is goes by what its kind declares.
+ * What Site Check's rules and the export may still name, by the line it's on, each with why:
+ * making a node of a kind, or a word that isn't a component's (#1995). Asking what a node is goes
+ * by what its kind declares. Keyed on the line, not the file and the name, so a new use of an
+ * allowed name (`node.type === "Heading"` in the thanks page) fails.
  */
 const ALLOWED: Readonly<Record<string, string>> = {
   // The blog's index page is made with a Latest posts section.
-  "packages/pipeline/src/blog-pages.ts LatestPosts": "makes the node",
+  'packages/pipeline/src/blog-pages.ts: type: "LatestPosts",': "makes the node",
   // The thanks page is made of a section with a heading, a line of text and a button.
-  "packages/pipeline/src/thanks-page.ts Section": "makes the node",
-  "packages/pipeline/src/thanks-page.ts Heading": "makes the node",
-  "packages/pipeline/src/thanks-page.ts Text": "makes the node",
-  "packages/pipeline/src/thanks-page.ts Button": "makes the node",
+  'packages/pipeline/src/thanks-page.ts: node(library, "Section", {': "makes the node",
+  'packages/pipeline/src/thanks-page.ts: node(library, "Heading", {': "makes the node",
+  'packages/pipeline/src/thanks-page.ts: node(library, "Text", {': "makes the node",
+  'packages/pipeline/src/thanks-page.ts: node(library, "Button", {': "makes the node",
   // The page's shared regions, named in the HTML comments around them.
-  "packages/pipeline/src/html.ts Header": "a region's name",
-  "packages/pipeline/src/html.ts Footer": "a region's name",
+  'packages/pipeline/src/html.ts: function sharedRegion(name: "Header" | "Footer", html: string): string {':
+    "the regions' names",
+  'packages/pipeline/src/html.ts: ${sharedRegion("Header", page.header)}': "a region's name",
+  'packages/pipeline/src/html.ts: ${sharedRegion("Footer", page.footer)}': "a region's name",
 };
 
 describe("Site Check's rules and the export", () => {
   // Where the guard looks: the rules, and the export, read the components as data (#1995). The
   // templates make sites from named components, as the export makes its pages, so they aren't here.
+  // It runs with the pipeline's tests: `check:quick` picks it for a change to the pipeline or the
+  // catalogue, not for one to Site Check's rules alone, which CI's full run covers.
   const PLACES = ["packages/site-check/src/rules", "packages/pipeline/src"];
-  const quoted = (type: string) => new RegExp(`["'\`]${type}["'\`]`);
 
   it("ask what a node is by what its kind declares, never its name (#1995)", () => {
-    const types = Object.keys(CATALOGUE);
-    const sources = sourcesMatching(ROOT, `["'\`](${types.join("|")})["'\`]`, PLACES).filter(
+    const names = `["'\`](${Object.keys(CATALOGUE).join("|")})["'\`]`;
+    const sources = sourcesMatching(ROOT, names, PLACES).filter(
       (file) => !isTestOrStory(file.path) && !file.path.includes(".test-helper."),
     );
+    // Each line that names one, once for each time it's there.
     const named = sources.flatMap((file) =>
-      types.filter((type) => quoted(type).test(file.text)).map((type) => `${file.path} ${type}`),
+      file.text
+        .split("\n")
+        .filter((line) => new RegExp(names).test(line))
+        .map((line) => `${file.path}: ${line.trim()}`),
     );
-    // Every allowed use is still there, which shows the search reads these files: a stale entry
+    // Every allowed line is still there, which shows the search reads these files: a stale entry
     // goes, and one that names nothing would hide a search that finds nothing.
     expect(named.toSorted()).toEqual(Object.keys(ALLOWED).toSorted());
   });

@@ -120,7 +120,7 @@ function shownOn(nodes: readonly NodeDoc[], library: ComponentLibrary): Shown {
     // What each kind declares it shows of Site Settings, by its own fields (#1995): *Opening hours
     // and contact*, and Contact buttons where they have no phone or email of their own (6.16d).
     const kind = kindIn(library.components, node.type);
-    for (const fact of businessShownBy(kind?.showsBusiness, node.props)) {
+    for (const fact of businessShownBy(kind?.showsBusiness, node.props, kind?.defaults)) {
       if (fact === "hours") hours = true;
       else contact.add(fact);
     }

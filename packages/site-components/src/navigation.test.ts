@@ -1,6 +1,5 @@
 import type { MediaId, MenuDoc, MenuItemId, PageId, SitePage } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { CATALOGUE } from "./catalogue-data.js";
 import {
   highlightsSectionInView,
   menuLinksToSections,
@@ -353,10 +352,10 @@ describe("highlightsSectionInView (5.10b)", () => {
     expect(highlightsSectionInView(pagesOnly, header({}))).toBe(false);
   });
 
-  it("reads the option's own field, which only the Header has (#1995)", () => {
-    const having = Object.keys(CATALOGUE).filter((type) =>
-      Object.hasOwn(CATALOGUE[type]?.fields ?? {}, "sectionHighlight"),
-    );
-    expect(having).toEqual(["Header"]);
+  it("reads the option from the Header shown, not another node with the field (#1995)", () => {
+    const bar = { type: "AnnouncementBar", props: { id: "bar", sectionHighlight: false } };
+    expect(highlightsSectionInView(withSection, [bar, ...header({})])).toBe(true);
+    const hidden = header({ sectionHighlight: false, hidden: true });
+    expect(highlightsSectionInView(withSection, hidden)).toBe(true);
   });
 });

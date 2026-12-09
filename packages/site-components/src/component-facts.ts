@@ -9,6 +9,20 @@ export const BUSINESS_FACTS = [
 /** One of {@link BUSINESS_FACTS}. */
 export type BusinessFact = (typeof BUSINESS_FACTS)[number];
 
+/** A node's own values, as a component's props are, or a kind's defaults. */
+type Values = Readonly<Record<string, unknown>>;
+
+/**
+ * Field `field` as `values` set it, or `defaults`' where it's not set (absent, or `undefined`),
+ * never a value an object has by its prototype: how a component's facts read its fields, so a
+ * toggle that's off by default counts as off.
+ */
+export function fieldValue(values: Values, field: string, defaults: Values = {}): unknown {
+  const set = Object.hasOwn(values, field) ? values[field] : undefined;
+  if (set !== undefined) return set;
+  return Object.hasOwn(defaults, field) ? defaults[field] : undefined;
+}
+
 /**
  * Which of Site Settings' business facts a component shows (#1995), by its own fields, which the
  * export's structured data reads, never the component's name (only what a page shows goes in its
@@ -23,21 +37,23 @@ export type ShowsBusiness = readonly {
 }[];
 
 /**
- * The business facts a component that declares `shows` shows with `values`, its fields as set:
- * none for a component that declares none. React-free, so the pipeline reads it as data.
+ * The business facts a component that declares `shows` shows with `values`, its fields as set, and
+ * `defaults`, its kind's, for a field not set: none for a component that declares none.
+ * React-free, so the pipeline reads it as data.
  */
 export function businessShownBy(
   shows: ShowsBusiness | undefined,
-  values: Readonly<Record<string, unknown>>,
+  values: Values,
+  defaults: Values = {},
 ): BusinessFact[] {
   const hasOwnValue = (field: string) => {
-    const value = own(values, field);
+    const value = fieldValue(values, field, defaults);
     return typeof value === "string" && value.trim() !== "";
   };
   return (shows ?? [])
     .filter(
       ({ off, ownField }) =>
-        (off === undefined || own(values, off) !== false) &&
+        (off === undefined || fieldValue(values, off, defaults) !== false) &&
         (ownField === undefined || !hasOwnValue(ownField)),
     )
     .map(({ fact }) => fact);
@@ -49,13 +65,6 @@ type Declared = {
   readonly sells?: { readonly linkField: string } | undefined;
   readonly expires?: { readonly lastDayField: string } | undefined;
 };
-
-/** A node's own values, as a component's props are. */
-type Values = Readonly<Record<string, unknown>>;
-
-/** `values`' own `field`, never one an object has by its prototype. */
-const own = (values: Values, field: string): unknown =>
-  Object.hasOwn(values, field) ? values[field] : undefined;
 
 /**
  * The kind named `type` in `kinds` (a catalogue, or a library's components), never a name every
@@ -72,7 +81,7 @@ export function kindIn<K>(kinds: Readonly<Record<string, K>>, type: string): K |
  */
 export function ownCodeOf(kind: Declared | undefined, values: Values): string | undefined {
   const field = kind?.ownCode?.field;
-  const code = field === undefined ? undefined : own(values, field);
+  const code = field === undefined ? undefined : fieldValue(values, field);
   return typeof code === "string" ? code : undefined;
 }
 
@@ -83,7 +92,7 @@ export function ownCodeOf(kind: Declared | undefined, values: Values): string | 
 export function soldLinkOf(kind: Declared | undefined, values: Values): string | undefined {
   const field = kind?.sells?.linkField;
   if (field === undefined) return undefined;
-  const link = own(values, field);
+  const link = fieldValue(values, field);
   return typeof link === "string" ? link.trim() : "";
 }
 
@@ -93,6 +102,6 @@ export function soldLinkOf(kind: Declared | undefined, values: Values): string |
  */
 export function lastDayOf(kind: Declared | undefined, values: Values): string | undefined {
   const field = kind?.expires?.lastDayField;
-  const day = field === undefined ? undefined : own(values, field);
+  const day = field === undefined ? undefined : fieldValue(values, field);
   return typeof day === "string" ? day : undefined;
 }

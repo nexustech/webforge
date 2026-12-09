@@ -1,7 +1,9 @@
+import { OWN_CODE_FIELDS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { CATALOGUE } from "./catalogue-data.js";
 import {
   businessShownBy,
+  fieldValue,
   kindIn,
   lastDayOf,
   ownCodeOf,
@@ -10,6 +12,16 @@ import {
 } from "./component-facts.js";
 
 // What a component declares, read by Site Check and the export instead of its name (#1995).
+
+describe("fieldValue", () => {
+  it("gives a field as it's set, else its default, never a prototype's", () => {
+    expect(fieldValue({ a: 1 }, "a", { a: 2 })).toBe(1);
+    expect(fieldValue({}, "a", { a: 2 })).toBe(2);
+    expect(fieldValue({ a: undefined }, "a", { a: 2 })).toBe(2);
+    expect(fieldValue({ a: false }, "a", { a: true })).toBe(false);
+    expect(fieldValue({}, "constructor")).toBeUndefined();
+  });
+});
 
 describe("kindIn", () => {
   it("finds a kind by its type, never a name every object has", () => {
@@ -31,6 +43,17 @@ describe("ownCodeOf", () => {
 
   it("is declared by Custom Code, in its code field", () => {
     expect(ownCodeOf(kindIn(CATALOGUE, "CustomCode"), { code: "<p>" })).toBe("<p>");
+  });
+
+  it("is declared by the kinds model's OWN_CODE_FIELDS names, in the same fields", () => {
+    // The trust gate and the export's cleaning read `model`'s list, as main's start-up doesn't
+    // load the catalogue: this keeps the two together (#1995).
+    const declared = Object.fromEntries(
+      Object.entries(CATALOGUE).flatMap(([type, kind]) =>
+        kind.ownCode === undefined ? [] : [[type, kind.ownCode.field]],
+      ),
+    );
+    expect(declared).toEqual(OWN_CODE_FIELDS);
   });
 });
 
@@ -78,6 +101,17 @@ describe("businessShownBy", () => {
     // A blank number of its own still shows Site Settings'.
     expect(businessShownBy(shows, { phone: "  " })).toEqual(["hours", "contact.phone"]);
     expect(businessShownBy(undefined, {})).toEqual([]);
+  });
+
+  it("reads a field not set as the kind's default, so a toggle off by default hides it", () => {
+    // A custom component whose phone is off until it's turned on (#1995).
+    expect(businessShownBy(shows, {}, { call: false })).toEqual(["hours"]);
+    expect(businessShownBy(shows, { call: true }, { call: false })).toEqual([
+      "hours",
+      "contact.phone",
+    ]);
+    // A number of its own by default shows that, not Site Settings'.
+    expect(businessShownBy(shows, {}, { phone: "0123 456" })).toEqual(["hours"]);
   });
 
   it("is declared by Opening hours and contact, and Contact buttons", () => {

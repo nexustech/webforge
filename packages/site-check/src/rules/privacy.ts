@@ -1,5 +1,5 @@
 import { eachElement, type SiteDoc } from "@webforge/model";
-import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
 import { collectedBy } from "../collected.js";
 import { exportedPlaces } from "../fields.js";
 import type { CheckRule } from "../types.js";
@@ -61,7 +61,7 @@ export function siteEmbeds(site: SiteDoc, catalogue: Catalogue): boolean {
   // Videos and maps from another site load when the visitor asks, or accepts all (B7). Found by
   // what each kind declares, never its name (#1995).
   return [...exportedTypes(site)].some(
-    (type) => Object.hasOwn(catalogue, type) && catalogue[type]?.embedsThirdParty === true,
+    (type) => kindIn(catalogue, type)?.embedsThirdParty === true,
   );
 }
 
