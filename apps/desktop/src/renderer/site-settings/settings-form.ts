@@ -7,6 +7,7 @@ import {
   DAYS,
   type Day,
   type MediaId,
+  onlyStyleBriefChanged,
   type SiteSettings,
   type SOCIAL_NETWORKS,
   sameJson,
@@ -432,15 +433,7 @@ function savedLabel(before: SiteSettings, after: SiteSettings): string {
     return t("site.settings.history.labels");
   }
   // The style brief alone (AS-1, 5.54): named for it.
-  const { styleBrief: briefBefore, ...restBefore } = before.general;
-  const { styleBrief: briefAfter, ...restAfter } = after.general;
-  if (
-    briefBefore !== briefAfter &&
-    sameJson(restBefore, restAfter) &&
-    sameJson({ ...before, general: undefined }, { ...after, general: undefined })
-  ) {
-    return t("site.settings.history.styleBrief");
-  }
+  if (onlyStyleBriefChanged(before, after)) return t("site.settings.history.styleBrief");
   // One of General's pictures alone (HF-1, HH-2): named for it, as the dialog names it.
   const pictures = PICTURES.filter(({ key }) => before.general[key] !== after.general[key]);
   const [picture] = pictures;

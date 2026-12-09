@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import {
   type MediaId,
   mediaItem,
+  onlyStyleBriefChanged,
   type SiteDoc,
   type SiteSettings,
   sameJson,
@@ -286,13 +287,9 @@ export const updateSettings = {
         ? []
         : [{ label: t(label), mediaId: id }];
     });
-    // The style brief alone is named for itself, as the dialog's Save names it (AS-1, 5.54).
-    const { styleBrief: briefBefore, ...restBefore } = before.general;
-    const { styleBrief: briefAfter, ...restAfter } = after.general;
-    const briefOnly =
-      briefBefore !== briefAfter && parts.length === 1 && sameJson(restBefore, restAfter);
     return {
-      action: briefOnly
+      // The style brief alone is named for itself, as the dialog's Save names it (AS-1, 5.54).
+      action: onlyStyleBriefChanged(before, after)
         ? t("site.settings.history.styleBrief")
         : t("site.settings.historySections", { sections }),
       structural: structural(input),

@@ -379,6 +379,7 @@ export {
   languageTagSchema,
   MEASUREMENT_ID_MAX,
   OPENING_HOURS_NOTE_MAX,
+  onlyStyleBriefChanged,
   openingHoursSchema,
   POSTAL_ADDRESS_MAX,
   PRICE_RANGE_MAX,
