@@ -25,6 +25,9 @@ export type FieldIds = {
   readonly errorId?: string;
 };
 
+/** The label of a field that may be left empty, `label` already translated (UR-4, #1757). */
+export const optionalLabel = (label: string) => t("ui.form.optional", { label });
+
 /** Props of {@link Field}. */
 export type FieldProps = {
   /** The form field it draws, by its name (`data-field`): what a form's `show` finds it by. */
@@ -86,8 +89,7 @@ export function Field({
     <div data-field={name} className="grid gap-1">
       {label === undefined ? null : (
         <label id={labelId} htmlFor={id} className="text-xs text-muted-foreground">
-          {label}
-          {optional ? ` ${t("ui.form.optional")}` : null}
+          {optional ? optionalLabel(label) : label}
         </label>
       )}
       <div className="min-w-0">

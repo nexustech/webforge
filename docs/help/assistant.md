@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-08
+updated: 2026-12-09
 status: partial
 ---
 
