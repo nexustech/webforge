@@ -1942,3 +1942,49 @@ describe("childrenOf (#1991)", () => {
     expect(childrenOf(nodes, "gone", "content")).toBeUndefined();
   });
 });
+
+describe("a slot that holds something other than elements (#1991)", () => {
+  /** The home page with a Section whose `content` holds text, as a file the editor didn't write may. */
+  const withOddSlot = () =>
+    setup(true, (doc) => {
+      doc.pages[doc.homePageId]?.doc.content.push({
+        type: "Section",
+        props: { id: "odd", content: "x" },
+      });
+    });
+  const REASON = "Section's content holds something other than elements";
+
+  it("refuses an add into it, with the reason, and changes nothing", async () => {
+    const { history, host } = withOddSlot();
+    const api = createCommandApi(host);
+    const location = home(history);
+    const before = history.document.getState();
+
+    const result = await api.run(
+      "addNode",
+      { location, type: "Heading", parentId: "odd", slot: "content" },
+      app,
+    );
+
+    expect(result).toMatchObject({ status: "refused", message: expect.stringContaining(REASON) });
+    expect(history.document.getState()).toBe(before);
+  });
+
+  it("refuses a move into it, with the reason, and the element stays where it was", async () => {
+    const { history, host } = withOddSlot();
+    const api = createCommandApi(host);
+    const location = home(history);
+
+    const result = await api.run(
+      "moveNode",
+      { location, nodeId: "heading", parentId: "odd", slot: "content", index: 0 },
+      app,
+    );
+
+    expect(result).toMatchObject({ status: "refused", message: expect.stringContaining(REASON) });
+    expect(content(history)[0]?.props.content).toEqual([
+      { type: "Heading", props: { id: "heading", text: "Welcome" } },
+    ]);
+    expect(content(history).find((node) => node.props.id === "odd")?.props.content).toBe("x");
+  });
+});

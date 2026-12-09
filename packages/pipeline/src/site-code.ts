@@ -4,6 +4,7 @@ import {
   cssNeedsTrust,
   escapeRegExp,
   isChildList,
+  isNodeDoc,
   type NodeDoc,
   type SiteSnapshot,
 } from "@webforge/model";
@@ -37,7 +38,14 @@ export function withCustomCode(
   return nodes.map((node) => {
     const props: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(node.props)) {
-      props[key] = isChildList(value) ? withCustomCode(value, rewrite) : value;
+      // Item by item, whatever the array holds, not by the model's rule for child nodes: this
+      // cleans the site's own code (#649), so a node in an array that also holds something else
+      // (which only code that skips the schema can make) is cleaned too, and never kept as it is.
+      props[key] = Array.isArray(value)
+        ? value.map((item) =>
+            isNodeDoc(item) ? (withCustomCode([item], rewrite)[0] ?? item) : item,
+          )
+        : value;
     }
     if (node.type === CUSTOM_CODE && typeof node.props.code === "string") {
       props.code = rewrite(node.props.code);

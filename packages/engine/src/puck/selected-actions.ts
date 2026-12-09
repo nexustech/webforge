@@ -1,4 +1,5 @@
-import type { ComponentData, PuckApi } from "@puckeditor/core";
+import type { PuckApi } from "@puckeditor/core";
+import { isChildList } from "@webforge/model";
 import type { CanvasAction } from "../canvas-engine.js";
 import { toPageDoc } from "./edit-from-action.js";
 import { componentSelector } from "./puck-dom.js";
@@ -19,13 +20,6 @@ const isTreeAction = (action: CanvasAction): action is TreeAction =>
   action === "selectChild" ||
   action === "selectPreviousSibling" ||
   action === "selectNextSibling";
-
-/** Whether `value` is an element in a slot (Puck's component data). */
-const isComponent = (value: unknown): value is ComponentData =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as { type?: unknown }).type === "string" &&
-  typeof (value as { props?: { id?: unknown } }).props?.id === "string";
 
 /**
  * Where `action` takes the selection from the selected element, or none: its parent (never the
@@ -48,8 +42,8 @@ function treeTarget(puck: PuckApi, action: TreeAction): ReturnType<PuckApi["getS
     }
     case "selectChild": {
       for (const value of Object.values(item.props)) {
-        const first = Array.isArray(value) ? value.find(isComponent) : undefined;
-        if (first !== undefined) return puck.getSelectorForId(first.props.id as string);
+        const first = isChildList(value) ? value[0] : undefined;
+        if (first !== undefined) return puck.getSelectorForId(first.props.id);
       }
       return undefined;
     }
