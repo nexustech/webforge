@@ -13,6 +13,7 @@ import {
   type VersionInfo,
   type VersionManifest,
   type VersionUpdate,
+  worthGivingBack,
 } from "@webforge/storage";
 import type {
   AddVersionPictureResult,
@@ -87,8 +88,15 @@ function changeVersions<T>(
   );
 }
 
-/** The open site's versions, newest first, and what they keep. */
-export function listVersions(site: SiteStore): Promise<ListVersionsResult> {
+/**
+ * The open site's versions, newest first, and what they keep; and what Clean up would give back
+ * when it's worth suggesting (#2247), keeping what `keepFor` says a clean-up keeps (nothing is
+ * suggested when that can't be known).
+ */
+export function listVersions(
+  site: SiteStore,
+  keepFor: (store: ProjectStore) => ReadonlySet<string> | undefined,
+): Promise<ListVersionsResult> {
   return site.withStore<ListVersionsResult>(
     "shared",
     (store) => {
@@ -97,14 +105,32 @@ export function listVersions(site: SiteStore): Promise<ListVersionsResult> {
       const destinations = new Map(
         store.readMeta("publishDestinations").map(({ id, name }) => [id, name]),
       );
+      const keep = store.info.readOnly ? undefined : keepFor(store);
+      const reclaimable = keep === undefined ? undefined : reclaimableOf(store, keep);
       return {
         status: "ok",
         versions: store.listVersions().map((version) => summaryOf(version, bytes, destinations)),
         bytes: space.bytes,
+        ...(reclaimable !== undefined && worthGivingBack(reclaimable.bytes, reclaimable.fileBytes)
+          ? { cleanUpFrees: reclaimable.bytes }
+          : {}),
       };
     },
     failed,
   );
+}
+
+/**
+ * What Clean up would give back of `store` (#2247), or `undefined` if the dry run fails: a
+ * suggestion is never worth losing the list over.
+ */
+function reclaimableOf(store: ProjectStore, keep: ReadonlySet<string>) {
+  try {
+    return store.reclaimable(keep);
+  } catch (error) {
+    logFailure("Webforge could not tell what Clean up would give back", error);
+    return undefined;
+  }
 }
 
 /** What {@link saveVersion} saves. */

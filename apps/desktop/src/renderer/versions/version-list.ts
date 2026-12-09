@@ -10,8 +10,18 @@ import { reportFailure } from "../log.js";
 export function createVersionList(list: () => Promise<ListVersionsResult>): VersionList {
   const state = createStore<VersionListState>(() => ({ status: "loading" }));
   let latest = 0;
+  // Clean up's suggestion, once dismissed, stays away for this opening (#2247).
+  let dismissed = false;
   return {
     state,
+    dismissCleanUp() {
+      dismissed = true;
+      const shown = state.getState();
+      if (shown.status === "ready" && shown.cleanUpFrees !== undefined) {
+        const { cleanUpFrees: _, ...rest } = shown;
+        state.setState(rest, true);
+      }
+    },
     async refresh() {
       latest += 1;
       const asked = latest;
@@ -20,7 +30,14 @@ export function createVersionList(list: () => Promise<ListVersionsResult>): Vers
         const result = await list();
         next =
           result.status === "ok"
-            ? { status: "ready", versions: result.versions, bytes: result.bytes }
+            ? {
+                status: "ready",
+                versions: result.versions,
+                bytes: result.bytes,
+                ...(result.cleanUpFrees === undefined || dismissed
+                  ? {}
+                  : { cleanUpFrees: result.cleanUpFrees }),
+              }
             : { status: "failed" };
       } catch (error) {
         reportFailure("versions.list", error);

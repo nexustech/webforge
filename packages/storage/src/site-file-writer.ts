@@ -11,16 +11,9 @@ import {
 } from "./connection.js";
 import { stamped } from "./content-check.js";
 import { ProjectFileError, StoreWriteError } from "./errors.js";
+import { fileSpace, worthGivingBack } from "./give-back.js";
 import { APPLICATION_ID } from "./schema.js";
 import type { NewAsset } from "./store-types.js";
-
-/**
- * Space the file must have free before {@link SiteFileWriter.cleanUp} gives it back to the disk:
- * at least this many bytes, and this share of the file. VACUUM rewrites the whole file, which a
- * sync folder then uploads again (ADR 0003), so it waits until that pays.
- */
-const VACUUM_MIN_FREE_BYTES = 4 * 1024 * 1024;
-const VACUUM_MIN_FREE_SHARE = 0.25;
 
 /**
  * The most a file may keep for {@link SiteFileWriter.cleanUp} to VACUUM it. A VACUUM can't be
@@ -47,11 +40,18 @@ export type CleanUpOptions = {
    */
   readonly keep?: Iterable<string>;
   /**
-   * `bounded` (as a site closes): a VACUUM only when the clean-up removed something, enough of the
-   * file is free and it's small enough to rewrite quickly. `always` (Version History's Clean up,
-   * which shows it's working): a VACUUM whenever any of the file is free, however large.
+   * `bounded` (as a site closes): a VACUUM only when enough of the file is free
+   * (`worthGivingBack`) and it's small enough to rewrite quickly, and the clean-up removed
+   * something or the site was `edited`. `always` (Version History's Clean up, which shows it's
+   * working): a VACUUM whenever any of the file is free, however large.
    */
   readonly vacuum?: "bounded" | "always";
+  /**
+   * The site was changed this opening, so the file is written anyway (#2247): a `bounded` VACUUM
+   * then gives back free space a clean-up left before, such as one stopped between its collection
+   * and its VACUUM. Without it, a file with nothing to remove is never written (#661).
+   */
+  readonly edited?: boolean;
 };
 
 /**
@@ -153,30 +153,27 @@ export class SiteFileWriter {
 
   /**
    * Cleans the file up as its site closes: garbage collection (`blob-reach.ts`' `collectGarbage`),
-   * then, when that removed something, a VACUUM once enough of the file is free and the file is
-   * small enough to rewrite quickly ({@link VACUUM_MAX_KEPT_BYTES}), which gives the space back to
-   * the disk. Run it only once no undo step can bring a reference back, or with what one can in
-   * `keep`, with the file to itself: the VACUUM rewrites the whole file. With nothing to remove it
-   * writes nothing, however much is free, so a site opened and closed unedited stays as it was
-   * (#661). Version History's Clean up asks for `vacuum: "always"` (see {@link CleanUpOptions}).
+   * then, when that removed something or the site was `edited`, a VACUUM once enough of the file
+   * is free and the file is small enough to rewrite quickly ({@link VACUUM_MAX_KEPT_BYTES}), which
+   * gives the space back to the disk. Run it only once no undo step can bring a reference back, or
+   * with what one can in `keep`, with the file to itself: the VACUUM rewrites the whole file. With
+   * nothing to remove and no edit it writes nothing, however much is free, so a site opened and
+   * closed unedited stays as it was (#661). Version History's Clean up asks for
+   * `vacuum: "always"` (see {@link CleanUpOptions}).
    */
-  cleanUp({ keep = [], vacuum = "bounded" }: CleanUpOptions = {}): CleanUpReport {
+  cleanUp({ keep = [], vacuum = "bounded", edited = false }: CleanUpOptions = {}): CleanUpReport {
     const kept = new Set(keep);
     const removed = stamped(this.#db, () => collectGarbage(this.#db, kept));
-    const pageSize = Number(this.#db.pragma("page_size", { simple: true }));
-    const pages = () => Number(this.#db.pragma("page_count", { simple: true })) * pageSize;
-    const free = Number(this.#db.pragma("freelist_count", { simple: true })) * pageSize;
-    const size = pages();
+    const { fileBytes: size, freeBytes: free } = fileSpace(this.#db);
     const vacuumed =
       vacuum === "always"
         ? free > 0
-        : removed.blobs + removed.assets > 0 &&
-          free >= VACUUM_MIN_FREE_BYTES &&
-          free >= size * VACUUM_MIN_FREE_SHARE &&
+        : (removed.blobs + removed.assets > 0 || edited) &&
+          worthGivingBack(free, size) &&
           size - free <= VACUUM_MAX_KEPT_BYTES;
     // VACUUM keeps the header's fingerprint and application id, and writes the rows as they are.
     if (vacuumed) this.#db.exec("VACUUM");
-    return { ...removed, vacuumed, freedBytes: Math.max(0, size - pages()) };
+    return { ...removed, vacuumed, freedBytes: Math.max(0, size - fileSpace(this.#db).fileBytes) };
   }
 
   #upsertAsset(asset: Omit<NewAsset, "data">, hash: string): void {
