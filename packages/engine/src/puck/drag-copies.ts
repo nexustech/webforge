@@ -97,8 +97,8 @@ export function insertedAt(page: PageDoc, zone: string, index: number, node: Nod
       const props = { ...each.props } as Record<string, unknown>;
       let inside = false;
       for (const [key, value] of Object.entries(each.props)) {
-        // The target first, by its parent and slot: Puck's zone names it, so an empty slot is it
-        // too. Anywhere else, only a list of nodes leads further down.
+        // Puck's zone names the target, its parent and slot, so an empty slot is it too (and one
+        // with no value yet, after this loop). Anywhere else, only a list of nodes leads down.
         const target = each.props.id === parentId && key === slot;
         const nodes: readonly NodeDoc[] | undefined = isChildList(value)
           ? value
@@ -111,6 +111,10 @@ export function insertedAt(page: PageDoc, zone: string, index: number, node: Nod
           props[key] = updated;
           inside = true;
         }
+      }
+      if (each.props.id === parentId && !Object.hasOwn(each.props, slot)) {
+        props[slot] = insert([]);
+        inside = true;
       }
       if (!inside) return each;
       changed = true;

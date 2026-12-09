@@ -288,9 +288,17 @@ export function canGo(
   const allowed =
     field.allow !== undefined ? field.allow.includes(type) : (field.accepts ?? "element") === place;
   if (!allowed) return `${component?.label ?? type} can't go in ${parent.type}'s ${slot}.`;
+  // A slot that holds something other than a list of elements (a file the editor didn't write can
+  // store one: a node's props are loose) is left as it is, and nothing goes in it.
+  const held = parent.props[slot];
+  if (
+    held !== undefined &&
+    !slotFieldsOf(parent, catalogueFields).some(([name]) => name === slot)
+  ) {
+    return `${parent.type}'s ${slot} holds something other than elements, so nothing can go in it.`;
+  }
   // A slot that takes so many (a Columns' four columns) takes no more, as the editor refuses; a
   // node reordered within it adds none.
-  const held = parent.props[slot];
   const others = nodesIn(held).filter((node) => node.props.id !== moving);
   if (field.max !== undefined && others.length >= field.max) {
     return `${parent.type}'s ${slot} takes ${field.max} at most.`;

@@ -73,6 +73,17 @@ describe("insertedAt", () => {
     expect(deep.content[1]).toBe(empty.content[1]);
   });
 
+  it("inserts into a slot that has no value yet (#1991)", () => {
+    const bare: PageDoc = {
+      root: { props: {} },
+      content: [node("s1", [{ type: "Columns", props: { id: "cols" } }]), node("s2", [])],
+    };
+    const placed = insertedAt(bare, "cols:columns", 0, node("x"));
+    const s1 = placed.content[0]?.props.content as NodeDoc[];
+    expect(s1[0]?.props.columns).toEqual([node("x")]);
+    expect(placed.content[1]).toBe(bare.content[1]);
+  });
+
   it("leaves the page as it is for a zone it doesn't have", () => {
     expect(insertedAt(page, "gone:content", 0, node("x"))).toBe(page);
   });
