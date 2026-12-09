@@ -69,7 +69,7 @@ it("marks the live site's version as kept by it only when Webforge saved it (#14
     withStore: async <T>(_kind: unknown, work: (open: ProjectStore) => T) => work(store),
   };
 
-  const listed = await listVersions(site as unknown as SiteStore);
+  const listed = await listVersions(site as unknown as SiteStore, () => new Set());
   expect(
     listed.status === "ok" ? listed.versions.map(({ id, keptBy }) => [id, keptBy]) : [],
   ).toEqual([

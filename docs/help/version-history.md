@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings, what-you-get]
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 # Version History
@@ -75,3 +75,5 @@ A version with anything [Site Check](site-check.md) says to fix before publishin
 ## Space used
 
 The bottom of the panel shows how much space versions use. **Clean Up** removes what nothing in your site, its versions or Undo needs any more, and gives that space back to your computer. Undo still works afterwards.
+
+{appName} gives most of that space back by itself when you close a site you've changed. When the site's file holds a lot it hasn't given back, at least 4 MB and a quarter of the file, the top of the panel says how much **Clean Up** would give back. That can happen if closing the site is cut short, for example on a busy computer. The suggestion goes once you've used **Clean Up**, or until you next open the site if you close it with its **×**.

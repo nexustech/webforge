@@ -34,6 +34,18 @@ describe("the open site's versions, as the panel shows them (4.6)", () => {
     expect(list.state.getState()).toMatchObject({ bytes: 2 });
   });
 
+  it("suggests Clean up while main says it's worth it, until dismissed for this opening (#2247)", async () => {
+    const list = createVersionList(async () => ({ ...ok(10), cleanUpFrees: 9_000_000 }));
+    await list.refresh();
+    expect(list.state.getState()).toMatchObject({ cleanUpFrees: 9_000_000 });
+
+    list.dismissCleanUp();
+    expect(list.state.getState()).toEqual({ status: "ready", versions: [], bytes: 10 });
+    // Listed again, as each time the panel shows: still not suggested this opening.
+    await list.refresh();
+    expect(list.state.getState()).not.toHaveProperty("cleanUpFrees");
+  });
+
   it("says it failed when main can't list them, or the call fails", async () => {
     const refused = createVersionList(async () => ({ status: "failed", reason: "unknown" }));
     await refused.refresh();

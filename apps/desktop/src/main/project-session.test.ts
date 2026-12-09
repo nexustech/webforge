@@ -1032,6 +1032,40 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
     await answered.close();
   });
 
+  it("tells the close's clean-up when the opening saved a change, and only then (#2247, #661)", async () => {
+    const inline = inlineStorageWriter();
+    const closes: unknown[] = [];
+    const recording: StorageWriter = {
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "clean-up") closes.push(request);
+        return inline.ask(type, request);
+      },
+    };
+    const watched = sessionForTest({}, { writer: recording });
+    const path = join(dir, "Edited.wforge");
+    await watched.create(path);
+    await watched.close();
+    await watched.open(path);
+    const edit = createSite({
+      name: "Edited",
+      language: "en",
+      homeTitle: "Home",
+      notFoundTitle: "Not found",
+    });
+    await watched.commit(changedDocuments(undefined, edit), watched.current()?.sessionId);
+    await watched.close();
+    // Opened again, unedited: nothing to tell.
+    await watched.open(path);
+    await watched.close();
+
+    expect(closes).toEqual([
+      { sitePath: path },
+      { sitePath: path, edited: true },
+      { sitePath: path },
+    ]);
+  });
+
   it("lets the site's writer only prepare outside the writer's turn, at run time too (R13b, #1989)", async () => {
     const inline = inlineStorageWriter();
     const asked: string[] = [];

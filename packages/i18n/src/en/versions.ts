@@ -19,6 +19,10 @@ export const versions = {
   "versionHistory.cleaningUp": "Cleaning up the site's file… Changes are saved once it's done.",
   "versionHistory.cleanedUp": "Cleaned up: {size} given back to your disk.",
   "versionHistory.nothingToCleanUp": "Cleaned up: there was nothing more to give back.",
+  // Suggested when the site's file holds space Clean Up would give back (#2247).
+  "versionHistory.cleanUpSuggested":
+    "{size} of this site's file isn't used any more. Clean Up gives it back to your disk.",
+  "versionHistory.cleanUpSuggestedDismiss": "Don't suggest this again for now",
   "versionHistory.cleanUpFailed":
     "{appName} couldn't clean up the site's file. Try again, or free some space on the disk first.",
   "versionHistory.actions": "More for “{name}”",

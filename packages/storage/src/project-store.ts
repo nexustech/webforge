@@ -33,6 +33,7 @@ import {
 import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError, StoreWriteError } from "./errors.js";
+import { type Reclaimable, reclaimableIn } from "./give-back.js";
 import { type AnyMetaEntry, META, type MetaName, type MetaRead, type MetaValue } from "./meta.js";
 import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {
@@ -555,6 +556,16 @@ export class ProjectStore {
   /** How much of the file the versions take, all of them and each alone (4.6). */
   versionSpace(): VersionSpace {
     return versionSpace(this.#db);
+  }
+
+  /**
+   * What Version History's Clean up would give back to the disk, keeping `keep` (what Undo and a
+   * held publish need, as Clean up keeps them), and the file's size (#2247): what nothing refers
+   * to, and what SQLite holds free. A dry run, read-only by construction: one read transaction on a
+   * connection that refuses writes while it runs.
+   */
+  reclaimable(keep: Iterable<string> = []): Reclaimable {
+    return reclaimableIn(this.#db, new Set(keep));
   }
 
   /** Saved versions, newest first. */

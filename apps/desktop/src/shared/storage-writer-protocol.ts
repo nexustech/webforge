@@ -107,6 +107,8 @@ const cleanUpRequestSchema = z.strictObject({
   sitePath: z.string().min(1),
   keep: z.array(hashSchema).max(1_000_000).exactOptional(),
   vacuum: z.enum(["bounded", "always"]).exactOptional(),
+  /** The site was changed this opening, so a close may give back space left free (#2247). */
+  edited: z.boolean().exactOptional(),
 });
 
 /**

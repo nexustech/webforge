@@ -94,6 +94,15 @@ export const At125: Story = {
   render: () => <div style={{ zoom: 1.25 }}>{storyOf(LISTED).render()}</div>,
 };
 
+/**
+ * Clean Up suggested (#2247): the site's file holds space it would give back, past the close's own
+ * measure. In the app's smallest window, 960 × 600.
+ */
+export const CleanUpSuggested: Story = {
+  ...storyOf({ ...LISTED, cleanUpFrees: 12_582_912 }),
+  tags: ["short-window"],
+};
+
 /** A new site, with no versions yet. */
 export const NoVersions: Story = storyOf({ status: "ok", bytes: 0, versions: [] });
 

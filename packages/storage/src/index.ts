@@ -11,6 +11,7 @@ export {
   StoreWriteError,
   type StoreWriteErrorCode,
 } from "./errors.js";
+export { type Reclaimable, worthGivingBack } from "./give-back.js";
 export { ProjectStore, type StagedProject } from "./project-store.js";
 export { APPLICATION_ID, FORMAT_VERSION } from "./schema.js";
 export {

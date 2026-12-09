@@ -48,7 +48,11 @@ function setUp(
     openVersion: vi.fn<PreviewApi["openVersion"]>(async () => opens),
   };
   const flush = vi.spyOn(session, "flush");
-  const list = { state: undefined as never, refresh: vi.fn(async () => undefined) };
+  const list = {
+    state: undefined as never,
+    refresh: vi.fn(async () => undefined),
+    dismissCleanUp: vi.fn(),
+  };
   const working = vi.fn();
   const notify = {
     success: vi.fn(),

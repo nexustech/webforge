@@ -6,7 +6,7 @@ import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { ProjectFileError, ProjectStore, SiteFileWriter } from "../src/index.js";
+import { ProjectFileError, ProjectStore, SiteFileWriter, worthGivingBack } from "../src/index.js";
 import { collectGarbageAt } from "./support/collect-garbage.js";
 
 // The storage writer's connection (R13b, ADR 0013): it writes imports, pasted and downloaded files
@@ -324,6 +324,57 @@ describe("SiteFileWriter", () => {
 
     expect(readFileSync(path).equals(before)).toBe(true);
     expect(statSync(path).mtimeMs).toBe(modified);
+  });
+
+  it("gives back space an earlier clean-up left free at the next close after an edit (#2247)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.putBlob(new Uint8Array(8 * 1024 * 1024).fill(3), "image/png");
+    // A clean-up stopped after its collection, before its VACUUM: the space left free.
+    expect(collectGarbageAt(path).blobs).toBe(1);
+    store.close();
+    const before = statSync(path).size;
+
+    const writer = SiteFileWriter.open(path);
+    expect(writer.cleanUp({ edited: true })).toMatchObject({ blobs: 0, vacuumed: true });
+    writer.close();
+
+    expect(statSync(path).size).toBeLessThan(before / 4);
+    ProjectStore.open(path).close();
+  });
+
+  it("tells what Clean up would give back, keeping what it's asked to, and writes nothing (#2247)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    const kept = store.putBlob(new Uint8Array(1024 * 1024).fill(1), "image/png");
+    store.putBlob(new Uint8Array(8 * 1024 * 1024).fill(2), "image/png");
+    const before = readFileSync(path);
+    const modified = statSync(path).mtimeMs;
+
+    const all = store.reclaimable();
+    const keeping = store.reclaimable([kept]);
+    // A dry run: the file is as it was, byte for byte, and its time too.
+    expect(readFileSync(path).equals(before)).toBe(true);
+    expect(statSync(path).mtimeMs).toBe(modified);
+    expect(all.bytes - keeping.bytes).toBe(1024 * 1024);
+    expect(keeping.bytes).toBeGreaterThanOrEqual(8 * 1024 * 1024);
+    expect(keeping.fileBytes).toBe(statSync(path).size);
+    // Writes still go through once it's done.
+    store.putBlob(new Uint8Array([9]), "image/png");
+    store.close();
+
+    // What Clean up then gives back, keeping the same, is about what it said.
+    const writer = SiteFileWriter.open(path);
+    const { freedBytes } = writer.cleanUp({ keep: [kept], vacuum: "always" });
+    writer.close();
+    expect(freedBytes).toBeGreaterThan(keeping.bytes * 0.9);
+  });
+
+  it("is worth giving back from 4 MB and a quarter of the file, for the close and the notice (#2247)", () => {
+    const mb = 1024 * 1024;
+    expect(worthGivingBack(4 * mb, 16 * mb)).toBe(true);
+    expect(worthGivingBack(4 * mb - 1, 8 * mb)).toBe(false);
+    expect(worthGivingBack(5 * mb, 21 * mb)).toBe(false);
   });
 
   it("leaves a file too large to rewrite quickly for Version History's Clean up (#664)", () => {
