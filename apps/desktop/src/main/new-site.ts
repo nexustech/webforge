@@ -98,7 +98,20 @@ export async function fillNewSite(
     ...(request.business === undefined ? {} : { business: request.business }),
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
-  timeStep("save the site", () => target.store.saveSite(site));
+  // The quick start's *Tell us about your business*, sent only with the assistant on, kept as the
+  // site's first style brief (AS-1, 5.54): the person sees and changes it in Site Settings.
+  const { about } = request;
+  const briefed =
+    about === undefined
+      ? site
+      : {
+          ...site,
+          settings: {
+            ...site.settings,
+            general: { ...site.settings.general, styleBrief: about },
+          },
+        };
+  timeStep("save the site", () => target.store.saveSite(briefed));
 }
 
 /**
