@@ -7,7 +7,11 @@
 language js
 
 `$target.$method($options)` where {
-  $method <: or { `click`, `dblclick`, `tap` },
+  $method <: or {
+    `click`,
+    `dblclick`,
+    `tap`
+  },
   $options <: contains `force: true`,
   register_diagnostic(span=$options, message="Don't click with force: true: it skips the checks that the point hits the target and that the target holds still. Click the canvas with clickOnCanvas (e2e/app/canvas-click.ts).")
 }
