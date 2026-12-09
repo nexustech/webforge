@@ -52,6 +52,7 @@ import type { EditorSession } from "../../editor/editor-session.js";
 import { useDocument } from "../../editor/use-document.js";
 import { reportFailure } from "../../log.js";
 import { type SavingFirst, SavingFirstNote, useSavingFirst } from "../../shell/SavingFirstNote.js";
+import { ShadeButton } from "../ShadeButton.js";
 import { type ShortfallWords, shortfallWords } from "./contrast-words.js";
 
 /**
@@ -415,18 +416,13 @@ export function ColourField({
             onAddToColours={toOwn === undefined ? undefined : setAsked}
           />
           {readable === undefined || readableHex === undefined ? null : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="self-start"
-              // Which colour's shade: the field's, by its label.
-              aria-describedby={labelId}
+            <ShadeButton
+              hex={readableHex}
+              labelId={labelId}
               onClick={() => choose(withOpacity({ base: { hex: readableHex } }))}
             >
-              <Swatch colour={readableHex} className="size-3.5" />
               {t(darker ? "colour.darker" : "colour.lighter")}
-            </Button>
+            </ShadeButton>
           )}
           <p className="m-0 text-xs text-muted-foreground">{t("colour.offTheme")}</p>
           {toOwn === undefined ? null : offering ? (

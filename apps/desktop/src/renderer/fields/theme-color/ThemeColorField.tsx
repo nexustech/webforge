@@ -1,9 +1,10 @@
-import { Button, ColourPicker, type FieldRendererProps, Input, Swatch } from "@webforge/editor-ui";
+import { ColourPicker, type FieldRendererProps, Input } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import { type Oklch, oklchSchema } from "@webforge/model";
 import { hexOf, hexToOklch } from "@webforge/themes";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { ShadeButton } from "../ShadeButton.js";
 
 /**
  * What shows a theme colour while it's dragged in the picker (5.30, OL-18): `show` each colour,
@@ -77,7 +78,7 @@ export function ThemeColorField({
             <Input
               id={hexId}
               aria-labelledby={`${labelId} ${hexLabelId}`}
-              className="h-7 w-0 min-w-0 flex-1 font-mono text-xs"
+              className="w-0 flex-1 font-mono text-xs"
               value={text}
               spellCheck={false}
               disabled={disabled}
@@ -108,14 +109,10 @@ export function ThemeColorField({
         ))}
       </ul>
       {/* Not offered while the field can't be changed: it would be a button with nothing to do. */}
-      {suggestion === undefined || suggested?.success !== true || disabled === true ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-start"
-          // Which colour's shade: each failing colour has one, in the same words.
-          aria-describedby={labelId}
+      {suggestion === undefined || suggested?.success !== true || disabled ? null : (
+        <ShadeButton
+          hex={hexOf(suggested.data)}
+          labelId={labelId}
           onClick={() => {
             // As it is: the colour whose contrast was checked, not one rebuilt from text.
             setTyped(null);
@@ -123,9 +120,8 @@ export function ThemeColorField({
             onCommit();
           }}
         >
-          <Swatch colour={hexOf(suggested.data)} className="size-3.5" />
           {suggestion.label}
-        </Button>
+        </ShadeButton>
       )}
     </div>
   );

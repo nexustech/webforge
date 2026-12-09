@@ -12,14 +12,15 @@ afterEach(cleanup);
 const BLUE = hexToOklch("#1f6feb");
 
 /**
- * The field showing `value`, with `warnings` and `more` of its spec, at the editor's `level`, and
- * what it reports.
+ * The field showing `value`, with `warnings` and `more` of its spec, at the editor's `level`,
+ * `disabled` or not, and what it reports.
  */
 function setUp(
   value: unknown = BLUE,
   warnings: readonly string[] = [],
   more: Pick<FieldRendererProps<"themeColor">["field"], "code" | "suggestion"> = {},
   level: "simple" | "advanced" = "simple",
+  disabled = false,
 ) {
   const onChange = vi.fn();
   const onCommit = vi.fn();
@@ -30,6 +31,7 @@ function setUp(
     value,
     onChange,
     onCommit,
+    disabled,
   };
   render(
     <>
@@ -150,5 +152,19 @@ describe("a theme colour's field (2.3a)", () => {
     // As it is, the colour whose contrast was checked.
     expect(onChange).toHaveBeenCalledWith(darker);
     expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it("offers no shade while the field can't be changed: the warning stays (#2140)", () => {
+    const darker = { l: 0.42, c: 0.19, h: 259 };
+    setUp(
+      BLUE,
+      ["Brand is hard to read on Surface"],
+      { suggestion: { value: darker, label: "Use a darker shade" } },
+      "simple",
+      true,
+    );
+
+    expect(screen.queryByRole("button", { name: "Use a darker shade" })).toBeNull();
+    expect(screen.getByText("Brand is hard to read on Surface")).toBeTruthy();
   });
 });

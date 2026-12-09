@@ -234,7 +234,7 @@ export function LayersPanel({
           aria-label={t("layers.filter")}
           placeholder={t("layers.filterPlaceholder")}
           value={filter}
-          className="h-7 w-full px-1.5 text-xs"
+          className="px-1.5 text-xs"
           onChange={(event) => setFilter(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape" && filter !== "") {

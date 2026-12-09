@@ -285,7 +285,7 @@ export function FontField({
             </label>
             <Input
               id={sampleId}
-              className="h-7 w-40 text-xs"
+              className="w-40 text-xs"
               value={sample}
               maxLength={80}
               onChange={(event) => setSample(event.currentTarget.value)}
