@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Input,
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -143,7 +143,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
               >
                 <label className="flex flex-col gap-1 text-xs">
                   {t("assistant.settings.limitField")}
-                  <input
+                  <Input
                     type="number"
                     inputMode="decimal"
                     min={LIMIT.min}
@@ -152,7 +152,7 @@ export function AssistantSettingsDialog({ open, onOpenChange, api }: AssistantSe
                     value={limit}
                     placeholder={String(status.month.limitUsd)}
                     aria-describedby={`${id}-limit-hint`}
-                    className={`${fieldControlClass} w-28`}
+                    className="w-28"
                     onChange={(event) => setLimit(event.currentTarget.value)}
                   />
                 </label>

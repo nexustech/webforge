@@ -126,7 +126,7 @@ describe("the Theme tab (2.3a)", () => {
     const session = sessionWith(site);
     render(<ThemePanel session={session} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Use a darker shade" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use a darker shade Brand" }));
 
     await vi.waitFor(() => expect(labels(session)).toEqual(["Changed brand colour"]));
     const brand = session.history.document.getState().theme.colors.primary;

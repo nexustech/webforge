@@ -384,12 +384,18 @@ describe("copy and paste (1.25)", () => {
       fakeClipboard({ status: "failed", reason: "newer-format" }),
       notify,
     );
+    await pasteElements(
+      session,
+      fakeClipboard({ status: "failed", reason: "older-format" }),
+      notify,
+    );
     await pasteElements(session, { read: vi.fn().mockRejectedValue(new Error("gone")) }, notify);
 
     expect(notify.mock.calls.map(([message]) => message)).toEqual([
       "Nothing copied yet: copy a section or element first.",
       "This site is read-only, so nothing can be pasted into it: update Webforge, then open the site again.",
       "That was copied in a newer version of Webforge. Update Webforge to paste it here.",
+      "That was copied in an early version of Webforge, which this one can't paste. Copy it again from a site open here.",
       "Webforge couldn't paste that. Copy it again, then paste.",
     ]);
   });

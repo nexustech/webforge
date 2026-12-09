@@ -59,7 +59,15 @@ const readResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     // `newer-format`: copied in a newer build, whose site format this one can't read (ADR 0012).
-    reason: z.enum(["no-site", "stale-session", "read-only", "newer-format", "unknown"]),
+    // `older-format`: copied in a prerelease before the site format's floor (5.53).
+    reason: z.enum([
+      "no-site",
+      "stale-session",
+      "read-only",
+      "newer-format",
+      "older-format",
+      "unknown",
+    ]),
   }),
 ]);
 

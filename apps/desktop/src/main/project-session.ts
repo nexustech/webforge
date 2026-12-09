@@ -136,6 +136,7 @@ const FAILURE_REASONS = {
   corrupt: "corrupt",
   "unexpected-schema": "unexpected-schema",
   "newer-format": "newer-format",
+  "older-format": "older-format",
 } as const satisfies Record<ProjectFileErrorCode, ProjectFailureReason>;
 
 function summarise(store: ProjectStore, path: string, sessionId: string): ProjectSummary {
@@ -241,6 +242,12 @@ export type ProjectSessionOptions = {
    * in tests too, or the inline writer of `storage-writer.test-helper.ts` (`sessionForTest`).
    */
   readonly writer: StorageWriter;
+  /**
+   * How long a closing site's clean-up may run before the writer is stopped:
+   * {@link CLEAN_UP_WAIT_MS}, unless a test gives it longer (#2244), so it checks the clean-up's
+   * work and not the machine's speed.
+   */
+  readonly cleanUpWaitMs?: number;
 };
 
 /**
@@ -264,6 +271,7 @@ export class ProjectSession {
   readonly #createStore: (path: string, name: string) => ProjectStore;
   readonly #stageStore: (path: string, name: string) => StagedProject;
   readonly #writer: StorageWriter;
+  readonly #cleanUpWaitMs: number;
   readonly #dailyVersion: ProjectSessionOptions["dailyVersion"];
   /** The opening and day the daily version was last looked for: one look a day, not a commit. */
   #dailyChecked: string | undefined;
@@ -314,6 +322,7 @@ export class ProjectSession {
     this.#stageStore =
       options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep }));
     this.#writer = options.writer;
+    this.#cleanUpWaitMs = options.cleanUpWaitMs ?? CLEAN_UP_WAIT_MS;
     this.#dailyVersion = options.dailyVersion;
   }
 
@@ -559,6 +568,12 @@ export class ProjectSession {
         store.close();
         throw new ProjectFileError("newer-format", "The site comes from a newer Webforge");
       }
+      // A site saved before the floor (5.53) is refused before anything can write to it; the
+      // message names the release that still opens it.
+      if (store.info.olderSiteFormat) {
+        store.close();
+        throw new ProjectFileError("older-format", "The site comes from an early Webforge");
+      }
       return store;
     });
   }
@@ -743,11 +758,14 @@ export class ProjectSession {
     }
   }
 
-  /** Has the storage writer clean the file at `path` up, for {@link CLEAN_UP_WAIT_MS} at most. */
+  /**
+   * Has the storage writer clean the file at `path` up, for {@link CLEAN_UP_WAIT_MS} at most (or the
+   * session's `cleanUpWaitMs`).
+   */
   async #cleanUp(path: string): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<"late">((resolve) => {
-      timer = setTimeout(() => resolve("late"), CLEAN_UP_WAIT_MS);
+      timer = setTimeout(() => resolve("late"), this.#cleanUpWaitMs);
     });
     try {
       const cleaned = await Promise.race([this.#writer.ask("clean-up", { sitePath: path }), late]);

@@ -3,7 +3,7 @@ import {
   type FieldRenderer,
   type FieldRendererProps,
   FileName,
-  fieldControlClass,
+  Input,
   Picker,
   toast,
   WithTooltip,
@@ -208,10 +208,9 @@ export function ImageField({
           <label htmlFor={altId} className="text-xs text-muted-foreground">
             {t("site.media.field.alt")}
           </label>
-          <input
+          <Input
             id={altId}
             type="text"
-            className={fieldControlClass}
             aria-describedby={showCleared ? `${altClearedId} ${altHintId}` : altHintId}
             value={current.alt ?? ""}
             placeholder={

@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Check,
   PasswordInput,
   Select,
   useUnsavedChanges,
@@ -126,37 +127,21 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
         <summary className="cursor-pointer">{t("assistant.model.advanced")}</summary>
         <div className="mt-2 flex flex-col gap-2">
           {/* AIA-5's Review before applying (6.9e): a reply's changes wait for Apply Changes. */}
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={status.reviewBeforeApplying}
-              className="mt-0.5 accent-primary"
-              onChange={(event) => change({ reviewBeforeApplying: event.currentTarget.checked })}
-            />
-            <span className="flex flex-col">
-              {t("assistant.model.reviewBeforeApplying")}
-              <span className="text-muted-foreground">
-                {t("assistant.model.reviewBeforeApplyingHint")}
-              </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={status.allowRetainingModels}
-              className="mt-0.5 accent-primary"
-              onChange={(event) => {
-                if (event.currentTarget.checked) setWarning(true);
-                else change({ allowRetainingModels: false });
-              }}
-            />
-            <span className="flex flex-col">
-              {t("assistant.model.allowRetaining")}
-              <span className="text-muted-foreground">
-                {t("assistant.model.allowRetainingHint")}
-              </span>
-            </span>
-          </label>
+          <Check
+            label={t("assistant.model.reviewBeforeApplying")}
+            hint={t("assistant.model.reviewBeforeApplyingHint")}
+            checked={status.reviewBeforeApplying}
+            onChange={(checked) => change({ reviewBeforeApplying: checked })}
+          />
+          <Check
+            label={t("assistant.model.allowRetaining")}
+            hint={t("assistant.model.allowRetainingHint")}
+            checked={status.allowRetainingModels}
+            onChange={(checked) => {
+              if (checked) setWarning(true);
+              else change({ allowRetainingModels: false });
+            }}
+          />
           {status.provider.kind === "openrouter" ? (
             <form
               className="flex items-end gap-2"

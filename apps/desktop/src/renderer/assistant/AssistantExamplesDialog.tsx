@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Input,
   LiveEmptyState,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -61,10 +61,9 @@ export function AssistantExamplesDialog({
           <label htmlFor={searchId} className="text-sm font-medium">
             {t("assistant.examples.search")}
           </label>
-          <input
+          <Input
             id={searchId}
             type="search"
-            className={fieldControlClass}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

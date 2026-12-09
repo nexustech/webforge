@@ -2,11 +2,11 @@ import { t } from "@webforge/i18n";
 import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn.js";
 import { Checkbox } from "../ui/checkbox.js";
+import { choiceChipClass } from "../ui/choice-chip.js";
 import { FileName } from "../ui/file-name.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
 import { WithTooltip } from "../ui/tooltip.js";
-import { choiceChipClass } from "./choice-chip.js";
 
 /**
  * What a form control gets from its {@link Field}: the id its label points at, and what describes

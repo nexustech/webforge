@@ -42,6 +42,8 @@ function setUp(
     readonly site?: SiteDoc;
     readonly themeOnly?: boolean;
     readonly toOwn?: OneOffToOwn;
+    /** The field's own `disabled`, as its row passes it. */
+    readonly disabled?: boolean;
     /** Advanced unless said: most of these check the ratio or the hex code it shows. */
     readonly level?: EditorLevel;
   } = {},
@@ -60,6 +62,7 @@ function setUp(
         value={value}
         onChange={onChange}
         onCommit={onCommit}
+        {...(options.disabled === undefined ? {} : { disabled: options.disabled })}
         session={session}
         themeOnly={options.themeOnly}
         toOwn={options.toOwn}
@@ -211,7 +214,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     const { onChange, onCommit } = setUp("[#f5d0c5]");
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Use a darker shade" }));
+    await userEvent.click(screen.getByRole("button", { name: "Use a darker shade Colour" }));
 
     const stored = onChange.mock.lastCall?.[0] as string;
     const hex = /^\[(#[0-9a-f]{6})\]$/.exec(stored)?.[1] ?? "";
@@ -220,6 +223,31 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       4.5,
     );
     expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it("can't be changed while its field is disabled, and offers nothing to do then (#2140)", () => {
+    const toOwn: OneOffToOwn = {
+      uses: () => 2,
+      add: vi.fn(async () => true),
+      declined: createStore<readonly string[]>(() => []),
+    };
+    // A one-off hard to read: on, it offers a shade, its opacity and Add to Your Colours.
+    setUp("[#f5d0c5]", { disabled: true, toOwn });
+
+    // What's wrong still shows.
+    expect(screen.getByText(/Hard to read/)).toBeTruthy();
+    for (const swatch of screen.getAllByRole("radio")) {
+      expect((swatch as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect((screen.getByLabelText("Opacity") as HTMLSelectElement).disabled).toBe(true);
+    // The colour picker's swatch, which opens its dialog.
+    const pickers = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-haspopup") === "dialog");
+    expect(pickers).toHaveLength(1);
+    expect((pickers[0] as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /shade/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Your Colours/ })).toBeNull();
   });
 
   it("suggests no shade for a one-off that reads", () => {

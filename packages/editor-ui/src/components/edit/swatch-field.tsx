@@ -26,6 +26,8 @@ export type SwatchFieldProps = {
   readonly onChoose: (value: string) => void;
   /** A problem with the colour chosen, such as too little contrast; already translated. */
   readonly warning?: string | undefined;
+  /** Shown but not changeable, as its field is (the field's row says why). */
+  readonly disabled?: boolean;
 };
 
 /**
@@ -35,7 +37,15 @@ export type SwatchFieldProps = {
  * name still too long for the panel shows in full as its tooltip. Below them, a warning about the
  * colour chosen, read out when it appears.
  */
-export function SwatchField({ id, labelId, options, value, onChoose, warning }: SwatchFieldProps) {
+export function SwatchField({
+  id,
+  labelId,
+  options,
+  value,
+  onChoose,
+  warning,
+  disabled = false,
+}: SwatchFieldProps) {
   const warningId = useId();
   return (
     <div className="flex flex-col gap-1.5">
@@ -46,6 +56,7 @@ export function SwatchField({ id, labelId, options, value, onChoose, warning }: 
         aria-describedby={warning === undefined ? undefined : warningId}
         className="grid w-full grid-cols-1 gap-0.5"
         value={value ?? ""}
+        disabled={disabled}
         onValueChange={(next) => {
           if (next !== "") onChoose(next);
         }}

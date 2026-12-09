@@ -548,6 +548,16 @@ describe("StartScreen", () => {
     expect(pin?.getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("names the release that opens a site from an early version (5.53)", async () => {
+    await render(api([bakery], { status: "failed", reason: "older-format" }));
+
+    await act(async () => button("Rosa's Bakery")?.click());
+
+    expect(container.querySelector('main section [role="alert"] p')?.textContent).toBe(
+      "This site was saved by an early version of Webforge, which this one can't open. In Webforge 0.6.0, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
+    );
+  });
+
   it("says why a site couldn't be opened", async () => {
     await render(api([bakery], { status: "failed", reason: "newer-format" }));
 

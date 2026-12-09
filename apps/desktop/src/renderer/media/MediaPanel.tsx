@@ -11,7 +11,7 @@ import {
   cn,
   EmptyState,
   FileName,
-  fieldControlClass,
+  Input,
   LOADING_DELAY_MS,
   ScrollArea,
   ToggleGroup,
@@ -440,10 +440,9 @@ function ImageDetails({ image, session, imageUrl }: ImageDetailsProps) {
         <label htmlFor={ids.alt} className="text-xs font-medium">
           {t("site.media.alt")}
         </label>
-        <input
+        <Input
           id={ids.alt}
           type="text"
-          className={fieldControlClass}
           aria-describedby={ids.altHint}
           value={image.alt}
           onChange={(event) => {

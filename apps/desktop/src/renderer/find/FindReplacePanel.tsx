@@ -1,4 +1,4 @@
-import { Button, fieldControlClass, ScrollArea } from "@webforge/editor-ui";
+import { Button, Checkbox, Input, ScrollArea } from "@webforge/editor-ui";
 import { plural, reason, t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
@@ -91,44 +91,34 @@ export function FindReplacePanel({
               aria-hidden
               className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
             />
-            <input
+            <Input
               ref={findField}
               type="search"
               aria-label={t("findReplace.find")}
               placeholder={t("findReplace.find")}
-              className={`${fieldControlClass} pl-7`}
+              className="pl-7"
               value={state.query}
               onChange={(event) => onChange({ query: event.target.value })}
             />
           </div>
-          <input
+          <Input
             type="text"
             aria-label={t("findReplace.replaceWith")}
             placeholder={t("findReplace.replaceWith")}
-            className={`${fieldControlClass} min-w-40 flex-1`}
+            className="min-w-40 flex-1"
             value={state.replacement}
             onChange={(event) => onChange({ replacement: event.target.value })}
           />
-          <label className="flex items-center gap-1.5" htmlFor={`${ids}-case`}>
-            <input
-              id={`${ids}-case`}
-              type="checkbox"
-              className="size-3.5 accent-primary"
-              checked={state.matchCase}
-              onChange={(event) => onChange({ matchCase: event.target.checked })}
-            />
-            {t("findReplace.matchCase")}
-          </label>
-          <label className="flex items-center gap-1.5" htmlFor={`${ids}-words`}>
-            <input
-              id={`${ids}-words`}
-              type="checkbox"
-              className="size-3.5 accent-primary"
-              checked={state.wholeWords}
-              onChange={(event) => onChange({ wholeWords: event.target.checked })}
-            />
-            {t("findReplace.wholeWords")}
-          </label>
+          <Checkbox
+            label={t("findReplace.matchCase")}
+            checked={state.matchCase}
+            onChange={(event) => onChange({ matchCase: event.target.checked })}
+          />
+          <Checkbox
+            label={t("findReplace.wholeWords")}
+            checked={state.wholeWords}
+            onChange={(event) => onChange({ wholeWords: event.target.checked })}
+          />
           <Button
             size="sm"
             variant="outline"

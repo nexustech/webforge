@@ -43,6 +43,8 @@ const projectFailureReasonSchema = z.enum([
   "corrupt",
   "unexpected-schema",
   "newer-format",
+  /** A site saved by a prerelease before the site format's floor (5.53). */
+  "older-format",
   /** A site's ZIP (4.7) larger than a ZIP file holds. */
   "too-large",
   "unknown",
@@ -121,8 +123,11 @@ const readSiteResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("none") }),
   /** A new site without documents yet; the editor creates its first pages and commits them. */
   z.strictObject({ status: z.literal("empty") }),
-  /** The documents don't make a valid site, or use a newer site format. */
-  z.strictObject({ status: z.literal("failed"), reason: z.enum(["invalid", "newer-format"]) }),
+  /** The documents don't make a valid site, or use a newer site format, or one before the floor. */
+  z.strictObject({
+    status: z.literal("failed"),
+    reason: z.enum(["invalid", "newer-format", "older-format"]),
+  }),
 ]);
 
 /** Outcome of reading the open site's documents. */

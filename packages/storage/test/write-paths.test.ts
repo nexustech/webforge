@@ -23,6 +23,7 @@ const READERS = [
   "isEmpty",
   "readDocument",
   "readSite",
+  "storedSiteFormat",
   "hasBlob",
   "readBlob",
   "readManifest",

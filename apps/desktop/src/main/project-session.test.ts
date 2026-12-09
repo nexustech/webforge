@@ -16,6 +16,7 @@ import {
   DEFAULT_THEME,
   type ImageMeta,
   type MediaId,
+  OLDEST_SITE_FORMAT,
   pageDocumentId,
   siteDocuments,
 } from "@webforge/model";
@@ -453,6 +454,27 @@ describe("ProjectSession", () => {
     expect(await session.open(path)).toEqual({ status: "failed", reason: "newer-format" });
     expect(session.current()).toBeNull();
     expect(close).toHaveBeenCalled();
+  });
+
+  it("refuses a site saved before the format's floor in words, writing nothing to it (5.53)", async () => {
+    const path = join(dir, "early.wforge");
+    const made = ProjectStore.create(path, { name: "Early" });
+    made.saveSite(site);
+    const stored = made.readDocument("site");
+    made.commit([
+      {
+        type: "put",
+        id: "site",
+        kind: "site",
+        content: { ...(stored?.content as object), formatVersion: OLDEST_SITE_FORMAT - 1 },
+      },
+    ]);
+    made.close();
+    const before = readFileSync(path);
+
+    expect(await session.open(path)).toEqual({ status: "failed", reason: "older-format" });
+    expect(session.current()).toBeNull();
+    expect(readFileSync(path).equals(before)).toBe(true);
   });
 
   it("reports other errors as unknown without logging the path", async () => {
@@ -1104,6 +1126,7 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       createdAt: "2026-11-01T10:00:00.000Z",
       readOnly: true,
       newerFormat: true,
+      olderSiteFormat: false,
     });
     const fresh = { ...photo, id: "fresh" as MediaId };
     expect(await scoped(session).storeCopiedMedia(fresh, () => bytes)).toEqual({
