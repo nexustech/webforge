@@ -256,6 +256,22 @@ describe("reportNightlyFailures", () => {
     expect(lines).toContain("Done: open an issue for Secrets (windows-latest).");
   });
 
+  it("goes on past a read GitHub refuses for one job, with a warning", () => {
+    const { gh } = fakeGh({
+      "actions/runs/7": JSON.stringify(RUN),
+      "attempts/1/jobs": jobsOut,
+      issue: JSON.stringify({ number: 6, body: jobMarker("E2E (macos-latest, app-2)") }),
+      "issues/6/comments": new Error("HTTP 502\nmore"),
+      "POST repos/{owner}/{repo}/issues": "31",
+    });
+    const lines = reportNightlyFailures({ runId: 7, attempt: 1, dryRun: false }, gh);
+    expect(lines).toEqual([
+      "::warning::Couldn't report E2E (macos-latest, app-2): HTTP 502",
+      "Done: open an issue for Secrets (windows-latest).",
+      "Done: comment on #31 that Secrets (windows-latest) failed.",
+    ]);
+  });
+
   it("says so when no job failed", () => {
     const { gh } = fakeGh({
       "actions/runs/7": JSON.stringify(RUN),
@@ -280,12 +296,7 @@ describe("jobLog", () => {
     ]);
   });
 
-  it("asks an older gh without the flag, and gives nothing when there's no log", () => {
-    const old: Gh = (args) => {
-      if (args.includes("--allow-escape-sequences")) throw new Error("unknown flag");
-      return "log";
-    };
-    expect(jobLog(9, old)).toBe("log");
+  it("gives nothing when there's no log", () => {
     const none: Gh = () => {
       throw new Error("HTTP 404");
     };

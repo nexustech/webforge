@@ -4,10 +4,10 @@ name: CI
 # - Every ready pull request runs on Linux and Windows, including the packaged app. macOS's E2E
 #   and packaged app run on a PR only where a change can behave differently there (#2215; the
 #   `changes` job's `macos_paths`): main, preload, the renderer's start-up, packaging, Electron or
-#   a native module, this workflow, and the E2E helpers that launch the app. Its exported-site
-#   part also runs when the exported site can change, as Safari's engine. Draft PRs don't run CI:
-#   their "CI passed" check fails, so a draft can't merge, and marking it ready starts the real
-#   run.
+#   a native module, this workflow, the E2E helpers that launch the app, and the packaged app's
+#   tests. Its exported-site part also runs when the exported site can change, as Safari's engine.
+#   Draft PRs don't run CI: their "CI passed" check fails, so a draft can't merge, and marking it
+#   ready starts the real run.
 # - "CI passed" is the one required check on `main`, which also requires a branch to be up to
 #   date with `main`. PRs merge themselves with auto-merge once it passes; merge-queue.yml brings
 #   them up to date one at a time.
@@ -198,9 +198,10 @@ jobs:
           if matches "$shared" || matches "$e2e_groups" || grep -Evq "$unit_only" <<< "$files"; then e2e=true; else e2e=false; fi
           # What can behave differently on macOS (#2215; the reasons are in the PR that added it):
           # main and preload, the code they share and the export worker; the renderer's start-up;
-          # packaging; this workflow; and the E2E helpers that launch the app, end its processes or
-          # start the packaged one. Tests and snapshots don't count.
-          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(main\.tsx|index\.html|public/|editor-start\.tsx|error-reporting\.ts)$|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(app/launch\.ts|processes\.ts|cdp-app\.ts|playwright\.packaged\.config\.ts)$'
+          # packaging; this workflow; the E2E helpers that launch the app, end its processes or
+          # start the packaged one; and the packaged app's tests, which branch on macOS. Unit tests
+          # and snapshots don't count. tools/src/ci-macos-paths.test.ts checks paths against it.
+          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|(app/launch\.ts|processes\.ts|cdp-app\.ts|playwright\.packaged\.config\.ts)$)'
           code=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|/__snapshots__/' <<< "$files" || true)
           if grep -Eq "$macos_paths" <<< "$code"; then
             macos=true
@@ -1312,7 +1313,9 @@ jobs:
     # comment. Pinned actions, as the one job here that can write.
     name: Report nightly failures
     needs: passed
-    if: always() && github.event_name == 'schedule' && needs.passed.result == 'failure'
+    # Not for a cancelled run: a run started on `main` while the nightly one runs cancels it
+    # (`concurrency` above), and its cancelled jobs aren't faults.
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.passed.result == 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

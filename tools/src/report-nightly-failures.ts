@@ -20,6 +20,7 @@
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { parseArgs as parseNodeArgs } from "node:util";
+import { logArgs, logLineText } from "@webforge/tools/lib/ci-runs";
 import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
 import { z } from "zod";
 
@@ -29,7 +30,11 @@ export const LABELS = ["type/bug", "found-by/ci"] as const;
 /** The jobs whose failure only says another failed: `CI passed`, and this report itself. */
 const NOT_REPORTED = new Set(["CI passed", "Report nightly failures"]);
 
-/** The conclusions reported: a failed job, and one cancelled, as nothing cancels a nightly run. */
+/**
+ * The conclusions reported: a failed job, and one cancelled, which in a run that wasn't itself
+ * cancelled is a job that ran past its `timeout-minutes`. ci.yml's `report-nightly` doesn't run for
+ * a cancelled run (`!cancelled()`), as one started on `main` while the nightly runs cancels it.
+ */
 const REPORTED = new Set(["failure", "timed_out", "cancelled"]);
 
 /** The most failed tests a comment lists. */
@@ -75,17 +80,12 @@ export function failedJobs(jobs: readonly Job[]): Job[] {
   );
 }
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: colour codes start with ESC.
-const COLOUR = /\u001b\[[0-9;]*m/g;
-/** A log line's time stamp, as GitHub writes it. */
-const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z ?/;
-
 /**
  * The tests a job's log says failed: Playwright's list under its "N failed" line, and Vitest's
  * `FAIL` lines, in order, each once.
  */
 export function failedTests(log: string): string[] {
-  const lines = log.split(/\r?\n/).map((line) => line.replace(STAMP, "").replace(COLOUR, ""));
+  const lines = log.split("\n").map(logLineText);
   const tests: string[] = [];
   let playwright = false;
   for (const line of lines) {
@@ -150,6 +150,7 @@ export function issueBody(job: string): string {
     jobMarker(job),
     "**Phase:** for the coordinator to place",
     "**Estimate:** 0.5 day(s)",
+    "**Planned:** for the coordinator to place",
     "**Cause:** unknown. An investigation comes first, time-boxed to half a day, as it fails only in CI: it ends in the cause and a real estimate here, or in what was ruled out.",
     "**Refs:** #2215 (this report)",
     "",
@@ -160,7 +161,7 @@ export function issueBody(job: string): string {
     "## To do",
     "",
     "1. Find the cause in the job's log and, for a test, its report or trace.",
-    "2. Fix it. A flaky test is quarantined (`test.fixme` with this issue's number) within 24 hours of its second failure, and fixed or deleted within a week.",
+    "2. Fix it. A flaky test is quarantined (`test.fixme` with this issue's number) within 24 hours, and fixed or deleted within a week.",
     "",
     "## Acceptance criteria",
     "",
@@ -219,30 +220,19 @@ function ghLines<T extends z.ZodType>(schema: T, gh: Gh, args: readonly string[]
 
 const REPO = "repos/{owner}/{repo}";
 
-/**
- * Job `id`'s log, or "" when it has none (a job cancelled before it started). `gh` won't print a
- * log with colour codes in it unless told it may; an older `gh` that doesn't know the flag (and
- * prints them anyway) is asked without it.
- */
+/** Job `id`'s log, or "" when GitHub has none or won't give it (a job cancelled before it started). */
 export function jobLog(id: number, gh: Gh): string {
-  const path = `${REPO}/actions/jobs/${id}/logs`;
-  for (const args of [
-    ["api", "--allow-escape-sequences", path],
-    ["api", path],
-  ]) {
-    try {
-      return gh(args);
-    } catch {
-      // The next way, or none.
-    }
+  try {
+    return gh(logArgs(id));
+  } catch {
+    return "";
   }
-  return "";
 }
 
 /**
  * Reads the run's jobs and the open `found-by/ci` issues, then comments, edits and opens issues
- * (or, on a dry run, only says so). Gives what it did, line by line. A change GitHub refuses for
- * one job is reported as a warning and the rest go on.
+ * (or, on a dry run, only says so). Gives what it did, line by line. A read or change GitHub
+ * refuses for one job is reported as a warning and the rest go on.
  */
 export function reportNightlyFailures(
   options: { readonly runId: number; readonly attempt: number; readonly dryRun: boolean },
@@ -285,12 +275,12 @@ export function reportNightlyFailures(
       lines.push(`Done: ${what}.`);
       return out;
     } catch (error) {
-      const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
-      lines.push(`::warning::Couldn't ${what}: ${why}`);
+      lines.push(`::warning::Couldn't ${what}: ${firstLine(error)}`);
       return undefined;
     }
   };
-  for (const job of failed) {
+  /** Comments on, edits or opens `job`'s issue. */
+  const report = (job: Job): void => {
     const tests = failedTests(jobLog(job.id, gh));
     const body = runComment({ runId, attempt, run, job, tests });
     const action = actionFor({ job, runId, body, issues, commentsOf });
@@ -299,15 +289,9 @@ export function reportNightlyFailures(
         ...["api", "-X", "POST", `${REPO}/issues/${action.issue}/comments`, "-f", `body=${body}`],
       ]);
     } else if (action.kind === "edit") {
+      const path = `${REPO}/issues/comments/${action.comment}`;
       act(`update #${action.issue}'s comment on run ${runId} for ${job.name}`, [
-        ...[
-          "api",
-          "-X",
-          "PATCH",
-          `${REPO}/issues/comments/${action.comment}`,
-          "-f",
-          `body=${body}`,
-        ],
+        ...["api", "-X", "PATCH", path, "-f", `body=${body}`],
       ]);
     } else {
       const out = act(`open an issue for ${job.name}`, [
@@ -325,8 +309,21 @@ export function reportNightlyFailures(
         issues.push({ number, body: action.body });
       }
     }
+  };
+  for (const job of failed) {
+    // A read GitHub refuses for one job (its issue's comments) leaves the others to report.
+    try {
+      report(job);
+    } catch (error) {
+      lines.push(`::warning::Couldn't report ${job.name}: ${firstLine(error)}`);
+    }
   }
   return lines;
+}
+
+/** An error's first line, for a warning. */
+function firstLine(error: unknown): string {
+  return error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error);
 }
 
 /** What the command line asks for, or what's wrong. */

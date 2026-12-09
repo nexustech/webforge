@@ -48,6 +48,7 @@ import {
   type Job,
   jobsOf,
   listRuns,
+  logLineText,
   pooled,
   type Run,
   readLog,
@@ -111,15 +112,6 @@ export function passedParts(jobs: readonly Job[]): Map<System, Job[]> {
   return passed;
 }
 
-/** A log line without its colours, the job's and step's names, or GitHub's time stamp. */
-const ESCAPES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function textOf(line: string): string {
-  const plain = line.replace(ESCAPES, "").replace(/\r$/, "");
-  return plain
-    .slice(plain.lastIndexOf("\t") + 1)
-    .replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?/, "");
-}
-
 /** A result line of the `list` reporter: its mark, project, file and the rest. */
 const RESULT = /^\s*(\S+)\s+\d+\s+\[([^\]]+)\] › (.+?):\d+:\d+ › (.*)$/;
 
@@ -143,7 +135,7 @@ export function specSeconds(log: string, job: string): Map<string, number> | und
   let ran = 0;
   let summary: number | undefined;
   for (const line of log.split("\n")) {
-    const text = textOf(line);
+    const text = logLineText(line);
     const counts = /^\s*(\d+) (passed|failed|flaky)\b/.exec(text);
     if (counts !== null) {
       summary = (summary ?? 0) + Number(counts[1]);
