@@ -59,6 +59,20 @@ describe("insertedAt", () => {
     expect(page.content[0]?.props.content).toHaveLength(2);
   });
 
+  it("inserts into an empty slot, at the top or further down (#1991)", () => {
+    const empty: PageDoc = {
+      root: { props: {} },
+      content: [node("s1", [node("inner", [])]), node("s2", [])],
+    };
+    const top = insertedAt(empty, "s2:content", 0, node("x"));
+    expect(top.content[1]?.props.content).toEqual([node("x")]);
+    expect(top.content[0]).toBe(empty.content[0]);
+    const deep = insertedAt(empty, "inner:content", 0, node("y"));
+    const s1 = deep.content[0]?.props.content as NodeDoc[];
+    expect(s1[0]?.props.content).toEqual([node("y")]);
+    expect(deep.content[1]).toBe(empty.content[1]);
+  });
+
   it("leaves the page as it is for a zone it doesn't have", () => {
     expect(insertedAt(page, "gone:content", 0, node("x"))).toBe(page);
   });

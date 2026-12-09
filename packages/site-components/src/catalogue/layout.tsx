@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
-import { hasLink, INVERSE_THEME, isNodeDoc, type NodeDoc } from "@webforge/model";
+import { hasLink, INVERSE_THEME, isChildList, type NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
 import { FooterColumnContext } from "../column-form.js";
 import { defineComponent } from "../define.js";
@@ -731,10 +731,9 @@ const menuLinks = defineComponent({
  */
 const holdsShown = (slot: unknown, context: RenderContext): boolean =>
   typeof slot === "function" ||
-  (Array.isArray(slot) &&
+  (isChildList(slot) &&
     slot.some(
       (node) =>
-        isNodeDoc(node) &&
         node.props.hidden !== true &&
         (node.type !== "MenuLinks" || menuLinksOf(node.props, context).length > 0),
     ));
@@ -748,7 +747,7 @@ export function inFooterColumn(nodes: readonly NodeDoc[], id: string, inside = f
     if (node.props.id === id) return inside;
     const within = inside || node.type === FOOTER_COLUMN;
     return Object.values(node.props).some(
-      (value) => Array.isArray(value) && inFooterColumn(value.filter(isNodeDoc), id, within),
+      (value) => isChildList(value) && inFooterColumn(value, id, within),
     );
   });
 }
@@ -854,12 +853,9 @@ const footer = defineComponent({
     const stored: unknown = (values as Readonly<Record<string, unknown>>).columns;
     const shown =
       typeof stored === "function" ||
-      (Array.isArray(stored) &&
+      (isChildList(stored) &&
         stored.some(
-          (column) =>
-            isNodeDoc(column) &&
-            column.props.hidden !== true &&
-            holdsShown(column.props.content, context),
+          (column) => column.props.hidden !== true && holdsShown(column.props.content, context),
         ));
     const Columns = slots.columns;
     // Centred, its columns' tops line up, as in the Columns layout: daisyUI's footer-center would

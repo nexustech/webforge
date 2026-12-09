@@ -282,11 +282,12 @@ export const ELEMENT_COMMANDS = {
           const top = nodesAt(draft, location);
           const from = top === undefined ? undefined : locate(top, id);
           if (top === undefined || from === undefined) return;
-          const [node] = from.list.splice(from.index, 1);
+          // Where it goes first, so a node with nowhere to go stays where it was.
           const into =
             parent === null || slot === null ? top : childrenOf(top, parent.props.id, slot);
-          if (node !== undefined && into !== undefined)
-            into.splice(Math.min(index, into.length), 0, node);
+          if (into === undefined) return;
+          const [node] = from.list.splice(from.index, 1);
+          if (node !== undefined) into.splice(Math.min(index, into.length), 0, node);
         },
       };
     },

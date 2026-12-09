@@ -6,13 +6,13 @@ import {
   type FieldKindsOf,
   isChildList,
   isKeyOf,
-  isNodeDoc,
   isPageIn,
   isResponsiveValue,
   linkValueSchema,
   mediaItem,
   type NodeDoc,
   newId,
+  nodesIn,
   type PageEntry,
   pageEntryOf,
   pageIdSchema,
@@ -291,16 +291,19 @@ export function canGo(
   // A slot that takes so many (a Columns' four columns) takes no more, as the editor refuses; a
   // node reordered within it adds none.
   const held = parent.props[slot];
-  const others = Array.isArray(held)
-    ? held.filter((node) => !isNodeDoc(node) || node.props.id !== moving)
-    : [];
+  const others = nodesIn(held).filter((node) => node.props.id !== moving);
   if (field.max !== undefined && others.length >= field.max) {
     return `${parent.type}'s ${slot} takes ${field.max} at most.`;
   }
   // One of a kind where it's held once at most (the Footer's one Menu links), as the editor.
   if (within === undefined) return undefined;
-  const fieldsOf = (kind: string) => CATALOGUE[kind]?.fields;
-  const second = secondOfOne(fieldsOf, within.nodes, String(parent.props.id), within.node, moving);
+  const second = secondOfOne(
+    catalogueFields,
+    within.nodes,
+    String(parent.props.id),
+    within.node,
+    moving,
+  );
   return second === undefined
     ? undefined
     : `There's a ${CATALOGUE[second]?.label ?? second} there already, and it takes one at most.`;
@@ -617,7 +620,11 @@ export const placement = {
 
 export const pageId = pageIdSchema.describe("A page's id, as the outline gives it.");
 
-/** The list in `slot` of the node `parentId` among `nodes`, made if it isn't there yet. */
+/**
+ * The list in `slot` of the node `parentId` among `nodes`, made if it isn't there yet. Undefined
+ * when there's no such node, or when `slot` holds something that isn't a slot's list of nodes,
+ * which is left as it is.
+ */
 export function childrenOf(
   nodes: NodeDoc[],
   parentId: string,
@@ -627,6 +634,7 @@ export function childrenOf(
   if (parent === undefined) return undefined;
   const list = slotFieldsOf(parent, catalogueFields).find(([name]) => name === slot)?.[1];
   if (list !== undefined) return list;
+  if (parent.props[slot] !== undefined) return undefined;
   const made: NodeDoc[] = [];
   parent.props[slot] = made;
   return made;

@@ -2,8 +2,9 @@ import { isNodeDoc, type NodeDoc } from "./documents.js";
 
 // The page tree, walked one way (#1991). What holds child nodes is decided here, in two ways:
 //
-// - By the value: {@link childListsOf}, for walking. A prop holds child nodes when it's a non-empty
-//   array whose every item is a node. The file's schema (`documents.ts`' `isSlot`) checks every
+// - By the value, for walking: {@link isChildList} is the rule, which the walks call on each prop,
+//   and {@link childListsOf} gives a node's props that keep it, as lists. A prop holds child nodes
+//   when it's a non-empty array whose every item is a node. The file's schema (`documents.ts`' `isSlot`) checks every
 //   item of an array that holds one node as a node, and a list field's items never have `props`,
 //   so in a site that has been read an array is all nodes, all list items or empty. An empty array
 //   is left out: it may be an empty slot or an empty list field (a form field's options, a menu's
@@ -22,6 +23,14 @@ export function isChildList(value: unknown): value is NodeDoc[] {
   return Array.isArray(value) && value.length > 0 && value.every(isNodeDoc);
 }
 
+/** No child nodes: what {@link nodesIn} gives for a value that holds none. */
+const NO_NODES: readonly NodeDoc[] = [];
+
+/** The child nodes a prop's `value` holds ({@link isChildList}), as stored, or none. */
+export function nodesIn(value: unknown): readonly NodeDoc[] {
+  return isChildList(value) ? value : NO_NODES;
+}
+
 /**
  * The props of `node` that hold child nodes, by their value: each non-empty array whose every item
  * is a node (see the module's comment). The arrays are the stored ones, never copies, so a caller
@@ -29,9 +38,8 @@ export function isChildList(value: unknown): value is NodeDoc[] {
  */
 export function childListsOf(node: NodeDoc): ChildList[] {
   const lists: ChildList[] = [];
-  const props = node.props as Record<string, unknown>;
-  for (const name of Object.keys(props)) {
-    const value = props[name];
+  for (const name of Object.keys(node.props)) {
+    const value = node.props[name];
     if (isChildList(value)) lists.push([name, value]);
   }
   return lists;
@@ -71,11 +79,16 @@ export type NodeVisit = {
 };
 
 /** Every node in `nodes` and their slots ({@link childListsOf}), in document order. */
-export function* eachNode(
+export function eachNode(nodes: readonly NodeDoc[]): Generator<NodeVisit> {
+  return visitNodes(nodes, undefined, undefined, []);
+}
+
+/** {@link eachNode}'s walk, for the nodes of `parent`'s `slot` below `ancestors`. */
+function* visitNodes(
   nodes: readonly NodeDoc[],
-  parent?: NodeDoc,
-  slot?: string,
-  ancestors: readonly NodeDoc[] = [],
+  parent: NodeDoc | undefined,
+  slot: string | undefined,
+  ancestors: readonly NodeDoc[],
 ): Generator<NodeVisit> {
   for (const [index, node] of nodes.entries()) {
     yield { node, parent, slot, list: nodes, index, ancestors };
@@ -83,7 +96,7 @@ export function* eachNode(
     if (lists.length === 0) continue;
     const below = [...ancestors, node];
     for (const [name, children] of lists) {
-      yield* eachNode(children, node, name, below);
+      yield* visitNodes(children, node, name, below);
     }
   }
 }
@@ -108,8 +121,21 @@ export function findNode(
  * of `nodes` (a page's section), or one that isn't there.
  */
 export function findParent(nodes: readonly NodeDoc[], id: string): NodeDoc | undefined {
-  for (const { node, parent } of eachNode(nodes)) {
+  return parentIn(nodes, undefined, id);
+}
+
+/** {@link findParent} below `parent`, whose slot holds `nodes`. */
+function parentIn(
+  nodes: readonly NodeDoc[],
+  parent: NodeDoc | undefined,
+  id: string,
+): NodeDoc | undefined {
+  for (const node of nodes) {
     if (node.props.id === id) return parent;
+    for (const value of Object.values(node.props)) {
+      const found = isChildList(value) ? parentIn(value, node, id) : undefined;
+      if (found !== undefined) return found;
+    }
   }
   return undefined;
 }
@@ -130,7 +156,8 @@ export function removeNode(nodes: NodeDoc[], id: string): boolean {
 /**
  * `nodes` as `change` makes each of them, the nodes in their slots ({@link childListsOf}) changed
  * first. Only what changes is new: a node `change` gives back as it was, with nothing below it
- * changed, is kept, and so are `nodes` themselves when none changed.
+ * changed, is kept, and so are `nodes` themselves when none changed. `change` returns a new node
+ * for one it changes and never alters the one it's given, which may be the stored one.
  */
 export function mapNodes(
   nodes: readonly NodeDoc[],
