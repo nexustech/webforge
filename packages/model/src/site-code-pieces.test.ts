@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, SharedSectionId } from "./ids.js";
-import { cssNeedsTrust, siteCodePieces, withKeptCode } from "./site-code-pieces.js";
+import {
+  cssNeedsTrust,
+  OWN_CODE_FIELDS,
+  ownCodeIn,
+  siteCodePieces,
+  withKeptCode,
+} from "./site-code-pieces.js";
 import { testNode, testSite } from "./testing.js";
 
 const HOURS = "shared-hours" as SharedSectionId;
@@ -60,6 +66,20 @@ describe("siteCodePieces (#649)", () => {
       { kind: "element", on: BLOG, nodeId: "design", text: "<s>every post</s>" },
       { kind: "allowList", text: "https://a.example/\nhttps://b.example/x" },
     ]);
+  });
+});
+
+describe("ownCodeIn (#1995)", () => {
+  it("gives the code a kind with code of its own holds, and its field", () => {
+    expect(OWN_CODE_FIELDS).toEqual({ CustomCode: "code" });
+    expect(ownCodeIn(code("c", "<b>hi</b>"))).toEqual({ field: "code", code: "<b>hi</b>" });
+  });
+
+  it("gives none for another kind, a value that isn't text, or a name every object has", () => {
+    expect(ownCodeIn(testNode("Text", "t", { code: "<b>hi</b>" }))).toBeUndefined();
+    expect(ownCodeIn(testNode("CustomCode", "c", { code: 3 }))).toBeUndefined();
+    expect(ownCodeIn(testNode("CustomCode", "c", {}))).toBeUndefined();
+    expect(ownCodeIn(testNode("constructor", "c", { code: "x" }))).toBeUndefined();
   });
 });
 

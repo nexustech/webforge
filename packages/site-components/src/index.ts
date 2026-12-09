@@ -157,6 +157,7 @@ export type {
   StoredValue,
   ValuesOf,
 } from "./schema.js";
+export { shownHeaderIn } from "./shown-header.js";
 export { type SiteContent, siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";

@@ -7,6 +7,7 @@ import {
 } from "@webforge/model";
 import { hrefFor } from "./links.js";
 import type { NavItem, NavLink } from "./schema.js";
+import { shownHeaderIn } from "./shown-header.js";
 
 /** What the navigation needs of a page: where it is, its names and whether it is hidden. */
 export type NavigationPage = Pick<
@@ -181,13 +182,13 @@ export function menuLinksToSections(menu: MenuDoc | undefined): boolean {
  * Whether the export includes the "section-spy" behaviour (5.10, GA10): `menu` links to a section
  * ({@link menuLinksToSections}), and the Header, among the site's `header` nodes, hasn't turned
  * *Highlight the section in view* off (5.10b, GA10-1). A site from before the option has it on.
+ * Read from the Header `shownHeaderIn` finds (#1995): a hidden Header draws no menu to highlight.
  */
 export function highlightsSectionInView(
   menu: MenuDoc | undefined,
   header: readonly NodeDoc[],
 ): boolean {
   return (
-    menuLinksToSections(menu) &&
-    !header.some((node) => node.type === "Header" && node.props.sectionHighlight === false)
+    menuLinksToSections(menu) && header[shownHeaderIn(header)]?.props.sectionHighlight !== false
   );
 }

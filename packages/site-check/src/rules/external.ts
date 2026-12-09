@@ -1,4 +1,5 @@
 import { eachElement } from "@webforge/model";
+import { kindIn, ownCodeOf } from "@webforge/site-components/catalogue-data";
 import {
   cssResources,
   type ExternalResource,
@@ -34,7 +35,7 @@ const SITE_CODE_PARTS: readonly (readonly [SiteCodePart, (code: string) => Exter
 export const externalResourcesRule: CheckRule = {
   id: "externalResources",
   level: "must",
-  check: ({ site, allowListConfirmed }) => {
+  check: ({ site, allowListConfirmed, catalogue }) => {
     const found: Finding[] = [];
     const allowed = allowListConfirmed === true ? site.settings.allowedExternalUrls : [];
     const kept = (site.code.bundled ?? []).map((file) => file.url);
@@ -49,14 +50,10 @@ export const externalResourcesRule: CheckRule = {
     eachElement(
       site,
       (node, on) => {
-        if (!exported(on) || node.type !== "CustomCode" || typeof node.props.code !== "string") {
-          return;
-        }
-        report(
-          elementPlace({ on, node }),
-          `${on}/${node.props.id}`,
-          htmlResources(node.props.code),
-        );
+        // An element with HTML of its own, found by what its kind declares (#1995).
+        const code = ownCodeOf(kindIn(catalogue, node.type), node.props);
+        if (!exported(on) || code === undefined) return;
+        report(elementPlace({ on, node }), `${on}/${node.props.id}`, htmlResources(code));
       },
       { skipHidden: true },
     );

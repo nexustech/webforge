@@ -90,9 +90,25 @@ describe("privacy page (#855, PH5-1)", () => {
 
   it("says whether the site has a video or a map, for its cookie policy to say (#866)", () => {
     for (const embed of ["Video", "Map", "EmbedVideo", "EmbedMap"]) {
-      expect(siteEmbeds(testSite([testNode(embed, "watch")])), embed).toBe(true);
+      expect(siteEmbeds(testSite([testNode(embed, "watch")]), CATALOGUE), embed).toBe(true);
     }
-    expect(siteEmbeds(testSite([testNode("Video", "watch", { hidden: true })]))).toBe(false);
-    expect(siteEmbeds(testSite([testNode("ContactForm", "write")]))).toBe(false);
+    expect(siteEmbeds(testSite([testNode("Video", "watch", { hidden: true })]), CATALOGUE)).toBe(
+      false,
+    );
+    expect(siteEmbeds(testSite([testNode("ContactForm", "write")]), CATALOGUE)).toBe(false);
+  });
+
+  it("finds an embed by what its kind declares, not its name (#1995)", () => {
+    const video = CATALOGUE.Video;
+    if (video === undefined) throw new Error("The catalogue has no Video.");
+    const { embedsThirdParty: _, ...plain } = video;
+    // A Video whose kind doesn't declare it isn't an embed; a kind of another name that does is.
+    expect(siteEmbeds(testSite([testNode("Video", "watch")]), { ...CATALOGUE, Video: plain })).toBe(
+      false,
+    );
+    const clip = { ...plain, embedsThirdParty: true as const };
+    expect(
+      siteEmbeds(testSite([testNode("OurClip", "watch")]), { ...CATALOGUE, OurClip: clip }),
+    ).toBe(true);
   });
 });

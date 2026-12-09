@@ -3,6 +3,7 @@ import {
   type Catalogue,
   type Collects,
   collectsOf,
+  kindIn,
 } from "@webforge/site-components/catalogue-data";
 
 /**
@@ -11,7 +12,6 @@ import {
  * declaration, never by the component's name, so a new form is checked as soon as it says so.
  */
 export function collectedBy(catalogue: Catalogue, node: NodeDoc): Collects | undefined {
-  if (!Object.hasOwn(catalogue, node.type)) return undefined;
-  const kind = catalogue[node.type];
+  const kind = kindIn(catalogue, node.type);
   return collectsOf(kind?.collects, node.props, kind?.defaults);
 }

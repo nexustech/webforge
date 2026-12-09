@@ -130,6 +130,14 @@ function Contact({ context }: { readonly context: RenderContext }) {
  */
 const contactDetails = defineSection({
   label: t("section.contactDetails"),
+  // Site Settings' opening hours and contact details, each part while it's on: the page's
+  // structured data says what the page shows (#1995).
+  showsBusiness: [
+    { fact: "hours", off: "showHours" },
+    { fact: "contact.address", off: "showContact" },
+    { fact: "contact.phone", off: "showContact" },
+    { fact: "contact.email", off: "showContact" },
+  ],
   name: "contact",
   category: t("category.contact"),
   variants: CONTACT_LAYOUTS.map((value) => ({ label: t(`field.contactLayout.${value}`), value })),

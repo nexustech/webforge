@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { type NodeDoc, type PageId, type SiteDoc, siteLabelsOf } from "@webforge/model";
 import { siteEmbeds } from "@webforge/site-check";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { insertPolicyPage, openingSection, textSection } from "./policy-sections.js";
 
 /**
@@ -39,7 +40,7 @@ export function cookiePageContent(site: SiteDoc): NodeDoc[] {
     textSection("cookies-what", t("cookiePage.whatTitle"), [t("cookiePage.what")]),
     textSection("cookies-ours", t("cookiePage.oursTitle"), ours),
   ];
-  if (siteEmbeds(site)) {
+  if (siteEmbeds(site, CATALOGUE)) {
     sections.push(
       textSection("cookies-embeds", t("cookiePage.embedsTitle"), [
         asks

@@ -32,6 +32,8 @@ const customCode = defineComponent({
   label: t("element.customCode"),
   // Its own HTML may hold the page's `<h1>`, or several.
   mainHeading: { field: "code", html: true },
+  // Its HTML, CSS and script, which Site Check reads and the export writes as they are (#1995).
+  ownCode: { field: "code" },
   category: t("category.advanced"),
   advancedOnly: true,
   fields: {

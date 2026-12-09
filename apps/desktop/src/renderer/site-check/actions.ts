@@ -18,6 +18,7 @@ import {
   uniqueSlug,
 } from "@webforge/model";
 import type { Finding, FindingPlace, SearchGuide } from "@webforge/site-check";
+import { CATALOGUE, kindIn } from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
@@ -136,11 +137,21 @@ export function jumpTo(
   }
 }
 
+/**
+ * The field a node's heading text is in: the one its kind writes the page's main heading from as
+ * text (a Heading's, a Hero's title), else a section's title. Found by what the kind declares, not
+ * its name (#1995); HTML of its own (Custom Code) isn't a heading's text.
+ */
+function headingField(type: string): string {
+  const main = kindIn(CATALOGUE, type)?.mainHeading;
+  return main === undefined || main.html === true ? "title" : main.field;
+}
+
 /** The text of the first heading on `nodes`: a Heading's, or a section's title. */
 function firstHeading(nodes: readonly NodeDoc[]): string | undefined {
   for (const node of nodes) {
     if (node.props.hidden === true) continue;
-    const text = node.type === "Heading" ? node.props.text : node.props.title;
+    const text = node.props[headingField(node.type)];
     if (typeof text === "string" && pageTitle(text) !== "") return pageTitle(text);
     for (const value of Object.values(node.props)) {
       if (!isChildList(value)) continue;

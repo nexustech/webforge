@@ -1,12 +1,14 @@
 import type { SiteDoc } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
-import { CATALOGUE, type Catalogue } from "@webforge/site-components/catalogue-data";
+import {
+  CATALOGUE,
+  type Catalogue,
+  catalogueComponentSchema,
+} from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { collectedBy } from "./collected.js";
 import { formsRule } from "./rules/forms.js";
-import formsSource from "./rules/forms.ts?raw";
 import { privacyPageRule, siteCollects } from "./rules/privacy.js";
-import privacySource from "./rules/privacy.ts?raw";
 import { findIn } from "./test-site.test-helper.js";
 
 // Forms found by what a component declares it collects, never by its name (#1643): a made-up
@@ -63,17 +65,8 @@ describe("forms found by what they collect (#1643)", () => {
     expect(collectedBy(catalogue, testNode("constructor", "c"))).toBeUndefined();
   });
 
-  it("names no component in the forms or privacy checks", () => {
-    // The embeds the cookie policy reads are #1995's to move onto the catalogue.
-    const files: Record<string, readonly [string, readonly string[]]> = {
-      "forms.ts": [formsSource, []],
-      "privacy.ts": [privacySource, ["Video", "Map", "EmbedVideo", "EmbedMap"]],
-    };
-    for (const [file, [source, allow]] of Object.entries(files)) {
-      const named = Object.keys(CATALOGUE).filter(
-        (type) => !allow.includes(type) && source.includes(`"${type}"`),
-      );
-      expect(named, file).toEqual([]);
-    }
+  it("rejects a sign-up that doesn't say where it posts", () => {
+    const kind = { ...hero, collects: { what: "signup" } };
+    expect(catalogueComponentSchema.safeParse(kind).success).toBe(false);
   });
 });

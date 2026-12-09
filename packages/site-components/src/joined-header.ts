@@ -5,8 +5,7 @@ import { type ComponentLibrary, withLook } from "./library.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 
-/** The Header's type, in the site's layout (C5). */
-const HEADER = "Header";
+import { HEADER, shownHeaderIn } from "./shown-header.js";
 
 /**
  * The page's Header joined to its first section (HH-1), from the Header it shows (`header`, the
@@ -25,7 +24,7 @@ export function joinedHeaderOf(
   library: ComponentLibrary,
   looks?: RenderContext["looks"],
 ): JoinedHeader | undefined {
-  const at = regions.header.findIndex((node) => node.type === HEADER && node.props.hidden !== true);
+  const at = shownHeaderIn(regions.header);
   const header = regions.header[at];
   if (header === undefined) return undefined;
   const headerDef = library.components[HEADER];
@@ -112,7 +111,7 @@ export function belowHeaderOf(
   looks?: RenderContext["looks"],
 ): string | undefined {
   const shown = (node: NodeDoc) => node.props.hidden !== true;
-  const at = regions.header.findIndex((node) => node.type === HEADER && shown(node));
+  const at = shownHeaderIn(regions.header);
   // Nothing above the page's first section: it keeps the whole window.
   if (at < 0 && !regions.header.some(shown)) return undefined;
   if (joinedHeaderOf(regions, library, looks) !== undefined) return undefined;
