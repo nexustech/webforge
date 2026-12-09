@@ -46,6 +46,11 @@ export const shell = {
   "ui.form.moreOptions": "More Options",
   // What a form says is wrong with a value, unless its schema says it its own way (2.21).
   "form.error.empty": "Fill in this field.",
+  // Why a dialog's Save is off while a name is missing or taken (#1756): a Name dialog's, a
+  // device's, a new or renamed theme's.
+  "form.held.noName": "No name yet: type one first.",
+  "form.held.nameTaken": "That name is taken: choose another.",
+  "form.held.tooLong": "“{label}” is too long: shorten it to {max} characters or fewer.",
   // The same, naming the field, where the form knows its label (#1737): as it's shown, in quotes.
   "form.error.emptyNamed": "Fill in “{label}”.",
   "form.error.tooShort": "Use at least {min} characters.",
@@ -486,6 +491,10 @@ export const shell = {
   "canvasToolbar.addDevice.width": "Width in pixels",
   "canvasToolbar.addDevice.height": "Height in pixels",
   "canvasToolbar.addDevice.range": "Between {min} and {max} pixels.",
+  // Why Add Device's Save is off while a size is missing or out of range, and Canvas width's (#1756).
+  "canvasToolbar.addDevice.held.size":
+    "A width or height is missing or out of range: use {min} to {max} pixels.",
+  "canvasToolbar.width.held": "The width is missing or out of range: use {min} to {max} pixels.",
   "canvasToolbar.addDevice.confirm": "Add Device",
   // The width box, from the View menu once the toolbar is too narrow for it (#1008).
   "canvasToolbar.widthItem": "Canvas Width…",

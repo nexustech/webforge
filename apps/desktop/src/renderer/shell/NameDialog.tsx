@@ -1,4 +1,5 @@
 import { FormDialog, type FormSpec } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import "./form-messages.js";
 
@@ -26,7 +27,10 @@ export type NameDialogProps = {
   readonly empty?: string;
   /** The longest name the field takes: the model's limit for what is named. */
   readonly maxLength: number;
-  /** Why a name can't be used, if it can't: said under the field, with the confirm button off. */
+  /**
+   * Why a name can't be used, if it can't: said under the field, with the confirm button off and
+   * saying the name is taken (#1756), which is what every caller checks for.
+   */
   readonly problem?: (value: string) => string | undefined;
   /**
    * A switch under the name, shown while `shown` says for the name typed: a page's _Keep the old
@@ -50,8 +54,8 @@ type NameValues = { readonly name: string; readonly option: boolean };
 
 /**
  * Asks for a name: a page's when adding or renaming it, a folder's when moving a page into one, a
- * shared section's when saving one. A form (2.21): checked as the person types, against a schema
- * of the model's limit, so the editor's words say what is wrong.
+ * shared section's when saving one. A form (2.21): checked as the person leaves the field (#1756),
+ * against a schema of the model's limit, so the editor's words say what is wrong.
  */
 export function NameDialog({
   open,
@@ -112,7 +116,14 @@ export function NameDialog({
       const issue = typed === "" ? undefined : problem?.(typed);
       return issue === undefined ? [] : [{ path: ["name"], message: issue }];
     },
-    validateOn: "change",
+    // Save off, saying why, while there's no name, it's too long, or it's taken (#1756).
+    holdSave: ({ name }, problems) => {
+      if (problems.length === 0) return false;
+      const typed = name.trim();
+      if (typed === "") return reason("form.held.noName");
+      if (typed.length > maxLength) return reason("form.held.tooLong", { label, max: maxLength });
+      return reason("form.held.nameTaken");
+    },
   };
   return (
     <FormDialog

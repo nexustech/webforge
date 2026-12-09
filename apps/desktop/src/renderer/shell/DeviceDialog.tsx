@@ -1,5 +1,5 @@
 import { FormDialog, type FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { z } from "zod";
 import { DEVICE_NAME_MAX, DEVICE_SIZE, newDeviceSchema } from "../../shared/ipc/prefs.js";
 import "./form-messages.js";
@@ -12,7 +12,10 @@ type DeviceValues = { readonly name: string; readonly width: string; readonly he
 /** A size as typed, as the schema checks it: nothing while it's empty. */
 const sizeOf = (typed: string) => (typed.trim() === "" ? undefined : Number(typed));
 
-/** The form: a name, a width and a height, checked as the person types against the prefs' schema. */
+/**
+ * The form: a name, a width and a height, each checked as the person leaves it (#1756), against the
+ * prefs' schema.
+ */
 const SPEC: FormSpec<DeviceValues, NewDevice> = {
   fields: () => {
     const range = t("canvasToolbar.addDevice.range", DEVICE_SIZE);
@@ -30,7 +33,14 @@ const SPEC: FormSpec<DeviceValues, NewDevice> = {
   },
   schema: newDeviceSchema,
   toModel: ({ name, width, height }) => ({ name, width: sizeOf(width), height: sizeOf(height) }),
-  validateOn: "change",
+  // Save off, saying why, until there's a name and both sizes are in range (#1756).
+  holdSave: (_values, problems) => {
+    const first = problems[0];
+    if (first === undefined) return false;
+    return first.path[0] === "name"
+      ? reason("form.held.noName")
+      : reason("canvasToolbar.addDevice.held.size", DEVICE_SIZE);
+  },
 };
 
 type WidthValues = { readonly width: string };
@@ -52,7 +62,8 @@ const WIDTH_SPEC: FormSpec<WidthValues, z.infer<typeof widthSchema>> = {
   ],
   schema: widthSchema,
   toModel: ({ width }) => ({ width: sizeOf(width) }),
-  validateOn: "change",
+  holdSave: (_values, problems) =>
+    problems.length > 0 && reason("canvasToolbar.width.held", DEVICE_SIZE),
 };
 
 /**

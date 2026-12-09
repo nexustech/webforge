@@ -1,5 +1,5 @@
 import { FormDialog, type FormField, type FormSchema, type FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonKey, reason, t } from "@webforge/i18n";
 import {
   anchorIdSchema,
   collectionIdSchema,
@@ -62,6 +62,9 @@ type LinkOutput = { readonly label: string } & LinkFieldChange & { readonly link
 const withScheme = (address: string) =>
   /^[a-z][a-z0-9+.-]*:/i.test(address) ? address : `https://${address}`;
 
+/** An issue's path as one key, `link.address`, as {@link MESSAGES} and {@link HELD} have them. */
+const pathKey = (path: readonly PropertyKey[]) => path.map(String).join(".");
+
 /**
  * The dialog's own wording for a value the model's link schema refuses (#391), by the path it
  * checks: an address, a number or a web address not in the form it should be, a page or document
@@ -75,6 +78,21 @@ const MESSAGES: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   "link.mediaId": "link.error.file",
   label: "link.error.label",
 };
+
+/**
+ * Why Save is off, by the path of the first problem (#1756): what's missing or not yet in the form
+ * it should be. A problem on the kind is that Media has no file to link to.
+ */
+const HELD = {
+  "link.address": "link.held.email",
+  "link.number": "link.held.phone",
+  "link.href": "link.held.url",
+  "link.pageId": "link.held.page",
+  "link.mediaId": "link.held.file",
+  kind: "link.held.file",
+  label: "link.held.label",
+  "link.anchor": "link.held.section",
+} as const satisfies Readonly<Record<string, DisabledReasonKey>>;
 
 /**
  * The section's anchor, whether the link's or the one it's given (`anchor.*`), as one path: the
@@ -105,7 +123,7 @@ function linkSchema(asksLabel: boolean): FormSchema<LinkOutput> {
             if (aboutSection(issue.path)) {
               return { path: SECTION, message: t("link.error.section") };
             }
-            const own = MESSAGES[issue.path.map(String).join(".")];
+            const own = MESSAGES[pathKey(issue.path)];
             const tooLong = issue.code === "too_big";
             return {
               path: issue.path,
@@ -354,7 +372,21 @@ function linkSpec(
         : [],
     // Another page has other sections: its top first.
     adjust: (next, previous) => (next.pageId === previous.pageId ? next : { ...next, section: "" }),
-    validateOn: "change",
+    // Save off, saying why, until the link can be made (#1756).
+    holdSave: (values, problems) => {
+      const first = problems[0];
+      if (first === undefined) return false;
+      // Too long is said as such, not as a link not made yet: a label or a subject it opened with.
+      const key = pathKey(first.path);
+      if (key === "label" && values.label.trim().length > MENU_LABEL_MAX) {
+        return reason("form.held.tooLong", { label: t("link.label"), max: MENU_LABEL_MAX });
+      }
+      if (key === "link.subject" && values.subject.trim().length > EMAIL_SUBJECT_MAX) {
+        return reason("form.held.tooLong", { label: t("link.subject"), max: EMAIL_SUBJECT_MAX });
+      }
+      const held: Readonly<Partial<Record<string, (typeof HELD)[keyof typeof HELD]>>> = HELD;
+      return reason(held[key] ?? "link.held.other");
+    },
   };
 }
 
