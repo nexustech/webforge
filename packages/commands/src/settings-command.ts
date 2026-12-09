@@ -29,7 +29,7 @@ type Part = (typeof PARTS)[number];
 const notTheirs = {
   error: (issue: { code?: string; keys?: readonly string[] }) =>
     issue.code === "unrecognized_keys"
-      ? `AI apps can't change ${(issue.keys ?? []).join(", ")}: only the business's name, description, language and type, its logo, logo for dark backgrounds and icon (pictures already in Media), its web address, contact details, opening hours, social profiles and search settings. Publishing, forms, analytics, code and search engines' verification codes stay the person's, and an app adds no picture itself.`
+      ? `AI apps can't change ${(issue.keys ?? []).join(", ")}: only the business's name, description, language and type, its logo, logo for dark backgrounds and icon (pictures already in Media), its style brief, its web address, contact details, opening hours, social profiles and search settings. Publishing, forms, analytics, code and search engines' verification codes stay the person's, and an app adds no picture itself.`
       : undefined,
 };
 
@@ -54,6 +54,8 @@ const settingsChange = z
             logo: general.shape.logo.unwrap().nullable().optional(),
             logoOnDark: general.shape.logoOnDark.unwrap().nullable().optional(),
             icon: general.shape.icon.unwrap().nullable().optional(),
+            // The person's style brief (AS-1, 5.54): proposed, and always asked.
+            styleBrief: general.shape.styleBrief.nullable(),
           },
           notTheirs,
         )
@@ -106,7 +108,8 @@ type SettingsChange = z.infer<typeof settingsChange>;
 /**
  * What Content mode lets an AI app change (§5.10): the name, description, contact details, opening
  * hours and social profiles. Not the language, business type and kind, logo, logo for dark
- * backgrounds or icon (UA-8, HH-2), web address or search.
+ * backgrounds or icon (UA-8, HH-2), web address or search, nor the style brief, which steers the
+ * look (AS-1, 5.54).
  */
 function structural(change: SettingsChange): boolean {
   const { general } = change;
@@ -118,7 +121,8 @@ function structural(change: SettingsChange): boolean {
     general?.businessKind !== undefined ||
     general?.logo !== undefined ||
     general?.logoOnDark !== undefined ||
-    general?.icon !== undefined
+    general?.icon !== undefined ||
+    general?.styleBrief !== undefined
   );
 }
 
@@ -201,6 +205,19 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
     const [from, to] = [before.general[key], after.general[key]];
     if (from !== to) lines.push(line(t(label), pictureName(site, from), pictureName(site, to)));
   }
+  // The style brief, the person's own words that every AI styles from (AS-1, 5.54), in full.
+  if (before.general.styleBrief !== after.general.styleBrief) {
+    const quoted = (text: string | undefined) =>
+      text === undefined
+        ? t("ai.confirm.styleBriefNone")
+        : t("ai.confirm.styleBriefText", { text });
+    lines.push(
+      t("ai.confirm.styleBriefFromTo", {
+        from: quoted(before.general.styleBrief),
+        to: quoted(after.general.styleBrief),
+      }),
+    );
+  }
   if (before.address.url !== after.address.url) {
     lines.push(line(t("site.settings.webAddress"), before.address.url, after.address.url));
   }
@@ -247,7 +264,7 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
  */
 export const updateSettings = {
   description:
-    "Changes Site Settings that say what the business is: general (name, description, language, businessType, businessKind, logo, logoOnDark, icon), address (the web address), contact (business name, email, phone, postal address, opening hours, note, price range, map position), social (profiles, X handle) and search (allowIndexing, includeSitemap, readableByAi). Each as the settings query gives it; null clears an optional one, and what's left out stays. general.logo, general.logoOnDark (a light version of the logo, which the Header shows in its place on a dark colour or photo) and general.icon take the id of a picture already in Media (the media query lists them; kind image), or null to clear it: you add no picture yourself. Never publishing, forms, analytics, code or search engines' verification codes. They show on every page, so it waits for the person to allow it, and a changed logo, logo for dark backgrounds or icon is always asked, with the picture shown, even while you work without asking. Not in Content mode for the logo, logo for dark backgrounds, icon, language, business type, web address or search. One undo step.",
+    "Changes Site Settings that say what the business is: general (name, description, language, businessType, businessKind, logo, logoOnDark, icon, styleBrief), address (the web address), contact (business name, email, phone, postal address, opening hours, note, price range, map position), social (profiles, X handle) and search (allowIndexing, includeSitemap, readableByAi). Each as the settings query gives it; null clears an optional one, and what's left out stays. general.logo, general.logoOnDark (a light version of the logo, which the Header shows in its place on a dark colour or photo) and general.icon take the id of a picture already in Media (the media query lists them; kind image), or null to clear it: you add no picture yourself. Never publishing, forms, analytics, code or search engines' verification codes. They show on every page, so it waits for the person to allow it, and a changed logo, logo for dark backgrounds or icon is always asked, with the picture shown, even while you work without asking. general.styleBrief is the person's own words on how the site should look: propose new text only when they ask for a change of direction, and it's always asked, showing the old and new brief, even while you work without asking. Not in Content mode for the logo, logo for dark backgrounds, icon, style brief, language, business type, web address or search. One undo step.",
   input: settingsChange,
   /** Nothing to count: its question names the settings it changes, first in a plan's (S30). */
   summarize() {},
@@ -269,8 +286,15 @@ export const updateSettings = {
         ? []
         : [{ label: t(label), mediaId: id }];
     });
+    // The style brief alone is named for itself, as the dialog's Save names it (AS-1, 5.54).
+    const { styleBrief: briefBefore, ...restBefore } = before.general;
+    const { styleBrief: briefAfter, ...restAfter } = after.general;
+    const briefOnly =
+      briefBefore !== briefAfter && parts.length === 1 && sameJson(restBefore, restAfter);
     return {
-      action: t("site.settings.historySections", { sections }),
+      action: briefOnly
+        ? t("site.settings.history.styleBrief")
+        : t("site.settings.historySections", { sections }),
       structural: structural(input),
       kind: "props",
       confirm: (app) => ({
