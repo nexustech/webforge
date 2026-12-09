@@ -70,8 +70,9 @@ const STILL_MS = 15_000;
 type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "force" | "trial"> & {
   /**
    * `false` for a click that must be made at once, such as one straight after typing (ADR 0004):
-   * no waiting for the target to settle and hold still, but the point must still hit it, once
-   * ({@link coveredAt}), so a click something covers fails rather than landing there (#2238).
+   * no waiting for the target to settle and hold still, only the scroll into view (a couple of
+   * frames, as Playwright's own click), but the point must still hit it, once ({@link coveredAt}),
+   * so a click something covers fails rather than landing there (#2238).
    */
   readonly settle?: boolean;
 };
@@ -163,10 +164,14 @@ export async function editOnCanvas(field: Locator): Promise<void> {
 }
 
 /**
- * Selects `section` (the page's first Section by default) by clicking it 10 px in from its left and
- * 16 px up from its bottom, in its bottom padding, once it has settled with that point its own: a
- * grip or the floating + there would take the click (#1831). Waits for the Edit panel to show it,
- * headed `name`: another section, a Hero say, is named for its kind.
+ * Selects `section` (the page's first Section by default) by clicking its own padding, once it has
+ * settled, at the first of four points near its corners that nothing covers: 10 px in from its
+ * left or right, 16 px from its bottom or top. What the canvas lays over a section moves with what
+ * is selected, so the point is measured, not guessed: a grip or the floating + (#1831), or a
+ * selected element's bar, which starts at the element's left edge, above it or below it, and on
+ * Linux, with the text's format menu, spans the whole padding (#2238). Fails, saying what covers
+ * each point, if all four are. Waits for the Edit panel to show it, headed `name`: another
+ * section, a Hero say, is named for its kind.
  */
 export async function selectSection(
   page: Page,
@@ -176,15 +181,28 @@ export async function selectSection(
   const target =
     section ?? page.frameLocator(".editor__canvas iframe").locator(".site-section").first();
   await expect(target).toBeVisible();
-  const first = await target.boundingBox();
-  if (first === null) throw new Error("Section not visible");
-  // Near its bottom-right corner, in its bottom padding: clear of what the canvas lays over a
-  // section. The spacing grips sit near the middle of each edge, the floating + below the bottom
-  // edge's middle, and a selected element's bar starts at the element's left edge, above it or,
-  // with no room there, below it, over the padding's left end (#2238).
-  const at = { x: first.width - 10, y: first.height - 16 };
-  const box = await settled(target, "the section", { at });
-  await clickOnCanvas(target, { position: { x: box.width - 10, y: box.height - 16 } });
+  await target.scrollIntoViewIfNeeded();
+  const box = await settled(target, "the section", { at: false });
+  const corners = [
+    { x: 10, y: box.height - 16 },
+    { x: box.width - 10, y: box.height - 16 },
+    { x: 10, y: 16 },
+    { x: box.width - 10, y: 16 },
+  ];
+  const covered: string[] = [];
+  let point: { readonly x: number; readonly y: number } | undefined;
+  for (const corner of corners) {
+    const hit = await coveredAt(target, corner);
+    if (hit === null) {
+      point = corner;
+      break;
+    }
+    covered.push(`(${Math.round(corner.x)}, ${Math.round(corner.y)}) hits ${hit}`);
+  }
+  if (point === undefined) {
+    throw new Error(`no point of the section's padding is clear: ${covered.join("; ")}`);
+  }
+  await clickOnCanvas(target, { position: point });
   await expect(
     page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
       name,

@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
-import { clickOnCanvas } from "./canvas-click.js";
+import { selectSection } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
@@ -32,16 +32,14 @@ const editor = () => canvas().locator(`.site-text ${RICH_TEXT}`);
 const steps = () => page.locator(".undo-history__step");
 
 /**
- * Leaves the text, ending its editing session: a click on the Section's bottom padding, at its right,
- * clear of the format toolbar, which sits over the text and the heading above it, and of the Text's
- * own bar, which starts at the Text's left edge, below it where there's no room above (Linux's
- * fonts leave none, so the bar covered the padding's left end, #2238).
+ * Leaves the text, ending its editing session: the Section selected by its own padding, at a point
+ * nothing covers ({@link selectSection}). The text's format toolbar and its bar cover the text and
+ * the heading above it, and on Linux the bar spans the Section's bottom padding (#2238). Something
+ * else selected is what ends a text's session as one step (D1); Escape alone keeps the Text
+ * selected.
  */
 async function leaveText(): Promise<void> {
-  const section = canvas().locator(".site-section");
-  const box = await section.boundingBox();
-  if (box === null) throw new Error("Section not visible");
-  await clickOnCanvas(section, { position: { x: box.width - 10, y: box.height - 4 } });
+  await selectSection(page);
 }
 
 /** Puts the caret in the starter text, in the real Tiptap editor. */
