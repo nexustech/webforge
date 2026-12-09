@@ -42,8 +42,7 @@ export function ChoiceCard({
   const id = useId();
   return (
     <label
-      // The chip look every choice shares (`choiceChipClass`), disabled states included (#1010),
-      // in a card's own size and layout.
+      // The chip look every choice shares (`choiceChipClass`), in a card's own size and layout.
       className={cn(
         choiceChipClass(checked),
         "flex flex-col gap-0.5 px-3 py-2 text-sm",

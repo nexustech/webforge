@@ -237,6 +237,7 @@ export function ColourField({
   value,
   onChange,
   onCommit,
+  disabled = false,
   session,
   toOwn,
   themeOnly = false,
@@ -373,6 +374,7 @@ export function ColourField({
         labelId={labelId}
         options={swatches}
         value={base}
+        disabled={disabled}
         onChoose={(next) => {
           if (next === THEMES) {
             onChange(THEMES);
@@ -405,6 +407,7 @@ export function ColourField({
           <ColourPicker
             id={customId}
             className="w-16"
+            disabled={disabled}
             value={hex}
             colours={() =>
               oneOffColours(
@@ -415,7 +418,8 @@ export function ColourField({
             onChoose={(next) => choose(withOpacity({ base: { hex: next } }))}
             onAddToColours={toOwn === undefined ? undefined : setAsked}
           />
-          {readable === undefined || readableHex === undefined ? null : (
+          {/* Not offered while the field can't be changed: a button with nothing to do. */}
+          {readable === undefined || readableHex === undefined || disabled ? null : (
             <ShadeButton
               hex={readableHex}
               labelId={labelId}
@@ -425,7 +429,7 @@ export function ColourField({
             </ShadeButton>
           )}
           <p className="m-0 text-xs text-muted-foreground">{t("colour.offTheme")}</p>
-          {toOwn === undefined ? null : offering ? (
+          {toOwn === undefined || disabled ? null : offering ? (
             <AddToColours
               key={hex}
               uses={uses}
@@ -465,6 +469,7 @@ export function ColourField({
             type="single"
             aria-labelledby={shadeLabelId}
             className="flex w-full flex-wrap gap-0.5"
+            disabled={disabled}
             value={ref?.shade === undefined ? "" : String(ref.shade)}
             onValueChange={(next) => {
               const shade = next === "" ? undefined : (Number(next) as ShadeStep);
@@ -503,6 +508,7 @@ export function ColourField({
           <Select
             id={opacityId}
             className="h-7 w-24 text-xs"
+            disabled={disabled}
             options={[100, ...[...OPACITY_STEPS].reverse()].map((step) => ({
               value: String(step),
               label: t("colour.opacityStep", { step }),

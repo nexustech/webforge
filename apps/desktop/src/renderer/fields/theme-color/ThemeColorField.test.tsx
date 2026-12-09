@@ -143,10 +143,8 @@ describe("a theme colour's field (2.3a)", () => {
       suggestion: { value: darker, label: "Use a darker shade" },
     });
 
-    const button = screen.getByRole("button", { name: "Use a darker shade" });
-    // Which colour's shade, when several colours offer one in the same words.
-    expect(button.getAttribute("aria-describedby")).toBeTruthy();
-    expect(screen.getByRole("button", { description: "Brand" })).toBe(button);
+    // Named for its colour too, as several colours offer one in the same words (UI rules §8.3).
+    const button = screen.getByRole("button", { name: "Use a darker shade Brand" });
     await user.click(button);
 
     // As it is, the colour whose contrast was checked.
@@ -164,7 +162,7 @@ describe("a theme colour's field (2.3a)", () => {
       true,
     );
 
-    expect(screen.queryByRole("button", { name: "Use a darker shade" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /shade/ })).toBeNull();
     expect(screen.getByText("Brand is hard to read on Surface")).toBeTruthy();
   });
 });
