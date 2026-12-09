@@ -43,7 +43,7 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
       expect(kept).toHaveLength(1);
       expect(kept[0]?.equals(original)).toBe(true);
       // The formats as stored, which name the versions that open the copy.
-      expect(formats).toEqual([{ fileFormat: 1, siteFormat: 1 }]);
+      expect(formats).toEqual([{ fileFormat: 1, siteFormat: 24 }]);
       expect(store.info.formatVersion).toBeGreaterThan(1);
     } finally {
       store.close();
@@ -68,7 +68,7 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
       expect(kept).toHaveLength(1);
       expect(kept[0]?.equals(original)).toBe(true);
       // The site's format as stored, not as reading brought it up to date.
-      expect(formats).toEqual([{ fileFormat: FORMAT_VERSION, siteFormat: 11 }]);
+      expect(formats).toEqual([{ fileFormat: FORMAT_VERSION, siteFormat: 24 }]);
     } finally {
       store.close();
     }
