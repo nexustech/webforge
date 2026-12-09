@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import {
   createSite,
   DEFAULT_THEME,
+  OLDEST_SITE_FORMAT,
   type PageId,
   SITE_FORMAT_VERSION,
   SiteFormatError,
@@ -229,5 +230,51 @@ describe("ProjectStore.backupTo while closing", () => {
     const copy = ProjectStore.open(backup);
     expect(copy.readSite().settings.general.name).toBe("Rosa's Bakery");
     copy.close();
+  });
+});
+
+describe("a site saved before the site format's floor (5.53)", () => {
+  /** A file whose site document says `formatVersion`, the rest as a new site's. */
+  function siteFileAt(formatVersion: number): string {
+    const { store, path } = newStore();
+    store.saveSite(newSite());
+    const site = store.readDocument("site");
+    store.commit([
+      {
+        type: "put",
+        id: "site",
+        kind: "site",
+        content: { ...(site?.content as object), formatVersion },
+      },
+    ]);
+    store.close();
+    return path;
+  }
+
+  it("is told apart as the file opens, and nothing about it is written", () => {
+    const path = siteFileAt(OLDEST_SITE_FORMAT - 1);
+    const before = readFileSync(path);
+    const store = ProjectStore.open(path);
+
+    expect(store.info.olderSiteFormat).toBe(true);
+    expect(store.storedSiteFormat()).toBe(OLDEST_SITE_FORMAT - 1);
+    expect(() => store.readSite()).toThrow(
+      expect.objectContaining({ code: "older-format", formatVersion: OLDEST_SITE_FORMAT - 1 }),
+    );
+    store.close();
+    expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
+  it("isn't for a site at the floor or newer, nor for a new file with no site yet", () => {
+    for (const formatVersion of [OLDEST_SITE_FORMAT, SITE_FORMAT_VERSION]) {
+      const store = ProjectStore.open(siteFileAt(formatVersion));
+      expect(store.info.olderSiteFormat, `format ${formatVersion}`).toBe(false);
+      store.close();
+    }
+    const { store, path } = newStore();
+    store.close();
+    const empty = ProjectStore.open(path);
+    expect(empty.info.olderSiteFormat).toBe(false);
+    empty.close();
   });
 });

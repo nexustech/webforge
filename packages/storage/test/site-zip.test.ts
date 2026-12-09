@@ -4,6 +4,8 @@ import {
   createSite,
   type MediaId,
   migrateSite,
+  OLDEST_SITE_FORMAT,
+  SITE_FORMAT_VERSION,
   type SiteDoc,
   SiteFormatError,
   siteFromDocuments,
@@ -524,6 +526,25 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
         }),
       ),
     ).toBe("newer-format");
+  });
+
+  it("refuses one whose site is from before the floor, and leaves out such a version (5.53)", () => {
+    const older = (entries: Record<string, Uint8Array>, path: string) => {
+      const site = JSON.parse(new TextDecoder().decode(entries[path]));
+      entries[path] = strToU8(JSON.stringify({ ...site, formatVersion: OLDEST_SITE_FORMAT - 1 }));
+    };
+    expect(codeOf(changedZip((entries) => older(entries, "site.json")))).toBe("older-format");
+
+    const zip = readSiteZip(
+      changedZip((entries) => {
+        const version = Object.keys(entries).find((path) => path.startsWith("versions/"));
+        if (version === undefined) throw new Error("No version in the ZIP");
+        older(entries, version);
+      }),
+    );
+    // The site opens; the version no build opens any more is left out, nothing else lost.
+    expect(zip.versions).toEqual([]);
+    expect(zip.sitePackage.site.formatVersion).toBe(SITE_FORMAT_VERSION);
   });
 
   it("refuses one with a changed or missing file, or a site or version that isn't one", () => {

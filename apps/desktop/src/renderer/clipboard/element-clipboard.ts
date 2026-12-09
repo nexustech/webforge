@@ -295,9 +295,9 @@ function pasteSelection(session: ClipboardSession): string | null {
 function readMessage(result: Extract<ClipboardReadResult, { status: "empty" | "failed" }>): string {
   if (result.status === "empty") return t("site.clipboard.nothing");
   if (result.reason === "read-only") return t("site.clipboard.readOnly");
-  return result.reason === "newer-format"
-    ? t("site.clipboard.newerFormat")
-    : t("site.clipboard.pasteFailed");
+  if (result.reason === "newer-format") return t("site.clipboard.newerFormat");
+  if (result.reason === "older-format") return t("site.clipboard.olderFormat");
+  return t("site.clipboard.pasteFailed");
 }
 
 /**

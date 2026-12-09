@@ -34,6 +34,12 @@ export const SITE_FORMAT_VERSION = 25;
  */
 export const OLDEST_SITE_FORMAT = 24;
 
+/**
+ * The release that still opens a site older than {@link OLDEST_SITE_FORMAT} and saves it at a
+ * format this build opens: what the refusal tells the person to use (5.53).
+ */
+export const OLDER_SITES_RELEASE = "0.6.0";
+
 const SEGMENT = "[a-z0-9]+(?:-[a-z0-9]+)*";
 
 /** The longest file name a page can have, without `.html`. */

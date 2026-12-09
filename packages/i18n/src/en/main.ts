@@ -148,6 +148,8 @@ export const main = {
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
   "site.openFailed.notASite": "This file isn't a {appName} site. Choose a file ending in .wforge.",
+  "site.openFailed.older":
+    "This site was saved by an early version of {appName}, which this one can't open. Open it in {appName} {release}, save it, then open it here.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
   "site.settings.businessKind.AccountingService": "Accountant",

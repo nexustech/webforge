@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   migrateSite,
+  OLDEST_SITE_FORMAT,
   pageDocumentId,
   type SiteDoc,
   siteDocuments,
@@ -138,11 +139,15 @@ export class ProjectStore {
 
   private constructor(
     db: Database.Database,
-    info: ProjectInfo,
+    info: Omit<ProjectInfo, "olderSiteFormat">,
     hooks: Pick<OpenProjectOptions, "beforeFormatChange" | "timedWrite"> = {},
   ) {
     this.#db = db;
-    this.#info = info;
+    // Read from the file once, as it opens; `info` is never read from it again.
+    this.#info = {
+      ...info,
+      olderSiteFormat: !this.isEmpty() && this.storedSiteFormat() < OLDEST_SITE_FORMAT,
+    };
     this.#beforeFormatChange = info.readOnly ? undefined : hooks.beforeFormatChange;
     this.#timedWrite = hooks.timedWrite;
   }
@@ -267,6 +272,15 @@ export class ProjectStore {
     this.#unsavedMigration =
       storedVersion !== site.formatVersion && !this.#info.readOnly ? site : undefined;
     return site;
+  }
+
+  /**
+   * The site's format as the file stores it, not as {@link readSite} brings it up to date: 1 for a
+   * site that doesn't say, or a file with no site yet. Opening checks it against the floor (5.53).
+   */
+  storedSiteFormat(): number {
+    const site = this.readDocument("site");
+    return siteFormatOf(site === undefined ? [] : [site]);
   }
 
   /**
@@ -737,12 +751,7 @@ export class ProjectStore {
     const keep = this.#beforeFormatChange;
     if (keep === undefined) return;
     if (this.#info.formatVersion >= FORMAT_VERSION && this.#unsavedMigration === undefined) return;
-    // The site's format as stored, not as `readSite` brought it up to date in memory.
-    const site = this.readDocument("site");
-    keep({
-      fileFormat: this.#info.formatVersion,
-      siteFormat: siteFormatOf(site === undefined ? [] : [site]),
-    });
+    keep({ fileFormat: this.#info.formatVersion, siteFormat: this.storedSiteFormat() });
     this.#beforeFormatChange = undefined;
   }
 

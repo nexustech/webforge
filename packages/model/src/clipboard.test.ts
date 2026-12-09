@@ -173,6 +173,15 @@ describe("copied elements across builds (ADR 0012)", () => {
     expect(readClipboardPayload({ nodes: [section], media: [] })).toEqual({
       status: "older-format",
     });
+    // Said only of what looks like elements: anything else is nothing to paste.
+    for (const raw of [
+      { nodes: [], media: [] },
+      { nodes: [{}], media: [] },
+      { formatVersion: 3, nodes: [section] },
+      { formatVersion: 3, nodes: "x", media: [] },
+    ]) {
+      expect(readClipboardPayload(raw)).toEqual({ status: "invalid" });
+    }
   });
 
   it("reads as invalid whatever a step leaves of the carrier, never throwing", () => {

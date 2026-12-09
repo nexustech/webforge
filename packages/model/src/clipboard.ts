@@ -82,12 +82,24 @@ export function readClipboardPayload(
   }
   if (version > chain.currentVersion) return { status: "newer-format" };
   if (chain.oldestVersion !== undefined && version < chain.oldestVersion) {
-    return { status: "older-format" };
+    // Said only of what looks like copied elements: anything else isn't elements to paste.
+    return looksLikeElements(rest) ? { status: "older-format" } : { status: "invalid" };
   }
   const parsed = copiedElementsSchema.safeParse(
     version === chain.currentVersion ? rest : migratedElements(rest, version, chain),
   );
   return parsed.success ? { status: "elements", elements: parsed.data } : { status: "invalid" };
+}
+
+/** Whether `copied` holds elements, in any format: nodes, each with a type, and a Media list. */
+function looksLikeElements(copied: Record<string, unknown>): boolean {
+  const { nodes, media } = copied;
+  return (
+    Array.isArray(nodes) &&
+    nodes.length > 0 &&
+    nodes.every((node) => isRecord(node) && typeof node.type === "string") &&
+    Array.isArray(media)
+  );
 }
 
 /** The page of the site that carries copied elements through the migration chain. */

@@ -54,6 +54,7 @@ const SITE_ZIP_FAILURES = {
   "not-a-site-zip": "not-a-project",
   damaged: "corrupt",
   "newer-format": "newer-format",
+  "older-format": "older-format",
   "too-large": "too-large",
 } as const satisfies Record<SiteZipError["code"], ProjectFailureReason>;
 

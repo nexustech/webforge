@@ -136,6 +136,7 @@ const FAILURE_REASONS = {
   corrupt: "corrupt",
   "unexpected-schema": "unexpected-schema",
   "newer-format": "newer-format",
+  "older-format": "older-format",
 } as const satisfies Record<ProjectFileErrorCode, ProjectFailureReason>;
 
 function summarise(store: ProjectStore, path: string, sessionId: string): ProjectSummary {
@@ -558,6 +559,12 @@ export class ProjectSession {
       if (store.info.newerFormat) {
         store.close();
         throw new ProjectFileError("newer-format", "The site comes from a newer Webforge");
+      }
+      // A site saved before the floor (5.53) is refused before anything can write to it; the
+      // message names the release that still opens it.
+      if (store.info.olderSiteFormat) {
+        store.close();
+        throw new ProjectFileError("older-format", "The site comes from an early Webforge");
       }
       return store;
     });

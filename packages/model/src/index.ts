@@ -435,6 +435,7 @@ export type { CreateSiteOptions, PageEntry, PageSettings, SiteDoc } from "./site
 export {
   createSite,
   folderSchema,
+  OLDER_SITES_RELEASE,
   OLDEST_SITE_FORMAT,
   PAGE_DESCRIPTION_MAX,
   PAGE_FOLDER_MAX,

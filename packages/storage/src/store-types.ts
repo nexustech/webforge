@@ -127,6 +127,11 @@ export type AssetInfo = {
 export type ProjectInfo = ValidatedProject & {
   /** Opened without write access: on request, or because a newer Webforge saved it. */
   readonly readOnly: boolean;
+  /**
+   * Its site saved by a prerelease before the site format's floor (`OLDEST_SITE_FORMAT`, 5.53),
+   * read as it opens: the app refuses it then, before anything can write to it.
+   */
+  readonly olderSiteFormat: boolean;
 };
 
 /** Options for {@link ProjectStore.open}. */
