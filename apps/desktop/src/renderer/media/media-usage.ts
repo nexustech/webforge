@@ -2,7 +2,7 @@ import {
   collectionOf,
   expandSharedCopies,
   imageValueSchema,
-  isNodeDoc,
+  isChildList,
   isSharedCopy,
   itemValues,
   linkValueSchema,
@@ -32,9 +32,9 @@ function placedIn(nodes: readonly NodeDoc[], library: ComponentLibrary, into: Se
         if (link.success && link.data.kind === "file") into.add(link.data.mediaId);
       } else if (kind === "richtext" && typeof value === "string") {
         for (const link of richTextFileLinks(value)) into.add(link.mediaId);
-      } else if (Array.isArray(value)) {
+      } else if (isChildList(value)) {
         // Slots, and anything else that holds elements.
-        placedIn(value.filter(isNodeDoc), library, into);
+        placedIn(value, library, into);
       }
     }
   }

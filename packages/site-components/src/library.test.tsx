@@ -10,6 +10,7 @@ import {
   boxTokenPixels,
   colorClass,
   EDITOR_RENDER_CONTEXT,
+  libraryFields,
   optionValue,
   responsiveClasses,
   slotComponent,
@@ -432,5 +433,14 @@ describe("boxPxRules (#1944)", () => {
   it("leaves out every class that isn't a px side", () => {
     const others = ["pt-16", "lg:py-8", "pt-[calc(var(--wf-header-h)+var(--spacing)*16)]"];
     expect(boxPxRules([...others, "w-[13px]", "hover:pt-[13px]"])).toBe("");
+  });
+});
+
+describe("libraryFields (#1991)", () => {
+  it("gives a component's fields by its type, and none for a type the library doesn't have", () => {
+    const fieldsOf = libraryFields(siteLibrary);
+    expect(fieldsOf("Section")?.content?.kind).toBe("slot");
+    expect(fieldsOf("Nowhere")).toBeUndefined();
+    expect(fieldsOf("constructor")).toBeUndefined();
   });
 });

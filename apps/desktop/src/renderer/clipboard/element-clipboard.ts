@@ -4,7 +4,7 @@ import {
   clearsDescription,
   copiedNodeId,
   findNode,
-  isNodeDoc,
+  isChildList,
   MAX_COPIED_NODES,
   type MediaMeta,
   mediaItem,
@@ -319,9 +319,7 @@ function withoutAdvancedOnly(
       }
       const props: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(node.props)) {
-        props[key] = Array.isArray(value)
-          ? value.flatMap((item) => (isNodeDoc(item) ? keep([item]) : [item]))
-          : value;
+        props[key] = isChildList(value) ? keep(value) : value;
       }
       return [{ ...node, props: props as NodeDoc["props"] }];
     });

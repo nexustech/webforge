@@ -73,6 +73,7 @@ export {
   EDITOR_RENDER_CONTEXT,
   fieldsHiddenBy,
   holdsOverfullSlot,
+  libraryFields,
   linkAttributes,
   linkValue,
   optionValue,

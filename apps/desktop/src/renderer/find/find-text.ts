@@ -5,10 +5,9 @@ import {
   clearExample,
   type ElementPlace,
   eachElement,
-  elementsAt,
+  elementAt,
   escapeHtmlText,
   escapeRegExp,
-  findNode,
   itemBindingOf,
   MENU_LABEL_MAX,
   type MenuItem,
@@ -433,7 +432,7 @@ export function replaceInSite(
   const changed: TextSpot[] = [];
   for (const spot of spots) {
     if (spot.kind === "element") {
-      const node = findNode(elementsAt(draft, spot.on), (each) => each.props.id === spot.nodeId);
+      const node = elementAt(draft, spot.on, spot.nodeId);
       if (node === undefined) continue;
       const field = [...textFieldsOf(node, library)].find(
         (each) =>

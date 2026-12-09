@@ -1,10 +1,9 @@
 import type { EnginePatch } from "@webforge/engine";
 import {
   clearEditedExamples,
-  elementsAt,
+  elementAt,
   exampleFields,
-  findNode,
-  isNodeDoc,
+  isChildList,
   type NodeDoc,
   type PageDoc,
   type SiteDoc,
@@ -20,7 +19,7 @@ function nodePath(page: PageDoc, id: string): Path | undefined {
         return [...path, index];
       }
       for (const [name, value] of Object.entries(node.props)) {
-        if (Array.isArray(value) && value.every(isNodeDoc)) {
+        if (isChildList(value)) {
           const found = search(value, [...path, index, "props", name]);
           if (found !== undefined) {
             return found;
@@ -98,7 +97,7 @@ export function markedPlaceOf(
     ...Object.keys(site.collections),
   ];
   for (const on of places) {
-    const node = findNode(elementsAt(site, on), (each) => each.props.id === nodeId);
+    const node = elementAt(site, on, nodeId);
     if (node !== undefined) {
       return markedOn(node.props, field) ? { on, before: node.props[field] } : undefined;
     }
@@ -117,6 +116,6 @@ export function clearEditedIn(
   nodeId: string,
   field: string,
 ): void {
-  const node = findNode(elementsAt(draft, marked.on), (each) => each.props.id === nodeId);
+  const node = elementAt(draft, marked.on, nodeId);
   if (node !== undefined) clearEditedExamples(node.props, field, marked.before, node.props[field]);
 }

@@ -5,6 +5,7 @@ import type { SiteDoc } from "./site-doc.js";
 import {
   designAt,
   eachElement,
+  elementAt,
   elementsAt,
   pageWithCopy,
   unpublishedRoots,
@@ -98,6 +99,15 @@ describe("elementsAt (#936)", () => {
     expect(ids("constructor")).toEqual([]);
     expect(designAt(doc, BLOG)?.name).toBe("Blog");
     expect(designAt(doc, HOURS)).toBeUndefined();
+  });
+
+  it("finds an element kept at a place, at any depth, and none elsewhere (#1991)", () => {
+    const doc = site();
+    expect(elementAt(doc, doc.homePageId, "under")?.props.id).toBe("under");
+    expect(elementAt(doc, BLOG, "design-title")?.props.id).toBe("design-title");
+    expect(elementAt(doc, "header", "header")?.props.id).toBe("header");
+    expect(elementAt(doc, "header", "inner")).toBeUndefined();
+    expect(elementAt(doc, "constructor", "inner")).toBeUndefined();
   });
 });
 

@@ -1,4 +1,4 @@
-import { isNodeDoc, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
+import { isChildList, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
 import type { EditorSession } from "./editor-session.js";
 import { fieldTarget } from "./field-target.js";
 
@@ -6,7 +6,7 @@ import { fieldTarget } from "./field-target.js";
 function holding(nodes: readonly NodeDoc[], holder: string, childId: string): NodeDoc | undefined {
   for (const node of nodes) {
     for (const value of Object.values(node.props)) {
-      if (!Array.isArray(value) || !value.every(isNodeDoc)) continue;
+      if (!isChildList(value)) continue;
       if (node.type === holder && value.some((child) => child.props.id === childId)) return node;
       const found = holding(value, holder, childId);
       if (found !== undefined) return found;

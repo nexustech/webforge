@@ -1,8 +1,7 @@
 import { plural, t } from "@webforge/i18n";
 import {
   designAt,
-  elementsAt,
-  findNode,
+  elementAt,
   isSharedCopy,
   type PageId,
   pageEntryOf,
@@ -104,7 +103,7 @@ export function spotName(site: SiteDoc, library: ComponentLibrary, spot: TextSpo
 
 /** The name the owner gave an element in Layers, if any. */
 function elementName(site: SiteDoc, spot: TextSpot & { kind: "element" }): string | undefined {
-  const node = findNode(elementsAt(site, spot.on), (each) => each.props.id === spot.nodeId);
+  const node = elementAt(site, spot.on, spot.nodeId);
   const name = node?.props.layerName?.trim();
   return name === undefined || name === "" ? undefined : name;
 }
