@@ -36,6 +36,7 @@
     "new-component": "node tools/src/new-component.ts",
     "new-template": "node tools/src/new-template.ts",
     "template-index": "node tools/src/build-template-index.ts",
+    "templates-upgrade": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/upgrade-templates.ts && biome format --write packages/templates/templates",
     "scaffold": "node tools/src/scaffold.ts",
     "catalogue-data": "pnpm --filter @webforge/site-components exec vitest run src/catalogue-data.test.ts -u -t \"is the library\"",
     "ai-briefs": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/ai-briefs.ts",
