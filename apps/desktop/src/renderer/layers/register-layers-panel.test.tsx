@@ -1,3 +1,4 @@
+import { reason } from "@webforge/i18n";
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -148,7 +149,13 @@ describe("registerLayersPanel", () => {
     const { session, commands } = setUp();
     const run = vi.fn();
     commands.register({ id: "edit.duplicate", label: "Duplicate", run });
-    commands.register({ id: "edit.delete", label: "Delete", enabled: false, run: vi.fn() });
+    commands.register({
+      id: "edit.delete",
+      label: "Delete",
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+      run: vi.fn(),
+    });
 
     act(() => session.select("heading-1"));
     const toolbar = () => within(screen.getByRole("toolbar", { name: "Layer actions" }));
@@ -160,11 +167,11 @@ describe("registerLayersPanel", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(run).toHaveBeenCalledOnce();
-    expect((screen.getByRole("button", { name: "Delete" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Delete" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
-    expect((screen.getByRole("button", { name: "Move up" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Move up" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
 
     act(() => session.history.undo());

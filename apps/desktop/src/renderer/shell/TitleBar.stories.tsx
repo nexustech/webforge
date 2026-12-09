@@ -349,6 +349,7 @@ export const OpenRecentEmpty: Story = {
           label: "No Recent Sites",
           submenu: COMMAND_IDS.openRecent,
           enabled: false,
+          disabledReason: reason("shell.disabled.noSelection"),
           run: noop,
         },
       ]}

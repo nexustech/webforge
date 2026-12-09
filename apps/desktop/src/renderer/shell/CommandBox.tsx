@@ -78,15 +78,11 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
     [registry],
   );
 
-  // The app's own commands when they can run or say why not (#1010); an Add with nowhere to go is
-  // shown, off. An item that opens a submenu runs nothing: its submenu's commands are listed
-  // instead (3.18).
+  // Every command, those that can't run saying why (#1010, #2187). An item that opens a submenu
+  // runs nothing: its submenu's commands are listed instead (3.18).
   const openers = submenuOpeners(commands);
   const shown = commands.filter(
-    (command) =>
-      command.id !== COMMAND_IDS.commandBox &&
-      !openers.has(command.id) &&
-      (command.palette === "add" || command.enabled !== false || reasonOf(command) !== undefined),
+    (command) => command.id !== COMMAND_IDS.commandBox && !openers.has(command.id),
   );
   // Each group's commands that can run first, then those that say why not (#1010).
   const inGroup = (group: PaletteGroup | "commands") =>

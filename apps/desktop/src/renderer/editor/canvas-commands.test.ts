@@ -175,11 +175,11 @@ describe("registerCanvasCommands", () => {
       "The layout is locked in Content mode: switch to Design mode to change it.",
     );
     expect(reason("edit.editText")).toBeUndefined();
-    // Several selected: text is off, with no one step that turns it on to name.
+    // Several selected: text is off, asking for one (#2187).
     commands.setLayoutLocked(false);
     commands.setSeveral(true);
     expect(registry.get("edit.editText")?.enabled).toBe(false);
-    expect(reason("edit.editText")).toBeUndefined();
+    expect(reason("edit.editText")).toBe("Several are selected: select just one first.");
     commands.setHasSelection(false);
     expect(reason("edit.editText")).toBe("Nothing selected: select an element first.");
   });

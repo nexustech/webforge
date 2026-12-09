@@ -49,9 +49,7 @@ const nativeItem = (command: Command) => ({
   // length no step of the editor's reaches, which keeps it inside what main takes.
   label: shortened(command.fullLabel ?? command.label, NATIVE_LABEL_SHOWN),
   enabled: command.enabled !== false,
-  ...(command.enabled === false && command.disabledReason !== undefined
-    ? { reason: command.disabledReason }
-    : {}),
+  ...(command.enabled === false ? { reason: command.disabledReason } : {}),
   ...(command.shortcut === undefined ? {} : { accelerator: electronAccelerator(command.shortcut) }),
 });
 

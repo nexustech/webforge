@@ -497,7 +497,7 @@ export const shell = {
   "footerToolbar.addColumn": "Add column",
   "footerToolbar.removeColumn": "Remove last column",
   "footerToolbar.removeColumn.none": "The Footer has no columns to remove.",
-  "footerToolbar.addColumn.most": "This is the most columns the Footer can have.",
+  "footerToolbar.addColumn.most": "The Footer can't take more columns.",
   // {preset} is one of the presets above: "Started the Footer from “Full”".
   "footerToolbar.started": "Started the Footer from “{preset}”",
   // Its Undo toast, when it replaced elements: how far it reached (LF-15).

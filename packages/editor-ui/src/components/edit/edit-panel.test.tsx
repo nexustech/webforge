@@ -1491,14 +1491,16 @@ describe("list renderer (F-ED-6)", () => {
     expect(screen.getByRole("group", { name: "Testimonials" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Lovely bread" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Testimonial 2" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Move “Lovely bread” up" })).toHaveProperty(
-      "disabled",
-      true,
-    );
-    expect(screen.getByRole("button", { name: "Move “Testimonial 2” down" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    // Off, saying why: already first or last (#2187).
+    expect(
+      screen.getByRole("button", { name: "Move “Lovely bread” up" }).getAttribute("aria-disabled"),
+    ).toBe("true");
+    // Off, saying why: already first or last (#2187).
+    expect(
+      screen
+        .getByRole("button", { name: "Move “Testimonial 2” down" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("reports moves, deletes and adds as list changes", async () => {

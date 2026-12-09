@@ -1,11 +1,4 @@
-import {
-  Button,
-  EmptyState,
-  Input,
-  type MenuPoint,
-  ScrollArea,
-  tipWithReason,
-} from "@webforge/editor-ui";
+import { Button, EmptyState, Input, type MenuPoint, ScrollArea } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   ArrowDownIcon,

@@ -48,7 +48,13 @@ describe("createCommandRegistry", () => {
   it("doesn't run a disabled command, and enables it on update", () => {
     const registry = createCommandRegistry();
     const run = vi.fn();
-    registry.register({ id: "undo", label: "Undo", enabled: false, run });
+    registry.register({
+      id: "undo",
+      label: "Undo",
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+      run,
+    });
 
     expect(registry.run("undo")).toBe(false);
     registry.update("undo", { enabled: true });
@@ -93,7 +99,10 @@ describe("createCommandRegistry", () => {
     const before = registry.list();
 
     registry.update("a", { label: "A" });
-    registry.update("missing", { enabled: false });
+    registry.update("missing", {
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+    });
     expect(registry.list()).toBe(before);
     expect(listener).toHaveBeenCalledTimes(1);
 
@@ -645,7 +654,13 @@ describe("the usage summary's count of commands (5.40)", () => {
     for (const id of ["edit.undo", "site.openRecent.0c1d2e3f", "made.up", "help.about"]) {
       registry.register({ id, label: id, run: () => undefined });
     }
-    registry.register({ id: "site.export", label: "Export", enabled: false, run: () => undefined });
+    registry.register({
+      id: "site.export",
+      label: "Export",
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+      run: () => undefined,
+    });
 
     for (const id of ["edit.undo", "site.openRecent.0c1d2e3f", "made.up", "site.export"]) {
       registry.run(id);

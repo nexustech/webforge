@@ -88,14 +88,24 @@ describe("macOS's menu bar (LF-13)", () => {
       label: "Redo",
       menu: "edit",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
 
     const menus = nativeMenusOf(registry);
 
     expect(menus[0]?.items).toEqual([
-      expect.objectContaining({ id: "edit.undo", enabled: false, reason: "Nothing to undo." }),
-      expect.not.objectContaining({ reason: expect.anything() }),
+      expect.objectContaining({
+        id: "edit.undo",
+        enabled: false,
+        reason: "Nothing to undo.",
+      }),
+      // A disabled command always says why (#2187).
+      expect.objectContaining({
+        id: "edit.redo",
+        enabled: false,
+        reason: "Nothing selected: select an element first.",
+      }),
     ]);
     expect(appChannels.setNativeMenus.request.safeParse([menus]).success).toBe(true);
   });
@@ -115,6 +125,7 @@ describe("macOS's menu bar (LF-13)", () => {
       label: "No Recent Sites",
       submenu: "site.openRecent",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
 
@@ -126,7 +137,12 @@ describe("macOS's menu bar (LF-13)", () => {
       enabled: true,
       submenu: [
         { id: "site.clearRecent", label: "Clear Recent", enabled: true, separated: true },
-        { id: "site.noRecent", label: "No Recent Sites", enabled: false },
+        {
+          id: "site.noRecent",
+          label: "No Recent Sites",
+          enabled: false,
+          reason: "Nothing selected: select an element first.",
+        },
       ],
     });
     expect(appChannels.setNativeMenus.request.safeParse([menus]).success).toBe(true);
@@ -219,14 +235,23 @@ describe("macOS's menu bar (LF-13)", () => {
     const stop = syncNativeMenus(registry, app, doc);
     expect(app.setNativeMenus).toHaveBeenCalledTimes(1);
 
-    registry.update("site.settings", { enabled: false });
-    registry.update("view.zoomIn", { enabled: false });
+    registry.update("site.settings", {
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+    });
+    registry.update("view.zoomIn", {
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+    });
     vi.runAllTimers();
     expect(app.setNativeMenus).toHaveBeenCalledTimes(2);
     expect(app.setNativeMenus.mock.lastCall?.[0][0]?.items[0]?.enabled).toBe(false);
 
     // The same menus again aren't sent.
-    registry.update("view.zoomIn", { enabled: false });
+    registry.update("view.zoomIn", {
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+    });
     vi.runAllTimers();
     expect(app.setNativeMenus).toHaveBeenCalledTimes(2);
 
