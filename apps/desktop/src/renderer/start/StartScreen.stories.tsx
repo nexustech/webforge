@@ -232,6 +232,20 @@ export const NotASite: Story = {
   },
 };
 
+/**
+ * A site from an early version, before the site format's floor (5.53): what it was, and the
+ * release that still opens it, above the list.
+ */
+export const FromAnEarlyVersion: Story = {
+  args: {
+    project: {
+      ...project(many),
+      open: async () => ({ status: "failed", reason: "older-format" }),
+    },
+  },
+  play: NotASite.play,
+};
+
 /** The Help tab: the shortcuts sheet and Try an example. */
 export const Help: Story = {
   play: async ({ canvasElement }) => {
