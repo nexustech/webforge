@@ -57,6 +57,9 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
   - **a site ZIP:** refused as one; a version in a ZIP from before the floor is left out, as it is when a ZIP is written;
   - **a paste:** refused in words when it looks like copied elements. A payload without a version, format 12 by the rule above, is now older than the floor;
   - **Version History:** a version saved before the floor can't be shown, restored or published, and says so.
-- **The message names the release to use:** "Open it in {appName} 0.6.0, save it, then open it here" (`OLDER_SITES_RELEASE`). 0.6.0 opens every older format and saves at 25. A test holds the floor at or below that release's format.
+- **The message names the release to use, and what to do in it:** "In {appName} 0.6.0, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here" (`OLDER_SITES_RELEASE`).
+  - **Why a ZIP:** 0.6.0's `siteZipEntries` writes the site and every version migrated to its format, 25, which this build opens, so the versions come too. Opening and saving in 0.6.0 isn't enough: its `ProjectStore.commit` writes the migrated site only with a real change (point 5), and Ctrl+S only flushes autosave.
+  - A test opens the ZIP of a site saved at the floor's format, written with its site brought up to date.
+  - A test holds the floor at or below that release's format.
 - **The product owner's answers (9 Dec 2026, on #2091):** no site saved by 0.5.x or earlier needed opening and saving first ("No, nothing to keep"), and versions saved before the floor becoming unrestorable, with a message, is "acceptable". The storage format (1–3) keeps its own steps; it was out of this item's scope.
 - **The repository's own old sites** were brought to format 24 first, in a commit of their own, while the steps still existed: the `.wforge` storage fixtures' sites (their storage format unchanged). Their versions keep the formats they were saved in, which hold the refusals' tests.

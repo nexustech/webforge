@@ -6,6 +6,7 @@ import {
   eachElement,
   exampleFields,
   type NodeDoc,
+  OLDEST_SITE_FORMAT,
   type PageId,
   SITE_FORMAT_VERSION,
   type SiteDoc,
@@ -125,12 +126,18 @@ describe("the shipped templates (2.14a)", () => {
       site: Record<string, unknown>;
     };
     // The floor's format, which only lacks the theme's Animations: read and brought up to date.
-    const older = templateSchema.parse({ ...raw, site: { ...raw.site, formatVersion: 24 } });
+    const older = templateSchema.parse({
+      ...raw,
+      site: { ...raw.site, formatVersion: OLDEST_SITE_FORMAT },
+    });
 
     expect(older.site.formatVersion).toBe(SITE_FORMAT_VERSION);
     // A format before the floor is refused (5.53), as a site file's is.
     expect(
-      templateSchema.safeParse({ ...raw, site: { ...raw.site, formatVersion: 5 } }).success,
+      templateSchema.safeParse({
+        ...raw,
+        site: { ...raw.site, formatVersion: OLDEST_SITE_FORMAT - 1 },
+      }).success,
     ).toBe(false);
     expect(
       templateSchema.safeParse({ ...raw, site: { ...raw.site, formatVersion: 99 } }).success,

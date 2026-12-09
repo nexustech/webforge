@@ -554,7 +554,7 @@ describe("StartScreen", () => {
     await act(async () => button("Rosa's Bakery")?.click());
 
     expect(container.querySelector('main section [role="alert"] p')?.textContent).toBe(
-      "This site was saved by an early version of Webforge, which this one can't open. Open it in Webforge 0.6.0, save it, then open it here.",
+      "This site was saved by an early version of Webforge, which this one can't open. In Webforge 0.6.0, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
     );
   });
 

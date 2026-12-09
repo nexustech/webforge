@@ -518,7 +518,7 @@ export const site = {
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
   // A site from a prerelease before the site format's floor (5.53); {release} is 0.6.0.
   "site.openFailed.older":
-    "This site was saved by an early version of {appName}, which this one can't open. Open it in {appName} {release}, save it, then open it here.",
+    "This site was saved by an early version of {appName}, which this one can't open. In {appName} {release}, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
   "site.openFailed.missing":
     "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.unknown":

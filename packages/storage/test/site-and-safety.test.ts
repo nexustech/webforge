@@ -265,6 +265,22 @@ describe("a site saved before the site format's floor (5.53)", () => {
     expect(readFileSync(path).equals(before)).toBe(true);
   });
 
+  it("isn't for a site whose format is damaged, which reading reports as damage instead", () => {
+    const { store, path } = newStore();
+    store.saveSite(newSite());
+    const site = store.readDocument("site");
+    if (site === undefined) throw new Error("No site document");
+    const { formatVersion: _, ...unversioned } = site.content as { formatVersion: number };
+    store.commit([{ type: "put", id: "site", kind: "site", content: unversioned }]);
+    store.close();
+
+    const reopened = ProjectStore.open(path);
+    expect(reopened.storedSiteFormat()).toBeUndefined();
+    expect(reopened.info.olderSiteFormat).toBe(false);
+    expect(() => reopened.readSite()).toThrow(expect.objectContaining({ code: "invalid" }));
+    reopened.close();
+  });
+
   it("isn't for a site at the floor or newer, nor for a new file with no site yet", () => {
     for (const formatVersion of [OLDEST_SITE_FORMAT, SITE_FORMAT_VERSION]) {
       const store = ProjectStore.open(siteFileAt(formatVersion));

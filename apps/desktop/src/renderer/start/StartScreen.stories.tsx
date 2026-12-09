@@ -237,9 +237,11 @@ export const NotASite: Story = {
 
 /**
  * A site from an early version, before the site format's floor (5.53): what it was, and the
- * release that still opens it, above the list.
+ * release that still opens it, above the list, beside Choose Another File…. In the app's smallest
+ * window, 960 × 600, where the message wraps.
  */
 export const FromAnEarlyVersion: Story = {
+  tags: ["short-window"],
   args: {
     project: {
       ...project(many),

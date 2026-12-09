@@ -47,6 +47,7 @@ import {
   ASSET_COLUMNS,
   blobRowSchema,
   documentRowSchema,
+  recordedSiteFormat,
   siteFormatOf,
   toAssetInfo,
   toVersionInfo,
@@ -146,7 +147,7 @@ export class ProjectStore {
     // Read from the file once, as it opens; `info` is never read from it again.
     this.#info = {
       ...info,
-      olderSiteFormat: !this.isEmpty() && this.storedSiteFormat() < OLDEST_SITE_FORMAT,
+      olderSiteFormat: !info.newerFormat && this.#olderSiteFormat(),
     };
     this.#beforeFormatChange = info.readOnly ? undefined : hooks.beforeFormatChange;
     this.#timedWrite = hooks.timedWrite;
@@ -275,12 +276,22 @@ export class ProjectStore {
   }
 
   /**
-   * The site's format as the file stores it, not as {@link readSite} brings it up to date: 1 for a
-   * site that doesn't say, or a file with no site yet. Opening checks it against the floor (5.53).
+   * The site's format as the file stores it, not as {@link readSite} brings it up to date:
+   * `undefined` for a file with no site yet, or a site that records no valid format (damage, which
+   * reading the site reports as such). Opening checks it against the floor (5.53).
    */
-  storedSiteFormat(): number {
+  storedSiteFormat(): number | undefined {
     const site = this.readDocument("site");
-    return siteFormatOf(site === undefined ? [] : [site]);
+    return recordedSiteFormat(site === undefined ? [] : [site]);
+  }
+
+  /**
+   * Whether the site was saved at a format before the floor (5.53): a valid one, below it. A file
+   * with no site, or a damaged one, isn't: reading it says what's wrong instead.
+   */
+  #olderSiteFormat(): boolean {
+    const format = this.storedSiteFormat();
+    return format !== undefined && format < OLDEST_SITE_FORMAT;
   }
 
   /**
@@ -751,7 +762,11 @@ export class ProjectStore {
     const keep = this.#beforeFormatChange;
     if (keep === undefined) return;
     if (this.#info.formatVersion >= FORMAT_VERSION && this.#unsavedMigration === undefined) return;
-    keep({ fileFormat: this.#info.formatVersion, siteFormat: this.storedSiteFormat() });
+    const site = this.readDocument("site");
+    keep({
+      fileFormat: this.#info.formatVersion,
+      siteFormat: siteFormatOf(site === undefined ? [] : [site]),
+    });
     this.#beforeFormatChange = undefined;
   }
 

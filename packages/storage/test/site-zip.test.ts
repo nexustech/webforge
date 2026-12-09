@@ -528,6 +528,31 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
     ).toBe("newer-format");
   });
 
+  it("writes a site saved at an older format brought up to date, so the ZIP opens (5.53's route)", () => {
+    // As 0.6.0 does for a site it migrated: Save a Copy as ZIP… writes the site, and each version,
+    // at the format of the build that writes it, so a build that no longer reads the old one opens it.
+    const store = bakeryWithPhoto(join(tempDir(), "site.wforge"), "a.jpg");
+    store.saveVersion("First", "manual");
+    const stored = store.readDocument("site");
+    store.commit([
+      {
+        type: "put",
+        id: "site",
+        kind: "site",
+        content: { ...(stored?.content as object), formatVersion: OLDEST_SITE_FORMAT },
+      },
+    ]);
+    expect(store.storedSiteFormat()).toBe(OLDEST_SITE_FORMAT);
+    const entries = Object.fromEntries(siteZipEntries(store));
+    store.close();
+
+    const written = JSON.parse(new TextDecoder().decode(entries["site.json"]));
+    expect(written.formatVersion).toBe(SITE_FORMAT_VERSION);
+    const zip = readSiteZip(zipSync(entries));
+    expect(zip.sitePackage.site.formatVersion).toBe(SITE_FORMAT_VERSION);
+    expect(zip.versions.map(({ version }) => version.name)).toEqual(["First"]);
+  });
+
   it("refuses one whose site is from before the floor, and leaves out such a version (5.53)", () => {
     const older = (entries: Record<string, Uint8Array>, path: string) => {
       const site = JSON.parse(new TextDecoder().decode(entries[path]));

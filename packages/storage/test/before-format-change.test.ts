@@ -139,7 +139,12 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
     const { store, kept } = openKeeping(path);
     try {
       // Opened read-only, as the session then refuses it: nothing can write it.
-      expect(store.info).toMatchObject({ newerFormat: true, readOnly: true });
+      // A newer file's tables are its own: nothing of its site is read as it opens.
+      expect(store.info).toMatchObject({
+        newerFormat: true,
+        readOnly: true,
+        olderSiteFormat: false,
+      });
       expect(() => store.saveSite(store.readSite())).toThrow();
     } finally {
       store.close();
