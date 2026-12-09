@@ -73,6 +73,7 @@ export {
   listPath,
   type NewCollectionOptions,
   newCollection,
+  PICTURE_LINK_TYPES,
   PRESET_FIELDS,
   tagNames,
   tagPath,

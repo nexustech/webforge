@@ -228,6 +228,8 @@ export const catalogueComponentSchema = z.strictObject({
   expires: z.strictObject({ lastDayField: z.string() }).optional(),
   /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */
   listsPrices: z.literal(true).optional(),
+  /** It's made to open a page (a Hero), so its settings lead to the Header's Background (HH-1). */
+  opensPage: z.literal(true).optional(),
   /** Which of Site Settings' business facts it shows (#1995): see `businessShownBy`. */
   showsBusiness: z
     .array(

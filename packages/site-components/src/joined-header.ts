@@ -9,6 +9,14 @@ import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 const HEADER = "Header";
 
 /**
+ * Where the site's Header is in a page's Header region, `header`, shown (not hidden), or -1 where
+ * it shows none: the canvas, the export and the editor find it here (#1995).
+ */
+export function shownHeaderIn(header: readonly NodeDoc[]): number {
+  return header.findIndex((node) => node.type === HEADER && node.props.hidden !== true);
+}
+
+/**
  * The page's Header joined to its first section (HH-1), from the Header it shows (`header`, the
  * page's Header region: empty where Page Settings hide it) and its `content`: where the Header's
  * **Background** is *The first section's* and the page has a section shown. That's the first shown
@@ -25,7 +33,7 @@ export function joinedHeaderOf(
   library: ComponentLibrary,
   looks?: RenderContext["looks"],
 ): JoinedHeader | undefined {
-  const at = regions.header.findIndex((node) => node.type === HEADER && node.props.hidden !== true);
+  const at = shownHeaderIn(regions.header);
   const header = regions.header[at];
   if (header === undefined) return undefined;
   const headerDef = library.components[HEADER];
@@ -112,7 +120,7 @@ export function belowHeaderOf(
   looks?: RenderContext["looks"],
 ): string | undefined {
   const shown = (node: NodeDoc) => node.props.hidden !== true;
-  const at = regions.header.findIndex((node) => node.type === HEADER && shown(node));
+  const at = shownHeaderIn(regions.header);
   // Nothing above the page's first section: it keeps the whole window.
   if (at < 0 && !regions.header.some(shown)) return undefined;
   if (joinedHeaderOf(regions, library, looks) !== undefined) return undefined;

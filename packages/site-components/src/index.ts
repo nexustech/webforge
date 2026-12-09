@@ -53,7 +53,7 @@ export { acceptsFieldValue, fieldValueSchema, MAX_TEXT_LENGTH } from "./field-va
 export { boxFieldClasses, marginClasses, sectionPadding } from "./frame.js";
 export { secondOfOne } from "./held-once.js";
 export { ICON_NAMES, iconNameOf, isIconName, LucideIcon } from "./icons.js";
-export { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
+export { belowHeaderOf, joinedHeaderOf, shownHeaderIn } from "./joined-header.js";
 export type {
   ComponentDef,
   ComponentLibrary,

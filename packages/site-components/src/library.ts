@@ -194,6 +194,11 @@ export type ComponentDef = {
   /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */
   readonly listsPrices?: true;
   /**
+   * It's made to open a page (a Hero): as its page's first section, its settings lead to the
+   * Header's **Background** (HH-1, #1995).
+   */
+  readonly opensPage?: true;
+  /**
    * The field its title is in, which `SectionTitle` draws: a titled section's `title`, set by
    * `defineSection`. On a page with no main heading of its own, the first section with a title
    * writes it as the page's `<h1>` (#1173, `pageHeadings`). None for a component without one, or

@@ -3643,7 +3643,8 @@
       ],
       "mainHeading": {
         "field": "title"
-      }
+      },
+      "opensPage": true
     },
     "TextSection": {
       "label": "Text",

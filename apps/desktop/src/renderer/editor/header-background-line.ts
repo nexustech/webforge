@@ -1,11 +1,9 @@
 import type { EditPanelField } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { expandSharedCopies, type PageId, type SiteDoc } from "@webforge/model";
+import { shownHeaderIn } from "@webforge/site-components";
+import { CATALOGUE, kindIn } from "@webforge/site-components/catalogue-data";
 import { canvasLayout } from "./shared-layout.js";
-
-/** The Hero's type, which shows the line, and the Header's, which holds the setting. */
-const HERO = "Hero";
-const HEADER = "Header";
 
 /** What a Hero that opens its page says of the Header's **Background** (HH-1). */
 export type HeaderBackgroundLine = {
@@ -29,14 +27,16 @@ export function headerBackgroundLine(
   if (page === undefined || nodeId == null) return undefined;
   // As the canvas draws the page: a Blog design's sections come between the Header and a post.
   const layout = canvasLayout(site, pageId);
-  const at = layout.header.findIndex((node) => node.type === HEADER && node.props.hidden !== true);
+  const at = shownHeaderIn(layout.header);
   const header = layout.header[at];
   if (header === undefined) return undefined;
   const shown = layout.header
     .slice(at + 1)
     .concat(expandSharedCopies(page.doc.content, site.sharedSections))
     .find((node) => node.props.hidden !== true);
-  if (shown?.type !== HERO || shown.props.id !== nodeId) return undefined;
+  // A section made to open a page (a Hero), by what its kind declares (#1995).
+  if (shown === undefined || kindIn(CATALOGUE, shown.type)?.opensPage !== true) return undefined;
+  if (shown.props.id !== nodeId) return undefined;
   return { header: header.props.id, joined: header.props.background === "section" };
 }
 
