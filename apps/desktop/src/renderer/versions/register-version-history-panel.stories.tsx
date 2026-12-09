@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ListVersionsResult } from "../../shared/ipc/versions.js";
-import { panelStory } from "../testing/stories.js";
+import { type PanelStoryFixture, panelStory } from "../testing/stories.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
 import { createVersionList } from "./version-list.js";
 
@@ -22,15 +22,25 @@ const actions = {
 };
 
 /** The panel on a site whose versions main lists as `listed`. */
-const storyOf = (listed: ListVersionsResult) =>
-  panelStory((panels) =>
-    registerVersionHistoryPanel(
-      panels,
-      createVersionList(async () => listed),
-      actions,
-      () => undefined,
-    ),
+const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
+  panelStory(
+    (panels) =>
+      registerVersionHistoryPanel(
+        panels,
+        createVersionList(async () => listed),
+        actions,
+        () => undefined,
+      ),
+    fixture,
   );
+
+/**
+ * The height Version History has in a 960 × 600 window, the app's smallest, at 100% text: about
+ * 285 px under Undo History in the left column's bottom (#2247's review). The panels' box adds its
+ * padding (12 px a side) around it.
+ */
+const SLOT_AT_960 = 285;
+const PADDING = 24;
 
 /**
  * A site with the person's own versions and {appName}'s, newest first. The longest content (#1867):
@@ -92,6 +102,31 @@ export const VersionHistory: Story = storyOf(LISTED);
 /** The same at 125% interface text, which is the window's zoom: the same here. */
 export const At125: Story = {
   render: () => <div style={{ zoom: 1.25 }}>{storyOf(LISTED).render()}</div>,
+};
+
+/**
+ * Clean Up suggested (#2247): the site's file holds space it would give back, left from before
+ * this opening. At the height Version History has in a 960 × 600 window, so the list still shows a
+ * row under the suggestion.
+ */
+export const CleanUpSuggested: Story = storyOf(
+  { ...LISTED, cleanUpFrees: 12_582_912 },
+  { height: SLOT_AT_960 + PADDING },
+);
+
+/**
+ * The same at 125% interface text: the window's zoom, so the slot holds 285 / 1.25 CSS pixels,
+ * drawn at 285.
+ */
+export const CleanUpSuggestedAt125: Story = {
+  render: () => (
+    <div style={{ zoom: 1.25 }}>
+      {storyOf(
+        { ...LISTED, cleanUpFrees: 12_582_912 },
+        { height: Math.round(SLOT_AT_960 / 1.25) + PADDING },
+      ).render()}
+    </div>
+  ),
 };
 
 /** A new site, with no versions yet. */

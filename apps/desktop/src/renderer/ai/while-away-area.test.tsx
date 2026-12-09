@@ -63,7 +63,11 @@ function setUp(listed: readonly VersionSummary[] = [BEFORE], listing: "ok" | "fa
     preview: { openVersion: vi.fn() },
     sessionId: () => "5d1c6e2a-3b4f-4c5d-8e9f-0a1b2c3d4e5f",
     session,
-    list: { state: undefined as never, refresh: vi.fn(async () => undefined) },
+    list: {
+      state: undefined as never,
+      refresh: vi.fn(async () => undefined),
+      dismissCleanUp: vi.fn(),
+    },
     notify: { success: vi.fn(), error: vi.fn(), working: vi.fn(() => vi.fn()) },
     restart: vi.fn(),
     republish: vi.fn(),

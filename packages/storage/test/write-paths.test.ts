@@ -32,6 +32,8 @@ const READERS = [
   "readVersionManifest",
   "readVersionSite",
   "versionSpace",
+  "reclaimable",
+  "noteCleanedUp",
   "blobsReachedBy",
   "readAsset",
   "listAssets",

@@ -207,10 +207,7 @@ export function collectGarbage(
   db: Database.Database,
   keep: ReadonlySet<string> = new Set(),
 ): GarbageReport {
-  const { working, versions } = readReach(db);
-  const referenced = new Set([...working, ...keep]);
-  for (const { reached } of versions) for (const hash of reached) referenced.add(hash);
-  const unreferenced = [...blobSizes(db)].filter(([hash]) => !referenced.has(hash));
+  const unreferenced = unreferencedBlobs(db, keep);
   // Assets first: their foreign key keeps a blob from being deleted while a row points at it.
   const { changes: assets } = db
     .prepare("DELETE FROM assets WHERE blob_hash IN (SELECT value FROM json_each(?))")
@@ -222,6 +219,20 @@ export function collectGarbage(
     bytes += size;
   }
   return { blobs: unreferenced.length, bytes, assets };
+}
+
+/**
+ * The blobs {@link collectGarbage} would delete, with their sizes, keeping `keep`: what nothing in
+ * the working copy or any version refers to. Only reads.
+ */
+export function unreferencedBlobs(
+  db: Database.Database,
+  keep: ReadonlySet<string> = new Set(),
+): (readonly [hash: string, bytes: number])[] {
+  const { working, versions } = readReach(db);
+  const referenced = new Set([...working, ...keep]);
+  for (const { reached } of versions) for (const hash of reached) referenced.add(hash);
+  return [...blobSizes(db)].filter(([hash]) => !referenced.has(hash));
 }
 
 /** How much of the file the versions take (4.6). */

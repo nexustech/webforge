@@ -23,6 +23,12 @@ import { registriesForTest, sessionWith, type TestRegistries } from "./fixtures.
 /** What a story starts from: the site (a new site's starter page by default). */
 export type StoryFixture = { readonly site?: SiteDoc };
 
+/**
+ * A panel story's options: its site, and the height of the box the panels sit in, in CSS pixels,
+ * for a panel shown at a slot's real height (640 when left out).
+ */
+export type PanelStoryFixture = StoryFixture & { readonly height?: number };
+
 /** A story that draws itself, for a story file's `render`. */
 export type DrawnStory = { readonly render: () => ReactElement };
 
@@ -58,9 +64,11 @@ export type RegisterPanel = (
 function PanelHost({
   register,
   site,
+  height,
 }: {
   readonly register: RegisterPanel;
   readonly site?: SiteDoc;
+  readonly height?: number;
 }) {
   const [registries] = useState(registriesForTest);
   const [session] = useState(() => sessionWith(site));
@@ -79,6 +87,7 @@ function PanelHost({
           page: the visual tests wait for "ready" (#365). */}
       <div
         className="flex h-[640px] gap-3 bg-background p-3 text-foreground"
+        style={height === undefined ? undefined : { height }}
         data-story-state={panels.length === 0 ? "drawing" : "ready"}
       >
         {panels.map(({ id, title, component: Panel }) => (
@@ -104,7 +113,7 @@ function PanelHost({
  *
  * @example export const Layers: Story = panelStory((panels, session) => registerLayersPanel(panels, session));
  */
-export function panelStory(register: RegisterPanel, fixture: StoryFixture = {}): DrawnStory {
+export function panelStory(register: RegisterPanel, fixture: PanelStoryFixture = {}): DrawnStory {
   return { render: () => <PanelHost register={register} {...fixture} /> };
 }
 
