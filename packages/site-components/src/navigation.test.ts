@@ -351,4 +351,11 @@ describe("highlightsSectionInView (5.10b)", () => {
     };
     expect(highlightsSectionInView(pagesOnly, header({}))).toBe(false);
   });
+
+  it("reads the option from the Header shown, not another node with the field (#1995)", () => {
+    const bar = { type: "AnnouncementBar", props: { id: "bar", sectionHighlight: false } };
+    expect(highlightsSectionInView(withSection, [bar, ...header({})])).toBe(true);
+    const hidden = header({ sectionHighlight: false, hidden: true });
+    expect(highlightsSectionInView(withSection, hidden)).toBe(true);
+  });
 });

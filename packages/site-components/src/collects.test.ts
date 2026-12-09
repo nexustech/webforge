@@ -24,4 +24,13 @@ describe("collectsOf (#1643)", () => {
     // With no default either, it isn't the value `when` asks for.
     expect(collectsOf(signup, {})).toBeUndefined();
   });
+
+  it("lets a toggle govern it, by `true` or `false` (#1995)", () => {
+    const toggled: Collects = { what: "message", when: { asks: true } };
+    expect(collectsOf(toggled, { asks: true })).toBe(toggled);
+    expect(collectsOf(toggled, { asks: false })).toBeUndefined();
+    expect(collectsOf(toggled, {}, { asks: true })).toBe(toggled);
+    // A toggle's value isn't its text.
+    expect(collectsOf(toggled, { asks: "true" })).toBeUndefined();
+  });
 });

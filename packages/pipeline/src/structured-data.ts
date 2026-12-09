@@ -7,7 +7,12 @@ import {
   type SitePage,
   type SiteSnapshot,
 } from "@webforge/model";
-import { type ComponentLibrary, walkNodes } from "@webforge/site-components";
+import { type ComponentDef, type ComponentLibrary, walkNodes } from "@webforge/site-components";
+import {
+  type BusinessFact,
+  businessShownBy,
+  kindIn,
+} from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { postalAddressOf, postalAddressSchema } from "./postal-address.js";
 import { searchable, siteAddress } from "./site-files.js";
@@ -96,8 +101,8 @@ export const blogPostingSchema = z.strictObject({
   }),
 });
 
-/** The contact details a page can show, by their Site Settings key. */
-const CONTACT_KEYS = ["contact.address", "contact.phone", "contact.email"] as const;
+/** A contact detail a page can show, by its Site Settings key. */
+type ContactKey = Exclude<BusinessFact, "hours">;
 
 /** What a page shows of the business: its opening hours, and which of its contact details. */
 type Shown = { readonly hours: boolean; readonly contact: ReadonlySet<string> };
@@ -112,18 +117,12 @@ function shownOn(nodes: readonly NodeDoc[], library: ComponentLibrary): Shown {
   let hours = false;
   const contact = new Set<string>();
   walkNodes(nodes, library, (node) => {
-    if (node.type === "ContactDetails") {
-      if (node.props.showHours !== false) hours = true;
-      if (node.props.showContact !== false) for (const key of CONTACT_KEYS) contact.add(key);
-    }
-    // Contact buttons link to Site Settings' phone and email where they have none of their own,
-    // as a button bound to one would (6.16d).
-    if (node.type === "ContactButtons") {
-      const unset = (value: unknown) => typeof value !== "string" || value.trim() === "";
-      if (node.props.call !== false && unset(node.props.phone)) contact.add("contact.phone");
-      if (node.props.email !== false && unset(node.props.emailAddress)) {
-        contact.add("contact.email");
-      }
+    // What each kind declares it shows of Site Settings, by its own fields (#1995): *Opening hours
+    // and contact*, and Contact buttons where they have no phone or email of their own (6.16d).
+    const kind = kindIn(library.components, node.type);
+    for (const fact of businessShownBy(kind?.showsBusiness, node.props, kind?.defaults)) {
+      if (fact === "hours") hours = true;
+      else contact.add(fact);
     }
     const bindings = node.props.bindings;
     if (bindings !== undefined) {
@@ -155,17 +154,29 @@ function businessKindOf(site: SiteSnapshot): string | undefined {
 }
 
 /**
- * The first page search engines may show that has a section of type `type`, not hidden: the
- * contact page by its *Opening hours and contact*, whatever it is called ("Visit us", "Contact"),
- * and a restaurant's menu by its price list.
+ * The first page search engines may show that has a section, not hidden, whose kind `declares`
+ * says so, by what it declares in `library` (#1995): the contact page by its opening hours
+ * (*Opening hours and contact*), whatever it is called ("Visit us", "Contact"), and a restaurant's
+ * menu by its price list.
  */
-function firstPageWith(site: SiteSnapshot, type: string): SitePage | undefined {
-  return site.pages.find(
-    (page) =>
-      searchable(page) &&
-      page.doc.content.some((node) => node.type === type && node.props.hidden !== true),
-  );
+function firstPageWith(
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  declares: (kind: ComponentDef) => boolean,
+): SitePage | undefined {
+  const counts = (node: NodeDoc) => {
+    const kind = kindIn(library.components, node.type);
+    return node.props.hidden !== true && kind !== undefined && declares(kind);
+  };
+  return site.pages.find((page) => searchable(page) && page.doc.content.some(counts));
 }
+
+/** A kind that lists prices: a restaurant's menu page's. */
+const listsPrices = (kind: ComponentDef) => kind.listsPrices === true;
+
+/** A kind that shows the business's opening hours: the contact page's. */
+const showsHours = (kind: ComponentDef) =>
+  kind.showsBusiness?.some((shown) => shown.fact === "hours") === true;
 
 /** Options of {@link structuredData}. */
 type StructuredDataOptions = {
@@ -259,7 +270,10 @@ export function structuredData({
     return posting.success ? [jsonLd(posting.data)] : [];
   }
   const home = page.path === "index";
-  if ((!home && page.path !== firstPageWith(site, "ContactDetails")?.path) || !searchable(page)) {
+  if (
+    (!home && page.path !== firstPageWith(site, library, showsHours)?.path) ||
+    !searchable(page)
+  ) {
     return [];
   }
   const address = siteAddress(site);
@@ -281,13 +295,14 @@ export function structuredData({
   if (kind === undefined) return tags;
   const shown = shownOn(nodes, library);
   /** A contact detail from Site Settings, when the page shows it. */
-  const shownValue = (key: (typeof CONTACT_KEYS)[number]) =>
-    shown.contact.has(key) ? settings[key] : undefined;
+  const shownValue = (key: ContactKey) => (shown.contact.has(key) ? settings[key] : undefined);
   const typed = shownValue("contact.address");
   const postal = typed === undefined ? undefined : postalAddressOf(typed, site.language);
   const hours = shown.hours ? (site.openingHours ?? []) : [];
   const menuPage =
-    kind === "Restaurant" && address !== undefined ? firstPageWith(site, "Pricing") : undefined;
+    kind === "Restaurant" && address !== undefined
+      ? firstPageWith(site, library, listsPrices)
+      : undefined;
   const sameAs = (site.socialProfiles ?? []).map((profile) => profile.url);
   const business = businessDataSchema.safeParse({
     "@context": "https://schema.org",

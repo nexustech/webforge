@@ -19,6 +19,8 @@ const LAST_DAY = /^\d{4}-\d{2}-\d{2}$/;
  */
 const announcementBar = defineSection({
   label: t("section.announcementBar"),
+  // Its last day, after which Site Check tips to delete it (6.4, #1995).
+  expires: { lastDayField: "lastDay" },
   name: "announcement-bar",
   category: t("category.basic"),
   // One line of text, no title: no Text controls for one.

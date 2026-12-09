@@ -1,17 +1,22 @@
 import { eachElement, type SiteDoc } from "@webforge/model";
+import { type Catalogue, kindIn, ownCodeOf } from "@webforge/site-components/catalogue-data";
 import { type UsedSelectors, unusedCssRules } from "../css-rules.js";
 import type { CheckRule, Finding } from "../types.js";
 
 /**
  * `used` with every word of the site's own code (Custom Code elements, `custom.js`, the HTML of
- * every page) as a class and an id too: a script may add the class, or the HTML have the id.
+ * every page) as a class and an id too: a script may add the class, or the HTML have the id. An
+ * element's own code is found by what its kind declares in `catalogue` (#1995).
  */
-export function withCodeWords(site: SiteDoc, used: UsedSelectors): UsedSelectors {
+export function withCodeWords(
+  site: SiteDoc,
+  used: UsedSelectors,
+  catalogue: Catalogue,
+): UsedSelectors {
   const code = [site.code.js, site.code.head, site.code.bodyEnd];
   eachElement(site, (node) => {
-    if (node.type === "CustomCode" && typeof node.props.code === "string") {
-      code.push(node.props.code);
-    }
+    const own = ownCodeOf(kindIn(catalogue, node.type), node.props);
+    if (own !== undefined) code.push(own);
   });
   const words = code.join("\n").match(/[\w-]+/g) ?? [];
   return {
@@ -32,9 +37,9 @@ export const unusedCssRulesRule: CheckRule = {
   id: "unusedCssRules",
   level: "tip",
   onlyWhenFound: true,
-  check: ({ site, usedSelectors }) => {
+  check: ({ site, usedSelectors, catalogue }) => {
     if (usedSelectors === undefined || site.code.css.trim() === "") return [];
-    const used = withCodeWords(site, usedSelectors);
+    const used = withCodeWords(site, usedSelectors, catalogue);
     // One finding for each selector, however many rules repeat it (at the top level and in a
     // @media): the key names it, and Ignore covers all of them.
     const selectors = new Set(unusedCssRules(site.code.css, used).map((rule) => rule.selector));

@@ -89,6 +89,12 @@ function ContactButton({
  */
 const contactButtons = defineSection({
   label: t("section.contactButtons"),
+  // Site Settings' phone and email, each while its button is on and it has none of its own
+  // (6.16d): the page's structured data says what the page shows (#1995).
+  showsBusiness: [
+    { fact: "contact.phone", off: "call", ownField: "phone" },
+    { fact: "contact.email", off: "email", ownField: "emailAddress" },
+  ],
   name: "contact-buttons",
   category: t("category.contact"),
   // Buttons only: no title, no background image.
