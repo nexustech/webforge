@@ -23,9 +23,14 @@ test.beforeEach(async () => {
     .getByRole("button", { name: "Hero" })
     .click();
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand");
-  // The pointer leaves the list: resting on the Hero's button, it opens the section's preview card
-  // a moment later, over the canvas, where it would take the next click (#2219).
+  // The section's preview card must not open over the canvas, where it would take the next click
+  // (#2219). Two things open it, each after a delay: the pointer resting on the Hero's button, and
+  // the keyboard's focus on it (Radix's trigger, 400 ms on). So the pointer leaves the list, which
+  // ends the first's wait, and the focus leaves whatever has it, which ends the second's; the
+  // click lands on Puck's handle over the button, so here the focus is still on the Sections tab.
+  // With neither waiting, the card is closed and stays so.
   await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(page.locator('[data-slot="hover-card-content"]')).toHaveCount(0);
 });
 
@@ -54,12 +59,18 @@ async function selectHeroAwayFromText() {
   await expect
     .poll(
       () =>
-        page.evaluate(
-          () => document.activeElement === document.querySelector(".editor__canvas iframe"),
-        ),
+        page.evaluate(() => {
+          const active = document.activeElement;
+          if (active === document.querySelector(".editor__canvas iframe"))
+            return "the canvas frame";
+          if (active === null) return "nothing";
+          // What has it instead, so a failure says (#20).
+          const classes = active.getAttribute("class");
+          return `${active.tagName.toLowerCase()}${classes === null ? "" : ` (${classes})`}`;
+        }),
       { message: "the canvas frame has the keyboard's focus" },
     )
-    .toBe(true);
+    .toBe("the canvas frame");
   await expect(right().getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
   // The canvas has drawn the selection, as someone sees it before typing.
   await expect(actionBar()).toBeVisible();
