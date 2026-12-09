@@ -220,17 +220,33 @@ export async function jobsOf(spent: Counted, run: string): Promise<Job[]> {
 }
 
 /**
+ * The `gh` arguments that read job `id`'s log. A log prints colours, which `gh api` won't pass on
+ * without being told to.
+ */
+export function logArgs(id: string | number): string[] {
+  return ["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${id}/logs`];
+}
+
+/**
  * Job `id`'s log, or `undefined` when GitHub no longer has it or won't give it, for the caller to
  * count and say. A spent budget throws instead: a partial report would look whole.
  */
 export function readLog(spent: Counted, id: string): Promise<string | undefined> {
-  return (
-    spent
-      // A log prints colours, which `gh api` won't pass on without being told to.
-      .call(["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${id}/logs`])
-      .catch((error: unknown) => {
-        if (error instanceof BudgetSpent) throw error;
-        return undefined;
-      })
-  );
+  return spent.call(logArgs(id)).catch((error: unknown) => {
+    if (error instanceof BudgetSpent) throw error;
+    return undefined;
+  });
+}
+
+const ESCAPES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
+/**
+ * A log line's text: without its colours, a trailing carriage return, the job's and step's names
+ * (`gh run view --log` puts them first, each ending in a tab) or GitHub's time stamp.
+ */
+export function logLineText(line: string): string {
+  const plain = line.replace(ESCAPES, "").replace(/\r$/, "");
+  return plain
+    .slice(plain.lastIndexOf("\t") + 1)
+    .replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?/, "");
 }

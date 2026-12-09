@@ -179,8 +179,10 @@ export const templates = {
   "quickStart.colours.noColours": "No colours could be found in that image. Try another one.",
   "quickStart.colours.colour": "My brand colour",
   "quickStart.details": "Contact details",
+  // Each field says it may be left empty (UR-4, #1757), and the dialog's subtitle that every
+  // question is optional: this says only what an empty one does.
   "quickStart.detailsText":
-    "Optional. Anything left empty keeps the template's sample, which Site Check points out before you publish.",
+    "Anything left empty keeps the template's sample, which Site Check points out before you publish.",
   "quickStart.searchNote":
     "{appName} writes these details into the site so search engines can show them. With the web address, it adds a sitemap too.",
   // The business types templates are grouped by (UX-29).

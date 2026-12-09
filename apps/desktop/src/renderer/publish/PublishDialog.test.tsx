@@ -359,9 +359,9 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const added = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     // Folded under More Options (#1172).
     await user.click(added.getByRole("button", { name: "More Options" }));
-    expect((added.getByLabelText("Web address", { exact: true }) as HTMLInputElement).value).toBe(
-      "https://www.rosasbakery.co.uk",
-    );
+    expect(
+      (added.getByLabelText("Web address (optional)", { exact: true }) as HTMLInputElement).value,
+    ).toBe("https://www.rosasbakery.co.uk");
     // Nothing changed: Back goes at once.
     await user.click(added.getByRole("button", { name: "Back" }));
 
@@ -369,9 +369,9 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const edited = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.click(edited.getByRole("button", { name: "More Options" }));
     // It has none of its own: the site's isn't put in its place.
-    expect((edited.getByLabelText("Web address", { exact: true }) as HTMLInputElement).value).toBe(
-      "",
-    );
+    expect(
+      (edited.getByLabelText("Web address (optional)", { exact: true }) as HTMLInputElement).value,
+    ).toBe("");
   });
 
   it("edits a destination, keeping its saved password when none is typed", async () => {
@@ -382,8 +382,12 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
 
     const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await user.click(form.getByRole("button", { name: "More Options" }));
-    expect((form.getByLabelText("Name", { exact: true }) as HTMLInputElement).value).toBe("Live");
-    expect((form.getByLabelText("Password", { exact: true }) as HTMLInputElement).value).toBe("");
+    expect(
+      (form.getByLabelText("Name (optional)", { exact: true }) as HTMLInputElement).value,
+    ).toBe("Live");
+    expect(
+      (form.getByLabelText("Password (optional)", { exact: true }) as HTMLInputElement).value,
+    ).toBe("");
     await user.click(form.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>

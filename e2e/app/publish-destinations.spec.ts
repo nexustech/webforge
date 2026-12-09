@@ -47,12 +47,12 @@ async function addTestHost(page: Page, sftp: Awaited<ReturnType<typeof startSftp
   // The rest is folded (#1172).
   await form.getByRole("button", { name: "More Options" }).click();
   await form.getByLabel("Connection", { exact: true }).selectOption("sftp");
-  await form.getByLabel("Port", { exact: true }).fill(String(sftp.port));
+  await form.getByLabel("Port (optional)", { exact: true }).fill(String(sftp.port));
   await form.getByLabel("Folder", { exact: true }).fill("/site");
-  await form.getByLabel("Name", { exact: true }).fill("Test host");
+  await form.getByLabel("Name (optional)", { exact: true }).fill("Test host");
   // No web address, though the form starts with Site Settings' (#1014): the live check then
   // reaches no other website.
-  await form.getByLabel("Web address", { exact: true }).fill("");
+  await form.getByLabel("Web address (optional)", { exact: true }).fill("");
   await form.getByRole("button", { name: "Test Connection" }).click();
   await form.getByRole("button", { name: "Trust This Host" }).click();
   await expect(form.getByText(/Connected/)).toBeVisible();
@@ -90,9 +90,9 @@ test("starts the host form at the site's web address, and tests only a filled-in
     .click();
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
   // The address from Site Settings, not asked for again: folded under More Options (#1172).
-  await expect(form.getByLabel("Web address", { exact: true })).toHaveCount(0);
+  await expect(form.getByLabel("Web address (optional)", { exact: true })).toHaveCount(0);
   await form.getByRole("button", { name: "More Options" }).click();
-  await expect(form.getByLabel("Web address", { exact: true })).toHaveValue(
+  await expect(form.getByLabel("Web address (optional)", { exact: true })).toHaveValue(
     "https://www.rosas-bakery.example",
   );
 
@@ -161,10 +161,12 @@ test("adds an SFTP destination and keeps its password in the keychain, never the
   await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await form.getByRole("button", { name: "More Options" }).click();
   await form.getByLabel("Connection", { exact: true }).selectOption("sftp");
-  await form.getByLabel("Port", { exact: true }).fill(String(server.port));
+  await form.getByLabel("Port (optional)", { exact: true }).fill(String(server.port));
   await form.getByLabel("Folder", { exact: true }).fill("/site");
-  await form.getByLabel("Name", { exact: true }).fill("Test host");
-  await form.getByLabel("Web address", { exact: true }).fill("https://www.rosas-bakery.example");
+  await form.getByLabel("Name (optional)", { exact: true }).fill("Test host");
+  await form
+    .getByLabel("Web address (optional)", { exact: true })
+    .fill("https://www.rosas-bakery.example");
   // The host's key is trusted the first time, then the sign-in tested.
   await form.getByRole("button", { name: "Test Connection" }).click();
   await form.getByRole("button", { name: "Trust This Host" }).click();

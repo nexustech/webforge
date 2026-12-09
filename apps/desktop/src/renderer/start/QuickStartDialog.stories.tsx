@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { optionalLabel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
@@ -125,7 +126,7 @@ export const DetailsProblem: Story = {
   args: { initialStep: "details" },
   play: async ({ canvasElement }) => {
     const body = dialog(canvasElement);
-    fireEvent.change(await body.findByLabelText(t("site.settings.webAddress")), {
+    fireEvent.change(await body.findByLabelText(optionalLabel(t("site.settings.webAddress"))), {
       target: { value: "http://rosas.example" },
     });
     await userEvent.click(body.getByRole("button", { name: t("quickStart.create") }));
