@@ -734,12 +734,15 @@ export class ProjectSession {
           keep: [...keep],
           vacuum: "always",
         });
+        // Once its collection has committed, nothing this sitting left is unreferenced any more,
+        // and a VACUUM may have numbered the blobs afresh: what's there now is the suggestion's
+        // new mark. Not when the collection itself failed: this sitting's leftovers are still there,
+        // and must stay above the mark, uncounted (#2255).
+        if (cleaned.status === "cleaned" || cleaned.collected === true) store.noteCleanedUp();
         if (cleaned.status === "failed") {
           log.error("Webforge could not clean up a site file");
           return { status: "failed", reason: "unknown" };
         }
-        // Its VACUUM may number the blobs afresh: what's there now is the suggestion's new mark.
-        store.noteCleanedUp();
         return { status: "cleaned", freedBytes: cleaned.freedBytes };
       } finally {
         if (this.#writing === writing) this.#writing = undefined;
