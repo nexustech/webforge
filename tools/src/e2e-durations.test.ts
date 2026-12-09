@@ -201,13 +201,17 @@ describe("headroom", () => {
   });
 
   it("says a system with no run of its parts has unknown headroom", () => {
-    const { lines, over } = headroom([
-      ...whole(600).filter((each) => each.system !== "macos"),
-      time("macos", 1, 4, 1530, 7),
-    ]);
+    const { lines, over, unknown } = headroom(
+      [...whole(600).filter((each) => each.system !== "macos"), time("macos", 1, 4, 1530, 7)],
+      100,
+    );
     expect(over).toBe(0);
+    expect(unknown).toBe(1);
     expect(lines).toContain(
       "  macos: no measured run has its 5 parts, so its headroom is unknown; 1 run with other groups left out.",
+    );
+    expect(lines.at(-1)).toBe(
+      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs.",
     );
   });
 });
@@ -316,6 +320,23 @@ describe("main", () => {
     expect(printed).toContain("    app-1: 1200 s in run 100, 66.7%");
     expect(printed.at(-1)).toMatch(
       /^Measured in \d+ GitHub API calls; e2e\/app-durations\.json is unchanged\.$/,
+    );
+  });
+
+  it("with --check, fails when a system's headroom is unknown", async () => {
+    // Every macOS part fails: its times are kept from the file, but nothing measures its headroom.
+    const { gh } = fakeGh(3, () => 60, "macos-latest");
+    const printed: string[] = [];
+    await expect(
+      main(["--runs", "3", "--check"], {
+        gh,
+        print: (text) => printed.push(text),
+        write: () => undefined,
+        existing: () => before,
+      }),
+    ).rejects.toThrow("A system's headroom is unknown");
+    expect(printed).toContain(
+      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs.",
     );
   });
 

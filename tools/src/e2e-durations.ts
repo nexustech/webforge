@@ -17,8 +17,8 @@
 // It also prints each app part's slowest run of those against Playwright's limit on its system
 // (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
 // part far slower than the rest, so a fair share can still meet the limit (#2224). `--check`
-// does only that, writing nothing and failing when a part is over, for the weekly look back. It
-// reads passing runs only, so a part that ran out of time isn't among them: that one failed its
+// does only that, writing nothing and failing when a part is over, or when a system has no passing
+// run of its current groups to measure, for the weekly look back. It reads passing runs only, so a part that ran out of time isn't among them: that one failed its
 // run, and a nightly failure is reported on its `found-by/ci` issue (#2215).
 //
 // Usage (the root "e2e-durations" script):
@@ -26,6 +26,7 @@
 //   --runs <n>       each system's runs to take the median over, 10 by default
 //   --max-calls <n>  the most GitHub API calls it may make, 400 by default
 //   --check          print each part's headroom, write nothing, and fail when one is over 75%
+//                    or a system's is unknown (no passing run of its current groups)
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
@@ -212,19 +213,24 @@ export const HEADROOM = 0.75;
 
 /**
  * Each app part's slowest run in `times` against Playwright's limit on its system
- * ({@link SUITE_MINUTES}), a line a part, and how many took over {@link HEADROOM} of it. A
+ * ({@link SUITE_MINUTES}), a line a part, how many took over {@link HEADROOM} of it, and how many
+ * systems' headroom is unknown, each with a closing warning. A
  * runner's speed varies, so a part balanced to a fair share can still meet the limit (#2224).
  *
  * Only runs with the system's {@link GROUPS} parts count: a run from before GROUPS changed ran other
  * groups, under the limit of its day, and is only said to be left out. A system with no such run
- * is said to be unknown. A part's time is its tests' summed, a little under Playwright's own clock
+ * is unknown: a check that passed on what it never measured would hide it. A part's time is its tests' summed, a little under Playwright's own clock
  * (10–15 s on the slow macOS parts of #2224). Only passing runs are measured, so a part that ran
  * out of time isn't here: it failed its run, and a nightly one is reported on its `found-by/ci`
  * issue (#2215).
  */
-export function headroom(times: readonly PartTime[]): {
+export function headroom(
+  times: readonly PartTime[],
+  lookedAt: number = RUNS_LOOKED_AT,
+): {
   readonly lines: string[];
   readonly over: number;
+  readonly unknown: number;
 } {
   /** A share as a percentage to a tenth, as it's printed and compared. */
   const percent = (share: number) => Math.round(share * 1000) / 10;
@@ -232,6 +238,7 @@ export function headroom(times: readonly PartTime[]): {
   const limit = percent(HEADROOM);
   const lines = [`Each app part's slowest run against Playwright's limit (${limit}% at most):`];
   let over = 0;
+  const unknown: System[] = [];
   for (const system of SYSTEMS) {
     const groups = GROUPS[system];
     const minutes = SUITE_MINUTES[system];
@@ -244,6 +251,7 @@ export function headroom(times: readonly PartTime[]): {
       lines.push(
         `  ${system}: no measured run has its ${groups} parts, so its headroom is unknown${leftOut}.`,
       );
+      unknown.push(system);
       continue;
     }
     const runs = new Set(current.map((time) => time.run)).size;
@@ -271,7 +279,12 @@ export function headroom(times: readonly PartTime[]): {
       `Warning: ${over} part${over === 1 ? "'s" : "s'"} slowest run took over ${limit}% of the limit: rebalance, add a group or raise the limit (#2224).`,
     );
   }
-  return { lines, over };
+  for (const system of unknown) {
+    lines.push(
+      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} runs.`,
+    );
+  }
+  return { lines, over, unknown: unknown.length };
 }
 
 /** What {@link main} runs with: the real `gh`, pauses and files unless a test gives others. */
@@ -433,8 +446,13 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   for (const line of room.lines) print(line);
   if (check) {
     print(`Measured in ${spent.used()} GitHub API calls; ${DURATIONS_FILE} is unchanged.`);
-    if (room.over > 0)
-      throw new Error(`An app part's slowest run took over ${HEADROOM * 100}% of its limit.`);
+    if (room.over > 0 || room.unknown > 0) {
+      throw new Error(
+        room.over > 0
+          ? `An app part's slowest run took over ${HEADROOM * 100}% of its limit.`
+          : "A system's headroom is unknown: no passing run of its current groups was measured.",
+      );
+    }
     return;
   }
   const durations = durationsSchema.parse({ measured, seconds });
