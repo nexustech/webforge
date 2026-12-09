@@ -3,7 +3,7 @@
   "category": "services",
   "example": false,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "Hartley Advisory",
@@ -14,9 +14,9 @@
         "profiles": []
       },
       "contact": {
-        "openingHours": [],
         "email": "hello@example.com",
-        "phone": "+44 20 7946 0000"
+        "phone": "+44 20 7946 0000",
+        "openingHours": []
       },
       "search": {
         "allowIndexing": true,
@@ -26,9 +26,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -238,6 +235,7 @@
           "h": 27
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Lora",
@@ -246,6 +244,10 @@
         "body": {
           "family": "Work Sans",
           "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Lora",
+          "fallback": "serif"
         }
       },
       "radius": {
@@ -393,6 +395,7 @@
             {
               "type": "Hero",
               "props": {
+                "id": "hero-1",
                 "variant": "split",
                 "colors": "page",
                 "alignment": "left",
@@ -407,12 +410,14 @@
                 "image": {
                   "mediaId": "M2aG1VvmAmNFa5X2"
                 },
-                "id": "hero-1"
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
               "type": "Features",
               "props": {
+                "id": "features-2",
                 "variant": "cards",
                 "colors": "page",
                 "title": "How I can help",
@@ -446,13 +451,13 @@
                     }
                   }
                 ],
-                "id": "features-2",
                 "hover": "shadow"
               }
             },
             {
               "type": "Testimonials",
               "props": {
+                "id": "testimonials-3",
                 "variant": "cards",
                 "colors": "page",
                 "title": "What clients say",
@@ -484,13 +489,13 @@
                       "role": "Founder, Price & Daughters"
                     }
                   }
-                ],
-                "id": "testimonials-3"
+                ]
               }
             },
             {
               "type": "CallToAction",
               "props": {
+                "id": "calltoaction-4",
                 "variant": "banner",
                 "colors": "inverse",
                 "title": "Not sure where to start?",
@@ -500,8 +505,7 @@
                   "kind": "page",
                   "pageId": "5pvnZYpDDLeQ1PJz",
                   "newTab": false
-                },
-                "id": "calltoaction-4"
+                }
               }
             }
           ]
@@ -546,7 +550,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -570,6 +575,7 @@
             {
               "type": "Pricing",
               "props": {
+                "id": "pricing-5",
                 "variant": "cards",
                 "colors": "page",
                 "title": "Ways to work together",
@@ -629,8 +635,7 @@
                       "badge": ""
                     }
                   }
-                ],
-                "id": "pricing-5"
+                ]
               }
             },
             {
@@ -684,6 +689,7 @@
             {
               "type": "Faq",
               "props": {
+                "id": "faq-6",
                 "variant": "accordion",
                 "colors": "page",
                 "title": "Questions",
@@ -720,8 +726,7 @@
                       "answer": "<p>By bank transfer, monthly for the adviser service and on completion for the rest.</p>"
                     }
                   }
-                ],
-                "id": "faq-6"
+                ]
               }
             }
           ]
@@ -745,19 +750,20 @@
             {
               "type": "TextImage",
               "props": {
+                "id": "textimage-7",
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "About me",
                 "text": "<p>I'm Jo Hartley. I ran a family business for twelve years before I started advising others, so I know what it's like to sign the cheques.</p><p>Since 2015 I've helped more than 200 small businesses plan better, price with confidence and grow without losing what makes them good.</p>",
                 "image": {
                   "mediaId": "ut1J6IfE4SpnxU8G"
-                },
-                "id": "textimage-7"
+                }
               }
             },
             {
               "type": "Stats",
               "props": {
+                "id": "stats-8",
                 "variant": "row",
                 "colors": "inverse",
                 "title": "In numbers",
@@ -788,7 +794,6 @@
                     }
                   }
                 ],
-                "id": "stats-8",
                 "lookCase": "uppercase"
               }
             }
@@ -813,24 +818,24 @@
             {
               "type": "ContactForm",
               "props": {
+                "id": "contactform-9",
                 "colors": "page",
                 "title": "Book a free call",
                 "text": "<p>Tell me a little about your business and what's on your mind. I'll reply within one working day.</p>",
                 "askPhone": true,
-                "buttonLabel": "Send",
-                "id": "contactform-9"
+                "buttonLabel": "Send"
               }
             },
             {
               "type": "ContactDetails",
               "props": {
+                "id": "contactdetails-10",
                 "variant": "split",
                 "colors": "inverse",
                 "title": "Or get in touch directly",
                 "text": "<p>I'm happy to talk things through on the phone.</p>",
                 "showHours": false,
-                "showContact": true,
-                "id": "contactdetails-10"
+                "showContact": true
               }
             }
           ]
@@ -857,30 +862,31 @@
       "items": [
         {
           "id": "jB4JIUmrtrSmfHvK",
+          "hidden": false,
           "kind": "page",
-          "pageId": "jCUMUx5lXz9bV2pE",
-          "hidden": false
+          "pageId": "jCUMUx5lXz9bV2pE"
         },
         {
           "id": "HKUoXkAUGUtoi3Pn",
+          "hidden": false,
           "kind": "page",
-          "pageId": "HPBEA4fY5A4bVDE0",
-          "hidden": false
+          "pageId": "HPBEA4fY5A4bVDE0"
         },
         {
           "id": "Ff9QwevPqEIq3yLV",
+          "hidden": false,
           "kind": "page",
-          "pageId": "W6X2OTQVLebmagIt",
-          "hidden": false
+          "pageId": "W6X2OTQVLebmagIt"
         },
         {
           "id": "SwKUW4dQpqNWrPvd",
+          "hidden": false,
           "kind": "page",
-          "pageId": "5pvnZYpDDLeQ1PJz",
-          "hidden": false
+          "pageId": "5pvnZYpDDLeQ1PJz"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }
