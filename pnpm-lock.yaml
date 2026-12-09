@@ -549,6 +549,9 @@ importers:
       '@webforge/engine':
         specifier: workspace:*
         version: link:../packages/engine
+      '@webforge/history':
+        specifier: workspace:*
+        version: link:../packages/history
       '@webforge/model':
         specifier: workspace:*
         version: link:../packages/model

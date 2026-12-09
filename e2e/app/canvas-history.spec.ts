@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { DRAWER_ITEM, RICH_TEXT } from "@webforge/engine/puck-dom";
+import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
@@ -242,8 +243,11 @@ test.describe("Puck canvas with Webforge history", () => {
       canvas()
         .locator(".site-text")
         .evaluate((element) => element.textContent);
+    let typedMs = 0;
     try {
+      const started = Date.now();
       await page.keyboard.type(" Indeed.", { delay: 20 });
+      typedMs = Date.now() - started;
       // Puck has passed the last keystrokes on (after 50 ms), but React hasn't rendered them yet.
       await new Promise((resolve) => setTimeout(resolve, 300));
       await page.keyboard.press("ControlOrMeta+z");
@@ -255,14 +259,17 @@ test.describe("Puck canvas with Webforge history", () => {
       );
     }
 
-    // How many steps the typing made: one, or more where a slow runner's pause of a second split it
-    // (D1, #2241). A split at a pause, never at each keystroke or word: 1 to 3.
+    // How many steps the typing made. A pause of a second starts a new one (the editor's
+    // TYPING_PAUSE_MS, the history's coalescing window), timed by the keystrokes (#307), so no gap
+    // between them can be longer than the whole typing: typed faster than that, it's exactly one
+    // step, which catches keystrokes split by when they arrived (#307, PR #308) or at each word.
+    // Typed slower, as on a slow runner (#2241), one more step for each whole pause it had room for.
     const labels = await steps().allTextContents();
     const typing = labels.length - 1;
-    expect(typing, `the typing made ${typing} steps: ${labels.join(", ")}`).toBeGreaterThanOrEqual(
-      1,
-    );
-    expect(typing, `the typing made ${typing} steps: ${labels.join(", ")}`).toBeLessThanOrEqual(3);
+    const most = Math.min(3, 1 + Math.floor(typedMs / COALESCE_WINDOW_MS));
+    const made = `the typing took ${typedMs} ms and made ${typing} steps: ${labels.join(", ")}`;
+    expect(typing, made).toBeGreaterThanOrEqual(1);
+    expect(typing, made).toBeLessThanOrEqual(most);
     await expectSteps(
       Array(typing).fill("Edited Text text"),
       typing === 1 ? "Opened page" : "Edited Text text",
