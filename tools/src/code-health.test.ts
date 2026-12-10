@@ -51,12 +51,12 @@ describe("pnpm code-health (#2276)", () => {
     expect(packageOf("tools/src/run.ts")).toBe("tools");
   });
 
-  it("reads jscpd's absolute paths on Windows, which carry the long-path prefix", () => {
+  it("reads a Windows long path, which a path can come back with", () => {
     expect(withoutLongPrefix("\\\\?\\C:\\repo\\a.ts")).toBe("C:\\repo\\a.ts");
     expect(withoutLongPrefix("/repo/a.ts")).toBe("/repo/a.ts");
   });
 
-  it("measures a checkout: lines, packages, large files, duplicates of 10 lines or more, guards", () => {
+  it("measures a checkout: lines, packages, large files, duplicates of 10 lines or more, guards", async () => {
     const root = tempDirForFile("code-health-");
     const write = (path: string, text: string) => {
       mkdirSync(join(root, path, ".."), { recursive: true });
@@ -76,7 +76,7 @@ describe("pnpm code-health (#2276)", () => {
       Array.from({ length: 401 }, (_, n) => `export const x${n} = "${n}";\n`).join(""),
     );
 
-    const measured = measure(root, "abc1234");
+    const measured = await measure(root, "abc1234");
 
     expect(measured.commit).toBe("abc1234");
     expect(measured.productFiles).toBe(5);
@@ -124,21 +124,21 @@ describe("pnpm code-health (#2276)", () => {
     expect(incomparable(otherLimit, snapshot())).toMatch(/largeLines/);
   });
 
-  it("writes the snapshot with --json, and --compare refuses one measured otherwise", () => {
+  it("writes the snapshot with --json, and --compare refuses one measured otherwise", async () => {
     const root = tempDirForFile("code-health-main-");
     writeFileSync(join(root, "biome.json"), "{}\n");
     mkdirSync(join(root, "tools", "src"), { recursive: true });
     writeFileSync(join(root, "tools", "src", "run.ts"), "export const run = 1;\n");
     const json = join(root, "now.json");
 
-    expect(main(["--json", json], root)).toContain("Product code: 1 lines in 1 files.");
+    expect(await main(["--json", json], root)).toContain("Product code: 1 lines in 1 files.");
     const written = JSON.parse(readFileSync(json, "utf8")) as Snapshot;
     expect(written.version).toBe(1);
     expect(written.settings).toEqual(SETTINGS);
 
-    expect(main(["--compare", json], root)).toContain("Product lines: 1 (no change)");
+    expect(await main(["--compare", json], root)).toContain("Product lines: 1 (no change)");
     const other = join(root, "other.json");
     writeFileSync(other, JSON.stringify({ ...written, settings: { ...SETTINGS, productRule: 0 } }));
-    expect(() => main(["--compare", other], root)).toThrow(/measured differently/);
+    await expect(main(["--compare", other], root)).rejects.toThrow(/measured differently/);
   }, 120_000);
 });

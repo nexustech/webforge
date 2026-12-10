@@ -54,7 +54,7 @@ export function packageOf(path: string): string {
 }
 
 /** The snapshot of the checkout at `root`. */
-export function measure(root: string, commit?: string): Snapshot {
+export async function measure(root: string, commit?: string): Promise<Snapshot> {
   const files = listProductFiles(root).map((path) => ({
     path,
     lines: lineCount(readFileSync(join(root, path), "utf8")),
@@ -64,7 +64,7 @@ export function measure(root: string, commit?: string): Snapshot {
     const name = packageOf(path);
     linesByPackage[name] = (linesByPackage[name] ?? 0) + lines;
   }
-  const duplicates = duplicatesIn(
+  const duplicates = await duplicatesIn(
     root,
     files.map(({ path }) => path),
     SETTINGS.duplicateMinLines,
@@ -187,8 +187,12 @@ export function comparison(earlier: Snapshot, now: Snapshot): string {
 }
 
 /** `pnpm code-health [--json <file>] [--compare <file>]`, on the checkout at `root`. */
-export function main(args: readonly string[], root: string, commit?: string): string {
-  const now = measure(root, commit);
+export async function main(
+  args: readonly string[],
+  root: string,
+  commit?: string,
+): Promise<string> {
+  const now = await measure(root, commit);
   const json = optionIn(args, "--json");
   if (json !== undefined) writeFileSync(json, `${JSON.stringify(now, null, 2)}\n`);
   const against = optionIn(args, "--compare");
@@ -204,7 +208,7 @@ if (import.meta.main) {
   const head = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" });
   const commit = head.status === 0 ? head.stdout.trim() : undefined;
   try {
-    console.log(main(process.argv.slice(2), relative(process.cwd(), root) || ".", commit));
+    console.log(await main(process.argv.slice(2), relative(process.cwd(), root) || ".", commit));
   } catch (error: unknown) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
