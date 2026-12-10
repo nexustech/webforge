@@ -42,6 +42,7 @@ import {
   elementOf,
   GRIPS_HELD,
   OVERLAY,
+  ROOT_DROP_ZONE,
   shownElementOf,
 } from "./puck-dom.js";
 import { useViewOption } from "./view-attributes.js";
@@ -206,23 +207,46 @@ const TIGHT_PADDING = 12;
 /** The room, in pixels on screen, a grip outside its edge needs there: its 24 px target (#1821). */
 const ROOM_OUTSIDE = 24;
 
-/** What {@link pageSize} reads of the canvas's page: its root element. */
-type PageRoot = Pick<HTMLElement, "clientWidth" | "clientHeight" | "getBoundingClientRect">;
+/** What {@link pageSize} reads of the canvas's page. */
+type PageDocument = {
+  readonly documentElement: Pick<
+    HTMLElement,
+    "clientWidth" | "clientHeight" | "getBoundingClientRect"
+  >;
+  querySelector(
+    selector: string,
+  ): Pick<Element, "scrollWidth" | "scrollHeight" | "getBoundingClientRect"> | null;
+};
 
 /**
  * The size of the page the canvas shows, in its own pixels, for the room past an element's edges:
- * its root element's box, or the frame's view where the page is smaller (a short page, which the
- * frame shows above empty canvas). **Never its scroll size** (`scrollWidth`, `scrollHeight`): that
- * counts what overflows the page, and the canvas's own grips and floating + do, past its edges. A
- * grip drawn half past the page's edge widened `scrollWidth` by its overflow, the next measure read
- * that as room for it there, and it stayed, the canvas scrolling sideways (#2242). The root's box
- * leaves out what's placed absolutely, as all of the canvas's chrome is.
+ * how far its content reaches, the sections in Puck's root drop zone, from the page's top-left, or
+ * the frame's view where the page is smaller (a short page, which the frame shows above empty
+ * canvas). **Never the page's own scroll size** (`documentElement.scrollWidth`, `scrollHeight`):
+ * that counts what overflows the page, and the canvas's own grips and floating + do, past its
+ * edges. A grip drawn half past the page's edge widened `scrollWidth` by its overflow, the next
+ * measure read that as room for it there, and it stayed, the canvas scrolling sideways (#2242). The
+ * canvas's chrome is drawn beside the root drop zone, not in it, so the zone's scroll size is the
+ * content's alone. Not the root's box either: the page is as tall as the frame's view, its
+ * sections running on below it. Without a drop zone, the root's box.
  */
-export function pageSize(root: PageRoot): { readonly width: number; readonly height: number } {
-  const box = root.getBoundingClientRect();
+export function pageSize(document: PageDocument): {
+  readonly width: number;
+  readonly height: number;
+} {
+  const view = document.documentElement;
+  const page = view.getBoundingClientRect();
+  const sections = document.querySelector(ROOT_DROP_ZONE);
+  const content =
+    sections === null
+      ? { width: page.width, height: page.height }
+      : {
+          width: sections.getBoundingClientRect().left - page.left + sections.scrollWidth,
+          height: sections.getBoundingClientRect().top - page.top + sections.scrollHeight,
+        };
   return {
-    width: Math.max(box.width, root.clientWidth),
-    height: Math.max(box.height, root.clientHeight),
+    width: Math.max(content.width, view.clientWidth),
+    height: Math.max(content.height, view.clientHeight),
   };
 }
 
@@ -487,7 +511,7 @@ export function useAddPlace(
       while (next !== null && !next.matches(COMPONENT)) next = next.nextElementSibling;
       const nextElement = next === null ? null : shownElementOf(next);
       // To the page's own end, never its scroll size, which this + would grow (#2242, pageSize).
-      let roomBelow = pageSize(document.documentElement).height - (edge.bottom + view.scrollY);
+      let roomBelow = pageSize(document).height - (edge.bottom + view.scrollY);
       if (nextElement !== null) {
         const nextBox = paddingBoxOf(nextElement);
         const nextTop = Number.parseFloat(view.getComputedStyle(nextBox).paddingTop) || 0;
@@ -909,7 +933,7 @@ export function SpacingHandles({
       const style = frame.getComputedStyle(box);
       // The page's own size, never its scroll size: a grip past its edge would read the room it
       // took there as room for itself, and stay (#2242, pageSize).
-      const page = pageSize(document.documentElement);
+      const page = pageSize(document);
       const left = shown.left + frame.scrollX;
       const top = shown.top + frame.scrollY;
       // By the zoom now: a change of zoom renders the outline again, which measures again below.

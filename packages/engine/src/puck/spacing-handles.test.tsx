@@ -419,16 +419,26 @@ describe("spacing handles (1.32)", () => {
 
   describe("the page's size, for the room past an element's edges (#2242)", () => {
     /**
-     * A page 1135 px wide and 2000 tall, in a frame 800 tall, whose scroll size the canvas's own
-     * grips grow past its edges: 12 px to the right, 24 below.
+     * The canvas's page as it is drawn: its root as tall as the frame's view, 748 px, the sections
+     * in Puck's root drop zone running on to 2000 px, scrolled 766 px down; its own scroll size grown
+     * by the canvas's grips past its edges, 12 px to the right and 24 below (#2242).
      */
-    const page = {
-      clientWidth: 1135,
-      clientHeight: 800,
-      scrollWidth: 1147,
-      scrollHeight: 2024,
-      getBoundingClientRect: () => new DOMRect(0, 0, 1135, 2000),
-    };
+    const zone = (height: number) => ({
+      scrollWidth: 1135,
+      scrollHeight: height,
+      getBoundingClientRect: () => new DOMRect(0, -766, 1135, 748),
+    });
+    const page = (sections: ReturnType<typeof zone> | null = zone(2000)) => ({
+      documentElement: {
+        clientWidth: 1135,
+        clientHeight: 748,
+        scrollWidth: 1147,
+        scrollHeight: 2024,
+        getBoundingClientRect: () => new DOMRect(0, -766, 1135, 748),
+      },
+      querySelector: (selector: string) =>
+        selector.includes("root:default-zone") ? sections : null,
+    });
     /**
      * A full-width section at the page's end, its padding enough to hold its grips inside: 64 px
      * top and bottom, 24 px at the sides.
@@ -448,23 +458,39 @@ describe("spacing handles (1.32)", () => {
         1,
       );
 
-    it("is the page's own box, never its scroll size, which the grips past its edges grow", () => {
-      expect(pageSize(page)).toEqual({ width: 1135, height: 2000 });
+    it("is how far the sections reach, never the page's scroll size, which the grips past its edges grow", () => {
+      expect(pageSize(page())).toEqual({ width: 1135, height: 2000 });
     });
 
     it("puts a section's right grip, and its bottom grips, onto the page's edge however far a grip overflows it", () => {
       // Measured by its scroll size, the right grip would read its own 12 px overflow as room for
       // it past the edge, and stay there, the canvas scrolled sideways (#2242); the bottom's too.
-      expect(placed({ width: page.scrollWidth, height: page.scrollHeight }).edge).toBe("left");
-      expect(placed(pageSize(page))).toMatchObject({
+      const scrolled = page().documentElement;
+      expect(placed({ width: scrolled.scrollWidth, height: scrolled.scrollHeight }).edge).toBe(
+        "left",
+      );
+      expect(placed(pageSize(page()))).toMatchObject({
         edge: "right bottom left",
         marginEdge: "bottom",
       });
     });
 
+    it("leaves a section above the page's end its room below, though the page's root is as tall as the view", () => {
+      // The root's box, 748 px, would put every section below the first screen on the page's end.
+      const above = { left: 0, top: 1000, width: 1135, height: 400 };
+      const bottom = pageSize(page()).height - (above.top + above.height);
+      expect(bottom).toBe(600);
+      expect(
+        placeGrips(padding, { top: 1000, right: 0, bottom, left: 0 }, { top: 1000, bottom }, 1),
+      ).toMatchObject({ edge: "right left", marginEdge: "" });
+    });
+
     it("is the frame's view for a page shorter than it, which the frame shows above empty canvas", () => {
-      const short = { ...page, getBoundingClientRect: () => new DOMRect(0, 0, 1135, 500) };
-      expect(pageSize(short)).toEqual({ width: 1135, height: 800 });
+      expect(pageSize(page(zone(500)))).toEqual({ width: 1135, height: 748 });
+    });
+
+    it("is the root's box with no drop zone, such as a page drawn outside Puck", () => {
+      expect(pageSize(page(null))).toEqual({ width: 1135, height: 748 });
     });
   });
 
