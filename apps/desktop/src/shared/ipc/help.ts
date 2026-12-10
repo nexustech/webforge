@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 
 /** A help page's id: its file name in `docs/help/` without `.md` (HP-2). */
 const helpPageIdSchema = z
@@ -63,7 +64,7 @@ export const helpEvents = {
   show: { channel: "help:show", args: z.tuple([helpTargetSchema]) },
   /** The editor's look changed (View › Use Light/Dark Appearance). */
   theme: { channel: "help:theme", args: z.tuple([helpThemeSchema]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.help`, the editor window's. */
 export interface HelpApi {

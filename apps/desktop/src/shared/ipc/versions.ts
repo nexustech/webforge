@@ -7,6 +7,7 @@ import {
   versionReasonSchema,
 } from "@webforge/model";
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 import { type PreviewPage, pagePathSchema } from "./preview.js";
 import type { ProjectResult } from "./project.js";
 import { projectResultSchema, sessionIdSchema } from "./project.js";
@@ -261,7 +262,7 @@ export const versionsEvents = {
    * picture (`addVersionPicture`, #1561).
    */
   saved: { channel: "versions:saved", args: z.tuple([sessionIdSchema, z.uuid()]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.versions`: Version History (F-SITE-4, 4.6). */
 export interface VersionsApi {

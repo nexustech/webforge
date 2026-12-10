@@ -9,6 +9,7 @@ import {
 } from "@webforge/model";
 import { businessDetailsSchema, pageChoicesSchema, TEMPLATE_IDS } from "@webforge/templates";
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 
 /**
  * Which opening of a site a renderer was loaded for (R6): a new random id each time a site is
@@ -289,10 +290,10 @@ export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
 export const projectEvents = {
   chosen: { channel: "project:chosen", args: z.tuple([]) },
   asking: { channel: "project:asking", args: z.tuple([]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
-/** The channel of one of {@link projectEvents}: all main may tell the window of an open (#1788). */
-export type ProjectEventChannel = (typeof projectEvents)[keyof typeof projectEvents]["channel"];
+/** One of {@link projectEvents}: all main may tell the window of an open (#1788). */
+export type ProjectEvent = (typeof projectEvents)[keyof typeof projectEvents];
 
 /** IPC channels of the `project` domain (`project:*`). */
 export const projectChannels = {

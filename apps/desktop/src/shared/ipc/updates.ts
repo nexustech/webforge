@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 
 /**
  * Where Webforge's own update is (0.5a): none found (`idle`), one found and downloading in the
@@ -41,7 +42,7 @@ export const updatesChannels = {
 export const updatesEvents = {
   /** The update's state changed. */
   status: { channel: "updates:status-changed", args: z.tuple([updateStatusSchema]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.updates`. */
 export interface UpdatesApi {

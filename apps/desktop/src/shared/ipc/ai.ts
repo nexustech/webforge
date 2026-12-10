@@ -2,6 +2,7 @@ import { BUSINESS_TYPES, SITE_NAME_MAX, siteSettingsSchema } from "@webforge/mod
 import { businessDetailsSchema, TEMPLATE_IDS } from "@webforge/templates";
 import { themeContrastSchema } from "@webforge/themes";
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema } from "./project.js";
 
 /** A query's or command's name: `outline`, `addNode`. Which ones exist, the renderer checks. */
@@ -221,7 +222,7 @@ export const aiEvents = {
   cancel: { channel: "ai:cancel", args: z.tuple([requestIdSchema]) },
   /** An AI app's brief (4.12a): the window opens the quick start with it, filled in. */
   brief: { channel: "ai:brief", args: z.tuple([requestIdSchema, siteBriefSchema]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.ai`. */
 export interface AiApi {

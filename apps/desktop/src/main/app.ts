@@ -30,6 +30,7 @@ import { createRecentSites, recentSitesFeature } from "./recent-sites.js";
 import { openOrRecover } from "./recovery.js";
 import { createSecretClipboard, electronSecretClipboard } from "./secret-clipboard.js";
 import { isAppUrl } from "./security.js";
+import { sendEvent } from "./send-event.js";
 import { siteCallsFeature } from "./site-calls.js";
 import { siteFontsOf } from "./site-fonts.js";
 import { siteOutput } from "./site-output.js";
@@ -128,7 +129,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     requestFlush,
     capture: async () => lifecycle.sitePicture?.capture(lifecycle.mainWindow()),
     recent: recentSites,
-    tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
+    tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
   });
   const openSite = (path: string) =>
     openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
@@ -211,8 +212,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     supported: updatesSupported(app.isPackaged, process.platform),
     load: parts.updater,
     channel: () => updateChannelFor(lifecycle.preferences?.get().updateChannel, app.getVersion()),
-    onStatus: (status) =>
-      lifecycle.mainWindow()?.webContents.send(updatesEvents.status.channel, status),
+    onStatus: (status) => sendEvent(lifecycle.mainWindow(), updatesEvents.status, status),
     quitting: () => lifecycle.quitting,
   });
   // Version History (4.6), AI apps (4.8, 4.9) and the assistant (6.9a), on AI apps' tools.
