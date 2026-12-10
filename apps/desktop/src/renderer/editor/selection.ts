@@ -1,4 +1,5 @@
 import type { Viewport } from "@webforge/engine";
+import { type DisabledReasonText, reason } from "@webforge/i18n";
 import type { PageId } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
@@ -62,6 +63,36 @@ function tidy(state: EditorSelection): EditorSelection {
 /** Every selected element, the one the canvas shows first. */
 export function selectedIds(selection: Pick<EditorSelection, "nodeId" | "others">): string[] {
   return selection.nodeId === null ? [] : [selection.nodeId, ...(selection.others ?? NONE)];
+}
+
+/** How many elements `selection` has: none, one, or several (1.31). */
+export function selectionCount(
+  selection: Pick<EditorSelection, "nodeId" | "others">,
+): "none" | "one" | "several" {
+  if (selection.nodeId === null) return "none";
+  return (selection.others ?? NONE).length > 0 ? "several" : "one";
+}
+
+/**
+ * Why a command that acts on one element can't, as far as the selection says (#2187, #2251):
+ * nothing selected, several, or the one selected found nowhere on the page (`found` false). None
+ * when one is selected and found: the command then says its own reasons, if it has any.
+ */
+export function oneElementRefusal(
+  selection: Pick<EditorSelection, "nodeId" | "others">,
+  found: boolean,
+): DisabledReasonText | undefined {
+  const count = selectionCount(selection);
+  if (count !== "one") return countRefusal(count);
+  return found ? undefined : reason("shell.disabled.notOnPage");
+}
+
+/** Why a command that acts on one element can't, by how many are selected: none while one is. */
+export function countRefusal(
+  count: ReturnType<typeof selectionCount>,
+): DisabledReasonText | undefined {
+  if (count === "one") return undefined;
+  return reason(count === "none" ? "shell.disabled.noSelection" : "shell.disabled.several");
 }
 
 /**

@@ -2,6 +2,7 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
 import { disposers } from "../editor/disposers.js";
+import { countRefusal, selectionCount } from "../editor/selection.js";
 import type { SharedPlace } from "../editor/shared-confirmations.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
@@ -30,14 +31,12 @@ export function registerClipboardCommands(
   readonly setSelection: (selected: "none" | "one" | "several") => void;
   readonly setLayoutLocked: (locked: boolean) => void;
 } {
-  let selected: "none" | "one" | "several" = session.ui.getState().nodeId === null ? "none" : "one";
+  // From the selection as it is now, several included (#2251), as `area.ts` sends it on.
+  let selected = selectionCount(session.ui.getState());
   let locked = false;
   // Why each is off, if it is: nothing to copy, more than one, or Content mode's lock (M3) on a
   // change.
-  const noSelection = () =>
-    selected === "one"
-      ? undefined
-      : reason(selected === "none" ? "shell.disabled.noSelection" : "shell.disabled.several");
+  const noSelection = () => countRefusal(selected);
   const lockedOut = () => (locked ? reason("shell.disabled.layoutLocked") : undefined);
   const removers = disposers(
     registry.register({

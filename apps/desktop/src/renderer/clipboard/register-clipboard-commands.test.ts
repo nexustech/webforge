@@ -39,6 +39,22 @@ describe("registerClipboardCommands", () => {
     );
   });
 
+  it("starts from the selection as it is, several included (#2251)", () => {
+    const registry = createCommandRegistry();
+    const session = sessionWith();
+    session.selectElements(["a", "b"]);
+    const clipboard = {
+      write: vi.fn(async () => ({ status: "copied" }) as const),
+      read: vi.fn(async () => ({ status: "empty" }) as const),
+    };
+    registerClipboardCommands(registry, session, clipboard, vi.fn(), vi.fn());
+
+    expect(registry.get("edit.copy")).toMatchObject({
+      enabled: false,
+      disabledReason: "More than one selected: select just one first.",
+    });
+  });
+
   it("turns Cut and Paste off while Content mode locks the layout; Copy still works", () => {
     const { commands, enabled } = setup();
     commands.setSelection("one");

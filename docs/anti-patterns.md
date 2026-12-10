@@ -129,6 +129,13 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** wire it in the same PR, with a test at the caller, or leave it out.
 - **Found by:** architecture review 2 A1, A3, A16; security review 2 S38.
 
+### 31. A function put between a doc comment and the function it documents
+
+- **Looks like:** `reasonFaults` added just above `selectFaults` in `dialog-fit.spec.ts`, under `selectFaults`' doc comment (PR 2280); `selectionCount` added the same way under `registerClipboardCommands`' (PR 2303).
+- **Why it hurts:** the editor shows the new function's comment, or the old one, on the wrong function, and the documented function shows none; Biome and the type checker pass it.
+- **Instead:** add a new function above the doc comment of the one it goes before, or after the end of the function it follows, and read the lines around it once it's placed.
+- **Found by:** PR 2280's merge review; PR 2303's author's review.
+
 ## What people see
 
 ### 15. An action that can't happen and doesn't say why

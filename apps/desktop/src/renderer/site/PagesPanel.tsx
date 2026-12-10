@@ -18,6 +18,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  LabelWithReason,
+  moveReasons,
   RowActions,
   type RowMenu,
   ScrollArea,
@@ -603,6 +605,11 @@ function PageMenuItems({
   onDelete,
 }: PageMenuProps) {
   const folders = foldersOf(site).filter((folder) => folder !== page.folder);
+  // Why Move Up or Down is off, at an end of the list (#2251).
+  const { up: upOff, down: downOff } = moveReasons(
+    neighbour(site, page.id, -1) === undefined,
+    neighbour(site, page.id, 1) === undefined,
+  );
   return (
     <>
       <DropdownMenuItem onSelect={onSettings}>{t("pageSettings.open")}</DropdownMenuItem>
@@ -616,17 +623,11 @@ function PageMenuItems({
       {page.collection === undefined && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={neighbour(site, page.id, -1) === undefined}
-            onSelect={() => actions.move(page.id, -1)}
-          >
-            {t("pages.moveUp")}
+          <DropdownMenuItem unavailable={upOff} onSelect={() => actions.move(page.id, -1)}>
+            <LabelWithReason name={t("pages.moveUp")} reason={upOff} />
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={neighbour(site, page.id, 1) === undefined}
-            onSelect={() => actions.move(page.id, 1)}
-          >
-            {t("pages.moveDown")}
+          <DropdownMenuItem unavailable={downOff} onSelect={() => actions.move(page.id, 1)}>
+            <LabelWithReason name={t("pages.moveDown")} reason={downOff} />
           </DropdownMenuItem>
         </>
       )}

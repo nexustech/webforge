@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn.js";
 import {
   type MenuItemAvailability,
   menuItemOff,
+  type NoDisabled,
   type PlainMenuItemAvailability,
   plainMenuItemOff,
 } from "./disabled-reason.js";
@@ -51,6 +52,7 @@ export function ContextMenuItem({
   reasonAs,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.Item> &
+  NoDisabled &
   PlainMenuItemAvailability & {
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
@@ -78,7 +80,7 @@ export function ContextMenuCheckboxItem({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof ContextMenuPrimitive.CheckboxItem> & MenuItemAvailability) {
+}: ComponentProps<typeof ContextMenuPrimitive.CheckboxItem> & NoDisabled & MenuItemAvailability) {
   return (
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
@@ -150,7 +152,7 @@ export function ContextMenuSubTrigger({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & MenuItemAvailability) {
+}: ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & NoDisabled & MenuItemAvailability) {
   return (
     <ContextMenuPrimitive.SubTrigger
       data-slot="context-menu-sub-trigger"

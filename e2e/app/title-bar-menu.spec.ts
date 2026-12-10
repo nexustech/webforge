@@ -238,16 +238,22 @@ test("the walk of a menu fails an item off with no reason, or its reason shown n
     // Its reason in a tooltip, kept in the page while it's closed (UR-15).
     const tip = document.createElement("span");
     tip.id = "walked-tip";
+    tip.dataset.slot = "menu-item-reason";
     tip.hidden = true;
     tip.textContent = "Already the default.";
     document.body.append(tip);
     item("Reset to Default", { "aria-disabled": "true", "aria-describedby": "walked-tip" });
-    item("Reset Group", { "aria-disabled": "true", "aria-describedby": "nowhere" });
+    const plain = document.createElement("span");
+    plain.id = "walked-plain";
+    plain.hidden = true;
+    plain.textContent = "Resets every option in this group.";
+    document.body.append(plain);
+    item("Reset Group", { "aria-disabled": "true", "aria-describedby": "walked-plain nowhere" });
     document.body.append(menu);
   });
   expect(await reasonlessItems(page.getByRole("menu", { name: "Walked" }))).toEqual([
     `"Silent" is off and doesn't say why`,
-    // Its tooltip names nothing in the page.
+    // What it's described by is no reason, and its tooltip names nothing in the page.
     `"Reset Group" is off and doesn't say why`,
     `"Hidden": off, the reason shown under none of them: Never shown.`,
     `"Paste Style", "Paste Look": off, the reason shown under "Paste Style", "Paste Look", not once under the last: Nothing copied: copy a style first.`,
@@ -310,6 +316,8 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
     "aria-description",
     /.+/,
   );
+  // Every item off in it says why, once under its run, as in the menus above (#2251).
+  expect(await reasonlessItems(style)).toEqual([]);
   await page.keyboard.press("ArrowLeft");
   await expect(style).toBeHidden();
   await expect(styleItem).toBeFocused();
@@ -328,6 +336,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
     /^Detach/,
     /^Paste as Linked Copy/,
   ]);
+  expect(await reasonlessItems(shared)).toEqual([]);
   await page.keyboard.press("Escape");
   await closingDone();
 
