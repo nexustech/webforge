@@ -26,11 +26,15 @@ test.beforeAll(async () => {
     }
   });
   await page.waitForLoadState("domcontentloaded");
-  // The launcher's site open in the editor, before any check (#2250): the window's title names it
-  // once the editor has mounted with it, and a Windows runner can take far longer than an
-  // `expect`'s 5 s to get there (ADR 0014), so each check waits for the open, not a guess at it.
-  await waitForCanvas(page);
 });
+
+/**
+ * The launcher's site open in the editor (#2250), for a check of what the editor draws: a Windows
+ * runner can take far longer than an `expect`'s 5 s to open it (ADR 0014). Waited for in each test
+ * that needs it, not before them all, so the checks that need no site (the sandbox, the CSP, the
+ * build's files) still report if the editor never opens.
+ */
+const siteOpen = () => waitForCanvas(page);
 
 const siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-"));
 
@@ -43,8 +47,8 @@ test.afterAll(async () => {
 test.describe("desktop shell", () => {
   test("opens a window showing Webforge and the version from the main process", async () => {
     // With a site open, the window's title names it (#1016): app.windowTitle, "{site} - {appName}",
-    // set as the editor mounts with it, which `beforeAll` waits for. The launcher's new site is
-    // always "My site".
+    // set as the editor mounts with it. The launcher's new site is always "My site".
+    await siteOpen();
     await expect(page).toHaveTitle("My site - Webforge");
     await expect(page.getByRole("heading", { level: 1, name: "Webforge" })).toBeAttached();
     // The version travels main → IPC → preload → renderer, so this proves the whole round trip.
@@ -55,6 +59,7 @@ test.describe("desktop shell", () => {
   });
 
   test("draws its own title bar under the native window controls (1.2)", async () => {
+    await siteOpen();
     await expect(page.getByRole("banner")).toBeVisible();
     test.skip(
       process.platform === "linux",
@@ -71,6 +76,7 @@ test.describe("desktop shell", () => {
 
   test("is exactly as tall as the native window controls (#484)", async () => {
     test.skip(process.platform !== "win32", "Windows draws its controls at the overlay's height");
+    await siteOpen();
     const heights = await page.evaluate(() => ({
       bar: document.querySelector("header")?.getBoundingClientRect().height,
       controls: (
@@ -203,8 +209,9 @@ test.describe("desktop shell", () => {
 
   test("blocks navigation away from the app", async () => {
     const appUrl = page.url();
-    // The window's own frame only: the canvas's frame loads its `about:` document a second or so
-    // after the window opens, which isn't leaving the app (#2105).
+    // The window's own frame only: the canvas's frame loads its `about:` document as the editor
+    // opens, which isn't leaving the app (#2105). The tests before this one wait for the editor,
+    // but if it never opened, it may still be loading here.
     const navigated = page
       .waitForEvent("framenavigated", {
         predicate: (frame) => frame === page.mainFrame(),
