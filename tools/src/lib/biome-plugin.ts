@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -176,18 +176,24 @@ export function guardsIn(root: string): Guard[] {
  * as an override on the guard's own paths. So Biome, not this code, decides which files a guard
  * covers, dot-folders and its globs' order included. `biome.json`'s own file exclusions and
  * `.gitignore` apply, and so does a `biome-ignore`.
+ *
+ * Biome is given the checkout's real path (#2308). A process sees its folder by its real path, so
+ * through a symlink (macOS's temp folder, `/var` to `/private/var`) the files it walks weren't
+ * under the VCS root it was given, and its ignore-file reader panicked.
  */
 export function guardReports(root: string, guard: Guard, scratch: string): PluginDiagnostic[] {
-  const files = biomeConfigIn(root).files?.includes;
+  const real = realpathSync(root);
+  const config = realpathSync(scratch);
+  const files = biomeConfigIn(real).files?.includes;
   writeFileSync(
-    join(scratch, "biome.json"),
+    join(config, "biome.json"),
     JSON.stringify({
       root: true,
       // Forward slashes: Biome's ignore-file reader fails on a Windows root written with `\`.
-      vcs: { enabled: true, clientKind: "git", useIgnoreFile: true, root: slashed(resolve(root)) },
+      vcs: { enabled: true, clientKind: "git", useIgnoreFile: true, root: slashed(real) },
       ...(files === undefined ? {} : { files: { includes: files } }),
-      overrides: [{ includes: guard.includes, plugins: [slashed(resolve(root, guard.plugin))] }],
+      overrides: [{ includes: guard.includes, plugins: [slashed(resolve(real, guard.plugin))] }],
     }),
   );
-  return pluginDiagnostics(["."], root, scratch);
+  return pluginDiagnostics(["."], real, config);
 }
