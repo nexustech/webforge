@@ -20,6 +20,7 @@ import type { SiteContent } from "../shared/ipc/site.js";
 import type { VersionSummary } from "../shared/ipc/versions.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
@@ -405,15 +406,17 @@ describe("the versions IPC calls (4.6)", () => {
     const { invokeRaw, sessionId } = setUp();
     const id = crypto.randomUUID();
     // Requests outside the contract: refused before the handler runs.
-    await expect(invokeRaw(ipcContract.updateVersion, sessionId, id, {})).rejects.toThrow();
+    await expect(invokeRaw(ipcContract.updateVersion, sessionId, id, {})).rejects.toThrow(
+      IPC_FAILED,
+    );
     await expect(
       invokeRaw(ipcContract.updateVersion, sessionId, id, {
         name: "x".repeat(VERSION_NAME_MAX + 1),
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
     await expect(
       invokeRaw(ipcContract.updateVersion, sessionId, id, { kept: "yes" }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
   });
 
   it("lists a site opened from a ZIP whose version has a long name and an id that isn't a UUID (#2038)", async () => {
@@ -525,7 +528,10 @@ describe("the versions IPC calls (4.6)", () => {
       pictureOf: async () => undefined,
       versionsKept: async () => 5,
     });
-    await expect(fake.invokeFrom("https://x", ipcContract.listVersions, "")).rejects.toThrow();
+    // A session the contract takes, so only the sender check refuses it.
+    await expect(
+      fake.invokeFrom("https://x", ipcContract.listVersions, crypto.randomUUID()),
+    ).rejects.toThrow(IPC_FAILED);
   });
 
   it("opens a version as a new site, which replaces the open one with no destinations (P5)", async () => {

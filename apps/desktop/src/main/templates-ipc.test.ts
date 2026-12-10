@@ -6,6 +6,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { registerTemplatesHandlers } from "./templates-ipc.js";
 
 /**
@@ -64,7 +65,7 @@ describe("registerTemplatesHandlers (2.14a)", () => {
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(invoker(false)()).rejects.toThrow();
+    await expect(invoker(false)()).rejects.toThrow(IPC_FAILED);
   });
 
   it("reads each thumbnail once, however often New Site lists them (#456 review)", async () => {
