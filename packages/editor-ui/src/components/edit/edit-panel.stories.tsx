@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { useState } from "react";
 import { fireEvent, userEvent, within } from "storybook/test";
 import { inAdvancedMode } from "../../simple-mode.js";
@@ -373,6 +374,18 @@ export const SearchAndGroupActions: Story = {
   },
 };
 
+/** Opens Padding's right-click menu and arrows onto Reset, so its tooltip opens (UR-15). */
+async function openPaddingMenu(canvasElement: HTMLElement): Promise<void> {
+  const panel = within(canvasElement);
+  const style = panel.queryByRole("tab", { name: "Style" });
+  if (style !== null) await userEvent.click(style);
+  fireEvent.contextMenu(await panel.findByText("Padding", { selector: "label" }), {
+    clientX: 40,
+    clientY: 120,
+  });
+  await userEvent.keyboard("{ArrowDown}");
+}
+
 /**
  * An option's right-click menu with nothing to put back (#2251): Reset to Default is greyed out,
  * and the arrow keys reach it and open its tooltip saying why (UR-15).
@@ -392,13 +405,79 @@ export const ResetSaysWhy: Story = {
       },
     ],
   },
+  play: ({ canvasElement }) => openPaddingMenu(canvasElement),
+};
+
+/** Why the story's option and its group's Apply Look are off: a reason the app gives. */
+const LOCKED = reason("shell.disabled.layoutLocked");
+
+/**
+ * A changed option that's off by its own reason (#2251, UR-15): its Reset is greyed out, its tooltip
+ * the option's reason.
+ */
+export const ResetOfAnOptionThatsOff: Story = {
+  args: {
+    heading: "Section",
+    onResetToDefault: () => undefined,
+    fields: [
+      {
+        name: "padding",
+        kind: "spacing",
+        label: "Padding",
+        group: "style",
+        value: "large",
+        options: sizes,
+        changed: true,
+        disabled: true,
+        disabledReason: LOCKED,
+      },
+    ],
+  },
+  play: ({ canvasElement }) => openPaddingMenu(canvasElement),
+};
+
+/**
+ * A group's right-click menu with nothing to reset and its app actions off (#2251): Reset Group's
+ * reason in its tooltip as the arrow keys reach it (UR-15), and the two Apply Look items' shared
+ * reason once, under the last (UR-13).
+ */
+export const GroupMenuWithItemsOff: Story = {
+  args: {
+    heading: "Section",
+    onResetToDefault: () => undefined,
+    groupActions: (id: string) =>
+      id === "spacing"
+        ? [
+            {
+              label: "Apply Look to Every Section on This Page",
+              unavailable: LOCKED,
+              onSelect: () => undefined,
+            },
+            {
+              label: "Apply Look to Every Section on the Site",
+              unavailable: LOCKED,
+              onSelect: () => undefined,
+            },
+          ]
+        : [],
+    fields: [
+      {
+        name: "padding",
+        kind: "spacing",
+        label: "Padding",
+        group: "style",
+        value: "small",
+        options: sizes,
+      },
+    ],
+  },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     const style = panel.queryByRole("tab", { name: "Style" });
     if (style !== null) await userEvent.click(style);
-    fireEvent.contextMenu(await panel.findByText("Padding", { selector: "label" }), {
+    fireEvent.contextMenu(await panel.findByRole("button", { name: "Spacing" }), {
       clientX: 40,
-      clientY: 120,
+      clientY: 110,
     });
     await userEvent.keyboard("{ArrowDown}");
   },
