@@ -1,5 +1,6 @@
-import type { IpcMain } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { ProjectSession } from "./project-session.js";
 import { type SiteOutputDeps, siteOutput } from "./site-output.js";
 
@@ -37,28 +38,23 @@ describe("siteOutput (#985)", () => {
 
   it("registers the preview's, the export's and publishing's calls once Electron is ready", () => {
     const { output } = setUp();
-    const channels: string[] = [];
-    const ipc = {
-      handle: (channel: string) => channels.push(channel),
-    } as unknown as Pick<IpcMain, "handle">;
+    const fake = fakeIpc();
 
     // Each feature; `pictureOf` is a function the versions feature takes (#1561).
     for (const feature of Object.values(output)) {
-      if (typeof feature === "object") feature.register?.(ipc, () => true);
+      if (typeof feature === "object") feature.register?.(fake.ipc, trustedSender);
     }
 
-    expect(channels).toEqual(
+    expect(fake.channels()).toEqual(
       expect.arrayContaining([
-        "preview:open",
-        "preview:save-page",
-        "site:export",
-        "publish:destinations",
-        "publish:publish",
-        "publish:testConnection",
-        "netlify:status",
+        ipcContract.previewOpen.channel,
+        ipcContract.previewSavePage.channel,
+        ipcContract.exportSite.channel,
+        ipcContract.publishDestinations.channel,
+        ipcContract.publishSite.channel,
+        ipcContract.publishTestConnection.channel,
+        ipcContract.netlifyStatus.channel,
       ]),
     );
-    // Each once: app.test.ts checks the same for the whole app.
-    expect(new Set(channels).size).toBe(channels.length);
   });
 });

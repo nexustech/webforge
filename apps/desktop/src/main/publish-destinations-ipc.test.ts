@@ -1,14 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  type FileTransferDestination,
-  PUBLISH_DESTINATIONS_MAX,
-  type PublishDestination,
-} from "@webforge/model";
+import { type FileTransferDestination, PUBLISH_DESTINATIONS_MAX } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import { type IpcRequest, type IpcResponse, ipcContract } from "../shared/ipc-contract.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type DestinationsDeps, registerDestinationHandlers } from "./publish-destinations-ipc.js";
@@ -73,10 +69,9 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
 }
 
 /** The id of the destination a save gave back. */
-function savedId(result: unknown): string {
-  const saved = result as { status: string; destination?: PublishDestination };
-  if (saved.destination === undefined) throw new Error(`Not saved: ${saved.status}`);
-  return saved.destination.id;
+function savedId(result: IpcResponse<"publishSaveDestination">): string {
+  if (result.status !== "saved") throw new Error(`Not saved: ${result.status}`);
+  return result.destination.id;
 }
 
 describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {

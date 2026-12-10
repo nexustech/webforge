@@ -16,7 +16,10 @@ import {
   testConnection,
 } from "./publish-ipc.js";
 
-/** Publishing's calls, registered as the app registers them, with the chosen keys in `keys` (#1981). */
+/**
+ * Publishing's calls, registered as the app registers them, with the chosen keys in `keys`
+ * (#1981).
+ */
 function setUp(
   chooseKeyFile = async () => undefined as string | undefined,
   keys: KeyFiles = createKeyFiles(),

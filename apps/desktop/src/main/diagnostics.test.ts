@@ -1,10 +1,11 @@
-import type { IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import { DIAGNOSTIC_COUNTS, DIAGNOSTIC_TIMINGS } from "../shared/diagnostic-counts.js";
 import { diagnosticsSchema } from "../shared/diagnostics.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { flattenSummary } from "./diagnostics.js";
 import { registerDiagnosticsHandlers } from "./diagnostics-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import {
   loadUsageLists,
   type UsageSummary,
@@ -109,28 +110,23 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
       },
       idle: async () => undefined,
     };
-    const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+    const fake = fakeIpc();
     const writeFile = vi.fn(async () => undefined);
     const crashReports = vi.fn(() => [
       { name: "crash-20261121-120000-main.json", report: { a: 1 } },
     ]);
     const openPath = vi.fn(async () => "");
-    registerDiagnosticsHandlers(
-      { handle: (channel, handler) => handlers.set(channel, handler) },
-      () => true,
-      {
-        summary: async () => usage,
-        crashReports,
-        folder: "C:/Users/rosa/AppData/Roaming/Webforge",
-        openPath,
-        chooseFile: async () => "C:/Users/rosa/Desktop/diagnostics.json",
-        writeFile,
-      },
-    );
-    const invoke = (channel: string) =>
-      handlers.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
+    registerDiagnosticsHandlers(fake.ipc, trustedSender, {
+      summary: async () => usage,
+      crashReports,
+      folder: "C:/Users/rosa/AppData/Roaming/Webforge",
+      openPath,
+      chooseFile: async () => "C:/Users/rosa/Desktop/diagnostics.json",
+      writeFile,
+    });
+    const invoke = fake.invoke;
 
-    expect(await invoke("app:save-diagnostics")).toBe("saved");
+    expect(await invoke(ipcContract.saveDiagnostics)).toBe("saved");
     expect(crashReports).toHaveBeenCalledWith(5);
     const [path, text] = writeFile.mock.calls[0] as unknown as [string, string];
     expect(path).toBe("C:/Users/rosa/Desktop/diagnostics.json");
@@ -140,32 +136,28 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
     // Nothing of where it was kept: no path.
     expect(text).not.toContain("AppData");
 
-    expect(await invoke("app:open-diagnostics-folder")).toBe(true);
+    expect(await invoke(ipcContract.openDiagnosticsFolder)).toBe(true);
     expect(openPath).toHaveBeenCalledWith("C:/Users/rosa/AppData/Roaming/Webforge");
 
-    const cleared = (await invoke("app:clear-diagnostics")) as { installId: string };
+    const cleared = await invoke(ipcContract.clearDiagnostics);
+    if (cleared === null) throw new Error("Nothing was cleared");
     expect(cleared.installId).toBe(NEW_INSTALL);
   });
 
   it("answers nothing while the summary hasn't loaded, and saves nothing", async () => {
-    const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+    const fake = fakeIpc();
     const writeFile = vi.fn(async () => undefined);
-    registerDiagnosticsHandlers(
-      { handle: (channel, handler) => handlers.set(channel, handler) },
-      () => true,
-      {
-        summary: async () => undefined,
-        crashReports: () => [],
-        folder: "x",
-        openPath: async () => "",
-        chooseFile: async () => "y",
-        writeFile,
-      },
-    );
-    const invoke = (channel: string) =>
-      handlers.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
-    expect(await invoke("app:get-diagnostics")).toBeNull();
-    expect(await invoke("app:save-diagnostics")).toBe("failed");
+    registerDiagnosticsHandlers(fake.ipc, trustedSender, {
+      summary: async () => undefined,
+      crashReports: () => [],
+      folder: "x",
+      openPath: async () => "",
+      chooseFile: async () => "y",
+      writeFile,
+    });
+    const invoke = fake.invoke;
+    expect(await invoke(ipcContract.getDiagnostics)).toBeNull();
+    expect(await invoke(ipcContract.saveDiagnostics)).toBe("failed");
     expect(writeFile).not.toHaveBeenCalled();
   });
 });
