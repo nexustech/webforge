@@ -5,7 +5,8 @@ import type { Locator } from "@playwright/test";
  * each fault is, in words, or none.
  * - Every item that's off (`aria-disabled="true"`, or Radix's `data-disabled`) is described by its
  *   reason: by `aria-description`, which `reasonRow` and the menu items' `unavailable` give it, or
- *   by the tooltip `aria-describedby` points at (UR-15's Resets, which show it on hover and focus).
+ *   by `MenuItemTip`'s copy of its tooltip, which `aria-describedby` names (UR-15's Resets, which
+ *   show it on hover and focus; `data-slot="menu-item-reason"`).
  * - Every run of items off for one reason, described by `aria-description`, shows it on screen
  *   once, under the last (UR-13, `reasonsShown`); a lone item is a run of one. A separator, an item
  *   that's on, another reason or a tooltip's ends a run. A run at fault is one fault, naming its
@@ -34,11 +35,14 @@ export function reasonlessItems(menu: Locator): Promise<string[]> {
     // Its runs: items in a row off for one reason (UR-13), each reported once (anti-pattern 20).
     const runs: { readonly why: string; readonly items: Element[] }[] = [];
     let run: { readonly why: string; readonly items: Element[] } | undefined;
-    // The text of what `aria-describedby` names: a tooltip's, kept in the page while it's closed.
+    // The reason `aria-describedby` names in `MenuItemTip`'s copy, kept in the page while its
+    // tooltip is closed (UR-15): another description isn't a reason.
     const tooltipReason = (row: Element) =>
       (row.getAttribute("aria-describedby") ?? "")
         .split(/\s+/)
-        .map((id) => (id === "" ? "" : (document.getElementById(id)?.textContent ?? "")))
+        .map((id) => (id === "" ? null : document.getElementById(id)))
+        .filter((each) => each?.getAttribute("data-slot") === "menu-item-reason")
+        .map((each) => each?.textContent ?? "")
         .join(" ")
         .trim();
     for (const row of rows) {

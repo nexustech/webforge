@@ -42,9 +42,10 @@ On the Style tab, a small dot beside an option's name means it's set on this ite
 
 - Right-click an option's name and choose **Reset to Default**, or **Reset to Theme's Look** where the option comes from the theme.
 - Right-click a group's title and choose **Reset Group to Default**.
-- On a Mac, Cmd+Esc resets the option or group you're on.
 
-Where there's nothing to put back, these are greyed out. Point at one, or move to it with the arrow keys, to see why, such as "Already the default."
+A Reset in these menus is greyed out where it can't put anything back: the option is already the default, or it can't be changed for now (an option greyed out for a reason, such as Hover speed with no hover effect chosen). Point at the Reset, or move to it with the arrow keys, to see why, such as "Already the default."
+
+On a Mac, Cmd+Esc resets the option or group you're on.
 
 ## Copying a group to another item
 

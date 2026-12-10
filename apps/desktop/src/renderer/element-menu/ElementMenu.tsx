@@ -9,13 +9,12 @@ import {
   type MenuPoint,
   MenuPointTrigger,
   menuPointWithin,
-  reasonRow,
   useMenuClearance,
   useMenuDialog,
 } from "@webforge/editor-ui";
-import { type DisabledReasonText, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { useLayoutEffect, useState } from "react";
-import { CommandLabel, commandRowProps } from "../shell/CommandLabel.js";
+import { CommandLabel, commandItemProps } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { Command } from "../shell/commands.js";
@@ -117,13 +116,15 @@ export function ElementMenu({
   // A linked copy can be detached; anything else can be saved, if it is a section.
   const shared = detach !== undefined && detach.enabled !== false ? detach : save;
 
+  // Why Rename is off, while it is: the reason given, or that the element isn't on the page (#2251).
+  const renameOff =
+    onRename === undefined ? (renameReason ?? reason("shell.disabled.notOnPage")) : undefined;
   const item = (command: Command | undefined, destructive = false) =>
     command === undefined ? null : (
       <DropdownMenuItem
         variant={destructive ? "destructive" : "default"}
-        disabled={command.enabled === false}
         // Why it's off, under its name, as the app menu says (#1010, #1677).
-        {...commandRowProps(command)}
+        {...commandItemProps(command)}
         onSelect={() => void registry.run(command.id)}
       >
         <CommandLabel command={command} />
@@ -189,16 +190,12 @@ export function ElementMenu({
         }}
       >
         <DropdownMenuItem
-          disabled={onRename === undefined}
-          {...reasonRow(onRename === undefined ? renameReason : undefined)}
+          unavailable={renameOff}
           onSelect={() => {
             if (onRename !== undefined) menuDialog.choose(onRename);
           }}
         >
-          <LabelWithReason
-            name={t("layers.rename")}
-            reason={onRename === undefined ? renameReason : undefined}
-          />
+          <LabelWithReason name={t("layers.rename")} reason={renameOff} />
         </DropdownMenuItem>
         {item(duplicate)}
         {item(shared)}
@@ -212,8 +209,7 @@ export function ElementMenu({
         {style.every((command) => command === undefined) ? null : <DropdownMenuSeparator />}
         {styleThis === undefined ? null : (
           <DropdownMenuItem
-            disabled={styleThis.enabled === false}
-            {...commandRowProps(styleThis)}
+            {...commandItemProps(styleThis)}
             onSelect={() => menuDialog.choose(() => void registry.run(styleThis.id))}
           >
             <CommandLabel command={styleThis} />
@@ -227,8 +223,7 @@ export function ElementMenu({
         {note === undefined ? null : (
           // A note (UX-17): its dialog opens once the menu has closed, as Style this… does.
           <DropdownMenuItem
-            disabled={note.enabled === false}
-            {...commandRowProps(note)}
+            {...commandItemProps(note)}
             onSelect={() => menuDialog.choose(() => void registry.run(note.id))}
           >
             <CommandLabel command={note} />

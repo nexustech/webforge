@@ -14,6 +14,15 @@ import { type ClipboardSession, copySelected, pasteElements } from "./element-cl
  * layout, so Content mode's lock (M3) turns them off. Returns a function that removes them, and
  * ones that follow the selection and the lock.
  */
+/** How many elements `ui` has selected, as Cut and Copy count them (1.31): they act on one. */
+export function selectionCount(ui: {
+  readonly nodeId: string | null;
+  readonly others?: readonly string[] | undefined;
+}): "none" | "one" | "several" {
+  if (ui.nodeId === null) return "none";
+  return (ui.others ?? []).length > 0 ? "several" : "one";
+}
+
 export function registerClipboardCommands(
   registry: CommandRegistry,
   session: ClipboardSession,
@@ -30,7 +39,8 @@ export function registerClipboardCommands(
   readonly setSelection: (selected: "none" | "one" | "several") => void;
   readonly setLayoutLocked: (locked: boolean) => void;
 } {
-  let selected: "none" | "one" | "several" = session.ui.getState().nodeId === null ? "none" : "one";
+  // From the selection as it is now, several included (#2251), as `area.ts` sends it on.
+  let selected = selectionCount(session.ui.getState());
   let locked = false;
   // Why each is off, if it is: nothing to copy, more than one, or Content mode's lock (M3) on a
   // change.

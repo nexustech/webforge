@@ -13,7 +13,7 @@ import {
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
+import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import type { Command } from "./commands.js";
 
@@ -142,8 +142,7 @@ function MoreMenu({
         {commands.map((command) => (
           <DropdownMenuItem
             key={command.id}
-            disabled={command.enabled === false}
-            {...commandRowProps(command)}
+            {...commandItemProps(command)}
             onSelect={() => void registry.run(command.id)}
           >
             <CommandLabel command={command} />

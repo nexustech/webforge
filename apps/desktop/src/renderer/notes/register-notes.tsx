@@ -49,18 +49,21 @@ export function registerNotes(
   let last = "";
   const update = () => {
     const layer = selectedLayer(session);
-    const key = `${layer?.id ?? ""}:${layer?.note === undefined}:${(session.ui.getState().others ?? []).length > 0}`;
+    const { nodeId, others = [] } = session.ui.getState();
+    const key = `${layer?.id ?? ""}:${layer?.note === undefined}:${others.length > 0}:${nodeId === null}`;
     if (key === last) return;
     last = key;
-    // Notes are on one element at a time (#2187).
-    const several = (session.ui.getState().others ?? []).length > 0;
+    // Notes are on one element at a time (#2187); one selected but found nowhere isn't on the page
+    // (#2251), as Rename and Select Similar say.
     registry.update(COMMAND_IDS.note, {
       ...availability(
         layer !== undefined
           ? undefined
-          : several
+          : others.length > 0
             ? reason("shell.disabled.several")
-            : reason("shell.disabled.noSelection"),
+            : nodeId === null
+              ? reason("shell.disabled.noSelection")
+              : reason("shell.disabled.notOnPage"),
       ),
       label: t(layer?.note === undefined ? "notes.add" : "notes.edit"),
     });

@@ -19,9 +19,15 @@ export function MenuItemTip({
   return (
     <>
       <WithTooltip tooltip={<DisabledReason>{unavailable}</DisabledReason>}>
-        {cloneElement(children, { "aria-describedby": description })}
+        {cloneElement(children, {
+          // A caller's own description is kept, the reason's after it.
+          "aria-describedby": [children.props["aria-describedby"], description]
+            .filter((each) => each !== undefined && each !== "")
+            .join(" "),
+        })}
       </WithTooltip>
-      <span id={description} hidden>
+      {/* Marked, so the walk of a menu (`e2e/app/menu-reasons.ts`) knows it for a reason. */}
+      <span id={description} data-slot="menu-item-reason" hidden>
         {unavailable}
       </span>
     </>

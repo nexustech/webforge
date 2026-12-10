@@ -144,6 +144,7 @@ export {
 export {
   DisabledReason,
   LabelWithReason,
+  type MenuItemAvailability,
   reasonRow,
   reasonsShown,
   tipWithReason,

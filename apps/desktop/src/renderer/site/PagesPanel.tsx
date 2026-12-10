@@ -18,6 +18,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  LabelWithReason,
   RowActions,
   type RowMenu,
   ScrollArea,
@@ -25,7 +26,7 @@ import {
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import {
   COLLECTION_NAME_MAX,
   type Collection,
@@ -603,6 +604,11 @@ function PageMenuItems({
   onDelete,
 }: PageMenuProps) {
   const folders = foldersOf(site).filter((folder) => folder !== page.folder);
+  // Why Move Up or Down is off, at an end of the list (#2251).
+  const upOff =
+    neighbour(site, page.id, -1) === undefined ? reason("editPanel.list.first") : undefined;
+  const downOff =
+    neighbour(site, page.id, 1) === undefined ? reason("editPanel.list.last") : undefined;
   return (
     <>
       <DropdownMenuItem onSelect={onSettings}>{t("pageSettings.open")}</DropdownMenuItem>
@@ -616,17 +622,11 @@ function PageMenuItems({
       {page.collection === undefined && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={neighbour(site, page.id, -1) === undefined}
-            onSelect={() => actions.move(page.id, -1)}
-          >
-            {t("pages.moveUp")}
+          <DropdownMenuItem unavailable={upOff} onSelect={() => actions.move(page.id, -1)}>
+            <LabelWithReason name={t("pages.moveUp")} reason={upOff} />
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={neighbour(site, page.id, 1) === undefined}
-            onSelect={() => actions.move(page.id, 1)}
-          >
-            {t("pages.moveDown")}
+          <DropdownMenuItem unavailable={downOff} onSelect={() => actions.move(page.id, 1)}>
+            <LabelWithReason name={t("pages.moveDown")} reason={downOff} />
           </DropdownMenuItem>
         </>
       )}

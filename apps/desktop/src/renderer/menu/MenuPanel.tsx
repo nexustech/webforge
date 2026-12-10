@@ -7,12 +7,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  LabelWithReason,
   RowActions,
   type RowMenu,
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { MENU_LABEL_MAX, type MenuItem, type MenuItemId, type SiteDoc } from "@webforge/model";
 import {
   ChevronDownIcon,
@@ -372,6 +373,9 @@ type ItemMenuProps = {
 function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }: ItemMenuProps) {
   const { item } = row;
   const id = item.id;
+  // Why Move Up or Down is off, at an end of its list (#2251).
+  const upOff = row.index === 0 ? reason("editPanel.list.first") : undefined;
+  const downOff = row.index === row.siblings - 1 ? reason("editPanel.list.last") : undefined;
   return (
     <RowActions
       label={t("menu.actions", { name })}
@@ -394,16 +398,16 @@ function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={row.index === 0}
+            unavailable={upOff}
             onSelect={() => actions.move(id, { group: row.group, index: row.index - 1 })}
           >
-            {t("menu.moveUp")}
+            <LabelWithReason name={t("menu.moveUp")} reason={upOff} />
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={row.index === row.siblings - 1}
+            unavailable={downOff}
             onSelect={() => actions.move(id, { group: row.group, index: row.index + 1 })}
           >
-            {t("menu.moveDown")}
+            <LabelWithReason name={t("menu.moveDown")} reason={downOff} />
           </DropdownMenuItem>
           {item.kind !== "group" &&
             groups

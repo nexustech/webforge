@@ -1,4 +1,4 @@
-import { LabelWithReason, reasonRow } from "@webforge/editor-ui";
+import { LabelWithReason, type MenuItemAvailability, reasonRow } from "@webforge/editor-ui";
 import type { DisabledReasonText } from "@webforge/i18n";
 import type { Command } from "./commands.js";
 
@@ -30,6 +30,21 @@ export function commandRowProps(
   return command.fullLabel === undefined || props.className !== undefined
     ? props
     : { ...props, className: GROWS };
+}
+
+/**
+ * A menu item's props for `command` (#2251): off with its reason while it's disabled, which the
+ * item turns into its row's description and height, and a row that grows to a second line for a
+ * full label that wraps there (#1739), where no reason line already grows it.
+ */
+export function commandItemProps(
+  command: Command,
+  /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
+  reasonShown = true,
+): MenuItemAvailability & { readonly className?: string } {
+  const unavailable = reasonOf(command);
+  const grows = command.fullLabel !== undefined && (unavailable === undefined || !reasonShown);
+  return { unavailable, reasonShown, ...(grows ? { className: GROWS } : {}) };
 }
 
 /**

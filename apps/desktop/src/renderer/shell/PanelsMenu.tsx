@@ -6,9 +6,11 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   formatShortcut,
+  LabelWithReason,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PanelsTopLeftIcon } from "lucide-react";
+import { commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 
@@ -50,10 +52,10 @@ export function PanelsMenu() {
           <DropdownMenuCheckboxItem
             key={command.id}
             checked={command.checked === true}
-            disabled={command.enabled === false}
+            {...commandItemProps(command)}
             onCheckedChange={() => void registry.run(command.id)}
           >
-            {t(label)}
+            <LabelWithReason name={t(label)} reason={reasonOf(command)} />
             {command.shortcut === undefined ? null : (
               <DropdownMenuShortcut>{formatShortcut(command.shortcut)}</DropdownMenuShortcut>
             )}

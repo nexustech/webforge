@@ -140,7 +140,8 @@ describe("ElementMenu (1.35)", () => {
     );
 
     expect(items()).toEqual([
-      ["Rename", true],
+      // Off, saying why: with no layer, the element isn't on the page (#2251).
+      ["RenameNot on this page: select an element on the page first.", true],
       ["DuplicateCtrl+D", false],
       ["Detach from Shared Section", false],
       ["Select Similar", false],

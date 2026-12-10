@@ -170,11 +170,7 @@ type KnownFault = {
   readonly change?: string;
 };
 
-const KNOWN_FAULTS: readonly KnownFault[] = [
-  // The first page's Move Up, off with no reason: the Pages panel's menu takes `unavailable` in
-  // #2251's second PR, which removes this entry.
-  { case: "a page's actions", rule: 10, issue: 2251 },
-];
+const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 
@@ -1418,11 +1414,6 @@ async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFault[]> 
 /** How long rule 9 lets a select's tooltip catch up with its width (CI's; longer on a busy machine). */
 const SELECT_SETTLE_MS = 1000;
 
-/**
- * Rule 9: each select drawn in `target` whose choice is cut short with no tooltip saying it.
- * `Select` gives its tooltip after a `ResizeObserver` and a render, so a cut one is measured again
- * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
- */
 /** Rule 10 (#2251): a menu's items that are off without saying why, once under their run. */
 async function reasonFaults(
   each: FitCase,
@@ -1433,6 +1424,11 @@ async function reasonFaults(
   return (await reasonlessItems(target)).map((says) => ({ rule: 10, says }));
 }
 
+/**
+ * Rule 9: each select drawn in `target` whose choice is cut short with no tooltip saying it.
+ * `Select` gives its tooltip after a `ResizeObserver` and a render, so a cut one is measured again
+ * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
+ */
 async function selectFaults(target: Locator): Promise<FitFault[]> {
   const until = Date.now() + timeForRun(SELECT_SETTLE_MS);
   let { cut } = await cutSelects(target);

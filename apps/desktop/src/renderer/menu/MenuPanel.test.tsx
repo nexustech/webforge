@@ -146,7 +146,8 @@ describe("MenuPanel (F-ED-17)", () => {
       "Rename…",
       "Hide in Menu",
       "Move Up",
-      "Move Down",
+      // Off at the end of its list, saying so (#2251).
+      "Move DownAlready last.",
       "Remove from Menu",
     ]);
     // A right-click starts no drag: the item is where it was.

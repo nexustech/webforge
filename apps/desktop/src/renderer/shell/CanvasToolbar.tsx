@@ -12,7 +12,6 @@ import {
   Input,
   isSelectTextCut,
   LabelWithReason,
-  reasonRow,
   Select,
   ToggleGroup,
   ToggleGroupItem,
@@ -349,6 +348,11 @@ function ViewMenu({
   const [widthOpen, setWidthOpen] = useState(false);
   const dialog = useMenuDialog<"width">(() => setWidthOpen(true));
   const { zoom, rotate } = moved;
+  // Why Rotate is off: the width is no device's (#2251), as the toolbar's own button says.
+  const rotateOff =
+    rotate !== undefined && rotate.rotated === undefined
+      ? reason("canvasToolbar.rotate.noDevice")
+      : undefined;
   return (
     <>
       <DropdownMenu>
@@ -374,10 +378,10 @@ function ViewMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={dialog.onCloseAutoFocus}>
           {zoom !== undefined &&
-            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, disabled }) => (
+            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, disabled, why }) => (
               <DropdownMenuItem
                 key={direction}
-                disabled={disabled}
+                unavailable={disabled && why}
                 // Kept open, to zoom again.
                 onSelect={(event) => {
                   event.preventDefault();
@@ -385,13 +389,13 @@ function ViewMenu({
                 }}
               >
                 <Icon aria-hidden />
-                {label}
+                <LabelWithReason name={label} reason={disabled ? why : undefined} />
               </DropdownMenuItem>
             ))}
           {rotate !== undefined && (
-            <DropdownMenuItem disabled={rotate.rotated === undefined} onSelect={rotate.rotate}>
+            <DropdownMenuItem unavailable={rotateOff} onSelect={rotate.rotate}>
               <RotateCwIcon aria-hidden />
-              {t("canvasToolbar.rotate")}
+              <LabelWithReason name={t("canvasToolbar.rotate")} reason={rotateOff} />
             </DropdownMenuItem>
           )}
           {moved.width && (
@@ -513,11 +517,7 @@ function DeviceMenu({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={full !== undefined}
-            {...reasonRow(full)}
-            onSelect={() => dialog.choose("add")}
-          >
+          <DropdownMenuItem unavailable={full} onSelect={() => dialog.choose("add")}>
             <LabelWithReason name={t("canvasToolbar.addDevice")} reason={full} />
           </DropdownMenuItem>
         </DropdownMenuContent>

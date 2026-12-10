@@ -4,7 +4,7 @@ import { disposers } from "../editor/disposers.js";
 import { sharedCutConfirmation } from "../editor/shared-confirmations.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { registerLookCommands } from "./apply-look.js";
-import { registerClipboardCommands } from "./register-clipboard-commands.js";
+import { registerClipboardCommands, selectionCount } from "./register-clipboard-commands.js";
 import { registerStyleCommands } from "./style-clipboard.js";
 
 /**
@@ -27,9 +27,7 @@ export const clipboardCommandsArea: Area<EditorContext> = {
       const stopLock = followLayoutLock(preferences, clipboardCommands.setLayoutLocked);
       // Several selected elements (1.31): Cut and Copy act on one.
       const stopSelection = session.ui.subscribe((ui) =>
-        clipboardCommands.setSelection(
-          ui.nodeId === null ? "none" : (ui.others ?? []).length > 0 ? "several" : "one",
-        ),
+        clipboardCommands.setSelection(selectionCount(ui)),
       );
       return () => {
         stopSelection();
