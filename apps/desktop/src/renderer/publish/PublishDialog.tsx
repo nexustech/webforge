@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@webforge/editor-ui";
-import { plural, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
 import {
   type FileTransferDestination,
   type FileTransferTrust,
@@ -211,11 +211,22 @@ function focusPastUnpublished(event: Event): void {
 }
 
 /** The dialog's one primary (#1744): the Publish of the destination last published to. */
-const PRIMARY = "[data-publish-primary]:not(:disabled)";
+const PRIMARY = "[data-publish-primary]:not([aria-disabled='true'])";
 
-/** Whether a destination can be published to: its sign-in saved, and a Netlify one's site made (4.4b). */
-function ready({ destination, signIn }: ListedDestination): boolean {
-  return signIn === "saved" && (destination.kind !== "netlify" || destination.siteId !== undefined);
+/**
+ * Why a destination can't be published to, while it can't (#2187): its sign-in isn't saved here,
+ * or a Netlify one has no site made yet (4.4b).
+ */
+function publishRefusal({
+  destination,
+  signIn,
+}: ListedDestination): DisabledReasonText | undefined {
+  if (signIn === "changed") return reason("publish.run.passwordChanged");
+  if (signIn !== "saved") return reason("publish.run.signInFirst");
+  if (destination.kind === "netlify" && destination.siteId === undefined) {
+    return reason("publish.run.noNetlifySite");
+  }
+  return undefined;
 }
 
 /**
@@ -490,7 +501,7 @@ export function PublishDialog({
   const canEdit = ({ destination }: ListedDestination) =>
     destination.kind !== "netlify" || netlify !== undefined;
   const primaryId = Array.isArray(listed)
-    ? primaryOf(listed, (each) => canEdit(each) && ready(each))
+    ? primaryOf(listed, (each) => canEdit(each) && publishRefusal(each) === undefined)
     : undefined;
 
   return (
@@ -746,7 +757,7 @@ function DestinationRow({
 }) {
   const { destination, signIn } = listed;
   const { name } = destination;
-  const canPublish = ready(listed);
+  const refusal = publishRefusal(listed);
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border p-3">
       <div className="min-w-0 flex-1 basis-64 space-y-1 text-sm">
@@ -791,7 +802,7 @@ function DestinationRow({
                   ? t("publish.republish.button.label", { name })
                   : t("publish.run.publish.label", { name })
               }
-              disabled={!canPublish}
+              unavailable={refusal ?? false}
               onClick={onPublish}
             >
               {republish ? t("publish.republish.button") : t("publish.run.publish")}
@@ -800,7 +811,9 @@ function DestinationRow({
               size="sm"
               variant="outline"
               aria-label={t("publish.destinations.test.label", { name })}
-              disabled={!canPublish || test === "testing"}
+              unavailable={
+                refusal ?? (test === "testing" && reason("publish.destinations.testing.reason"))
+              }
               onClick={onTest}
             >
               {t("publish.destinations.test")}

@@ -258,23 +258,46 @@ function whyNoElement(session: AddSession): NoElement {
   return { kind: "noHolder", section };
 }
 
-/** Why no element can be added to the shown page, for the Elements tab's hint (#1012). */
-export function noElementsHint(session: AddSession): string {
+/**
+ * Why no element can be added to the shown page, in two forms from one look at it (#1012, #2187):
+ * the Elements tab's hint, and the reason each element's Add is off, in the panel and the command
+ * box (#2037), worded as the hint is but as "why: what to do", with no Sections tab to name.
+ */
+export function noElementWords(session: AddSession): {
+  readonly hint: string;
+  readonly reason: DisabledReasonText;
+} {
   const why = whyNoElement(session);
-  if (why.kind === "noSection") return t("add.noSection");
-  return why.section === undefined
-    ? t("add.noHolder")
-    : t("add.noHolder.selected", { section: why.section });
+  if (why.kind === "noSection") {
+    return { hint: t("add.noSection"), reason: reason("add.reason.noSection") };
+  }
+  return {
+    hint:
+      why.section === undefined
+        ? t("add.noHolder")
+        : t("add.noHolder.selected", { section: why.section }),
+    reason: reason("add.reason.noHolder"),
+  };
 }
 
+/** The Elements tab's hint alone (#1012). */
+export const noElementsHint = (session: AddSession): string => noElementWords(session).hint;
+
+/** The reason alone, for the command box (#2037). */
+export const noElementReason = (session: AddSession): DisabledReasonText =>
+  noElementWords(session).reason;
+
 /**
- * The same, as the reason an element's Add is off in the command box (#2037), worded as the hint
- * is but in a reason's form ("why: what to do"), and for a box that has no Sections tab to name.
+ * Why an item can't be added, in the Add panel and the command box alike (#1677, #2037, #2187):
+ * an element, while none can go anywhere, says why none can (`noElement`); anything else doesn't
+ * fit what's selected.
  */
-export function noElementReason(session: AddSession): DisabledReasonText {
-  return whyNoElement(session).kind === "noSection"
-    ? reason("add.reason.noSection")
-    : reason("add.reason.noHolder");
+export function addRefusal(
+  element: boolean,
+  someElementAddable: boolean,
+  noElement: () => DisabledReasonText,
+): DisabledReasonText {
+  return element && !someElementAddable ? noElement() : reason("add.notHere");
 }
 
 /**

@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { componentReason, t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
@@ -200,7 +200,7 @@ const pricingPlan = defineComponent({
       label: t("field.planBadge"),
       help: t("field.planBadge.help"),
       unavailable: (values) =>
-        values.featured === true ? undefined : t("field.planBadge.unavailable"),
+        values.featured === true ? undefined : componentReason("field.planBadge.unavailable"),
     },
   },
   defaults: {

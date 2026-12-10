@@ -146,19 +146,16 @@ export function registerCanvasCommands(
         const layout = CHANGES_LAYOUT.has(command.action);
         const one =
           ONE_ELEMENT.has(command.action) || (isBulk(command.action) && bulk === undefined);
-        // Why it's off, for the Edit menu, the command box and the Layers toolbar (#1010). Text
-        // with several selected says nothing: no one step makes it work.
+        // Why it's off, for the Edit menu, the command box and the Layers toolbar (#1010): with
+        // several selected, one that acts on one element asks for one (#2187).
         const why = !selected
           ? reason("shell.disabled.noSelection")
           : layout && locked
             ? reason("shell.disabled.layoutLocked")
-            : undefined;
-        registry.update(
-          command.id,
-          why === undefined && one && several
-            ? { enabled: false, disabledReason: undefined }
-            : availability(why),
-        );
+            : one && several
+              ? reason("shell.disabled.several")
+              : undefined;
+        registry.update(command.id, availability(why));
       }
     }
   };

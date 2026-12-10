@@ -3,7 +3,13 @@
 import { render } from "@testing-library/react";
 import { reason } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
-import { DisabledReason, LabelWithReason, reasonRow, tipWithReason } from "./disabled-reason.js";
+import {
+  DisabledReason,
+  LabelWithReason,
+  reasonRow,
+  reasonsShown,
+  tipWithReason,
+} from "./disabled-reason.js";
 
 const PASTE = reason("edit.pasteStyle.nothingCopied");
 const PASTE_GROUP = reason("editPanel.group.paste.nothing");
@@ -67,5 +73,40 @@ describe("reasonRow", () => {
       className: "h-auto min-h-6 py-0.5",
       "aria-description": PASTE,
     });
+  });
+
+  it("describes a row whose run shows the reason elsewhere, one line tall (#2187)", () => {
+    expect(reasonRow(PASTE, false)).toEqual({ "aria-description": PASTE });
+  });
+});
+
+describe("reasonsShown (#2187; product owner, 9 Dec 2026)", () => {
+  type Row = { readonly reason?: typeof PASTE; readonly separated?: boolean };
+  const shown = (rows: readonly Row[]) =>
+    reasonsShown(
+      rows,
+      (row) => row.reason,
+      (row) => row.separated === true,
+    );
+
+  it("shows a run's shared reason once, under its last row", () => {
+    expect(shown([{ reason: PASTE }, { reason: PASTE }, { reason: PASTE }])).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("ends a run at another reason, an available row or a separator", () => {
+    expect(
+      shown([
+        { reason: PASTE },
+        { reason: PASTE_GROUP },
+        { reason: PASTE_GROUP },
+        {},
+        { reason: PASTE_GROUP },
+        { reason: PASTE_GROUP, separated: true },
+      ]),
+    ).toEqual([true, false, true, false, true, true]);
   });
 });

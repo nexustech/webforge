@@ -762,7 +762,7 @@ describe("a List's style while it has an icon (2.9b)", () => {
 
   it("is unavailable while an icon takes the place of its markers, saying why", () => {
     expect(unavailable({ icon: "check" })).toBe(
-      "The list's icon takes the place of its markers. Remove the icon to choose a style.",
+      "The list's icon takes the place of its markers: remove the icon to choose a style.",
     );
     expect(unavailable({})).toBeUndefined();
     // A name Lucide doesn't have draws no icon, so the markers, and their style, stay.

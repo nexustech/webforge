@@ -2,8 +2,9 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { EditorLevel, FieldSpec } from "@webforge/editor-ui";
+import { type EditorLevel, type FieldSpec, fieldOff } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { reason } from "@webforge/i18n";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
@@ -62,7 +63,7 @@ function setUp(
         value={value}
         onChange={onChange}
         onCommit={onCommit}
-        {...(options.disabled === undefined ? {} : { disabled: options.disabled })}
+        {...fieldOff(options.disabled === true ? reason("shell.disabled.layoutLocked") : undefined)}
         session={session}
         themeOnly={options.themeOnly}
         toOwn={options.toOwn}

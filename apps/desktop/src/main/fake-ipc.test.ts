@@ -31,6 +31,10 @@ describe("fakeIpc (#1981)", () => {
     await expect(
       fake.invokeFrom("https://example.com/", ipcContract.listVersions, SESSION),
     ).rejects.toThrow(IPC_FAILED);
+    // Another page of the app's own protocol: refused by the path, not the protocol.
+    await expect(
+      fake.invokeFrom("file:///app/other.html", ipcContract.listVersions, SESSION),
+    ).rejects.toThrow(IPC_FAILED);
     await expect(fake.invokeRaw(ipcContract.listVersions, "not a session")).rejects.toThrow(
       IPC_FAILED,
     );

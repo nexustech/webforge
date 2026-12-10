@@ -92,6 +92,12 @@ export const publish = {
   "publish.destinations.test": "Test Connection",
   "publish.destinations.test.label": "Test the connection to “{name}”",
   "publish.destinations.testing": "Testing…",
+  // Why Publish and Test Connection are off (#2187).
+  "publish.destinations.testing.reason": "Testing the connection: wait for it to finish.",
+  "publish.run.signInFirst": "No password saved here: edit the destination to add one first.",
+  "publish.run.passwordChanged":
+    "Its host changed since the password was saved: edit the destination to type it again.",
+  "publish.run.noNetlifySite": "No Netlify site yet: edit the destination to make one first.",
   "publish.destinations.edit": "Edit…",
   "publish.destinations.edit.label": "Edit “{name}”…",
   "publish.destinations.remove": "Remove…",
@@ -163,6 +169,7 @@ export const publish = {
   "publish.netlify.connect": "Connect",
   // Why Connect is off, with no token pasted (#1677).
   "publish.netlify.connect.noToken": "No token yet: paste yours first.",
+  "publish.netlify.signingIn": "Signing in to Netlify: finish it in your browser first.",
   "publish.netlify.signIn": "Sign In with Netlify",
   "publish.netlify.connecting": "Connecting to Netlify…",
   "publish.netlify.waitingBrowser":

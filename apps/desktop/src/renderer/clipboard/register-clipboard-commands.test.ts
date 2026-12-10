@@ -29,13 +29,19 @@ describe("registerClipboardCommands", () => {
       ["edit.pasteLinked", "edit", "Mod+Shift+V"],
     ]);
     expect(enabled()).toEqual([false, false, true, true]);
-    commands.setHasSelection(true);
+    commands.setSelection("one");
     expect(enabled()).toEqual([true, true, true, true]);
+    // Cut and Copy act on one, and say so with more than one selected (#2187).
+    commands.setSelection("several");
+    expect(enabled()).toEqual([false, false, true, true]);
+    expect(registry.get("edit.copy")?.disabledReason).toBe(
+      "More than one selected: select just one first.",
+    );
   });
 
   it("turns Cut and Paste off while Content mode locks the layout; Copy still works", () => {
     const { commands, enabled } = setup();
-    commands.setHasSelection(true);
+    commands.setSelection("one");
 
     commands.setLayoutLocked(true);
     expect(enabled()).toEqual([false, true, false, false]);
@@ -46,7 +52,7 @@ describe("registerClipboardCommands", () => {
   it("copies the selected element when Copy runs, and stops when removed", async () => {
     const { registry, session, clipboard, commands } = setup();
     session.select("heading-1");
-    commands.setHasSelection(true);
+    commands.setSelection("one");
 
     registry.run("edit.copy");
     await vi.waitFor(() => expect(clipboard.write).toHaveBeenCalledOnce());

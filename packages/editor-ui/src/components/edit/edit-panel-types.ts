@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { FieldSpec } from "./field-spec.js";
+import type { FieldAvailability, FieldSpec } from "./field-spec.js";
 
 /**
  * Which tab a field belongs on: Content for what it says, Style for how it looks, Advanced for
@@ -8,58 +8,57 @@ import type { FieldSpec } from "./field-spec.js";
 export type FieldGroup = "content" | "style" | "advanced";
 
 /** One field of the selected element, with its current value. */
-export type EditPanelField = FieldSpec & {
-  readonly name: string;
-  readonly group: FieldGroup;
-  /** The value for the device being viewed. */
-  readonly value: unknown;
-  /**
-   * The value may differ per device (F-ED-4) and a device other than Desktop is shown: the field
-   * gets a dot saying whether it has a value of its own there (UX-19).
-   */
-  readonly responsive?: boolean;
-  /** The value is set for this device only, overriding Desktop's (F-ED-4). */
-  readonly overridden?: boolean;
-  /** The value differs from the element's default, so it can be reset (UX-18). */
-  readonly changed?: boolean;
-  /** The field can't be changed now: shown greyed out. */
-  readonly disabled?: boolean;
-  /** Why its value isn't acceptable (translated), shown under its control. */
-  readonly error?: string;
-  /**
-   * What's worth knowing about its value (translated), shown under its control with a warning sign
-   * and read with its help; it never blocks: text that may be hard to read over a section's
-   * background image (2.26).
-   */
-  readonly warning?: string;
-  /**
-   * Where its value comes from (3.12, CT-3), in words under its control: *Set here*, *Same as the
-   * theme's look for Buttons*, *Same as theme (Corners: Medium)*. With `onReveal`, the words are a link that shows
-   * where it comes from: the token in the Theme tab, the kind's look in Theme Studio.
-   */
-  readonly source?: FieldSource;
-  /**
-   * What its *Reset* is called where it isn't the default it goes back to (translated): *Reset to
-   * Theme's Look* where its kind's look sets it (3.12).
-   */
-  readonly resetLabel?: string;
-  /**
-   * Its value on each device, for a field that may differ per device (SP-5): expanding it shows a
-   * row per device, in this order.
-   */
-  readonly devices?: readonly DeviceValue[];
-  /**
-   * The option group it is shown in (UX-13), by its kind if not given: `id` stays the same in every
-   * language and is what closed groups are remembered by, `label` is translated. Not "section":
-   * that is a part of a page (glossary).
-   */
-  readonly optionGroup?: OptionGroup;
-  /**
-   * Another name the search finds it by, not translated: its CSS property, for people who know CSS
-   * ("padding" for *Space inside*, F23).
-   */
-  readonly alsoCalled?: string;
-};
+export type EditPanelField = FieldSpec &
+  FieldAvailability & {
+    readonly name: string;
+    readonly group: FieldGroup;
+    /** The value for the device being viewed. */
+    readonly value: unknown;
+    /**
+     * The value may differ per device (F-ED-4) and a device other than Desktop is shown: the field
+     * gets a dot saying whether it has a value of its own there (UX-19).
+     */
+    readonly responsive?: boolean;
+    /** The value is set for this device only, overriding Desktop's (F-ED-4). */
+    readonly overridden?: boolean;
+    /** The value differs from the element's default, so it can be reset (UX-18). */
+    readonly changed?: boolean;
+    /** Why its value isn't acceptable (translated), shown under its control. */
+    readonly error?: string;
+    /**
+     * What's worth knowing about its value (translated), shown under its control with a warning sign
+     * and read with its help; it never blocks: text that may be hard to read over a section's
+     * background image (2.26).
+     */
+    readonly warning?: string;
+    /**
+     * Where its value comes from (3.12, CT-3), in words under its control: *Set here*, *Same as the
+     * theme's look for Buttons*, *Same as theme (Corners: Medium)*. With `onReveal`, the words are a link that shows
+     * where it comes from: the token in the Theme tab, the kind's look in Theme Studio.
+     */
+    readonly source?: FieldSource;
+    /**
+     * What its *Reset* is called where it isn't the default it goes back to (translated): *Reset to
+     * Theme's Look* where its kind's look sets it (3.12).
+     */
+    readonly resetLabel?: string;
+    /**
+     * Its value on each device, for a field that may differ per device (SP-5): expanding it shows a
+     * row per device, in this order.
+     */
+    readonly devices?: readonly DeviceValue[];
+    /**
+     * The option group it is shown in (UX-13), by its kind if not given: `id` stays the same in every
+     * language and is what closed groups are remembered by, `label` is translated. Not "section":
+     * that is a part of a page (glossary).
+     */
+    readonly optionGroup?: OptionGroup;
+    /**
+     * Another name the search finds it by, not translated: its CSS property, for people who know CSS
+     * ("padding" for *Space inside*, F23).
+     */
+    readonly alsoCalled?: string;
+  };
 
 /** Where a field's value comes from (CT-3); see {@link EditPanelField.source}. */
 export type FieldSource = {

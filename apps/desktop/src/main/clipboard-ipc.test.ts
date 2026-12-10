@@ -1,17 +1,17 @@
 import { join } from "node:path";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import {
   createElementClipboard,
   type ElementClipboard,
   type SystemClipboard,
 } from "./clipboard.js";
 import { registerClipboardHandlers } from "./clipboard-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { sessionForTest } from "./project-session.test-helper.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const LATE = "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -28,19 +28,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The clipboard's calls, registered as the app registers them (#1981). */
 function handlers(
   clipboard: ElementClipboard,
   session: Parameters<typeof registerClipboardHandlers>[3],
   writeText: (text: string) => void = vi.fn(),
   copySecret: (secret: string) => Promise<void> = vi.fn(async () => undefined),
 ) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => registered.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerClipboardHandlers(ipc, () => true, clipboard, session, writeText, copySecret);
-  return (channel: string, ...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+  const fake = fakeIpc();
+  registerClipboardHandlers(fake.ipc, trustedSender, clipboard, session, writeText, copySecret);
+  return fake;
 }
 
 describe("registerClipboardHandlers (1.25)", () => {
@@ -58,45 +55,45 @@ describe("registerClipboardHandlers (1.25)", () => {
 
   it("copies and pastes for a renderer loaded for the open site, through that session's site", async () => {
     const fake = clipboard();
-    const invoke = handlers(fake, session);
+    const { invoke } = handlers(fake, session);
 
-    await expect(invoke("clipboard:write", SESSION, elements)).resolves.toEqual({
+    await expect(invoke(ipcContract.writeClipboard, SESSION, elements)).resolves.toEqual({
       status: "copied",
     });
-    await expect(invoke("clipboard:read", SESSION)).resolves.toEqual({ status: "empty" });
+    await expect(invoke(ipcContract.readClipboard, SESSION)).resolves.toEqual({ status: "empty" });
     expect(fake.write).toHaveBeenCalledWith(site, elements);
     expect(fake.read).toHaveBeenCalledWith(site, expect.any(Object));
   });
 
   it("copies text, the CSS tab's (3.14)", async () => {
     const writeText = vi.fn();
-    const invoke = handlers(clipboard(), session, writeText);
+    const { invoke, invokeRaw } = handlers(clipboard(), session, writeText);
 
-    expect(await invoke("clipboard:copy-text", ".p-4 { padding: 1rem; }")).toBeNull();
+    expect(await invoke(ipcContract.copyText, ".p-4 { padding: 1rem; }")).toBeNull();
     expect(writeText).toHaveBeenCalledWith(".p-4 { padding: 1rem; }");
-    await expect(invoke("clipboard:copy-text", 42)).rejects.toThrow("ipc-failed");
+    await expect(invokeRaw(ipcContract.copyText, 42)).rejects.toThrow(IPC_FAILED);
   });
 
   it("copies a secret, an AI app's key, through the secret clipboard (4.9)", async () => {
     const copySecret = vi.fn(async () => undefined);
-    const invoke = handlers(clipboard(), session, vi.fn(), copySecret);
+    const { invoke } = handlers(clipboard(), session, vi.fn(), copySecret);
 
-    expect(await invoke("clipboard:copy-secret", "k".repeat(43))).toBeNull();
+    expect(await invoke(ipcContract.copySecret, "k".repeat(43))).toBeNull();
     expect(copySecret).toHaveBeenCalledWith("k".repeat(43));
-    await expect(invoke("clipboard:copy-secret", "")).rejects.toThrow("ipc-failed");
-    await expect(invoke("clipboard:copy-secret", "k".repeat(257))).rejects.toThrow("ipc-failed");
+    await expect(invoke(ipcContract.copySecret, "")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.copySecret, "k".repeat(257))).rejects.toThrow(IPC_FAILED);
   });
 
   it("refuses a renderer loaded for a site another one has replaced (R6)", async () => {
     const fake = clipboard();
-    const invoke = handlers(fake, session);
+    const { invoke } = handlers(fake, session);
 
-    await expect(invoke("clipboard:write", LATE, elements)).resolves.toEqual({
+    await expect(invoke(ipcContract.writeClipboard, LATE, elements)).resolves.toEqual({
       status: "failed",
       reason: "stale-session",
     });
     // A paste can import images into the open site: refused as well.
-    await expect(invoke("clipboard:read", LATE)).resolves.toEqual({
+    await expect(invoke(ipcContract.readClipboard, LATE)).resolves.toEqual({
       status: "failed",
       reason: "stale-session",
     });
@@ -120,13 +117,13 @@ describe("registerClipboardHandlers (1.25)", () => {
         }),
       holdsElements: async () => true,
     };
-    const invoke = handlers(createElementClipboard(system, join(dir, "kept")), project);
+    const { invoke } = handlers(createElementClipboard(system, join(dir, "kept")), project);
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const pasted = invoke("clipboard:read", opened.project.sessionId);
+    const pasted = invoke(ipcContract.readClipboard, opened.project.sessionId);
     await project.create(join(dir, "Florist.wforge"));
     answer({ kind: "image", png: PNG });
 
