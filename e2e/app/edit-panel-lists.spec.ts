@@ -1,12 +1,11 @@
 import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 
 // Repeating lists in the Edit panel (F-ED-6): a FAQ's questions, and a Testimonials section's
 // testimonials (2.7b), are added, moved, edited and deleted there, one labelled undo step each.
@@ -64,7 +63,7 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  void removeWhenFree(dir);
 });
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");

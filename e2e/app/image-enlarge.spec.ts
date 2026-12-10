@@ -1,5 +1,4 @@
 import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type ElectronApplication, expect, type Page, test } from "@playwright/test";
@@ -7,7 +6,7 @@ import { createSite, type MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { openPreview } from "./sites.js";
 
 // An Image that opens larger when clicked (3.20): on the canvas a click selects it and opens
@@ -76,7 +75,7 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  void removeWhenFree(dir);
 });
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");
