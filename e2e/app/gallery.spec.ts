@@ -1,79 +1,66 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, type MediaId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { Page } from "@playwright/test";
+import type { MediaId } from "@webforge/model";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // The Gallery on the canvas (2.7a): its images are a repeating list in the Edit panel, laid out in
 // the gallery's grid on the canvas as in the export (the slot's class is on Puck's drop zone).
 
-let dir: string;
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-gallery-"));
-  const sitePath = join(dir, "Gallery.wforge");
-  const site = createSite({
+// A Gallery of one image, its picture in the site's media, opened by the fixture (test.ts).
+test.use({
+  siteFile: {
     name: "Gallery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Gallery",
-    props: {
-      id: "work",
-      title: "Our work",
-      images: [
-        {
-          type: "GalleryImage",
-          props: { id: "g1", image: { mediaId: "shop" }, caption: "The shop" },
+    build: (site, store) => {
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Gallery",
+        props: {
+          id: "work",
+          title: "Our work",
+          images: [
+            {
+              type: "GalleryImage",
+              props: { id: "g1", image: { mediaId: "shop" }, caption: "The shop" },
+            },
+          ],
         },
-      ],
+      });
+      const { hash } = store.putAsset({
+        mediaId: "shop",
+        data: heroPhoto(),
+        mime: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        originalName: "Shop front.jpg",
+      });
+      site.media = {
+        ["shop" as MediaId]: {
+          id: "shop" as MediaId,
+          hash,
+          name: "shop-front",
+          fileName: "Shop front.jpg",
+          kind: "image",
+          mimeType: "image/jpeg",
+          width: 1600,
+          height: 1000,
+          alt: "Our shop front",
+        },
+      };
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Gallery" });
-  const { hash } = store.putAsset({
-    mediaId: "shop",
-    data: heroPhoto(),
-    mime: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    originalName: "Shop front.jpg",
-  });
-  site.media = {
-    ["shop" as MediaId]: {
-      id: "shop" as MediaId,
-      hash,
-      name: "shop-front",
-      fileName: "Shop front.jpg",
-      kind: "image",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "Our shop front",
-    },
-  };
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(dir);
+// The fixture's window, its app launched and closed for each test.
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
+const panel = () => editor(page).right;
 const images = () => canvas().locator(".site-gallery-image");
 
 test("adds images from the Edit panel's list, side by side in the gallery's grid", async () => {
