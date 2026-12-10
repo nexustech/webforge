@@ -3,18 +3,16 @@ import { basename, dirname, join } from "node:path";
 import { createSite } from "@webforge/model";
 import { ProjectStore, writeSiteZip } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import type { ProjectResult } from "../shared/ipc-contract.js";
+import { type IpcRequest, ipcContract, type ProjectResult } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createHandOff } from "./hand-off.js";
+import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import { type ProjectDialogs, registerProjectHandlers } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { setUsageSink, type UsageEvent } from "./usage.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
 const tempDir = tempDirFactory();
 const project = {
   name: "Bakery",
@@ -24,18 +22,17 @@ const project = {
   sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
 };
 const opened: ProjectResult = { status: "opened", project };
-const bakery = { name: "Rosa's Bakery", theme: "bistro", template: "cafe" };
+const bakery: IpcRequest<"createProject">[0] = {
+  name: "Rosa's Bakery",
+  theme: "bistro",
+  template: "cafe",
+};
 
 function setUp(
   dialogs: Partial<ProjectDialogs> = {},
   options: Partial<Parameters<typeof registerProjectHandlers>[4]> = {},
 ) {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => {
-      handlers.set(channel, handler);
-    },
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   const session = {
     create: vi.fn(() => opened),
     open: vi.fn(() => opened),
@@ -59,8 +56,8 @@ function setUp(
     }),
   };
   registerProjectHandlers(
-    ipc,
-    (url) => url === APP_URL,
+    fake.ipc,
+    trustedSender,
     session as unknown as ProjectSession,
     {
       chooseNewProjectPath: async () => "/sites/Bakery.wforge",
@@ -73,14 +70,10 @@ function setUp(
     // A queue of its own unless the test shares one (#1778, #1788).
     { queue: createOpenQueue(), ...options },
   );
-  const invoke = (channel: string, senderUrl = APP_URL, ...args: unknown[]) => {
-    const handler = handlers.get(channel);
-    if (handler === undefined) {
-      throw new Error(`No handler for ${channel}`);
-    }
-    return handler({ senderFrame: { url: senderUrl } } as unknown as IpcMainInvokeEvent, ...args);
-  };
-  return { invoke, session };
+  // Typed from the app's page; invokeRaw for requests the contract refuses, invokeFrom for another
+  // frame's (#1981).
+  const { invoke, invokeRaw, invokeFrom } = fake;
+  return { invoke, invokeRaw, invokeFrom, session };
 }
 
 describe("registerProjectHandlers", () => {
@@ -88,7 +81,7 @@ describe("registerProjectHandlers", () => {
     const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Bakery.wforge");
     const { invoke, session } = setUp({ chooseNewProjectPath });
 
-    await expect(invoke("project:create", APP_URL, bakery)).resolves.toEqual(opened);
+    await expect(invoke(ipcContract.createProject, bakery)).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
     // Named as typed, whatever the file is called, and filled by New Site (2.14a).
     expect(session.create).toHaveBeenCalledWith("/sites/Bakery.wforge", {
@@ -98,7 +91,7 @@ describe("registerProjectHandlers", () => {
   });
 
   it("refuses a New Site request without a name, or for a template the app doesn't have", async () => {
-    const { invoke, session } = setUp();
+    const { session, invokeRaw } = setUp();
 
     for (const request of [
       undefined,
@@ -106,7 +99,7 @@ describe("registerProjectHandlers", () => {
       { ...bakery, template: "../../secrets" },
       { ...bakery, extra: true },
     ]) {
-      await expect(invoke("project:create", APP_URL, request)).rejects.toThrow("ipc-failed");
+      await expect(invokeRaw(ipcContract.createProject, request)).rejects.toThrow(IPC_FAILED);
     }
     expect(session.create).not.toHaveBeenCalled();
   });
@@ -116,27 +109,27 @@ describe("registerProjectHandlers", () => {
     const about = "We bake sourdough and rye in Leeds, and sell it from our shop on Kirkgate.";
     const other = "0e1d2c3b-4a59-4687-9a8b-7c6d5e4f3a2b";
 
-    await invoke("project:create", APP_URL, { ...bakery, about });
-    await expect(invoke("project:take-about", APP_URL, other)).resolves.toBeNull();
-    await expect(invoke("project:take-about", APP_URL, project.sessionId)).resolves.toBe(about);
-    await expect(invoke("project:take-about", APP_URL, project.sessionId)).resolves.toBeNull();
+    await invoke(ipcContract.createProject, { ...bakery, about });
+    await expect(invoke(ipcContract.takeBusinessAbout, other)).resolves.toBeNull();
+    await expect(invoke(ipcContract.takeBusinessAbout, project.sessionId)).resolves.toBe(about);
+    await expect(invoke(ipcContract.takeBusinessAbout, project.sessionId)).resolves.toBeNull();
   });
 
   it("forgets the paragraph once another site opens, and holds none without one", async () => {
     const { invoke } = setUp();
 
-    await invoke("project:create", APP_URL, { ...bakery, about: "Sourdough." });
-    await invoke("project:open");
-    await expect(invoke("project:take-about", APP_URL, project.sessionId)).resolves.toBeNull();
+    await invoke(ipcContract.createProject, { ...bakery, about: "Sourdough." });
+    await invoke(ipcContract.openProject);
+    await expect(invoke(ipcContract.takeBusinessAbout, project.sessionId)).resolves.toBeNull();
 
-    await invoke("project:create", APP_URL, bakery);
-    await expect(invoke("project:take-about", APP_URL, project.sessionId)).resolves.toBeNull();
+    await invoke(ipcContract.createProject, bakery);
+    await expect(invoke(ipcContract.takeBusinessAbout, project.sessionId)).resolves.toBeNull();
   });
 
   it("opens the site chosen in the open dialog", async () => {
     const { invoke, session } = setUp();
 
-    await expect(invoke("project:open")).resolves.toEqual(opened);
+    await expect(invoke(ipcContract.openProject)).resolves.toEqual(opened);
     expect(session.open).toHaveBeenCalledWith("/sites/Bakery.wforge");
   });
 
@@ -146,10 +139,10 @@ describe("registerProjectHandlers", () => {
       chooseProjectToOpen: async () => undefined,
     });
 
-    await expect(invoke("project:create", APP_URL, bakery)).resolves.toEqual({
+    await expect(invoke(ipcContract.createProject, bakery)).resolves.toEqual({
       status: "canceled",
     });
-    await expect(invoke("project:open")).resolves.toEqual({ status: "canceled" });
+    await expect(invoke(ipcContract.openProject)).resolves.toEqual({ status: "canceled" });
     expect(session.create).not.toHaveBeenCalled();
     expect(session.open).not.toHaveBeenCalled();
   });
@@ -163,8 +156,8 @@ describe("registerProjectHandlers", () => {
       return opened;
     });
 
-    await invoke("project:open");
-    await invoke("project:create", APP_URL, bakery);
+    await invoke(ipcContract.openProject);
+    await invoke(ipcContract.createProject, bakery);
     expect(chosen).toHaveBeenCalledTimes(2);
 
     const cancelled = vi.fn();
@@ -176,51 +169,52 @@ describe("registerProjectHandlers", () => {
       },
       { chosen: cancelled },
     );
-    await none.invoke("project:open");
-    await none.invoke("project:create", APP_URL, bakery);
-    await none.invoke("project:open-zip");
+    await none.invoke(ipcContract.openProject);
+    await none.invoke(ipcContract.createProject, bakery);
+    await none.invoke(ipcContract.openSiteZip);
     expect(cancelled).not.toHaveBeenCalled();
   });
 
   it("returns the current site", async () => {
     const { invoke } = setUp();
 
-    await expect(invoke("project:get-current")).resolves.toEqual(project);
+    await expect(invoke(ipcContract.getCurrentProject)).resolves.toEqual(project);
   });
 
   it("reads the site and commits validated change lists", async () => {
     const { invoke, session } = setUp();
-    const changes = [{ type: "delete", id: "page:about" }];
+    const changes: IpcRequest<"commitSite">[1] = [{ type: "delete", id: "page:about" }];
 
-    await expect(invoke("project:read-site")).resolves.toEqual({ status: "empty" });
-    await expect(invoke("project:commit", APP_URL, project.sessionId, changes)).resolves.toEqual({
+    await expect(invoke(ipcContract.readSite)).resolves.toEqual({ status: "empty" });
+    await expect(invoke(ipcContract.commitSite, project.sessionId, changes)).resolves.toEqual({
       status: "saved",
     });
     expect(session.commit).toHaveBeenCalledWith(changes, project.sessionId);
   });
 
   it("refuses changes and the editor mode from a renderer loaded for another site (R6)", async () => {
-    const { invoke, session } = setUp();
+    const { invoke, session, invokeRaw } = setUp();
     const late = "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 
     await expect(
-      invoke("project:commit", APP_URL, late, [{ type: "delete", id: "page:about" }]),
+      invoke(ipcContract.commitSite, late, [{ type: "delete", id: "page:about" }]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
-    await expect(
-      invoke("project:set-ui-state", APP_URL, late, { editorMode: "design" }),
-    ).resolves.toEqual({ status: "failed", reason: "stale-session" });
+    await expect(invoke(ipcContract.setUiState, late, { editorMode: "design" })).resolves.toEqual({
+      status: "failed",
+      reason: "stale-session",
+    });
     expect(session.commit).not.toHaveBeenCalled();
     expect(session.setUiState).not.toHaveBeenCalled();
     // A renderer with no site (one in memory) sends the nil UUID: refused the same way.
     await expect(
-      invoke("project:commit", APP_URL, "00000000-0000-0000-0000-000000000000", []),
+      invoke(ipcContract.commitSite, "00000000-0000-0000-0000-000000000000", []),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
     // Not a session id at all: refused by the contract.
-    await expect(invoke("project:commit", APP_URL, "x", [])).rejects.toThrow();
+    await expect(invokeRaw(ipcContract.commitSite, "x", [])).rejects.toThrow(IPC_FAILED);
   });
 
   it("rejects change lists that don't match the contract", async () => {
-    const { invoke, session } = setUp();
+    const { session, invokeRaw } = setUp();
     const bad = [
       [{ type: "rename", id: "x" }],
       [{ type: "put", id: "x", kind: "script" }],
@@ -231,7 +225,9 @@ describe("registerProjectHandlers", () => {
     ];
 
     for (const changes of bad) {
-      await expect(invoke("project:commit", APP_URL, project.sessionId, changes)).rejects.toThrow();
+      await expect(invokeRaw(ipcContract.commitSite, project.sessionId, changes)).rejects.toThrow(
+        IPC_FAILED,
+      );
     }
     expect(session.commit).not.toHaveBeenCalled();
   });
@@ -247,7 +243,10 @@ describe("registerProjectHandlers", () => {
     const { invoke, session } = setUp({}, { recovery });
     session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
 
-    await expect(invoke("project:open")).resolves.toEqual({ status: "failed", reason: "corrupt" });
+    await expect(invoke(ipcContract.openProject)).resolves.toEqual({
+      status: "failed",
+      reason: "corrupt",
+    });
     expect(recovery.backups.list).toHaveBeenCalledWith("/sites/Bakery.wforge");
     // No backup yet: the renderer says it's damaged and what to do next, with no box (#1733).
     expect(recovery.dialogs.ask).not.toHaveBeenCalled();
@@ -279,7 +278,7 @@ describe("registerProjectHandlers", () => {
       session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
 
       // Canceled at the second question: the window's wait ends.
-      await expect(invoke("project:open")).resolves.toEqual({ status: "canceled" });
+      await expect(invoke(ipcContract.openProject)).resolves.toEqual({ status: "canceled" });
       expect(steps).toEqual([
         "chosen",
         "asking",
@@ -307,8 +306,8 @@ describe("registerProjectHandlers", () => {
       return opened;
     });
 
-    await invoke("project:create", APP_URL, bakery);
-    await invoke("project:open");
+    await invoke(ipcContract.createProject, bakery);
+    await invoke(ipcContract.openProject);
 
     expect(order).toEqual(["before", "create", "before", "open"]);
   });
@@ -318,19 +317,19 @@ describe("registerProjectHandlers", () => {
     const beforeSwitch = vi.fn(async () => {
       order.push("saved");
     });
-    const { invoke, session } = setUp({}, { beforeSwitch });
+    const { invoke, session, invokeRaw } = setUp({}, { beforeSwitch });
     session.close.mockImplementation(async () => {
       order.push("closed");
     });
 
     await expect(
-      invoke("project:close", APP_URL, "22222222-2222-4222-8222-222222222222"),
+      invoke(ipcContract.closeProject, "22222222-2222-4222-8222-222222222222"),
     ).resolves.toBeNull();
     expect(order).toEqual([]);
 
-    await expect(invoke("project:close", APP_URL, project.sessionId)).resolves.toBeNull();
+    await expect(invoke(ipcContract.closeProject, project.sessionId)).resolves.toBeNull();
     expect(order).toEqual(["saved", "closed"]);
-    await expect(invoke("project:close")).rejects.toThrow();
+    await expect(invokeRaw(ipcContract.closeProject)).rejects.toThrow(IPC_FAILED);
   });
 
   it("lists, opens and removes recent sites by id, never by path", async () => {
@@ -342,24 +341,24 @@ describe("registerProjectHandlers", () => {
       setPinned: vi.fn(async () => undefined),
       clearUnpinned: vi.fn(async () => undefined),
     };
-    const { invoke, session } = setUp({}, { recent });
+    const { invoke, session, invokeRaw } = setUp({}, { recent });
 
-    await expect(invoke("project:list-recent")).resolves.toEqual([]);
+    await expect(invoke(ipcContract.listRecentSites)).resolves.toEqual([]);
     // Main says which listed site is open, from the path only it knows.
     expect(recent.list).toHaveBeenCalledWith("/sites/Bakery.wforge");
-    await expect(invoke("project:open-recent", APP_URL, id)).resolves.toEqual(opened);
+    await expect(invoke(ipcContract.openRecentSite, id)).resolves.toEqual(opened);
     expect(session.open).toHaveBeenCalledWith("/sites/Bakery.wforge");
-    await expect(invoke("project:open-recent", APP_URL, "b".repeat(32))).resolves.toEqual({
+    await expect(invoke(ipcContract.openRecentSite, "b".repeat(32))).resolves.toEqual({
       status: "failed",
       reason: "not-found",
     });
-    await expect(invoke("project:open-recent", APP_URL, "/etc/passwd")).rejects.toThrow();
-    await expect(invoke("project:remove-recent", APP_URL, id)).resolves.toBeNull();
+    await expect(invokeRaw(ipcContract.openRecentSite, "/etc/passwd")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.removeRecentSite, id)).resolves.toBeNull();
     expect(recent.remove).toHaveBeenCalledWith(id);
-    await expect(invoke("project:pin-recent", APP_URL, id, true)).resolves.toBeNull();
+    await expect(invoke(ipcContract.pinRecentSite, id, true)).resolves.toBeNull();
     expect(recent.setPinned).toHaveBeenCalledWith(id, true);
-    await expect(invoke("project:pin-recent", APP_URL, id, "yes")).rejects.toThrow();
-    await expect(invoke("project:clear-recent")).resolves.toBeNull();
+    await expect(invokeRaw(ipcContract.pinRecentSite, id, "yes")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.clearRecentSites)).resolves.toBeNull();
     expect(recent.clearUnpinned).toHaveBeenCalledOnce();
   });
 
@@ -375,7 +374,7 @@ describe("registerProjectHandlers", () => {
     const { invoke, session } = setUp({}, { recent });
     session.open.mockReturnValueOnce({ status: "failed", reason: "not-found" } as never);
 
-    await expect(invoke("project:open-recent", APP_URL, id)).resolves.toMatchObject({
+    await expect(invoke(ipcContract.openRecentSite, id)).resolves.toMatchObject({
       status: "failed",
     });
     expect(recent.remove).toHaveBeenCalledWith(id);
@@ -384,34 +383,36 @@ describe("registerProjectHandlers", () => {
   it("has an empty Recent list without one configured", async () => {
     const { invoke } = setUp();
 
-    await expect(invoke("project:list-recent")).resolves.toEqual([]);
-    await expect(invoke("project:open-recent", APP_URL, "a".repeat(32))).resolves.toEqual({
+    await expect(invoke(ipcContract.listRecentSites)).resolves.toEqual([]);
+    await expect(invoke(ipcContract.openRecentSite, "a".repeat(32))).resolves.toEqual({
       status: "failed",
       reason: "not-found",
     });
-    await expect(invoke("project:remove-recent", APP_URL, "a".repeat(32))).resolves.toBeNull();
-    await expect(invoke("project:clear-recent")).resolves.toBeNull();
+    await expect(invoke(ipcContract.removeRecentSite, "a".repeat(32))).resolves.toBeNull();
+    await expect(invoke(ipcContract.clearRecentSites)).resolves.toBeNull();
   });
 
   it("rejects calls from other frames before showing a dialog", async () => {
     const chooseNewProjectPath = vi.fn(async () => "/x.wforge");
-    const { invoke } = setUp({ chooseNewProjectPath });
+    const { invokeFrom } = setUp({ chooseNewProjectPath });
 
-    await expect(invoke("project:create", "https://example.com/")).rejects.toThrow("ipc-failed");
+    await expect(invokeFrom("https://example.com/", ipcContract.createProject)).rejects.toThrow(
+      IPC_FAILED,
+    );
     expect(chooseNewProjectPath).not.toHaveBeenCalled();
   });
 
   it("reads and remembers the editor mode, refusing modes it doesn't know", async () => {
-    const { invoke, session } = setUp();
+    const { invoke, session, invokeRaw } = setUp();
 
-    await expect(invoke("project:get-ui-state")).resolves.toEqual({ editorMode: "content" });
+    await expect(invoke(ipcContract.getUiState)).resolves.toEqual({ editorMode: "content" });
     await expect(
-      invoke("project:set-ui-state", APP_URL, project.sessionId, { editorMode: "design" }),
+      invoke(ipcContract.setUiState, project.sessionId, { editorMode: "design" }),
     ).resolves.toEqual({ status: "saved" });
     expect(session.setUiState).toHaveBeenCalledWith({ editorMode: "design" }, project.sessionId);
     await expect(
-      invoke("project:set-ui-state", APP_URL, project.sessionId, { editorMode: "zoom" }),
-    ).rejects.toThrow();
+      invokeRaw(ipcContract.setUiState, project.sessionId, { editorMode: "zoom" }),
+    ).rejects.toThrow(IPC_FAILED);
   });
 });
 
@@ -449,7 +450,7 @@ describe("a site's ZIP (4.7)", () => {
       return opened;
     });
 
-    await expect(invoke("project:open-zip")).resolves.toEqual(opened);
+    await expect(invoke(ipcContract.openSiteZip)).resolves.toEqual(opened);
     expect(steps).toEqual([
       "the ZIP's dialog",
       "chosen",
@@ -468,7 +469,7 @@ describe("a site's ZIP (4.7)", () => {
       { chosen: () => steps.push("chosen"), asking: () => steps.push("asking") },
     );
 
-    await expect(invoke("project:open-zip")).resolves.toEqual({ status: "canceled" });
+    await expect(invoke(ipcContract.openSiteZip)).resolves.toEqual({ status: "canceled" });
     expect(steps).toEqual(["chosen", "asking"]);
     expect(session.create).not.toHaveBeenCalled();
   });
@@ -492,7 +493,7 @@ describe("a site's ZIP (4.7)", () => {
       return { status: "saved", fileName: basename(path) };
     });
 
-    await expect(invoke("project:save-zip", APP_URL, project.sessionId)).resolves.toEqual({
+    await expect(invoke(ipcContract.saveSiteZip, project.sessionId)).resolves.toEqual({
       status: "saved",
       fileName: "Bakery.zip",
     });
@@ -504,13 +505,13 @@ describe("a site's ZIP (4.7)", () => {
   it("saves nothing without an open site, or when the person cancels", async () => {
     const closed = setUp();
     closed.session.current.mockReturnValue(null as unknown as typeof project);
-    await expect(closed.invoke("project:save-zip", APP_URL, project.sessionId)).resolves.toEqual({
+    await expect(closed.invoke(ipcContract.saveSiteZip, project.sessionId)).resolves.toEqual({
       status: "failed",
       reason: "no-site",
     });
 
     const canceled = setUp({ chooseSiteZipToSave: async () => undefined });
-    await expect(canceled.invoke("project:save-zip", APP_URL, project.sessionId)).resolves.toEqual({
+    await expect(canceled.invoke(ipcContract.saveSiteZip, project.sessionId)).resolves.toEqual({
       status: "canceled",
     });
     expect(canceled.session.saveSiteZip).not.toHaveBeenCalled();
@@ -518,13 +519,13 @@ describe("a site's ZIP (4.7)", () => {
 
   it("saves nothing for an opening a hand-off has replaced, nor asks where (#663)", async () => {
     const chooseSiteZipToSave = vi.fn(async (_name: string) => "/backups/Bakery.zip");
-    const { invoke, session } = setUp({ chooseSiteZipToSave });
+    const { invoke, session, invokeRaw } = setUp({ chooseSiteZipToSave });
     await expect(
-      invoke("project:save-zip", APP_URL, "22222222-2222-4222-8222-222222222222"),
+      invoke(ipcContract.saveSiteZip, "22222222-2222-4222-8222-222222222222"),
     ).resolves.toEqual({ status: "canceled" });
     expect(chooseSiteZipToSave).not.toHaveBeenCalled();
     expect(session.saveSiteZip).not.toHaveBeenCalled();
-    await expect(invoke("project:save-zip")).rejects.toThrow();
+    await expect(invokeRaw(ipcContract.saveSiteZip)).rejects.toThrow(IPC_FAILED);
   });
 
   it("opens a site's ZIP as a new site, named as it was, where the person chooses", async () => {
@@ -537,7 +538,7 @@ describe("a site's ZIP (4.7)", () => {
       { beforeSwitch, chosen },
     );
 
-    await expect(invoke("project:open-zip")).resolves.toEqual(opened);
+    await expect(invoke(ipcContract.openSiteZip)).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
     // After each dialog: the window says it's opening from then (#1745, #1788).
     expect(chosen).toHaveBeenCalledTimes(2);
@@ -576,7 +577,7 @@ describe("a site's ZIP (4.7)", () => {
         chooseSiteZipToOpen: async () => path,
         chooseNewProjectPath,
       });
-      await expect(invoke("project:open-zip")).resolves.toEqual({ status: "failed", reason });
+      await expect(invoke(ipcContract.openSiteZip)).resolves.toEqual({ status: "failed", reason });
       expect(session.create).not.toHaveBeenCalled();
     }
     expect(chooseNewProjectPath).not.toHaveBeenCalled();
@@ -589,7 +590,7 @@ describe("a site's ZIP (4.7)", () => {
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath: async () => undefined },
     ]) {
       const { invoke, session } = setUp(dialogs);
-      await expect(invoke("project:open-zip")).resolves.toEqual({ status: "canceled" });
+      await expect(invoke(ipcContract.openSiteZip)).resolves.toEqual({ status: "canceled" });
       expect(session.create).not.toHaveBeenCalled();
     }
   });
@@ -601,10 +602,10 @@ describe("making and saving sites in the usage summary (5.40)", () => {
     setUsageSink((event) => counted.push(event));
     try {
       const { invoke } = setUp();
-      await invoke("project:create", APP_URL, { ...bakery, business: {}, fromBrief: true });
-      await invoke("project:create", APP_URL, { ...bakery, business: {} });
-      await invoke("project:create", APP_URL, bakery);
-      await invoke("project:create", APP_URL, { name: "Blank", theme: "light" });
+      await invoke(ipcContract.createProject, { ...bakery, business: {}, fromBrief: true });
+      await invoke(ipcContract.createProject, { ...bakery, business: {} });
+      await invoke(ipcContract.createProject, bakery);
+      await invoke(ipcContract.createProject, { name: "Blank", theme: "light" });
     } finally {
       setUsageSink();
     }
@@ -623,8 +624,8 @@ describe("making and saving sites in the usage summary (5.40)", () => {
     try {
       const { invoke, session } = setUp();
       session.commit.mockReturnValueOnce({ status: "failed", reason: "read-only" } as never);
-      await invoke("project:commit", APP_URL, project.sessionId, []);
-      await invoke("project:commit", APP_URL, "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", []);
+      await invoke(ipcContract.commitSite, project.sessionId, []);
+      await invoke(ipcContract.commitSite, "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", []);
     } finally {
       setUsageSink();
     }
@@ -649,7 +650,7 @@ describe("the copy from before an update (#1525)", () => {
     const backups = keptAt(join(dir, "kept.wforge"));
     const { invoke } = setUp({}, { keptCopies: { backups, version: "0.4.0" } });
 
-    await expect(invoke("project:kept-copy", APP_URL, project.sessionId)).resolves.toEqual({
+    await expect(invoke(ipcContract.keptCopy, project.sessionId)).resolves.toEqual({
       status: "kept",
       first: "0.1.0",
       last: "0.3.1",
@@ -663,12 +664,13 @@ describe("the copy from before an update (#1525)", () => {
       {},
       { keptCopies: { backups: keptAt("x", { fileFormat: 1, siteFormat: 1 }), version: "0.4.0" } },
     );
-    await expect(
-      unnamed.invoke("project:kept-copy", APP_URL, project.sessionId),
-    ).resolves.toMatchObject({ first: null, last: null });
+    await expect(unnamed.invoke(ipcContract.keptCopy, project.sessionId)).resolves.toMatchObject({
+      first: null,
+      last: null,
+    });
     // None for a replaced opening, or a site without one.
     await expect(
-      invoke("project:kept-copy", APP_URL, "22222222-2222-4222-8222-222222222222"),
+      invoke(ipcContract.keptCopy, "22222222-2222-4222-8222-222222222222"),
     ).resolves.toEqual({
       status: "none",
     });
@@ -676,7 +678,7 @@ describe("the copy from before an update (#1525)", () => {
       {},
       { keptCopies: { backups: { keptBeforeUpdate: () => undefined }, version: "0.4.0" } },
     );
-    await expect(none.invoke("project:kept-copy", APP_URL, project.sessionId)).resolves.toEqual({
+    await expect(none.invoke(ipcContract.keptCopy, project.sessionId)).resolves.toEqual({
       status: "none",
     });
   });
@@ -691,7 +693,7 @@ describe("the copy from before an update (#1525)", () => {
       { keptCopies: { backups: keptAt(kept), version: "0.4.0" } },
     );
 
-    await expect(invoke("project:save-kept-copy", APP_URL, project.sessionId)).resolves.toEqual({
+    await expect(invoke(ipcContract.saveKeptCopy, project.sessionId)).resolves.toEqual({
       status: "saved",
       fileName: "Saved.wforge",
     });
@@ -706,7 +708,7 @@ describe("the copy from before an update (#1525)", () => {
       { chooseKeptCopyToSave },
       { keptCopies: { backups: keptAt("x", { fileFormat: 2, siteFormat: 22 }), version: "0.4.0" } },
     );
-    await one.invoke("project:save-kept-copy", APP_URL, project.sessionId);
+    await one.invoke(ipcContract.saveKeptCopy, project.sessionId);
     expect(chooseKeptCopyToSave).toHaveBeenLastCalledWith("Bakery (for Webforge 0.3.1)");
 
     // Saved by a development build, newer than any release.
@@ -714,7 +716,7 @@ describe("the copy from before an update (#1525)", () => {
       { chooseKeptCopyToSave },
       { keptCopies: { backups: keptAt("x", { fileFormat: 2, siteFormat: 99 }), version: "0.4.0" } },
     );
-    await none.invoke("project:save-kept-copy", APP_URL, project.sessionId);
+    await none.invoke(ipcContract.saveKeptCopy, project.sessionId);
     expect(chooseKeptCopyToSave).toHaveBeenLastCalledWith("Bakery (from before the update)");
   });
 
@@ -723,17 +725,18 @@ describe("the copy from before an update (#1525)", () => {
       {},
       { keptCopies: { backups: { keptBeforeUpdate: () => undefined }, version: "0.4.0" } },
     );
-    await expect(
-      without.invoke("project:save-kept-copy", APP_URL, project.sessionId),
-    ).resolves.toEqual({ status: "failed", reason: "no-copy" });
+    await expect(without.invoke(ipcContract.saveKeptCopy, project.sessionId)).resolves.toEqual({
+      status: "failed",
+      reason: "no-copy",
+    });
 
     const canceled = setUp({}, { keptCopies: { backups: keptAt("x"), version: "0.4.0" } });
-    await expect(
-      canceled.invoke("project:save-kept-copy", APP_URL, project.sessionId),
-    ).resolves.toEqual({ status: "canceled" });
+    await expect(canceled.invoke(ipcContract.saveKeptCopy, project.sessionId)).resolves.toEqual({
+      status: "canceled",
+    });
 
     await expect(
-      canceled.invoke("project:save-kept-copy", APP_URL, "22222222-2222-4222-8222-222222222222"),
+      canceled.invoke(ipcContract.saveKeptCopy, "22222222-2222-4222-8222-222222222222"),
     ).resolves.toEqual({ status: "canceled" });
 
     // Never over the open site's own file, which the store has open.
@@ -741,9 +744,10 @@ describe("the copy from before an update (#1525)", () => {
       { chooseKeptCopyToSave: async () => "/sites/Bakery.wforge" },
       { keptCopies: { backups: keptAt("x"), version: "0.4.0" } },
     );
-    await expect(
-      over.invoke("project:save-kept-copy", APP_URL, project.sessionId),
-    ).resolves.toEqual({ status: "failed", reason: "open-site" });
+    await expect(over.invoke(ipcContract.saveKeptCopy, project.sessionId)).resolves.toEqual({
+      status: "failed",
+      reason: "open-site",
+    });
   });
 });
 
@@ -791,7 +795,7 @@ describe("one switch of site at a time, with a site handed over (#1778)", () => 
       chooseSite: async () => undefined,
     });
 
-    const fromRecent = invoke("project:open-recent", APP_URL, "a".repeat(32));
+    const fromRecent = invoke(ipcContract.openRecentSite, "a".repeat(32));
     await vi.waitFor(() => expect(steps).toEqual(["open Older"]));
     const handedOver = handOff.open("/sites/Handed.wforge");
     // While the open from Recent runs, the hand-off neither saves nor opens.
@@ -821,7 +825,7 @@ describe("one switch of site at a time, with a site handed over (#1778)", () => 
       () => held,
       () => undefined,
     );
-    const fromDialog = invoke("project:open");
+    const fromDialog = invoke(ipcContract.openProject);
     await new Promise((resolve) => setTimeout(resolve, 10));
     const later = queue.run(
       async () => "handed over",

@@ -9,6 +9,7 @@ import { ipcContract } from "../shared/ipc-contract.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { captureWindows } from "./capture-windows.js";
+import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
 import { registerIpcHandler } from "./ipc.js";
@@ -40,10 +41,14 @@ afterEach(() => {
  * Electron as far as the app uses it, in a folder of its own for the user's data. `primary` is
  * whether this launch gets the single-instance lock.
  */
+/** The editor's page, as the app loads it. */
+const APP_URL = "webforge-app://editor/index.html";
+
 function fakeElectron(options: { primary?: boolean } = {}) {
   const userData = tempDir();
   const appEvents = emitter();
-  const handlers = new Map<string, Listener>();
+  // The app's calls, registered through main's real registration and called from its page (#1981).
+  const ipc = fakeIpc(APP_URL);
   const windows: FakeWindow[] = [];
   let ready = false;
 
@@ -144,12 +149,8 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       has: vi.fn(async () => false),
     },
     dialog,
-    ipcMain: {
-      handle: (channel: string, handler: Listener) => {
-        expect(handlers.has(channel), channel).toBe(false);
-        handlers.set(channel, handler);
-      },
-    },
+    // A channel registered twice throws, as Electron's own ipcMain does.
+    ipcMain: ipc.ipc,
     Menu: {
       buildFromTemplate: vi.fn((template: unknown) => template),
       setApplicationMenu: vi.fn(),
@@ -208,7 +209,6 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       throw new Error("Only a packaged Windows app loads electron-updater");
     }),
   };
-  const appUrl = "webforge-app://editor/index.html";
 
   return {
     electron: electron as unknown as AppElectron,
@@ -221,13 +221,9 @@ function fakeElectron(options: { primary?: boolean } = {}) {
     windows,
     startCrashReports,
     crashReports,
-    /** Calls `channel` as the editor would. */
-    invoke: (channel: string, ...args: unknown[]) => {
-      const handler = handlers.get(channel);
-      if (handler === undefined) throw new Error(`no handler for ${channel}`);
-      return handler({ senderFrame: { url: appUrl } }, ...args);
-    },
-    channels: () => [...handlers.keys()].sort(),
+    /** Calls a call as the editor would, from the app's page, typed by the contract. */
+    invoke: ipc.invoke,
+    channels: () => [...ipc.channels()].sort(),
     /** Starts the app, as index.ts does. */
     start: () => startApp(electron as unknown as AppElectron, parts),
   };
@@ -326,7 +322,7 @@ describe("startApp", () => {
     await fake.start();
 
     expect(fake.parts.updater).not.toHaveBeenCalled();
-    expect(await fake.invoke("updates:status")).toEqual({ state: "idle" });
+    expect(await fake.invoke(ipcContract.updatesStatus)).toEqual({ state: "idle" });
   });
 
   it("follows Beta below 1.0.0 and Stable from it, until the person chooses in Settings (5.2)", async () => {
@@ -352,9 +348,9 @@ describe("startApp", () => {
       try {
         await fake.start();
         await vi.waitFor(() => expect(channels).not.toEqual([]));
-        await fake.invoke("prefs:set", { theme: "light" });
-        await fake.invoke("prefs:set", { updateChannel: "stable" });
-        await fake.invoke("prefs:set", { updateChannel: "beta" });
+        await fake.invoke(ipcContract.setPreferences, { theme: "light" });
+        await fake.invoke(ipcContract.setPreferences, { updateChannel: "stable" });
+        await fake.invoke(ipcContract.setPreferences, { updateChannel: "beta" });
       } finally {
         Reflect.deleteProperty(process, "resourcesPath");
         if (platform !== undefined) Object.defineProperty(process, "platform", platform);
@@ -372,12 +368,12 @@ describe("startApp", () => {
     await fake.start();
     const [window] = fake.windows;
 
-    await expect(fake.invoke("app:get-info")).resolves.toEqual({
+    await expect(fake.invoke(ipcContract.getAppInfo)).resolves.toEqual({
       name: "Webforge",
       version: "1.2.3",
     });
-    await fake.invoke("prefs:set", { theme: "light" });
-    await fake.invoke("prefs:set", { theme: "light" });
+    await fake.invoke(ipcContract.setPreferences, { theme: "light" });
+    await fake.invoke(ipcContract.setPreferences, { theme: "light" });
 
     expect(window?.setBackgroundColor).toHaveBeenCalledTimes(1);
   });
@@ -397,7 +393,7 @@ describe("startApp", () => {
     expect(window?.setBackgroundColor).toHaveBeenLastCalledWith("#edf0f4");
 
     // A person who chose Dark keeps it, whatever the computer does.
-    await fake.invoke("prefs:set", { theme: "dark" });
+    await fake.invoke(ipcContract.setPreferences, { theme: "dark" });
     expect(window?.setBackgroundColor).toHaveBeenLastCalledWith("#2c3134");
     nativeTheme.emit("updated");
     expect(window?.setBackgroundColor).toHaveBeenCalledTimes(2);
@@ -419,8 +415,8 @@ describe("startApp", () => {
       webPreferences: { zoomFactor: 1.25, sandbox: true, contextIsolation: true },
     });
     expect(window?.setMinimumSize).toHaveBeenCalledWith(1200, 750);
-    await fake.invoke("prefs:set", { interfaceZoom: 1.5 });
-    await fake.invoke("prefs:set", { theme: "light" });
+    await fake.invoke(ipcContract.setPreferences, { interfaceZoom: 1.5 });
+    await fake.invoke(ipcContract.setPreferences, { theme: "light" });
 
     expect(window?.webContents.setZoomFactor).toHaveBeenCalledTimes(1);
     expect(window?.webContents.setZoomFactor).toHaveBeenCalledWith(1.5);
@@ -608,7 +604,7 @@ describe("startApp", () => {
     expect((await respond("webforge-app", "webforge-app://editor/../main/index.js")).ok).toBe(
       false,
     );
-    await expect(fake.invoke("app:set-native-menus", [])).resolves.toBeNull();
+    await expect(fake.invoke(ipcContract.setNativeMenus, [])).resolves.toBeNull();
   });
 
   it("opens a window again for a site handed over while none is open", async () => {

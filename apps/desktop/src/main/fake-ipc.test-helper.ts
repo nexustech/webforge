@@ -39,8 +39,10 @@ const eventFrom = (senderUrl: string) =>
  * A fake of Electron's `ipcMain` for main's tests (#1981): `ipc` is what main's `register…`
  * functions are given, and they register through main's real `registerIpcHandler`, so a call made
  * here is checked as the app checks it: who sent it, and its request against the contract.
+ * `appUrl` is the app's page, which `invoke` and `invokeRaw` call from: `TEST_APP_URL`, which
+ * `trustedSender` trusts, unless a test starts the whole app, which trusts a page of its own.
  */
-export function fakeIpc() {
+export function fakeIpc(appUrl = TEST_APP_URL) {
   const handlers = new Map<string, Handler>();
   const ipc: Pick<IpcMain, "handle"> = {
     handle(channel: string, handler: Handler) {
@@ -63,14 +65,14 @@ export function fakeIpc() {
       entry: E,
       ...args: RequestOf<E>
     ): Promise<z.output<E["response"]>> {
-      return (await handlerOf(entry)(eventFrom(TEST_APP_URL), ...args)) as z.output<E["response"]>;
+      return (await handlerOf(entry)(eventFrom(appUrl), ...args)) as z.output<E["response"]>;
     },
     /**
      * Calls `entry` from the app's page with any arguments: for the tests that show a request
      * outside the contract refused.
      */
     async invokeRaw(entry: ContractEntry, ...args: unknown[]): Promise<unknown> {
-      return handlerOf(entry)(eventFrom(TEST_APP_URL), ...args);
+      return handlerOf(entry)(eventFrom(appUrl), ...args);
     },
     /**
      * Calls `entry` from the frame at `senderUrl`, with any arguments: for the tests that show
