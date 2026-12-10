@@ -10,12 +10,13 @@ import {
   MenubarSubContent,
   MenubarSubTrigger,
   MenubarTrigger,
+  reasonsShown,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { MenuIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { CommandLabel, commandRowProps } from "./CommandLabel.js";
+import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, type MenuId, menuEntries } from "./commands.js";
 import { inGroups } from "./menu-groups.js";
@@ -42,19 +43,31 @@ export function AppMenu() {
   const registry = useCommandRegistry();
   const commands = useCommands();
 
-  const item = (command: Command) => (
+  // `shown`: whether it shows its reason, or the last of its run does (#2187).
+  const item = (command: Command, shown: boolean) => (
     <MenubarItem
       key={command.id}
       disabled={command.enabled === false}
-      {...commandRowProps(command)}
+      {...commandRowProps(command, shown)}
       onSelect={() => registry.run(command.id)}
     >
-      <CommandLabel command={command} />
+      <CommandLabel command={command} reasonShown={shown} />
       {command.shortcut !== undefined && (
         <MenubarShortcut>{formatShortcut(command.shortcut)}</MenubarShortcut>
       )}
     </MenubarItem>
   );
+
+  /** A submenu's items, a run sharing one reason showing it once as the menu's do. */
+  const submenuItems = (submenu: readonly Command[]) => {
+    const shown = reasonsShown(submenu, reasonOf, (each) => each.separated === true);
+    return submenu.map((each, index) => (
+      <Fragment key={each.id}>
+        {each.separated === true && <MenubarSeparator />}
+        {item(each, shown[index] === true)}
+      </Fragment>
+    ));
+  };
 
   // Each menu's title and what it lists, the empty ones left out.
   const menus = MENUS.flatMap((menu) => {
@@ -63,24 +76,26 @@ export function AppMenu() {
       menuEntries(commands, (command) => command.menu === menu),
     );
     if (entries.length === 0) return [];
-    const content: ReactNode = entries.map(({ command, submenu, separated }) => (
+    // A run of items sharing one reason shows it once, under the last (#2187; product owner).
+    const shown = reasonsShown(
+      entries,
+      (entry) => reasonOf(entry.command),
+      (entry) => entry.separated === true,
+    );
+    const content: ReactNode = entries.map(({ command, submenu, separated }, index) => (
       <Fragment key={command.id}>
         {separated && <MenubarSeparator />}
         {submenu.length === 0 ? (
-          item(command)
+          item(command, shown[index] === true)
         ) : (
           <MenubarSub>
-            <MenubarSubTrigger disabled={command.enabled === false} {...commandRowProps(command)}>
-              <CommandLabel command={command} />
+            <MenubarSubTrigger
+              disabled={command.enabled === false}
+              {...commandRowProps(command, shown[index] === true)}
+            >
+              <CommandLabel command={command} reasonShown={shown[index] === true} />
             </MenubarSubTrigger>
-            <MenubarSubContent>
-              {submenu.map((each) => (
-                <Fragment key={each.id}>
-                  {each.separated === true && <MenubarSeparator />}
-                  {item(each)}
-                </Fragment>
-              ))}
-            </MenubarSubContent>
+            <MenubarSubContent>{submenuItems(submenu)}</MenubarSubContent>
           </MenubarSub>
         )}
       </Fragment>

@@ -68,34 +68,37 @@ export const Unavailable: Story = {
   ),
 };
 
-/** Every variant disabled: muted text, and a muted fill where the variant has one (#1010). */
+/**
+ * Every variant unavailable: muted text, and a muted fill where the variant has one (#1010). Off
+ * only with a reason (#2187), which its tooltip shows.
+ */
 export const Disabled: Story = {
   render: () => (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Button disabled>Primary</Button>
-        <Button variant="secondary" disabled>
+        <Button unavailable={NOTHING_CHANGED}>Primary</Button>
+        <Button variant="secondary" unavailable={NOTHING_CHANGED}>
           Secondary
         </Button>
-        <Button variant="outline" disabled>
+        <Button variant="outline" unavailable={NOTHING_CHANGED}>
           Outline
         </Button>
-        <Button variant="ghost" disabled>
+        <Button variant="ghost" unavailable={NOTHING_CHANGED}>
           Ghost
         </Button>
-        <Button variant="destructive" disabled>
+        <Button variant="destructive" unavailable={NOTHING_CHANGED}>
           Delete
         </Button>
-        <Button variant="link" disabled>
+        <Button variant="link" unavailable={NOTHING_CHANGED}>
           Link
         </Button>
       </div>
       <div className="flex items-center gap-1 bg-titlebar p-1">
-        <Button variant="ghost" disabled>
+        <Button variant="ghost" unavailable={NOTHING_CHANGED}>
           <EyeIcon className="text-info" />
           Preview
         </Button>
-        <Button size="icon" variant="ghost" aria-label="Undo" disabled>
+        <Button size="icon" variant="ghost" aria-label="Undo" unavailable={NOTHING_CHANGED}>
           <Undo2Icon />
         </Button>
       </div>

@@ -16,6 +16,7 @@ import type {
   FieldSource,
 } from "./edit-panel-types.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
+import { fieldOff } from "./field-spec.js";
 
 /**
  * A dot in a label's line of text (#1719): after its last word, on the line's middle, glued to it
@@ -272,7 +273,7 @@ export function FieldRow({
           labelId,
           ...(helpId === undefined ? {} : { helpId }),
           ...(errorId === undefined ? {} : { errorId }),
-          ...(field.disabled === true ? { disabled: true } : {}),
+          ...fieldOff(field.disabledReason),
           name: field.name,
           field,
           value: field.value,
@@ -398,7 +399,7 @@ function DeviceRow({
         {drawField(renderers, field.kind, {
           id,
           labelId,
-          ...(field.disabled === true ? { disabled: true } : {}),
+          ...fieldOff(field.disabledReason),
           name: field.name,
           field,
           value: device.value,

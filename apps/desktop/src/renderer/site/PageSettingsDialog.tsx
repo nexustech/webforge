@@ -1,5 +1,11 @@
-import { FormDialog, type FormField, type FormSpec, useEditorLevel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import {
+  FormDialog,
+  type FormField,
+  type FormSpec,
+  fieldOff,
+  useEditorLevel,
+} from "@webforge/editor-ui";
+import { reason, t } from "@webforge/i18n";
 import {
   type CollectionField,
   collectionOf,
@@ -164,11 +170,12 @@ export function pageSettingsSpec(
   advanced: boolean,
   imageUrl: (image: ImageMeta) => string = thumbnailUrl,
 ): FormSpec<PageValues, z.infer<typeof pageSettingsFormSchema>> {
+  // Why its file name can't be changed, if it can't: shown as its help, and its reason (#2187).
   const fixedFile =
     page.id === site.homePageId
-      ? t("pageSettings.homeFile")
+      ? reason("pageSettings.homeFile")
       : page.kind === "not-found"
-        ? t("pageSettings.notFoundFile")
+        ? reason("pageSettings.notFoundFile")
         : undefined;
   const images = Object.values(site.media).filter(isImageMeta);
   const siteDescription = site.settings.general.description;
@@ -186,7 +193,7 @@ export function pageSettingsSpec(
         path: fileNameFor(site, slug.trim() === "" ? page.slug : slug, page.folder, page.id),
       }),
     maxLength: PAGE_SLUG_MAX,
-    ...(fixedFile === undefined ? {} : { disabled: true }),
+    ...fieldOff(fixedFile),
   });
   return {
     // Its tabs (#1443): fewer fields at once in a wider dialog, under Settings' own headings.

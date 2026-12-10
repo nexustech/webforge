@@ -640,10 +640,11 @@ export function AddToColours({
         <Button
           type="submit"
           size="sm"
-          // Off for a moment while it adds, which needs no reason; while it waits for a version
-          // to be saved first, it says so from the start (#1949, UI rules §3).
-          disabled={adding && !savingFirst}
-          unavailable={whyNotAdd}
+          // Off while it waits for a version to be saved first, saying so from the start (#1949,
+          // UI rules §3), and for a moment while it adds (#2187).
+          unavailable={
+            whyNotAdd || (adding && !savingFirst && componentReason("colour.addConfirm.adding"))
+          }
         >
           {t("colour.addConfirm")}
         </Button>

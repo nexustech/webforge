@@ -24,7 +24,7 @@ import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 
 /** The option group every section and element has (2.22): its fields are the look. */
@@ -51,19 +51,30 @@ export function lookFieldsOf(component: ComponentDef): string[] {
  * Why *Style This…* and *Apply Look to All Like It* can't act on the selected element, while they
  * can't (#1801): Content mode locks the layout (M3); the shared Header or Footer has no look for
  * its kind, but a Style tab of its own; a part of one (its menu, a Footer column) is styled with
- * it; a child item on a page (a List item) is styled through what holds it (#1815). No reason with
- * nothing selected, as for Rename.
+ * it; a child item on a page (a List item) is styled through what holds it (#1815). With nothing
+ * selected, or several, it says so (#2187); none while it can act.
  */
 export function ownLookRefusal(
   site: SiteDoc,
   library: ComponentLibrary,
-  { pageId, nodeId }: { readonly pageId: PageId; readonly nodeId: string | null },
+  {
+    pageId,
+    nodeId,
+    others = [],
+  }: {
+    readonly pageId: PageId;
+    readonly nodeId: string | null;
+    /** The rest of a selection of several: *Style This…* styles one (1.31). */
+    readonly others?: readonly string[];
+  },
   locked: boolean,
 ): DisabledReasonText | undefined {
-  if (nodeId === null) return undefined;
+  if (nodeId === null) return reason("shell.disabled.noSelection");
+  if (others.length > 0) return reason("shell.disabled.several");
   if (locked) return reason("shell.disabled.layoutLocked");
   const target = fieldTarget(site, library, pageId, nodeId);
-  if (target === undefined || lookFieldsOf(target.component).length > 0) return undefined;
+  if (target === undefined) return reason("shell.disabled.noSelection");
+  if (lookFieldsOf(target.component).length > 0) return undefined;
   if (target.region !== undefined) {
     const region = t(`canvas.sharedRegion.${target.region}`);
     const key =
@@ -71,11 +82,13 @@ export function ownLookRefusal(
     return reason(key, { region });
   }
   // A child item (a List item, an FAQ's Question) is styled through what holds it. Only a child:
-  // an element without a look would be styled nowhere, and its holder's style isn't its own.
-  if (target.component.place !== "child") return undefined;
-  const holder = nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0);
+  // an element without a look is styled nowhere, and its holder's style isn't its own.
+  const holder =
+    target.component.place === "child"
+      ? nearestHolder(library, target, (component) => lookFieldsOf(component).length > 0)
+      : undefined;
   return holder === undefined
-    ? undefined
+    ? reason("style.command.none")
     : reason("style.command.inParent", { parent: holder.label });
 }
 
@@ -478,14 +491,11 @@ export function registerLookCommands(
       target !== undefined && lookFieldsOf(target.component).length > 0
         ? target.component.label
         : undefined;
-    const enabled = !locked && item !== undefined;
-    const disabledReason = enabled
-      ? undefined
-      : ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
+    // None exactly when it can act: not locked, on a kind with a look.
+    const off = ownLookRefusal(site, session.library, { pageId, nodeId }, locked);
     for (const scope of ["page", "site"] as const) {
       registry.update(LOOK_COMMANDS[scope], {
-        enabled,
-        disabledReason,
+        ...availability(off),
         label:
           item === undefined
             ? t(`edit.applyLook.${scope}.any`)
@@ -499,7 +509,7 @@ export function registerLookCommands(
         id: LOOK_COMMANDS[scope],
         label: t(`edit.applyLook.${scope}.any`),
         menu: "edit",
-        enabled: false,
+        ...untilFirstUpdate(),
         run: () => {
           if (locked) return;
           beforeAction();

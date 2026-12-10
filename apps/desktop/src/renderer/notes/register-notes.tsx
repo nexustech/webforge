@@ -5,7 +5,7 @@ import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, layerOf, setLayerNote } from "../editor/layers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { availability, type CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { NoteDialog } from "./NoteDialog.js";
 
@@ -49,11 +49,19 @@ export function registerNotes(
   let last = "";
   const update = () => {
     const layer = selectedLayer(session);
-    const key = `${layer?.id ?? ""}:${layer?.note === undefined}`;
+    const key = `${layer?.id ?? ""}:${layer?.note === undefined}:${(session.ui.getState().others ?? []).length > 0}`;
     if (key === last) return;
     last = key;
+    // Notes are on one element at a time (#2187).
+    const several = (session.ui.getState().others ?? []).length > 0;
     registry.update(COMMAND_IDS.note, {
-      enabled: layer !== undefined,
+      ...availability(
+        layer !== undefined
+          ? undefined
+          : several
+            ? reason("shell.disabled.several")
+            : reason("shell.disabled.noSelection"),
+      ),
       label: t(layer?.note === undefined ? "notes.add" : "notes.edit"),
     });
     registry.update(
@@ -71,7 +79,7 @@ export function registerNotes(
       id: COMMAND_IDS.note,
       label: t("notes.add"),
       menu: "edit",
-      enabled: false,
+      ...untilFirstUpdate(),
       run: () => {
         const layer = selectedLayer(session);
         if (layer !== undefined) state.setState({ editing: layer });
@@ -81,7 +89,7 @@ export function registerNotes(
       id: COMMAND_IDS.resolveNote,
       label: t("notes.resolveCommand"),
       menu: "edit",
-      enabled: false,
+      ...availability(reason("notes.resolve.none")),
       run: () => {
         const layer = selectedLayer(session);
         if (layer?.note !== undefined) setLayerNote(session, layer.id, "");

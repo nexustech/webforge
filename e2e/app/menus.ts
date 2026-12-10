@@ -123,19 +123,30 @@ export async function hasMenuItem(
   return (await findMenuItem(app, page, menu, item)) === FOUND;
 }
 
-/** In the menu bar's menu `menu`, the labels of the submenu `submenu` opens, separators left out. */
+/** An item of a submenu: its label, whether it can be chosen, and the reason it shows if not. */
+interface SubmenuItem {
+  readonly label: string;
+  readonly enabled: boolean;
+  readonly reason?: string;
+}
+
+/** In the menu bar's menu `menu`, the items of the submenu `submenu` opens, separators left out. */
 function submenuInMenuBar(
   app: ElectronApplication,
   menu: string,
   submenu: string,
-): Promise<{ readonly label: string; readonly enabled: boolean }[]> {
+): Promise<SubmenuItem[]> {
   return app.evaluate(
     ({ Menu }, [menuLabel, submenuLabel]) => {
       const top = Menu.getApplicationMenu()?.items.find((each) => each.label === menuLabel);
       const opener = top?.submenu?.items.find((each) => each.label === submenuLabel);
       return (opener?.submenu?.items ?? [])
         .filter((each) => each.type !== "separator")
-        .map((each) => ({ label: each.label, enabled: each.enabled }));
+        .map((each) => ({
+          label: each.label,
+          enabled: each.enabled,
+          ...(each.sublabel ? { reason: each.sublabel } : {}),
+        }));
     },
     [menu, submenu] as const,
   );
@@ -143,24 +154,30 @@ function submenuInMenuBar(
 
 /**
  * The items of the submenu `submenu` in the editor's menu `menu` (File › Open Recent, 3.18): their
- * labels, and whether each can be chosen.
+ * labels, whether each can be chosen, and the reason shown under one that can't (#2187).
  */
 export async function submenuItems(
   app: ElectronApplication,
   page: Page,
   menu: string,
   submenu: string,
-): Promise<{ readonly label: string; readonly enabled: boolean }[]> {
+): Promise<SubmenuItem[]> {
   if (nativeMenus) return submenuInMenuBar(app, menu, submenu);
   await openTitleBarMenu(page, menu);
   await page.getByRole("menuitem", { name: submenu, exact: true }).click();
   const items = page.getByRole("menu", { name: submenu }).getByRole("menuitem");
   await expect(items.first()).toBeVisible();
   const found = await items.evaluateAll((elements) =>
-    elements.map((element) => ({
-      label: element.textContent ?? "",
-      enabled: element.getAttribute("aria-disabled") !== "true",
-    })),
+    elements.map((element) => {
+      // The reason line is hidden from the row's name, which it describes instead.
+      const reason = element.querySelector("[data-slot='disabled-reason']")?.textContent ?? "";
+      const label = (element.textContent ?? "").replace(reason, "");
+      return {
+        label,
+        enabled: element.getAttribute("aria-disabled") !== "true",
+        ...(reason === "" ? {} : { reason }),
+      };
+    }),
   );
   await closeTitleBarMenus(page);
   return found;

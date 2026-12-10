@@ -194,6 +194,55 @@ describe("ToggleGroup", () => {
     await user.click(screen.getByRole("radio", { name: "Mobile" }));
     expect(onValueChange).toHaveBeenCalledWith("mobile");
   });
+
+  it("keeps an unavailable option reachable, saying why, and doesn't choose it (#2187)", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <ToggleGroup type="single" defaultValue="desktop" onValueChange={onValueChange}>
+        <ToggleGroupItem value="desktop">Desktop</ToggleGroupItem>
+        <ToggleGroupItem value="mobile" unavailable={NOTHING_CHANGED}>
+          Mobile
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    const mobile = screen.getByRole("radio", { name: "Mobile" });
+    expect(mobile.getAttribute("aria-disabled")).toBe("true");
+    expect(mobile.hasAttribute("disabled")).toBe(false);
+    await user.click(mobile);
+    await user.keyboard(" ");
+    expect(onValueChange).not.toHaveBeenCalled();
+    await user.hover(mobile);
+    expect((await screen.findByRole("tooltip")).textContent).toContain(NOTHING_CHANGED);
+  });
+
+  it("keeps an option that goes off and on, with no tooltip of its own, the same element (#2187)", () => {
+    const options = (off: boolean) => (
+      <ToggleGroup type="single" defaultValue="desktop">
+        <ToggleGroupItem value="desktop">Desktop</ToggleGroupItem>
+        <ToggleGroupItem value="mobile" unavailable={off && NOTHING_CHANGED}>
+          Mobile
+        </ToggleGroupItem>
+      </ToggleGroup>
+    );
+    const view = render(options(false));
+    const mobile = screen.getByRole("radio", { name: "Mobile" });
+    view.rerender(options(true));
+    expect(screen.getByRole("radio", { name: "Mobile" })).toBe(mobile);
+    expect(mobile.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
+    render(
+      <ToggleGroup type="single">
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <ToggleGroupItem value="desktop" disabled>
+          Desktop
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    expect(screen.getByRole("radio", { name: "Desktop" })).toBeDefined();
+  });
 });
 
 describe("Dialog", () => {
@@ -462,38 +511,38 @@ describe("Tooltip", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Rotate the device");
   });
 
-  it("shows a disabled button's tooltip on hover, from a wrapper (#1011)", async () => {
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
     render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled>
-        U
-      </Button>,
+      <>
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <Button disabled>Undo</Button>
+        {/* @ts-expect-error: nor `disabled={false}`, kept by a button that's never off. */}
+        <Button disabled={false}>Redo</Button>
+      </>,
     );
-    const button = screen.getByRole("button", { name: "Move Up" });
-    expect(button.parentElement?.tagName).toBe("SPAN");
-    await userEvent.hover(button.parentElement ?? button);
-    expect((await screen.findByRole("tooltip")).textContent).toBe("Move Up");
+    expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
-  it("keeps a button that can be disabled in its wrapper, enabled or not (#1011)", () => {
+  it("keeps a button that can be off in its wrapper, available or not (#1011, #2187)", () => {
     const view = render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled={false}>
+      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={false}>
         U
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Move Up" });
     expect(button.parentElement?.tagName).toBe("SPAN");
     view.rerender(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled>
+      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={NOTHING_CHANGED}>
         U
       </Button>,
     );
-    // The same element: turning disabled didn't remount it.
+    // The same element: going off didn't remount it.
     expect(screen.getByRole("button", { name: "Move Up" })).toBe(button);
   });
 
-  it("describes a button in a wrapper by its tooltip while it's open (#1011)", async () => {
+  it("describes a button in a wrapper by its tooltip while it's open, and keeps the description (#1672)", async () => {
     render(
-      <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" disabled={false}>
+      <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" unavailable={false}>
         C
       </Button>,
     );
@@ -513,22 +562,26 @@ describe("Tooltip", () => {
     expect(description?.isConnected).toBe(true);
   });
 
-  it("describes a disabled button by its tooltip while it's disabled (#1011)", () => {
-    const view = render(
-      <Button size="icon" aria-label="Undo" tooltip="Nothing to undo." disabled>
-        U
-      </Button>,
+  it("places a button by its tooltip's wrapper while it has one, else by itself (#2187)", () => {
+    render(
+      <div>
+        <Button place="ml-auto" className="gap-3" unavailable={false}>
+          Add
+        </Button>
+        <Button place="self-start" className="gap-3">
+          Browse
+        </Button>
+      </div>,
     );
-    // Not focusable, so its tooltip never opens from the keyboard: the reason is there anyway.
-    const button = screen.getByRole("button", { name: "Undo" });
-    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    expect(description?.textContent).toBe("Nothing to undo.");
-    view.rerender(
-      <Button size="icon" aria-label="Undo" tooltip="Nothing to undo." disabled={false}>
-        U
-      </Button>,
-    );
-    expect(button.hasAttribute("aria-describedby")).toBe(false);
+    // Its wrapper takes its place in the row: on the button, `ml-auto` would push nothing.
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add.parentElement?.classList.contains("ml-auto")).toBe(true);
+    expect(add.classList.contains("ml-auto")).toBe(false);
+    expect(add.classList.contains("gap-3")).toBe(true);
+    // With no wrapper, the button itself.
+    const browse = screen.getByRole("button", { name: "Browse" });
+    expect(browse.classList.contains("self-start")).toBe(true);
+    expect(browse.classList.contains("gap-3")).toBe(true);
   });
 
   it("keeps an unavailable button reachable, saying why, and ignores its clicks (#1517)", async () => {

@@ -113,7 +113,7 @@ describe("the Footer's toolbar (HF-4, 5.39)", () => {
     // Each new column is selected, and the toolbar shows for it too: found again each time.
     const add = () => screen.getByRole("button", { name: "Add column" });
     const remove = screen.getByRole("button", { name: "Remove last column" });
-    expect((remove as HTMLButtonElement).disabled).toBe(true);
+    expect(remove.getAttribute("aria-disabled")).toBe("true");
 
     for (let n = 0; n < 3; n++) await user.click(add());
     expect(shown().map((column) => column.type)).toEqual([
@@ -121,8 +121,8 @@ describe("the Footer's toolbar (HF-4, 5.39)", () => {
       "FooterColumn",
       "FooterColumn",
     ]);
-    expect((screen.getByRole("button", { name: "Add column" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Add column" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
 
     // The last column, just added, is selected: removing it selects the Footer.

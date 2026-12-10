@@ -14,6 +14,8 @@ export const versions = {
   "versionHistory.list": "Versions",
   // Clean up (P3).
   "versionHistory.cleanUp": "Clean Up",
+  // Why the panel's buttons are off for a moment (#2187).
+  "versionHistory.busy": "Working on a version: wait for it to finish.",
   "versionHistory.cleanUpHelp":
     "Removes what nothing in the site, its versions or Undo needs, and gives the space back to your disk.",
   "versionHistory.cleaningUp": "Cleaning up the site's file… Changes are saved once it's done.",

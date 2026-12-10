@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import { FieldRenderersProvider } from "../edit/field-context.js";
 import type { FieldKind, FieldRenderers } from "../edit/field-spec.js";
@@ -239,7 +240,11 @@ export const Disabled: Story = {
         FORM_KINDS.select,
         FORM_KINDS.imageChoice,
         FORM_KINDS.choice,
-      ].map((field) => ({ ...field, disabled: true })),
+      ].map((field) => ({
+        ...field,
+        disabled: true,
+        disabledReason: reason("shell.disabled.layoutLocked"),
+      })),
     },
   },
 };

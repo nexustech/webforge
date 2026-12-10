@@ -1,6 +1,6 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import type { SharedSectionsDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import { SquarePlusIcon } from "lucide-react";
@@ -19,11 +19,12 @@ import {
   type AddTab,
   addComponent,
   addItems,
+  addRefusal,
   addSharedCopy,
   addTargetFor,
   forLevel,
   noElementReason,
-  noElementsHint,
+  noElementWords,
   sharedSectionItems,
   suggestedItems,
   suggestedTypes,
@@ -60,6 +61,8 @@ type AddView = {
   readonly addable: string;
   /** Why no element can be added now, if none can (#1012). */
   readonly noElements: string;
+  /** The same in a reason's form, for each element's button then (#2187). */
+  readonly noElementReason: DisabledReasonText;
   readonly favourites: readonly string[];
 };
 
@@ -197,6 +200,7 @@ export function registerAddPanel(
     const after = state.point?.after ?? null;
     const listed = items();
     const shown = { ...listed, elements: withSuggested(listed.elements) };
+    const noElement = noElementWords(session);
     const next: AddView = {
       tab: state.tab,
       sections: shown.sections,
@@ -207,7 +211,8 @@ export function registerAddPanel(
         .filter((item) => canAdd(item, point))
         .map((item) => item.type)
         .join(","),
-      noElements: noElementsHint(session),
+      noElements: noElement.hint,
+      noElementReason: noElement.reason,
       favourites: prefs().favourites,
     };
     if (
@@ -277,6 +282,7 @@ export function registerAddPanel(
         }}
         canAdd={(type) => addable.has(type)}
         noElementsHint={shown.noElements}
+        noElementReason={shown.noElementReason}
         point={shown.point === undefined ? null : { after: shown.after }}
         onCancelPoint={() => setState({ point: null })}
         dragSource={dragSource}
@@ -348,9 +354,12 @@ export function registerAddPanel(
       }
       // With no element able to go anywhere, an element's Add says why not, as the panel's hint
       // does; with some able to, one that can't says it doesn't fit (#1677, #2037).
-      const elementWhy = shownElements.some((item) => isAddable(item))
-        ? reason("add.notHere")
-        : noElementReason(session);
+      const someElement = shownElements.some((item) => isAddable(item));
+      let noElement: DisabledReasonText | undefined;
+      const noElementOnce = () => {
+        noElement ??= noElementReason(session);
+        return noElement;
+      };
       for (const [type, entry] of registered) {
         if (!unique.has(type)) {
           entry.remove();
@@ -358,7 +367,7 @@ export function registerAddPanel(
         }
       }
       for (const [type, { item, element }] of unique) {
-        const why = isAddable(item) ? undefined : element ? elementWhy : reason("add.notHere");
+        const why = isAddable(item) ? undefined : addRefusal(element, someElement, noElementOnce);
         const entry = registered.get(type);
         const id = `add.item.${type}`;
         // A shared section's name can change; a component's never does.

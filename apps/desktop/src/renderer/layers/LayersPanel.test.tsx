@@ -573,8 +573,8 @@ describe("LayersPanel (F-ED-12)", () => {
   it("disables the toolbar without a selection or commands, and says when the page is empty", async () => {
     setUp(null, false);
 
-    expect((screen.getByRole("button", { name: "Rename" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Rename" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
     // Its name with nothing after it, not "Don't publish " (#1011); its tooltip says why it's off.
     const hide = screen.getByRole("button", { name: "Don't publish" });
