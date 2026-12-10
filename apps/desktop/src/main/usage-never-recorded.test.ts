@@ -56,12 +56,11 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     });
     // Main's own registration and sender check, called from the app's page (#1981).
     const { ipc, invoke } = fakeIpc();
-    const trusted = trustedSender;
     const feature = usageFeature(
       async () => summary,
       () => 1500,
     );
-    feature.register?.(ipc, trusted);
+    feature.register?.(ipc, trustedSender);
     feature.started?.();
 
     // Made: named, and told about, with the marker.
@@ -80,7 +79,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     };
     registerProjectHandlers(
       ipc,
-      trusted,
+      trustedSender,
       session as unknown as ProjectSession,
       {
         chooseNewProjectPath: async () => `/sites/${MARKER}.wforge`,
@@ -116,7 +115,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
         durationMs: 80,
       },
     ];
-    registerExportHandlers(ipc, trusted, {
+    registerExportHandlers(ipc, trustedSender, {
       dialogs: {
         chooseExportFolder: async () => `/exports/${MARKER}`,
         chooseExportZip: async () => undefined,
@@ -165,7 +164,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     );
 
     // Published: a failure whose error carries the marker.
-    registerPublishRun(ipc, trusted, {
+    registerPublishRun(ipc, trustedSender, {
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read ${MARKER}`);
@@ -195,7 +194,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     // Files: one the site couldn't take, named with the marker.
     registerMediaHandlers(
       ipc,
-      trusted,
+      trustedSender,
       {
         staleReason: () => undefined,
         forSession: () => ({

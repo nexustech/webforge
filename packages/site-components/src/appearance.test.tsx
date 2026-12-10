@@ -584,6 +584,38 @@ describe("Style this ‹component›…'s deeper groups (3.13b, CT-2)", () => {
     ).toBe("rounded-tl-box! rounded-br-none!");
   });
 
+  it("draws the inner shadow on each device from that device's toggle and strength (#2281)", () => {
+    // On for Desktop only, at one strength: Desktop's inner, the others' outer. A toggle read as one
+    // value drew the outer shadow everywhere.
+    expect(
+      appearanceBoxClasses({
+        lookShadow: "large",
+        lookShadowInner: { $responsive: { desktop: true, tablet: false, mobile: false } },
+      }),
+    ).toBe("max-lg:shadow-lg! lg:inset-shadow-sm!");
+    // The strength per device, the toggle on everywhere: each device's own inner shadow.
+    expect(
+      appearanceBoxClasses({
+        lookShadow: { $responsive: { desktop: "large", mobile: "small" } },
+        lookShadowInner: true,
+      }),
+    ).toBe("max-md:inset-shadow-2xs! md:inset-shadow-sm!");
+    // On where the strength is None: no shadow there, inner or outer.
+    expect(
+      appearanceBoxClasses({
+        lookShadow: { $responsive: { desktop: "large", mobile: "none" } },
+        lookShadowInner: { $responsive: { desktop: true, mobile: true } },
+      }),
+    ).toBe("max-md:inset-shadow-none! md:inset-shadow-sm!");
+    // Both per device, the toggle off on Tablet: its outer shadow at its own strength.
+    expect(
+      appearanceBoxClasses({
+        lookShadow: { $responsive: { desktop: "large", tablet: "medium", mobile: "small" } },
+        lookShadowInner: { $responsive: { desktop: true, tablet: false, mobile: true } },
+      }),
+    ).toBe("max-md:inset-shadow-2xs! md:max-lg:shadow-md! lg:inset-shadow-sm!");
+  });
+
   it("draws an inner shadow at its strength, padding as spacing tokens, and a colour when hovered", () => {
     expect(appearanceBoxClasses({ lookShadow: "medium", lookShadowInner: true })).toBe(
       "inset-shadow-xs!",

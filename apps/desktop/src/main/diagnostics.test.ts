@@ -124,9 +124,8 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
       chooseFile: async () => "C:/Users/rosa/Desktop/diagnostics.json",
       writeFile,
     });
-    const invoke = fake.invoke;
 
-    expect(await invoke(ipcContract.saveDiagnostics)).toBe("saved");
+    expect(await fake.invoke(ipcContract.saveDiagnostics)).toBe("saved");
     expect(crashReports).toHaveBeenCalledWith(5);
     const [path, text] = writeFile.mock.calls[0] as unknown as [string, string];
     expect(path).toBe("C:/Users/rosa/Desktop/diagnostics.json");
@@ -136,10 +135,10 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
     // Nothing of where it was kept: no path.
     expect(text).not.toContain("AppData");
 
-    expect(await invoke(ipcContract.openDiagnosticsFolder)).toBe(true);
+    expect(await fake.invoke(ipcContract.openDiagnosticsFolder)).toBe(true);
     expect(openPath).toHaveBeenCalledWith("C:/Users/rosa/AppData/Roaming/Webforge");
 
-    const cleared = await invoke(ipcContract.clearDiagnostics);
+    const cleared = await fake.invoke(ipcContract.clearDiagnostics);
     if (cleared === null) throw new Error("Nothing was cleared");
     expect(cleared.installId).toBe(NEW_INSTALL);
   });
@@ -155,9 +154,8 @@ describe("Help › Diagnostics… in main (5.41, BD-2)", () => {
       chooseFile: async () => "y",
       writeFile,
     });
-    const invoke = fake.invoke;
-    expect(await invoke(ipcContract.getDiagnostics)).toBeNull();
-    expect(await invoke(ipcContract.saveDiagnostics)).toBe("failed");
+    expect(await fake.invoke(ipcContract.getDiagnostics)).toBeNull();
+    expect(await fake.invoke(ipcContract.saveDiagnostics)).toBe("failed");
     expect(writeFile).not.toHaveBeenCalled();
   });
 });
