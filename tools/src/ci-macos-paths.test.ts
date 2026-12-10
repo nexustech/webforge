@@ -35,6 +35,7 @@ describe("ci.yml's macos_paths", () => {
     "apps/desktop/package.json",
     ".github/workflows/ci.yml",
     "e2e/app/launch.ts",
+    "e2e/app/test.ts",
     "e2e/processes.ts",
     "e2e/cdp-app.ts",
     "e2e/playwright.packaged.config.ts",
