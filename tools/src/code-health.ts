@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { optionIn } from "@webforge/tools/lib/args";
@@ -71,8 +71,10 @@ export async function measure(root: string, commit?: string): Promise<Snapshot> 
   );
   // Inside the repository, where git ignores it: Biome's ignore-file reader fails on a config
   // outside the root it's given.
-  const scratch = join(root, "node_modules", ".cache", "code-health");
-  mkdirSync(scratch, { recursive: true });
+  const cache = join(root, "node_modules", ".cache", "code-health");
+  mkdirSync(cache, { recursive: true });
+  // A folder of this run's own, so two runs at once can't write over each other's config.
+  const scratch = mkdtempSync(join(cache, "run-"));
   try {
     const guards = Object.fromEntries(
       guardsIn(root).map((guard) => [guard.plugin, guardReports(root, guard, scratch).length]),
