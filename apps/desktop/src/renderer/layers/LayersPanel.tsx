@@ -341,6 +341,7 @@ function ToolButton({
       aria-label={label}
       tooltip={label}
       // Off, it says why: its command's reason, which a command that's off always has (#2187).
+      // None only before its command is registered, at start-up, with nothing selected yet.
       unavailable={onClick === undefined && (why ?? reason("shell.disabled.noSelection"))}
       onClick={onClick}
     >

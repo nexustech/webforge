@@ -39,6 +39,9 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
 
   useEffect(() => {
     const hasSite = () => registry.list().some((entry) => entry.heading === "site");
+    // Site Settings… is on while a site's part is there, and says why not otherwise (#2187).
+    const siteAvailability = () =>
+      availability(hasSite() ? undefined : reason("shell.disabled.noSite"));
     /** Opens the dialog on the first section of `heading`'s first part. */
     const open = (heading: "app" | "site") => {
       const entries = registry.list();
@@ -68,16 +71,11 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
               label: t("site.settings.command"),
               // Site › Site Settings…, with the theme (#1016).
               menu: "site",
-              ...availability(hasSite() ? undefined : reason("shell.disabled.noSite")),
+              ...siteAvailability(),
               run: () => open("site"),
             }),
             // Site Settings… is on while a site's part is there, as other site-only commands are.
-            registry.subscribe(() =>
-              commands.update(
-                COMMAND_IDS.siteSettings,
-                availability(hasSite() ? undefined : reason("shell.disabled.noSite")),
-              ),
-            ),
+            registry.subscribe(() => commands.update(COMMAND_IDS.siteSettings, siteAvailability())),
           ]
         : []),
       // A step that needs a setting opens the dialog on its section, and hears how it closed.

@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AddItem } from "../editor/add-item.js";
-import { type AddTab, groupItems } from "./add-items.js";
+import { type AddTab, addRefusal, groupItems } from "./add-items.js";
 
 /** What the "…" menu of a shared section offers (1.29): each opens a dialog. */
 export type SharedSectionActions = {
@@ -292,7 +292,7 @@ export function AddPanel({
     // With some to add, each that can't doesn't fit what's selected (#1677). With none, each
     // says why none can, as the hint does (#2187).
     const someAddable = items.some((item) => canAdd(item.type));
-    const notHere = someAddable || kind !== "element" ? reason("add.notHere") : noElementReason;
+    const notHere = addRefusal(kind === "element", someAddable, () => noElementReason);
     return (
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>

@@ -159,6 +159,7 @@ export function registerInterfaceZoomCommands(
         now < Math.max(...INTERFACE_ZOOM_LEVELS)
           ? undefined
           : reason("command.interfaceZoomIn.most"),
+      hidden: () => false,
       run: () => zoomTo(interfaceZoomStep(zoom(), "in")),
     },
     {
@@ -168,13 +169,15 @@ export function registerInterfaceZoomCommands(
         now > Math.min(...INTERFACE_ZOOM_LEVELS)
           ? undefined
           : reason("command.interfaceZoomOut.most"),
+      hidden: () => false,
       run: () => zoomTo(interfaceZoomStep(zoom(), "out")),
     },
     {
       id: COMMAND_IDS.interfaceZoomReset,
       label: "command.interfaceZoomReset",
-      // Never off: hidden instead at 100% (`hidden` below).
+      // Never off: left out of the menus instead at 100%, with no zoom to put back.
       off: () => undefined,
+      hidden: (now: number) => now === 1,
       run: () => zoomTo(1),
     },
   ] as const satisfies readonly {
@@ -182,26 +185,26 @@ export function registerInterfaceZoomCommands(
     readonly label: MessageKey;
     /** Why it's off at the zoom given, if it is (#2187). */
     readonly off: (zoom: number) => DisabledReasonText | undefined;
+    /** Whether the menus and the command box leave it out at the zoom given (#2187). */
+    readonly hidden: (zoom: number) => boolean;
     readonly run: () => void;
   }[];
-  // Reset in the menus only while there's a zoom to put back.
-  const hidden = (id: string) => id === COMMAND_IDS.interfaceZoomReset && zoom() === 1;
   const removers = disposers(
-    ...commands.map(({ id, label, off, run }) =>
+    ...commands.map(({ id, label, off, hidden, run }) =>
       registry.register({
         id,
         label: t(label),
         menu: "view",
         ...availability(off(zoom())),
-        hidden: hidden(id),
+        hidden: hidden(zoom()),
         run,
       }),
     ),
   );
   removers.add(
     preferences.subscribe(() => {
-      for (const { id, off } of commands) {
-        registry.update(id, { ...availability(off(zoom())), hidden: hidden(id) });
+      for (const { id, off, hidden } of commands) {
+        registry.update(id, { ...availability(off(zoom())), hidden: hidden(zoom()) });
       }
     }),
   );

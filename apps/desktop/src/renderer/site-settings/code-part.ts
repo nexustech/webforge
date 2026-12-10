@@ -222,10 +222,11 @@ export function registerSiteCode(
   // *Custom Code…* (3.14): where the CSS tab sends CSS of the person's own, and the palette too.
   // On only while Settings shows it, as the mode or the site's code changes.
   let enabled = shown();
+  const state = () => availability(enabled ? undefined : reason("site.code.open.advanced"));
   const removeCommand = commands.register({
     id: COMMAND_IDS.customCode,
     label: t("site.code.open"),
-    ...availability(enabled ? undefined : reason("site.code.open.advanced")),
+    ...state(),
     run: async () => {
       await registry.show(CODE_SECTION, CODE_SECTION);
     },
@@ -233,10 +234,7 @@ export function registerSiteCode(
   const follow = () => {
     if (shown() === enabled) return;
     enabled = !enabled;
-    commands.update(
-      COMMAND_IDS.customCode,
-      availability(enabled ? undefined : reason("site.code.open.advanced")),
-    );
+    commands.update(COMMAND_IDS.customCode, state());
   };
   const stops = disposers(
     preferences.subscribe(follow),

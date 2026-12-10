@@ -13,7 +13,7 @@ import {
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandLabel, commandRowProps } from "./CommandLabel.js";
+import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import type { Command } from "./commands.js";
 
@@ -83,7 +83,7 @@ export function CommandButton({
       )}
       // Off, it says why, and keeps the keyboard's focus (#2187).
       tooltip={tip}
-      unavailable={command.enabled === false && command.disabledReason}
+      unavailable={reasonOf(command) ?? false}
       // Found by the tour, which points at it (OB-3).
       data-command={commandId}
       // A status alone doesn't say what it counts: the label goes first.

@@ -482,6 +482,16 @@ describe("registerLookCommands (2.27)", () => {
       "The layout is locked in Content mode: switch to Design mode to change it.",
       "The layout is locked in Content mode: switch to Design mode to change it.",
     ]);
+    // Style This… styles one: with several selected it's off, saying so, though the first has a
+    // look of its own (#2187).
+    expect(
+      ownLookRefusal(
+        session.history.document.getState(),
+        session.library,
+        { ...session.ui.getState(), nodeId: "note", others: ["column"] },
+        false,
+      ),
+    ).toBe("Several are selected: select just one first.");
   });
 
   it("says a child item is styled through what holds it, on a page and in a linked copy (#1815)", () => {

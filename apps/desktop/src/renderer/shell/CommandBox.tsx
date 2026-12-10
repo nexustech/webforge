@@ -84,6 +84,8 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
   const shown = commands.filter(
     (command) =>
       command.id !== COMMAND_IDS.commandBox &&
+      // Open Recent's placeholder with no sites: it says so in the menu, and runs nothing.
+      command.id !== COMMAND_IDS.noRecent &&
       !openers.has(command.id) &&
       // Nor one hidden while it has nothing to do (#2187).
       command.hidden !== true,

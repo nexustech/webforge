@@ -1,5 +1,5 @@
 import { isMac, parseShortcut, withKeys } from "@webforge/editor-ui";
-import type { DisabledReasonText } from "@webforge/i18n";
+import { type DisabledReasonText, reason } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
@@ -140,13 +140,14 @@ export function menuEntries(
   inMenu: (command: Command) => boolean,
 ): MenuEntry[] {
   // A hidden one is in no menu (#2187), the title bar's or macOS's.
-  const shown = commands.filter((command) => command.hidden !== true);
   const submenus = Map.groupBy(
-    shown.filter((command) => command.submenu !== undefined),
+    commands.filter((command) => command.hidden !== true && command.submenu !== undefined),
     (command) => command.submenu,
   );
-  return shown
-    .filter((command) => command.submenu === undefined && inMenu(command))
+  return commands
+    .filter(
+      (command) => command.hidden !== true && command.submenu === undefined && inMenu(command),
+    )
     .map((command) => ({ command, submenu: submenus.get(command.id) ?? [] }));
 }
 
@@ -190,6 +191,14 @@ export function availability(reason: DisabledReasonText | undefined): Availabili
   return reason === undefined
     ? { enabled: true, disabledReason: undefined }
     : { enabled: false, disabledReason: reason };
+}
+
+/**
+ * A command's availability from its registration until its owner's first `update` says how
+ * things stand: off, as with nothing selected (#2187). For a command that acts on the selection.
+ */
+export function untilFirstUpdate(): Availability {
+  return availability(reason("shell.disabled.noSelection"));
 }
 
 /** The registry; one per window. */
@@ -310,9 +319,7 @@ export function createCommandRegistry({
       const state =
         changes.enabled === undefined
           ? { enabled: command.enabled, disabledReason: command.disabledReason }
-          : changes.enabled
-            ? { enabled: true, disabledReason: undefined }
-            : { enabled: false, disabledReason: changes.disabledReason };
+          : availability(changes.disabledReason);
       // Whole, as `state` comes last; TS can't follow the unions' spread.
       const next = { ...command, ...changes, ...state } as Command;
       if (

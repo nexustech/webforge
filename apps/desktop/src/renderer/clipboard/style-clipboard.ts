@@ -6,7 +6,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { fieldGroupOf } from "../editor/field-group.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { pastedStyleLabel } from "../editor/labels.js";
-import { availability, type CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 
 /** What Copy Style keeps (1.37, UX-14): the element's type, and the values of its style fields. */
 export type CopiedStyle = {
@@ -168,8 +168,7 @@ export function registerStyleCommands(
       id: "edit.copyStyle",
       label: t("edit.copyStyle"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         if (locked) return;
         beforeAction();

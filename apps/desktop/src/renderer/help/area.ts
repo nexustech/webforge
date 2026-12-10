@@ -6,7 +6,7 @@ import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { fieldTarget } from "../editor/field-target.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { availability } from "../shell/commands.js";
+import { availability, untilFirstUpdate } from "../shell/commands.js";
 import { openHelpWith } from "./HelpCommands.js";
 import { bundledHelpLibrary } from "./help-library.js";
 
@@ -50,7 +50,7 @@ export const helpForElementArea: Area<WindowContext> = {
       commands.register({
         id: COMMAND_IDS.helpForElement,
         label: t("command.helpForElement"),
-        ...availability(reason("shell.disabled.noSelection")),
+        ...untilFirstUpdate(),
         run: () => {
           const target = selected();
           if (target !== undefined) openHelpWith(api.help, target);

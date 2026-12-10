@@ -5,7 +5,7 @@ import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, layerOf, setLayerNote } from "../editor/layers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { availability, type CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { NoteDialog } from "./NoteDialog.js";
 
@@ -71,8 +71,7 @@ export function registerNotes(
       id: COMMAND_IDS.note,
       label: t("notes.add"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         const layer = selectedLayer(session);
         if (layer !== undefined) state.setState({ editing: layer });

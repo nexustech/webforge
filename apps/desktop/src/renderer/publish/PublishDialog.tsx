@@ -229,11 +229,6 @@ function publishRefusal({
   return undefined;
 }
 
-/** Whether a destination can be published to: nothing stops it. */
-function ready(listed: ListedDestination): boolean {
-  return publishRefusal(listed) === undefined;
-}
-
 /**
  * The destination whose Publish is the dialog's one primary (#1744): the one the site was last
  * published to, even while it needs its password again, so the coloured Publish never moves to
@@ -506,7 +501,7 @@ export function PublishDialog({
   const canEdit = ({ destination }: ListedDestination) =>
     destination.kind !== "netlify" || netlify !== undefined;
   const primaryId = Array.isArray(listed)
-    ? primaryOf(listed, (each) => canEdit(each) && ready(each))
+    ? primaryOf(listed, (each) => canEdit(each) && publishRefusal(each) === undefined)
     : undefined;
 
   return (

@@ -52,7 +52,7 @@ const nativeItem = (command: Command, reasonShown: boolean) => ({
   label: shortened(command.fullLabel ?? command.label, NATIVE_LABEL_SHOWN),
   enabled: command.enabled !== false,
   // Under the last of a run sharing it only (#2187; product owner), as the title bar's menus do.
-  ...(command.enabled === false && reasonShown ? { reason: command.disabledReason } : {}),
+  ...(reasonShown && reasonOf(command) !== undefined ? { reason: reasonOf(command) } : {}),
   ...(command.shortcut === undefined ? {} : { accelerator: electronAccelerator(command.shortcut) }),
 });
 

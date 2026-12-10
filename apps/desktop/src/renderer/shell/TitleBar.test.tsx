@@ -697,6 +697,25 @@ describe("CommandBox", () => {
     expect(reset).toHaveBeenCalledOnce();
   });
 
+  it("leaves out Open Recent's placeholder, which runs nothing (#2187)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({ id: COMMAND_IDS.openRecent, label: "Open Recent", run: vi.fn() });
+    registry.register({
+      id: COMMAND_IDS.noRecent,
+      label: "No Recent Sites",
+      submenu: COMMAND_IDS.openRecent,
+      ...availability(reason("command.noRecent.reason")),
+      run: vi.fn(),
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "recent");
+    expect(screen.queryByRole("option", { name: /^No Recent Sites/ })).toBeNull();
+  });
+
   it("lists a disabled command off and with why, after those that can run (#1010)", async () => {
     const registry = createCommandRegistry();
     registry.register({

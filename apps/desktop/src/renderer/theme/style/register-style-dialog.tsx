@@ -1,4 +1,4 @@
-import { reason, t } from "@webforge/i18n";
+import { t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -7,7 +7,7 @@ import { disposers } from "../../editor/disposers.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
-import { availability, type CommandRegistry } from "../../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../../shell/commands.js";
 import { followLayoutLock, type PreferencesStore } from "../../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../../shell/window-dialogs.js";
 import { StyleDialog } from "./StyleDialog.js";
@@ -66,15 +66,13 @@ export function registerStyleDialog(
       item === undefined
         ? t("style.command.any")
         : t("style.command", { item: item.component.label });
-    const off =
-      !locked && item !== undefined
-        ? undefined
-        : ownLookRefusal(
-            session.history.document.getState(),
-            session.library,
-            session.ui.getState(),
-            locked,
-          );
+    // None exactly when it can act: one selected, of a kind with a look, not locked (#2187).
+    const off = ownLookRefusal(
+      session.history.document.getState(),
+      session.library,
+      session.ui.getState(),
+      locked,
+    );
     if (`${label}:${off}` === last) return;
     last = `${label}:${off}`;
     registry.update(COMMAND_IDS.styleThis, { ...availability(off), label });
@@ -101,8 +99,7 @@ export function registerStyleDialog(
       id: COMMAND_IDS.styleThis,
       label: t("style.command.any"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         if (locked || styledItem(session) === undefined || state.getState().open) return;
         state.setState({ open: true, since: openStyle(session), scope: "this" });

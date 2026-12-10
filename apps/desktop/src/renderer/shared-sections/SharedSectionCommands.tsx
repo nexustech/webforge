@@ -21,7 +21,7 @@ import {
   savableSection,
   saveAsSharedSection,
 } from "../editor/shared-sections.js";
-import { availability, type CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { NameDialog } from "../shell/NameDialog.js";
 
@@ -113,8 +113,7 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.save,
       label: t("canvas.saveSharedSection"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         const { pageId, nodeId } = session.ui.getState();
@@ -128,8 +127,7 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.rename,
       label: t("canvas.renameSharedSection"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         const selected = selectedCopy();
@@ -141,8 +139,7 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.detach,
       label: t("canvas.detachSharedSection"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         detachCopy(session);
@@ -152,8 +149,7 @@ export function registerSharedSectionCommands(
       id: SHARED_SECTION_COMMANDS.delete,
       label: t("canvas.deleteSharedSection"),
       menu: "edit",
-      // Until `update` below says how things stand.
-      ...availability(reason("shell.disabled.noSelection")),
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         const selected = selectedCopy();
