@@ -128,6 +128,7 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
   });
 
   it("checks an answer to a question (5.16): something said, a note no longer than it may be", async () => {
+    // Requests the contract refuses, sent as they are (anti-pattern 29).
     const { invokeRaw: raw } = handlers(spied());
     await expect(
       raw(ipcContract.assistantAnswer, SESSION, REPLY, "call-1", { answer: " " }),
@@ -147,6 +148,7 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
   });
 
   it("checks what it's given: no empty or overlong message, no limit out of range", async () => {
+    // Requests the contract refuses, sent as they are (anti-pattern 29).
     const { invokeRaw: raw } = handlers(spied());
     await expect(raw(ipcContract.assistantSend, SESSION, "   ", {})).rejects.toThrow(IPC_FAILED);
     await expect(raw(ipcContract.assistantSend, SESSION, "x".repeat(8001), {})).rejects.toThrow(
@@ -176,6 +178,7 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
   });
 
   it("checks a draft's kind and caps what it carries (#873)", async () => {
+    // Requests the contract refuses, sent as they are (anti-pattern 29).
     const { invoke: call, invokeRaw: raw } = handlers(spied());
     const business: Draft = {
       kind: "business",

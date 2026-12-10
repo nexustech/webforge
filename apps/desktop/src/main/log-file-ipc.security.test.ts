@@ -17,6 +17,7 @@ describe("security review ipc-2: electron-log IPC channels", () => {
     const registered: string[] = [];
     const fakeIpcMain = {
       on: (channel: string) => registered.push(`on:${channel}`),
+      // biome-ignore lint/plugin/no-hand-built-ipc: electron-log's own ipcMain, not main's calls
       handle: (channel: string) => registered.push(`handle:${channel}`),
     };
     const fakeElectron = {

@@ -1,29 +1,23 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { GUIDE_ADDRESSES, registerGuideHandlers } from "./guides.js";
+import { IPC_FAILED } from "./ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-function invoker(openExternal: (url: string) => Promise<void>) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => registered.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerGuideHandlers(ipc, () => true, openExternal);
-  return (...args: unknown[]) =>
-    registered.get("app:open-guide")?.(
-      { senderFrame: { url: "app" } } as IpcMainInvokeEvent,
-      ...args,
-    );
+/** The guides' call, registered as the app registers it (#1981). */
+function setUp(openExternal: (url: string) => Promise<void>) {
+  const fake = fakeIpc();
+  registerGuideHandlers(fake.ipc, trustedSender, openExternal);
+  return fake;
 }
 
 describe("registerGuideHandlers (3.17)", () => {
   it("opens each guide's own page, on Google's https site", async () => {
     const openExternal = vi.fn(async () => undefined);
-    const invoke = invoker(openExternal);
+    const { invoke } = setUp(openExternal);
 
-    expect(await invoke("businessProfile")).toBe(true);
-    expect(await invoke("searchConsole")).toBe(true);
+    expect(await invoke(ipcContract.openGuide, "businessProfile")).toBe(true);
+    expect(await invoke(ipcContract.openGuide, "searchConsole")).toBe(true);
 
     expect(openExternal.mock.calls).toEqual([
       [GUIDE_ADDRESSES.businessProfile],
@@ -37,23 +31,24 @@ describe("registerGuideHandlers (3.17)", () => {
 
   it("opens OpenRouter's page for adding credit, for the assistant's out of credit (5.20)", async () => {
     const openExternal = vi.fn(async () => undefined);
-    expect(await invoker(openExternal)("openRouterCredits")).toBe(true);
+    expect(await setUp(openExternal).invoke(ipcContract.openGuide, "openRouterCredits")).toBe(true);
     expect(openExternal).toHaveBeenCalledWith("https://openrouter.ai/settings/credits");
   });
 
   it("opens nothing but a guide: an address from the renderer is refused", async () => {
     const openExternal = vi.fn(async () => undefined);
-    const invoke = invoker(openExternal);
-
-    await expect(invoke("https://example.com")).rejects.toThrow("ipc-failed");
+    // A request the contract refuses, sent as it is.
+    await expect(
+      setUp(openExternal).invokeRaw(ipcContract.openGuide, "https://example.com"),
+    ).rejects.toThrow(IPC_FAILED);
     expect(openExternal).not.toHaveBeenCalled();
   });
 
   it("answers false when the browser couldn't be opened", async () => {
-    const invoke = invoker(async () => {
+    const { invoke } = setUp(async () => {
       throw new Error("no browser");
     });
 
-    expect(await invoke("searchConsole")).toBe(false);
+    expect(await invoke(ipcContract.openGuide, "searchConsole")).toBe(false);
   });
 });
