@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import {
   openPreferencesStore,
   parsePreferences,
@@ -201,22 +204,25 @@ describe("openPreferencesStore", () => {
 
 describe("registerPreferencesHandlers", () => {
   it("serves prefs:get and prefs:set to the app's own page, and reports changes", async () => {
-    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
-    const ipc = { handle: vi.fn((channel: string, handler) => handlers.set(channel, handler)) };
+    const fake = fakeIpc();
     const store = {
       get: vi.fn(() => DEFAULT_PREFERENCES),
       set: vi.fn(async () => ({ ...DEFAULT_PREFERENCES, theme: "light" as const })),
     };
     const onChange = vi.fn();
-    registerPreferencesHandlers(ipc, (url) => url === "app://", store, onChange);
-    const event = { senderFrame: { url: "app://" } };
+    registerPreferencesHandlers(fake.ipc, trustedSender, store, onChange);
 
-    await expect(handlers.get("prefs:get")?.(event)).resolves.toEqual(DEFAULT_PREFERENCES);
-    await expect(handlers.get("prefs:set")?.(event, { theme: "light" })).resolves.toMatchObject({
+    await expect(fake.invoke(ipcContract.getPreferences)).resolves.toEqual(DEFAULT_PREFERENCES);
+    await expect(
+      fake.invoke(ipcContract.setPreferences, { theme: "light" }),
+    ).resolves.toMatchObject({
       theme: "light",
     });
     expect(store.set).toHaveBeenCalledWith({ theme: "light" });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ theme: "light" }));
-    await expect(handlers.get("prefs:set")?.(event, { theme: "blue" })).rejects.toThrow();
+    // A request the contract refuses, sent as it is.
+    await expect(fake.invokeRaw(ipcContract.setPreferences, { theme: "blue" })).rejects.toThrow(
+      IPC_FAILED,
+    );
   });
 });

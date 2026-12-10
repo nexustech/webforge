@@ -1,5 +1,7 @@
-import type { IpcMain, IpcMainInvokeEvent, NativeImage } from "electron";
+import type { NativeImage } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import {
   createSitePicture,
   DRAW_TIMEOUT_MS,
@@ -7,10 +9,6 @@ import {
   REFUSE_ONE_COLOUR,
   SITE_PICTURE_SELECTOR,
 } from "./site-picture.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
 
 /** The renderer's answer to a draw request, as the preload sends it. */
 type Answer = (id: number, drawn: boolean, senderUrl?: string) => void;
@@ -26,20 +24,17 @@ function setUp(
 ) {
   const shown = [...bitmaps];
   const bitmap = () => (shown.length > 1 ? shown.shift() : shown[0]);
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  const pictures = createSitePicture(ipc, (url) => url === APP_URL);
-  // A sender other than the app is refused (the handler rejects), and nothing is answered.
-  const answer: Answer = (id, drawn, senderUrl = APP_URL) =>
-    void handlers
-      .get("project:site-picture-drawn")?.(
-        { senderFrame: { url: senderUrl } } as unknown as IpcMainInvokeEvent,
-        id,
-        drawn,
-      )
-      .catch(() => undefined);
+  const fake = fakeIpc();
+  const pictures = createSitePicture(fake.ipc, trustedSender);
+  // From the app's page, typed; from another frame, refused (the handler rejects), and nothing
+  // is answered (#1981).
+  const entry = ipcContract.sitePictureDrawn;
+  const answer: Answer = (id, drawn, senderUrl) =>
+    void (
+      senderUrl === undefined
+        ? fake.invoke(entry, id, drawn)
+        : fake.invokeFrom(senderUrl, entry, id, drawn)
+    ).catch(() => undefined);
   const sent: unknown[][] = [];
   const jpeg = new Uint8Array([0xff, 0xd8]);
   const image = {
