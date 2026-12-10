@@ -27,6 +27,10 @@ export type ContractEntry = {
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
+/** The arguments `entry`'s request takes, as the renderer sends them. */
+type RequestOf<E extends ContractEntry> =
+  z.input<E["request"]> extends infer A extends readonly unknown[] ? A : never;
+
 /** A call from `senderUrl`'s frame, as Electron hands one to a handler. */
 const eventFrom = (senderUrl: string) =>
   ({ senderFrame: { url: senderUrl } }) as IpcMainInvokeEvent;
@@ -57,7 +61,7 @@ export function fakeIpc() {
     /** Calls `entry` from the app's page, with a request as the contract types it. */
     async invoke<E extends ContractEntry>(
       entry: E,
-      ...args: z.input<E["request"]>
+      ...args: RequestOf<E>
     ): Promise<z.output<E["response"]>> {
       return (await handlerOf(entry)(eventFrom(TEST_APP_URL), ...args)) as z.output<E["response"]>;
     },
