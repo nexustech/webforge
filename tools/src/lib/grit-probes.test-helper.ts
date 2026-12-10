@@ -1,12 +1,6 @@
-import { spawnSync } from "node:child_process";
 import { copyFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-/** Biome's command, as the repository has it. */
-const BIOME = fileURLToPath(
-  new URL("../../../node_modules/@biomejs/biome/bin/biome", import.meta.url),
-);
+import { pluginDiagnostics } from "@webforge/tools/lib/biome-plugin";
 
 /** Each probe: the lines of a file, and whether the plugin reports them. */
 export type GritProbes = readonly (readonly [readonly string[], boolean])[];
@@ -41,21 +35,9 @@ export function reportedProbes(
     probeOfLine.push(undefined);
   }
   writeFileSync(join(folder, "probe.ts"), `${lines.join("\n")}\n`);
-  const run = spawnSync(process.execPath, [BIOME, "lint", "--reporter=json", "probe.ts"], {
-    cwd: folder,
-    encoding: "utf8",
-  });
-  // A plugin Biome can't read gives no report, only its error: say that, not JSON's.
-  if (run.error) throw run.error;
-  let report: { diagnostics: { category: string; location: { start: { line: number } } }[] };
-  try {
-    report = JSON.parse(run.stdout) as typeof report;
-  } catch {
-    throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
-  }
-  return report.diagnostics
-    .filter((diagnostic) => diagnostic.category === "plugin")
-    .map((diagnostic) => probeOfLine[diagnostic.location.start.line] ?? -1);
+  return pluginDiagnostics(["probe.ts"], folder).map(
+    (diagnostic) => probeOfLine[diagnostic.line] ?? -1,
+  );
 }
 
 /** The indexes of the probes `probes` says a plugin reports. */
