@@ -15,7 +15,11 @@ or {
       `vi.fn($fake)`,
       `vi.fn()`,
       `vi.fn($fake).$method($impl)`,
-      `vi.fn().$method($impl)`
+      `vi.fn().$method($impl)`,
+      `vi.fn<$type>($fake)`,
+      `vi.fn<$type>()`,
+      `vi.fn<$type>($fake).$method($impl)`,
+      `vi.fn<$type>().$method($impl)`
     },
     // Electron's protocol.handle has a fake of its own, which fakeIpc() doesn't replace.
     not $pair <: within `protocol: $_`,

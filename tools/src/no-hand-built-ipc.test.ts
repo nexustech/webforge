@@ -24,6 +24,13 @@ const PROBES: GritProbes = [
   [["const ipc = { handle: function (channel: string) { return channel; } };"], true],
   [["const ipc = { handle: async (channel: string) => channel };"], true],
   [["const ipc = { handle: vi.fn().mockImplementation((channel: string) => channel) };"], true],
+  [["const ipc = { handle: vi.fn<Handler>() };"], true],
+  [["const ipc = { handle: vi.fn<Handler>((channel: string) => channel) };"], true],
+  [
+    ["const ipc = { handle: vi.fn<Handler>().mockImplementation((channel: string) => channel) };"],
+    true,
+  ],
+  [["const ipc = { handle() { return undefined; } };"], true],
   [
     [
       "const ipc = {",
@@ -54,7 +61,7 @@ const DECLARATIONS = [
   "type Handler = (event: unknown, ...args: unknown[]) => unknown;",
   "declare const handlers: Map<string, Handler>;",
   "declare const channels: string[];",
-  "declare const vi: { fn(f?: unknown): { mockImplementation(f: unknown): unknown } };",
+  "declare const vi: { fn<T>(f?: unknown): { mockImplementation(f: unknown): unknown } };",
   "declare const handleSchema: unknown;",
   "declare function fakeIpc(): { ipc: unknown };",
 ];

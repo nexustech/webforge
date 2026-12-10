@@ -1,21 +1,16 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { mediaFeature } from "./media-feature.js";
 import type { ProjectSession } from "./project-session.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const OTHER_SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const PHOTO = "a".repeat(64);
 
 /** Media's feature, whose background thumbnails wait for `free` before each. */
 function setUp() {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   let free: () => void = () => undefined;
   const whenFree = vi.fn(
     () =>
@@ -37,13 +32,9 @@ function setUp() {
     protocol: () => ({ handle: vi.fn() }),
     whenFree,
   });
-  feature.register?.(ipc, (url) => url === APP_URL);
+  feature.register?.(fake.ipc, trustedSender);
   const prepare = (sessionId: string, hashes: readonly string[]) =>
-    handlers.get("media:prepare-thumbnails")?.(
-      { senderFrame: { url: APP_URL } } as IpcMainInvokeEvent,
-      sessionId,
-      hashes,
-    );
+    fake.invoke(ipcContract.prepareThumbnails, sessionId, hashes);
   return { feature, prepare, whenFree, readMedia, free: () => free() };
 }
 

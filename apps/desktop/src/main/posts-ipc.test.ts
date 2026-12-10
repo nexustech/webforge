@@ -1,9 +1,9 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { POST_FILE_BYTES_MAX, POST_FILES_MAX } from "../shared/ipc/posts.js";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { chooseAndReadPostFiles, type PostsParts, registerPostsHandlers } from "./posts-ipc.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 /** Parts whose dialog gives `paths`, each file `size` bytes, its text its own path. */
 const parts = (paths: readonly string[] | undefined, size = 10): PostsParts => ({
@@ -12,20 +12,16 @@ const parts = (paths: readonly string[] | undefined, size = 10): PostsParts => (
   readText: vi.fn(async (path: string) => `﻿# ${path}`),
 });
 
-/** The handler of `channel`, called as from a renderer that `trusted` says it trusts or not. */
-function invoker(channel: string, trusted = true) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerPostsHandlers(ipc, () => trusted, parts(["/posts/a.md"]));
-  return (...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+/** Import Posts…'s call, registered as the app registers it, over a dialog that gives one file. */
+function setUp() {
+  const fake = fakeIpc();
+  registerPostsHandlers(fake.ipc, trustedSender, parts(["/posts/a.md"]));
+  return fake;
 }
 
 describe("Import Posts… in main (6.10b)", () => {
   it("reads the files chosen as text, by name, without a byte-order mark", async () => {
-    expect(await invoker("posts:choose-files")()).toEqual({
+    expect(await setUp().invoke(ipcContract.postsChooseFiles)).toEqual({
       status: "chosen",
       files: [{ name: "a.md", text: "# /posts/a.md" }],
     });
@@ -53,6 +49,8 @@ describe("Import Posts… in main (6.10b)", () => {
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(invoker("posts:choose-files", false)()).rejects.toThrow();
+    await expect(
+      setUp().invokeFrom("https://elsewhere.example/", ipcContract.postsChooseFiles),
+    ).rejects.toThrow(IPC_FAILED);
   });
 });
