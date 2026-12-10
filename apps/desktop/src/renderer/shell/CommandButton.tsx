@@ -8,12 +8,13 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   formatShortcut,
+  reasonsShown,
   withKeys,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
+import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import type { Command } from "./commands.js";
 
@@ -123,6 +124,8 @@ function MoreMenu({
   readonly commands: readonly Command[];
 }) {
   const registry = useCommandRegistry();
+  // A run of commands off for one reason shows it once, under the last (UR-13).
+  const shown = reasonsShown(commands, reasonOf);
   return (
     // Not modal, as Undo's steps menu beside it: the title bar stays as it is behind it.
     <DropdownMenu modal={false}>
@@ -139,14 +142,13 @@ function MoreMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {commands.map((command) => (
+        {commands.map((command, index) => (
           <DropdownMenuItem
             key={command.id}
-            disabled={command.enabled === false}
-            {...commandRowProps(command)}
+            {...commandItemProps(command, shown[index] === true)}
             onSelect={() => void registry.run(command.id)}
           >
-            <CommandLabel command={command} />
+            <CommandLabel command={command} reasonShown={shown[index] === true} />
             {command.shortcut === undefined ? null : (
               <DropdownMenuShortcut>{formatShortcut(command.shortcut)}</DropdownMenuShortcut>
             )}

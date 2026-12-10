@@ -7,6 +7,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  LabelWithReason,
+  moveReasons,
   RowActions,
   type RowMenu,
   useMenuDialog,
@@ -372,6 +374,8 @@ type ItemMenuProps = {
 function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }: ItemMenuProps) {
   const { item } = row;
   const id = item.id;
+  // Why Move Up or Down is off, at an end of its list (#2251).
+  const { up: upOff, down: downOff } = moveReasons(row.index === 0, row.index === row.siblings - 1);
   return (
     <RowActions
       label={t("menu.actions", { name })}
@@ -394,16 +398,16 @@ function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={row.index === 0}
+            unavailable={upOff}
             onSelect={() => actions.move(id, { group: row.group, index: row.index - 1 })}
           >
-            {t("menu.moveUp")}
+            <LabelWithReason name={t("menu.moveUp")} reason={upOff} />
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={row.index === row.siblings - 1}
+            unavailable={downOff}
             onSelect={() => actions.move(id, { group: row.group, index: row.index + 1 })}
           >
-            {t("menu.moveDown")}
+            <LabelWithReason name={t("menu.moveDown")} reason={downOff} />
           </DropdownMenuItem>
           {item.kind !== "group" &&
             groups

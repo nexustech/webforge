@@ -16,7 +16,7 @@ import {
 import { t } from "@webforge/i18n";
 import { MenuIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
+import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, type MenuId, menuEntries } from "./commands.js";
 import { inGroups } from "./menu-groups.js";
@@ -47,8 +47,7 @@ export function AppMenu() {
   const item = (command: Command, shown: boolean) => (
     <MenubarItem
       key={command.id}
-      disabled={command.enabled === false}
-      {...commandRowProps(command, shown)}
+      {...commandItemProps(command, shown)}
       onSelect={() => registry.run(command.id)}
     >
       <CommandLabel command={command} reasonShown={shown} />
@@ -89,10 +88,7 @@ export function AppMenu() {
           item(command, shown[index] === true)
         ) : (
           <MenubarSub>
-            <MenubarSubTrigger
-              disabled={command.enabled === false}
-              {...commandRowProps(command, shown[index] === true)}
-            >
+            <MenubarSubTrigger {...commandItemProps(command, shown[index] === true)}>
               <CommandLabel command={command} reasonShown={shown[index] === true} />
             </MenubarSubTrigger>
             <MenubarSubContent>{submenuItems(submenu)}</MenubarSubContent>

@@ -96,6 +96,16 @@ export const AddingAButton: Story = {
   },
 };
 
+/** The first item's actions: Move Up is off, saying it's already first (#2251). */
+export const ItemMenu: Story = {
+  play: async ({ canvasElement }) => {
+    const [first] = within(canvasElement).getAllByRole("button", { name: /^Actions for/ });
+    if (first === undefined) throw new Error("no item to open");
+    await userEvent.click(first);
+    await within(document.body).findByRole("menuitem", { name: /^Move Up/ });
+  },
+};
+
 /** Long names (#1731): a page's and a button's, each wrapped to a second line, never cut. */
 export const LongNames: Story = {
   args: {

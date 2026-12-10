@@ -1,3 +1,4 @@
+import { reason } from "@webforge/i18n";
 import {
   type CollectionId,
   copiedNodeId,
@@ -492,6 +493,15 @@ describe("registerLookCommands (2.27)", () => {
         false,
       ),
     ).toBe("More than one selected: select just one first.");
+    // One selected but found nowhere isn't on the page, not "nothing selected" (#2251).
+    expect(
+      ownLookRefusal(
+        session.history.document.getState(),
+        session.library,
+        { ...session.ui.getState(), nodeId: "nowhere", others: [] },
+        false,
+      ),
+    ).toBe(reason("shell.disabled.notOnPage"));
   });
 
   it("says a child item is styled through what holds it, on a page and in a linked copy (#1815)", () => {

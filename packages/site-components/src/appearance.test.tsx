@@ -614,6 +614,10 @@ describe("Style this ‹component›…'s deeper groups (3.13b, CT-2)", () => {
         lookShadowInner: { $responsive: { desktop: true, tablet: false, mobile: true } },
       }),
     ).toBe("max-md:inset-shadow-2xs! md:max-lg:shadow-md! lg:inset-shadow-sm!");
+    // The toggle per device with no strength set: the inner Medium where it's on.
+    expect(
+      appearanceBoxClasses({ lookShadowInner: { $responsive: { desktop: true, mobile: false } } }),
+    ).toBe("md:inset-shadow-xs!");
   });
 
   it("draws an inner shadow at its strength, padding as spacing tokens, and a colour when hovered", () => {

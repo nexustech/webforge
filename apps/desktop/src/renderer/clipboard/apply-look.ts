@@ -23,6 +23,7 @@ import {
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
+import { oneElementRefusal } from "../editor/selection.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
@@ -69,11 +70,13 @@ export function ownLookRefusal(
   },
   locked: boolean,
 ): DisabledReasonText | undefined {
-  if (nodeId === null) return reason("shell.disabled.noSelection");
-  if (others.length > 0) return reason("shell.disabled.several");
+  // Nothing selected, or several: Style This… styles one (#2187).
+  const one = oneElementRefusal({ nodeId, others }, true);
+  if (one !== undefined) return one;
   if (locked) return reason("shell.disabled.layoutLocked");
   const target = fieldTarget(site, library, pageId, nodeId);
-  if (target === undefined) return reason("shell.disabled.noSelection");
+  // One selected but found nowhere isn't on the page (#2251), as Notes and Help for This Element say.
+  if (target === undefined) return reason("shell.disabled.notOnPage");
   if (lookFieldsOf(target.component).length > 0) return undefined;
   if (target.region !== undefined) {
     const region = t(`canvas.sharedRegion.${target.region}`);
