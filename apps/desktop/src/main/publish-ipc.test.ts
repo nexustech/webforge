@@ -3,8 +3,10 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { usablePort } from "@webforge/publish/ports";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import {
   createKeyFiles,
   type KeyFiles,
@@ -14,25 +16,22 @@ import {
   testConnection,
 } from "./publish-ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
 /**
- * The handler of `channel`, called as from a renderer that `trusted` says it trusts or not, with
- * the chosen keys held in `keys`.
+ * The call `entry`, with any arguments, from the app's page, or from another frame when `trusted` is
+ * false (#1981), with the chosen keys held in `keys`.
  */
 function invoker(
-  channel: string,
+  entry: ContractEntry,
   chooseKeyFile = async () => undefined as string | undefined,
   trusted = true,
   keys: KeyFiles = createKeyFiles(),
 ) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerPublishHandlers(ipc, () => trusted, { chooseKeyFile, timeoutMs: 2_000 }, keys);
+  const fake = fakeIpc();
+  registerPublishHandlers(fake.ipc, trustedSender, { chooseKeyFile, timeoutMs: 2_000 }, keys);
   return (...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+    trusted
+      ? fake.invokeRaw(entry, ...args)
+      : fake.invokeFrom("https://elsewhere.example/", entry, ...args);
 }
 
 const folder = tempDirForFile("webforge-keys-");
@@ -109,12 +108,12 @@ describe("Test connection (4.3)", () => {
     ).toEqual({ ok: false, code: "bad-key" });
     // The renderer can't send a key's text instead of its handle.
     await expect(
-      invoker("publish:testConnection")(
+      invoker(ipcContract.publishTestConnection)(
         { protocol: "sftp", host: "127.0.0.1", user: "baker", folder: "/site", signIn: "key" },
         { privateKey: rsa().privateKey },
         {},
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
   });
 
   it("holds the last 16 keys chosen, forgetting the oldest", () => {
@@ -130,7 +129,7 @@ describe("Test connection (4.3)", () => {
 
   it("says an unreachable host is unreachable, through the IPC call", async () => {
     const port = await closedPort();
-    const test = invoker("publish:testConnection");
+    const test = invoker(ipcContract.publishTestConnection);
 
     expect(
       await test(
@@ -142,7 +141,7 @@ describe("Test connection (4.3)", () => {
     // What the renderer sends is checked: no destination without a host.
     await expect(
       test({ protocol: "ftps", host: "", user: "baker", folder: "/site" }, { password: "x" }, {}),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
   });
 
   it("can't read a host key from a host that isn't there", async () => {
@@ -183,15 +182,17 @@ describe("the private key file (4.3)", () => {
   });
 
   it("is cancelled with the dialog, and read once chosen", async () => {
-    expect(await invoker("publish:chooseKeyFile")()).toEqual({ status: "cancelled" });
+    expect(await invoker(ipcContract.publishChooseKeyFile)()).toEqual({ status: "cancelled" });
     const path = file("chosen", rsa().privateKey);
-    expect(await invoker("publish:chooseKeyFile", async () => path)()).toMatchObject({
+    expect(await invoker(ipcContract.publishChooseKeyFile, async () => path)()).toMatchObject({
       status: "chosen",
       name: "chosen",
     });
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(invoker("publish:chooseKeyFile", undefined, false)()).rejects.toThrow();
+    await expect(invoker(ipcContract.publishChooseKeyFile, undefined, false)()).rejects.toThrow(
+      IPC_FAILED,
+    );
   });
 });

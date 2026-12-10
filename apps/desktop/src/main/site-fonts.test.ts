@@ -2,6 +2,7 @@ import { DEFAULT_THEME, type ThemeTokens } from "@webforge/model";
 import { type CatalogueFont, FONT_CATALOGUE, fontFacesFor } from "@webforge/themes";
 import { describe, expect, it, vi } from "vitest";
 import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { FontFetch, FontLibrary } from "./font-library.js";
 import type { ExpectedFont } from "./fonts.js";
 import { createSiteFonts, fontFetchFor } from "./site-fonts.js";
@@ -127,12 +128,12 @@ describe("createSiteFonts (2.2, A12)", () => {
   it("makes the downloads' library when first needed, and handles the fonts calls", () => {
     const { fonts, makeLibrary } = setUp();
     expect(makeLibrary).not.toHaveBeenCalled();
-    const handle = vi.fn();
+    const fake = fakeIpc();
 
-    fonts.register({ handle }, () => true);
+    fonts.register(fake.ipc, trustedSender);
 
     expect(makeLibrary).toHaveBeenCalledOnce();
-    expect(handle).toHaveBeenCalledWith(ipcContract.listFonts.channel, expect.any(Function));
+    expect(fake.channels()).toContain(ipcContract.listFonts.channel);
   });
 });
 

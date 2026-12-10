@@ -2,16 +2,15 @@ import { join } from "node:path";
 import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob, PublishOutcome } from "../shared/export-worker-protocol.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import type { ExportRunner } from "./export-worker-client.js";
+import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
 import { type PublishRunDeps, registerPublishRun } from "./publish-run.js";
 import type { SiteStore } from "./site-store.js";
 import { saveVersion } from "./site-versions.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f";
@@ -146,17 +145,14 @@ function handlers({
     now: () => new Date("2026-11-01T14:02:00Z"),
     ...(netlifyApi === undefined ? {} : { netlifyApi }),
   };
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerPublishRun(ipc, () => true, deps);
-  const invoke = (channel: string, ...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+  const fake = fakeIpc();
+  registerPublishRun(fake.ipc, trustedSender, deps);
+  // Any arguments, so the contract's refusals can be shown (#1981).
+  const invoke = (entry: ContractEntry, ...args: unknown[]) => fake.invokeRaw(entry, ...args);
   const publish = (replaceOtherSite = false) =>
-    invoke("publish:publish", SESSION, to.id, OPERATION, { replaceOtherSite });
+    invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, { replaceOtherSite });
   const republish = (id = versionId) =>
-    invoke("publish:publish", SESSION, to.id, OPERATION, {
+    invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, {
       replaceOtherSite: false,
       versionId: id,
     });
@@ -300,7 +296,7 @@ describe("Publish (4.5, ADR 0018)", () => {
   it("reads the site anyway once a window that doesn't answer has had the close path's time", async () => {
     // The close path's own request, with a window that never says it has saved: the flush is
     // asked for before the gate is taken (autosave commits through it), and never blocks for ever.
-    const flushOnClose = createFlushOnClose({ handle: () => undefined }, () => true, {
+    const flushOnClose = createFlushOnClose(fakeIpc().ipc, trustedSender, {
       timeoutMs: 20,
     });
     const silent = {
@@ -403,7 +399,7 @@ describe("Publish (4.5, ADR 0018)", () => {
     });
     const publishing = cancelled.publish();
     await vi.waitFor(() => expect(cancelled.runner.publish).toHaveBeenCalled());
-    expect(await cancelled.invoke("publish:cancel", OPERATION)).toBeNull();
+    expect(await cancelled.invoke(ipcContract.publishCancel, OPERATION)).toBeNull();
     expect(await publishing).toEqual({ status: "cancelled" });
     expect(cancelled.store.listVersions()).toEqual([]);
   });
@@ -418,11 +414,13 @@ describe("Publish (4.5, ADR 0018)", () => {
 
   it("opens only where a publish of its own went live (Open, 4.5)", async () => {
     const { invoke, publish, openExternal } = handlers();
-    expect(await invoke("publish:open-live", OPERATION)).toBe(false);
+    expect(await invoke(ipcContract.publishOpenLive, OPERATION)).toBe(false);
     await publish();
-    expect(await invoke("publish:open-live", OPERATION)).toBe(true);
+    expect(await invoke(ipcContract.publishOpenLive, OPERATION)).toBe(true);
     expect(openExternal).toHaveBeenCalledWith("https://rosas.example/");
-    expect(await invoke("publish:open-live", "2e3f4051-6c7d-4e8f-9091-a1b2c3d4e5f6")).toBe(false);
+    expect(await invoke(ipcContract.publishOpenLive, "2e3f4051-6c7d-4e8f-9091-a1b2c3d4e5f6")).toBe(
+      false,
+    );
     expect(openExternal).toHaveBeenCalledOnce();
   });
 
@@ -433,9 +431,15 @@ describe("Publish (4.5, ADR 0018)", () => {
     });
     const { invoke } = handlers();
     expect(
-      await invoke("publish:publish", SESSION, "0b9a8f6e-3c2d-4e1f-8a7b-6c5d4e3f2a10", OPERATION, {
-        replaceOtherSite: false,
-      }),
+      await invoke(
+        ipcContract.publishSite,
+        SESSION,
+        "0b9a8f6e-3c2d-4e1f-8a7b-6c5d4e3f2a10",
+        OPERATION,
+        {
+          replaceOtherSite: false,
+        },
+      ),
     ).toEqual({ status: "failed", reason: "no-destination" });
   });
 });

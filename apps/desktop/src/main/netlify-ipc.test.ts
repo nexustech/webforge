@@ -3,15 +3,15 @@ import { join } from "node:path";
 import type { PublishDestination } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
+import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
 import { registerNetlifyHandlers } from "./netlify-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
@@ -91,11 +91,8 @@ function handlers({
     },
   });
   const site: Pick<SiteStore, "withStore"> = { withStore: async (_kind, work) => work(store) };
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerNetlifyHandlers(ipc, () => true, {
+  const fake = fakeIpc();
+  registerNetlifyHandlers(fake.ipc, trustedSender, {
     signIns,
     site: () => site,
     secrets,
@@ -109,8 +106,8 @@ function handlers({
         }),
     accessTimeoutMs: 50,
   });
-  const invoke = (channel: string, ...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+  // Any arguments, so the contract's refusals can be shown (#1981).
+  const invoke = (entry: ContractEntry, ...args: unknown[]) => fake.invokeRaw(entry, ...args);
   return { store, credentials, secrets, invoke, opened, asked };
 }
 
@@ -127,16 +124,16 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
   it("signs in in the browser, lists the sites, and saves the destination for its site (S32)", async () => {
     const { invoke, opened, store, secrets, credentials } = handlers();
 
-    expect(await invoke("netlify:status")).toEqual({ canSignIn: true });
-    const handle = handleOf(await invoke("netlify:sign-in", OPERATION));
+    expect(await invoke(ipcContract.netlifyStatus)).toEqual({ canSignIn: true });
+    const handle = handleOf(await invoke(ipcContract.netlifySignIn, OPERATION));
     expect(opened).toHaveLength(1);
 
-    expect(await invoke("netlify:sites", SESSION, { handle })).toEqual({
+    expect(await invoke(ipcContract.netlifySites, SESSION, { handle })).toEqual({
       status: "listed",
       sites: [rosas],
     });
     const saved = (await invoke(
-      "netlify:save-destination",
+      ipcContract.netlifySaveDestination,
       SESSION,
       { name: "Live", site: rosas },
       { handle },
@@ -155,22 +152,26 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     expect(readFileSync(credentials, "utf8")).not.toContain(TOKEN);
     expect(JSON.stringify(saved)).not.toContain(TOKEN);
     // Saved, the sign-in is held no longer.
-    expect(await invoke("netlify:sites", SESSION, { handle })).toEqual({
+    expect(await invoke(ipcContract.netlifySites, SESSION, { handle })).toEqual({
       status: "failed",
       reason: "signed-out",
     });
     // Its saved sign-in reaches the account, and its site, as Test connection asks.
-    expect(await invoke("netlify:sites", SESSION, { saved: saved.destination.id })).toMatchObject({
+    expect(
+      await invoke(ipcContract.netlifySites, SESSION, { saved: saved.destination.id }),
+    ).toMatchObject({
       status: "listed",
     });
-    expect(await invoke("netlify:test-saved", SESSION, saved.destination.id)).toEqual({ ok: true });
+    expect(await invoke(ipcContract.netlifyTestSaved, SESSION, saved.destination.id)).toEqual({
+      ok: true,
+    });
   });
 
   it("keeps a saved sign-in for the site the person picks, never one an edited file names (S32)", async () => {
     const { invoke, store } = handlers();
-    const handle = handleOf(await invoke("netlify:sign-in-with-token", TOKEN));
+    const handle = handleOf(await invoke(ipcContract.netlifySignInWithToken, TOKEN));
     const first = (await invoke(
-      "netlify:save-destination",
+      ipcContract.netlifySaveDestination,
       SESSION,
       { name: "Live", site: rosas },
       { handle },
@@ -180,7 +181,7 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     // Renamed, same site: kept.
     expect(
       await invoke(
-        "netlify:save-destination",
+        ipcContract.netlifySaveDestination,
         SESSION,
         { id, name: "Bakery", site: rosas },
         { keep: true },
@@ -190,17 +191,17 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     const other = { id: OTHER, name: "other" };
     expect(
       await invoke(
-        "netlify:save-destination",
+        ipcContract.netlifySaveDestination,
         SESSION,
         { id, name: "Bakery", site: other },
         { keep: true },
       ),
     ).toMatchObject({ status: "saved", destination: { siteId: OTHER } });
-    expect(await invoke("netlify:sites", SESSION, { saved: id })).toMatchObject({
+    expect(await invoke(ipcContract.netlifySites, SESSION, { saved: id })).toMatchObject({
       status: "listed",
     });
     // A site Netlify no longer has: Test connection says so.
-    expect(await invoke("netlify:test-saved", SESSION, id)).toEqual({
+    expect(await invoke(ipcContract.netlifyTestSaved, SESSION, id)).toEqual({
       ok: false,
       code: "not-found",
     });
@@ -209,17 +210,17 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     store.writeMeta("publishDestinations", [
       { id, name: "Bakery", kind: "netlify", siteId: ROSAS, url: rosas.url },
     ]);
-    expect(await invoke("netlify:sites", SESSION, { saved: id })).toEqual({
+    expect(await invoke(ipcContract.netlifySites, SESSION, { saved: id })).toEqual({
       status: "failed",
       reason: "signed-out",
     });
-    expect(await invoke("netlify:test-saved", SESSION, id)).toEqual({
+    expect(await invoke(ipcContract.netlifyTestSaved, SESSION, id)).toEqual({
       ok: false,
       code: "unauthorized",
     });
     expect(
       await invoke(
-        "netlify:save-destination",
+        ipcContract.netlifySaveDestination,
         SESSION,
         { id, name: "B", site: rosas },
         { keep: true },
@@ -228,7 +229,7 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     // A new destination has nothing to keep.
     expect(
       await invoke(
-        "netlify:save-destination",
+        ipcContract.netlifySaveDestination,
         SESSION,
         { name: "New", site: rosas },
         { keep: true },
@@ -254,9 +255,9 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
               )
             : answer,
       });
-      const handle = handleOf(await invoke("netlify:sign-in-with-token", TOKEN));
+      const handle = handleOf(await invoke(ipcContract.netlifySignInWithToken, TOKEN));
 
-      const result = await invoke("netlify:check-access", SESSION, { handle }, ROSAS);
+      const result = await invoke(ipcContract.netlifyCheckAccess, SESSION, { handle }, ROSAS);
 
       expect(result, kind).toEqual(
         kind === "hangs"
@@ -271,32 +272,34 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
   it("checks no site for a sign-in it doesn't hold, nor an address of the renderer's", async () => {
     const { invoke, asked } = handlers({ fetchSite: async () => new Response(null) });
 
-    expect(await invoke("netlify:check-access", SESSION, { handle: OPERATION }, ROSAS)).toEqual({
+    expect(
+      await invoke(ipcContract.netlifyCheckAccess, SESSION, { handle: OPERATION }, ROSAS),
+    ).toEqual({
       status: "failed",
       reason: "signed-out",
     });
     // Only a site's id: an address isn't one.
     await expect(
       invoke(
-        "netlify:check-access",
+        ipcContract.netlifyCheckAccess,
         SESSION,
         { handle: OPERATION },
         "https://evil.example/edge-access",
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
     expect(asked).toEqual([]);
   });
 
   it("creates a site, by the name asked for", async () => {
     const { invoke } = handlers();
-    const handle = handleOf(await invoke("netlify:sign-in-with-token", TOKEN));
+    const handle = handleOf(await invoke(ipcContract.netlifySignInWithToken, TOKEN));
 
-    expect(await invoke("netlify:create-site", SESSION, { handle }, "rosas-new")).toEqual({
+    expect(await invoke(ipcContract.netlifyCreateSite, SESSION, { handle }, "rosas-new")).toEqual({
       status: "created",
       site: { id: OTHER, name: "rosas-new", url: "https://new.netlify.app" },
     });
     expect(
-      await invoke("netlify:create-site", SESSION, {
+      await invoke(ipcContract.netlifyCreateSite, SESSION, {
         handle: "1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b",
       }),
     ).toEqual({
@@ -307,37 +310,37 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
 
   it("says why a sign-in failed, and keeps one whose save failed, to try again", async () => {
     const unset = handlers({ setUp: false });
-    expect(await unset.invoke("netlify:status")).toEqual({ canSignIn: false });
-    expect(await unset.invoke("netlify:sign-in", OPERATION)).toEqual({
+    expect(await unset.invoke(ipcContract.netlifyStatus)).toEqual({ canSignIn: false });
+    expect(await unset.invoke(ipcContract.netlifySignIn, OPERATION)).toEqual({
       status: "failed",
       reason: "not-set-up",
     });
-    expect(await unset.invoke("netlify:sign-in-with-token", "wrong")).toEqual({
+    expect(await unset.invoke(ipcContract.netlifySignInWithToken, "wrong")).toEqual({
       status: "failed",
       reason: "unauthorized",
     });
 
     const readOnly = handlers({ readOnly: true });
-    const handle = handleOf(await readOnly.invoke("netlify:sign-in-with-token", TOKEN));
+    const handle = handleOf(await readOnly.invoke(ipcContract.netlifySignInWithToken, TOKEN));
     expect(
       await readOnly.invoke(
-        "netlify:save-destination",
+        ipcContract.netlifySaveDestination,
         SESSION,
         { name: "Live", site: rosas },
         { handle },
       ),
     ).toMatchObject({ status: "failed" });
-    expect(await readOnly.invoke("netlify:sites", SESSION, { handle })).toMatchObject({
+    expect(await readOnly.invoke(ipcContract.netlifySites, SESSION, { handle })).toMatchObject({
       status: "listed",
     });
   });
 
   it("forgets a sign-in the person stopped, at once", async () => {
     const { invoke } = handlers();
-    const handle = handleOf(await invoke("netlify:sign-in-with-token", TOKEN));
+    const handle = handleOf(await invoke(ipcContract.netlifySignInWithToken, TOKEN));
 
-    expect(await invoke("netlify:forget-sign-in", handle)).toBeNull();
-    expect(await invoke("netlify:sites", SESSION, { handle })).toEqual({
+    expect(await invoke(ipcContract.netlifyForgetSignIn, handle)).toBeNull();
+    expect(await invoke(ipcContract.netlifySites, SESSION, { handle })).toEqual({
       status: "failed",
       reason: "signed-out",
     });
@@ -345,14 +348,16 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
 
   it("refuses arguments that aren't what the call takes", async () => {
     const { invoke } = handlers();
-    await expect(invoke("netlify:sites", SESSION, { handle: "not-a-handle" })).rejects.toThrow();
+    await expect(
+      invoke(ipcContract.netlifySites, SESSION, { handle: "not-a-handle" }),
+    ).rejects.toThrow(IPC_FAILED);
     await expect(
       invoke(
-        "netlify:save-destination",
+        ipcContract.netlifySaveDestination,
         SESSION,
         { name: "Live", site: { id: "x", name: "x" } },
         {},
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
   });
 });
