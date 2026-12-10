@@ -1,24 +1,38 @@
 // #1986: main sends a window a message only through sendEvent (apps/desktop/src/main/send-event.ts),
 // which types its arguments by the event's schema, and the preload listens only through
-// createSubscribe (apps/desktop/src/preload/api/call.ts). A raw `webContents.send` in main, or an
-// `ipcRenderer.on` or `once` in the preload, would bring back an untyped message. Those two files
-// are left out by biome.json's override, by their exact paths.
+// createSubscribe (apps/desktop/src/preload/api/call.ts). A raw `webContents.send` or
+// `sendToFrame` in main, or an `ipcRenderer.on`, `once` or `addListener` in the preload, would
+// bring back an untyped message. Those two files are left out by biome.json's override, by their
+// exact paths.
 language js
 
 or {
-  `$target.webContents.send($args)` as $call where {
+  `$target.webContents.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`
+    },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$target?.webContents.send($args)` as $call where {
+  `$target?.webContents.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`
+    },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `webContents.send($args)` as $call where {
+  `webContents.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`
+    },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
   `ipcRenderer.$listen($args)` as $call where {
     $listen <: or {
       `on`,
-      `once`
+      `once`,
+      `addListener`
     },
     register_diagnostic(span=$call, severity="error", message="Listen to main with createSubscribe and listen (preload/api/call.ts), never ipcRenderer itself.")
   }

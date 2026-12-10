@@ -17,9 +17,12 @@ const PROBES: GritProbes = [
   [['BrowserWindow.getFocusedWindow()?.webContents.send("app:flush");'], true],
   [['self.window.webContents.send("app:flush");'], true],
   [['webContents.send("app:flush");'], true],
+  [['win.webContents.sendToFrame(1, "app:flush");'], true],
+  [['webContents.sendToFrame([1, 2], "app:flush");'], true],
   // The preload's raw listeners.
   [['ipcRenderer.on("app:flush", () => undefined);'], true],
   [['ipcRenderer.once("app:flush", () => undefined);'], true],
+  [['ipcRenderer.addListener("app:flush", () => undefined);'], true],
   // What isn't a raw message: a stream's send, another webContents method, a call, the typed send.
   [['stream.send("data");'], false],
   [["win.webContents.sendInputEvent({});"], false],
@@ -30,12 +33,12 @@ const PROBES: GritProbes = [
 
 /** What the probes use, declared, so each is a file of its own that type-checks as it reads. */
 const DECLARATIONS = [
-  "declare const win: { webContents: { send(...a: unknown[]): void; sendInputEvent(e: unknown): void } };",
+  "declare const win: { webContents: { send(...a: unknown[]): void; sendToFrame(...a: unknown[]): void; sendInputEvent(e: unknown): void } };",
   "declare const self: { window: typeof win };",
   "declare const webContents: typeof win.webContents;",
   "declare function mainWindow(): typeof win | undefined;",
   "declare const BrowserWindow: { getFocusedWindow(): typeof win | null };",
-  "declare const ipcRenderer: { on(...a: unknown[]): void; once(...a: unknown[]): void; invoke(...a: unknown[]): void; removeListener(...a: unknown[]): void };",
+  "declare const ipcRenderer: { on(...a: unknown[]): void; once(...a: unknown[]): void; addListener(...a: unknown[]): void; invoke(...a: unknown[]): void; removeListener(...a: unknown[]): void };",
   "declare const stream: { send(data: string): void };",
   "declare function sendEvent(...a: unknown[]): void;",
   "declare const appEvents: { flushRequest: unknown };",
