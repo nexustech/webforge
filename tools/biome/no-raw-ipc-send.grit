@@ -1,38 +1,88 @@
 // #1986: main sends a window a message only through sendEvent (apps/desktop/src/main/send-event.ts),
 // which types its arguments by the event's schema, and the preload listens only through
-// createSubscribe (apps/desktop/src/preload/api/call.ts). A raw `webContents.send` or
-// `sendToFrame` in main, or an `ipcRenderer.on`, `once` or `addListener` in the preload, would
-// bring back an untyped message. Those two files are left out by biome.json's override, by their
-// exact paths.
+// createSubscribe and listen (apps/desktop/src/preload/api/call.ts). A raw send in main (a
+// webContents's, its main frame's or an IPC event's sender's send, sendToFrame or postMessage),
+// or an ipcRenderer listener in the preload (on, once, addListener, prependListener,
+// prependOnceListener), would bring back an untyped message. Those two files are left out by
+// biome.json's override, by their exact paths. A webContents kept under another name isn't
+// followed: review catches that.
 language js
 
+// Grit can't take a metavariable after `?.`, so an optional call names each method.
 or {
-  `$target.webContents.$send($args)` as $call where {
+  `$a.webContents.$send($args)` as $call where {
     $send <: or {
       `send`,
-      `sendToFrame`
+      `sendToFrame`,
+      `postMessage`
     },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$target?.webContents.$send($args)` as $call where {
+  `$b?.webContents.$send($args)` as $call where {
     $send <: or {
       `send`,
-      `sendToFrame`
+      `sendToFrame`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$c["webContents"].$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`,
+      `postMessage`
     },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
   `webContents.$send($args)` as $call where {
     $send <: or {
       `send`,
-      `sendToFrame`
+      `sendToFrame`,
+      `postMessage`
     },
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$d.mainFrame.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$e.sender.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$o1.webContents?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$o2?.webContents?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$o3.webContents?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$o4?.webContents?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$o5.webContents?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$o6?.webContents?.postMessage($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
   `ipcRenderer.$listen($args)` as $call where {
     $listen <: or {
       `on`,
       `once`,
-      `addListener`
+      `addListener`,
+      `prependListener`,
+      `prependOnceListener`
     },
     register_diagnostic(span=$call, severity="error", message="Listen to main with createSubscribe and listen (preload/api/call.ts), never ipcRenderer itself.")
   }
