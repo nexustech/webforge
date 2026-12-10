@@ -2,10 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
+import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import { registerExportHandlers } from "./export-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerMediaHandlers } from "./media-ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import { registerProjectHandlers } from "./project-ipc.js";
@@ -21,26 +22,11 @@ import { createUsageSummary, USAGE_FILE } from "./usage-summary.js";
 const MARKER = "test-only-marker-5d81ce";
 
 const tempDir = tempDirFactory();
-const APP_URL = "webforge-app://editor/index.html";
 const SESSION = "11111111-1111-4111-8111-111111111111";
 
 afterEach(() => {
   setUsageSink();
 });
-
-/** An `ipcMain` that keeps the handlers, and calls one as the editor's window would. */
-function fakeIpc() {
-  const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
-  const ipc = {
-    handle: (channel: string, handler: never) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  const invoke = async (channel: string, ...args: unknown[]) => {
-    const handler = handlers.get(channel);
-    if (handler === undefined) throw new Error(`No handler for ${channel}`);
-    return handler({ senderFrame: { url: APP_URL } } as IpcMainInvokeEvent, ...args);
-  };
-  return { ipc, invoke };
-}
 
 const snapshot: SiteSnapshot = {
   name: `${MARKER} Bakery`,
@@ -68,13 +54,13 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       dir,
       lists: async () => ({ components: ["Text"], rules: [], tools: [] }),
     });
+    // Main's own registration and sender check, called from the app's page (#1981).
     const { ipc, invoke } = fakeIpc();
-    const trusted = (url: string) => url === APP_URL;
     const feature = usageFeature(
       async () => summary,
       () => 1500,
     );
-    feature.register?.(ipc, trusted);
+    feature.register?.(ipc, trustedSender);
     feature.started?.();
 
     // Made: named, and told about, with the marker.
@@ -93,7 +79,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     };
     registerProjectHandlers(
       ipc,
-      trusted,
+      trustedSender,
       session as unknown as ProjectSession,
       {
         chooseNewProjectPath: async () => `/sites/${MARKER}.wforge`,
@@ -104,7 +90,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       },
       { queue: createOpenQueue() },
     );
-    await invoke("project:create", {
+    await invoke(ipcContract.createProject, {
       name: snapshot.name,
       theme: "bistro",
       template: "cafe",
@@ -114,7 +100,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     // Edited: its first change, and one that couldn't be saved.
     feature.site?.opened?.({} as never, `/sites/${MARKER}.wforge`);
     feature.site?.committed?.();
-    await invoke("project:commit", SESSION, []);
+    await invoke(ipcContract.commitSite, SESSION, []);
 
     // Exported: once refused for a page named with the marker, once done.
     const outcomes: ExportOutcome[] = [
@@ -129,7 +115,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
         durationMs: 80,
       },
     ];
-    registerExportHandlers(ipc, trusted, {
+    registerExportHandlers(ipc, trustedSender, {
       dialogs: {
         chooseExportFolder: async () => `/exports/${MARKER}`,
         chooseExportZip: async () => undefined,
@@ -150,7 +136,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       open: async () => "opened",
       show: async () => "opened",
     });
-    const exportRequest = {
+    const exportRequest: IpcRequest<"exportSite">[1] = {
       snapshot,
       media: [
         {
@@ -164,11 +150,21 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       choices: { format: "folder", minify: false, developerFiles: false, askWebAddress: false },
       output: { minify: false, developerFiles: false },
     };
-    await invoke("site:export", SESSION, exportRequest, "44444444-4444-4444-8444-444444444441");
-    await invoke("site:export", SESSION, exportRequest, "44444444-4444-4444-8444-444444444442");
+    await invoke(
+      ipcContract.exportSite,
+      SESSION,
+      exportRequest,
+      "44444444-4444-4444-8444-444444444441",
+    );
+    await invoke(
+      ipcContract.exportSite,
+      SESSION,
+      exportRequest,
+      "44444444-4444-4444-8444-444444444442",
+    );
 
     // Published: a failure whose error carries the marker.
-    registerPublishRun(ipc, trusted, {
+    registerPublishRun(ipc, trustedSender, {
       site: () => ({
         withStore: async () => {
           throw new Error(`could not read ${MARKER}`);
@@ -188,7 +184,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       holdManifest: () => () => undefined,
     } as never);
     await invoke(
-      "publish:publish",
+      ipcContract.publishSite,
       SESSION,
       "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
       "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",
@@ -198,7 +194,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     // Files: one the site couldn't take, named with the marker.
     registerMediaHandlers(
       ipc,
-      trusted,
+      trustedSender,
       {
         staleReason: () => undefined,
         forSession: () => ({
@@ -207,13 +203,13 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       } as never,
       { chooseMediaFiles: async () => undefined },
     );
-    await invoke("media:import", SESSION, [
+    await invoke(ipcContract.importMedia, SESSION, [
       { fileName: `${MARKER}.png`, data: new Uint8Array([1, 2, 3, 4]) },
     ]);
 
     // What the editor tells it: names shaped like a list's, but on none of its lists.
-    await invoke("app:record-usage", { kind: "added", type: "Marker5d81ce" });
-    await invoke("app:record-usage", { kind: "command", id: "site.export" });
+    await invoke(ipcContract.recordUsage, { kind: "added", type: "Marker5d81ce" });
+    await invoke(ipcContract.recordUsage, { kind: "command", id: "site.export" });
 
     await feature.quit?.();
     const lines = readdirSync(dir)

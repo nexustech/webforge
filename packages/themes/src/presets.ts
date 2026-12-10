@@ -41,9 +41,9 @@ export const THEME_PRESETS: readonly ThemeTokens[] = [
       "accent-content": WHITE,
       neutral: ok(0.25, 0.02, 265),
       "neutral-content": WHITE,
-      // Its status colours, on purpose, so its screenshots stay as they are (#1999): info, success
-      // and error are the curated themes' (curated/palette.ts); warning is its own, a little
-      // lighter and stronger, with INK on it rather than their dark warning text.
+      // Its status colours are kept as they were, on purpose, so its screenshots stay as they are
+      // (#1999): info, success and error are the curated themes' (curated/palette.ts); warning is
+      // its own, a little lighter and stronger, with INK on it rather than their dark warning text.
       info: ok(0.45, 0.14, 245),
       "info-content": WHITE,
       success: ok(0.45, 0.12, 150),

@@ -30,10 +30,11 @@ import {
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { NewSiteTarget } from "./new-site.js";
 import { createOpenQueue } from "./open-queue.js";
 import { registerProjectHandlers } from "./project-ipc.js";
@@ -517,16 +518,10 @@ describe("ProjectSession sessions (R6, #239)", () => {
   });
 
   it("refuses a late save from a renderer loaded for the site a hand-off replaced", async () => {
-    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
-    const ipc = {
-      handle: (
-        channel: string,
-        handler: (event: unknown, ...args: unknown[]) => Promise<unknown>,
-      ) => handlers.set(channel, handler),
-    } as unknown as Pick<IpcMain, "handle">;
+    const fake = fakeIpc();
     registerProjectHandlers(
-      ipc,
-      () => true,
+      fake.ipc,
+      trustedSender,
       session,
       {
         chooseNewProjectPath: async () => undefined,
@@ -537,8 +532,8 @@ describe("ProjectSession sessions (R6, #239)", () => {
       },
       { queue: createOpenQueue() },
     );
-    const commit = (sessionId: string, changes: unknown) =>
-      handlers.get("project:commit")?.({ senderFrame: { url: "app" } }, sessionId, changes);
+    const commit = (sessionId: string, changes: IpcRequest<"commitSite">[1]) =>
+      fake.invoke(ipcContract.commitSite, sessionId, changes);
     const a = join(dir, "a.wforge");
     const fromA = idOf(await session.create(a));
     expect(await commit(fromA, changedDocuments(undefined, site))).toEqual({ status: "saved" });
@@ -548,7 +543,9 @@ describe("ProjectSession sessions (R6, #239)", () => {
     await session.create(b);
     const page = site.pages[site.homePageId];
     if (page === undefined) throw new Error("no home page");
-    const late = [{ type: "put", id: pageDocumentId(page.id), kind: "page", content: page }];
+    const late: IpcRequest<"commitSite">[1] = [
+      { type: "put", id: pageDocumentId(page.id), kind: "page", content: page },
+    ];
 
     expect(await commit(fromA, late)).toEqual({ status: "failed", reason: "stale-session" });
     expect(await session.readSite()).toEqual({ status: "empty" });
