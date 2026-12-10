@@ -8,36 +8,49 @@ import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probe
 
 const plugin = fileURLToPath(new URL("../biome/no-raw-ipc-send.grit", import.meta.url));
 
+/** Each form of a raw send the plugin reports, and the methods it reports on it. */
+const SEND_FORMS: readonly (readonly [string, readonly string[]])[] = [
+  ["win.webContents.", ["send", "sendToFrame", "postMessage"]],
+  ["win?.webContents.", ["send", "sendToFrame", "postMessage"]],
+  ["win.webContents?.", ["send", "sendToFrame", "postMessage"]],
+  ["win?.webContents?.", ["send", "sendToFrame", "postMessage"]],
+  ['win["webContents"].', ["send", "sendToFrame", "postMessage"]],
+  ['win?.["webContents"].', ["send", "sendToFrame", "postMessage"]],
+  ["webContents.", ["send", "sendToFrame", "postMessage"]],
+  ["webContents?.", ["send", "sendToFrame", "postMessage"]],
+  ["event.sender.", ["send", "sendToFrame", "postMessage"]],
+  ["event?.sender.", ["send", "sendToFrame", "postMessage"]],
+  ["event.sender?.", ["send", "sendToFrame", "postMessage"]],
+  ["event?.sender?.", ["send", "sendToFrame", "postMessage"]],
+  ["win.webContents.mainFrame.", ["send", "postMessage"]],
+  ["win.webContents?.mainFrame.", ["send", "postMessage"]],
+  ["win.webContents.mainFrame?.", ["send", "postMessage"]],
+  ["event.senderFrame.", ["send", "postMessage"]],
+  ["event?.senderFrame.", ["send", "postMessage"]],
+  ["event.senderFrame?.", ["send", "postMessage"]],
+];
+
 /** Each probe: the lines of a main or preload file, and whether the plugin refuses them. */
 const PROBES: GritProbes = [
-  // Main's raw sends, every way the code had them (#1986).
-  [['win.webContents.send("app:flush", 1);'], true],
-  [['win?.webContents.send("app:flush", 1);'], true],
+  // Every form with every method it reports (#1986, and the merge reviews of PRs 2300 and 2302).
+  ...SEND_FORMS.flatMap(([form, methods]) =>
+    methods.map((method): GritProbes[number] => [[`${form}${method}("app:flush", 1);`], true]),
+  ),
+  // The targets main's code had.
   [['mainWindow()?.webContents.send("app:flush", 1);'], true],
   [['BrowserWindow.getFocusedWindow()?.webContents.send("app:flush");'], true],
   [['self.window.webContents.send("app:flush");'], true],
-  [['webContents.send("app:flush");'], true],
-  [['win.webContents.sendToFrame(1, "app:flush");'], true],
-  [['webContents.sendToFrame([1, 2], "app:flush");'], true],
-  // The other ways a raw send could come back (merge review of PR 2300).
-  [['event.sender.send("app:flush", 1);'], true],
-  [['win.webContents?.send("app:flush", 1);'], true],
-  // Grit can't take a metavariable after `?.`, so each optional form is a branch of its own.
-  [['win?.webContents?.send("app:flush", 1);'], true],
-  [['win.webContents?.sendToFrame(1, "app:flush");'], true],
-  [['win?.webContents?.sendToFrame(1, "app:flush");'], true],
-  [['win.webContents?.postMessage("app:flush", 1);'], true],
-  [['win?.webContents?.postMessage("app:flush", 1);'], true],
-  [['win["webContents"].send("app:flush", 1);'], true],
-  [['win.webContents.mainFrame.send("app:flush", 1);'], true],
-  [['win.webContents.postMessage("app:flush", 1);'], true],
+  // An IPC event's reply.
+  [['event.reply("app:flush", 1);'], true],
+  [['event?.reply("app:flush", 1);'], true],
   // The preload's raw listeners.
   [['ipcRenderer.on("app:flush", () => undefined);'], true],
   [['ipcRenderer.once("app:flush", () => undefined);'], true],
   [['ipcRenderer.addListener("app:flush", () => undefined);'], true],
   [['ipcRenderer.prependListener("app:flush", () => undefined);'], true],
   [['ipcRenderer.prependOnceListener("app:flush", () => undefined);'], true],
-  // What isn't a raw message: a stream's send, another webContents method, a call, the typed send.
+  // What isn't a raw message: a stream's send, a utility process's postMessage, another webContents
+  // method, a call, a listener's removal, the typed send.
   [['stream.send("data");'], false],
   [["worker.postMessage({ kind: 'build' });"], false],
   [["win.webContents.sendInputEvent({});"], false],
@@ -46,25 +59,26 @@ const PROBES: GritProbes = [
   [["sendEvent(win, appEvents.flushRequest, 1);"], false],
 ];
 
-/** What the probes use, declared, so each is a file of its own that type-checks as it reads. */
+/** What the probes use, declared loosely: Biome lints the file, and nothing type-checks it. */
 const DECLARATIONS = [
-  "declare const win: { webContents: { send(...a: unknown[]): void; sendToFrame(...a: unknown[]): void; postMessage(...a: unknown[]): void; sendInputEvent(e: unknown): void; mainFrame: { send(...a: unknown[]): void } } };",
-  "declare const event: { sender: typeof win.webContents };",
-  "declare const worker: { postMessage(message: unknown): void };",
-  "declare const self: { window: typeof win };",
-  "declare const webContents: typeof win.webContents;",
-  "declare function mainWindow(): typeof win | undefined;",
-  "declare const BrowserWindow: { getFocusedWindow(): typeof win | null };",
-  "declare const ipcRenderer: { on(...a: unknown[]): void; once(...a: unknown[]): void; addListener(...a: unknown[]): void; prependListener(...a: unknown[]): void; prependOnceListener(...a: unknown[]): void; invoke(...a: unknown[]): void; removeListener(...a: unknown[]): void };",
-  "declare const stream: { send(data: string): void };",
-  "declare function sendEvent(...a: unknown[]): void;",
-  "declare const appEvents: { flushRequest: unknown };",
+  "type Loose = { [key: string]: Loose } & ((...a: unknown[]) => Loose);",
+  "declare const win: Loose;",
+  "declare const event: Loose;",
+  "declare const worker: Loose;",
+  "declare const self: Loose;",
+  "declare const webContents: Loose;",
+  "declare const mainWindow: Loose;",
+  "declare const BrowserWindow: Loose;",
+  "declare const ipcRenderer: Loose;",
+  "declare const stream: Loose;",
+  "declare const sendEvent: Loose;",
+  "declare const appEvents: Loose;",
 ];
 
 const folder = tempDirForFile("no-raw-ipc-send-");
 
 describe("the Biome plugin against raw IPC messages (#1986)", () => {
-  it("reports main's webContents.send and the preload's ipcRenderer.on and once, and nothing like them", () => {
+  it("reports every written-out raw send in main and raw listener in the preload, and nothing like them", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
   }, 30_000);
 });

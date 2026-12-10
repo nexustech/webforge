@@ -1,16 +1,24 @@
 // #1986: main sends a window a message only through sendEvent (apps/desktop/src/main/send-event.ts),
 // which types its arguments by the event's schema, and the preload listens only through
-// createSubscribe and listen (apps/desktop/src/preload/api/call.ts). A raw send in main (a
-// webContents's, its main frame's or an IPC event's sender's send, sendToFrame or postMessage),
-// or an ipcRenderer listener in the preload (on, once, addListener, prependListener,
-// prependOnceListener), would bring back an untyped message. Those two files are left out by
-// biome.json's override, by their exact paths. A webContents kept under another name isn't
-// followed: review catches that.
+// createSubscribe (apps/desktop/src/preload/api/call.ts; and listen, from #1986's last part).
+// Biome's override leaves those two files out, by their exact paths. This reports, in main and the
+// preload:
+// - send, sendToFrame and postMessage on a webContents (`x.webContents`, `x["webContents"]`, a bare
+//   `webContents`) and on an IPC event's sender (`event.sender`), each with or without `?.`;
+// - send and postMessage on a main frame or an IPC event's sender frame (`x.mainFrame`,
+//   `event.senderFrame`);
+// - an IPC event's reply (`event.reply`);
+// - ipcRenderer's on, once, addListener, prependListener and prependOnceListener.
+// A syntactic guard can't follow what isn't written out, and review catches these: a webContents
+// or ipcRenderer kept under another name or destructured, a method taken by reference or through
+// .call or .bind, `ipcRenderer?.on`, a computed method (`["send"]`), and frames reached otherwise
+// (`mainFrame.frames[0]`, `focusedFrame`, `webContents.fromId`).
+// Grit can't take a metavariable after `?.`, so a form ending in `?.` names each method, and each
+// branch has a target variable of its own, as one shared across an `or` failed as unresolved.
 language js
 
-// Grit can't take a metavariable after `?.`, so an optional call names each method.
 or {
-  `$a.webContents.$send($args)` as $call where {
+  `$t1.webContents.$send($args)` as $call where {
     $send <: or {
       `send`,
       `sendToFrame`,
@@ -18,7 +26,7 @@ or {
     },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$b?.webContents.$send($args)` as $call where {
+  `$t2?.webContents.$send($args)` as $call where {
     $send <: or {
       `send`,
       `sendToFrame`,
@@ -26,7 +34,33 @@ or {
     },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$c["webContents"].$send($args)` as $call where {
+  `$t3.webContents?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t4.webContents?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t5.webContents?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t6?.webContents?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t7?.webContents?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t8?.webContents?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t9["webContents"].$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t10?.["webContents"].$send($args)` as $call where {
     $send <: or {
       `send`,
       `sendToFrame`,
@@ -42,15 +76,16 @@ or {
     },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$d.mainFrame.$send($args)` as $call where {
-    $send <: or {
-      `send`,
-      `sendToFrame`,
-      `postMessage`
-    },
+  `webContents?.send($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$e.sender.$send($args)` as $call where {
+  `webContents?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `webContents?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t15.sender.$send($args)` as $call where {
     $send <: or {
       `send`,
       `sendToFrame`,
@@ -58,23 +93,77 @@ or {
     },
     register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
   },
-  `$o1.webContents?.send($args)` as $call where {
+  `$t16?.sender.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `sendToFrame`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t17.sender?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t18.sender?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t19.sender?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t20?.sender?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t21?.sender?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t22?.sender?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t23.mainFrame.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `postMessage`
+    },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$o2?.webContents?.send($args)` as $call where {
+  `$t24?.mainFrame.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `postMessage`
+    },
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$o3.webContents?.sendToFrame($args)` as $call where {
+  `$t25.mainFrame?.send($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$o4?.webContents?.sendToFrame($args)` as $call where {
+  `$t26.mainFrame?.postMessage($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
-  `$o5.webContents?.postMessage($args)` as $call where {
-    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  `$t27.senderFrame.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
   },
-  `$o6?.webContents?.postMessage($args)` as $call where {
-    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  `$t28?.senderFrame.$send($args)` as $call where {
+    $send <: or {
+      `send`,
+      `postMessage`
+    },
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t29.senderFrame?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t30.senderFrame?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
+  },
+  `$t31.reply($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="event.reply is a raw send: send from main with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$t32?.reply($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="event.reply is a raw send: send from main with sendEvent (main/send-event.ts), which types it by its event.")
   },
   `ipcRenderer.$listen($args)` as $call where {
     $listen <: or {
@@ -84,6 +173,6 @@ or {
       `prependListener`,
       `prependOnceListener`
     },
-    register_diagnostic(span=$call, severity="error", message="Listen to main with createSubscribe and listen (preload/api/call.ts), never ipcRenderer itself.")
+    register_diagnostic(span=$call, severity="error", message="Listen to main with createSubscribe (preload/api/call.ts), never ipcRenderer itself.")
   }
 }
