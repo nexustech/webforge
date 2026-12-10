@@ -7,13 +7,6 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { type ClipboardSession, copySelected, pasteElements } from "./element-clipboard.js";
 
-/**
- * Registers Cut, Copy, Paste and Paste as Linked Copy (F-ED-23) for sections and elements (1.25)
- * in the Edit menu and the command box, with their usual shortcuts. In a text field or editable text, or with text selected, the
- * shortcuts stay the text's. Cut and Copy need a selected element; Cut and Paste change the
- * layout, so Content mode's lock (M3) turns them off. Returns a function that removes them, and
- * ones that follow the selection and the lock.
- */
 /** How many elements `ui` has selected, as Cut and Copy count them (1.31): they act on one. */
 export function selectionCount(ui: {
   readonly nodeId: string | null;
@@ -23,6 +16,13 @@ export function selectionCount(ui: {
   return (ui.others ?? []).length > 0 ? "several" : "one";
 }
 
+/**
+ * Registers Cut, Copy, Paste and Paste as Linked Copy (F-ED-23) for sections and elements (1.25)
+ * in the Edit menu and the command box, with their usual shortcuts. In a text field or editable text, or with text selected, the
+ * shortcuts stay the text's. Cut and Copy need a selected element; Cut and Paste change the
+ * layout, so Content mode's lock (M3) turns them off. Returns a function that removes them, and
+ * ones that follow the selection and the lock.
+ */
 export function registerClipboardCommands(
   registry: CommandRegistry,
   session: ClipboardSession,

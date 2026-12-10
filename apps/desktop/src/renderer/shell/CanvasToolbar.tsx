@@ -378,20 +378,24 @@ function ViewMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={dialog.onCloseAutoFocus}>
           {zoom !== undefined &&
-            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, disabled, why }) => (
-              <DropdownMenuItem
-                key={direction}
-                unavailable={disabled && why}
-                // Kept open, to zoom again.
-                onSelect={(event) => {
-                  event.preventDefault();
-                  zoom.onZoomChange(next);
-                }}
-              >
-                <Icon aria-hidden />
-                <LabelWithReason name={label} reason={disabled ? why : undefined} />
-              </DropdownMenuItem>
-            ))}
+            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, disabled, why }) => {
+              // Why it's off, at its end: on the item and in the line under it alike.
+              const off = disabled ? why : undefined;
+              return (
+                <DropdownMenuItem
+                  key={direction}
+                  unavailable={off}
+                  // Kept open, to zoom again.
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    zoom.onZoomChange(next);
+                  }}
+                >
+                  <Icon aria-hidden />
+                  <LabelWithReason name={label} reason={off} />
+                </DropdownMenuItem>
+              );
+            })}
           {rotate !== undefined && (
             <DropdownMenuItem unavailable={rotateOff} onSelect={rotate.rotate}>
               <RotateCwIcon aria-hidden />

@@ -44,8 +44,9 @@ export const helpForElementArea: Area<WindowContext> = {
       const { nodeId, others = [] } = session.ui.getState();
       if (nodeId === null) return reason("shell.disabled.noSelection");
       if (others.length > 0) return reason("shell.disabled.several");
-      if (found() === undefined) return reason("shell.disabled.notOnPage");
-      return selected() === undefined ? reason("help.forElement.none") : undefined;
+      const target = found();
+      if (target === undefined) return reason("shell.disabled.notOnPage");
+      return elementHelp().has(target.node.type) ? undefined : reason("help.forElement.none");
     };
     // What it was last set to: set again only when that changes.
     let last: DisabledReasonText | undefined | null = null;
