@@ -57,6 +57,11 @@
       "description": "Babel stays on 7: the React Compiler's plugin is built against it (ADR 0010, #833). Remove this rule once babel-plugin-react-compiler supports Babel 8.",
       "matchPackageNames": ["@babel/core"],
       "allowedVersions": "<8.0.0"
+    },
+    {
+      "description": "jscpd stays on 4 (pnpm code-health, #2276): jscpd 5 runs a prebuilt native binary instead of JS, which the coordinating session chose not to run on our machines and in CI (10 Dec 2026). Moving to it is a choice to make, not a routine bump.",
+      "matchPackageNames": ["jscpd"],
+      "allowedVersions": "<5"
     }
   ]
 }
