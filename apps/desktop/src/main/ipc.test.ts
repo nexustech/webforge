@@ -1,26 +1,18 @@
 import { DEFAULT_THEME } from "@webforge/model";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { type ContractEntry, fakeIpc } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED, registerIpcHandler } from "./ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
+/**
+ * `fakeIpc()`, called from the frame at `senderUrl` with any arguments: these tests are of the
+ * registration itself, its sender check and its checks of a request (#1981).
+ */
 function fakeIpcMain() {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => {
-      handlers.set(channel, handler);
-    },
-  } as unknown as Pick<IpcMain, "handle">;
-  const invoke = (channel: string, senderUrl: string, ...args: unknown[]) => {
-    const handler = handlers.get(channel);
-    if (handler === undefined) {
-      throw new Error(`No handler for ${channel}`);
-    }
-    const event = { senderFrame: { url: senderUrl } } as unknown as IpcMainInvokeEvent;
-    return handler(event, ...args);
-  };
-  return { ipc, invoke };
+  const fake = fakeIpc();
+  const invoke = (entry: ContractEntry, senderUrl: string, ...args: unknown[]) =>
+    fake.invokeFrom(senderUrl, entry, ...args);
+  return { ipc: fake.ipc, invoke };
 }
 
 const isTrusted = (url: string) => url === "http://localhost:5173/";
@@ -31,7 +23,9 @@ describe("registerIpcHandler", () => {
     const { ipc, invoke } = fakeIpcMain();
     registerIpcHandler(ipc, "getAppInfo", isTrusted, () => appInfo);
 
-    await expect(invoke("app:get-info", "http://localhost:5173/")).resolves.toEqual(appInfo);
+    await expect(invoke(ipcContract.getAppInfo, "http://localhost:5173/")).resolves.toEqual(
+      appInfo,
+    );
   });
 
   it("rejects calls from untrusted frames without running the handler", async () => {
@@ -40,7 +34,9 @@ describe("registerIpcHandler", () => {
     registerIpcHandler(ipc, "getAppInfo", isTrusted, impl);
 
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(invoke("app:get-info", "https://example.com/")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.getAppInfo, "https://example.com/")).rejects.toThrow(
+      IPC_FAILED,
+    );
     expect(log).toHaveBeenCalledWith(
       "Webforge refused an IPC call from an untrusted frame (channel=app:get-info)",
     );
@@ -54,9 +50,11 @@ describe("registerIpcHandler", () => {
 
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     // Zod's message would describe what was sent: only the fixed message crosses (R4).
-    const failure = await invoke("app:get-info", "http://localhost:5173/", "/home/rosa/x").catch(
-      (error: unknown) => error,
-    );
+    const failure = await invoke(
+      ipcContract.getAppInfo,
+      "http://localhost:5173/",
+      "/home/rosa/x",
+    ).catch((error: unknown) => error);
     expect((failure as Error).message).toBe(IPC_FAILED);
     expect(log).toHaveBeenCalledWith(
       "Webforge refused an invalid IPC request (channel=app:get-info)",
@@ -69,7 +67,9 @@ describe("registerIpcHandler", () => {
     const { ipc, invoke } = fakeIpcMain();
     registerIpcHandler(ipc, "getAppInfo", isTrusted, () => ({ name: "", version: "1.0.0" }));
 
-    await expect(invoke("app:get-info", "http://localhost:5173/")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.getAppInfo, "http://localhost:5173/")).rejects.toThrow(
+      IPC_FAILED,
+    );
   });
 });
 
@@ -89,7 +89,7 @@ describe("registerIpcHandler's failures (R4, #237)", () => {
       throw fsError();
     });
 
-    const failure = await invoke("app:get-info", "http://localhost:5173/").catch(
+    const failure = await invoke(ipcContract.getAppInfo, "http://localhost:5173/").catch(
       (error: unknown) => error,
     );
 
@@ -113,14 +113,20 @@ describe("registerIpcHandler's failures (R4, #237)", () => {
     registerIpcHandler(ipc, "compileCanvasCss", isTrusted, fail);
 
     await expect(
-      invoke("clipboard:read", "http://localhost:5173/", "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d"),
+      invoke(
+        ipcContract.readClipboard,
+        "http://localhost:5173/",
+        "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
+      ),
     ).resolves.toEqual({
       status: "failed",
       reason: "unknown",
     });
     // A contract whose failed answer has no reason.
     const request = { theme: DEFAULT_THEME, candidates: [] };
-    await expect(invoke("canvas:compile-css", "http://localhost:5173/", request)).resolves.toEqual({
+    await expect(
+      invoke(ipcContract.compileCanvasCss, "http://localhost:5173/", request),
+    ).resolves.toEqual({
       status: "failed",
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain(PATH);
@@ -134,7 +140,9 @@ describe("registerIpcHandler's failures (R4, #237)", () => {
       throw PATH;
     });
 
-    await expect(invoke("app:get-info", "http://localhost:5173/")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.getAppInfo, "http://localhost:5173/")).rejects.toThrow(
+      IPC_FAILED,
+    );
     expect(log).toHaveBeenCalledWith(
       "Webforge IPC call failed (channel=app:get-info, code=string)",
     );

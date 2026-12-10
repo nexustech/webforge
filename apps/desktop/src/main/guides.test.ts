@@ -1,20 +1,20 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { GUIDE_ADDRESSES, registerGuideHandlers } from "./guides.js";
+import { IPC_FAILED } from "./ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
+/** The guides' call, registered as the app registers it (#1981). */
+function setUp(openExternal: (url: string) => Promise<void>) {
+  const fake = fakeIpc();
+  registerGuideHandlers(fake.ipc, trustedSender, openExternal);
+  return fake;
+}
 
+/** The guides' call from the app's page, typed by the contract. */
 function invoker(openExternal: (url: string) => Promise<void>) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => registered.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerGuideHandlers(ipc, () => true, openExternal);
-  return (...args: unknown[]) =>
-    registered.get("app:open-guide")?.(
-      { senderFrame: { url: "app" } } as IpcMainInvokeEvent,
-      ...args,
-    );
+  const fake = setUp(openExternal);
+  return (...args: IpcRequest<"openGuide">) => fake.invoke(ipcContract.openGuide, ...args);
 }
 
 describe("registerGuideHandlers (3.17)", () => {
@@ -43,9 +43,10 @@ describe("registerGuideHandlers (3.17)", () => {
 
   it("opens nothing but a guide: an address from the renderer is refused", async () => {
     const openExternal = vi.fn(async () => undefined);
-    const invoke = invoker(openExternal);
-
-    await expect(invoke("https://example.com")).rejects.toThrow("ipc-failed");
+    // A request the contract refuses, sent as it is.
+    await expect(
+      setUp(openExternal).invokeRaw(ipcContract.openGuide, "https://example.com"),
+    ).rejects.toThrow(IPC_FAILED);
     expect(openExternal).not.toHaveBeenCalled();
   });
 
