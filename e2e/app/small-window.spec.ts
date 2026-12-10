@@ -1,10 +1,9 @@
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { titleBarFaults, titleBarLayout } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
 import { stubFileDialogs } from "./sites.js";
@@ -43,7 +42,7 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  void removeWhenFree(dir);
 });
 
 /** The app's user data, kept across a restart. */

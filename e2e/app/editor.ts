@@ -38,7 +38,7 @@ export function editor(page: Page) {
     },
 
     /** Selects a section, the page's first by default, in its padding (`canvas-click.ts`). */
-    selectSection: (section?: Locator) => selectSection(page, section),
+    selectSection: (section?: Locator, name?: string) => selectSection(page, section, name),
 
     /** `target`'s box on the window once it shows, named `name` in a failure (`drag.ts`). */
     boxOf: (target: Locator, name: string) => boxOf(target, name),

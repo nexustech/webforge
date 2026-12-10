@@ -18,6 +18,7 @@ import {
 } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
+import { CANVAS_FRAME } from "./selectors.js";
 
 /** The desktop app's folder; its production build is in `out/`. */
 export const desktopDir = join(import.meta.dirname, "../../apps/desktop");
@@ -616,7 +617,7 @@ export function waitForCanvas(page: Page): Promise<void> {
 
 /** Waits for the canvas, as {@link waitForCanvas} says. */
 async function canvasShown(page: Page): Promise<void> {
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = page.frameLocator(CANVAS_FRAME);
   await expect(canvas.locator("style[data-webforge-site-css]")).toHaveCount(1, {
     timeout: CANVAS_START_TIMEOUT_MS,
   });
