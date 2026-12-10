@@ -5,9 +5,9 @@ import { clickOnCanvas } from "./canvas-click.js";
 // canvas class is one edit. A spec takes them with `editor(page)`.
 
 /** The canvas's frame, which holds the page being edited. */
-export const CANVAS_FRAME = ".editor__canvas iframe";
+const CANVAS_FRAME = ".editor__canvas iframe";
 /** A step of the Undo History panel. */
-export const UNDO_STEP = ".undo-history__step";
+const UNDO_STEP = ".undo-history__step";
 
 /** The editor in `page`: its regions, and what a spec does with them. */
 export function editor(page: Page) {
