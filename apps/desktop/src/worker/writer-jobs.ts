@@ -7,6 +7,7 @@ import {
   type CleanUpOptions,
   type NewBlob,
   SiteFileWriter,
+  VacuumFailedError,
 } from "@webforge/storage";
 import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
@@ -193,8 +194,18 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
       return hashes === undefined ? { status: "failed" } : { status: "put", hashes };
     },
     cleanUp(sitePath: string, options: CleanUpOptions = {}): CleanUpOutcome {
-      const report = withWriter(sitePath, (writer) => writer.cleanUp(options));
-      return report === undefined ? { status: "failed" } : { status: "cleaned", ...report };
+      // A VACUUM that failed after the collection committed says so (#2255).
+      let collected = false;
+      const report = withWriter(sitePath, (writer) => {
+        try {
+          return writer.cleanUp(options);
+        } catch (error) {
+          if (error instanceof VacuumFailedError) collected = true;
+          throw error;
+        }
+      });
+      if (report !== undefined) return { status: "cleaned", ...report };
+      return collected ? { status: "failed", collected } : { status: "failed" };
     },
   };
 }
