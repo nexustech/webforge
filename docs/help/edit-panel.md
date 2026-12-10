@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-12-05
+updated: 2026-12-10
 ---
 
 # The Edit panel
@@ -43,6 +43,8 @@ On the Style tab, a small dot beside an option's name means it's set on this ite
 - Right-click an option's name and choose **Reset to Default**, or **Reset to Theme's Look** where the option comes from the theme.
 - Right-click a group's title and choose **Reset Group to Default**.
 - On a Mac, Cmd+Esc resets the option or group you're on.
+
+Where there's nothing to put back, these are greyed out and say why under their name, such as "Already the default."
 
 ## Copying a group to another item
 

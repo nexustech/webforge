@@ -207,7 +207,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
   }
 });
 
-test("the walk of a menu fails an item that's off with no reason, or whose reason no item shows (#2251)", async () => {
+test("the walk of a menu fails an item off with no reason, or its reason shown nowhere or twice (#2251)", async () => {
   // A menu built in the page, as the app's are drawn: the check, not the app, is under test.
   await page.evaluate(() => {
     const menu = document.createElement("div");
@@ -232,11 +232,15 @@ test("the walk of a menu fails an item that's off with no reason, or whose reaso
     item("Cut", { "aria-disabled": "true", "aria-description": why });
     item("Copy", { "data-disabled": "", "aria-description": why }, why);
     item("Hidden", { "aria-disabled": "true", "aria-description": "Never shown." });
+    const twice = "Nothing copied: copy a style first.";
+    item("Paste Style", { "aria-disabled": "true", "aria-description": twice }, twice);
+    item("Paste Look", { "aria-disabled": "true", "aria-description": twice }, twice);
     document.body.append(menu);
   });
   expect(await reasonlessItems(page.getByRole("menu", { name: "Walked" }))).toEqual([
     `"Silent" is off and doesn't say why`,
     `"Hidden" is off for a reason no item of its run shows: Never shown.`,
+    `"Paste Style" shows the reason the next item of its run shows again: Nothing copied: copy a style first.`,
   ]);
 });
 

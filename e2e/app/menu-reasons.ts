@@ -6,8 +6,8 @@ import type { Locator } from "@playwright/test";
  * - Every item that's off (`aria-disabled="true"`, or Radix's `data-disabled`) is described by its
  *   reason (`aria-description`), which `reasonRow` and the menu items' `unavailable` give it.
  * - Every reason is shown on screen, under its item or under a later item of its run: a run of
- *   items off for the same reason shows it once, under the last (UR-13, `reasonsShown`). A
- *   separator, an item that's on or another reason ends a run.
+ *   items off for the same reason shows it once, under the last (UR-13, `reasonsShown`), never
+ *   again under an earlier one. A separator, an item that's on or another reason ends a run.
  *
  * Only `menu`'s own items: a submenu is a menu of its own, opened and walked as one.
  */
@@ -29,6 +29,12 @@ export function reasonlessItems(menu: Locator): Promise<string[]> {
       return (row.textContent ?? "").replace(shown, "").trim();
     };
     const faults: string[] = [];
+    // The next item of `row`'s run, if any.
+    const sameRun = (row: Element, next: Element | undefined) =>
+      next !== undefined &&
+      next.getAttribute("role") !== "separator" &&
+      off(next) &&
+      next.getAttribute("aria-description") === row.getAttribute("aria-description");
     rows.forEach((row, index) => {
       if (row.getAttribute("role") === "separator" || !off(row)) return;
       const why = row.getAttribute("aria-description");
@@ -36,10 +42,16 @@ export function reasonlessItems(menu: Locator): Promise<string[]> {
         faults.push(`"${nameOf(row)}" is off and doesn't say why`);
         return;
       }
+      // Once, under the last of its run.
+      if (shownReason(row) === why && sameRun(row, rows[index + 1])) {
+        faults.push(
+          `"${nameOf(row)}" shows the reason the next item of its run shows again: ${why}`,
+        );
+        return;
+      }
       // Under it, or under a later item of its run.
-      for (const next of rows.slice(index)) {
-        if (next.getAttribute("role") === "separator" || !off(next)) break;
-        if (next.getAttribute("aria-description") !== why) break;
+      for (const [at, next] of rows.slice(index).entries()) {
+        if (at > 0 && !sameRun(row, next)) break;
         if (shownReason(next) === why) return;
       }
       faults.push(`"${nameOf(row)}" is off for a reason no item of its run shows: ${why}`);

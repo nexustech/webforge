@@ -272,14 +272,17 @@ export function FieldRow({
             )}
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetField}>
-            <LabelWithReason
-              name={field.resetLabel ?? t("editPanel.resetField")}
-              reason={resetOff}
-            />
-          </ContextMenuItem>
-        </ContextMenuContent>
+        {/* Reset only where the panel can reset: never an item that's on and does nothing. */}
+        {onResetToDefault === undefined ? null : (
+          <ContextMenuContent>
+            <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetField}>
+              <LabelWithReason
+                name={field.resetLabel ?? t("editPanel.resetField")}
+                reason={resetOff}
+              />
+            </ContextMenuItem>
+          </ContextMenuContent>
+        )}
       </ContextMenu>
       <div className="min-w-0">
         {drawField(renderers, field.kind, {

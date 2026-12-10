@@ -1132,6 +1132,7 @@ describe("style field renderers (1.14 part 2)", () => {
         fields={styleFields}
         onChange={vi.fn()}
         onCommit={vi.fn()}
+        onResetToDefault={vi.fn()}
         groupActions={groupActions}
       />,
     );
@@ -1155,6 +1156,42 @@ describe("style field renderers (1.14 part 2)", () => {
     await user.click(screen.getByRole("menuitem", { name: /on This Page/ }));
     expect(apply).toHaveBeenCalledOnce();
     expect(groupActions).toHaveBeenCalledWith("options");
+  });
+
+  it("shows a reason its actions share once, and no Reset where the panel can't reset (#2251)", async () => {
+    const locked = reason("shell.disabled.layoutLocked");
+    render(
+      <EditPanel
+        heading="Section"
+        fields={styleFields}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        groupActions={(id) =>
+          id === "spacing"
+            ? [
+                { label: "Apply Look to This Page", unavailable: locked, onSelect: vi.fn() },
+                { label: "Apply Look to the Site", unavailable: locked, onSelect: vi.fn() },
+              ]
+            : []
+        }
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: "Style" }));
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Spacing" }));
+    const items = await screen.findAllByRole("menuitem");
+    // No Reset Group: nothing could act on it. The run's reason shows once, under the last (UR-13),
+    // and describes both.
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Collapse All",
+      "Apply Look to This Page",
+      `Apply Look to the Site${locked}`,
+    ]);
+    expect(items.slice(1).map((item) => item.getAttribute("aria-description"))).toEqual([
+      locked,
+      locked,
+    ]);
   });
 
   it("shows only the fields whose name has the searched text, and Esc clears it (UX-13)", async () => {

@@ -9,7 +9,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
-import { LabelWithReason, tipWithReason } from "../ui/disabled-reason.js";
+import { LabelWithReason, reasonsShown, tipWithReason } from "../ui/disabled-reason.js";
 import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
@@ -17,6 +17,7 @@ import type {
   EditPanelField,
   EditPanelProps,
   FieldGroup,
+  GroupAction,
   OptionGroup,
 } from "./edit-panel-types.js";
 import { ChangedDot, FieldRow, marked, resettable } from "./field-row.js";
@@ -146,6 +147,10 @@ type FieldListProps = Omit<EditPanelProps, "heading" | "fields"> & {
 };
 
 /** An Edit panel tab's fields, by option group (UX-13), each group closing, copying and resetting. */
+/** Why a group's action is off, while it is. */
+const whyOff = (action: GroupAction): DisabledReasonText | undefined =>
+  action.unavailable === false ? undefined : action.unavailable;
+
 export function FieldList({
   idPrefix,
   tab,
@@ -180,6 +185,8 @@ export function FieldList({
       ) : null}
       {groups.map(({ key, id, label: name, fields: inGroup }, index) => {
         const actions = groupActions?.(id) ?? [];
+        // A run of actions off for one reason shows it once, under the last (UR-13).
+        const actionReasonsShown = reasonsShown(actions, whyOff);
         // Searching shows every group with a match open.
         const open = query !== "" || !closed.includes(key);
         const changed = inGroup.filter(resettable);
@@ -311,24 +318,29 @@ export function FieldList({
                   </button>
                 </ContextMenuTrigger>
                 <ContextMenuContent>
-                  <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetGroup}>
-                    <LabelWithReason name={t("editPanel.resetGroup")} reason={resetOff} />
-                  </ContextMenuItem>
+                  {/* Only where the panel can reset: never an item that's on and does nothing. */}
+                  {onResetToDefault === undefined ? null : (
+                    <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetGroup}>
+                      <LabelWithReason name={t("editPanel.resetGroup")} reason={resetOff} />
+                    </ContextMenuItem>
+                  )}
                   <ContextMenuItem onSelect={() => onToggleAll(all)}>
                     {all.every((each) => !closed.includes(each))
                       ? t("editPanel.collapseAll")
                       : t("editPanel.expandAll")}
                   </ContextMenuItem>
                   {actions.length === 0 ? null : <ContextMenuSeparator />}
-                  {actions.map((action) => (
+                  {actions.map((action, index) => (
                     <ContextMenuItem
                       key={action.label}
                       unavailable={action.unavailable ?? false}
+                      reasonShown={actionReasonsShown[index]}
                       onSelect={() => action.onSelect()}
                     >
                       <LabelWithReason
                         name={action.label}
-                        reason={action.unavailable === false ? undefined : action.unavailable}
+                        reason={whyOff(action)}
+                        shown={actionReasonsShown[index] ?? true}
                       />
                     </ContextMenuItem>
                   ))}
