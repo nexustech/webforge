@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createFontLibrary, type FontFetch, registerFontHandlers } from "./font-library.js";
+import { IPC_FAILED } from "./ipc.js";
 
 const SOURCES = {
   api: "https://fonts.test/api",
@@ -408,30 +410,27 @@ describe("createFontLibrary: browsing (S4)", () => {
 });
 
 describe("registerFontHandlers (2.2)", () => {
-  type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
   it("downloads by Fontsource id only, refusing anything else", async () => {
-    const registered = new Map<string, Handler>();
-    const ipc = {
-      handle: (channel: string, handler: Handler) => registered.set(channel, handler),
-    } as unknown as Pick<IpcMain, "handle">;
+    const fake = fakeIpc();
+    const { invoke } = fake;
     const library = createFontLibrary({
       dir: newDir(),
       fetch: fakeSources().fetch,
       sources: SOURCES,
     });
-    registerFontHandlers(ipc, () => true, library);
-    const invoke = (channel: string, ...args: unknown[]) =>
-      registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+    registerFontHandlers(fake.ipc, trustedSender, library);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    expect(await invoke("fonts:download", "comic-neue")).toMatchObject({ status: "downloaded" });
+    expect(await invoke(ipcContract.downloadFont, "comic-neue")).toMatchObject({
+      status: "downloaded",
+    });
     for (const bad of ["../comic-neue", "Comic Neue", "", 42, "a".repeat(101)]) {
-      await expect(invoke("fonts:download", bad)).rejects.toThrow("ipc-failed");
+      // Requests the contract refuses, sent as they are.
+      await expect(fake.invokeRaw(ipcContract.downloadFont, bad)).rejects.toThrow(IPC_FAILED);
     }
-    expect(await invoke("fonts:list")).toEqual(
+    expect(await invoke(ipcContract.listFonts)).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: "comic-neue", source: "downloaded" })]),
     );
-    expect(await invoke("fonts:browse")).toMatchObject({ status: "listed" });
+    expect(await invoke(ipcContract.browseFonts)).toMatchObject({ status: "listed" });
   });
 });

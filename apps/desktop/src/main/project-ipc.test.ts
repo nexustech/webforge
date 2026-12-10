@@ -99,6 +99,7 @@ describe("registerProjectHandlers", () => {
       { ...bakery, template: "../../secrets" },
       { ...bakery, extra: true },
     ]) {
+      // Refused by the contract, sent as it is.
       await expect(invokeRaw(ipcContract.createProject, request)).rejects.toThrow(IPC_FAILED);
     }
     expect(session.create).not.toHaveBeenCalled();
@@ -225,6 +226,7 @@ describe("registerProjectHandlers", () => {
     ];
 
     for (const changes of bad) {
+      // Refused by the contract, sent as it is.
       await expect(invokeRaw(ipcContract.commitSite, project.sessionId, changes)).rejects.toThrow(
         IPC_FAILED,
       );
@@ -329,6 +331,7 @@ describe("registerProjectHandlers", () => {
 
     await expect(invoke(ipcContract.closeProject, project.sessionId)).resolves.toBeNull();
     expect(order).toEqual(["saved", "closed"]);
+    // Refused by the contract, sent as it is.
     await expect(invokeRaw(ipcContract.closeProject)).rejects.toThrow(IPC_FAILED);
   });
 
@@ -352,11 +355,13 @@ describe("registerProjectHandlers", () => {
       status: "failed",
       reason: "not-found",
     });
+    // Refused by the contract, sent as it is.
     await expect(invokeRaw(ipcContract.openRecentSite, "/etc/passwd")).rejects.toThrow(IPC_FAILED);
     await expect(invoke(ipcContract.removeRecentSite, id)).resolves.toBeNull();
     expect(recent.remove).toHaveBeenCalledWith(id);
     await expect(invoke(ipcContract.pinRecentSite, id, true)).resolves.toBeNull();
     expect(recent.setPinned).toHaveBeenCalledWith(id, true);
+    // Refused by the contract, sent as it is.
     await expect(invokeRaw(ipcContract.pinRecentSite, id, "yes")).rejects.toThrow(IPC_FAILED);
     await expect(invoke(ipcContract.clearRecentSites)).resolves.toBeNull();
     expect(recent.clearUnpinned).toHaveBeenCalledOnce();
@@ -396,9 +401,10 @@ describe("registerProjectHandlers", () => {
     const chooseNewProjectPath = vi.fn(async () => "/x.wforge");
     const { invokeFrom } = setUp({ chooseNewProjectPath });
 
-    await expect(invokeFrom("https://example.com/", ipcContract.createProject)).rejects.toThrow(
-      IPC_FAILED,
-    );
+    // A request the contract takes, so only the sender check can refuse it.
+    await expect(
+      invokeFrom("https://example.com/", ipcContract.createProject, bakery),
+    ).rejects.toThrow(IPC_FAILED);
     expect(chooseNewProjectPath).not.toHaveBeenCalled();
   });
 
@@ -410,6 +416,7 @@ describe("registerProjectHandlers", () => {
       invoke(ipcContract.setUiState, project.sessionId, { editorMode: "design" }),
     ).resolves.toEqual({ status: "saved" });
     expect(session.setUiState).toHaveBeenCalledWith({ editorMode: "design" }, project.sessionId);
+    // Refused by the contract, sent as it is.
     await expect(
       invokeRaw(ipcContract.setUiState, project.sessionId, { editorMode: "zoom" }),
     ).rejects.toThrow(IPC_FAILED);
@@ -525,6 +532,7 @@ describe("a site's ZIP (4.7)", () => {
     ).resolves.toEqual({ status: "canceled" });
     expect(chooseSiteZipToSave).not.toHaveBeenCalled();
     expect(session.saveSiteZip).not.toHaveBeenCalled();
+    // Refused by the contract, sent as it is.
     await expect(invokeRaw(ipcContract.saveSiteZip)).rejects.toThrow(IPC_FAILED);
   });
 
