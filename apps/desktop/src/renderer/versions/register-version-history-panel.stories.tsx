@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ListVersionsResult } from "../../shared/ipc/versions.js";
-import { panelStory } from "../testing/stories.js";
+import { type PanelStoryFixture, panelStory } from "../testing/stories.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
 import { createVersionList } from "./version-list.js";
 
@@ -22,15 +22,28 @@ const actions = {
 };
 
 /** The panel on a site whose versions main lists as `listed`. */
-const storyOf = (listed: ListVersionsResult) =>
-  panelStory((panels) =>
-    registerVersionHistoryPanel(
-      panels,
-      createVersionList(async () => listed),
-      actions,
-      () => undefined,
-    ),
+const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
+  panelStory(
+    (panels) =>
+      registerVersionHistoryPanel(
+        panels,
+        createVersionList(async () => listed),
+        actions,
+        () => undefined,
+      ),
+    fixture,
   );
+
+/**
+ * The height Version History's panel has in a 960 × 600 window, the app's smallest, measured in the
+ * built app (#2255): 307 CSS px, opened from the folded left column. At 125% text the smallest
+ * window is 1200 × 750 where the screen's work area allows it (`zoomedMinimumSize` caps it below
+ * that on a smaller screen); that window lays out as 960 × 600 does, so it's 307 CSS px there too,
+ * drawn at 384.
+ */
+const PANEL_AT_960 = 307;
+/** What the story's box adds around the panel: its title row (the app's tab row) and padding. */
+const AROUND = 30 + 24;
 
 /**
  * A site with the person's own versions and {appName}'s, newest first. The longest content (#1867):
@@ -92,6 +105,25 @@ export const VersionHistory: Story = storyOf(LISTED);
 /** The same at 125% interface text, which is the window's zoom: the same here. */
 export const At125: Story = {
   render: () => <div style={{ zoom: 1.25 }}>{storyOf(LISTED).render()}</div>,
+};
+
+/**
+ * Clean Up suggested (#2247): the site's file holds space it would give back, left from before
+ * this opening. At the height Version History has in a 960 × 600 window, so the list still shows a
+ * row under the suggestion.
+ */
+export const CleanUpSuggested: Story = storyOf(
+  { ...LISTED, cleanUpFrees: 12_582_912 },
+  { height: PANEL_AT_960 + AROUND },
+);
+
+/** The same at 125% interface text: the same CSS height, drawn a quarter larger. */
+export const CleanUpSuggestedAt125: Story = {
+  render: () => (
+    <div style={{ zoom: 1.25 }}>
+      {storyOf({ ...LISTED, cleanUpFrees: 12_582_912 }, { height: PANEL_AT_960 + AROUND }).render()}
+    </div>
+  ),
 };
 
 /** A new site, with no versions yet. */

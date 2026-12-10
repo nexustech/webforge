@@ -28,7 +28,14 @@ export function registerVersionHistoryPanel(
     useEffect(() => {
       void list.refresh();
     }, []);
-    return <VersionHistoryPanel state={state} actions={actions} onSave={onSave} />;
+    return (
+      <VersionHistoryPanel
+        state={state}
+        actions={actions}
+        onSave={onSave}
+        onDismissCleanUp={() => list.dismissCleanUp()}
+      />
+    );
   }
   return panels.register({
     id: VERSION_HISTORY_PANEL_ID,

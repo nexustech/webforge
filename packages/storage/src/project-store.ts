@@ -34,6 +34,7 @@ import {
 import { stamped } from "./content-check.js";
 import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError, StoreWriteError } from "./errors.js";
+import { type Reclaimable, reclaimableIn } from "./give-back.js";
 import { type AnyMetaEntry, META, type MetaName, type MetaRead, type MetaValue } from "./meta.js";
 import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {
@@ -137,6 +138,11 @@ export class ProjectStore {
   #beforeFormatChange: ((formats: StoredFormats) => void) | undefined;
   /** {@link OpenProjectOptions.timedWrite}, if set. */
   readonly #timedWrite: ((parts: WriteParts) => void) | undefined;
+  /**
+   * The highest blob `rowid` as the file opened: what {@link reclaimable} counts as left from
+   * before this opening (#2247).
+   */
+  #lastBlobAtOpen: number;
 
   private constructor(
     db: Database.Database,
@@ -144,6 +150,10 @@ export class ProjectStore {
     hooks: Pick<OpenProjectOptions, "beforeFormatChange" | "timedWrite"> = {},
   ) {
     this.#db = db;
+    // The blobs there as it opens (#2247), of a format whose tables this build knows.
+    this.#lastBlobAtOpen = info.newerFormat
+      ? 0
+      : Number(db.prepare("SELECT coalesce(max(rowid), 0) FROM blobs").pluck().get());
     // Read from the file once, as it opens; `info` is never read from it again.
     this.#info = {
       ...info,
@@ -577,9 +587,30 @@ export class ProjectStore {
     );
   }
 
+  /**
+   * After Version History's Clean up, which left nothing unreferenced but what it kept: the blobs
+   * there now count as there at the opening (#2247). Its VACUUM may number them afresh, so a blob
+   * stored later could otherwise fall under the mark {@link reclaimable} goes by. Reads only.
+   */
+  noteCleanedUp(): void {
+    this.#lastBlobAtOpen = Number(
+      this.#db.prepare("SELECT coalesce(max(rowid), 0) FROM blobs").pluck().get(),
+    );
+  }
+
   /** How much of the file the versions take, all of them and each alone (4.6). */
   versionSpace(): VersionSpace {
     return versionSpace(this.#db);
+  }
+
+  /**
+   * What Version History's Clean up would give back to the disk that was there as the site opened,
+   * keeping `keep` (what Undo and a held publish need, as Clean up keeps them), and the file's size
+   * (#2247): see `reclaimableIn`, which leaves this sitting's own leftovers out. A dry run,
+   * read-only by construction.
+   */
+  reclaimable(keep: Iterable<string> = []): Reclaimable {
+    return reclaimableIn(this.#db, new Set(keep), this.#lastBlobAtOpen);
   }
 
   /** Saved versions, newest first. */

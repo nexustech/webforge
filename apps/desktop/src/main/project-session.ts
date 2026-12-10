@@ -213,6 +213,21 @@ const CLOSE_WAIT_MS = 5_000;
  */
 export const CLEAN_UP_WAIT_MS = 5_000;
 
+/**
+ * After a clean-up whose collection committed, `store`'s new mark for Clean up's suggestion
+ * (#2255): nothing this sitting left is unreferenced any more, and a VACUUM may have numbered the
+ * blobs afresh. Not after a collection that failed: this sitting's leftovers are still there, and
+ * must stay above the mark, uncounted. A mark it can't read is logged, never the clean-up's own
+ * result lost to it.
+ */
+function noteCleanedUp(store: ProjectStore): void {
+  try {
+    store.noteCleanedUp();
+  } catch (error) {
+    logFailure("Webforge could not note where a clean-up left a site file", error);
+  }
+}
+
 /** What a {@link ProjectSession} is made with, injectable for tests. */
 export type ProjectSessionOptions = {
   /** Who may use the open site's file when: the main process, or the storage writer (R13b). */
@@ -292,6 +307,11 @@ export class ProjectSession {
   #openReach: "pending" | "taken" | "lost" = "pending";
   /** Manifests held for later (4.5's publish), whose blobs a clean-up keeps; see {@link holdManifest}. */
   readonly #held = new Set<VersionManifest>();
+  /**
+   * Whether this opening saved a change: its close may then give back space a clean-up left free,
+   * since it writes the file anyway (#2247). An unedited close writes nothing (#661).
+   */
+  #edited = false;
 
   constructor(events: ProjectSessionEvents, options: ProjectSessionOptions) {
     this.#listeners = [events];
@@ -399,7 +419,7 @@ export class ProjectSession {
       exportChoices: () => exportChoices(site),
       setExportChoices: (choices) => setExportChoices(site, choices),
       saveSiteZip: (path) => saveSiteZip(site, path),
-      listVersions: () => listVersions(site),
+      listVersions: () => listVersions(site, (store) => this.#cleanUpKeep(store)),
       saveVersion: (version) => saveVersion(site, version),
       updateVersion: (id, update) => updateVersion(site, id, update),
       addVersionPicture: (id, picture) => addVersionPicture(site, id, picture),
@@ -627,6 +647,11 @@ export class ProjectSession {
           return storeFailure(error, "Webforge could not save the site");
         }
         this.#site = next.data;
+        // Only a commit of the site's documents sets it: it's what leaves pages behind as garbage
+        // and rewrites the file. Renaming or keeping a version changes a row in place, and saving or
+        // deleting one leaves its garbage for the close's collection, which VACUUMs after removing
+        // it anyway.
+        this.#edited = true;
         this.#tell("committed");
         return { status: "saved" };
       },
@@ -670,6 +695,7 @@ export class ProjectSession {
     }
     const store = this.#store;
     const path = this.#path;
+    const edited = this.#edited;
     if (store !== undefined) this.#tell("closed");
     store?.close();
     this.#store = undefined;
@@ -679,8 +705,9 @@ export class ProjectSession {
     this.#undoable = new Set();
     this.#openReach = "pending";
     this.#held.clear();
+    this.#edited = false;
     if (store !== undefined && path !== undefined && !store.info.readOnly) {
-      await this.#cleanUp(path);
+      await this.#cleanUp(path, edited);
     }
   }
 
@@ -712,18 +739,8 @@ export class ProjectSession {
         return { status: "failed", reason: stale ?? "no-site" };
       }
       if (store.info.readOnly) return { status: "failed", reason: "read-only" };
-      const keep = new Set<string>();
-      try {
-        this.#takeOpenReach(store);
-        if (this.#openReach === "lost") return { status: "failed", reason: "unknown" };
-        for (const hash of this.#undoable) keep.add(hash);
-        for (const manifest of this.#held) {
-          for (const hash of store.blobsReachedBy(manifest)) keep.add(hash);
-        }
-      } catch (error) {
-        logFailure("Webforge could not tell what a clean-up of a site must keep", error);
-        return { status: "failed", reason: "unknown" };
-      }
+      const keep = this.#cleanUpKeep(store);
+      if (keep === undefined) return { status: "failed", reason: "unknown" };
       const writing = {};
       this.#writing = writing;
       try {
@@ -734,13 +751,36 @@ export class ProjectSession {
         });
         if (cleaned.status === "failed") {
           log.error("Webforge could not clean up a site file");
+          if (cleaned.collected === true) noteCleanedUp(store);
           return { status: "failed", reason: "unknown" };
         }
+        noteCleanedUp(store);
         return { status: "cleaned", freedBytes: cleaned.freedBytes };
       } finally {
         if (this.#writing === writing) this.#writing = undefined;
       }
     });
+  }
+
+  /**
+   * What a clean-up of the open site keeps though nothing in the file names it: what Undo can
+   * bring back ({@link #undoable}) and what the held manifests reach. `undefined` when that can't
+   * be known, and then nothing is cleaned up. Inside the gate only.
+   */
+  #cleanUpKeep(store: ProjectStore): ReadonlySet<string> | undefined {
+    const keep = new Set<string>();
+    try {
+      this.#takeOpenReach(store);
+      if (this.#openReach === "lost") return undefined;
+      for (const hash of this.#undoable) keep.add(hash);
+      for (const manifest of this.#held) {
+        for (const hash of store.blobsReachedBy(manifest)) keep.add(hash);
+      }
+      return keep;
+    } catch (error) {
+      logFailure("Webforge could not tell what a clean-up of a site must keep", error);
+      return undefined;
+    }
   }
 
   /**
@@ -762,13 +802,16 @@ export class ProjectSession {
    * Has the storage writer clean the file at `path` up, for {@link CLEAN_UP_WAIT_MS} at most (or the
    * session's `cleanUpWaitMs`).
    */
-  async #cleanUp(path: string): Promise<void> {
+  async #cleanUp(path: string, edited: boolean): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<"late">((resolve) => {
       timer = setTimeout(() => resolve("late"), this.#cleanUpWaitMs);
     });
     try {
-      const cleaned = await Promise.race([this.#writer.ask("clean-up", { sitePath: path }), late]);
+      const cleaned = await Promise.race([
+        this.#writer.ask("clean-up", { sitePath: path, ...(edited ? { edited } : {}) }),
+        late,
+      ]);
       if (cleaned === "late") {
         await this.#writer.stop();
         log.error("Webforge stopped the storage writer: cleaning up a site file took too long");

@@ -17,6 +17,11 @@ export type VersionListState =
       readonly versions: readonly VersionSummary[];
       /** What all of them keep that the site itself doesn't. */
       readonly bytes: number;
+      /**
+       * What Clean up would give back to the disk, when it's worth suggesting and the suggestion
+       * hasn't been dismissed this opening (#2247).
+       */
+      readonly cleanUpFrees?: number;
     };
 
 /** The open site's versions, listed again after each change to them. */
@@ -24,6 +29,8 @@ export type VersionList = {
   readonly state: StoreApi<VersionListState>;
   /** Lists the versions again; resolves once the newest listing is shown. */
   refresh(): Promise<void>;
+  /** Stops suggesting Clean up for this opening (#2247): it comes back with the next one. */
+  dismissCleanUp(): void;
 };
 
 /** What the Version History panel and its commands do. */
