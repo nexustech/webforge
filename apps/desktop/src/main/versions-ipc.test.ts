@@ -18,7 +18,7 @@ import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { VersionSummary } from "../shared/ipc/versions.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { type IpcResponse, ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
@@ -108,12 +108,16 @@ async function rename(name: string): Promise<void> {
 }
 
 const listed = async (invoke: ReturnType<typeof setUp>["invoke"], sessionId: string) => {
-  const result = (await invoke(ipcContract.listVersions, sessionId)) as {
-    status: string;
-    versions: VersionSummary[];
-  };
+  const result = await invoke(ipcContract.listVersions, sessionId);
+  if (result.status !== "ok") throw new Error(`Not listed: ${result.status}`);
   return result.versions;
 };
+
+/** A save's typed answer, checked to be one that saved a version (#1981). */
+function savedOf(result: IpcResponse<"saveVersion">) {
+  if (result.status !== "saved") throw new Error(`Not saved: ${result.status}`);
+  return result;
+}
 
 describe("the versions IPC calls (4.6)", () => {
   it("saves a version with the person's name, newest first, and its picture after (#1561)", async () => {
@@ -277,7 +281,7 @@ describe("the versions IPC calls (4.6)", () => {
       time += 20_000;
     }
 
-    expect(results.map((result) => (result as { status: string }).status)).toEqual([
+    expect(results.map((result) => result.status)).toEqual([
       "saved",
       ...Array.from({ length: 9 }, () => "skipped"),
     ]);
@@ -338,12 +342,12 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("reads a version's site as it was, and deletes it", async () => {
     const { invoke, sessionId } = setUp();
-    const saved = (await invoke(ipcContract.saveVersion, sessionId, {
-      name: "First",
-      reason: "manual",
-    })) as {
-      version: VersionSummary;
-    };
+    const saved = savedOf(
+      await invoke(ipcContract.saveVersion, sessionId, {
+        name: "First",
+        reason: "manual",
+      }),
+    );
     await rename("Rosa's");
 
     expect(await invoke(ipcContract.readVersionSite, sessionId, saved.version.id)).toMatchObject({
@@ -364,11 +368,7 @@ describe("the versions IPC calls (4.6)", () => {
   it("renames a version and keeps one Webforge saved, and says which the live site came from (#1484, #1494)", async () => {
     const { invoke, sessionId } = setUp();
     const save = async (name: string, reason: "manual" | "before-site-wide") =>
-      (
-        (await invoke(ipcContract.saveVersion, sessionId, { name, reason })) as {
-          version: VersionSummary;
-        }
-      ).version;
+      savedOf(await invoke(ipcContract.saveVersion, sessionId, { name, reason })).version;
     const before = await save("Before deleting 3 pages", "before-site-wide");
     const mine = await save("", "manual");
 
@@ -473,10 +473,12 @@ describe("the versions IPC calls (4.6)", () => {
   it("opens a version as a new site only once a switch of site already running has ended (#1778)", async () => {
     const queue = createOpenQueue();
     const { invoke, sessionId, beforeSwitch } = setUp({ queue });
-    const saved = (await invoke(ipcContract.saveVersion, sessionId, {
-      name: "First",
-      reason: "manual",
-    })) as { version: VersionSummary };
+    const saved = savedOf(
+      await invoke(ipcContract.saveVersion, sessionId, {
+        name: "First",
+        reason: "manual",
+      }),
+    );
     let release: () => void = () => undefined;
     // A site handed over, say, opening as the person asks for the version.
     const running = queue.run(
@@ -501,10 +503,12 @@ describe("the versions IPC calls (4.6)", () => {
   it("tells the window once the new site's file is chosen, never when its dialog is canceled (#1788)", async () => {
     const chosen = vi.fn();
     const { invoke, sessionId } = setUp({ chosen });
-    const saved = (await invoke(ipcContract.saveVersion, sessionId, {
-      name: "First",
-      reason: "manual",
-    })) as { version: VersionSummary };
+    const saved = savedOf(
+      await invoke(ipcContract.saveVersion, sessionId, {
+        name: "First",
+        reason: "manual",
+      }),
+    );
 
     const canceled = setUp({ chosen, dialogs: { chooseNewProjectPath: async () => undefined } });
     expect(
@@ -536,12 +540,12 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("opens a version as a new site, which replaces the open one with no destinations (P5)", async () => {
     const { invoke, sessionId, beforeSwitch } = setUp();
-    const saved = (await invoke(ipcContract.saveVersion, sessionId, {
-      name: "First",
-      reason: "manual",
-    })) as {
-      version: VersionSummary;
-    };
+    const saved = savedOf(
+      await invoke(ipcContract.saveVersion, sessionId, {
+        name: "First",
+        reason: "manual",
+      }),
+    );
     await rename("Rosa's");
 
     const opened = await invoke(
@@ -615,12 +619,12 @@ describe("the versions IPC calls (4.6)", () => {
       status: "failed",
       reason: "not-found",
     });
-    const saved = (await invoke(ipcContract.saveVersion, sessionId, {
-      name: "First",
-      reason: "manual",
-    })) as {
-      version: VersionSummary;
-    };
+    const saved = savedOf(
+      await invoke(ipcContract.saveVersion, sessionId, {
+        name: "First",
+        reason: "manual",
+      }),
+    );
     expect(
       await invoke(ipcContract.openVersionAsNewSite, sessionId, saved.version.id, "Copy"),
     ).toEqual({
