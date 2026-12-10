@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
@@ -64,6 +64,23 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
       "src/.storybook/preview.ts",
       "src/a.ts",
     ]);
+  }, 60_000);
+
+  it("counts the same through a symlink to the checkout, as macOS's temp folder is (#2308)", () => {
+    const root = checkout({ "src/a.ts": FAKE, "lib/c.ts": FAKE });
+    // A junction on Windows, which needs no admin rights; a symlink elsewhere. macOS reaches its
+    // temp folder through /var -> /private/var, so Biome walks real paths under a root given
+    // through a link, and panicked when its VCS root wasn't the real one.
+    const link = join(tempDirForFile("biome-plugin-link-"), "checkout");
+    symlinkSync(root, link, "junction");
+
+    const reports = guardReports(
+      link,
+      { plugin: "guard.grit", includes: ["src/**/*.ts"] },
+      join(link, "scratch"),
+    );
+
+    expect(reports.map(({ path }) => path)).toEqual(["src/a.ts"]);
   }, 60_000);
 
   it("throws on a run that read nothing or a target that isn't there, never reading it as 0", () => {
