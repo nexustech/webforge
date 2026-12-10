@@ -18,7 +18,7 @@ export function MenuItemTip({
   if (reasonAs !== "tooltip" || unavailable === undefined || unavailable === false) return children;
   return (
     <>
-      <WithTooltip tooltip={<DisabledReason aria-hidden>{unavailable}</DisabledReason>}>
+      <WithTooltip tooltip={<DisabledReason>{unavailable}</DisabledReason>}>
         {cloneElement(children, { "aria-describedby": description })}
       </WithTooltip>
       <span id={description} hidden>
