@@ -6,6 +6,7 @@ import type { PageId, SiteDoc } from "@webforge/model";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { removeWhenFree, type WebforgeApp } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -116,12 +117,12 @@ test("links a button to a section, and the exported link follows a renamed page"
 });
 
 test("follows no link on the canvas, from a click or Enter: the canvas stays on the page (#337)", async () => {
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   const where = () =>
     page.evaluate(
-      () =>
-        document.querySelector<HTMLIFrameElement>(".editor__canvas iframe")?.contentWindow?.location
-          .href,
+      (frameSelector) =>
+        document.querySelector<HTMLIFrameElement>(frameSelector)?.contentWindow?.location.href,
+      CANVAS_FRAME,
     );
   const before = await where();
 

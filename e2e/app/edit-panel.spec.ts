@@ -14,6 +14,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { UNDO_STEP } from "./selectors.js";
 import { expect, test as fixture } from "./test.js";
 
 // The Edit panel (1.14): the selected element's fields, each change one labelled undo step.
@@ -27,10 +28,9 @@ let relaunched: WebforgeApp | undefined;
 
 /** The fixture (test.ts), each test's app given user data of its own, removed after. */
 const test = fixture.extend({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
-  launch: async ({}, use) => {
+  launch: async ({ launch }, use) => {
     userDataDir = newUserDataDir();
-    await use({ userDataDir });
+    await use({ ...launch, userDataDir });
     void removeWhenFree(userDataDir);
   },
 });
@@ -44,8 +44,18 @@ test.beforeEach(async ({ app: launched, page: window }) => {
   await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-test.afterEach(async () => {
-  await relaunched?.close();
+// biome-ignore lint/correctness/noEmptyPattern: Playwright reads a hook's fixtures from its first parameter, and this one needs none.
+test.afterEach(async ({}, testInfo) => {
+  if (relaunched === undefined) return;
+  // The fixture's screenshot of a failure is of its own window, closed by the restart: this one's
+  // is the window the test failed in.
+  if (testInfo.status === "failed" || testInfo.status === "timedOut") {
+    const shot = await page.screenshot({ timeout: 5_000 }).catch(() => undefined);
+    if (shot !== undefined) {
+      await testInfo.attach("relaunched window", { body: shot, contentType: "image/png" });
+    }
+  }
+  await relaunched.close();
 });
 
 const canvas = () => editor(page).canvas;
@@ -58,7 +68,7 @@ const headingColour = () => panel().locator('[data-field="color"]');
 /** Each field label's cell (#1719), which `cutText` measures. */
 const LABELS = "[data-field-label]";
 const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
-  page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
+  editor(page).toolbar.getByRole("radio", { name });
 
 /**
  * Every tab of the right column's strip lies inside the strip, left of the panel's search button
@@ -108,7 +118,7 @@ test.describe("Edit panel", () => {
       }
       expect(await width(), "the right column at its 200 px minimum").toBeLessThanOrEqual(201);
 
-      const left = page.getByRole("region", { name: "Left panels" });
+      const left = editor(page).left;
       /** Each row's columns as laid out, for the report at the end. */
       const columns: string[] = [];
       /**
@@ -209,9 +219,8 @@ test.describe("Edit panel", () => {
   test("fails a label cut short or split inside a word, and a cut select without its tooltip, so the checks above catch them (#1719, #2050)", async () => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tree", { name: "Layers" })
+    await editor(page)
+      .left.getByRole("tree", { name: "Layers" })
       .getByRole("treeitem", { name: /^Section/ })
       .first()
       .click();
@@ -486,7 +495,7 @@ test("undoes with Ctrl/Cmd+Z in a panel field through the site's history (ADR 00
 
   await expect(field).toHaveValue("Welcome to our business");
   await expect(canvas().locator(".site-heading")).toHaveText("Welcome to our business");
-  await expect(page.locator('.undo-history__step[aria-current="step"]')).toHaveText("Opened page");
+  await expect(page.locator(`${UNDO_STEP}[aria-current="step"]`)).toHaveText("Opened page");
 });
 
 /**
@@ -564,7 +573,7 @@ test("reverses a section's colours, on the canvas too, as one step (2.4, F-DS-3)
 
 test("underlines a section's title from its Appearance group, as one step (2.22, ST-1)", async () => {
   const title = canvas().locator(".site-hero h1");
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   // Added with nothing selected, a Hero goes at the end of the page, and is selected.
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("button", { name: "Hero", exact: true }).click();
@@ -581,10 +590,7 @@ test("underlines a section's title from its Appearance group, as one step (2.22,
   await expect
     .poll(() => title.evaluate((element) => getComputedStyle(element).textDecorationLine))
     .toBe("underline");
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
   await expect(steps().first()).toHaveText("Changed Hero underline");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(title).not.toHaveClass(/underline!/);

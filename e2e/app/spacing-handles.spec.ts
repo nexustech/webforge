@@ -4,6 +4,7 @@ import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./can
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 import { windowAxe } from "./window-axe.js";
@@ -30,7 +31,7 @@ const grip = (property: "padding" | "margin", side: "top" | "bottom") =>
 
 /** A device view in the canvas toolbar (1.15). */
 const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
-  page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
+  editor(page).toolbar.getByRole("radio", { name });
 
 /**
  * Records the canvas's first section's `property` in each frame the window draws from now until it
@@ -40,11 +41,11 @@ const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
  */
 async function recordUntil(property: string, until: string): Promise<void> {
   await page.evaluate(
-    ([property, until]) => {
+    ([property, until, frameSelector]) => {
       const seen: string[] = [];
       Object.assign(window, { wfSeen: seen });
       const sample = () => {
-        const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+        const frame = document.querySelector<HTMLIFrameElement>(frameSelector);
         const section = frame?.contentDocument?.querySelector(".site-section");
         const view = frame?.contentWindow;
         if (section !== null && section !== undefined && view !== null && view !== undefined) {
@@ -54,7 +55,7 @@ async function recordUntil(property: string, until: string): Promise<void> {
       };
       sample();
     },
-    [property, until] as const,
+    [property, until, CANVAS_FRAME] as const,
   );
 }
 
@@ -167,10 +168,7 @@ test("drags a Medium Section's padding on its column, the section a band across 
 });
 
 test("drags a heading's margin on Mobile; hidden in Content mode", async () => {
-  await page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("radio", { name: "Mobile" })
-    .click();
+  await editor(page).toolbar.getByRole("radio", { name: "Mobile" }).click();
   await selectHeading();
   await expect(grip("padding", "top")).toHaveCount(0);
 

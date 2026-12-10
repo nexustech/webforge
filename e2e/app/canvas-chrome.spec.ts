@@ -16,6 +16,7 @@ import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
 import { colourDistance, screenColours } from "./screen-colour.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { clickSettled, settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -306,7 +307,7 @@ test.describe("keyboard and floating add", () => {
   });
 
   test("Ctrl/Cmd-click selects several elements, deleted together; a plain click one again (1.31)", async () => {
-    const panel = page.getByRole("region", { name: "Right panels" });
+    const panel = editor(page).right;
     await selectHeading();
     await canvas()
       .getByText(STARTER_TEXT)
@@ -342,9 +343,7 @@ test.describe("keyboard and floating add", () => {
       modifiers: ["ControlOrMeta"],
       position: { x: 4, y: box.height - 4 },
     });
-    await expect(
-      page.getByRole("region", { name: "Right panels" }).getByText("2 elements selected"),
-    ).toBeVisible();
+    await expect(editor(page).right.getByText("2 elements selected")).toBeVisible();
 
     await page.keyboard.press("Delete");
 
@@ -404,14 +403,8 @@ test.describe("keyboard and floating add", () => {
     await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
 
     await canvas().getByRole("button", { name: "Add a section here" }).click();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("button", { name: "Section", exact: true })
-      .click();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tab", { name: "Undo History" })
-      .click();
+    await editor(page).left.getByRole("button", { name: "Section", exact: true }).click();
+    await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 
     await expect(steps().first()).toHaveText("Added Section");
     await expect(canvas().locator(".site-section")).toHaveCount(2);
@@ -448,14 +441,8 @@ test.describe("keyboard and floating add", () => {
     await expect(canvas().locator(".wf-tip")).toHaveText("Add a section here");
     await page.mouse.down();
     await page.mouse.up();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("button", { name: "Section", exact: true })
-      .click();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tab", { name: "Undo History" })
-      .click();
+    await editor(page).left.getByRole("button", { name: "Section", exact: true }).click();
+    await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 
     await expect(steps().first()).toHaveText("Added Section");
     await expect(canvas().locator(".site-section")).toHaveCount(2);
@@ -572,10 +559,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
       await sizeWindow(app, page, each);
       await settledFit(page);
       if (each.scale !== "Fit") {
-        await page
-          .getByRole("toolbar", { name: "Canvas" })
-          .getByRole("combobox", { name: "Zoom" })
-          .selectOption(each.scale);
+        await editor(page).toolbar.getByRole("combobox", { name: "Zoom" }).selectOption(each.scale);
       }
       const before = await editedBarClear(named);
       if (each.wraps === true) expect(before.wrapped).toBe(true);
@@ -640,9 +624,9 @@ test.describe("the backdrop round the page (#1902)", () => {
   /** Points just outside the page's edges that the canvas shows, and the backdrop's colour. */
   const round = () =>
     page.evaluate(
-      ({ scrollerSelector, outside }) => {
+      ({ scrollerSelector, outside, frameSelector }) => {
         const scroller = document.querySelector<HTMLElement>(`.editor__canvas ${scrollerSelector}`);
-        const frame = document.querySelector(".editor__canvas iframe");
+        const frame = document.querySelector(frameSelector);
         const panel = document.querySelector(".canvas-backdrop");
         if (scroller === null || frame === null || panel === null) {
           throw new Error("No canvas, page or backdrop");
@@ -668,7 +652,7 @@ test.describe("the backdrop round the page (#1902)", () => {
           .map(Number);
         return { points, backdrop };
       },
-      { scrollerSelector: CANVAS, outside: OUTSIDE },
+      { scrollerSelector: CANVAS, outside: OUTSIDE, frameSelector: CANVAS_FRAME },
     );
 
   /** Each edge of the page the canvas shows whose colour just outside isn't the backdrop's. */
@@ -698,12 +682,12 @@ test.describe("the backdrop round the page (#1902)", () => {
       test.describe(`${size.width} × ${size.height}, ${theme}`, () => {
         // The editor reads its appearance as it starts: launched in the theme.
         test.use({ launch: { theme } });
-        test(`shows the editor's backdrop round the page, ${size.width} × ${size.height}, ${theme}`, async () => {
+        test("shows the editor's backdrop round the page", async () => {
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
           await sizeWindow(app, page, size);
-          const toolbar = page.getByRole("toolbar", { name: "Canvas" });
+          const toolbar = editor(page).toolbar;
           const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
-          const frame = page.locator(".editor__canvas iframe");
+          const frame = page.locator(CANVAS_FRAME);
           const faults: string[] = [];
           for (const device of ["Mobile", "Tablet", "Desktop"]) {
             await toolbar.getByRole("radio", { name: device }).click();

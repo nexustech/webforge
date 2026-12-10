@@ -79,5 +79,5 @@ test("adds slides from the Edit panel's list, and shows each one on the canvas",
   await expect(panel().getByLabel("Next slide after")).toBeVisible();
 
   await left().getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step")).toHaveText(["Added Slide", "Opened page"]);
+  await expect(editor(page).undoSteps).toHaveText(["Added Slide", "Opened page"]);
 });

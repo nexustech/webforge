@@ -85,7 +85,7 @@ test("adds images from the Edit panel's list, side by side in the gallery's grid
   expect(second.x).toBeGreaterThan(first.x + first.width - 1);
 
   await left().getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step")).toHaveText(["Added Image", "Opened page"]);
+  await expect(editor(page).undoSteps).toHaveText(["Added Image", "Opened page"]);
 });
 
 test("selects an image clicked on the canvas, without following its link to the file", async () => {
