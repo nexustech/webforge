@@ -1,8 +1,9 @@
 import { createSite } from "@webforge/model";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob } from "../shared/export-worker-protocol.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { createExportRunner } from "./export-worker-client.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { setLogSink } from "./log.js";
 import { registerPublishRun } from "./publish-run.js";
 import type { WorkerProcess } from "./worker-process.js";
@@ -84,38 +85,29 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
 
   it("not when something the handler didn't expect throws with it", async () => {
     const lines = logged();
-    const registered = new Map<
-      string,
-      (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
-    >();
-    registerPublishRun(
-      {
-        handle: (name: string, handler: never) => registered.set(name, handler),
-      } as unknown as Pick<IpcMain, "handle">,
-      () => true,
-      {
-        site: () => ({
-          withStore: async () => {
-            throw new Error(`could not read with ${MARKER}`);
-          },
-          staleReason: () => undefined,
-          readMedia: async () => undefined,
-          saveVersion: async () => ({ status: "failed", reason: "unknown" }),
-        }),
-        secrets: { signInFor: async () => undefined },
-        trusted: async () => () => false,
-        fontsOf: async () => ({ fonts: [], families: [] }),
-        runner: { publish: vi.fn() },
-        sendProgress: vi.fn(),
-        versionsKept: () => 30,
-        flush: async () => undefined,
-        openExternal: async () => undefined,
-        holdManifest: () => () => undefined,
-      },
-    );
+    const fake = fakeIpc();
+    registerPublishRun(fake.ipc, trustedSender, {
+      site: () => ({
+        withStore: async () => {
+          throw new Error(`could not read with ${MARKER}`);
+        },
+        staleReason: () => undefined,
+        readMedia: async () => undefined,
+        saveVersion: async () => ({ status: "failed", reason: "unknown" }),
+      }),
+      secrets: { signInFor: async () => undefined },
+      trusted: async () => () => false,
+      fontsOf: async () => ({ fonts: [], families: [] }),
+      runner: { publish: vi.fn() },
+      sendProgress: vi.fn(),
+      versionsKept: () => 30,
+      flush: async () => undefined,
+      openExternal: async () => undefined,
+      holdManifest: () => () => undefined,
+    });
 
-    const result = await registered.get("publish:publish")?.(
-      { senderFrame: { url: "app" } } as IpcMainInvokeEvent,
+    const result = await fake.invoke(
+      ipcContract.publishSite,
       "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
       "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
       "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",
