@@ -17,7 +17,6 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteContent } from "../shared/ipc/site.js";
-import type { VersionSummary } from "../shared/ipc/versions.js";
 import { type IpcResponse, ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -137,7 +136,7 @@ describe("the versions IPC calls (4.6)", () => {
       version: { name: "Before the menu", reason: "manual" },
     });
     // Saved without waiting for a picture, which takes a build to draw; the window is told of each.
-    expect((first as { version: VersionSummary }).version.thumbnailHash).toBeUndefined();
+    expect(savedOf(first).version.thumbnailHash).toBeUndefined();
     expect(pictureOf).not.toHaveBeenCalled();
     const versions = await listed(invoke, sessionId);
     expect(versions.map((version) => version.reason)).toEqual(["before-site-wide", "manual"]);
