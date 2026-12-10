@@ -29,5 +29,17 @@ or {
     $shorthand <: `handle($args) { $body }`,
     not $shorthand <: within `protocol: $_`,
     register_diagnostic(span=$shorthand, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+  },
+  // A `handle` made beforehand and passed to a feature's register as `{ handle }`. Only there: a
+  // sign-in's `{ handle }` passed to a call is a value.
+  JsShorthandPropertyObjectMember() as $short where {
+    $short <: r"handle",
+    $short <: within or {
+      `$feature.register($args)`,
+      `$feature.register?.($args)`,
+      `$feature.register!($args)`,
+      `register($args)`
+    },
+    register_diagnostic(span=$short, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
   }
 }

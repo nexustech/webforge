@@ -10,6 +10,7 @@ import {
 } from "./clipboard.js";
 import { registerClipboardHandlers } from "./clipboard-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { sessionForTest } from "./project-session.test-helper.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
@@ -70,7 +71,7 @@ describe("registerClipboardHandlers (1.25)", () => {
 
     expect(await invoke(ipcContract.copyText, ".p-4 { padding: 1rem; }")).toBeNull();
     expect(writeText).toHaveBeenCalledWith(".p-4 { padding: 1rem; }");
-    await expect(invokeRaw(ipcContract.copyText, 42)).rejects.toThrow("ipc-failed");
+    await expect(invokeRaw(ipcContract.copyText, 42)).rejects.toThrow(IPC_FAILED);
   });
 
   it("copies a secret, an AI app's key, through the secret clipboard (4.9)", async () => {
@@ -79,8 +80,8 @@ describe("registerClipboardHandlers (1.25)", () => {
 
     expect(await invoke(ipcContract.copySecret, "k".repeat(43))).toBeNull();
     expect(copySecret).toHaveBeenCalledWith("k".repeat(43));
-    await expect(invoke(ipcContract.copySecret, "")).rejects.toThrow("ipc-failed");
-    await expect(invoke(ipcContract.copySecret, "k".repeat(257))).rejects.toThrow("ipc-failed");
+    await expect(invoke(ipcContract.copySecret, "")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(ipcContract.copySecret, "k".repeat(257))).rejects.toThrow(IPC_FAILED);
   });
 
   it("refuses a renderer loaded for a site another one has replaced (R6)", async () => {

@@ -64,20 +64,17 @@ describe("registerTrustHandlers (#649)", () => {
 
 describe("codeTrustFeature (A12)", () => {
   it("handles the trust calls, and finishes the record's last write before Webforge exits", async () => {
-    const handle = vi.fn();
+    const fake = fakeIpc();
     const trust = { trusted: vi.fn(), trust: vi.fn(), idle: vi.fn(async () => {}) };
     const feature = codeTrustFeature(trust, {
       staleReason: () => undefined,
       projectId: () => SITE,
     });
 
-    feature.register?.({ handle }, () => true);
+    feature.register?.(fake.ipc, trustedSender);
     await feature.quit?.();
 
-    expect(handle.mock.calls.map(([channel]) => channel)).toEqual([
-      "trust:untrusted-code",
-      "trust:trust-code",
-    ]);
+    expect(fake.channels()).toEqual(["trust:untrusted-code", "trust:trust-code"]);
     expect(trust.idle).toHaveBeenCalledOnce();
   });
 });

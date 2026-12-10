@@ -41,10 +41,16 @@ const PROBES: GritProbes = [
     ],
     true,
   ],
+  // A handle made beforehand, given to a feature's register as `{ handle }`.
+  [["const handle = vi.fn();", "feature.register?.({ handle }, () => true);"], true],
+  [["const handle = vi.fn();", "feature.register!({ handle }, () => true);"], true],
+  [["const handle = vi.fn();", "register({ handle }, () => true);"], true],
   // A handle that's a value: a sign-in's, in test data, or a schema.
   [['const account = { handle: "rosa" };'], false],
   [['const signedIn = { status: "signed-in", handle: { name: "rosa" } };'], false],
   [["const schema = { handle: handleSchema };"], false],
+  [['const handle = "rosa";', 'invoke("netlify:check-access", "s", { handle }, "r");'], false],
+  [["const handler = vi.fn();", "register({ handler }, () => true);"], false],
   // Fakes of Electron's protocol.handle, which fakeIpc() doesn't replace.
   [["const session = { protocol: { handle: vi.fn() } };"], false],
   [["const deps = { protocol: () => ({ handle: vi.fn() }) };"], false],
@@ -64,6 +70,9 @@ const DECLARATIONS = [
   "declare const vi: { fn<T>(f?: unknown): { mockImplementation(f: unknown): unknown } };",
   "declare const handleSchema: unknown;",
   "declare function fakeIpc(): { ipc: unknown };",
+  "declare const feature: { register?(ipc: unknown, trusted: unknown): void };",
+  "declare function register(ipc: unknown, trusted: unknown): void;",
+  "declare function invoke(...args: unknown[]): void;",
 ];
 
 const folder = tempDirForFile("hand-built-ipc-");
