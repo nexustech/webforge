@@ -194,15 +194,13 @@ test.describe("editor modes", () => {
     await expect(text).toContainText("Warm loaves.");
     await expect(text.locator("strong, b")).toHaveText("Warm");
 
-    // Only dragging is off: no element on the canvas says it is disabled, and a click selects one.
-    // The Hero's button is, as it has no link yet (#1256).
+    // Only dragging is off: no element on the canvas says it is disabled, but the Hero's button,
+    // as it has no link yet (#1256).
     await expect(frame.locator(COMPONENT).first()).toBeVisible();
     await expect(frame.locator("[aria-disabled='true']:not(.btn-disabled)")).toHaveCount(0);
   });
 
   test("swaps an image, sets a link and adds a list item in Content mode (1.26)", async () => {
-    // Quarantined where it failed: the FAQ step's click selected nothing named "FAQ" (#2263).
-    test.fixme(process.platform === "linux", "flaky on Linux CI: #2263");
     writeContentSite();
     const page = await openSite();
     const frame = canvas(page);
@@ -210,7 +208,7 @@ test.describe("editor modes", () => {
     await modeButton(page, "Content").click();
 
     // An image swapped, and a link set, on the Hero.
-    await frame.locator("h1").click();
+    await clickOnCanvas(frame.locator("h1"));
     await page.getByRole("button", { name: "Image Choose an image…" }).click();
     await page.getByRole("option", { name: "Shop front.jpg" }).dblclick();
     await expect(frame.locator(".site-hero img")).toHaveAttribute("alt", "Our shop front");
@@ -226,6 +224,9 @@ test.describe("editor modes", () => {
     await expect(edit.getByText("https://book.example")).toBeVisible();
     await expect(frame.locator(".site-hero a.btn")).toHaveText("Visit us");
 
+    // Quarantined on Linux from here, after the steps above, which may move the layout under the
+    // FAQ's title: its click selected the question under it there (#2263).
+    test.fixme(process.platform === "linux", "flaky on Linux CI: #2263");
     // A list item added to the FAQ: its title clicked selects the FAQ, not the question under it,
     // which a click that landed low once did on a slow runner (#2130).
     await clickOnCanvas(frame.locator(".site-faq :is(h1, h2)").first());
