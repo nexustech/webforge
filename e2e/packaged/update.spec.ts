@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, createReadStream, existsSync, mkdtempSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -33,29 +33,34 @@ let browser: Browser | undefined;
 
 test.describe.configure({ mode: "serial" });
 test.skip(!runs, "Installs Webforge: Windows with WEBFORGE_E2E_INSTALL=1 only");
-// Quarantined, the whole file, so its install, uninstall and folder removal don't run either: its
-// worker exited unexpectedly on Windows CI (#2301). It runs on Windows only, so while this stands
-// the auto-update path has no E2E test.
-test.fixme(process.platform === "win32", "flaky on Windows CI: #2301");
 
 /**
  * Builds the NSIS installer of `version` from the e2e build in `out/` (the desktop app's
  * `package:installer`), making no shortcuts on the desktop or in the Start menu.
  */
-function buildInstaller(version: string): string {
+async function buildInstaller(version: string): Promise<string> {
   const output = join(workDir, version);
-  execFileSync(
-    "pnpm",
-    [
-      "run",
-      "package:installer",
-      `-c.extraMetadata.version=${version}`,
-      `-c.directories.output=${output}`,
-      "-c.nsis.createDesktopShortcut=false",
-      "-c.nsis.createStartMenuShortcut=false",
-    ],
-    { cwd: desktopDir, stdio: "ignore", shell: true },
-  );
+  // A step of its own, not blocking the worker, its output passed on as the test's: a build takes
+  // minutes, and CI's stall watch ends a worker that says nothing for about four (#2301, #2043).
+  await test.step(`builds the ${version} installer`, async () => {
+    const build = spawn(
+      "pnpm",
+      [
+        "run",
+        "package:installer",
+        `-c.extraMetadata.version=${version}`,
+        `-c.directories.output=${output}`,
+        "-c.nsis.createDesktopShortcut=false",
+        "-c.nsis.createStartMenuShortcut=false",
+      ],
+      { cwd: desktopDir, stdio: ["ignore", "pipe", "pipe"], shell: true },
+    );
+    // Through this process's own output, which Playwright reports, not inherited past it.
+    build.stdout.on("data", (chunk: Buffer) => process.stdout.write(chunk));
+    build.stderr.on("data", (chunk: Buffer) => process.stderr.write(chunk));
+    const [code] = (await once(build, "exit")) as [number | null];
+    if (code !== 0) throw new Error(`the ${version} installer's build exited with ${code}`);
+  });
   return output;
 }
 
@@ -141,8 +146,8 @@ test.beforeAll(async () => {
   test.setTimeout(15 * 60_000);
   workDir = mkdtempSync(join(tmpdir(), "webforge-update-"));
   installDir = join(workDir, "installed");
-  const first = buildInstaller("0.0.1");
-  const second = buildInstaller("0.0.2");
+  const first = await buildInstaller("0.0.1");
+  const second = await buildInstaller("0.0.2");
   // Beta's feed file, as the release workflow uploads it beside Stable's (5.2, ADR 0024): a
   // version below 1.0.0 follows Beta.
   copyFileSync(join(second, "latest.yml"), join(second, "beta.yml"));
