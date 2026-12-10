@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { componentReason, t } from "@webforge/i18n/components";
 import {
   type Breakpoint,
   isResponsiveValue,
@@ -221,7 +221,9 @@ const takesTime = (value: unknown) => value !== "none" && value !== "underline" 
 
 /** Why the speed and easing can't be set: the effect is instant on every device. */
 const instant = (values: Readonly<Record<string, unknown>>) =>
-  onAnyDevice(values.hover, takesTime) ? undefined : t("field.hoverTiming.unavailable");
+  onAnyDevice(values.hover, takesTime)
+    ? undefined
+    : componentReason("field.hoverTiming.unavailable");
 
 /**
  * The hover's speed and easing (2.28, ST-7), beside its effect: one transition, the effect's, timed

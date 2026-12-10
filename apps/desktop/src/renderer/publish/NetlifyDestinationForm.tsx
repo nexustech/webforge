@@ -409,16 +409,22 @@ function SignIn({
         <Button
           type="button"
           size="sm"
-          // Off while it signs in, which its status line says.
-          disabled={waiting}
-          // No token's reason while it signs in: it's disabled, and its status line says why.
-          unavailable={!tokenTyped && !waiting && reason("publish.netlify.connect.noToken")}
+          // Off while it signs in, which its status line says too, and with no token typed.
+          unavailable={
+            (waiting && reason("publish.netlify.signingIn")) ||
+            (!tokenTyped && reason("publish.netlify.connect.noToken"))
+          }
           onClick={onConnect}
         >
           {t("publish.netlify.connect")}
         </Button>
         {canSignIn && (
-          <Button type="button" size="sm" variant="outline" disabled={waiting} onClick={onSignIn}>
+          <Button
+            size="sm"
+            variant="outline"
+            unavailable={waiting && reason("publish.netlify.signingIn")}
+            onClick={onSignIn}
+          >
             {t("publish.netlify.signIn")}
           </Button>
         )}

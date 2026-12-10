@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -8,12 +8,13 @@ import { EmptyState } from "../ui/empty-state.js";
 import { describedBy } from "../ui/field-control.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
-import type {
-  FieldRendererProps,
-  FieldRenderers,
-  ListChange,
-  ListItem,
-  ListItemFieldSpec,
+import {
+  type FieldRendererProps,
+  type FieldRenderers,
+  fieldOff,
+  type ListChange,
+  type ListItem,
+  type ListItemFieldSpec,
 } from "./field-spec.js";
 import { PLAIN_RENDERERS } from "./plain-renderers.js";
 
@@ -77,12 +78,13 @@ function buttonNameOf(summary: string): string {
 
 function RowAction({
   label,
-  disabled = false,
+  unavailable,
   onClick,
   children,
 }: {
   readonly label: string;
-  readonly disabled?: boolean;
+  /** Why it's off, while it is: the field's reason, or the item's place (first, last). */
+  readonly unavailable: false | DisabledReasonText;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }) {
@@ -92,7 +94,7 @@ function RowAction({
       size="icon-sm"
       aria-label={label}
       tooltip={label}
-      disabled={disabled}
+      unavailable={unavailable}
       onClick={onClick}
     >
       {children}
@@ -121,13 +123,15 @@ export function ListField({
   labelId,
   helpId,
   errorId,
-  disabled = false,
+  disabledReason,
   field,
   value,
   onChange,
   onCommit,
   itemErrors,
 }: FieldRendererProps<"list">) {
+  // Why its controls are off, while they are: the field's own reason (#2187).
+  const off = disabledReason ?? false;
   const items = itemsOf(value);
   const { itemLabel: item, itemFields: fields } = field;
   const remove = (name: string) =>
@@ -218,14 +222,16 @@ export function ListField({
                     <>
                       <RowAction
                         label={t("editPanel.list.moveUp", { name })}
-                        disabled={disabled || index === 0}
+                        unavailable={off || (index === 0 && reason("editPanel.list.first"))}
                         onClick={() => change({ type: "move", id: entry.id, to: index - 1 })}
                       >
                         <ArrowUpIcon className="size-3.5" />
                       </RowAction>
                       <RowAction
                         label={t("editPanel.list.moveDown", { name })}
-                        disabled={disabled || index === items.length - 1}
+                        unavailable={
+                          off || (index === items.length - 1 && reason("editPanel.list.last"))
+                        }
                         onClick={() => change({ type: "move", id: entry.id, to: index + 1 })}
                       >
                         <ArrowDownIcon className="size-3.5" />
@@ -234,7 +240,7 @@ export function ListField({
                   )}
                   <RowAction
                     label={remove(name)}
-                    disabled={disabled}
+                    unavailable={off}
                     onClick={() => {
                       const next = items[index + 1] ?? items[index - 1];
                       setFocusAfterDelete(next?.id ?? "");
@@ -272,7 +278,7 @@ export function ListField({
                             labelId: `${subId}-label`,
                             ...(problem === undefined ? {} : { errorId: `${subId}-error` }),
                             field: sub,
-                            disabled,
+                            ...fieldOff(disabledReason),
                             value: entry[sub.name],
                             onChange: (next) =>
                               change({ type: "edit", id: entry.id, name: sub.name, value: next }),
@@ -296,9 +302,9 @@ export function ListField({
       <Button
         variant="ghost"
         size="sm"
-        className="self-start"
+        place="self-start"
         data-list-add
-        disabled={disabled}
+        unavailable={off}
         onClick={() => {
           setOpen({ added: items.length });
           change({ type: "add" });

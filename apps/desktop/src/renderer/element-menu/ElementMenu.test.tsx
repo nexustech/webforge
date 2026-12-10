@@ -30,13 +30,17 @@ function registry(shared: { save: boolean; detach: boolean }) {
   commands.register({
     id: ELEMENT_MENU_COMMANDS.saveShared,
     label: "Save as Shared Section…",
-    enabled: shared.save,
+    ...(shared.save
+      ? {}
+      : { enabled: false, disabledReason: reason("canvas.saveSharedSection.none") }),
     run: () => run("save"),
   });
   commands.register({
     id: ELEMENT_MENU_COMMANDS.detachShared,
     label: "Detach from Shared Section",
-    enabled: shared.detach,
+    ...(shared.detach
+      ? {}
+      : { enabled: false, disabledReason: reason("canvas.sharedSection.selectCopy") }),
     run: () => run("detach"),
   });
   commands.register({
@@ -53,6 +57,7 @@ function registry(shared: { save: boolean; detach: boolean }) {
     id: ELEMENT_MENU_COMMANDS.remove,
     label: "Delete",
     enabled: false,
+    disabledReason: reason("shell.disabled.noSelection"),
     run: () => run("delete"),
   });
   return { commands, run };
@@ -80,7 +85,7 @@ describe("ElementMenu (1.35)", () => {
       ["Save as Shared Section…", false],
       ["Select Similar", false],
       ["Select ParentCtrl+↑", false],
-      ["DeleteDelete", true],
+      ["DeleteNothing selected: select an element first.Delete", true],
     ]);
     await userEvent.click(menu().getByRole("menuitem", { name: /Duplicate/ }));
     expect(run).toHaveBeenCalledWith("duplicate");
@@ -140,13 +145,14 @@ describe("ElementMenu (1.35)", () => {
       ["Detach from Shared Section", false],
       ["Select Similar", false],
       ["Select ParentCtrl+↑", false],
-      ["DeleteDelete", true],
+      ["DeleteNothing selected: select an element first.Delete", true],
     ]);
   });
 
   it("says why Rename and a command are off, under each and to a screen reader (#1677)", () => {
     const { commands } = registry({ save: false, detach: false });
     commands.update(ELEMENT_MENU_COMMANDS.remove, {
+      enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
     });
     render(
@@ -215,6 +221,7 @@ describe("ElementMenu (1.35)", () => {
       id: "edit.pasteStyle",
       label: "Paste Style (onto Another Heading)",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
     render(
@@ -225,7 +232,10 @@ describe("ElementMenu (1.35)", () => {
 
     expect(items().slice(5, 7)).toEqual([
       ["Copy StyleCtrl+Alt+C", false],
-      ["Paste Style (onto Another Heading)Ctrl+Alt+V", true],
+      [
+        "Paste Style (onto Another Heading)Nothing selected: select an element first.Ctrl+Alt+V",
+        true,
+      ],
     ]);
   });
 
@@ -293,6 +303,7 @@ describe("ElementMenu (1.35)", () => {
       id: ELEMENT_MENU_COMMANDS.resolveNote,
       label: "Resolve Note",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: resolve,
     });
     function Host() {

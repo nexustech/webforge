@@ -17,6 +17,7 @@ import { callMain } from "../call-main.js";
 import { disposers } from "../editor/disposers.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability } from "../shell/commands.js";
 import { openSiteWith } from "./open-site.js";
 
 /** How many sites File › Open Recent lists (PF-1). */
@@ -127,7 +128,7 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
               id: COMMAND_IDS.noRecent,
               label: t("command.noRecent"),
               submenu,
-              enabled: false,
+              ...availability(reason("command.noRecent.reason")),
               run: () => undefined,
             }),
           ]
@@ -141,8 +142,7 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
                 keywords: [site.fileName, ...(site.folder === "" ? [] : [site.folder])],
                 submenu,
                 // The site open now: shown, but opening it again would only start the window over.
-                enabled: !site.open,
-                disabledReason: site.open ? reason("command.openRecent.isOpen") : undefined,
+                ...availability(site.open ? reason("command.openRecent.isOpen") : undefined),
                 run: () =>
                   openSiteWith(() => projectApi(project).openRecent(site.id), restart).then(
                     (message) => {
@@ -160,7 +160,7 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
               submenu,
               separated: true,
               // Only pinned sites left: nothing to clear.
-              enabled: anyUnpinned,
+              ...availability(anyUnpinned ? undefined : reason("command.clearRecent.pinnedOnly")),
               run: () => setConfirming(true),
             }),
           ]),

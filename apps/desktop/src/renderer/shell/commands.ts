@@ -1,5 +1,5 @@
 import { isMac, parseShortcut, withKeys } from "@webforge/editor-ui";
-import type { DisabledReasonText } from "@webforge/i18n";
+import { type DisabledReasonText, reason } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
@@ -25,8 +25,31 @@ export type MenuId = "file" | "edit" | "view" | "site" | "help";
  */
 export type PaletteGroup = "pages" | "add" | "help";
 
+/**
+ * Whether a command can run (#1010, #2187): it can, or it can't and says why. There's no off
+ * without a reason, so one doesn't compile. {@link availability} gives either from a reason.
+ */
+export type Availability =
+  | {
+      /** Defaults to true. */
+      readonly enabled?: true;
+      readonly disabledReason?: undefined;
+    }
+  | {
+      /** Shown, but it can't run. */
+      readonly enabled: false;
+      /**
+       * Why, already translated (#1010): "Nothing to undo". The title bar's tooltip, the menus
+       * and the command box show it.
+       */
+      readonly disabledReason: DisabledReasonText;
+    };
+
 /** One action. `label` is already translated (`t()`). */
-export type Command = {
+export type Command = CommandFields & Availability;
+
+/** Everything a {@link Command} is but whether it can run. */
+type CommandFields = {
   /** Unique, dotted (`edit.undo`, `site.export`). */
   readonly id: string;
   readonly label: string;
@@ -50,13 +73,6 @@ export type Command = {
    * standard.
    */
   readonly everywhere?: boolean;
-  /** Defaults to true; a disabled command is shown but can't run. */
-  readonly enabled?: boolean;
-  /**
-   * Why it's disabled, already translated, while it is (#1010): "Nothing to undo". The title
-   * bar's tooltip, the menus and the command box show it. {@link availability} sets both.
-   */
-  readonly disabledReason?: DisabledReasonText | undefined;
   /**
    * Its label with what it acts on, already translated, where that's more than the label: Undo's
    * "Undo Edited Heading text" (#1011, #1739). The title bar's tooltip, the menus (the title
@@ -80,6 +96,12 @@ export type Command = {
    * title bar's Panels menu, its columns and bottom panel (#1195).
    */
   readonly checked?: boolean | undefined;
+  /**
+   * Left out of the menus and the command box while there's nothing it could do, its keys still
+   * running it: Reset Interface Zoom at 100% (#2187; product owner, 9 Dec 2026, "Hide Reset at
+   * 100%"). For a command that only puts something back; anything else is off with a reason.
+   */
+  readonly hidden?: boolean | undefined;
   /**
    * The title-bar button whose caret menu lists it, by that button's command id (LF-13): Export's
    * caret for a ZIP export, say. A button shows its caret only while some command names it.
@@ -117,12 +139,15 @@ export function menuEntries(
   commands: readonly Command[],
   inMenu: (command: Command) => boolean,
 ): MenuEntry[] {
+  // A hidden one is in no menu (#2187), the title bar's or macOS's.
   const submenus = Map.groupBy(
-    commands.filter((command) => command.submenu !== undefined),
+    commands.filter((command) => command.hidden !== true && command.submenu !== undefined),
     (command) => command.submenu,
   );
   return commands
-    .filter((command) => command.submenu === undefined && inMenu(command))
+    .filter(
+      (command) => command.hidden !== true && command.submenu === undefined && inMenu(command),
+    )
     .map((command) => ({ command, submenu: submenus.get(command.id) ?? [] }));
 }
 
@@ -142,33 +167,38 @@ const keysOf = (command: Command): readonly string[] => [
  * area, so they can't differ between the menus, the command box and the sheet.
  */
 export type CommandSpec = Omit<
-  Command,
+  CommandFields,
   "shortcut" | "extraShortcuts" | "textKeys" | "everywhere"
-> & {
-  readonly shortcut?: never;
-  readonly extraShortcuts?: never;
-  readonly textKeys?: never;
-  readonly everywhere?: never;
-};
+> &
+  Availability & {
+    readonly shortcut?: never;
+    readonly extraShortcuts?: never;
+    readonly textKeys?: never;
+    readonly everywhere?: never;
+  };
 
 /** What a registered command's owner may change later, such as Undo becoming available. */
 type CommandChanges = Partial<
-  Pick<
-    Command,
-    "label" | "enabled" | "disabledReason" | "fullLabel" | "status" | "shortStatus" | "checked"
-  >
->;
+  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "checked" | "hidden">
+> &
+  Availability;
 
 /**
  * A command's `enabled` and `disabledReason` (#1010): disabled with `reason` when there is one,
  * else enabled, with no reason left over from before.
  */
-export function availability(
-  reason: DisabledReasonText | undefined,
-): Pick<Command, "enabled" | "disabledReason"> {
+export function availability(reason: DisabledReasonText | undefined): Availability {
   return reason === undefined
     ? { enabled: true, disabledReason: undefined }
     : { enabled: false, disabledReason: reason };
+}
+
+/**
+ * A command's availability from its registration until its owner's first `update` says how
+ * things stand: off, as with nothing selected (#2187). For a command that acts on the selection.
+ */
+export function untilFirstUpdate(): Availability {
+  return availability(reason("shell.disabled.noSelection"));
 }
 
 /** The registry; one per window. */
@@ -284,7 +314,14 @@ export function createCommandRegistry({
       if (command === undefined) {
         return;
       }
-      const next = { ...command, ...changes };
+      // Its availability changes whole, or not at all: on drops the reason, off brings its own
+      // (#2187), and a change without either keeps the command's.
+      const state =
+        changes.enabled === undefined
+          ? { enabled: command.enabled, disabledReason: command.disabledReason }
+          : availability(changes.disabledReason);
+      // Whole, as `state` comes last; TS can't follow the unions' spread.
+      const next = { ...command, ...changes, ...state } as Command;
       if (
         next.label === command.label &&
         next.enabled === command.enabled &&
@@ -292,7 +329,8 @@ export function createCommandRegistry({
         next.fullLabel === command.fullLabel &&
         next.status === command.status &&
         next.shortStatus === command.shortStatus &&
-        next.checked === command.checked
+        next.checked === command.checked &&
+        next.hidden === command.hidden
       ) {
         return;
       }

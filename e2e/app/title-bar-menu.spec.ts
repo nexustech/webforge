@@ -138,6 +138,26 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
     await closingDone();
   }
 
+  // Reset Interface Zoom: left out of View at 100%, with nothing to put back ("Hide Reset at
+  // 100%", product owner, #2187)…
+  const view = page.getByRole("menu", { name: "View" });
+  const reset = view.getByRole("menuitem", { name: /^Reset Interface Zoom/ });
+  await title("View").click();
+  await expect(view.getByRole("menuitem", { name: /^Zoom Out Interface/ })).toBeVisible();
+  await expect(reset).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await closingDone();
+  // …and there, on, once the zoom has changed, View still ending in the window.
+  await page.keyboard.press("ControlOrMeta+Alt+Minus");
+  await title("View").click();
+  await expect(reset).toBeVisible();
+  await expect(reset).not.toHaveAttribute("aria-disabled", "true");
+  const zoomedHeight = await page.evaluate(() => window.innerHeight);
+  await expect.poll(() => bottomOf(view)).toBeLessThanOrEqual(zoomedHeight + 1);
+  await reset.click();
+  await closingDone();
+  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(windowHeight);
+
   // Each from its menu: the panels were only icons in a tab strip.
   const left = page.getByRole("region", { name: "Left panels" });
   await title("Site").click();

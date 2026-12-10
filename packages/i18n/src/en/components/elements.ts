@@ -79,7 +79,7 @@ export const elements = {
   "field.listStyle.numbers": "Numbers",
   "field.listStyle.plain": "No markers",
   "field.listStyle.unavailable":
-    "The list's icon takes the place of its markers. Remove the icon to choose a style.",
+    "The list's icon takes the place of its markers: remove the icon to choose a style.",
   "element.icon": "Icon",
   // The exported page's back-to-top button (F-CM-9), for screen readers and its tooltip.
   "siteText.backToTop": "Back to top",

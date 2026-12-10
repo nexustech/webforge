@@ -3,6 +3,7 @@
 // plain Node too (`@webforge/site-components/schema`): a tool can read a component's fields
 // without the components themselves.
 
+import type { DisabledReasonText } from "@webforge/i18n";
 import type { SiteText } from "@webforge/i18n/site-text";
 import type {
   BindableSetting,
@@ -82,11 +83,13 @@ export type FieldDef = {
    */
   readonly alsoCalled?: string;
   /**
-   * Why the field can't be used while the element has `values` (with its defaults), already
-   * translated, or none when it can. The Edit panel then shows it disabled, with that sentence
-   * as its help: a List's style while an icon takes the place of its markers.
+   * Why the field can't be used while the element has `values` (with its defaults), from
+   * `componentReason()`, or none when it can. The Edit panel then shows it disabled, with that
+   * sentence as its help: a List's style while an icon takes the place of its markers.
    */
-  readonly unavailable?: (values: Readonly<Record<string, unknown>>) => string | undefined;
+  readonly unavailable?: (
+    values: Readonly<Record<string, unknown>>,
+  ) => DisabledReasonText | undefined;
   /**
    * Whether the Edit panel shows the field while the element has `values` (with its defaults), on
    * `site`; always when left out. Hidden, it keeps its value for when it shows again: an Image's

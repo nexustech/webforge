@@ -1,5 +1,5 @@
 import { Button, TextInput } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useId } from "react";
 import { NOTE_MAX_CHARS, type QuestionAnswer } from "../../shared/ipc/assistant.js";
 
@@ -80,8 +80,9 @@ export function QuestionCard({
                 <Button
                   size="sm"
                   variant={index === 0 ? "default" : "outline"}
+                  place="w-full"
                   className="h-auto min-h-7 w-full justify-between gap-2 whitespace-normal py-1 text-left"
-                  disabled={busy}
+                  unavailable={busy && reason("assistant.answering.reason")}
                   onClick={() => choose(each)}
                 >
                   <span className="[overflow-wrap:anywhere]">{each}</span>

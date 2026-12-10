@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { EditorLevelProvider } from "./editor-level.js";
 import { FieldRenderersProvider } from "./field-context.js";
-import type { FieldRendererProps } from "./field-spec.js";
+import type { FieldAvailability, FieldRendererProps } from "./field-spec.js";
 import { ListField } from "./list-field.js";
 
 afterEach(cleanup);
@@ -709,26 +709,29 @@ describe("disabled fields and fields with an error (R11)", () => {
       value: [{ id: "a", quote: "Hi" }],
     },
   ];
-  const draw = (state: Pick<EditPanelField, "disabled" | "error">) =>
+  const draw = (state: FieldAvailability & Pick<EditPanelField, "error">) =>
     render(
       <EditPanel
         heading="Section"
-        fields={every.map((field) => ({ ...field, ...state }))}
+        // A field's availability goes with it whole, which a spread of the union can't show TS.
+        fields={every.map((field) => ({ ...field, ...state }) as EditPanelField)}
         onChange={vi.fn()}
         onCommit={vi.fn()}
       />,
     );
 
-  it("disables every control of a disabled field", () => {
-    draw({ disabled: true });
+  it("disables every control of a disabled field, a button saying why (#2187)", () => {
+    draw({ disabled: true, disabledReason: reason("shell.disabled.layoutLocked") });
 
     // The fields' own controls, not the option groups' headers. A list's items still open, so
-    // what they say can be read.
+    // what they say can be read. A button is unavailable rather than disabled: it keeps the
+    // keyboard's focus, so its reason reaches the keyboard too (UR-11).
     const controls = document.querySelectorAll("[data-field] :is(input, select, button)");
     expect(controls.length).toBeGreaterThan(every.length);
     for (const control of controls) {
       const opens = control.hasAttribute("data-list-row");
-      expect(control.matches(":disabled"), control.outerHTML).toBe(!opens);
+      const off = control.matches(":disabled, [aria-disabled='true']");
+      expect(off, control.outerHTML).toBe(!opens);
     }
   });
 
@@ -750,6 +753,7 @@ describe("disabled fields and fields with an error (R11)", () => {
             changed: true,
             overridden: true,
             disabled: true,
+            disabledReason: reason("shell.disabled.layoutLocked"),
           },
         ]}
         onChange={vi.fn()}
@@ -772,7 +776,7 @@ describe("disabled fields and fields with an error (R11)", () => {
   });
 
   it("opens a disabled list's item to show its fields, disabled too", async () => {
-    draw({ disabled: true });
+    draw({ disabled: true, disabledReason: reason("shell.disabled.layoutLocked") });
 
     await userEvent.click(screen.getByRole("button", { name: "Hi" }));
     expect(screen.getByRole("textbox", { name: "Words" }).matches(":disabled")).toBe(true);
@@ -1487,14 +1491,16 @@ describe("list renderer (F-ED-6)", () => {
     expect(screen.getByRole("group", { name: "Testimonials" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Lovely bread" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Testimonial 2" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Move “Lovely bread” up" })).toHaveProperty(
-      "disabled",
-      true,
-    );
-    expect(screen.getByRole("button", { name: "Move “Testimonial 2” down" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    // Off, saying why: already first or last (#2187).
+    expect(
+      screen.getByRole("button", { name: "Move “Lovely bread” up" }).getAttribute("aria-disabled"),
+    ).toBe("true");
+    // Off, saying why: already first or last (#2187).
+    expect(
+      screen
+        .getByRole("button", { name: "Move “Testimonial 2” down" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("reports moves, deletes and adds as list changes", async () => {

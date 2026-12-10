@@ -305,6 +305,8 @@ export const canvas = {
   // The CSS classes field's suggestions, browser and warning (#276).
   "editPanel.classes.suggestions": "Suggested classes",
   "editPanel.classes.browse": "Browse Classes…",
+  // Why Browse Classes is off until the stylesheet's classes have been read (#2187).
+  "editPanel.classes.browse.reading": "Reading the stylesheet's classes: wait a moment.",
   "editPanel.classes.browseTitle": "Browse Classes",
   "editPanel.classes.browseDescription":
     "Double-click a class, or press Enter, to add it to this element.",
@@ -343,6 +345,9 @@ export const canvas = {
   // one row's name, as its row shows it, so each row's buttons are told apart (#1934).
   "editPanel.list.add": "Add {item}",
   "editPanel.list.moveUp": "Move “{name}” up",
+  // A list item's Move Up at the top, and Move Down at the foot (#2187).
+  "editPanel.list.first": "Already first.",
+  "editPanel.list.last": "Already last.",
   "editPanel.list.moveDown": "Move “{name}” down",
   "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",

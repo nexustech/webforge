@@ -5,7 +5,12 @@ import { cn } from "../../lib/cn.js";
 import { BoxField } from "../edit/box-field.js";
 import { ChoiceField } from "../edit/choice-field.js";
 import { drawField, useFieldRenderers } from "../edit/field-context.js";
-import type { FieldKind, FieldRendererProps, FieldRenderers } from "../edit/field-spec.js";
+import {
+  type FieldKind,
+  type FieldRendererProps,
+  type FieldRenderers,
+  fieldOff,
+} from "../edit/field-spec.js";
 import { ListField } from "../edit/list-field.js";
 import { PLAIN_RENDERERS } from "../edit/plain-renderers.js";
 import { Button } from "../ui/button.js";
@@ -551,7 +556,7 @@ function FormFieldRow({
       field.kind as FieldKind,
       {
         ...props,
-        ...(field.disabled === true ? { disabled: true } : {}),
+        ...fieldOff(field.disabledReason),
         ...(itemErrors === undefined ? {} : { itemErrors }),
         field,
         value,

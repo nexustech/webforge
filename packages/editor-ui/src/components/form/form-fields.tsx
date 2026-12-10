@@ -163,13 +163,12 @@ export function ImageChoiceField({
  * soon as it's used, so isn't a part of Settings. It holds no value, and Save keeps none. Named by
  * what it says, and described by the field's help; the field's label is beside it.
  */
-export function ActionField({ helpId, disabled = false, field }: FieldRendererProps<"action">) {
+export function ActionField({ helpId, disabledReason, field }: FieldRendererProps<"action">) {
   return (
     <Button
-      type="button"
       variant="outline"
       size="sm"
-      disabled={disabled}
+      unavailable={disabledReason ?? false}
       aria-describedby={describedBy(helpId)}
       onClick={field.run}
     >

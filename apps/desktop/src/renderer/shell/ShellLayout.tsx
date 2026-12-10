@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { type MessageKey, t } from "@webforge/i18n";
+import { type MessageKey, reason, t } from "@webforge/i18n";
 import {
   type LucideIcon,
   PanelBottomCloseIcon,
@@ -34,7 +34,7 @@ import { disposers } from "../editor/disposers.js";
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary.js";
 import { useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { withShortcut } from "./commands.js";
+import { availability, withShortcut } from "./commands.js";
 import {
   COLLAPSED_BELOW_PX,
   ColumnFolds,
@@ -680,8 +680,9 @@ export function ShellLayout({ center, layout, onLayoutChange, editorLevel }: She
   );
 
   useEffect(() => {
-    registry.update(COMMAND_IDS.toggleLeftPanels, { enabled: showLeft });
-    registry.update(COMMAND_IDS.toggleRightPanels, { enabled: showRight });
+    const noPanels = reason("shell.disabled.noPanels");
+    registry.update(COMMAND_IDS.toggleLeftPanels, availability(showLeft ? undefined : noPanels));
+    registry.update(COMMAND_IDS.toggleRightPanels, availability(showRight ? undefined : noPanels));
   }, [registry, showLeft, showRight]);
 
   // A remembered layout only fits while the same columns are shown; when a column appears later,

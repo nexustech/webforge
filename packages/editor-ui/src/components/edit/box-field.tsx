@@ -18,7 +18,7 @@ import { describedBy } from "../ui/field-control.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { BoxPxInput } from "./box-px-input.js";
 import { useEditorLevel } from "./editor-level.js";
-import type { FieldRendererProps } from "./field-spec.js";
+import { type FieldRendererProps, fieldOff } from "./field-spec.js";
 import { ToggleField } from "./toggle-field.js";
 
 const isBoxSide = (side: string): side is BoxSide => BOX_SIDES.some((each) => each === side);
@@ -36,6 +36,7 @@ export function BoxField({
   helpId,
   errorId,
   disabled = false,
+  disabledReason,
   field,
   value,
   onChange,
@@ -141,7 +142,7 @@ export function BoxField({
             labelId={`${labelId} ${sameId}-label`}
             field={{ kind: "toggle", label: t("editPanel.box.same") }}
             value={same}
-            disabled={disabled}
+            {...fieldOff(disabledReason)}
             onChange={(next) => setMode({ same: next === true, shown })}
             onCommit={() => undefined}
           />

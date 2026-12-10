@@ -1,11 +1,4 @@
-import {
-  Button,
-  EmptyState,
-  Input,
-  type MenuPoint,
-  ScrollArea,
-  tipWithReason,
-} from "@webforge/editor-ui";
+import { Button, EmptyState, Input, type MenuPoint, ScrollArea } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   ArrowDownIcon,
@@ -330,7 +323,7 @@ export function LayersPanel({
 function ToolButton({
   label,
   onClick,
-  reason,
+  reason: why,
   children,
 }: {
   readonly label: string;
@@ -346,8 +339,10 @@ function ToolButton({
       // outline drawn outside (#1734).
       className="focus-visible:focus-ring-inset"
       aria-label={label}
-      tooltip={tipWithReason(label, onClick === undefined ? reason : undefined)}
-      disabled={onClick === undefined}
+      tooltip={label}
+      // Off, it says why: its command's reason, which a command that's off always has (#2187).
+      // None only before its command is registered, at start-up, with nothing selected yet.
+      unavailable={onClick === undefined && (why ?? reason("shell.disabled.noSelection"))}
       onClick={onClick}
     >
       {children}

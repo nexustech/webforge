@@ -1,5 +1,5 @@
-import type { FormField, FormIssue, FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type FormField, type FormIssue, type FormSpec, fieldOff } from "@webforge/editor-ui";
+import { reason, t } from "@webforge/i18n";
 import {
   BUSINESS_KINDS,
   BUSINESS_NAME_MAX,
@@ -324,7 +324,10 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           path: "search.readableByAi",
           label: t("site.settings.readableByAi"),
           ...(values.askNoAiTraining
-            ? { help: t("site.settings.readableByAiOffHint"), disabled: true }
+            ? {
+                help: t("site.settings.readableByAiOffHint"),
+                ...fieldOff(reason("site.settings.readableByAi.off")),
+              }
             : { help: t("site.settings.readableByAiHint") }),
         },
         // A request in robots.txt (6.15, CC-9): off unless turned on.

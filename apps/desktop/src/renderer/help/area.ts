@@ -1,11 +1,12 @@
 import { componentHelp, helpComponentsOf } from "@webforge/help";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { fieldTarget } from "../editor/field-target.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability, untilFirstUpdate } from "../shell/commands.js";
 import { openHelpWith } from "./HelpCommands.js";
 import { bundledHelpLibrary } from "./help-library.js";
 
@@ -19,7 +20,8 @@ function elementHelp(): ReadonlyMap<string, HelpTarget> {
 /**
  * *Help for this element* (5.4b, UX-24): in the canvas's and Layers' right-click menu, and Search
  * Commands, it opens the Help window at the selected element's page and heading; a Gallery's image
- * at the Gallery's. Off while nothing, or more than one thing, is selected.
+ * at the Gallery's. Off while nothing, or more than one thing, is selected, or the element's kind
+ * has no page, saying which (#2187).
  */
 export const helpForElementArea: Area<WindowContext> = {
   id: "helpForElement",
@@ -35,18 +37,26 @@ export const helpForElementArea: Area<WindowContext> = {
       );
       return target === undefined ? undefined : elementHelp().get(target.node.type);
     };
-    let enabled = false;
+    /** Why it's off, while it is. */
+    const refusal = (): DisabledReasonText | undefined => {
+      const { nodeId, others = [] } = session.ui.getState();
+      if (nodeId === null) return reason("shell.disabled.noSelection");
+      if (others.length > 0) return reason("shell.disabled.several");
+      return selected() === undefined ? reason("help.forElement.none") : undefined;
+    };
+    // What it was last set to: set again only when that changes.
+    let last: DisabledReasonText | undefined | null = null;
     const update = () => {
-      const now = selected() !== undefined;
-      if (now === enabled) return;
-      enabled = now;
-      commands.update(COMMAND_IDS.helpForElement, { enabled });
+      const why = refusal();
+      if (why === last) return;
+      last = why;
+      commands.update(COMMAND_IDS.helpForElement, availability(why));
     };
     const removers = disposers(
       commands.register({
         id: COMMAND_IDS.helpForElement,
         label: t("command.helpForElement"),
-        enabled,
+        ...untilFirstUpdate(),
         run: () => {
           const target = selected();
           if (target !== undefined) openHelpWith(api.help, target);
