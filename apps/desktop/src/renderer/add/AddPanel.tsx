@@ -1,9 +1,5 @@
 import {
   Button,
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -12,6 +8,7 @@ import {
   HoverCardTrigger,
   Input,
   LiveEmptyState,
+  PointMenu,
   RowActions,
   ScrollArea,
   Tabs,
@@ -19,6 +16,7 @@ import {
   TabsList,
   TabsTrigger,
   useMenuDialog,
+  useRowMenus,
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionId } from "@webforge/model";
@@ -166,6 +164,10 @@ function AddButton({
   // The triggers nest around the button itself: a menu or card's root renders nothing to pass
   // a trigger's handlers to.
   const Icon = iconOf(item, kind);
+  // A suggested item is offered only under Suggested, so it can't be a favourite.
+  const canFavour = favourites !== undefined && item.suggested !== true;
+  // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
+  const favouriteMenu = useRowMenus().of(item.type);
   let trigger: ReactNode = (
     // A plain row (LF-6): no outline, its kind's icon, the hover colour of a list.
     <Button
@@ -179,16 +181,12 @@ function AddButton({
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
       unavailable={why ?? false}
       onClick={() => onAdd(item.type)}
+      onContextMenu={canFavour ? favouriteMenu.onContextMenu : undefined}
     >
       <Icon aria-hidden className="text-muted-foreground" />
       {item.label}
     </Button>
   );
-  // A suggested item is offered only under Suggested, so it can't be a favourite.
-  const canFavour = favourites !== undefined && item.suggested !== true;
-  if (canFavour) {
-    trigger = <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>;
-  }
   if (hasCard) {
     trigger = (
       <HoverCard
@@ -204,16 +202,19 @@ function AddButton({
   }
   if (favourites === undefined || !canFavour) return trigger;
   const favourite = favourites.has(item.type);
-  // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
   return (
-    <ContextMenu modal={false}>
+    <>
       {trigger}
-      <ContextMenuContent>
-        <ContextMenuItem onSelect={() => favourites.toggle(item.type)}>
-          {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+      <PointMenu
+        menu={favouriteMenu}
+        label={item.label}
+        items={() => (
+          <DropdownMenuItem onSelect={() => favourites.toggle(item.type)}>
+            {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
+          </DropdownMenuItem>
+        )}
+      />
+    </>
   );
 }
 

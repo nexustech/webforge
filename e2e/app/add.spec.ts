@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { DRAWER_ITEM } from "@webforge/engine/puck-dom";
 import { clickOnCanvas } from "./canvas-click.js";
-import { below, drag } from "./drag.js";
+import { below, boxOf, drag } from "./drag.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Add panel (1.13, F-ED-1): sections and elements added by click or drag, each one "Added …"
@@ -99,6 +99,38 @@ test("drags a section onto the page, as one step; nothing offers the Header, Foo
   await left().getByRole("tab", { name: "Undo History" }).click();
   await expect(steps()).toHaveText(["Added Hero", "Opened page"]);
 });
+
+// A right-click's menu on an item the canvas can drag in (#1975): a right-click (and on macOS a
+// Ctrl+click, a press of the main button) opens the menu, and a move to the page then drops nothing.
+for (const how of ["a right-click", "a Ctrl+click on macOS"] as const) {
+  test(`${how} on an item opens its menu, and moving to the page then adds nothing`, async () => {
+    test.skip(how !== "a right-click" && process.platform !== "darwin", "macOS's own gesture");
+    const hero = await boxOf(item("Hero"), "Hero's item");
+    await page.mouse.move(hero.x + hero.width / 2, hero.y + hero.height / 2);
+    if (how === "a right-click") {
+      await page.mouse.down({ button: "right" });
+      await page.mouse.up({ button: "right" });
+    } else {
+      await page.keyboard.down("Control");
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.keyboard.up("Control");
+    }
+    const menu = page.getByRole("menu", { name: "Hero" });
+    await expect(menu.getByRole("menuitem", { name: "Add to Favourites" })).toBeVisible();
+
+    // Where a drag from the item would drop: over the page, pressed and let go there.
+    const drop = await below(canvas().locator(".site-section"));
+    await page.mouse.move(drop.x, drop.y, { steps: 10 });
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(menu).toHaveCount(0);
+
+    await expect(canvas().locator(".site-hero")).toHaveCount(0);
+    await left().getByRole("tab", { name: "Undo History" }).click();
+    await expect(steps()).toHaveText(["Opened page"]);
+  });
+}
 
 test("is hidden in Content mode", async () => {
   await page.getByRole("radio", { name: "Content", exact: true }).click();

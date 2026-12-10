@@ -176,30 +176,59 @@ export function RowActions({
         </DropdownMenuContent>
       </DropdownMenu>
       {menu !== undefined && (
-        <DropdownMenu
-          modal={false}
-          open={menu.at !== null}
-          onOpenChange={(open) => {
-            if (!open) menu.close();
-          }}
-        >
-          <MenuPointTrigger at={menu.at} />
-          {/* Named as its button is: the point it opens from has no name to lend it. */}
-          <DropdownMenuContent
-            align="start"
-            aria-label={label}
-            aria-labelledby={undefined}
-            onCloseAutoFocus={(event) => {
-              onCloseAutoFocus?.(event);
-              if (event.defaultPrevented) return;
-              event.preventDefault();
-              menu.restoreFocus();
-            }}
-          >
-            <RowItems render={items} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        // Named as its button is: the point it opens from has no name to lend it.
+        <PointMenu
+          menu={menu}
+          label={label}
+          items={items}
+          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+        />
       )}
     </span>
+  );
+}
+
+/** Props of {@link PointMenu}. */
+export type PointMenuProps = {
+  /** Its opener, from {@link useRowMenus}: the thing right-clicked gets `menu.onContextMenu`. */
+  readonly menu: RowMenu;
+  /** The menu's name: the point it opens from has none to lend it. */
+  readonly label: string;
+  /** Its items, called only while it's open. */
+  readonly items: () => ReactNode;
+  readonly onCloseAutoFocus?: (event: Event) => void;
+};
+
+/**
+ * A right-click's menu with no "…" button (#1975): the Add panel's items, the Edit panel's groups
+ * and fields. It opens at the pointer, or below the thing from the keyboard (Shift+F10, the Menu
+ * key), as a `DropdownMenu`, so it closes as every other menu does (`useMenuClosing`, #689), and
+ * gives the focus back to what had it. The editor's one way to open a menu at a point: a row with
+ * a "…" button too uses {@link RowActions}, which draws this.
+ */
+export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuProps) {
+  return (
+    <DropdownMenu
+      modal={false}
+      open={menu.at !== null}
+      onOpenChange={(open) => {
+        if (!open) menu.close();
+      }}
+    >
+      <MenuPointTrigger at={menu.at} />
+      <DropdownMenuContent
+        align="start"
+        aria-label={label}
+        aria-labelledby={undefined}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          menu.restoreFocus();
+        }}
+      >
+        <RowItems render={items} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

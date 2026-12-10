@@ -25,19 +25,6 @@ import {
   CommandShortcut,
 } from "./command.js";
 import {
-  ContextMenu,
-  ContextMenuCheckboxItem,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from "./context-menu.js";
-import {
   Dialog,
   DialogClose,
   DialogContent,
@@ -406,37 +393,6 @@ describe("DropdownMenu", () => {
     const settings = screen.getByRole("menuitem", { name: "Settings" });
     expect(settings.hasAttribute("aria-disabled")).toBe(false);
     expect(settings.hasAttribute("aria-description")).toBe(false);
-  });
-});
-
-describe("ContextMenu", () => {
-  it("opens on right-click", () => {
-    render(
-      <ContextMenu>
-        <ContextMenuTrigger>Heading</ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuLabel>Heading</ContextMenuLabel>
-          <ContextMenuItem>
-            Duplicate<ContextMenuShortcut>Ctrl+D</ContextMenuShortcut>
-          </ContextMenuItem>
-          <ContextMenuItem inset variant="destructive">
-            Delete
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuCheckboxItem checked>Hidden</ContextMenuCheckboxItem>
-          <ContextMenuSub open>
-            <ContextMenuSubTrigger>Move</ContextMenuSubTrigger>
-            <ContextMenuSubContent>
-              <ContextMenuItem>Up</ContextMenuItem>
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-        </ContextMenuContent>
-      </ContextMenu>,
-    );
-    fireEvent.contextMenu(screen.getByText("Heading"));
-    expect(screen.getByRole("menuitem", { name: /Duplicate/ })).toBeTruthy();
-    expect(screen.getByRole("menuitemcheckbox", { name: "Hidden" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Up" })).toBeTruthy();
   });
 });
 
