@@ -33,7 +33,7 @@ function setUp() {
     whenFree,
   });
   feature.register?.(fake.ipc, trustedSender);
-  const prepare = (sessionId: string, hashes: readonly string[]) =>
+  const prepare = (sessionId: string, hashes: string[]) =>
     fake.invoke(ipcContract.prepareThumbnails, sessionId, hashes);
   return { feature, prepare, whenFree, readMedia, free: () => free() };
 }
