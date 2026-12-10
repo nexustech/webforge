@@ -70,7 +70,7 @@ export async function openTitleBarMenu(page: Page, menu: string): Promise<void> 
 }
 
 /** Closes the title bar's menus, the Menu button's included, once they've faded out. */
-async function closeTitleBarMenus(page: Page): Promise<void> {
+export async function closeTitleBarMenus(page: Page): Promise<void> {
   const open = page.locator('[role="menu"][data-state="open"]');
   await page.keyboard.press("Escape");
   if ((await open.count()) > 0) await page.keyboard.press("Escape");

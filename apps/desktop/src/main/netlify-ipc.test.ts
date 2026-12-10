@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { type IpcResponse, ipcContract } from "../shared/ipc-contract.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -111,10 +111,11 @@ function handlers({
 }
 
 /** The handle of a sign-in result. */
-function handleOf(result: unknown): string {
-  const signedIn = result as { status: string; handle?: string };
-  if (signedIn.handle === undefined) throw new Error(`Not signed in: ${signedIn.status}`);
-  return signedIn.handle;
+function handleOf(
+  result: IpcResponse<"netlifySignIn"> | IpcResponse<"netlifySignInWithToken">,
+): string {
+  if (result.status !== "signed-in") throw new Error(`Not signed in: ${result.status}`);
+  return result.handle;
 }
 
 const rosas = { id: ROSAS, name: "rosas-bakery", url: "https://rosas-bakery.netlify.app" };
