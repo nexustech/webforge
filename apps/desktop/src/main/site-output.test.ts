@@ -45,8 +45,7 @@ describe("siteOutput (#985)", () => {
       if (typeof feature === "object") feature.register?.(fake.ipc, trustedSender);
     }
 
-    const channels = fake.channels();
-    expect(channels).toEqual(
+    expect(fake.channels()).toEqual(
       expect.arrayContaining([
         ipcContract.previewOpen.channel,
         ipcContract.previewSavePage.channel,
@@ -57,7 +56,5 @@ describe("siteOutput (#985)", () => {
         ipcContract.netlifyStatus.channel,
       ]),
     );
-    // Each once: app.test.ts checks the same for the whole app.
-    expect(new Set(channels).size).toBe(channels.length);
   });
 });

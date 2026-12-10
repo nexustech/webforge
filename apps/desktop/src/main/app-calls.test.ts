@@ -34,23 +34,23 @@ function setUp(platform: NodeJS.Platform) {
     reportDialogs: { chooseScreenshotToSave: async () => undefined },
   };
   const feature = appCallsFeature(deps);
-  return { feature, ipc: fake.ipc, fake, invoke: fake.invoke, menu, spellCheck, session, deps };
+  return { feature, fake, menu, spellCheck, session, deps };
 }
 
 describe("appCallsFeature (#985)", () => {
   it("looks the default session up only once Electron is ready, without dictionary downloads", () => {
-    const { feature, ipc, session, spellCheck, deps } = setUp("win32");
+    const { feature, fake, session, spellCheck, deps } = setUp("win32");
     expect(session).not.toHaveBeenCalled();
 
-    feature.register?.(ipc, trustedSender);
+    feature.register?.(fake.ipc, trustedSender);
 
     expect(spellCheck.setSpellCheckerDictionaryDownloadURL).toHaveBeenCalledOnce();
     expect(deps.crashReports.registerHandlers).toHaveBeenCalledOnce();
   });
 
   it("registers Help's, the guides', the licences', spell check's and its own calls", () => {
-    const { feature, ipc, fake } = setUp("win32");
-    feature.register?.(ipc, trustedSender);
+    const { feature, fake } = setUp("win32");
+    feature.register?.(fake.ipc, trustedSender);
 
     expect(fake.channels()).toEqual(
       expect.arrayContaining([
@@ -65,21 +65,21 @@ describe("appCallsFeature (#985)", () => {
   });
 
   it("answers its version", async () => {
-    const { feature, ipc, invoke } = setUp("win32");
-    feature.register?.(ipc, trustedSender);
+    const { feature, fake } = setUp("win32");
+    feature.register?.(fake.ipc, trustedSender);
 
-    expect(await invoke(ipcContract.getAppInfo)).toMatchObject({ version: "1.2.3" });
+    expect(await fake.invoke(ipcContract.getAppInfo)).toMatchObject({ version: "1.2.3" });
   });
 
   it("leaves the menu bar alone off macOS, and sets it on macOS (LF-13)", async () => {
     const windows = setUp("win32");
-    windows.feature.register?.(windows.ipc, trustedSender);
-    expect(await windows.invoke(ipcContract.setNativeMenus, [])).toBeNull();
+    windows.feature.register?.(windows.fake.ipc, trustedSender);
+    expect(await windows.fake.invoke(ipcContract.setNativeMenus, [])).toBeNull();
     expect(windows.menu.setApplicationMenu).not.toHaveBeenCalled();
 
     const mac = setUp("darwin");
-    mac.feature.register?.(mac.ipc, trustedSender);
-    expect(await mac.invoke(ipcContract.setNativeMenus, [])).toBeNull();
+    mac.feature.register?.(mac.fake.ipc, trustedSender);
+    expect(await mac.fake.invoke(ipcContract.setNativeMenus, [])).toBeNull();
     expect(mac.menu.setApplicationMenu).toHaveBeenCalledOnce();
   });
 });
