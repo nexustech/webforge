@@ -8,6 +8,7 @@ import {
   DROP_ZONE_ATTRIBUTE,
   ENABLED_DROP_ZONE,
 } from "@webforge/engine/puck-dom";
+import { CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
 
 export type Box = { x: number; y: number; width: number; height: number };
 
@@ -93,7 +94,7 @@ export async function drag(
   into?: Locator,
 ): Promise<void> {
   const target = () => (typeof to === "function" ? to() : Promise.resolve(to));
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = page.frameLocator(CANVAS_FRAME);
   let nudge = 0;
   for (let press = 1; ; press++) {
     await dragReady(canvas, from);
@@ -123,7 +124,7 @@ export async function drag(
         break;
       }
       // Let go outside the canvas, over the left panels: not the title bar, which moves the window.
-      const away = await boxOf(page.getByRole("region", { name: "Left panels" }), "Left panels");
+      const away = await boxOf(page.getByRole("region", { name: LEFT_PANELS }), LEFT_PANELS);
       await page.mouse.move(away.x + away.width / 2, away.y + away.height - 8, { steps: 5 });
       await page.mouse.up();
       if (press === PRESSES) throw error;
@@ -162,7 +163,7 @@ export async function drag(
  * in, and the zones under the point `at`, innermost last, each with its box on the page.
  */
 async function whereDropping(page: Page, at: { x: number; y: number }): Promise<string> {
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = page.frameLocator(CANVAS_FRAME);
   const zoneOf = (locator: Locator) =>
     locator.evaluate(
       (element, { zone, attribute }) => element.closest(zone)?.getAttribute(attribute) ?? "(none)",

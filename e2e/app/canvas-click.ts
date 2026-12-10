@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { coveredAt, settled, stillForFrames, watchPress } from "./settled.js";
 
 /**
@@ -42,7 +43,7 @@ export function scrollCanvas(page: Page, side: "left" | "right"): Promise<number
 export async function settledFit(page: Page): Promise<string> {
   const toolbar = page.getByRole("toolbar", { name: "Canvas" });
   const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
-  const frame = page.locator(".editor__canvas iframe");
+  const frame = page.locator(CANVAS_FRAME);
   const seen: string[] = [];
   await expect
     .poll(
@@ -179,7 +180,7 @@ export async function editOnCanvas(field: Locator): Promise<void> {
   const page = field.page();
   await expect(async () => {
     // Off the canvas, onto the editor's left panels, and back onto the field.
-    const left = page.getByRole("region", { name: "Left panels" });
+    const left = page.getByRole("region", { name: LEFT_PANELS });
     await left.hover({ position: { x: 20, y: 40 } });
     // Forced as the click is: Puck's wrapper takes the pointer for everything in it (#465).
     await field.hover({ force: true });
@@ -204,8 +205,7 @@ export async function selectSection(
   section?: Locator,
   name = "Section",
 ): Promise<void> {
-  const target =
-    section ?? page.frameLocator(".editor__canvas iframe").locator(".site-section").first();
+  const target = section ?? page.frameLocator(CANVAS_FRAME).locator(".site-section").first();
   await expect(target).toBeVisible();
   await target.scrollIntoViewIfNeeded();
   const box = await settled(target, "the section", { at: false });
@@ -235,7 +235,7 @@ export async function selectSection(
   );
   await clickOnCanvas(target, { position: { x: point.x, y: point.y } });
   await expect(
-    page.getByRole("region", { name: "Right panels" }).getByRole("heading", {
+    page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", {
       name,
       exact: true,
     }),
