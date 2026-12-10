@@ -11,6 +11,7 @@ import {
 } from "../shared/ipc/ai.js";
 import { e2eSwitch } from "./e2e-hooks.js";
 import { registerIpcHandler } from "./ipc.js";
+import { sendEvent } from "./send-event.js";
 
 /** How long a query waits for the renderer's answer. */
 const QUERY_TIMEOUT_MS = 15_000;
@@ -325,7 +326,7 @@ export function registerAiHandlers(
           parked: false,
         };
         waiting.set(id, entry);
-        target.webContents.send(aiEvents.request.channel, id, request);
+        sendEvent(target, aiEvents.request, id, request);
       });
     },
     cancel(appId) {
@@ -333,7 +334,7 @@ export function registerAiHandlers(
       if (target === undefined || target.webContents.isCrashed()) return;
       for (const [id, each] of waiting) {
         if (each.appId === appId && !each.parked) {
-          target.webContents.send(aiEvents.cancel.channel, id);
+          sendEvent(target, aiEvents.cancel, id);
         }
       }
     },

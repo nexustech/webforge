@@ -1,4 +1,4 @@
-import { type ProjectEventChannel, projectEvents } from "../shared/ipc/project.js";
+import { type ProjectEvent, projectEvents } from "../shared/ipc/project.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { RecentSites } from "./recent-sites.js";
 
@@ -22,7 +22,7 @@ export type SiteSwitchOptions = {
    * Tells the editor's window of an open's progress (#1745, #1788): only the project's events.
    * Does nothing when there's no window.
    */
-  readonly tellWindow?: (channel: ProjectEventChannel) => void;
+  readonly tellWindow?: (event: ProjectEvent) => void;
 };
 
 /**
@@ -69,8 +69,8 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
     switches: {
       beforeSwitch: leaveSite,
       queue: createOpenQueue(),
-      chosen: () => options.tellWindow?.(projectEvents.chosen.channel),
-      asking: () => options.tellWindow?.(projectEvents.asking.channel),
+      chosen: () => options.tellWindow?.(projectEvents.chosen),
+      asking: () => options.tellWindow?.(projectEvents.asking),
     },
   };
 }

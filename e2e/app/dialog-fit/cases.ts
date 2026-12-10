@@ -1,0 +1,984 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { componentSelector } from "@webforge/engine/puck-dom";
+import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
+import { type FitFault, type FitRule, fitFaults, fitOf, movedFaults } from "../fits.js";
+import type { WebforgeApp } from "../launch.js";
+import { LONG_PAGE } from "../long-names.js";
+import { chooseFromMenu, openTitleBarMenu } from "../menus.js";
+import { settled } from "../settled.js";
+import { stubFileDialogs } from "../sites.js";
+import { ROUNDS, type Round } from "./rounds.js";
+import { closeAll, folders, sectionFaults } from "./state.js";
+
+// What dialog-fit.spec.ts opens (#1433): every dialog, panel, menu and title bar control, how it's
+// opened, the changes of state it's driven through, and the faults known and filed. A dialog or
+// panel added later is added here, to CASES (docs/extending.md). Split out of dialog-fit.spec.ts
+// (#1984).
+
+/** The app, its window and the round it's in. */
+export type Context = { readonly app: WebforgeApp; readonly page: Page; readonly round: Round };
+
+/** A change of state inside a dialog, through which its top stays put (rule 5). */
+type Change = { readonly name: string; run(target: Locator, context: Context): Promise<void> };
+
+/** A dialog, menu or panel: how to open it, and the changes of state to drive in it. */
+export type FitCase = {
+  readonly name: string;
+  readonly kind: "dialog" | "menu" | "panel";
+  /** Opens it, and gives the element measured: the dialog, the menu or the panel's region. */
+  open(context: Context): Promise<Locator>;
+  readonly changes?: readonly Change[];
+  /** Whether it's checked in `round` on this system; every round by default. */
+  when?(round: Round): boolean;
+};
+
+/**
+ * A fault found and filed, not yet fixed: the check asserts that exact rule still fails for that
+ * case, in the rounds named, so a new fault in the same dialog still fails, and the fix fails the
+ * check until it removes the entry.
+ */
+export type KnownFault = {
+  readonly case: string;
+  readonly rule: FitRule;
+  readonly issue: number;
+  /** The rounds it shows in, by name; every round that checks the rule by default. */
+  readonly rounds?: readonly string[];
+  /** The systems it shows on; every one by default. Scrollbars and fonts differ between them. */
+  readonly systems?: readonly NodeJS.Platform[];
+  /**
+   * The change of state it shows after, by name; any, or none, by default. Name it where the case
+   * drives others, so the same rule broken after another change still fails.
+   */
+  readonly change?: string;
+};
+
+export const KNOWN_FAULTS: readonly KnownFault[] = [];
+
+/** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
+
+/** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
+const nativeMenus = process.platform === "darwin";
+
+/** Page Settings' tabs, each chosen in turn (#1443): through which its top stays put. */
+const pageSettingsTabs: readonly Change[] = ["Search engines", "Social & sharing", "General"].map(
+  (tab): Change => ({
+    name: `the ${tab} tab`,
+    run: (target) => target.getByRole("tab", { name: tab, exact: true }).click(),
+  }),
+);
+
+const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
+
+/**
+ * Opens the side column's tab `tab`: from the column's tabs, or, where the window is too narrow to
+ * show the column, from the strip it folds into (#1166).
+ */
+export async function sideTab(page: Page, side: "Left" | "Right", tab: string): Promise<Locator> {
+  const region = page.getByRole("region", { name: `${side} panels` });
+  if (await region.isVisible()) {
+    await region.getByRole("tab", { name: tab, exact: true }).click();
+  } else {
+    await page
+      .getByRole("navigation", { name: `${side} panels, collapsed` })
+      .getByRole("button", { name: tab, exact: true })
+      .click();
+  }
+  await expect(region).toBeVisible();
+  return region;
+}
+
+/** Selects the home page's Hero, from the canvas, and shows its Edit panel. */
+async function selectHero(page: Page): Promise<Locator> {
+  await canvas(page).locator(".site-hero h1").click();
+  const panel = await sideTab(page, "Right", "Edit");
+  await expect(panel.getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
+  return panel;
+}
+
+/** Opens the Site panel's actions for the page `title`, and gives its menu. */
+async function pageActions(page: Page, title: string): Promise<Locator> {
+  const panel = await sideTab(page, "Right", "Site");
+  await panel
+    .getByRole("list", { name: "Pages" })
+    .getByRole("button", { name: `Actions for “${title}”` })
+    .click();
+  return page.getByRole("menu");
+}
+
+/**
+ * Opens the menu of a version seeded in the site, in Version History: the person's own, or one
+ * {appName} saved, whose menu also has Keep This Version (#1494). The first of that name: a round
+ * that runs past midnight saves another "Start of the day" with its first change on the new day,
+ * as the app should, and the site is seeded with two so every round has that case (#2079).
+ */
+async function versionMenu(page: Page, name = "First draft"): Promise<Locator> {
+  const panel = await sideTab(page, "Left", "Version History");
+  await panel
+    .getByRole("list", { name: "Versions" })
+    .getByRole("button", { name: `More for “${name}”` })
+    .first()
+    .click();
+  return page.getByRole("menu");
+}
+
+/** A dialog by role and name, once it shows. */
+export async function shown(target: Locator): Promise<Locator> {
+  await expect(target).toBeVisible();
+  return target;
+}
+
+/** Clicks the tab `name` of `target`'s tab list. */
+const tab = (name: string): Change => ({
+  name: `the ${name} tab`,
+  run: (target) => target.getByRole("tab", { name, exact: true }).click(),
+});
+
+/**
+ * Field `label` (a textbox, or a spinbutton with `role`) given `text` and left, by a click on the
+ * dialog's title: its problem shows under it as it's left (UR-3, #1756), which mustn't move the
+ * dialog's top (rule 5).
+ */
+const leftWrong = (
+  label: string,
+  text: string,
+  role: "textbox" | "spinbutton" = "textbox",
+): Change => ({
+  name: `${label} left wrong`,
+  run: async (target) => {
+    await target.getByRole(role, { name: label, exact: true }).fill(text);
+    await target.getByRole("heading").first().click();
+  },
+});
+
+/** Types `text` into `target`'s search box named `label`. */
+const search = (label: string, text: string): Change => ({
+  name: `a search for "${text}"`,
+  run: (target) => target.getByLabel(label).fill(text),
+});
+
+/**
+ * Opens the picker of the seeded Hero's bottom padding grip with a click (#1830), checking the grip
+ * is what's under the click, and the picker opens beside it and the band its side takes.
+ */
+async function openGripPicker(page: Page): Promise<Locator> {
+  // The Edit panel first, where selectSection looks for the selection: the case mustn't depend
+  // on the cases before it, and one of them (the Media dialog's) leaves the column on Media.
+  await sideTab(page, "Right", "Edit");
+  // The seeded page's one section is its Hero.
+  const canvas = page.frameLocator(".editor__canvas iframe");
+  const hero = canvas.locator(".site-hero").first();
+  await selectSection(page, hero, "Hero");
+  const grip = canvas.locator('.wf-grip[data-property="padding"][data-side="bottom"]');
+  const box = await settled(grip, "the grip");
+  // What's under the click, in the editor and in the canvas, when it isn't the grip.
+  const under = await grip.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const hit = element.ownerDocument.elementFromPoint(
+      rect.x + rect.width / 2,
+      rect.y + rect.height / 2,
+    );
+    return hit === element ? "the grip" : (hit?.outerHTML.slice(0, 160) ?? "nothing");
+  });
+  const outer = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160) ?? "nothing",
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(`${under} | ${outer.startsWith("<iframe") ? "the canvas" : outer}`).toBe(
+    "the grip | the canvas",
+  );
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const menu = await shown(page.getByRole("menu", { name: "Space inside Bottom" }));
+  // Beside the grip and the band its side takes, never over them (UI rules §1): the side it
+  // sets stays in sight. Read once it has settled, as a menu opens zooming in from 95% (#1964).
+  const picker = await settled(menu, "the picker");
+  const band = await sideBandOnPage(hero, "padding", "bottom");
+  expect.soft(overlapping(picker, box), "the picker over its grip").toBe(false);
+  expect.soft(overlapping(picker, band), "the picker over the side it sets").toBe(false);
+  return menu;
+}
+
+export const CASES: readonly FitCase[] = [
+  // Dialogs.
+  {
+    name: "Start a Site",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "File", "Start a Site…");
+      return shown(page.getByRole("dialog", { name: "Start a site" }));
+    },
+    changes: [
+      {
+        name: "a business chosen and named",
+        run: async (target) => {
+          await target.getByRole("radio", { name: "Food and drink" }).click();
+          await target
+            .getByRole("textbox", { name: "Business or site name" })
+            .fill("Rosa's Bakery");
+        },
+      },
+      ...[2, 3, 4].map(
+        (step): Change => ({
+          name: `step ${step}`,
+          run: (target) => target.getByRole("button", { name: "Next" }).click(),
+        }),
+      ),
+    ],
+  },
+  {
+    name: "New Site",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "File", "New Site…");
+      return shown(page.getByRole("dialog", { name: "New Site" }));
+    },
+  },
+  {
+    name: "Theme Studio",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      return shown(page.getByRole("dialog", { name: "Theme Studio" }));
+    },
+    changes: [
+      tab("Colours"),
+      tab("Text"),
+      tab("Styles"),
+      tab("Sections and elements"),
+      // From a section, drawn as a page, to the tallest elements, drawn at their own size (#1712).
+      ...["Hero", "Text", "Image", "EmbedMap"].map(
+        (kind): Change => ({
+          name: `Sections and elements' ${kind}`,
+          run: async (target) => {
+            await target
+              .getByRole("combobox", { name: "Section or element to style" })
+              .selectOption({ value: kind });
+          },
+        }),
+      ),
+      tab("Themes"),
+    ],
+  },
+  {
+    name: "Colour picker",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+      await studio.getByRole("tab", { name: "Colours", exact: true }).click();
+      // Its panel shown before its swatch is clicked, not clicked into while it draws (#1687).
+      await shown(studio.getByRole("tabpanel", { name: "Colours" }));
+      await studio.getByRole("button", { name: "Brand Page", exact: true }).click();
+      return shown(page.getByRole("dialog", { name: "Colour picker" }));
+    },
+  },
+  {
+    name: "Style This Hero",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await selectHero(page);
+      await panel.getByRole("tab", { name: "Style" }).click();
+      await panel.getByRole("button", { name: "Style This Hero…" }).click();
+      return shown(page.getByRole("dialog", { name: "Style this Hero" }));
+    },
+  },
+  {
+    // An item that shows nothing: no preview, its place kept, why in the canvas's words (#1785).
+    name: "Style This Contact buttons, none turned on",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const left = await sideTab(page, "Left", "Add");
+      await left.getByRole("button", { name: "Contact buttons", exact: true }).click();
+      const panel = await sideTab(page, "Right", "Edit");
+      // Its buttons are turned on and off in the Style tab's Options, beside Style This.
+      await panel.getByRole("tab", { name: "Style" }).click();
+      for (const name of ["Call button", "Email button"]) {
+        await panel.getByRole("switch", { name }).click();
+        await expect(panel.getByRole("switch", { name })).not.toBeChecked();
+      }
+      await panel.getByRole("button", { name: "Style This Contact buttons…" }).click();
+      const dialog = await shown(page.getByRole("dialog", { name: "Style this Contact buttons" }));
+      await expect(
+        dialog.getByText("Turn on Call, WhatsApp or Email in Style › Options"),
+      ).toBeVisible();
+      return dialog;
+    },
+  },
+  {
+    name: "Settings",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.keyboard.press("ControlOrMeta+Comma");
+      return shown(page.getByRole("dialog", { name: "Settings", exact: true }));
+    },
+    // Each of its sections in turn, as its side list names them.
+    changes: [
+      {
+        name: "each section",
+        run: async (target, { page, round }) => {
+          const sections = target.getByRole("navigation").getByRole("tab");
+          const before = await fitOf(target);
+          const moved: FitFault[] = [];
+          for (const section of await sections.all()) {
+            const name = (await section.textContent()) ?? "";
+            await section.click();
+            moved.push(...movedFaults(before, await fitOf(target), `its ${name} section`));
+            moved.push(
+              ...fitFaults(await fitOf(target), round.rules).map((fault) => ({
+                ...fault,
+                says: `in ${name}, ${fault.says}`,
+              })),
+            );
+          }
+          sectionFaults.set(page, moved);
+        },
+      },
+    ],
+  },
+  {
+    name: "Page Settings",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await pageActions(page, "Home");
+      await page.getByRole("menuitem", { name: "Page Settings…" }).click();
+      return shown(page.getByRole("dialog", { name: /^Settings for / }));
+    },
+    changes: pageSettingsTabs,
+  },
+  // An ordinary page's: all its toggles, the longest form (#1443).
+  {
+    name: "Page Settings for About us",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await pageActions(page, "About us");
+      await page.getByRole("menuitem", { name: "Page Settings…" }).click();
+      return shown(page.getByRole("dialog", { name: "Settings for “About us”" }));
+    },
+    changes: pageSettingsTabs,
+  },
+  {
+    name: "Add Page",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Right", "Site");
+      await panel.getByRole("button", { name: "Add Page" }).click();
+      await page.getByRole("menuitem", { name: "Blank Page…" }).click();
+      return shown(page.getByRole("dialog", { name: "Add Page" }));
+    },
+    changes: [leftWrong("Page name", "")],
+  },
+  {
+    name: "Link",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await selectHero(page);
+      await panel.getByRole("tab", { name: "Content" }).click();
+      await panel
+        .locator('[data-field="buttonLink"]')
+        .getByRole("button", { name: "Add Link…" })
+        .click();
+      return shown(page.getByRole("dialog", { name: "Link" }));
+    },
+    changes: [
+      ...["Email", "Phone", "Web address"].map(
+        (kind): Change => ({
+          name: `the ${kind} link type`,
+          run: (target) => target.getByRole("radio", { name: kind, exact: true }).click(),
+        }),
+      ),
+      leftWrong("Web address", "not an address"),
+      {
+        name: "the Page link type",
+        run: (target) => target.getByRole("radio", { name: "Page", exact: true }).click(),
+      },
+    ],
+  },
+  {
+    name: "Add a device",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page
+        .getByRole("button", { name: /^Page size|^Devices$/ })
+        .first()
+        .click();
+      await page.getByRole("menuitem", { name: "Add Device…" }).click();
+      return shown(page.getByRole("dialog", { name: "Add a device" }));
+    },
+    changes: [leftWrong("Width in pixels", "99999", "spinbutton")],
+  },
+  {
+    name: "New Theme",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+      // It opens on the section it was last left on.
+      await studio.getByRole("tab", { name: "Themes", exact: true }).click();
+      await studio.getByRole("button", { name: "New Theme…" }).click();
+      return shown(page.getByRole("dialog", { name: "New Theme" }));
+    },
+    changes: [leftWrong("Theme name", "")],
+  },
+  {
+    name: "Choose an Image",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await selectHero(page);
+      await panel.getByRole("tab", { name: "Content" }).click();
+      await panel.getByRole("button", { name: /(Choose an|Change) Image…$/i }).click();
+      return shown(page.getByRole("dialog", { name: "Choose an image" }));
+    },
+    changes: [search("Search", "shop")],
+  },
+  {
+    name: "Choose a Font",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Right", "Theme");
+      await panel.getByRole("button", { name: /^Headings / }).click();
+      return shown(page.getByRole("dialog", { name: "Choose a font" }));
+    },
+  },
+  {
+    name: "Publish",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
+      return shown(page.getByRole("dialog", { name: "Publish", exact: true }));
+    },
+  },
+  {
+    name: "Publish to Your Web Host",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Publish", exact: true })
+        .getByRole("button", { name: "Next", exact: true })
+        .click();
+      return shown(page.getByRole("dialog", { name: "Publish to your web host" }));
+    },
+    changes: [
+      {
+        name: "More Options",
+        run: async (target) => {
+          await target.getByRole("button", { name: "More Options" }).click();
+          // No live check of the site's address: nothing leaves the computer.
+          await target.getByLabel("Web address (optional)", { exact: true }).fill("");
+        },
+      },
+      {
+        name: "Save with its fields empty, showing their errors",
+        run: async (target) => {
+          await target.getByRole("button", { name: "Save", exact: true }).click();
+          await expect(target.getByLabel("Host", { exact: true })).toHaveAttribute(
+            "aria-invalid",
+            "true",
+          );
+        },
+      },
+    ],
+  },
+  {
+    name: "Export Site",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
+      return shown(page.getByRole("dialog", { name: "Export Site" }));
+    },
+    changes: [
+      {
+        name: "A ZIP file",
+        run: (target) => target.getByRole("radio", { name: "A ZIP file" }).click(),
+      },
+    ],
+  },
+  {
+    // A real export, so one round only.
+    name: "Site Exported",
+    kind: "dialog",
+    when: (round) => round === ROUNDS[0],
+    open: async ({ app, page }) => {
+      const folder = mkdtempSync(join(tmpdir(), "webforge-fit-export-"));
+      folders.push(folder);
+      await stubFileDialogs(app, folder);
+      await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
+      const dialog = await shown(page.getByRole("dialog", { name: "Export Site" }));
+      await dialog.getByRole("radio", { name: "A folder" }).click();
+      await dialog.getByRole("button", { name: /^Export/ }).click();
+      const report = page.getByRole("dialog", { name: "Site exported" });
+      await expect(report).toBeVisible({ timeout: 30_000 });
+      return report;
+    },
+  },
+  {
+    name: "AI Apps",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "File", "AI Apps…");
+      return shown(page.getByRole("dialog", { name: "AI Apps" }));
+    },
+    // On, it shows its address under the switch (#1624); off again, as the other cases expect.
+    changes: [
+      {
+        name: "Let AI apps connect turned on",
+        run: async (dialog) => {
+          // A click, not check(): the box follows main's answer, a moment later.
+          const allow = dialog.getByRole("checkbox", { name: "Let AI apps connect" });
+          await allow.click();
+          await expect(allow).toBeChecked();
+          await expect(
+            dialog.getByRole("region", { name: "Address for AI apps" }).locator("code"),
+          ).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+        },
+      },
+      {
+        name: "Let AI apps connect turned off again",
+        run: async (dialog) => {
+          // A click, not uncheck(): the box follows main's answer, a moment later.
+          const allow = dialog.getByRole("checkbox", { name: "Let AI apps connect" });
+          await allow.click();
+          await expect(allow).not.toBeChecked();
+          await expect(dialog.getByRole("region", { name: "Address for AI apps" })).toHaveCount(0);
+        },
+      },
+    ],
+  },
+  {
+    name: "Preview on Your Phone",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "File", "Preview on Phone…");
+      const dialog = await shown(page.getByRole("dialog", { name: "Preview on your phone" }));
+      await expect(
+        dialog.getByRole("img", { name: "QR code of the preview's address" }),
+      ).toBeVisible({ timeout: 15_000 });
+      return dialog;
+    },
+  },
+  {
+    name: "Save Version",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.keyboard.press("ControlOrMeta+Alt+s");
+      return shown(page.getByRole("dialog", { name: "Save Version" }));
+    },
+  },
+  {
+    name: "Rename Version",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await versionMenu(page);
+      await page.getByRole("menuitem", { name: "Rename…" }).click();
+      return shown(page.getByRole("dialog", { name: "Rename Version" }));
+    },
+  },
+  {
+    name: "Assistant settings",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Left", "Assistant");
+      await panel.getByRole("button", { name: "Set Up the Assistant…" }).click();
+      return shown(page.getByRole("dialog", { name: "Assistant" }));
+    },
+  },
+  {
+    // Things You Can Ask (5.21), checked since it gained an example (5.48, #2086).
+    name: "Things You Can Ask",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", "Things You Can Ask the Assistant…");
+      return shown(page.getByRole("dialog", { name: "Things You Can Ask" }));
+    },
+    changes: [search("Search the examples", "animation")],
+  },
+  {
+    name: "About",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", /^About /);
+      return shown(page.getByRole("dialog"));
+    },
+  },
+  {
+    name: "Open-Source Licences",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", "Open-Source Licences");
+      const dialog = await shown(page.getByRole("dialog", { name: "Open-Source Licences" }));
+      await expect(
+        dialog.getByRole("list", { name: "Open-source software" }).getByRole("listitem").first(),
+      ).toBeVisible();
+      return dialog;
+    },
+    changes: [search("Find a package or licence", "react")],
+  },
+  {
+    name: "Diagnostics",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", "Diagnostics…");
+      const dialog = await shown(page.getByRole("dialog", { name: "Diagnostics" }));
+      await expect(dialog.getByText("Install number")).toBeVisible();
+      return dialog;
+    },
+  },
+  {
+    name: "Report a Problem",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", "Report a Problem…");
+      const dialog = await shown(page.getByRole("dialog", { name: "Report a Problem" }));
+      await expect(dialog.getByText(/^Sent with it: /)).toBeVisible();
+      return dialog;
+    },
+  },
+  {
+    name: "Keyboard Shortcuts",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Help", "Keyboard Shortcuts");
+      return shown(page.getByRole("dialog", { name: "Keyboard Shortcuts" }));
+    },
+    changes: [search("Search shortcuts", "undo")],
+  },
+  {
+    name: "Commands",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await page.getByRole("button", { name: /^Search commands/ }).click();
+      return shown(page.getByRole("dialog", { name: "Commands" }));
+    },
+    changes: [
+      {
+        name: "a search for theme",
+        run: async (_target, { page }) => page.keyboard.type("theme"),
+      },
+    ],
+  },
+  {
+    name: "Confirm: delete a page",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await pageActions(page, "About us");
+      await page.getByRole("menuitem", { name: "Delete…" }).click();
+      return shown(page.getByRole("alertdialog"));
+    },
+  },
+  {
+    name: "Confirm: switch the theme",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Right", "Theme");
+      const theme = panel.getByRole("combobox", { name: "Theme", exact: true });
+      const other = await theme.evaluate(
+        (select) =>
+          [...(select as HTMLSelectElement).options].find((option) => !option.selected)?.value ??
+          "",
+      );
+      await theme.selectOption(other);
+      return shown(page.getByRole("alertdialog"));
+    },
+  },
+  {
+    name: "Confirm: restore a version",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await versionMenu(page);
+      await page.getByRole("menuitem", { name: "Restore…" }).click();
+      return shown(page.getByRole("alertdialog"));
+    },
+  },
+  // A dialog with a change, closed with Esc (#1439).
+  {
+    name: "Confirm: discard your changes",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Site", "Site Settings…");
+      const settings = await shown(page.getByRole("dialog", { name: "Settings", exact: true }));
+      // Another name than the seeded site's, so something has changed.
+      await settings.getByRole("textbox", { name: "Site name" }).fill("Hightown Bakery");
+      await page.keyboard.press("Escape");
+      return shown(page.getByRole("alertdialog", { name: "Discard your changes?" }));
+    },
+  },
+  {
+    name: "Confirm: delete a picture",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Right", "Media");
+      const media = panel.getByRole("region", { name: "Media" });
+      await media.getByRole("button", { name: "Shop front.jpg" }).click();
+      await media.getByRole("button", { name: "Delete" }).click();
+      return shown(page.getByRole("alertdialog"));
+    },
+  },
+
+  // Menus. macOS has its menus in the system's menu bar, none in the title bar (LF-13).
+  ...["File", "Edit", "View", "Site", "Help"].map(
+    (menu): FitCase => ({
+      name: `the ${menu} menu`,
+      kind: "menu",
+      when: () => !nativeMenus,
+      open: async ({ page }) => {
+        await openTitleBarMenu(page, menu);
+        return shown(page.getByRole("menu", { name: menu }));
+      },
+    }),
+  ),
+  // Edit › Undo naming a step with a long name in it (#1739): the item wraps, the menu stays in the
+  // window. "Page not found" is renamed, as no other case looks for it.
+  {
+    name: "the Edit menu, Undo naming a long step",
+    kind: "menu",
+    when: () => !nativeMenus,
+    open: async ({ page }) => {
+      await (await pageActions(page, "Page not found"))
+        .getByRole("menuitem", { name: "Rename…" })
+        .click();
+      // Typed once the field has the focus: the menu takes it back as it closes.
+      const name = page.getByRole("dialog").getByRole("textbox", { name: "Page name" });
+      await expect(name).toBeFocused();
+      await name.fill(LONG_PAGE);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await openTitleBarMenu(page, "Edit");
+      const menu = page.getByRole("menu", { name: "Edit" });
+      await expect(
+        menu.getByRole("menuitem", { name: `Undo Renamed page “${LONG_PAGE}”` }),
+      ).toBeVisible();
+      return shown(menu);
+    },
+  },
+  {
+    name: "a page's actions",
+    kind: "menu",
+    open: async ({ page }) => shown(await pageActions(page, "Home")),
+  },
+  {
+    name: "a version's menu",
+    kind: "menu",
+    open: async ({ page }) => shown(await versionMenu(page)),
+  },
+  {
+    name: "the menu of a version Webforge saved",
+    kind: "menu",
+    open: async ({ page }) => shown(await versionMenu(page, "Start of the day")),
+  },
+  // The element's menu from a right-click on the canvas (#1713): where it's too tall for the room
+  // on either side of the pointer, it opens under the title bar (#1536's clearance), beside the
+  // pointer (#1771), with the room below it. Where it fits a side, it opens there.
+  {
+    name: "the element's menu, opened on the canvas",
+    kind: "menu",
+    open: async ({ page }) => {
+      const hero = page
+        .frameLocator(".editor__canvas iframe")
+        .locator(componentSelector("hero"))
+        .first();
+      const box = await hero.boundingBox();
+      if (box === null) throw new Error("The Hero isn't shown");
+      await hero.click({ button: "right", position: { x: 40, y: box.height / 2 } });
+      const menu = await shown(page.getByRole("menu", { name: "Element actions" }));
+      const pointer = box.y + box.height / 2;
+      const { top, needed, windowHeight } = await menu.evaluate((root) => ({
+        top: root.getBoundingClientRect().top,
+        needed: root.scrollHeight + root.getBoundingClientRect().height - root.clientHeight,
+        windowHeight: window.innerHeight,
+      }));
+      // The app's own rule (ElementMenu.tsx): a side fits with a pixel to spare, past the 4 px gap
+      // and, above, the 40 px title bar.
+      if (needed + 1 > windowHeight - pointer - 4 && needed + 1 > pointer - 4 - 40) {
+        expect.soft(top, "lifted to the title bar's foot").toBeGreaterThanOrEqual(39);
+        expect.soft(top, "lifted to the title bar's foot").toBeLessThanOrEqual(60);
+      }
+      return menu;
+    },
+  },
+
+  {
+    name: "a spacing grip's picker, opened on the canvas (#1830)",
+    kind: "menu",
+    open: ({ page }) => openGripPicker(page),
+  },
+
+  // Panels: each side column's tabs, Layers, and the bottom drawer's two.
+  ...["Add", "Undo History", "Version History", "Assistant"].map(
+    (name): FitCase => ({
+      name: `the ${name} panel`,
+      kind: "panel",
+      open: ({ page }) => sideTab(page, "Left", name),
+    }),
+  ),
+  {
+    name: "the Layers panel",
+    kind: "panel",
+    open: async ({ page }) => {
+      const column = await sideTab(page, "Left", "Add");
+      return shown(column.getByRole("tree", { name: "Layers" }));
+    },
+  },
+  {
+    name: "the Edit panel",
+    kind: "panel",
+    open: ({ page }) => selectHero(page),
+  },
+  ...["Site", "Theme", "Media"].map(
+    (name): FitCase => ({
+      name: `the ${name} panel`,
+      kind: "panel",
+      open: ({ page }) => sideTab(page, "Right", name),
+    }),
+  ),
+  {
+    name: "the Site Check panel",
+    kind: "panel",
+    open: async ({ page }) => {
+      await page
+        .getByRole("banner")
+        .getByRole("button", { name: /^Site Check: / })
+        .click();
+      return shown(page.getByRole("region", { name: "Bottom panel" }));
+    },
+  },
+  {
+    name: "the Find and Replace panel",
+    kind: "panel",
+    open: async ({ page }) => {
+      await page.keyboard.press("ControlOrMeta+f");
+      return shown(page.getByRole("region", { name: "Bottom panel" }));
+    },
+  },
+  // A post's: its Date, Summary, Picture and Tags too (#1443). Last, as it adds a Blog to the
+  // site: Add Page › Blog shows its first post, and the Home page is shown again, as the other
+  // cases expect it.
+  {
+    name: "Page Settings for a blog post",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Right", "Site");
+      await panel.getByRole("button", { name: "Add Page" }).click();
+      await page.getByRole("menuitem", { name: "Blog", exact: true }).click();
+      // Its first post shown, which can switch the column to another tab: the Site tab again.
+      const pages = (await sideTab(page, "Right", "Site")).getByRole("list", { name: "Pages" });
+      await expect(pages.getByRole("button", { name: /^Our first post/ }).first()).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      // A page's button is named by its title, then what else it says of the page.
+      await pages.getByRole("button", { name: /^Home/ }).first().click();
+      await expect(pages.getByRole("button", { name: /^Home/ }).first()).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await pageActions(page, "Our first post");
+      await page.getByRole("menuitem", { name: "Page Settings…" }).click();
+      const settings = page.getByRole("dialog", { name: "Settings for “Our first post”" });
+      await expect(settings.getByRole("textbox", { name: "Date" })).toBeVisible();
+      return shown(settings);
+    },
+    changes: pageSettingsTabs,
+  },
+  // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
+  // wrapping up over the canvas toolbar (#1577). Last, as it adds to the Home page: a Section, as the
+  // seeded page has none an element can go in, then Columns in it. The Add panel back on Sections.
+  {
+    name: "the Columns toolbar",
+    kind: "panel",
+    open: async ({ page }) => {
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("tab", { name: "Sections", exact: true }).click();
+      await panel.getByRole("button", { name: "Section", exact: true }).click();
+      await panel.getByRole("tab", { name: "Elements", exact: true }).click();
+      try {
+        await panel.getByRole("button", { name: "Columns", exact: true }).click();
+        return await shown(page.getByRole("toolbar", { name: "Selected element" }));
+      } finally {
+        await panel.getByRole("tab", { name: "Sections", exact: true }).click();
+      }
+    },
+  },
+  // Last of all, as it turns Advanced mode on, which no case before expects: the popover a grip's
+  // picker gives way to for a size in px (C4a, #1830), and its field's message. Measured as a menu
+  // is: one field, with no scroll area or round of Tab stops of its own.
+  {
+    name: "a spacing grip's px popover, in Advanced mode (#1830)",
+    kind: "menu",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+      const menu = await openGripPicker(page);
+      await menu.getByRole("menuitem", { name: "Size in px…" }).click();
+      // The bottom grip's, as openGripPicker opens.
+      const popover = page.getByRole("dialog", { name: "Space inside Bottom" });
+      await expect(popover.getByRole("textbox", { name: "Size in px" })).toBeFocused();
+      return shown(popover);
+    },
+    changes: [
+      {
+        name: "a px it doesn't take",
+        run: async (popover) => {
+          await popover.getByRole("textbox", { name: "Size in px" }).fill("401");
+          await popover.getByRole("textbox", { name: "Size in px" }).press("Enter");
+          await expect(popover.getByText("Use a whole number from 0 to 400.")).toBeVisible();
+        },
+      },
+    ],
+  },
+];
+
+/**
+ * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows
+ * that it's connected. `remove` takes it out again, and its key out of the system's keychain.
+ */
+export async function connectAiApp({ app, page }: Context): Promise<{ remove(): Promise<void> }> {
+  const dialog = page.getByRole("dialog", { name: "AI Apps" });
+  await chooseFromMenu(app, page, "File", "AI Apps…");
+  const allow = dialog.getByRole("checkbox", { name: "Let AI apps connect" });
+  if (!(await allow.isChecked())) await allow.click();
+  await dialog.getByRole("button", { name: "Add AI app" }).click();
+  await dialog.getByRole("radio", { name: "Another app" }).click();
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Test client");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  // From here its key is in the keychain: removed again whatever happens next.
+  let client: Client | undefined;
+  const remove = async () => {
+    try {
+      await client?.close();
+    } finally {
+      await closeAll(page);
+      await chooseFromMenu(app, page, "File", "AI Apps…");
+      await dialog.getByRole("button", { name: "Remove “Test client”" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+      await expect(dialog.getByText("No AI apps yet.")).toBeVisible();
+    }
+  };
+  try {
+    const added = dialog.getByRole("region", { name: "“Test client” is added" });
+    await expect(added.getByText(/You won't see it again/)).toBeVisible();
+    const [address, key] = await added.locator("dd code").allTextContents();
+    if (address === undefined || key === undefined) throw new Error("no address or key shown");
+    await added.getByRole("button", { name: "Done" }).click();
+    client = new Client({ name: "e2e", version: "1" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(address), {
+        requestInit: { headers: { authorization: `Bearer ${key}` } },
+      }),
+    );
+    await client.listTools();
+    // Connected, as AI apps says, before it closes: the title bar's status follows that (a 5 s
+    // wait for the status alone, the dialog closed at once, missed it once on macOS).
+    await expect(dialog.getByText("Connected", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+    await expect(
+      page.getByRole("button", { name: "Connected AI apps: Test client. Open AI apps." }),
+    ).toBeVisible({ timeout: 15_000 });
+  } catch (error) {
+    await remove().catch(() => undefined);
+    throw error;
+  }
+  return { remove };
+}

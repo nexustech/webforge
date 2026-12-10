@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 import { DEVICE_SIZE } from "./prefs.js";
 import { sessionIdSchema } from "./project.js";
 import { type SiteContent, siteContentSchema } from "./site.js";
@@ -166,7 +167,7 @@ export const previewEvents = {
    * or the computer left that network (S9). A phone needs a new address now.
    */
   phoneStopped: { channel: "preview:phone-stopped", args: z.tuple([]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.preview`: the preview server (3.2, F-PV-1). */
 export interface PreviewApi {

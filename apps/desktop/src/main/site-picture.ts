@@ -2,6 +2,7 @@ import type { IpcMain } from "electron";
 import { appEvents } from "../shared/ipc/app.js";
 import { type CapturedWindow, captureArea } from "./canvas-capture.js";
 import { registerIpcHandler } from "./ipc.js";
+import { sendEvent } from "./send-event.js";
 
 /**
  * How long the renderer may take to draw the home page for its picture before it's given up on:
@@ -60,7 +61,7 @@ export function createSitePicture(
       };
       const timer = setTimeout(() => answer(false), timeoutMs);
       waiting.set(id, answer);
-      window.webContents.send(appEvents.sitePicture.channel, id, "draw");
+      sendEvent(window, appEvents.sitePicture, id, "draw");
     });
 
   return {
@@ -76,7 +77,7 @@ export function createSitePicture(
           : undefined;
       } finally {
         if (!window.isDestroyed()) {
-          window.webContents.send(appEvents.sitePicture.channel, id, "done");
+          sendEvent(window, appEvents.sitePicture, id, "done");
         }
       }
     },

@@ -7,6 +7,7 @@ import {
   type RendererErrorKind,
   rendererErrorKindSchema,
 } from "../error-details.js";
+import type { IpcEvent } from "../ipc-event.js";
 import { type EditorUsage, editorUsageSchema } from "../usage.js";
 
 /** Information about the running app. */
@@ -355,7 +356,7 @@ export const appEvents = {
    * (#1525): the renderer offers to save it.
    */
   copyKept: { channel: "app:copy-kept", args: z.tuple([]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.app`. */
 export interface AppApi {

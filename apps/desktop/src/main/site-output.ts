@@ -22,6 +22,7 @@ import { publishDestinationsFeature } from "./publish-destinations-ipc.js";
 import { createKeyFiles, publishCallsFeature, testSignIn } from "./publish-ipc.js";
 import { publishRunFeature } from "./publish-run.js";
 import { createPublishSecrets } from "./publish-secrets.js";
+import { sendEvent } from "./send-event.js";
 import type { SiteFonts } from "./site-fonts.js";
 import type { WorkerProcess } from "./worker-process.js";
 
@@ -80,7 +81,7 @@ export function siteOutput(deps: SiteOutputDeps) {
     },
     networkAddress: phoneAddressFor(deps.packaged),
     hasAddress: (address) => hasAddress(networkInterfaces(), address),
-    phoneStopped: () => mainWindow()?.webContents.send(previewEvents.phoneStopped.channel),
+    phoneStopped: () => sendEvent(mainWindow(), previewEvents.phoneStopped),
   });
   // The export, whose runner Publish shares (ADR 0018 §1).
   const exportFeature = createExportFeature({
@@ -89,7 +90,7 @@ export function siteOutput(deps: SiteOutputDeps) {
     fontsOf: fonts.fontsOf,
     snapshotFor: trustedOnly,
     sendProgress: (operationId, progress) =>
-      mainWindow()?.webContents.send(siteEvents.exportProgress.channel, operationId, progress),
+      sendEvent(mainWindow(), siteEvents.exportProgress, operationId, progress),
     // The site each export call is for (#663): its Media and its export choices.
     site: (sessionId) => session.forSession(sessionId),
     shell: deps.electron.shell,
@@ -143,7 +144,7 @@ export function siteOutput(deps: SiteOutputDeps) {
       fontsOf: fonts.fontsOf,
       runner: exportFeature.runner,
       sendProgress: (operationId, progress) =>
-        mainWindow()?.webContents.send(publishEvents.progress.channel, operationId, progress),
+        sendEvent(mainWindow(), publishEvents.progress, operationId, progress),
       versionsKept: deps.versionsKept,
       flush: deps.flush,
       // So Clean up keeps what a publish under way reaches (4.6).
