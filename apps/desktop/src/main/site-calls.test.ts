@@ -1,6 +1,7 @@
-import type { IpcMain } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import type { ElementClipboard } from "./clipboard.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
@@ -8,10 +9,7 @@ import { siteCallsFeature } from "./site-calls.js";
 
 describe("siteCallsFeature (#985)", () => {
   it("registers the open site's calls once Electron is ready, and nothing before", () => {
-    const channels: string[] = [];
-    const ipc = {
-      handle: (channel: string) => channels.push(channel),
-    } as unknown as Pick<IpcMain, "handle">;
+    const fake = fakeIpc();
     const feature = siteCallsFeature({
       session: {} as ProjectSession,
       dialogs: {} as ProjectDialogs,
@@ -23,16 +21,16 @@ describe("siteCallsFeature (#985)", () => {
       copySecret: vi.fn(),
       choosePostFiles: vi.fn(),
     });
-    expect(channels).toEqual([]);
+    expect(fake.channels()).toEqual([]);
 
-    feature.register?.(ipc, () => true);
+    feature.register?.(fake.ipc, trustedSender);
 
-    expect(channels).toEqual(
+    expect(fake.channels()).toEqual(
       expect.arrayContaining([
-        "project:open",
-        "site:bundle-file",
-        "clipboard:write",
-        "posts:choose-files",
+        ipcContract.openProject.channel,
+        ipcContract.bundleFile.channel,
+        ipcContract.writeClipboard.channel,
+        ipcContract.postsChooseFiles.channel,
       ]),
     );
   });
