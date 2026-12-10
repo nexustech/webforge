@@ -10,6 +10,7 @@ export {
   ReadOnlyProjectError,
   StoreWriteError,
   type StoreWriteErrorCode,
+  VacuumFailedError,
 } from "./errors.js";
 export { type Reclaimable, worthGivingBack } from "./give-back.js";
 export { ProjectStore, type StagedProject } from "./project-store.js";

@@ -56,3 +56,16 @@ export class StoreWriteError extends WebforgeError<StoreWriteErrorCode> {
     super(code, message, options);
   }
 }
+
+/**
+ * A clean-up whose collection committed, and whose VACUUM then failed, such as on a full disk
+ * (#2255): what it collected is gone, but the space wasn't given back. Unlike a
+ * {@link StoreWriteError}, the file changed.
+ */
+export class VacuumFailedError extends WebforgeError<"vacuum-failed"> {
+  override readonly name = "VacuumFailedError";
+
+  constructor(options?: ErrorOptions) {
+    super("vacuum-failed", "The clean-up's VACUUM failed after its collection", options);
+  }
+}

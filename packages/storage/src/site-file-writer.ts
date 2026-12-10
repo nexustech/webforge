@@ -10,7 +10,7 @@ import {
   UPSERT_ASSET,
 } from "./connection.js";
 import { stamped } from "./content-check.js";
-import { ProjectFileError, StoreWriteError } from "./errors.js";
+import { ProjectFileError, StoreWriteError, VacuumFailedError } from "./errors.js";
 import { fileSpace, worthGivingBack } from "./give-back.js";
 import { APPLICATION_ID } from "./schema.js";
 import type { NewAsset } from "./store-types.js";
@@ -172,7 +172,14 @@ export class SiteFileWriter {
           worthGivingBack(free, size) &&
           size - free <= VACUUM_MAX_KEPT_BYTES;
     // VACUUM keeps the header's fingerprint and application id, and writes the rows as they are.
-    if (vacuumed) this.#db.exec("VACUUM");
+    // It fails apart from the collection, which has committed by then: the caller can tell (#2255).
+    if (vacuumed) {
+      try {
+        this.#db.exec("VACUUM");
+      } catch (error) {
+        throw new VacuumFailedError({ cause: error });
+      }
+    }
     return { ...removed, vacuumed, freedBytes: Math.max(0, size - fileSpace(this.#db).fileBytes) };
   }
 
