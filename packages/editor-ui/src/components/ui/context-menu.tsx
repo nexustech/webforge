@@ -48,15 +48,16 @@ export function ContextMenuItem({
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
   }) {
-  // Off with its reason (#2251), never off without one.
-  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
       data-variant={variant}
       {...props}
-      {...off}
-      className={cn(menuStyles.item, inset === true && menuStyles.inset, off.className, className)}
+      {...menuItemOff(
+        { unavailable, reasonShown },
+        cn(menuStyles.item, inset === true && menuStyles.inset),
+        className,
+      )}
     />
   );
 }
@@ -69,14 +70,15 @@ export function ContextMenuCheckboxItem({
   reasonShown,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.CheckboxItem> & MenuItemAvailability) {
-  // Off with its reason (#2251), never off without one.
-  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
       {...props}
-      {...off}
-      className={cn(menuStyles.item, menuStyles.inset, off.className, className)}
+      {...menuItemOff(
+        { unavailable, reasonShown },
+        cn(menuStyles.item, menuStyles.inset),
+        className,
+      )}
     >
       <span className={menuStyles.indicator}>
         <ContextMenuPrimitive.ItemIndicator>
@@ -140,14 +142,15 @@ export function ContextMenuSubTrigger({
   reasonShown,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & MenuItemAvailability) {
-  // Off with its reason (#2251), never off without one.
-  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <ContextMenuPrimitive.SubTrigger
       data-slot="context-menu-sub-trigger"
       {...props}
-      {...off}
-      className={cn(menuStyles.item, menuStyles.subTrigger, off.className, className)}
+      {...menuItemOff(
+        { unavailable, reasonShown },
+        cn(menuStyles.item, menuStyles.subTrigger),
+        className,
+      )}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />

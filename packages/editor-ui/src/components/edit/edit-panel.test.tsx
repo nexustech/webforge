@@ -180,7 +180,10 @@ describe("EditPanel", () => {
         value: "a",
         options: [{ label: "A", value: "a" }],
         changed: true,
-        disabled,
+        // Off as a field always is: with its reason (FieldAvailability).
+        ...(disabled
+          ? { disabled: true, disabledReason: reason("shell.disabled.layoutLocked") }
+          : {}),
       }) as EditPanelField;
     const props = {
       heading: "Heading",

@@ -17,10 +17,9 @@ import type {
   EditPanelField,
   EditPanelProps,
   FieldGroup,
-  GroupAction,
   OptionGroup,
 } from "./edit-panel-types.js";
-import { ChangedDot, FieldRow, marked, resettable } from "./field-row.js";
+import { ChangedDot, FieldRow, marked, resetReason, resettable } from "./field-row.js";
 import type { FieldKind } from "./field-spec.js";
 
 /** The groups of fields that name none (UX-13), by kind; each id is its translation key's. */
@@ -146,11 +145,11 @@ type FieldListProps = Omit<EditPanelProps, "heading" | "fields"> & {
   onCopy(copied: CopiedGroup): void;
 };
 
-/** An Edit panel tab's fields, by option group (UX-13), each group closing, copying and resetting. */
-/** Why a group's action is off, while it is. */
-const whyOff = (action: GroupAction): DisabledReasonText | undefined =>
-  action.unavailable === false ? undefined : action.unavailable;
+/** Why a field found can't be reset, if one was. */
+const resetReasonOf = (field: EditPanelField | undefined) =>
+  field === undefined ? undefined : resetReason(field);
 
+/** An Edit panel tab's fields, by option group (UX-13), each group closing, copying and resetting. */
 export function FieldList({
   idPrefix,
   tab,
@@ -186,19 +185,19 @@ export function FieldList({
       {groups.map(({ key, id, label: name, fields: inGroup }, index) => {
         const actions = groupActions?.(id) ?? [];
         // A run of actions off for one reason shows it once, under the last (UR-13).
-        const actionReasonsShown = reasonsShown(actions, whyOff);
+        const actionReasonsShown = reasonsShown(actions, (action) => action.unavailable);
         // Searching shows every group with a match open.
         const open = query !== "" || !closed.includes(key);
         const changed = inGroup.filter(resettable);
         // Marked as its fields are, with words for a screen reader (#1517).
         const dotted = inGroup.some(marked);
-        // Why Reset Group is off, while it is (#2251): a changed field's own reason, or that
-        // nothing here differs from the default.
+        // Why Reset Group is off, while it is (#2251): why its changed fields can't be reset, or
+        // that nothing here differs from the default.
         const resetOff =
           changed.length > 0
             ? undefined
-            : (inGroup.find((field) => field.changed === true && field.disabledReason !== undefined)
-                ?.disabledReason ?? reason("editPanel.resetGroup.same"));
+            : (resetReasonOf(inGroup.find((field) => field.changed === true)) ??
+              reason("editPanel.resetGroup.same"));
         const resetGroup =
           resetOff === undefined && onResetToDefault !== undefined
             ? () =>
@@ -320,7 +319,7 @@ export function FieldList({
                 <ContextMenuContent>
                   {/* Only where the panel can reset: never an item that's on and does nothing. */}
                   {onResetToDefault === undefined ? null : (
-                    <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetGroup}>
+                    <ContextMenuItem unavailable={resetOff} onSelect={resetGroup}>
                       <LabelWithReason name={t("editPanel.resetGroup")} reason={resetOff} />
                     </ContextMenuItem>
                   )}
@@ -333,13 +332,13 @@ export function FieldList({
                   {actions.map((action, index) => (
                     <ContextMenuItem
                       key={action.label}
-                      unavailable={action.unavailable ?? false}
+                      unavailable={action.unavailable}
                       reasonShown={actionReasonsShown[index]}
                       onSelect={() => action.onSelect()}
                     >
                       <LabelWithReason
                         name={action.label}
-                        reason={whyOff(action)}
+                        reason={action.unavailable}
                         shown={actionReasonsShown[index] ?? true}
                       />
                     </ContextMenuItem>

@@ -50,8 +50,8 @@ export function reasonlessItems(menu: Locator): Promise<string[]> {
         return;
       }
       // Under it, or under a later item of its run.
-      for (const [at, next] of rows.slice(index).entries()) {
-        if (at > 0 && !sameRun(row, next)) break;
+      for (const next of rows.slice(index)) {
+        if (!sameRun(row, next)) break;
         if (shownReason(next) === why) return;
       }
       faults.push(`"${nameOf(row)}" is off for a reason no item of its run shows: ${why}`);

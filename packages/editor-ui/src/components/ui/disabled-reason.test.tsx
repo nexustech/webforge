@@ -114,21 +114,27 @@ describe("reasonsShown (#2187; product owner, 9 Dec 2026)", () => {
 
 describe("menuItemOff (#2251)", () => {
   it("leaves an available item as it is", () => {
-    expect(menuItemOff({})).toEqual({});
-    expect(menuItemOff({ unavailable: false })).toEqual({});
+    expect(menuItemOff({}, "row")).toEqual({ className: "row" });
+    expect(menuItemOff({ unavailable: false }, "row")).toEqual({ className: "row" });
   });
 
   it("turns an item off with its reason: described by it, its row grown for the reason's line", () => {
-    expect(menuItemOff({ unavailable: PASTE })).toEqual({
+    expect(menuItemOff({ unavailable: PASTE }, "row")).toEqual({
       disabled: true,
-      ...reasonRow(PASTE),
+      "aria-description": PASTE,
+      className: `row ${reasonRow(PASTE).className}`,
     });
   });
 
+  it("lets the caller's classes win over the reason's row", () => {
+    expect(menuItemOff({ unavailable: PASTE }, "h-6", "h-8").className).toBe("min-h-6 py-0.5 h-8");
+  });
+
   it("keeps the description, not the taller row, where another item of its run shows the reason", () => {
-    expect(menuItemOff({ unavailable: PASTE, reasonShown: false })).toEqual({
+    expect(menuItemOff({ unavailable: PASTE, reasonShown: false }, "row")).toEqual({
       disabled: true,
       "aria-description": PASTE,
+      className: "row",
     });
   });
 });

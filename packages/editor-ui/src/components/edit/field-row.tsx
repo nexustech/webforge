@@ -1,4 +1,4 @@
-import { reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
@@ -103,9 +103,20 @@ function withMatch(label: string, query: string): ReactNode {
   );
 }
 
+/**
+ * Why a field can't be reset to its default, or nothing where it can (R11, #2251): its own reason
+ * while it's off, or that it's already the default (the theme's look, where it resets to that).
+ */
+export function resetReason(field: EditPanelField): DisabledReasonText | undefined {
+  if (field.disabled === true) return field.disabledReason;
+  if (field.changed === true) return undefined;
+  return reason(
+    field.resetLabel === undefined ? "editPanel.resetField.same" : "editPanel.resetToLook.same",
+  );
+}
+
 /** A field the person can reset to its default: changed, and not disabled (R11). */
-export const resettable = (field: EditPanelField) =>
-  field.changed === true && field.disabled !== true;
+export const resettable = (field: EditPanelField) => resetReason(field) === undefined;
 
 /**
  * A field whose value is set where it's being edited, rather than coming from the theme (#1517):
@@ -176,16 +187,8 @@ export function FieldRow({
       ? undefined
       : `${id}-help`;
   const errorId = field.error === undefined ? undefined : `${id}-error`;
-  // Why Reset is off, while it is (#2251): the field's own reason, or that it's already the default.
-  const resetOff =
-    field.disabledReason ??
-    (field.changed === true
-      ? undefined
-      : reason(
-          field.resetLabel === undefined
-            ? "editPanel.resetField.same"
-            : "editPanel.resetToLook.same",
-        ));
+  // Why Reset is off, while it is (#2251).
+  const resetOff = resetReason(field);
   const resetField =
     resetOff === undefined && onResetToDefault !== undefined
       ? () => onResetToDefault([field.name])
@@ -275,7 +278,7 @@ export function FieldRow({
         {/* Reset only where the panel can reset: never an item that's on and does nothing. */}
         {onResetToDefault === undefined ? null : (
           <ContextMenuContent>
-            <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetField}>
+            <ContextMenuItem unavailable={resetOff} onSelect={resetField}>
               <LabelWithReason
                 name={field.resetLabel ?? t("editPanel.resetField")}
                 reason={resetOff}

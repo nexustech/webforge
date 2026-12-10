@@ -64,14 +64,23 @@ export type MenuItemAvailability = {
   readonly reasonShown?: boolean | undefined;
 };
 
-/** The props a menu item gives its Radix item from its {@link MenuItemAvailability}. */
-export function menuItemOff({ unavailable, reasonShown = true }: MenuItemAvailability): {
+/**
+ * The props a menu item gives its Radix item from its {@link MenuItemAvailability}: off with its
+ * reason, never off without one. Its classes are the item's own (`base`), then the reason's row,
+ * then the caller's (`className`), which win.
+ */
+export function menuItemOff(
+  { unavailable, reasonShown = true }: MenuItemAvailability,
+  base: string,
+  className?: string,
+): {
   readonly disabled?: true;
-  readonly className?: string;
+  readonly className: string;
   readonly "aria-description"?: string;
 } {
-  if (unavailable === undefined || unavailable === false) return {};
-  return { disabled: true, ...reasonRow(unavailable, reasonShown) };
+  if (unavailable === undefined || unavailable === false) return { className: cn(base, className) };
+  const row = reasonRow(unavailable, reasonShown);
+  return { disabled: true, ...row, className: cn(base, row.className, className) };
 }
 
 /**

@@ -90,7 +90,7 @@ export type GroupAction = {
   /** Translated: "Apply Look to Every Button on This Page". */
   readonly label: string;
   /** Why it's off, while it is (UR-11, #2251): shown under it, greyed out. */
-  readonly unavailable?: false | DisabledReasonText | undefined;
+  readonly unavailable?: DisabledReasonText | undefined;
   onSelect(): void;
 };
 
