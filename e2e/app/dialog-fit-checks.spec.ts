@@ -184,8 +184,32 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
       /rule 5: an error shown: its top moved from [\d.]+ to [\d.]+/,
     );
 
-    // 6: a title bar control reaching under the window's own buttons.
+    // 6: a title bar control starting under the window's own buttons on the left, as macOS's
+    // traffic lights are (#1549). On every system, the area's left edge set past the leftmost
+    // control, as Windows' and Linux's start at 0; on macOS, a control placed under them too.
     await closeAll(page);
+    const bar = await titleBarLayout(page, "99 to fix");
+    expectCaught(
+      titleBarFaults({ ...bar, start: bar.furthestLeft + 10 }),
+      6,
+      /rule 6: .* starts at [\d.]+, left of the window controls' area at [\d.]+/,
+    );
+    if (process.platform === "darwin") {
+      await page.getByRole("banner").evaluate((header) => {
+        const under = document.createElement("button");
+        under.textContent = "Under the lights";
+        under.style.cssText = "position: fixed; left: 0; top: 0; width: 20px; overflow: hidden";
+        header.append(under);
+      });
+      expectCaught(
+        titleBarFaults(await titleBarLayout(page, "99 to fix")),
+        6,
+        /rule 6: Under the lights starts at 0, left of the window controls' area/,
+      );
+      await page.getByRole("banner").evaluate((header) => header.lastElementChild?.remove());
+    }
+
+    // 6: a title bar control reaching under the window's own buttons on the right.
     await page.getByRole("banner").evaluate((header) => {
       const wide = document.createElement("button");
       wide.textContent = "Too wide";

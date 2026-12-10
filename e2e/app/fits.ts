@@ -371,6 +371,8 @@ export function titleBarLayout(page: Page, count: string) {
       overlay?.visible === true
         ? overlay.getTitlebarAreaRect().right
         : document.documentElement.clientWidth;
+    // Where the page's room starts: after macOS's traffic lights, on the left (#1549); 0 elsewhere.
+    const start = overlay?.visible === true ? overlay.getTitlebarAreaRect().left : 0;
     // Each control: a button, a menu's title or a choice, not one holding another.
     const controls = [
       ...header.querySelectorAll<HTMLElement>("button, [role='menuitem'], [role='radio']"),
@@ -398,9 +400,20 @@ export function titleBarLayout(page: Page, count: string) {
           : far,
       undefined,
     );
+    // And the control that starts furthest left, against the area's left edge.
+    const leftmost = controls.reduce<HTMLElement | undefined>(
+      (near, each) =>
+        near === undefined || each.getBoundingClientRect().left < near.getBoundingClientRect().left
+          ? each
+          : near,
+      undefined,
+    );
     return {
       searchWidth: searchBox?.getBoundingClientRect().width ?? 0,
       room,
+      start,
+      furthestLeft: leftmost?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY,
+      leftmost: leftmost?.getAttribute("aria-label") ?? leftmost?.textContent ?? "",
       publishRight: publish?.getBoundingClientRect().right ?? Number.POSITIVE_INFINITY,
       furthestRight: furthest?.getBoundingClientRect().right ?? 0,
       furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
@@ -427,6 +440,12 @@ export function titleBarFaults(layout: TitleBarLayout): FitFault[] {
     faults.push({
       rule: 6,
       says: `the bar scrolls sideways: ${layout.scrollWidth} in ${layout.clientWidth}`,
+    });
+  }
+  if (layout.furthestLeft < layout.start - 0.5) {
+    faults.push({
+      rule: 6,
+      says: `${layout.leftmost} starts at ${layout.furthestLeft}, left of the window controls' area at ${layout.start}`,
     });
   }
   if (layout.furthestRight > layout.room + 0.5) {
