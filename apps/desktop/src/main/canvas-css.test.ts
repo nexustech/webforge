@@ -1,9 +1,11 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { sampleSite } from "@webforge/test-utils";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { createCanvasStyles, registerCanvasHandlers } from "./canvas-css.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 const request = (candidates: string[]) => ({
@@ -296,31 +298,25 @@ describe("createCanvasStyles' item HTML (3.14)", () => {
 
 describe("registerCanvasHandlers", () => {
   it("compiles for the app's own page only", async () => {
-    type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-    const handlers = new Map<string, Handler>();
-    const ipc = {
-      handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-    } as unknown as Pick<IpcMain, "handle">;
+    const fake = fakeIpc();
     const compile = vi.fn(async () => ({ status: "failed" }) as const);
-    registerCanvasHandlers(ipc, (url) => url === "file:///app", {
+    registerCanvasHandlers(fake.ipc, trustedSender, {
       compileCss: compile,
       classCatalogue: vi.fn(),
       classCss: vi.fn(),
       itemHtml: vi.fn(),
       start: vi.fn(),
     });
-    const handler = handlers.get("canvas:compile-css");
-    const from = (url: string) => ({ senderFrame: { url } }) as unknown as IpcMainInvokeEvent;
-
-    await expect(handler?.(from("file:///app"), request(["btn"]))).resolves.toEqual({
+    await expect(fake.invoke(ipcContract.compileCanvasCss, request(["btn"]))).resolves.toEqual({
       status: "failed",
     });
-    await expect(handler?.(from("https://evil.example"), request([]))).rejects.toThrow(
-      "ipc-failed",
-    );
     await expect(
-      handler?.(from("file:///app"), { theme: { name: "Bad Theme" } }),
-    ).rejects.toThrow();
+      fake.invokeFrom("https://evil.example", ipcContract.compileCanvasCss, request([])),
+    ).rejects.toThrow(IPC_FAILED);
+    // A request the contract refuses, sent as it is.
+    await expect(
+      fake.invokeRaw(ipcContract.compileCanvasCss, { theme: { name: "Bad Theme" } }),
+    ).rejects.toThrow(IPC_FAILED);
     expect(compile).toHaveBeenCalledOnce();
   });
 });

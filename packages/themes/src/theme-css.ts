@@ -639,7 +639,7 @@ type ValueToken = (typeof VALUE_TOKENS)[number];
  * {@link VALUE_TOKENS}, and only those, each checked against its token's type. A token added to
  * the list fails to compile until its value is here.
  */
-const DEFAULT_VALUES: Pick<ThemeTokens, ValueToken> = {
+const DEFAULT_VALUES: Readonly<Required<Pick<ThemeTokens, ValueToken>>> = {
   colors: DEFAULT_THEME.colors,
   scheme: DEFAULT_THEME.scheme,
   radius: DEFAULT_THEME.radius,

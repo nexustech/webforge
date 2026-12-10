@@ -1,7 +1,8 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ANSWER_WITHIN_MS } from "../shared/ipc/ai.js";
+import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import type { AiWindow } from "./ai-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type BriefTemplate, briefProblem, createSiteBriefs, siteChoices } from "./site-brief.js";
 
 const TRADES: BriefTemplate = {
@@ -21,8 +22,6 @@ const brief = {
   name: "Rapidfix Vehicle Repair",
   colours: { colour: "#c62828" },
 } as const;
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 /** Briefs over a fake window, which records what it's sent and can start over. */
 function setUp(options: { window?: boolean; timeoutMs?: number; answerWithinMs?: number } = {}) {
@@ -45,21 +44,13 @@ function setUp(options: { window?: boolean; timeoutMs?: number; answerWithinMs?:
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     ...(options.answerWithinMs === undefined ? {} : { answerWithinMs: options.answerWithinMs }),
   });
-  const handlers = new Map<string, Handler>();
-  briefs.register(
-    { handle: (name: string, handler: Handler) => handlers.set(name, handler) } as unknown as Pick<
-      IpcMain,
-      "handle"
-    >,
-    () => true,
-  );
-  /** The window says what became of brief `id`. */
-  const answer = (id: unknown, outcome: string) =>
-    handlers.get("ai:brief-answer")?.(
-      { senderFrame: { url: "app" } } as IpcMainInvokeEvent,
-      id,
-      outcome,
-    );
+  const fake = fakeIpc();
+  briefs.register(fake.ipc, trustedSender);
+  /** The window says what became of brief `id`, an id main sent it (#1981). */
+  const answer = (id: unknown, outcome: IpcRequest<"aiBriefAnswer">[1]) => {
+    if (typeof id !== "number") throw new Error(`Not a brief's id: ${String(id)}`);
+    return fake.invoke(ipcContract.aiBriefAnswer, id, outcome);
+  };
   return {
     briefs,
     sent,
@@ -129,7 +120,7 @@ describe("a brief, shown to the person (4.12a, AIB-5)", () => {
     ["declined", "declined"],
     ["refused", "refused"],
     ["busy", "busy"],
-  ])("answers %s when the window says so", async (outcome, status) => {
+  ] as const)("answers %s when the window says so", async (outcome, status) => {
     const { briefs, sent, answer } = setUp();
     const asked = briefs.ask(brief, "Claude");
     await vi.waitFor(() => expect(sent).toHaveLength(1));
