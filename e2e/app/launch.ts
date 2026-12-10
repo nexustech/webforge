@@ -257,30 +257,72 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     ProjectStore.create(sitePath, { name: "My site" }).close();
     args.push(sitePath);
   }
-  const app = await electron.launch({
-    executablePath,
-    args: [desktopDir, `--user-data-dir=${userData}`, ...args],
-    cwd: desktopDir,
-    env: { ...env, ...options.env },
-  });
-  let child: ChildProcess | undefined;
-  try {
-    child = app.process();
-  } catch {
-    // Playwright's app has no process once it has closed by itself, as in closingWithin.
-  }
-  sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
-  if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
   const temporary = [
     ...(options.userDataDir === undefined ? [userData] : []),
     ...(siteDir === undefined ? [] : [siteDir]),
   ];
+  const app = await removedIfItThrows(temporary, () =>
+    electron.launch({
+      executablePath,
+      args: [desktopDir, `--user-data-dir=${userData}`, ...args],
+      cwd: desktopDir,
+      env: { ...env, ...options.env },
+    }),
+  );
   if (temporary.length > 0) {
     app.on("close", () => {
       for (const folder of temporary) void removeWhenFree(folder);
     });
   }
-  return closingWithin(app);
+  // The bounded close first, so a step after the launch that throws can close it (#2292).
+  const closing = closingWithin(app);
+  return closedIfItThrows(closing, async () => {
+    let child: ChildProcess | undefined;
+    try {
+      child = app.process();
+    } catch {
+      // Playwright's app has no process once it has closed by itself, as in closingWithin.
+    }
+    sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
+    if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
+  });
+}
+
+/**
+ * `launching`'s result, or, if it throws, `folders` removed before its error goes on: a launch
+ * that never started has no close to remove them (#2292).
+ */
+export async function removedIfItThrows<T>(
+  folders: readonly string[],
+  launching: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await launching();
+  } catch (error) {
+    for (const folder of folders) void removeWhenFree(folder);
+    throw error;
+  }
+}
+
+/**
+ * `app` once `steps` have run, or, if one throws, `app` closed and the step's own error thrown on:
+ * an app started and never returned would run on past its test, holding its folders (#2292). A
+ * close that fails is said in the log, never in the step's error's place.
+ */
+export async function closedIfItThrows<App extends { close(): Promise<void> }>(
+  app: App,
+  steps: () => Promise<void>,
+): Promise<App> {
+  try {
+    await steps();
+    return app;
+  } catch (error) {
+    await app.close().catch((failed: unknown) => {
+      const said = failed instanceof Error ? failed.message.split("\n")[0] : String(failed);
+      console.log(`[launch] the app wasn't closed after its start failed: ${said}`);
+    });
+    throw error;
+  }
 }
 
 /** The prefix of main's start-up marks (`markStartup` in main's startup-timing.ts). */
