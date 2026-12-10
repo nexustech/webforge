@@ -153,13 +153,20 @@ function buildersOf(
 const shown = (devices: readonly DeviceClasses[]) =>
   devices.map(({ device, same }) => `${device}: ${same || "none"}`).join(", ");
 
+/** How a field set per device draws: by one builder, both, or neither. */
+type Drawn =
+  | "mobileFirstClasses"
+  | "rangeClasses"
+  | "mobileFirstClasses and rangeClasses"
+  | "neither";
+
 /**
  * Shared fields known not to draw per device as their set does, each with its issue and how it
  * draws now ("neither", "mobileFirstClasses", or both "and"): the test fails on any change, a fix
  * or a fault turning into another, until its entry is changed or taken out. None now: #2281's inner
  * shadow drew by neither until it was fixed.
  */
-const KNOWN: Readonly<Record<string, { readonly issue: string; readonly builders: string }>> = {};
+const KNOWN: Readonly<Record<string, { readonly issue: string; readonly builders: Drawn }>> = {};
 
 describe("the classes of a value set per device (#2196)", () => {
   it("are given for every device, by every value of every responsive field that builds them mobile first", () => {
@@ -284,7 +291,10 @@ describe("the classes of a value set per device (#2196)", () => {
             .find((each) => each.length > 0) ?? [];
         const drawsByRanges = builders.length === 1 && builders[0] === "rangeClasses";
         const known = KNOWN[`${set}.${name}`];
-        const drawn = builders.join(" and ") || "neither";
+        const drawn: Drawn =
+          builders.length === 2
+            ? "mobileFirstClasses and rangeClasses"
+            : (builders[0] ?? "neither");
         if (known !== undefined) {
           if (drawn !== known.builders) {
             wrong.push(
@@ -292,9 +302,7 @@ describe("the classes of a value set per device (#2196)", () => {
             );
           }
         } else if (!drawsByRanges) {
-          wrong.push(
-            `${set}'s ${name} (on a ${type}) draws per device by ${builders.join(" and ") || "neither builder"}`,
-          );
+          wrong.push(`${set}'s ${name} (on a ${type}) draws per device by ${drawn}`);
         }
       }
     }

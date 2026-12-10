@@ -33,6 +33,10 @@ let browser: Browser | undefined;
 
 test.describe.configure({ mode: "serial" });
 test.skip(!runs, "Installs Webforge: Windows with WEBFORGE_E2E_INSTALL=1 only");
+// Quarantined, the whole file, so its install, uninstall and folder removal don't run either: its
+// worker exited unexpectedly on Windows CI (#2301). It runs on Windows only, so while this stands
+// the auto-update path has no E2E test.
+test.fixme(process.platform === "win32", "flaky on Windows CI: #2301");
 
 /**
  * Builds the NSIS installer of `version` from the e2e build in `out/` (the desktop app's
