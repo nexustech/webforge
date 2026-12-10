@@ -61,6 +61,12 @@ export type DeviceClasses = {
  * Each device's classes mobile first, smallest device first in `devices`: Mobile's as they are, then
  * each larger device's with its variant (`md:`, `lg:`) where they differ from the device before.
  * Every device must give each class it sets a class of its own, so a larger one can undo it.
+ * Its callers do (#2196): a value set per device always has a Desktop value (`responsiveSchema`),
+ * and no value of a responsive field drawn this way gives a device no classes while another has
+ * some. `responsive-classes.callers.test.ts` checks that for every component's own fields, and
+ * that the fields components share (Appearance's, a hover's) draw through {@link rangeClasses}
+ * only, never this. It checks for empty class lists, not that a larger device's classes undo every
+ * property a smaller one's set.
  */
 export function mobileFirstClasses(devices: readonly DeviceClasses[]): string[] {
   const parts: string[] = [];
