@@ -1054,6 +1054,82 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
     await answered.close();
   });
 
+  it("moves the suggestion's mark after a Clean up whose collection committed, and only then (#2255)", async () => {
+    const cases = [
+      [{ status: "cleaned", blobs: 0, bytes: 0, assets: 0, vacuumed: true, freedBytes: 0 }, true],
+      // Its VACUUM failed after the collection committed: nothing of this sitting is left over.
+      [{ status: "failed", collected: true }, true],
+      // Its collection failed and rolled back: this sitting's leftovers are still there.
+      [{ status: "failed" }, false],
+    ] as const;
+    for (const [index, [answer, moves]] of cases.entries()) {
+      const inline = inlineStorageWriter();
+      const answering: StorageWriter = {
+        ...inline,
+        ask: async (type, request) =>
+          type === "clean-up" ? writerOutcome(type, answer) : inline.ask(type, request),
+      };
+      let made: ProjectStore | undefined;
+      const watched = sessionForTest(
+        {},
+        {
+          writer: answering,
+          createStore: (path, name) => {
+            made = ProjectStore.create(path, { name });
+            return made;
+          },
+        },
+      );
+      await watched.create(join(dir, `Mark ${index}.wforge`));
+      if (made === undefined) throw new Error("No store made");
+      const noted = vi.spyOn(made, "noteCleanedUp");
+
+      await watched.cleanUp(watched.current()?.sessionId ?? "");
+
+      expect(noted, JSON.stringify(answer)).toHaveBeenCalledTimes(moves ? 1 : 0);
+      await watched.close();
+    }
+  });
+
+  it("measures what Clean up would give back keeping what Clean up keeps (#2255)", async () => {
+    const inline = inlineStorageWriter();
+    const cleanUpKeeps: string[][] = [];
+    const recording: StorageWriter = {
+      ...inline,
+      ask: async (type, request) => {
+        if (type === "clean-up" && "keep" in request) cleanUpKeeps.push([...(request.keep ?? [])]);
+        return inline.ask(type, request);
+      },
+    };
+    let made: ProjectStore | undefined;
+    const watched = sessionForTest(
+      {},
+      {
+        writer: recording,
+        createStore: (path, name) => {
+          made = ProjectStore.create(path, { name });
+          return made;
+        },
+      },
+    );
+    await watched.create(join(dir, "Same keep.wforge"));
+    if (made === undefined) throw new Error("No store made");
+    const measured = vi.spyOn(made, "reclaimable");
+    // Something Undo can bring back, which both keep.
+    const code = new TextEncoder().encode("window.kept = 1;");
+    const stored = await scoped(watched).storeBlobs([{ data: code, mime: "text/javascript" }]);
+    expect(stored.status).toBe("stored");
+    const sessionId = watched.current()?.sessionId ?? "";
+
+    await watched.forSession(sessionId).listVersions();
+    await watched.cleanUp(sessionId);
+
+    const [listKeep] = measured.mock.calls.at(-1) ?? [];
+    expect([...(listKeep ?? [])].sort()).toEqual([...(cleanUpKeeps[0] ?? [])].sort());
+    expect(cleanUpKeeps[0]?.length).toBeGreaterThan(0);
+    await watched.close();
+  });
+
   it("tells the close's clean-up when the opening saved a change, and only then (#2247, #661)", async () => {
     const inline = inlineStorageWriter();
     const closes: unknown[] = [];

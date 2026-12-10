@@ -173,7 +173,11 @@ const cleanUpOutcomeSchema = z.discriminatedUnion("status", [
     /** How many bytes the file gave back to the disk. */
     freedBytes: z.number().int().nonnegative(),
   }),
-  z.strictObject({ status: z.literal("failed") }),
+  /**
+   * Not cleaned. `collected` when its collection committed and only the VACUUM after it failed
+   * (a full disk, #2255): nothing it would remove is left, but the space wasn't given back.
+   */
+  z.strictObject({ status: z.literal("failed"), collected: z.literal(true).exactOptional() }),
 ]);
 
 /** See {@link cleanUpOutcomeSchema}. */

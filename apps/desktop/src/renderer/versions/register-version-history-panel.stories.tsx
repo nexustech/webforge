@@ -35,12 +35,15 @@ const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
   );
 
 /**
- * The height Version History has in a 960 × 600 window, the app's smallest, at 100% text: about
- * 285 px under Undo History in the left column's bottom (#2247's review). The panels' box adds its
- * padding (12 px a side) around it.
+ * The height Version History's panel has in a 960 × 600 window, the app's smallest, measured in the
+ * built app (#2255): 307 CSS px, opened from the folded left column. At 125% text the smallest
+ * window is 1200 × 750 where the screen's work area allows it (`zoomedMinimumSize` caps it below
+ * that on a smaller screen); that window lays out as 960 × 600 does, so it's 307 CSS px there too,
+ * drawn at 384.
  */
-const SLOT_AT_960 = 285;
-const PADDING = 24;
+const PANEL_AT_960 = 307;
+/** What the story's box adds around the panel: its title row (the app's tab row) and padding. */
+const AROUND = 30 + 24;
 
 /**
  * A site with the person's own versions and {appName}'s, newest first. The longest content (#1867):
@@ -111,20 +114,14 @@ export const At125: Story = {
  */
 export const CleanUpSuggested: Story = storyOf(
   { ...LISTED, cleanUpFrees: 12_582_912 },
-  { height: SLOT_AT_960 + PADDING },
+  { height: PANEL_AT_960 + AROUND },
 );
 
-/**
- * The same at 125% interface text: the window's zoom, so the slot holds 285 / 1.25 CSS pixels,
- * drawn at 285.
- */
+/** The same at 125% interface text: the same CSS height, drawn a quarter larger. */
 export const CleanUpSuggestedAt125: Story = {
   render: () => (
     <div style={{ zoom: 1.25 }}>
-      {storyOf(
-        { ...LISTED, cleanUpFrees: 12_582_912 },
-        { height: Math.round(SLOT_AT_960 / 1.25) + PADDING },
-      ).render()}
+      {storyOf({ ...LISTED, cleanUpFrees: 12_582_912 }, { height: PANEL_AT_960 + AROUND }).render()}
     </div>
   ),
 };
