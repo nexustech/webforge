@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import { FORMAT_VERSION } from "@webforge/storage";
-import { desktopDir, desktopVersion, launchDesktopApp } from "./launch.js";
+import { desktopDir, desktopVersion, launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 
@@ -26,6 +26,10 @@ test.beforeAll(async () => {
     }
   });
   await page.waitForLoadState("domcontentloaded");
+  // The launcher's site open in the editor, before any check (#2250): the window's title names it
+  // once the editor has mounted with it, and a Windows runner can take far longer than an
+  // `expect`'s 5 s to get there (ADR 0014), so each check waits for the open, not a guess at it.
+  await waitForCanvas(page);
 });
 
 const siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-"));
@@ -38,8 +42,9 @@ test.afterAll(async () => {
 
 test.describe("desktop shell", () => {
   test("opens a window showing Webforge and the version from the main process", async () => {
-    // With a site open, the window's title names it (#1016): app.windowTitle, "{site} - {appName}".
-    // The launcher's new site is always "My site".
+    // With a site open, the window's title names it (#1016): app.windowTitle, "{site} - {appName}",
+    // set as the editor mounts with it, which `beforeAll` waits for. The launcher's new site is
+    // always "My site".
     await expect(page).toHaveTitle("My site - Webforge");
     await expect(page.getByRole("heading", { level: 1, name: "Webforge" })).toBeAttached();
     // The version travels main → IPC → preload → renderer, so this proves the whole round trip.
