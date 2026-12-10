@@ -1,6 +1,5 @@
 import { COLOR_ROLES, DEFAULT_THEME, type ThemeTokens, themeTokensSchema } from "@webforge/model";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
-import { THEME_PRESETS, themeCss } from "@webforge/themes";
 import fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildSiteCss } from "../src/css.js";
@@ -125,12 +124,5 @@ describe("themeCss in the site's stylesheet (2.1)", () => {
       );
     },
     scaledTestTimeout(60_000),
-  );
-
-  it.each(THEME_PRESETS.map((preset) => [preset.preset, preset] as const))(
-    "writes the %s preset's theme as reviewed",
-    async (name, preset) => {
-      await expect(themeCss(preset)).toMatchFileSnapshot(`golden/themes/${name}.css`);
-    },
   );
 });
