@@ -302,7 +302,7 @@ export function ListField({
       <Button
         variant="ghost"
         size="sm"
-        className="self-start"
+        place="self-start"
         data-list-add
         unavailable={off}
         onClick={() => {

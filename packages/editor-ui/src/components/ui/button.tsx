@@ -66,6 +66,12 @@ export type ButtonProps = Omit<ComponentProps<"button">, "title" | "disabled"> &
      * coming and going keeps the button's tooltip wrapper.
      */
     readonly unavailable?: false | DisabledReasonText;
+    /**
+     * Where the button sits in its parent's layout (`self-start`, `ml-auto`, `w-full`): on its
+     * tooltip's wrapper while it has one (given `unavailable`), which takes its place in the
+     * layout, else on the button (#2187). Classes in `className` style the button inside it.
+     */
+    readonly place?: string;
   };
 
 /** The keys that press a button or open a menu from its trigger. */
@@ -80,6 +86,7 @@ export function Button({
   type = "button",
   tooltip,
   unavailable,
+  place,
   onClick,
   onPointerDown,
   onKeyDown,
@@ -93,7 +100,13 @@ export function Button({
       data-slot="button"
       // Its kind, for the footer rule's check (#1444): `default` when none is given.
       data-variant={variant ?? "default"}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({
+          variant,
+          size,
+          className: unavailable === undefined ? cn(place, className) : className,
+        }),
+      )}
       {...(asChild ? {} : { type })}
       {...props}
       {...(unavailable === undefined ? {} : { "aria-disabled": off !== undefined })}
@@ -122,6 +135,7 @@ export function Button({
       // What it does, then why it's off (UR-11), as every control's tooltip says it.
       tooltip={tipWithReason(tooltip, off)}
       disableable={unavailable !== undefined}
+      {...(unavailable === undefined ? {} : { className: place })}
     >
       {button}
     </WithTooltip>

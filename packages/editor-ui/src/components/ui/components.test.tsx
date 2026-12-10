@@ -507,6 +507,28 @@ describe("Tooltip", () => {
     expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
+  it("places a button by its tooltip's wrapper while it has one, else by itself (#2187)", () => {
+    render(
+      <div>
+        <Button place="ml-auto" className="gap-3" unavailable={false}>
+          Add
+        </Button>
+        <Button place="self-start" className="gap-3">
+          Browse
+        </Button>
+      </div>,
+    );
+    // Its wrapper takes its place in the row: on the button, `ml-auto` would push nothing.
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add.parentElement?.classList.contains("ml-auto")).toBe(true);
+    expect(add.classList.contains("ml-auto")).toBe(false);
+    expect(add.classList.contains("gap-3")).toBe(true);
+    // With no wrapper, the button itself.
+    const browse = screen.getByRole("button", { name: "Browse" });
+    expect(browse.classList.contains("self-start")).toBe(true);
+    expect(browse.classList.contains("gap-3")).toBe(true);
+  });
+
   it("keeps an unavailable button reachable, saying why, and ignores its clicks (#1517)", async () => {
     const onClick = vi.fn();
     const user = userEvent.setup();

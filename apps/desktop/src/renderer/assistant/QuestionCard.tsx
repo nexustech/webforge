@@ -80,6 +80,7 @@ export function QuestionCard({
                 <Button
                   size="sm"
                   variant={index === 0 ? "default" : "outline"}
+                  place="w-full"
                   className="h-auto min-h-7 w-full justify-between gap-2 whitespace-normal py-1 text-left"
                   unavailable={busy && reason("assistant.answering.reason")}
                   onClick={() => choose(each)}

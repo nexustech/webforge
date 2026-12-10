@@ -59,6 +59,7 @@ export function IconField({
           type="button"
           size="sm"
           variant="outline"
+          place="min-w-0 max-w-full shrink"
           className="min-w-0 max-w-full shrink"
           // "Icon, Choose an icon…": the field's label, then what the button does.
           aria-labelledby={`${labelId} ${actionId}`}

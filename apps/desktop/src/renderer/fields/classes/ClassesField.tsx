@@ -219,7 +219,7 @@ export function ClassesField({
         type="button"
         size="sm"
         variant="outline"
-        className="self-start"
+        place="self-start"
         aria-haspopup="dialog"
         unavailable={
           disabledReason ?? (catalogue === undefined && reason("editPanel.classes.browse.reading"))

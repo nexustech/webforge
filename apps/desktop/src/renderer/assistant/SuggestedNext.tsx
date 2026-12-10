@@ -31,6 +31,7 @@ export function SuggestedNext({ suggestions, busy, onSend }: SuggestedNextProps)
             <Button
               size="sm"
               variant="outline"
+              place="w-full"
               className="h-auto min-h-7 w-full justify-start whitespace-normal py-1 text-left"
               aria-label={t("assistant.suggestions.send", { suggestion })}
               // Sending one starts a reply, which the others wait for.

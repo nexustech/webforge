@@ -81,7 +81,7 @@ export function WhileAwayDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="self-start"
+                place="self-start"
                 unavailable={undoing !== undefined && reason("ai.away.undoing")}
                 onClick={() => onUndoAll(app)}
               >

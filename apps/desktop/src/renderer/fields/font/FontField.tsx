@@ -115,7 +115,6 @@ async function browsed(fonts: () => FontsApi): Promise<Browse> {
 export function FontField({
   id,
   labelId,
-  disabled = false,
   disabledReason,
   value,
   onChange,
@@ -213,7 +212,9 @@ export function FontField({
         type="button"
         size="sm"
         variant="outline"
-        className="min-w-0 justify-start"
+        // Across the column: its tooltip's wrapper stretches there, and the button fills it.
+        place="min-w-0"
+        className="w-full min-w-0 justify-start"
         // "Headings, Inter": the field's label, then the font.
         aria-labelledby={`${labelId} ${actionId}`}
         aria-describedby={status === null ? undefined : statusId}
