@@ -84,6 +84,11 @@ const listResultSchema = z.discriminatedUnion("status", [
     versions: z.array(versionSummarySchema),
     /** What all the versions keep that the site itself doesn't. */
     bytes: z.int().nonnegative(),
+    /**
+     * What Clean up would give back to the disk, when that's worth suggesting (#2247): the same
+     * measure as a close's VACUUM (`worthGivingBack`). Absent otherwise.
+     */
+    cleanUpFrees: z.int().positive().exactOptional(),
   }),
   failureSchema,
 ]);

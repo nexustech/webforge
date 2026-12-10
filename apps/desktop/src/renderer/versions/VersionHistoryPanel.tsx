@@ -17,7 +17,7 @@ import {
 } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { VERSION_NAME_MAX } from "@webforge/model";
-import { BrushCleaningIcon, HistoryIcon, SaveIcon } from "lucide-react";
+import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
@@ -35,6 +35,8 @@ export type VersionHistoryPanelProps = {
   >;
   /** Save Version…: asks for the version's name. */
   readonly onSave: () => void;
+  /** Stops suggesting Clean up for this opening (#2247). */
+  readonly onDismissCleanUp: () => void;
   /** How dates are written; the computer's way when left out. */
   readonly locale?: string;
 };
@@ -59,7 +61,13 @@ type MenuChoice =
  * and Delete…, Restore and Delete asked about first. Beside Undo History in the left column's
  * bottom (A21), with the space the versions use.
  */
-export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionHistoryPanelProps) {
+export function VersionHistoryPanel({
+  state,
+  actions,
+  onSave,
+  onDismissCleanUp,
+  locale,
+}: VersionHistoryPanelProps) {
   const [asked, setAsked] = useState<Asked | null>(null);
   // The version being renamed, kept while its dialog closes so its lines stay as they were.
   const [renaming, setRenaming] = useState<{
@@ -107,6 +115,24 @@ export function VersionHistoryPanel({ state, actions, onSave, locale }: VersionH
           {t("versionHistory.save")}
         </Button>
       </div>
+      {state.status === "ready" && state.cleanUpFrees !== undefined ? (
+        // What Clean up would give back, once it's worth it (#2247): a suggestion, so it can go.
+        <div className="flex items-start gap-2 border-b px-2 py-1.5">
+          <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          <p className="m-0 min-w-0 flex-1 text-xs" role="status">
+            {t("versionHistory.cleanUpSuggested", { size: formatFileSize(state.cleanUpFrees) })}
+          </p>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("versionHistory.cleanUpSuggestedDismiss")}
+            tooltip={t("versionHistory.cleanUpSuggestedDismiss")}
+            onClick={onDismissCleanUp}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        </div>
+      ) : null}
       {/* A plain scroller: ScrollArea's table-like content box would stop long names being cut short. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {state.status !== "ready" ? (

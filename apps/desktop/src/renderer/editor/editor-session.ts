@@ -6,6 +6,7 @@ import type {
   Viewport,
 } from "@webforge/engine";
 import {
+  COALESCE_WINDOW_MS,
   type CommitOptions,
   createHistoryManager,
   type HistoryEntry,
@@ -349,7 +350,7 @@ export const TEXT_SESSION_GRACE_MS = 300;
  * history's coalescing window. Timed by the keystrokes (the engine's `typingPauseMs`), as Puck's
  * text can arrive much later than it was typed on a busy computer (#307).
  */
-export const TYPING_PAUSE_MS = 1000;
+export const TYPING_PAUSE_MS = COALESCE_WINDOW_MS;
 
 /** A canvas engine connected to an {@link EditorSession}; see {@link connectEngine}. */
 export type EngineConnection = {

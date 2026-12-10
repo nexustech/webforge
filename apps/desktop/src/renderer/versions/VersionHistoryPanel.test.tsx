@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { optionalLabel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatFileSize, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
 import { setFailureLog } from "../log.js";
@@ -44,16 +44,18 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
     cleanUp: vi.fn(async () => true),
   };
   const onSave = vi.fn();
+  const onDismissCleanUp = vi.fn();
   render(
     <VersionHistoryPanel
       state={{ status: "ready", versions: [mine, daily], bytes: 2_516_582 }}
       actions={actions}
       onSave={onSave}
+      onDismissCleanUp={onDismissCleanUp}
       locale="en-GB"
       {...props}
     />,
   );
-  return { actions, onSave };
+  return { actions, onSave, onDismissCleanUp };
 }
 
 /** Opens version `name`'s menu and chooses `item`. */
@@ -84,6 +86,32 @@ describe("the Version History panel (4.6)", () => {
     );
     expect(items[1]?.querySelector("img")).toBeNull();
     expect(screen.getByText(t("versionHistory.space", { size: "2.5 MB" }))).toBeTruthy();
+  });
+
+  it("suggests Clean Up with what it would give back, and stops when told to (#2247)", async () => {
+    const { onDismissCleanUp } = draw({
+      state: {
+        status: "ready",
+        versions: [mine, daily],
+        bytes: 2_516_582,
+        cleanUpFrees: 12_582_912,
+      },
+    });
+
+    expect(
+      screen.getByText(t("versionHistory.cleanUpSuggested", { size: formatFileSize(12_582_912) })),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: t("versionHistory.cleanUpSuggestedDismiss") }),
+    );
+    expect(onDismissCleanUp).toHaveBeenCalledOnce();
+  });
+
+  it("suggests nothing when Clean Up wouldn't give enough back", () => {
+    draw();
+    expect(
+      screen.queryByRole("button", { name: t("versionHistory.cleanUpSuggestedDismiss") }),
+    ).toBeNull();
   });
 
   it("asks before restoring a version, and restores it once the person agrees", async () => {
