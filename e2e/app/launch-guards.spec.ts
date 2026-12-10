@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { closedIfItThrows, REMOVE_WINDOW_MS, removedIfItThrows, removeWhenFree } from "./launch.js";
+import { closedIfItThrows, REMOVE_POLL_MS, removedIfItThrows, removeWhenFree } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // What a launch that fails part way leaves behind (#2292), with no app: launch.ts's guards given a
@@ -49,7 +49,7 @@ test("returns the app, not closed, when every step passes", async () => {
 });
 
 test("removes the folders made for a launch that throws, and throws its error", async () => {
-  test.setTimeout(REMOVE_WINDOW_MS + 30_000);
+  test.setTimeout(REMOVE_POLL_MS + 30_000);
   const folders = [0, 1].map(() => mkdtempSync(join(tmpdir(), "webforge-e2e-guard-")));
   const failed = new Error("Electron didn't start");
   await expect(
@@ -58,7 +58,7 @@ test("removes the folders made for a launch that throws, and throws its error", 
     }),
   ).rejects.toBe(failed);
   for (const folder of folders) {
-    await expect.poll(() => existsSync(folder), { timeout: REMOVE_WINDOW_MS }).toBe(false);
+    await expect.poll(() => existsSync(folder), { timeout: REMOVE_POLL_MS }).toBe(false);
   }
 });
 

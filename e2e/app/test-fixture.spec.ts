@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { REMOVE_WINDOW_MS } from "./launch.js";
+import { REMOVE_POLL_MS } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it
@@ -57,7 +57,7 @@ checked("closed the failed test's app, removed its folder and kept a screenshot"
   expect(left.folder, "the failing test's site folder").toBeDefined();
   // As long as removeWhenFree may take on a busy Windows runner (#1112): 40 tries, 200 ms more
   // between each, about 164 s.
-  checked.setTimeout(REMOVE_WINDOW_MS + 30_000);
-  await expect.poll(() => existsSync(left.folder ?? ""), { timeout: REMOVE_WINDOW_MS }).toBe(false);
+  checked.setTimeout(REMOVE_POLL_MS + 30_000);
+  await expect.poll(() => existsSync(left.folder ?? ""), { timeout: REMOVE_POLL_MS }).toBe(false);
   expect(left.attachments).toContain("window");
 });

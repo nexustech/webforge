@@ -484,8 +484,15 @@ const REMOVE_RETRIES = { maxRetries: 40, retryDelay: 200 } as const;
  * How long {@link removeWhenFree} may go on trying, at most: Node waits `retryDelay` more before
  * each try, so the waits add up to it times 1 + 2 + … + `maxRetries` (about 164 s).
  */
-export const REMOVE_WINDOW_MS =
+const REMOVE_WINDOW_MS =
   (REMOVE_RETRIES.retryDelay * REMOVE_RETRIES.maxRetries * (REMOVE_RETRIES.maxRetries + 1)) / 2;
+
+/**
+ * How long a test waits for a folder {@link removeWhenFree} is removing: its tries' waits
+ * ({@link REMOVE_WINDOW_MS}) and 10 s for the tries themselves, so a folder freed on the last try is
+ * still seen to go.
+ */
+export const REMOVE_POLL_MS = REMOVE_WINDOW_MS + 10_000;
 
 /**
  * Removes `folder`, a test's temporary folder, once nothing holds it, and never fails (#1112).
