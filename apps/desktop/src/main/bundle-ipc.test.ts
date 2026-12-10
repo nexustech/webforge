@@ -1,22 +1,17 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import type { BundleFetch, BundleNetwork } from "./bundle-download.js";
 import { registerBundleHandlers } from "./bundle-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { setLogSink } from "./log.js";
 import type { ProjectSession } from "./project-session.js";
 import type { StoreBlobsResult } from "./site-media.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const WIDGET = "https://cdn.example.com/widget.js?key=secret123";
 
 function setUp(fetch: BundleFetch, stored: StoreBlobsResult = { status: "stored", hashes: [] }) {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   const site = {
     storeBlobs: vi.fn(async (files: readonly unknown[]) =>
       stored.status === "stored"
@@ -31,13 +26,9 @@ function setUp(fetch: BundleFetch, stored: StoreBlobsResult = { status: "stored"
     forSession: vi.fn(() => site),
   } as unknown as Pick<ProjectSession, "staleReason" | "forSession">;
   const network: BundleNetwork = { fetch, resolve: async () => ["93.184.215.14"] };
-  registerBundleHandlers(ipc, (url) => url === APP_URL, session, network);
+  registerBundleHandlers(fake.ipc, trustedSender, session, network);
   const bundle = (sessionId: string, url: string) =>
-    handlers.get("site:bundle-file")?.(
-      { senderFrame: { url: APP_URL } } as IpcMainInvokeEvent,
-      sessionId,
-      url,
-    );
+    fake.invoke(ipcContract.bundleFile, sessionId, url);
   return { bundle, site };
 }
 

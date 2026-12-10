@@ -1,8 +1,10 @@
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import type { SiteContent } from "../shared/ipc/site.js";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import {
   createPreview,
@@ -14,8 +16,6 @@ import {
   savePage,
 } from "./preview-ipc.js";
 import type { PreviewBuild, PreviewServer } from "./preview-server.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 /** The site as the renderer sends it, named `name`. */
 const site = (name: string): SiteContent => ({
@@ -506,24 +506,19 @@ describe("createPreview (3.2)", () => {
 });
 
 describe("registerPreviewHandlers (3.2)", () => {
-  /** The handler of `channel` over `preview`, called as from a renderer `trusted` says it trusts. */
-  function invoker(channel: string, trusted = true) {
-    const registered = new Map<string, Handler>();
-    const ipc = {
-      handle: (name: string, handler: Handler) => registered.set(name, handler),
-    } as unknown as Pick<IpcMain, "handle">;
+  /** The preview's calls over a preview of their own, registered as the app registers them. */
+  function setUp() {
+    const fake = fakeIpc();
     const made = previewOf();
-    registerPreviewHandlers(ipc, () => trusted, made.preview, PAGE_SAVES);
-    return {
-      ...made,
-      call: (...args: unknown[]) =>
-        registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args),
-    };
+    registerPreviewHandlers(fake.ipc, trustedSender, made.preview, PAGE_SAVES);
+    return { ...made, fake };
   }
 
   it("opens the preview at a page of its own, never anywhere else", async () => {
-    const { call, deps } = invoker("preview:open");
-    expect(await call(SITE_A, site("Bakery"), "about.html")).toBe("opened");
+    const { fake, deps } = setUp();
+    expect(await fake.invoke(ipcContract.previewOpen, SITE_A, site("Bakery"), "about.html")).toBe(
+      "opened",
+    );
 
     for (const page of [
       "../secret.html",
@@ -531,26 +526,35 @@ describe("registerPreviewHandlers (3.2)", () => {
       "https://example.com/a.html",
       "a.txt",
     ]) {
-      await expect(call(SITE_A, site("Bakery"), page), page).rejects.toThrow();
+      await expect(
+        fake.invoke(ipcContract.previewOpen, SITE_A, site("Bakery"), page),
+        page,
+      ).rejects.toThrow(IPC_FAILED);
     }
     expect(deps.openInBrowser).toHaveBeenCalledOnce();
   });
 
   it("takes changes and the page shown", async () => {
-    const update = invoker("preview:update");
-    expect(await update.call(SITE_A, site("Bakery"))).toBe(null);
-    const show = invoker("preview:show");
-    expect(await show.call("about.html")).toBe(null);
+    expect(await setUp().fake.invoke(ipcContract.previewUpdate, SITE_A, site("Bakery"))).toBe(null);
+    expect(await setUp().fake.invoke(ipcContract.previewShow, "about.html")).toBe(null);
   });
 
   it("refuses a call without its opening of the site (#663)", async () => {
-    await expect(invoker("preview:open").call(site("A"), "index.html")).rejects.toThrow();
+    await expect(
+      setUp().fake.invokeRaw(ipcContract.previewOpen, site("A"), "index.html"),
+    ).rejects.toThrow(IPC_FAILED);
   });
 
   it("refuses a renderer it does not trust", async () => {
     await expect(
-      invoker("preview:open", false).call(SITE_A, site("A"), "index.html"),
-    ).rejects.toThrow();
+      setUp().fake.invokeFrom(
+        "https://elsewhere.example/",
+        ipcContract.previewOpen,
+        SITE_A,
+        site("A"),
+        "index.html",
+      ),
+    ).rejects.toThrow(IPC_FAILED);
   });
 });
 
@@ -624,12 +628,12 @@ describe("previewFeature (A12)", () => {
     const close = vi.fn(async () => undefined);
     const preview = { close } as Partial<Preview> as Preview;
     const feature = previewFeature(preview, PAGE_SAVES);
-    const handle = vi.fn();
+    const fake = fakeIpc();
 
-    feature.register?.({ handle }, () => true);
+    feature.register?.(fake.ipc, trustedSender);
     feature.site?.closed?.();
 
-    expect(handle).toHaveBeenCalledTimes(9);
+    expect(fake.channels()).toHaveLength(9);
     expect(close).toHaveBeenCalledOnce();
   });
 });
