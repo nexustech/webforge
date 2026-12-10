@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { CredentialStore } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -94,11 +95,11 @@ describe("aiAppsFeature (4.9, #985)", () => {
 
     expect(channels()).toEqual(
       expect.arrayContaining([
-        "ai:answer",
-        "ai:listening",
-        "ai:brief-answer",
-        "mcp:status",
-        "mcp:set-enabled",
+        ipcContract.aiAnswer.channel,
+        ipcContract.aiListening.channel,
+        ipcContract.aiBriefAnswer.channel,
+        ipcContract.mcpStatus.channel,
+        ipcContract.mcpSetEnabled.channel,
       ]),
     );
     expect(mcp.start).toHaveBeenCalledOnce();
