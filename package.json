@@ -45,6 +45,7 @@
     "font-catalogue": "node tools/src/build-font-catalogue.ts && biome format --write packages/themes/src/fonts/catalogue.json",
     "ui-strings": "node tools/src/check-ui-strings.ts --catalogue packages/i18n/src/en --no-title apps/desktop/src/renderer --no-title packages/editor-ui/src --no-title-property packages/engine/src --class-rules apps/desktop/src/renderer --class-rules packages/editor-ui/src --empty-states apps/desktop/src/renderer --empty-states packages/editor-ui/src apps/desktop/src/renderer packages/editor-ui/src packages/engine/src packages/site-components/src",
     "help-check": "node tools/src/check-help.ts",
+    "code-health": "node tools/src/code-health.ts",
     "secrets-check": "node tools/src/gitleaks.ts --history",
     "report-totals": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts apps/desktop/src/main/report-totals-cli.ts",
     "react-compiler": "node tools/src/check-react-compiler.ts apps/desktop/src/renderer packages/editor-ui/src packages/engine/src",

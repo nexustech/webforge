@@ -1,0 +1,246 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, type Locator } from "@playwright/test";
+import { createSite, type MediaId, newId } from "@webforge/model";
+import { ProjectStore } from "@webforge/storage";
+import { heroPhoto } from "@webforge/test-utils";
+import { timeForRun } from "../budget.js";
+import { cutSelects } from "../cut-text.js";
+import {
+  type Fit,
+  type FitFault,
+  type FitRule,
+  fitFaults,
+  fitOf,
+  movedFaults,
+  sizeWindow,
+} from "../fits.js";
+import { launchDesktopApp, newUserDataDir, waitForCanvas } from "../launch.js";
+import { reasonlessItems } from "../menu-reasons.js";
+import { type Context, type FitCase, KNOWN_FAULTS, type KnownFault } from "./cases.js";
+import { keyboardFaults, tabRoundFaults } from "./keyboard.js";
+import type { Round } from "./rounds.js";
+import { folders, sectionFaults } from "./state.js";
+
+// How dialog-fit.spec.ts runs a case (#1433): the app started with its seeded site, each case
+// opened, held to its round's rules and closed, and the faults reported. Split out of
+// dialog-fit.spec.ts (#1984).
+
+/**
+ * A site with what the cases need: a Hero with a picture from Media placed on it, a heading set to
+ * Don't Publish (Publish's line, #1512), a second page to delete, a web address (so Export doesn't
+ * ask for one first), and a version.
+ */
+function seedSite(folder: string): string {
+  const path = join(folder, "Rosa's Bakery.wforge");
+  const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
+  try {
+    const { hash } = store.putAsset({
+      mediaId: "shop",
+      data: heroPhoto(),
+      mime: "image/jpeg",
+      width: 1600,
+      height: 1000,
+      originalName: "Shop front.jpg",
+    });
+    const site = createSite({
+      name: "Rosa's Bakery",
+      language: "en-GB",
+      homeTitle: "Home",
+      notFoundTitle: "Page not found",
+    });
+    site.media = {
+      ["shop" as MediaId]: {
+        id: "shop" as MediaId,
+        hash,
+        name: "shop-front",
+        fileName: "Shop front.jpg",
+        kind: "image",
+        mimeType: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        alt: "Our shop front",
+      },
+    };
+    site.settings.address.url = "https://rosas.example";
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [
+      { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: "shop" } } },
+      // Set to Don't Publish: Publish says so, in a line of its own (#1512).
+      { type: "Heading", props: { id: "kept", text: "Opening soon", hidden: true } },
+    ];
+    const about = structuredClone(home);
+    about.id = newId("page");
+    about.slug = "about-us";
+    about.title = "About us";
+    about.doc.content = [];
+    site.pages[about.id] = about;
+    site.pageOrder.splice(1, 0, about.id);
+    store.saveSite(site);
+    store.saveVersion("First draft", "manual");
+    // Two {appName} saved, whose menus have Keep This Version too (#1494): a round that runs past
+    // midnight saves a second "Start of the day" itself, so the case is seeded with it (#2079).
+    store.saveVersion("", "daily");
+    store.saveVersion("", "daily");
+  } finally {
+    store.close();
+  }
+  return path;
+}
+
+/**
+ * Launches the app on a seeded site, in `round`'s appearance, size and text size. Not the app
+ * specs' fixture (`test.ts`, #1978): a round launches again mid-test when a case leaves something
+ * open, and a fixture owns only the test's first launch.
+ */
+export async function start(round: Round): Promise<Context> {
+  const userData = newUserDataDir();
+  const siteFolder = mkdtempSync(join(tmpdir(), "webforge-fit-"));
+  folders.push(userData, siteFolder);
+  const app = await launchDesktopApp({
+    userDataDir: userData,
+    args: [seedSite(siteFolder)],
+    theme: round.theme,
+  });
+  try {
+    const page = await app.firstWindow();
+    // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
+    // in three times that, on a machine that may be busy (#1690).
+    page.setDefaultTimeout(timeForRun(10_000));
+    await waitForCanvas(page);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
+    await sizeWindow(app, page, round);
+    return { app, page, round };
+  } catch (error) {
+    await app.close().catch(() => undefined);
+    throw error;
+  }
+}
+
+/** Whether the known fault `entry` accounts for `fault`: its rule, after its change if it names one. */
+const covers = (entry: KnownFault, fault: FitFault) =>
+  entry.rule === fault.rule && (entry.change === undefined || entry.change === fault.change);
+
+/**
+ * `faults` against the faults known for `name` in `round` (from `knownFaults`, by default
+ * {@link KNOWN_FAULTS}): the rules broken that no known fault accounts for, the known faults that
+ * no longer show, and a message naming the case, the round and every number measured.
+ */
+export function faultReport(
+  name: string,
+  round: Round,
+  faults: readonly FitFault[],
+  knownFaults: readonly KnownFault[] = KNOWN_FAULTS,
+): { unexpected: FitRule[]; fixed: KnownFault[]; message: string } {
+  const known = knownFaults.filter(
+    (fault) =>
+      fault.case === name &&
+      round.rules.includes(fault.rule) &&
+      (fault.rule !== 5 || round.changes) &&
+      (fault.rounds === undefined || fault.rounds.includes(round.name)) &&
+      (fault.systems === undefined || fault.systems.includes(process.platform)),
+  );
+  const unexpected = faults.filter((fault) => !known.some((entry) => covers(entry, fault)));
+  const fixed = known.filter((entry) => !faults.some((fault) => covers(entry, fault)));
+  const notes = [
+    ...faults.map(
+      (fault) => `rule ${fault.rule}: ${fault.says}${unexpected.includes(fault) ? "" : " (known)"}`,
+    ),
+    ...fixed.map(
+      (entry) =>
+        `rule ${entry.rule}${entry.change === undefined ? "" : ` after ${entry.change}`} passes: fixed, so remove its KNOWN_FAULTS entry (#${entry.issue})`,
+    ),
+  ];
+  return {
+    unexpected: [...new Set(unexpected.map((fault) => fault.rule))].sort(),
+    fixed,
+    message: `${name}, ${round.name}: ${notes.join("; ") || "fits"}`,
+  };
+}
+
+/** Checks `faults` are the ones known for `name` in `round` ({@link faultReport}). */
+export function expectFaults(name: string, round: Round, faults: readonly FitFault[]): void {
+  const { unexpected, fixed, message } = faultReport(name, round, faults);
+  expect.soft({ unexpected, fixed: fixed.map((entry) => entry.issue) }, message).toEqual({
+    unexpected: [],
+    fixed: [],
+  });
+}
+
+/** An error's first line and, when it timed out, what it was waiting for. */
+export function firstLines(error: unknown): string {
+  const lines = String(error).split("\n");
+  const waiting = lines.map((line) => line.trim()).find((line) => line.startsWith("- waiting for"));
+  return waiting === undefined ? (lines[0] ?? "") : `${lines[0]} (${waiting.slice(2)})`;
+}
+
+/** How long rule 9 lets a select's tooltip catch up with its width (CI's; longer on a busy machine). */
+const SELECT_SETTLE_MS = 1000;
+
+/**
+ * Rule 9: each select drawn in `target` whose choice is cut short with no tooltip saying it.
+ * `Select` gives its tooltip after a `ResizeObserver` and a render, so a cut one is measured again
+ * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
+ */
+async function selectFaults(target: Locator): Promise<FitFault[]> {
+  const until = Date.now() + timeForRun(SELECT_SETTLE_MS);
+  let { cut } = await cutSelects(target);
+  while (cut.length > 0 && Date.now() < until) {
+    await target.page().waitForTimeout(100);
+    ({ cut } = await cutSelects(target));
+  }
+  return cut.map((says) => ({ rule: 9, says: `a select's choice cut short: ${says}` }));
+}
+
+/** Rule 10 (#2251): a menu's items that are off without saying why, once under their run. */
+async function reasonFaults(
+  each: FitCase,
+  rules: readonly FitRule[],
+  target: Locator,
+): Promise<FitFault[]> {
+  if (!rules.includes(10) || each.kind !== "menu") return [];
+  return (await reasonlessItems(target)).map((says) => ({ rule: 10, says }));
+}
+
+/** Opens `each`, measures it, drives its changes, and checks what it found. */
+export async function checkCase(context: Context, each: FitCase): Promise<void> {
+  const { page, round } = context;
+  const target = await each.open(context);
+  // A menu holds no scroll area of its own to check rule 4 against.
+  const rules = round.rules.filter((rule) => rule !== 6 && (each.kind !== "menu" || rule !== 4));
+  // A menu hangs from its title in the title bar, over its last 2 px.
+  const overlap = each.kind === "menu" ? 2 : 0;
+  let fit: Fit = await fitOf(target);
+  const faults = fitFaults(fit, rules, overlap);
+  if (rules.includes(9)) faults.push(...(await selectFaults(target)));
+  faults.push(...(await reasonFaults(each, rules, target)));
+  if (rules.includes(7) && each.kind === "dialog")
+    faults.push(...(await keyboardFaults(page, target)));
+  if (rules.includes(8) && each.kind === "dialog")
+    faults.push(...(await tabRoundFaults(page, target)));
+  if (round.changes) {
+    for (const change of each.changes ?? []) {
+      await change.run(target, context);
+      const after = await fitOf(target);
+      for (const fault of movedFaults(fit, after, change.name)) {
+        faults.push({ ...fault, change: change.name });
+      }
+      const changed = [
+        ...fitFaults(after, rules, overlap),
+        ...(rules.includes(9) ? await selectFaults(target) : []),
+        ...(await reasonFaults(each, rules, target)),
+      ];
+      for (const fault of changed) {
+        faults.push({ ...fault, says: `after ${change.name}, ${fault.says}`, change: change.name });
+      }
+      fit = after;
+    }
+    for (const fault of sectionFaults.get(page) ?? []) {
+      faults.push({ ...fault, change: "each section" });
+    }
+    sectionFaults.delete(page);
+  }
+  expectFaults(each.name, round, faults);
+}

@@ -30,6 +30,7 @@
     "@types/node": "catalog:",
     "@webforge/test-utils": "workspace:*",
     "babel-plugin-react-compiler": "catalog:",
+    "jscpd": "4.3.0",
     "vitest": "catalog:"
   }
 }
