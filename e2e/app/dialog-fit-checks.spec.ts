@@ -2,7 +2,7 @@ import { expect, type Locator, test } from "@playwright/test";
 import { type KnownFault, shown } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import { faultReport, firstLines, start } from "./dialog-fit/run.js";
-import { closeAll } from "./dialog-fit/state.js";
+import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import {
   type Fit,
   type FitFault,
@@ -18,6 +18,11 @@ import { chooseFromMenu } from "./menus.js";
 // dialog-fit.spec.ts's own checks (#1433): every rule it holds fails when broken on purpose, a
 // known fault holds only where it's filed, and an unchecked case says why. Split out of
 // dialog-fit.spec.ts (#1984).
+// Its test and expect are Playwright's own, not app/test.ts's: like the rounds, it launches the
+// app through dialog-fit's start(), whose seeded site, user data and window size a fixture can't
+// give (dialog-fit/run.ts).
+
+test.afterAll(removeFolders);
 
 test("a known fault holds only after its change, and says when it's fixed (#1433)", () => {
   const round = ROUNDS[0];

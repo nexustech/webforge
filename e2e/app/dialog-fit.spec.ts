@@ -3,9 +3,9 @@ import { timeForRun } from "./budget.js";
 import { CASES, type Context, connectAiApp, sideTab } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import { checkCase, expectFaults, firstLines, start } from "./dialog-fit/run.js";
-import { closeAll, folders } from "./dialog-fit/state.js";
+import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
-import { HAS_KEYCHAIN, removeWhenFree } from "./launch.js";
+import { HAS_KEYCHAIN } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
 
@@ -26,10 +26,7 @@ import { settled } from "./settled.js";
 // that leaves something open relaunches the app for the next. A fault known and filed is listed
 // in KNOWN_FAULTS, which asserts that exact fault is still there until its fix removes the entry.
 
-test.afterAll(() => {
-  // Not awaited: it retries for as long as the app's files stay locked, past the hook's timeout.
-  for (const folder of folders.splice(0)) void removeWhenFree(folder);
-});
+test.afterAll(removeFolders);
 
 /** How many cases a round may fail to check before it stops: past that, what they share is broken. */
 const GIVE_UP_AFTER = 5;
