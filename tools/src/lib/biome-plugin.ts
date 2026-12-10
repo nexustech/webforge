@@ -138,8 +138,11 @@ export function onlyRootBiomeConfig(tracked: readonly string[]): void {
 
 /**
  * Whether any of the `tracked` files is on `guard`'s paths: a guard that covers no file reports
- * nothing, which would read as a clean 0. Node's `matchesGlob` doesn't match into dot-folders, so
- * this can only miss files Biome covers, never find ones it doesn't: it's a check, not the count.
+ * nothing, which would read as a clean 0. It's a check for paths that match nothing, not the count,
+ * and it's approximate both ways. It reads the override's `includes` only, not `biome.json`'s
+ * `files.includes` or what `.gitignore` leaves out of a tracked file, so it can find a file Biome
+ * never runs the guard on. And Node's `matchesGlob` doesn't match into dot-folders, so it can miss
+ * one Biome does.
  */
 export function guardCoversAFile(guard: Guard, tracked: readonly string[]): boolean {
   const taken = guard.includes.filter((glob) => !glob.startsWith("!"));

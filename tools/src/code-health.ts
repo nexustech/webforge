@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { optionIn } from "@webforge/tools/lib/args";
+import { parseArgs } from "node:util";
 import {
   guardCoversAFile,
   guardReports,
@@ -10,8 +10,9 @@ import {
   onlyRootBiomeConfig,
   trackedFiles,
 } from "@webforge/tools/lib/biome-plugin";
-import { type DuplicateBlock, duplicatesIn } from "@webforge/tools/lib/duplicates";
+import { DUPLICATE_MATCHING, duplicatesIn } from "@webforge/tools/lib/duplicates";
 import { listProductFiles, PRODUCT_RULE_VERSION } from "@webforge/tools/lib/product-files";
+import { z } from "zod";
 
 // `pnpm code-health` (#2276): the code's health for the Monday look back (product owner, 10 Dec
 // 2026), to show whether the refactoring does what the code structure review meant it to: duplicate
@@ -28,25 +29,60 @@ export const SETTINGS = {
   largeLines: 400,
   veryLargeLines: 1000,
   duplicateMinLines: 10,
+  duplicateMinTokens: DUPLICATE_MATCHING.minTokens,
+  duplicateFormats: DUPLICATE_MATCHING.formats,
 } as const;
 
-/** The code's health at one commit. */
-export interface Snapshot {
-  readonly version: number;
-  readonly settings: typeof SETTINGS;
-  readonly commit?: string;
-  readonly productLines: number;
-  readonly productFiles: number;
-  readonly linesByPackage: Readonly<Record<string, number>>;
-  readonly largeFiles: readonly { readonly path: string; readonly lines: number }[];
-  readonly duplicates: {
-    readonly blocks: number;
-    readonly lines: number;
-    readonly largest: readonly DuplicateBlock[];
-  };
-  readonly guards: Readonly<Record<string, number>>;
+const count0 = z.number().int().nonnegative();
+
+/** {@link SETTINGS}' shape, as a snapshot on disk has it: each field is needed to compare. */
+const settingsSchema = z.object({
+  productRule: count0,
+  largeLines: count0,
+  veryLargeLines: count0,
+  duplicateMinLines: count0,
+  duplicateMinTokens: count0,
+  duplicateFormats: z.string(),
+});
+
+/** The code's health at one commit, as `--json` writes it and `--compare` reads it. */
+export const snapshotSchema = z.object({
+  version: count0,
+  settings: settingsSchema,
+  commit: z.string().optional(),
+  productLines: count0,
+  productFiles: count0,
+  linesByPackage: z.record(z.string(), count0),
+  largeFiles: z.array(z.object({ path: z.string(), lines: count0 })),
+  duplicates: z.object({
+    blocks: count0,
+    /** The lines of each pair's later copy: a block in three places counts twice. */
+    lines: count0,
+    largest: z.array(z.object({ lines: count0, first: z.string(), second: z.string() })),
+  }),
+  guards: z.record(z.string(), count0),
   /** Guards whose paths take no tracked file: their 0 would mean nothing, so they're named. */
-  readonly guardsCoveringNothing: readonly string[];
+  guardsCoveringNothing: z.array(z.string()),
+});
+
+/** The code's health at one commit. */
+export type Snapshot = z.infer<typeof snapshotSchema>;
+
+/** The snapshot in the file at `path`, or an error naming the field that's wrong. */
+export function readSnapshot(path: string): Snapshot {
+  let json: unknown;
+  try {
+    json = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error: unknown) {
+    throw new Error(`${path} isn't a snapshot: ${error instanceof Error ? error.message : error}`);
+  }
+  const parsed = snapshotSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new Error(
+      `${path} isn't a snapshot pnpm code-health can read:\n${z.prettifyError(parsed.error)}`,
+    );
+  }
+  return parsed.data;
 }
 
 /** The lines of `text`, as an editor counts them: a last line without a newline counts. */
@@ -128,7 +164,7 @@ export function report(snapshot: Snapshot): string {
   return [
     `Product code: ${count(snapshot.productLines)} lines in ${count(snapshot.productFiles)} files.`,
     "",
-    `Duplicated blocks of ${SETTINGS.duplicateMinLines} lines or more: ${count(snapshot.duplicates.blocks)}, ${count(snapshot.duplicates.lines)} lines (${share.toFixed(1)}% of product lines). The largest:`,
+    `Duplicated blocks of ${SETTINGS.duplicateMinLines} lines and ${SETTINGS.duplicateMinTokens} tokens or more: ${count(snapshot.duplicates.blocks)} pairs, ${count(snapshot.duplicates.lines)} lines in their later copies (${share.toFixed(1)}% of product lines; a block in three places counts twice). The largest:`,
     ...snapshot.duplicates.largest.map(
       ({ lines, first, second }) => `  ${count(lines)} lines: ${first} and ${second}`,
     ),
@@ -156,10 +192,9 @@ export function incomparable(earlier: Snapshot, now: Snapshot): string | undefin
   if (earlier.version !== now.version) {
     return `The earlier snapshot is of format ${earlier.version}, this one ${now.version}: take both with the same pnpm code-health.`;
   }
-  const changed = Object.keys(SETTINGS).filter(
-    (key) =>
-      earlier.settings[key as keyof typeof SETTINGS] !== now.settings[key as keyof typeof SETTINGS],
-  );
+  const changed = settingsSchema
+    .keyof()
+    .options.filter((key) => earlier.settings[key] !== now.settings[key]);
   return changed.length === 0
     ? undefined
     : `The snapshots were measured differently (${changed.join(", ")}), so a difference would be the counting's, not the code's. Measure the earlier commit again with this pnpm code-health.`;
@@ -203,26 +238,43 @@ export function comparison(earlier: Snapshot, now: Snapshot): string {
     "  Guards:",
     ...guards.map(
       (plugin) =>
-        `    ${plugin}: ${plugin in now.guards ? moved(now.guards[plugin] ?? 0, earlier.guards[plugin]) : "gone"}`,
+        `    ${plugin}: ${plugin in now.guards ? moved(now.guards[plugin] ?? 0, earlier.guards[plugin]) : now.guardsCoveringNothing.includes(plugin) ? "covers no file" : "gone"}`,
     ),
   ].join("\n");
 }
 
-/** `pnpm code-health [--json <file>] [--compare <file>]`, on the checkout at `root`. */
+/**
+ * `pnpm code-health [--json <file>] [--compare <file>]`, on the checkout at `root`. It refuses an
+ * argument it doesn't know or an option without its value (`--json=<file>` is read as `--json
+ * <file>`), and the same file for both, which would write over the snapshot it compares with.
+ */
 export async function main(
   args: readonly string[],
   root: string,
   commit?: string,
 ): Promise<string> {
+  const { values } = parseArgs({
+    args: [...args],
+    options: { json: { type: "string" }, compare: { type: "string" } },
+    strict: true,
+    allowPositionals: false,
+  });
+  if (values.json !== undefined && values.compare !== undefined) {
+    if (resolve(values.json) === resolve(values.compare)) {
+      throw new Error(
+        "--json and --compare name the same file: writing this snapshot would lose the earlier one.",
+      );
+    }
+  }
+  // Read before measuring or writing anything, so a bad file fails at once.
+  const earlier = values.compare === undefined ? undefined : readSnapshot(values.compare);
   const now = await measure(root, commit);
-  const json = optionIn(args, "--json");
-  if (json !== undefined) writeFileSync(json, `${JSON.stringify(now, null, 2)}\n`);
-  const against = optionIn(args, "--compare");
-  if (against === undefined) return report(now);
-  const earlier = JSON.parse(readFileSync(against, "utf8")) as Snapshot;
-  const why = incomparable(earlier, now);
-  if (why !== undefined) throw new Error(why);
-  return `${report(now)}\n\n${comparison(earlier, now)}`;
+  if (earlier !== undefined) {
+    const why = incomparable(earlier, now);
+    if (why !== undefined) throw new Error(why);
+  }
+  if (values.json !== undefined) writeFileSync(values.json, `${JSON.stringify(now, null, 2)}\n`);
+  return earlier === undefined ? report(now) : `${report(now)}\n\n${comparison(earlier, now)}`;
 }
 
 if (import.meta.main) {

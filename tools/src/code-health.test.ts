@@ -10,6 +10,7 @@ import {
   main,
   measure,
   packageOf,
+  readSnapshot,
   report,
   SETTINGS,
   type Snapshot,
@@ -125,16 +126,27 @@ describe("pnpm code-health (#2276)", () => {
     expect(text).toContain("tools/biome/no-hand-built-ipc.grit: 0 (-3)");
   });
 
+  it("says a guard that now covers no file does, not that it's gone", () => {
+    const earlier = snapshot({ guards: { "tools/biome/a.grit": 2, "tools/biome/b.grit": 1 } });
+    const now = snapshot({ guards: {}, guardsCoveringNothing: ["tools/biome/a.grit"] });
+
+    const text = comparison(earlier, now);
+    expect(text).toContain("tools/biome/a.grit: covers no file");
+    expect(text).toContain("tools/biome/b.grit: gone");
+  });
+
   it("refuses to compare snapshots of another format, rule or thresholds", () => {
     expect(incomparable(snapshot({ version: 0 }), snapshot())).toMatch(/format 0/);
     const otherRule = snapshot({
-      settings: { ...SETTINGS, productRule: 0 } as unknown as typeof SETTINGS,
+      settings: { ...SETTINGS, productRule: 0 },
     });
     expect(incomparable(otherRule, snapshot())).toMatch(/measured differently \(productRule\)/);
     const otherLimit = snapshot({
-      settings: { ...SETTINGS, largeLines: 500 } as unknown as typeof SETTINGS,
+      settings: { ...SETTINGS, largeLines: 500 },
     });
     expect(incomparable(otherLimit, snapshot())).toMatch(/largeLines/);
+    const otherMatching = snapshot({ settings: { ...SETTINGS, duplicateFormats: "typescript" } });
+    expect(incomparable(otherMatching, snapshot())).toMatch(/duplicateFormats/);
   });
 
   it("writes the snapshot with --json, and --compare refuses one measured otherwise", async () => {
@@ -146,7 +158,7 @@ describe("pnpm code-health (#2276)", () => {
     const json = join(root, "now.json");
 
     expect(await main(["--json", json], root)).toContain("Product code: 1 lines in 1 files.");
-    const written = JSON.parse(readFileSync(json, "utf8")) as Snapshot;
+    const written = readSnapshot(json);
     expect(written.version).toBe(1);
     expect(written.settings).toEqual(SETTINGS);
 
@@ -154,5 +166,86 @@ describe("pnpm code-health (#2276)", () => {
     const other = join(root, "other.json");
     writeFileSync(other, JSON.stringify({ ...written, settings: { ...SETTINGS, productRule: 0 } }));
     await expect(main(["--compare", other], root)).rejects.toThrow(/measured differently/);
+  }, 120_000);
+
+  it("finds copies in a file over 1,000 lines, between .ts and .tsx, and counts a third copy as a pair", async () => {
+    const root = tempDirForFile("code-health-jscpd-");
+    mkdirSync(join(root, "packages", "a", "src"), { recursive: true });
+    const path = (name: string) => join(root, "packages", "a", "src", name);
+    const own = (prefix: string, lines: number) =>
+      Array.from(
+        { length: lines },
+        (_, n) => `export const ${prefix}${n} = "${prefix} ${n}";\n`,
+      ).join("");
+    // A long file (jscpd's default stops at 1,000 lines) whose end is another file's block.
+    writeFileSync(path("long.ts"), own("long", 1200) + fileWith("long", 12));
+    writeFileSync(path("short.ts"), fileWith("short", 12));
+    // The same block in a .tsx file: one format, so it's paired with the .ts copies too.
+    writeFileSync(path("view.tsx"), fileWith("view", 12));
+    writeFileSync(join(root, "biome.json"), "{}\n");
+    track(root);
+
+    const measured = await measure(root);
+
+    const places = measured.duplicates.largest.flatMap(({ first, second }) => [first, second]);
+    expect(places.some((place) => place.startsWith("packages/a/src/long.ts:"))).toBe(true);
+    expect(places.some((place) => place.startsWith("packages/a/src/view.tsx:"))).toBe(true);
+    // Three places: two pairs, each later copy with an earlier one.
+    expect(measured.duplicates.blocks).toBe(2);
+  }, 120_000);
+
+  it("fails rather than undercount when jscpd can't read the files, as under a folder named with glob characters", async () => {
+    const root = join(tempDirForFile("code-health-glob-"), "x (Work)");
+    mkdirSync(join(root, "tools", "src"), { recursive: true });
+    writeFileSync(join(root, "tools", "src", "run.ts"), fileWith("run", 12));
+    writeFileSync(join(root, "biome.json"), "{}\n");
+    track(root);
+
+    await expect(measure(root)).rejects.toThrow(
+      /jscpd read 0 of the 1 product files of 10 lines or more/,
+    );
+  }, 120_000);
+
+  it("reads an earlier snapshot through its schema, naming what's wrong with a bad one", () => {
+    const folder = tempDirForFile("code-health-read-");
+    const file = (name: string, text: string) => {
+      writeFileSync(join(folder, name), text);
+      return join(folder, name);
+    };
+    const good = JSON.stringify(snapshot());
+
+    expect(readSnapshot(file("good.json", good))).toEqual(snapshot());
+    expect(() => readSnapshot(file("cut.json", good.slice(0, 40)))).toThrow(
+      /cut\.json isn't a snapshot/,
+    );
+    const { duplicateMinTokens: _, ...settings } = SETTINGS;
+    expect(() =>
+      readSnapshot(file("old.json", JSON.stringify({ ...snapshot(), settings }))),
+    ).toThrow(/settings\.duplicateMinTokens/);
+    expect(() =>
+      readSnapshot(file("edited.json", JSON.stringify({ ...snapshot(), productLines: "many" }))),
+    ).toThrow(/productLines/);
+  });
+
+  it("refuses arguments it doesn't know, an option with no value, and one file for both options", async () => {
+    const root = tempDirForFile("code-health-args-");
+    writeFileSync(join(root, "biome.json"), "{}\n");
+    mkdirSync(join(root, "tools", "src"), { recursive: true });
+    writeFileSync(join(root, "tools", "src", "run.ts"), "export const run = 1;\n");
+    track(root);
+    const earlier = join(root, "earlier.json");
+
+    await expect(main(["--jsn", earlier], root)).rejects.toThrow(/--jsn/);
+    await expect(main(["--json"], root)).rejects.toThrow(/--json/);
+    await expect(main(["--json", "--compare", earlier], root)).rejects.toThrow(/--json/);
+    await expect(main(["here.json"], root)).rejects.toThrow(/here\.json/);
+
+    // --json=<file> is read as --json <file>.
+    await main([`--json=${earlier}`], root);
+    const before = readFileSync(earlier, "utf8");
+    await expect(main(["--json", earlier, "--compare", earlier], root)).rejects.toThrow(
+      /same file/,
+    );
+    expect(readFileSync(earlier, "utf8")).toBe(before);
   }, 120_000);
 });
