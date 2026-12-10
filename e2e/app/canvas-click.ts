@@ -70,7 +70,8 @@ export async function settledFit(page: Page): Promise<string> {
 async function pressOn(target: Locator, options: Parameters<Locator["click"]>[0]): Promise<void> {
   const landed = await watchPress(target);
   const press = await target.click({ ...options, force: true }).then(landed, async (error) => {
-    await landed();
+    // The click's own error is the one to see, whatever reading the press does.
+    await landed().catch(() => undefined);
     throw error;
   });
   if (press === undefined) return;

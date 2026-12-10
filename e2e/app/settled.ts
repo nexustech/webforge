@@ -17,7 +17,7 @@ const SETTLE_MS = 5_000;
 type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
 
 /** A length rounded to a tenth of a pixel, as boxes are compared and told. */
-export const tenth = (value: number) => Math.round(value * 10) / 10;
+const tenth = (value: number) => Math.round(value * 10) / 10;
 
 /**
  * What a press's point hit, against its target, as the target's page saw it: what
@@ -43,7 +43,7 @@ type Landing = {
  * press: anything in its wrapper counts then, by the wrapper's id (#2263). `undefined` when that
  * can't be told: drawn anew, with no wrapper to go by.
  */
-export function landsOn(landing: Landing): boolean | undefined {
+function landsOn(landing: Landing): boolean | undefined {
   if (landing.inside) return true;
   const ownWrapper = landing.hitOwner !== null && landing.hitOwner === landing.targetOwner;
   if (landing.connected) return landing.onWrapper && ownWrapper;
