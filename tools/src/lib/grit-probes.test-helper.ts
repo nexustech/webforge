@@ -53,9 +53,13 @@ export function reportedProbes(
   } catch {
     throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
   }
-  return report.diagnostics
-    .filter((diagnostic) => diagnostic.category === "plugin")
-    .map((diagnostic) => probeOfLine[diagnostic.location.start.line] ?? -1);
+  return (
+    report.diagnostics
+      .filter((diagnostic) => diagnostic.category === "plugin")
+      .map((diagnostic) => probeOfLine[diagnostic.location.start.line] ?? -1)
+      // In the file's order: Biome's report orders a plugin's errors otherwise than its warnings.
+      .sort((a, b) => a - b)
+  );
 }
 
 /** The indexes of the probes `probes` says a plugin reports. */

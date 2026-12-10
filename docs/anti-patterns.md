@@ -230,6 +230,21 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** take the typed path (`invoke(ipcContract.<call>, …)`, a fixture typed by `IpcRequest<…>`, an answer narrowed on its `status`) wherever it compiles. Keep the escape hatch for the case the types refuse on purpose: a request outside the contract, sent to show it refused, which is `invokeRaw`'s one use. Say so beside it. A helper that has to serve both offers a typed call and a separate raw one, never one untyped call for both.
 - **Found by:** merge review of PR 2259 (`themes-ipc.test.ts`), 10 Dec 2026; merge review of PR 2268 (six of main's IPC tests), 10 Dec 2026.
 
+### 30. A refusal test that another check would pass too
+
+- **Looks like:** a test says a call from another frame is refused, but sends a request the contract refuses too. Without the sender check, the contract check would still refuse it, and the test would stay green:
+  - Version History's untrusted case listed versions for `""`, which isn't a session (PR 2261);
+  - project-ipc's untrusted New Site call sent no request at all (PR 2283).
+
+  The same shape the other way round is a request "refused by the contract" sent from a frame nothing trusts.
+- **Why it hurts:** the test names one check and rests on two. Removing or breaking the check it names leaves it passing, so it guards nothing.
+- **Instead:** make every check but the one the test names pass, so only that one can refuse:
+  - an untrusted sender sends a request the contract takes;
+  - a request the contract refuses comes from the trusted page.
+
+  Pin the refusal to the error it should be (`IPC_FAILED`, not any error). The same holds for any layered check: a permission test with valid input, a validation test with full permission.
+- **Found by:** merge review of PR 2261 (`versions-ipc.test.ts`), 10 Dec 2026; merge review of PR 2283 (`project-ipc.test.ts`), 10 Dec 2026.
+
 ## Planning
 
 ### 23. A shared piece left to "whichever lands first"

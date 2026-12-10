@@ -3,7 +3,8 @@
 // handlers as the app does, through main's real registration: who sent the call, and its request
 // against the contract. A `handle` that holds a value (a sign-in's handle) is no fake, nor a fake of
 // Electron's `protocol.handle`, nor a function's type.
-// A warning while main's tests move to fakeIpc() (#1981, first part); an error once they all have.
+// An error: every main test calls through fakeIpc() (#1981). A stand-in fakeIpc() can't replace
+// (electron-log's own ipcMain) says why in a `biome-ignore lint/plugin/no-hand-built-ipc` comment.
 language js
 
 or {
@@ -23,12 +24,12 @@ or {
     },
     // Electron's protocol.handle has a fake of its own, which fakeIpc() doesn't replace.
     not $pair <: within `protocol: $_`,
-    register_diagnostic(span=$value, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+    register_diagnostic(span=$value, severity="error", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
   },
   JsMethodObjectMember() as $shorthand where {
     $shorthand <: `handle($args) { $body }`,
     not $shorthand <: within `protocol: $_`,
-    register_diagnostic(span=$shorthand, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+    register_diagnostic(span=$shorthand, severity="error", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
   },
   // A `handle` made beforehand and passed to a feature's register as `{ handle }`. Only there: a
   // sign-in's `{ handle }` passed to a call is a value.
@@ -41,6 +42,6 @@ or {
       `register($args)`
     },
     not $short <: within `protocol: $_`,
-    register_diagnostic(span=$short, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+    register_diagnostic(span=$short, severity="error", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
   }
 }

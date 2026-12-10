@@ -65,8 +65,9 @@ export type DeviceClasses = {
  * and no value of a responsive field drawn this way gives a device no classes while another has
  * some. `responsive-classes.callers.test.ts` checks that for every component's own fields, and
  * that the fields components share (Appearance's, a hover's) draw through {@link rangeClasses}
- * only, never this. It checks for empty class lists, not that a larger device's classes undo every
- * property a smaller one's set.
+ * only, never this, each checked at one element that has it. A box's sides rely on `boxClasses`
+ * instead, which calls this only when every device gives every side a class. It checks for empty
+ * class lists, not that a larger device's classes undo every property a smaller one's set.
  */
 export function mobileFirstClasses(devices: readonly DeviceClasses[]): string[] {
   const parts: string[] = [];

@@ -83,7 +83,7 @@ async function pressOn(target: Locator, options: Parameters<Locator["click"]>[0]
   }
   if (!press.landed) {
     throw new Error(
-      `the click on its target landed at ${press.at} on ${press.hit}, its target at ${press.box}`,
+      `the click on its target landed at ${press.at} on ${press.hit}, its target at ${press.box}; the page from the click's start (ms): ${press.changes}`,
     );
   }
 }

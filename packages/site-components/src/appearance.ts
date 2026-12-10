@@ -601,14 +601,33 @@ const borderLine: FieldClasses = (value, values) => {
   return sides && !anyChoice(BORDER_CLASSES)(values.lookBorder) ? "border-solid!" : "";
 };
 
+/** One device's shadow at `strength`: the inner one where `inner` is on, the outer one where not. */
+const shadowOn = (strength: unknown, inner: unknown) =>
+  inner === true
+    ? pick(INNER_SHADOW_CLASSES)(strength) || INNER_SHADOW_CLASSES.medium
+    : pick(SHADOW_CLASSES)(strength);
+
 /**
  * The shadow, outer or (with the dialog's toggle) inner, at its strength. An inner shadow replaces
- * the outer one; at the theme's strength it is the medium one, so the toggle always draws one.
+ * the outer one; at the theme's strength it is the medium one, so the toggle always draws one. The
+ * toggle may be set per device too: then each device draws from its own strength and toggle
+ * (#2281), where a toggle read as one value drew the outer shadow on every device.
  */
-const shadow: FieldClasses = (value, values) =>
-  values.lookShadowInner === true
-    ? perDevice(value, (one) => pick(INNER_SHADOW_CLASSES)(one) || INNER_SHADOW_CLASSES.medium)
-    : perDevice(value, pick(SHADOW_CLASSES));
+const shadow: FieldClasses = (value, values) => {
+  const inner = values.lookShadowInner;
+  if (!isResponsiveValue(inner as Responsive<unknown>)) {
+    return perDevice(value, (strength) => shadowOn(strength, inner));
+  }
+  const byDevice = (device: Breakpoint) =>
+    shadowOn(
+      resolveResponsive(value as Responsive<unknown>, device),
+      resolveResponsive(inner as Responsive<unknown>, device),
+    );
+  return perDevice(
+    { $responsive: { mobile: "mobile", tablet: "tablet", desktop: "desktop" } },
+    (device) => byDevice(device as Breakpoint),
+  );
+};
 
 /**
  * The Text controls' classes, by field, in the order they're written (2.22): for an element its
