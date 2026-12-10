@@ -243,45 +243,101 @@ type LaunchOptions = {
    * {@link MOTION_TAG} when a shared hook launches the app.
    */
   readonly motion?: boolean;
+  /**
+   * For `launch-failures.spec.ts` only: run once the launch's folders are made, before Electron
+   * starts, given those folders, as a step there that throws would be (#2292).
+   */
+  readonly beforeStart?: (folders: readonly string[]) => void;
+  /**
+   * For `launch-failures.spec.ts` only: run once the app has started and settled, before it's
+   * returned, given the app, as a step there that throws would be (#2292).
+   */
+  readonly afterStart?: (app: ElectronApplication) => Promise<void>;
 };
 
 /** Launches the app, as {@link launchDesktopApp} says. */
 async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   const { executablePath, env } = electronCommand();
-  const userData = options.userDataDir ?? newUserDataDir();
-  writeTestPreferences(userData, options.tips === true, options.theme);
-  const args = [...(options.args ?? [])];
-  let siteDir: string | undefined;
-  if (options.site !== false && !args.some((arg) => arg.toLowerCase().endsWith(".wforge"))) {
-    siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-site-"));
-    const sitePath = join(siteDir, "My site.wforge");
-    ProjectStore.create(sitePath, { name: "My site" }).close();
-    args.push(sitePath);
-  }
-  const app = await electron.launch({
-    executablePath,
-    args: [desktopDir, `--user-data-dir=${userData}`, ...args],
-    cwd: desktopDir,
-    env: { ...env, ...options.env },
+  // The folders made for this launch, each added as it's made, so one that throws before Electron
+  // has started removes those made before it (#2292).
+  const temporary: string[] = [];
+  const app = await removedIfItThrows(temporary, () => {
+    const userData = options.userDataDir ?? newUserDataDir();
+    if (options.userDataDir === undefined) temporary.push(userData);
+    writeTestPreferences(userData, options.tips === true, options.theme);
+    const args = [...(options.args ?? [])];
+    if (options.site !== false && !args.some((arg) => arg.toLowerCase().endsWith(".wforge"))) {
+      const siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-site-"));
+      temporary.push(siteDir);
+      const sitePath = join(siteDir, "My site.wforge");
+      ProjectStore.create(sitePath, { name: "My site" }).close();
+      args.push(sitePath);
+    }
+    options.beforeStart?.(temporary);
+    return electron.launch({
+      executablePath,
+      args: [desktopDir, `--user-data-dir=${userData}`, ...args],
+      cwd: desktopDir,
+      env: { ...env, ...options.env },
+    });
   });
-  let child: ChildProcess | undefined;
-  try {
-    child = app.process();
-  } catch {
-    // Playwright's app has no process once it has closed by itself, as in closingWithin.
-  }
-  sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
-  if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
-  const temporary = [
-    ...(options.userDataDir === undefined ? [userData] : []),
-    ...(siteDir === undefined ? [] : [siteDir]),
-  ];
   if (temporary.length > 0) {
     app.on("close", () => {
       for (const folder of temporary) void removeWhenFree(folder);
     });
   }
-  return closingWithin(app);
+  // The bounded close first, so a step after the launch that throws can close it (#2292).
+  const closing = closingWithin(app);
+  return closedIfItThrows(closing, async () => {
+    let child: ChildProcess | undefined;
+    try {
+      child = app.process();
+    } catch {
+      // Playwright's app has no process once it has closed by itself, as in closingWithin.
+    }
+    sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
+    if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
+    await options.afterStart?.(app);
+  });
+}
+
+/**
+ * `launching`'s result, or, if it throws, the removal of `folders` (those in it by then) started
+ * before its error goes on: a launch that never started has no close to remove them (#2292).
+ */
+export async function removedIfItThrows<T>(
+  folders: readonly string[],
+  launching: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await launching();
+  } catch (error) {
+    // Read now, not when called: `folders` grows as `launching` makes them.
+    for (const folder of folders) void removeWhenFree(folder);
+    throw error;
+  }
+}
+
+/**
+ * `app` once `steps` have run, or, if one throws, `app` closed and the step's own error thrown on:
+ * an app started and never returned would run on past its test, holding its folders (#2292). A
+ * close that fails is said in the log, never in the step's error's place. Its close is `app`'s own,
+ * so its time limit is the caller's to give: `launch()` gives it {@link closingWithin}'s.
+ */
+export async function closedIfItThrows<App extends { close(): Promise<void> }>(
+  app: App,
+  steps: () => Promise<void>,
+): Promise<App> {
+  try {
+    await steps();
+    return app;
+  } catch (error) {
+    await app.close().catch((failed: unknown) => {
+      const said = failed instanceof Error ? failed.message.split("\n")[0] : String(failed);
+      console.log(`[launch] the app wasn't closed after its start failed: ${said}`);
+    });
+    throw error;
+  }
 }
 
 /** The prefix of main's start-up marks (`markStartup` in main's startup-timing.ts). */
@@ -422,6 +478,23 @@ async function stillWindows(app: ElectronApplication): Promise<void> {
   await Promise.all(app.windows().map(still));
 }
 
+/** How often {@link removeWhenFree} tries a folder still held, and how long it waits more each time. */
+const REMOVE_RETRIES = { maxRetries: 40, retryDelay: 200 } as const;
+
+/**
+ * How long {@link removeWhenFree} may go on trying, at most: Node waits `retryDelay` more before
+ * each try, so the waits add up to it times 1 + 2 + … + `maxRetries` (about 164 s).
+ */
+const REMOVE_WINDOW_MS =
+  (REMOVE_RETRIES.retryDelay * REMOVE_RETRIES.maxRetries * (REMOVE_RETRIES.maxRetries + 1)) / 2;
+
+/**
+ * How long a test waits for a folder {@link removeWhenFree} is removing: its tries' waits
+ * ({@link REMOVE_WINDOW_MS}) and 10 s for the tries themselves, so a folder freed on the last try is
+ * still seen to go.
+ */
+export const REMOVE_POLL_MS = REMOVE_WINDOW_MS + 10_000;
+
 /**
  * Removes `folder`, a test's temporary folder, once nothing holds it, and never fails (#1112).
  * After a close, Electron's own process can still hold the user data as it ends: on Windows,
@@ -431,7 +504,7 @@ async function stillWindows(app: ElectronApplication): Promise<void> {
  * after that is left in the temp folder, which the OS cleans up eventually.
  */
 export function removeWhenFree(folder: string): Promise<void> {
-  return rm(folder, { recursive: true, force: true, maxRetries: 40, retryDelay: 200 }).catch(() => {
+  return rm(folder, { recursive: true, force: true, ...REMOVE_RETRIES }).catch(() => {
     // Left in the temp folder.
   });
 }
