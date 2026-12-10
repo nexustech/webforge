@@ -92,8 +92,8 @@ This builds the app in perf mode (`electron-vite build --mode perf`, which adds 
 
   test.use({ siteFile: { name: "Bakery", build: (site) => { /* its pages, layout, media */ } } });
 
-  test("does what it does", async ({ app, page }) => {
-    const { canvas, right, selectHeading } = editor(page);
+  test("does what it does", async ({ page }) => {
+    const { right, selectHeading } = editor(page);
     await selectHeading();
     await expect(right.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   });
@@ -102,7 +102,7 @@ This builds the app in perf mode (`electron-vite build --mode perf`, which adds 
   - **`app`** is launched for the test, with `test.use({ launch })`'s options (`launchDesktopApp`'s), and closed after it, whether it passed or failed. **`page`** is its first window, with the canvas waited for unless `launch: { site: false }`.
   - **`siteFile`** writes a new site that `build` changes (its pages, layout and media, with the `ProjectStore` for files such as pictures) to a folder of the test's own in the system's temporary folder, opens it, and removes the folder after. Without it, the app opens a new, empty site.
   - **A failed test keeps a screenshot of the window** (an attachment named `window`), besides Playwright's own page snapshot and the steps.
-  - **`editor(page)`** (`app/editor.ts`) gives the editor's parts, each written once: `canvas`, `left`, `right`, `drawer`, `toolbar` and `undoSteps`, with `selectHeading`, `addFromPanel` and `layersRow`. A spec needs no launch, clean-up or locator code of its own.
+  - **`editor(page)`** (`app/editor.ts`) gives the editor's parts, each written once: `canvas`, `left`, `right`, `drawer`, `toolbar` and `undoSteps`, with `selectHeading`, `selectSection`, `boxOf`, `addFromPanel` and `layersRow`. Their selectors are written once, in `app/selectors.ts`, which helpers such as `canvas-click.ts` import too. A spec needs no launch, clean-up or locator code of its own.
   - **A test that launches the app again** (a restart, a second instance) still calls `launchDesktopApp()` from `app/launch.ts` itself, as specs not yet moved over do (#1979 moves the rest).
 - Launch the app with `launchDesktopApp()` from `app/launch.ts` only where the fixture's own launch won't do.
 - **A test's timeout doesn't include the app's start** (#1582): the time `launchDesktopApp()` and `waitForCanvas()` take is added to the running test's timeout, up to 60 s in all, so a slow runner's launch no longer eats the time of the test's own steps. A start that hangs still fails, at its own wait. A test that calls `test.setTimeout()` after its launch sets its whole timeout again, without the start's time.
