@@ -4,6 +4,7 @@ import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { settledFit } from "./canvas-click.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { launchDesktopApp } from "./launch.js";
+import { reasonlessItems } from "./menu-reasons.js";
 import { chooseFromSubmenu } from "./menus.js";
 import { settled } from "./settled.js";
 
@@ -305,6 +306,9 @@ test("in Content mode, leaves the canvas's right-clicks alone and Layers' menu t
     ["Help for This Element", true],
     ["Delete", false],
   ]);
+  // Each item that's off says why, once under its run: Paste and Paste as Linked Copy share the
+  // layout's lock, shown under the second (UR-13, #2251). dialog-fit opens this menu in Design mode.
+  expect(await reasonlessItems(menu())).toEqual([]);
 });
 
 test("scrolls where it's taller than the room, and the keyboard reaches its end (#1677, LF-14)", async () => {

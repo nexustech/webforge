@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PageId } from "@webforge/model";
+import { userEvent, within } from "storybook/test";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
@@ -70,6 +71,20 @@ export const At478: Story = at(478);
 
 /** 384 px, the toolbar at the smallest window: the page list narrower. */
 export const AtSmallestWindow: Story = at(384);
+
+/**
+ * 478 px with the View menu open, at the largest zoom and a width that's no device's: Zoom In and
+ * Rotate are off, each saying why under its name (#2251).
+ */
+export const ViewMenuWithItemsOff: Story = {
+  ...at(478),
+  args: { viewport: 900, zoom: 2, size: { width: 900, height: 2400, zoom: 2 } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "View" }));
+    // The menu is drawn outside the story's root.
+    await within(canvasElement.ownerDocument.body).findByRole("menuitem", { name: /^Rotate/ });
+  },
+};
 
 /** Pages with these titles, the first shown. */
 const shownFirst = (titles: readonly string[]) => ({

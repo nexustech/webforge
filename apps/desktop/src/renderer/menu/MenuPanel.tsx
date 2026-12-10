@@ -8,12 +8,13 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   LabelWithReason,
+  moveReasons,
   RowActions,
   type RowMenu,
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { reason, t } from "@webforge/i18n";
+import { t } from "@webforge/i18n";
 import { MENU_LABEL_MAX, type MenuItem, type MenuItemId, type SiteDoc } from "@webforge/model";
 import {
   ChevronDownIcon,
@@ -374,8 +375,7 @@ function ItemMenu({ row, name, groups, actions, onEdit, onCloseAutoFocus, menu }
   const { item } = row;
   const id = item.id;
   // Why Move Up or Down is off, at an end of its list (#2251).
-  const upOff = row.index === 0 ? reason("editPanel.list.first") : undefined;
-  const downOff = row.index === row.siblings - 1 ? reason("editPanel.list.last") : undefined;
+  const { up: upOff, down: downOff } = moveReasons(row.index === 0, row.index === row.siblings - 1);
   return (
     <RowActions
       label={t("menu.actions", { name })}

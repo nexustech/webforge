@@ -83,9 +83,16 @@ export function oneElementRefusal(
   found: boolean,
 ): DisabledReasonText | undefined {
   const count = selectionCount(selection);
-  if (count === "none") return reason("shell.disabled.noSelection");
-  if (count === "several") return reason("shell.disabled.several");
+  if (count !== "one") return countRefusal(count);
   return found ? undefined : reason("shell.disabled.notOnPage");
+}
+
+/** Why a command that acts on one element can't, by how many are selected: none while one is. */
+export function countRefusal(
+  count: ReturnType<typeof selectionCount>,
+): DisabledReasonText | undefined {
+  if (count === "one") return undefined;
+  return reason(count === "none" ? "shell.disabled.noSelection" : "shell.disabled.several");
 }
 
 /**
