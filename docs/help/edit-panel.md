@@ -44,7 +44,7 @@ On the Style tab, a small dot beside an option's name means it's set on this ite
 - Right-click a group's title and choose **Reset Group to Default**.
 - On a Mac, Cmd+Esc resets the option or group you're on.
 
-Where there's nothing to put back, these are greyed out and say why under their name, such as "Already the default."
+Where there's nothing to put back, these are greyed out. Point at one, or move to it with the arrow keys, to see why, such as "Already the default."
 
 ## Copying a group to another item
 

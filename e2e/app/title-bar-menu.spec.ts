@@ -235,10 +235,20 @@ test("the walk of a menu fails an item off with no reason, or its reason shown n
     const twice = "Nothing copied: copy a style first.";
     item("Paste Style", { "aria-disabled": "true", "aria-description": twice }, twice);
     item("Paste Look", { "aria-disabled": "true", "aria-description": twice }, twice);
+    // Its reason in a tooltip, kept in the page while it's closed (UR-15).
+    const tip = document.createElement("span");
+    tip.id = "walked-tip";
+    tip.hidden = true;
+    tip.textContent = "Already the default.";
+    document.body.append(tip);
+    item("Reset to Default", { "aria-disabled": "true", "aria-describedby": "walked-tip" });
+    item("Reset Group", { "aria-disabled": "true", "aria-describedby": "nowhere" });
     document.body.append(menu);
   });
   expect(await reasonlessItems(page.getByRole("menu", { name: "Walked" }))).toEqual([
     `"Silent" is off and doesn't say why`,
+    // Its tooltip names nothing in the page.
+    `"Reset Group" is off and doesn't say why`,
     `"Hidden": off, the reason shown under none of them: Never shown.`,
     `"Paste Style", "Paste Look": off, the reason shown under "Paste Style", "Paste Look", not once under the last: Nothing copied: copy a style first.`,
   ]);

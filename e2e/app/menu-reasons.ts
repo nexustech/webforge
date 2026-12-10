@@ -4,10 +4,12 @@ import type { Locator } from "@playwright/test";
  * The items of the menu `menu` that are off without saying why (UI rules §3, UR-11, #2251): what
  * each fault is, in words, or none.
  * - Every item that's off (`aria-disabled="true"`, or Radix's `data-disabled`) is described by its
- *   reason (`aria-description`), which `reasonRow` and the menu items' `unavailable` give it.
- * - Every run of items off for one reason shows it on screen once, under the last (UR-13,
- *   `reasonsShown`); a lone item is a run of one. A separator, an item that's on or another reason
- *   ends a run. A run at fault is one fault, naming its items.
+ *   reason: by `aria-description`, which `reasonRow` and the menu items' `unavailable` give it, or
+ *   by the tooltip `aria-describedby` points at (UR-15's Resets, which show it on hover and focus).
+ * - Every run of items off for one reason, described by `aria-description`, shows it on screen
+ *   once, under the last (UR-13, `reasonsShown`); a lone item is a run of one. A separator, an item
+ *   that's on, another reason or a tooltip's ends a run. A run at fault is one fault, naming its
+ *   items. An item whose tooltip says why shows its own reason.
  *
  * Only `menu`'s own items: a submenu is a menu of its own, opened and walked as one.
  */
@@ -32,11 +34,18 @@ export function reasonlessItems(menu: Locator): Promise<string[]> {
     // Its runs: items in a row off for one reason (UR-13), each reported once (anti-pattern 20).
     const runs: { readonly why: string; readonly items: Element[] }[] = [];
     let run: { readonly why: string; readonly items: Element[] } | undefined;
+    // The text of what `aria-describedby` names: a tooltip's, kept in the page while it's closed.
+    const tooltipReason = (row: Element) =>
+      (row.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .map((id) => (id === "" ? "" : (document.getElementById(id)?.textContent ?? "")))
+        .join(" ")
+        .trim();
     for (const row of rows) {
       const why = row.getAttribute("aria-description") ?? "";
       if (row.getAttribute("role") === "separator" || !off(row) || why.trim() === "") {
         run = undefined;
-        if (row.getAttribute("role") !== "separator" && off(row)) {
+        if (row.getAttribute("role") !== "separator" && off(row) && tooltipReason(row) === "") {
           faults.push(`"${nameOf(row)}" is off and doesn't say why`);
         }
       } else if (run?.why === why) {
