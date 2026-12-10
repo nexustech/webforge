@@ -26,7 +26,7 @@ const ICON_ITEMS = ICON_NAMES.map((name) => ({
 export function IconField({
   id,
   labelId,
-  disabled = false,
+  disabledReason,
   value,
   onChange,
   onCommit,
@@ -52,18 +52,22 @@ export function IconField({
     <div className="flex flex-wrap items-center gap-1.5">
       {current === undefined ? null : <LucideIcon name={current} className="size-5 shrink-0" />}
       {/* A long icon name shortens the label rather than widen the panel; a tooltip shows it whole
-          while it's cut, and the accessible name keeps it whole (#1015). */}
-      <WithTooltip tooltip={action} whenCut>
+          while it's cut, and the accessible name keeps it whole (#1015). While the field is off,
+          the button's own tooltip shows it whole, then why: one tooltip, as Radix closes one
+          when another opens (#2187). */}
+      <WithTooltip tooltip={disabledReason === undefined ? action : undefined} whenCut>
         <Button
+          tooltip={disabledReason === undefined ? undefined : action}
           id={id}
           type="button"
           size="sm"
           variant="outline"
+          place="min-w-0 max-w-full shrink"
           className="min-w-0 max-w-full shrink"
           // "Icon, Choose an icon…": the field's label, then what the button does.
           aria-labelledby={`${labelId} ${actionId}`}
           aria-haspopup="dialog"
-          disabled={disabled}
+          unavailable={disabledReason ?? false}
           onClick={() => setPicking(true)}
         >
           <span id={actionId} className="truncate">
@@ -76,7 +80,7 @@ export function IconField({
           type="button"
           size="sm"
           variant="ghost"
-          disabled={disabled}
+          unavailable={disabledReason ?? false}
           onClick={() => choose(undefined)}
         >
           {t("site.icon.remove")}

@@ -1,10 +1,10 @@
 import type { EditorLevel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
 import { disposers } from "../editor/disposers.js";
 import type { SharedPlace } from "../editor/shared-confirmations.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import { type ClipboardSession, copySelected, pasteElements } from "./element-clipboard.js";
 
 /**
@@ -26,17 +26,25 @@ export function registerClipboardCommands(
   level: () => EditorLevel = () => "simple",
 ): {
   readonly remove: () => void;
-  readonly setHasSelection: (selected: boolean) => void;
+  /** How many elements are selected: Cut and Copy act on one (1.31), and say why not (#2187). */
+  readonly setSelection: (selected: "none" | "one" | "several") => void;
   readonly setLayoutLocked: (locked: boolean) => void;
 } {
-  let selected = session.ui.getState().nodeId !== null;
+  let selected: "none" | "one" | "several" = session.ui.getState().nodeId === null ? "none" : "one";
   let locked = false;
+  // Why each is off, if it is: nothing to copy, more than one, or Content mode's lock (M3) on a
+  // change.
+  const noSelection = () =>
+    selected === "one"
+      ? undefined
+      : reason(selected === "none" ? "shell.disabled.noSelection" : "shell.disabled.several");
+  const lockedOut = () => (locked ? reason("shell.disabled.layoutLocked") : undefined);
   const removers = disposers(
     registry.register({
       id: "edit.cut",
       label: t("edit.cut"),
       menu: "edit",
-      enabled: selected,
+      ...availability(noSelection()),
       run: async () => {
         beforeAction();
         await copySelected(session, clipboard, notify, true, confirmSharedCut);
@@ -46,7 +54,7 @@ export function registerClipboardCommands(
       id: "edit.copy",
       label: t("edit.copy"),
       menu: "edit",
-      enabled: selected,
+      ...availability(noSelection()),
       run: async () => {
         beforeAction();
         await copySelected(session, clipboard, notify);
@@ -72,16 +80,16 @@ export function registerClipboardCommands(
     }),
   );
   const update = () => {
-    registry.update("edit.cut", { enabled: selected && !locked });
-    registry.update("edit.copy", { enabled: selected });
-    registry.update("edit.paste", { enabled: !locked });
-    registry.update(COMMAND_IDS.pasteLinked, { enabled: !locked });
+    registry.update("edit.cut", availability(noSelection() ?? lockedOut()));
+    registry.update("edit.copy", availability(noSelection()));
+    registry.update("edit.paste", availability(lockedOut()));
+    registry.update(COMMAND_IDS.pasteLinked, availability(lockedOut()));
   };
   return {
     remove: () => {
       removers.dispose();
     },
-    setHasSelection: (next) => {
+    setSelection: (next) => {
       selected = next;
       update();
     },

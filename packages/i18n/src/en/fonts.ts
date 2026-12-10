@@ -24,6 +24,8 @@ export const fonts = {
   "fonts.pairing.luxury": "Luxury",
   // A theme font's field and the font picker (2.3a, UX-15).
   "fonts.choose": "Choose a Font…",
+  // Why Choose a Font is off while the one chosen downloads (#2187).
+  "fonts.choose.downloading": "Downloading the font: wait for it to finish.",
   "fonts.change": "{name}",
   "fonts.picker.title": "Choose a Font",
   "fonts.picker.description": "Double-click a font, or press Enter, to use it.",

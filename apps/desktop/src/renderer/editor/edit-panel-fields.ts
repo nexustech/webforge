@@ -1,4 +1,10 @@
-import type { EditPanelField, FieldSpec, OptionGroup, PlainFieldKind } from "@webforge/editor-ui";
+import {
+  type EditPanelField,
+  type FieldSpec,
+  fieldOff,
+  type OptionGroup,
+  type PlainFieldKind,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
   BOX_PX_MAX,
@@ -440,7 +446,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
           !isOverridden(own, "mobile")
             ? { resetLabel: t("editPanel.resetToLook") }
             : {}),
-          ...(unavailable === undefined ? {} : { disabled: true }),
+          ...fieldOff(unavailable),
           ...(responsive && breakpoint !== "desktop" ? { responsive: true } : {}),
           ...(differsFromDefault(stored, storedOr(name, undefined), responsive, breakpoint)
             ? { changed: true }

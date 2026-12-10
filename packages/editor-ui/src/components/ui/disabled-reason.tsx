@@ -38,13 +38,37 @@ export function DisabledReason({
  * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
  * a row that shows a {@link LabelWithReason} these too.
  */
-export function reasonRow(reason: DisabledReasonText | undefined): {
+export function reasonRow(
+  reason: DisabledReasonText | undefined,
+  /** Whether the row shows it, or another row of its run does ({@link reasonsShown}). */
+  shown = true,
+): {
   readonly className?: string;
   readonly "aria-description"?: string;
 } {
-  return reason === undefined
-    ? {}
-    : { className: "h-auto min-h-6 py-0.5", "aria-description": reason };
+  if (reason === undefined) return {};
+  return shown
+    ? { className: "h-auto min-h-6 py-0.5", "aria-description": reason }
+    : { "aria-description": reason };
+}
+
+/**
+ * Which of a menu's rows show their reason (#2187; product owner, 9 Dec 2026): a run of rows in a
+ * row sharing one reason shows it once, under the last, so a menu with nothing selected keeps its
+ * height; each row of the run is still described by it ({@link reasonRow}). A row whose reason
+ * differs, an available row and a separator (`startsGroup`) each end a run.
+ */
+export function reasonsShown<T>(
+  rows: readonly T[],
+  reasonOf: (row: T) => DisabledReasonText | undefined,
+  startsGroup: (row: T) => boolean = () => false,
+): boolean[] {
+  return rows.map((row, index) => {
+    const reason = reasonOf(row);
+    if (reason === undefined) return false;
+    const next = rows[index + 1];
+    return next === undefined || startsGroup(next) || reasonOf(next) !== reason;
+  });
 }
 
 /**
@@ -55,11 +79,14 @@ export function reasonRow(reason: DisabledReasonText | undefined): {
 export function LabelWithReason({
   name,
   reason,
+  shown = true,
 }: {
   readonly name: ReactNode;
   readonly reason: DisabledReasonText | undefined;
+  /** Whether it shows the reason, or another row of its run does ({@link reasonsShown}). */
+  readonly shown?: boolean;
 }) {
-  if (reason === undefined) return name;
+  if (reason === undefined || !shown) return name;
   return (
     // No gap: a menu at its height limit in a 640 px window has no room for one (#1714).
     <span className="flex min-w-0 flex-col">

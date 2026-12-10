@@ -345,7 +345,7 @@ describe("hover transitions and transforms (2.28, ST-7)", () => {
   it("offers the speed and movement only for an effect that takes time, on some device", () => {
     const why = HOVER_FIELDS.hoverSpeed.unavailable;
     expect(why({ hover: "none" })).toBe(
-      "Choose an effect when hovered, other than Underline, first.",
+      "Nothing to time yet: choose an effect when hovered, other than Underline, first.",
     );
     expect(why({ hover: "underline" })).toBeDefined();
     expect(why({})).toBeDefined();

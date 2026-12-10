@@ -102,7 +102,7 @@ describe("the CSS classes field (#276)", () => {
   it("browses the classes by category, each previewed with its CSS, and adds one", async () => {
     const { onChange, onCommit, user } = setUp("shadow-lg");
     const browse = screen.getByRole("button", { name: "Browse Classes…" });
-    await vi.waitFor(() => expect(browse).toHaveProperty("disabled", false));
+    await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
 
     await user.click(browse);
     const picker = within(screen.getByRole("dialog", { name: "Browse Classes" }));

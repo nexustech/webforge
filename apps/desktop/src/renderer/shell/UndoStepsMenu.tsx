@@ -7,14 +7,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from "@webforge/editor-ui";
 import type { HistoryState, ReadonlyStore } from "@webforge/history";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
+import { reasonOf } from "./CommandLabel.js";
 import { useCommand } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 
@@ -43,8 +41,12 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
   // The step the pointer or focus is on: it and every later one are undone together.
   const [focused, setFocused] = useState<number | null>(null);
   const steps = state.entries.slice(0, state.cursor).toReversed().slice(0, UNDO_STEPS_SHOWN);
-  const disabled =
-    undoTo === undefined || undo === undefined || undo.enabled === false || steps.length === 0;
+  // Off with nothing to undo, saying so as Undo does (#2187).
+  const off =
+    (undo === undefined ? undefined : reasonOf(undo)) ??
+    (undoTo === undefined || undo === undefined || steps.length === 0
+      ? reason("editor.undo.none")
+      : undefined);
 
   return (
     <DropdownMenu
@@ -53,25 +55,20 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
         if (!open) setFocused(null);
       }}
     >
-      <Tooltip>
-        {/* A disabled button gets no pointer events, so the tooltip hangs on a wrapper. */}
-        <TooltipTrigger asChild>
-          <span className="inline-flex">
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="-ml-0.5 w-7 [&:disabled_svg]:text-disabled [&_svg]:size-3"
-                disabled={disabled}
-                aria-label={t("shell.undoSteps")}
-              >
-                <ChevronDownIcon />
-              </Button>
-            </DropdownMenuTrigger>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{t("shell.undoSteps")}</TooltipContent>
-      </Tooltip>
+      {/* Its own tooltip, what it does, then why it's off while it is (#2187): one tooltip, not
+          one round another, which Radix would close as the inner one opened. */}
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-ml-0.5 w-7 [&_svg]:size-3"
+          tooltip={t("shell.undoSteps")}
+          unavailable={off ?? false}
+          aria-label={t("shell.undoSteps")}
+        >
+          <ChevronDownIcon />
+        </Button>
+      </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>{t("shell.undoSteps.title")}</DropdownMenuLabel>
         {steps.map((entry, index) => (

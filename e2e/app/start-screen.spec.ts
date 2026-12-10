@@ -438,11 +438,11 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
   expect(await current()).toBe("Newer");
 
   // Most recently opened first, pinned or not; the open site can't be opened again, and says why
-  // under its name (#1714), where the menu is the app's own: not in macOS's native one.
+  // under its name (#1714, #2187).
   await expect
     .poll(() => submenuItems(running(), page, "File", "Open Recent"))
     .toEqual([
-      { label: expect.stringMatching(/^Newer(This site is open now\.)?$/), enabled: false },
+      { label: "Newer", enabled: false, reason: "This site is open now." },
       { label: "Older", enabled: true },
       { label: "Clear Recent…", enabled: true },
     ]);
@@ -460,7 +460,11 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
     .poll(() => submenuItems(running(), page, "File", "Open Recent"))
     .toEqual([
       { label: "Newer", enabled: true },
-      { label: "Clear Recent…", enabled: false },
+      {
+        label: "Clear Recent…",
+        enabled: false,
+        reason: "Only pinned sites are listed: unpin one to clear it.",
+      },
     ]);
   await closeWindow();
 

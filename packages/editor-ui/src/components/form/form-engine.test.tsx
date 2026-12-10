@@ -511,6 +511,7 @@ describe("Form (2.21)", () => {
               noneLabel: "None",
               options: [{ value: "shop", label: "shop", thumbnail: "test://shop" }],
               disabled: true,
+              disabledReason: reason("shell.disabled.layoutLocked"),
             },
           ],
           schema: z.unknown(),
@@ -581,7 +582,13 @@ describe("Form (2.21)", () => {
             { kind: "text", name: "note", label: "Note", optional: false },
             { kind: "number", name: "port", label: "Port", optional: true },
             // Fixed: not one to leave empty or fill in, though its schema allows empty.
-            { kind: "text", name: "slug", label: "File name", disabled: true },
+            {
+              kind: "text",
+              name: "slug",
+              label: "File name",
+              disabled: true,
+              disabledReason: reason("shell.disabled.layoutLocked"),
+            },
             // A choice always holds one.
             { kind: "select", name: "size", label: "Size", options: [{ label: "S", value: "s" }] },
           ],

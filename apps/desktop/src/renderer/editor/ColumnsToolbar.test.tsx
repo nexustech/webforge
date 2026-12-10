@@ -114,7 +114,7 @@ describe("the Columns toolbar (2.17, SP-4)", () => {
     expect(labels()).toEqual(["Deleted Column"]);
     // The column selected went: the Columns is selected instead.
     expect(session.ui.getState().nodeId).toBe("columns");
-    expect(button("Remove last column")).toHaveProperty("disabled", true);
+    expect(button("Remove last column").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("adds columns up to four, and offers the widths that fit how many there are", async () => {
@@ -139,7 +139,7 @@ describe("the Columns toolbar (2.17, SP-4)", () => {
     act(() => session.select("columns"));
 
     expect(choices()).toEqual(["Equal", "One under another"]);
-    expect(button("Add column")).toHaveProperty("disabled", true);
+    expect(button("Add column").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("counts its own columns only: a column too many inside one adds no fifth (2.17 review)", async () => {
@@ -157,7 +157,7 @@ describe("the Columns toolbar (2.17, SP-4)", () => {
     ]);
     act(() => session.select("columns"));
 
-    expect(button("Add column")).toHaveProperty("disabled", true);
+    expect(button("Add column").getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(button("Add column"));
     expect(columns()).toHaveLength(4);
     expect(labels()).toEqual([]);
