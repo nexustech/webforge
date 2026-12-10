@@ -94,7 +94,8 @@ function MenuOnButton({ session }: { readonly session: EditorSession }) {
       <ElementMenu
         at={ready ? { x: 24, y: 24 } : null}
         onClose={() => undefined}
-        onRename={undefined}
+        // A Button on the page, which has a layer to name.
+        onRename={() => undefined}
       />
     </div>
   );

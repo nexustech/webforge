@@ -57,11 +57,7 @@ export type KnownFault = {
   readonly change?: string;
 };
 
-export const KNOWN_FAULTS: readonly KnownFault[] = [
-  // The first page's Move Up, off with no reason: the Pages panel's menu takes `unavailable` in
-  // #2251's second PR, which removes this entry.
-  { case: "a page's actions", rule: 10, issue: 2251 },
-];
+export const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 

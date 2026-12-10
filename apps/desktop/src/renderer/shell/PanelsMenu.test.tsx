@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -52,6 +53,38 @@ describe("PanelsMenu (#1195)", () => {
     expect(items[1]?.textContent).toMatch(/Ctrl\+J$|⌘J$/);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: /^Right Panels/ }));
     expect(right).toHaveBeenCalledOnce();
+  });
+
+  it("says why a panel is off, once under a run of them off for one reason (UR-13, #2251)", async () => {
+    const registry = createCommandRegistry();
+    const noPanels = reason("shell.disabled.noPanels");
+    for (const id of [COMMAND_IDS.toggleLeftPanels, COMMAND_IDS.toggleRightPanels]) {
+      registry.register({
+        id,
+        label: id,
+        checked: false,
+        enabled: false,
+        disabledReason: noPanels,
+        run: vi.fn(),
+      });
+    }
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <PanelsMenu />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Show or hide panels" }));
+    const items = screen.getAllByRole("menuitemcheckbox");
+    // Both off, saying why; the reason on screen under the last only.
+    expect(items.map((item) => item.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+    expect(items.map((item) => item.getAttribute("aria-description"))).toEqual([
+      noPanels,
+      noPanels,
+    ]);
+    expect(items.map((item) => item.textContent?.includes(noPanels))).toEqual([false, true]);
   });
 
   it("shows nothing before the panels' commands are registered, as on the start screen", () => {

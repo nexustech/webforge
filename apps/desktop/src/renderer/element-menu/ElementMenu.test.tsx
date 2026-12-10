@@ -140,7 +140,8 @@ describe("ElementMenu (1.35)", () => {
     );
 
     expect(items()).toEqual([
-      ["Rename", true],
+      // Off, saying why: with no layer, the element isn't on the page (#2251).
+      ["RenameNot on this page: select an element on the page first.", true],
       ["DuplicateCtrl+D", false],
       ["Detach from Shared Section", false],
       ["Select Similar", false],
@@ -212,6 +213,30 @@ describe("ElementMenu (1.35)", () => {
     ]);
     await userEvent.click(menu().getByRole("menuitem", { name: /Paste as Linked Copy/ }));
     expect(pasteLinked).toHaveBeenCalledOnce();
+  });
+
+  it("shows a reason shared by items in a row once, under the last, as Content mode's lock (UR-13, #2251)", () => {
+    const { commands } = registry({ save: true, detach: false });
+    const locked = reason("shell.disabled.layoutLocked");
+    commands.register({ id: ELEMENT_MENU_COMMANDS.copy, label: "Copy", run: vi.fn() });
+    for (const [id, label] of [
+      [ELEMENT_MENU_COMMANDS.paste, "Paste"],
+      [ELEMENT_MENU_COMMANDS.pasteLinked, "Paste as Linked Copy"],
+    ] as const) {
+      commands.register({ id, label, enabled: false, disabledReason: locked, run: vi.fn() });
+    }
+    render(
+      <CommandRegistryProvider registry={commands}>
+        <ElementMenu at={{ x: 0, y: 0 }} onClose={vi.fn()} onRename={vi.fn()} />
+      </CommandRegistryProvider>,
+    );
+
+    const paste = menu().getByRole("menuitem", { name: /^Paste(?! as)/ });
+    const linked = menu().getByRole("menuitem", { name: /^Paste as Linked Copy/ });
+    // Both off, each described by the reason; it's on screen under Paste as Linked Copy only.
+    expect([describedText(paste), describedText(linked)]).toEqual([locked, locked]);
+    expect(paste.textContent).not.toContain(locked);
+    expect(linked.textContent).toContain(locked);
   });
 
   it("offers Copy Style and Paste Style once they are registered (1.37)", () => {

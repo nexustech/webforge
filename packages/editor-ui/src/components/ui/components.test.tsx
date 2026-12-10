@@ -429,6 +429,28 @@ describe("Menubar", () => {
   });
 });
 
+describe("menu items", () => {
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2251)", () => {
+    // Types only: drawn, these would need their menus around them.
+    const items = () => (
+      <>
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <DropdownMenuItem disabled>Cut</DropdownMenuItem>
+        {/* @ts-expect-error: nor `disabled={false}`. */}
+        <DropdownMenuItem disabled={false}>Copy</DropdownMenuItem>
+        {/* @ts-expect-error: a submenu's trigger too. */}
+        <DropdownMenuSubTrigger disabled>Move to Folder</DropdownMenuSubTrigger>
+        {/* @ts-expect-error: a checkbox item too. */}
+        <DropdownMenuCheckboxItem disabled>Hidden</DropdownMenuCheckboxItem>
+        {/* @ts-expect-error: a menu bar's item. */}
+        <MenubarItem disabled>Undo</MenubarItem>
+        <DropdownMenuItem unavailable={reason("editor.undo.none")}>Undo</DropdownMenuItem>
+      </>
+    );
+    expect(items).toBeTypeOf("function");
+  });
+});
+
 describe("Command", () => {
   it("filters commands as you type and runs the chosen one", async () => {
     const user = userEvent.setup();

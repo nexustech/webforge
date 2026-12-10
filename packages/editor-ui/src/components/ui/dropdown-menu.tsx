@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn.js";
 import {
   type MenuItemAvailability,
   menuItemOff,
+  type NoDisabled,
   type PlainMenuItemAvailability,
   plainMenuItemOff,
 } from "./disabled-reason.js";
@@ -66,6 +67,7 @@ export function DropdownMenuItem({
   reasonAs,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Item> &
+  NoDisabled &
   PlainMenuItemAvailability & {
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
@@ -93,7 +95,7 @@ export function DropdownMenuCheckboxItem({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & MenuItemAvailability) {
+}: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & NoDisabled & MenuItemAvailability) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
@@ -128,7 +130,7 @@ export function DropdownMenuRadioItem({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & MenuItemAvailability) {
+}: ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & NoDisabled & MenuItemAvailability) {
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
@@ -200,7 +202,7 @@ export function DropdownMenuSubTrigger({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & MenuItemAvailability) {
+}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & NoDisabled & MenuItemAvailability) {
   return (
     <DropdownMenuPrimitive.SubTrigger
       data-slot="dropdown-menu-sub-trigger"

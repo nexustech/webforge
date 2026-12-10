@@ -34,7 +34,7 @@ export type {
   PlainFieldKind,
 } from "./components/edit/field-spec.js";
 export { fieldOff } from "./components/edit/field-spec.js";
-export { ListField } from "./components/edit/list-field.js";
+export { ListField, moveReasons } from "./components/edit/list-field.js";
 export {
   PasswordInput,
   type PasswordInputProps,
@@ -131,6 +131,7 @@ export {
 export {
   DisabledReason,
   LabelWithReason,
+  type MenuItemAvailability,
   reasonRow,
   reasonsShown,
   tipWithReason,
