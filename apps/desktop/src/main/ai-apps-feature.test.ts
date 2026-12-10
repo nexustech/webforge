@@ -1,8 +1,9 @@
-import type { IpcMain } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { CredentialStore } from "./credential-store.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { McpServiceOptions } from "./mcp-service.js";
 
 const mcp = vi.hoisted(() => ({
@@ -44,10 +45,7 @@ const OPENING = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 
 /** AI apps, with the site `open` (or none) and Version History answering `saved`. */
 function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) {
-  const channels: string[] = [];
-  const ipc = {
-    handle: (channel: string) => channels.push(channel),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   const saveVersionBefore = vi.fn(async () => saved);
   const deps: AiAppsFeatureDeps = {
     userData: "/no/such/folder",
@@ -64,7 +62,12 @@ function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) 
     versions: { saveVersionBefore },
     shell: () => ({ openPath: vi.fn(), showItemInFolder: vi.fn(), openExternal: vi.fn() }),
   };
-  return { feature: aiAppsFeature(deps), ipc, channels, saveVersionBefore };
+  return {
+    feature: aiAppsFeature(deps),
+    ipc: fake.ipc,
+    channels: fake.channels,
+    saveVersionBefore,
+  };
 }
 
 beforeEach(() => {
@@ -88,15 +91,15 @@ describe("aiAppsFeature (4.9, #985)", () => {
   it("registers AI apps' calls, starts the MCP server and clears last session's extensions", () => {
     const { feature, ipc, channels } = setUp(true);
 
-    feature.register?.(ipc, () => true);
+    feature.register?.(ipc, trustedSender);
 
-    expect(channels).toEqual(
+    expect(channels()).toEqual(
       expect.arrayContaining([
-        "ai:answer",
-        "ai:listening",
-        "ai:brief-answer",
-        "mcp:status",
-        "mcp:set-enabled",
+        ipcContract.aiAnswer.channel,
+        ipcContract.aiListening.channel,
+        ipcContract.aiBriefAnswer.channel,
+        ipcContract.mcpStatus.channel,
+        ipcContract.mcpSetEnabled.channel,
       ]),
     );
     expect(mcp.start).toHaveBeenCalledOnce();
@@ -106,7 +109,7 @@ describe("aiAppsFeature (4.9, #985)", () => {
 
   it("asks the window with the app's id, which a cancel finds its question by (5.34)", async () => {
     const { feature, ipc } = setUp(true);
-    feature.register?.(ipc, () => true);
+    feature.register?.(ipc, trustedSender);
     const request = { kind: "command", name: "setThemeTokens", input: {}, app: "Claude" } as const;
 
     // No window here: the answer is that no site is open, but the bridge heard who asked, and
@@ -119,7 +122,7 @@ describe("aiAppsFeature (4.9, #985)", () => {
 
   it("gives the assistant the MCP server's tools, and closes the server when asked", async () => {
     const { feature, ipc } = setUp(true);
-    feature.register?.(ipc, () => true);
+    feature.register?.(ipc, trustedSender);
     const beforeCommand = async () => undefined;
 
     await feature.connectAssistant(beforeCommand, "draft");
@@ -131,18 +134,18 @@ describe("aiAppsFeature (4.9, #985)", () => {
 
   it("saves a version of the open site before an app's changes: one held counts as saved", async () => {
     const held = setUp(true, { status: "skipped" });
-    held.feature.register?.(held.ipc, () => true);
+    held.feature.register?.(held.ipc, trustedSender);
     expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("saved");
     expect(held.saveVersionBefore).toHaveBeenCalledWith(OPENING, "Before Claude's changes");
 
     const failed = setUp(true, { status: "failed", reason: "read-only" });
-    failed.feature.register?.(failed.ipc, () => true);
+    failed.feature.register?.(failed.ipc, trustedSender);
     expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("failed");
   });
 
   it("saves no version with no site open", async () => {
     const { feature, ipc, saveVersionBefore } = setUp(false);
-    feature.register?.(ipc, () => true);
+    feature.register?.(ipc, trustedSender);
 
     expect(await mcp.options?.saveVersionBefore("Before Claude's changes")).toBe("failed");
     expect(saveVersionBefore).not.toHaveBeenCalled();

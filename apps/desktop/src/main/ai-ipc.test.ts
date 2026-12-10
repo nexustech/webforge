@@ -1,18 +1,18 @@
 import { type MessageKey, t } from "@webforge/i18n";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AiRequest, ANSWER_WITHIN_MS } from "../shared/ipc/ai.js";
 import { PREVIEW_OPEN_WAIT_MS } from "../shared/ipc/preview.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { type AiWindow, exposeForE2eTests, registerAiHandlers } from "./ai-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-/** The bridge, its window's sent messages, and its handlers called as from a renderer. */
-function bridge(options: { trusted?: boolean; window?: AiWindow | undefined } = {}) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
+/**
+ * The bridge, its window's sent messages, and its calls, registered as the app registers them
+ * (#1981): typed from the app's page, with `invokeRaw` and `invokeFrom` for the refusals.
+ */
+function bridge(options: { window?: AiWindow | undefined } = {}) {
+  const fake = fakeIpc();
   const sent: unknown[][] = [];
   const crashed = { value: false };
   type Load = (details: { isMainFrame: boolean; isSameDocument: boolean }) => void;
@@ -32,8 +32,8 @@ function bridge(options: { trusted?: boolean; window?: AiWindow | undefined } = 
   // The opening of the site that is open now.
   const open = { sessionId: SESSION as string | undefined };
   const ai = registerAiHandlers(
-    ipc,
-    () => options.trusted ?? true,
+    fake.ipc,
+    trustedSender,
     () => ("window" in options ? options.window : window),
     {
       staleReason: (sessionId) =>
@@ -49,9 +49,8 @@ function bridge(options: { trusted?: boolean; window?: AiWindow | undefined } = 
   const load = (isSameDocument = false) => {
     for (const listener of loads) listener({ isMainFrame: true, isSameDocument });
   };
-  const invoke = (channel: string, ...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
-  return { ai, sent, crashed, invoke, open, load, loads, gone };
+  const { invoke, invokeRaw, invokeFrom } = fake;
+  return { ai, sent, crashed, invoke, invokeRaw, invokeFrom, open, load, loads, gone };
 }
 
 /** The opening of the site the window was loaded for. */
@@ -93,22 +92,26 @@ function said(status: string, key: MessageKey) {
 describe("registerAiHandlers", () => {
   it("forwards a request to the window and resolves with its answer", async () => {
     const { ai, sent, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const answer = ai.ask(addHero);
     expect(sent).toEqual([["ai:request", 1, addHero]]);
-    await invoke("ai:answer", 1, { status: "done", label: "AI (Claude): Added Hero", id: "n1" });
+    await invoke(ipcContract.aiAnswer, 1, {
+      status: "done",
+      label: "AI (Claude): Added Hero",
+      id: "n1",
+    });
     expect(await answer).toEqual({ status: "done", label: "AI (Claude): Added Hero", id: "n1" });
 
     const second = ai.ask(outline);
-    await invoke("ai:answer", 2, { status: "done", data: { name: "Rosa's" } });
+    await invoke(ipcContract.aiAnswer, 2, { status: "done", data: { name: "Rosa's" } });
     // An answer to a request no one waits for any more changes nothing.
-    await invoke("ai:answer", 1, { status: "busy", message: "late" });
+    await invoke(ipcContract.aiAnswer, 1, { status: "busy", message: "late" });
     expect(await second).toEqual({ status: "done", data: { name: "Rosa's" } });
   });
 
   it("cancels an app's commands waiting for the window, by its id and only its (6.9b)", async () => {
     const { ai, sent, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const assistant = ai.ask({ ...addHero, app: "Assistant" }, "assistant");
     // A paired app's question stays, whatever its name: only the id counts (#1050's review).
     const claude = ai.ask(addHero, "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e");
@@ -117,34 +120,34 @@ describe("registerAiHandlers", () => {
     ai.cancel("assistant");
     expect(sent).toEqual([["ai:cancel", 1]]);
     // It still answers, as the window declines it.
-    await invoke("ai:answer", 1, { status: "declined", message: "Stopped." });
+    await invoke(ipcContract.aiAnswer, 1, { status: "declined", message: "Stopped." });
     expect(await assistant).toEqual({ status: "declined", message: "Stopped." });
     sent.length = 0;
     ai.cancel("assistant");
     expect(sent).toEqual([]);
-    await invoke("ai:answer", 2, { status: "done", label: "AI (Claude): Added Hero" });
+    await invoke(ipcContract.aiAnswer, 2, { status: "done", label: "AI (Claude): Added Hero" });
     expect((await claude).status).toBe("done");
   });
 
   it("says no site is open until the renderer listens, and after it stops or crashes", async () => {
     const { ai, sent, crashed, invoke } = bridge();
     expect(await ai.ask(outline)).toEqual(said("not-found", "aiApps.answer.noSite"));
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     crashed.value = true;
     expect((await ai.ask(outline)).status).toBe("not-found");
     crashed.value = false;
-    await invoke("ai:listening", SESSION, false);
+    await invoke(ipcContract.aiListening, SESSION, false);
     expect((await ai.ask(outline)).status).toBe("not-found");
     expect(sent).toEqual([]);
 
     const closed = bridge({ window: undefined });
-    await closed.invoke("ai:listening", SESSION, true);
+    await closed.invoke(ipcContract.aiListening, SESSION, true);
     expect((await closed.ai.ask(outline)).status).toBe("not-found");
   });
 
   it("settles waiting requests as not-found at once when the window reloads, and sends no more (#663)", async () => {
     const { ai, sent, invoke, load } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const query = ai.ask(outline);
     const command = ai.ask(addHero);
     load(true);
@@ -155,17 +158,17 @@ describe("registerAiHandlers", () => {
     expect(await query).toEqual(said("not-found", "aiApps.answer.reloaded"));
     expect(await command).toEqual(said("not-found", "aiApps.answer.reloaded"));
     // Its answers, if they come, change nothing; and nothing more is sent until it listens again.
-    await invoke("ai:answer", 1, { status: "done", data: {} });
+    await invoke(ipcContract.aiAnswer, 1, { status: "done", data: {} });
     expect((await ai.ask(outline)).status).toBe("not-found");
     expect(sent).toHaveLength(2);
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     void ai.ask(outline);
     expect(sent).toHaveLength(3);
   });
 
   it("sends nothing for an opening of the site a hand-off has replaced (#663)", async () => {
     const { ai, sent, invoke, open } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     open.sessionId = "22222222-2222-4222-8222-222222222222";
     expect((await ai.ask(addHero)).status).toBe("not-found");
     open.sessionId = undefined;
@@ -175,42 +178,42 @@ describe("registerAiHandlers", () => {
 
   it("stops listening only for the opening that listens, and watches each window once", async () => {
     const { ai, sent, invoke, loads } = bridge();
-    await invoke("ai:listening", SESSION, true);
-    await invoke("ai:listening", "22222222-2222-4222-8222-222222222222", false);
+    await invoke(ipcContract.aiListening, SESSION, true);
+    await invoke(ipcContract.aiListening, "22222222-2222-4222-8222-222222222222", false);
     void ai.ask(outline);
     expect(sent).toHaveLength(1);
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     expect(loads).toHaveLength(1);
   });
 
   it("lets a command wait for the person however long it takes, once the window is asking (5.34)", async () => {
     vi.useFakeTimers();
     const { ai, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     let settled = false;
     const command = ai.ask(addHero).finally(() => {
       settled = true;
     });
-    await invoke("ai:asking", 1);
+    await invoke(ipcContract.aiAsking, 1);
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(settled).toBe(false);
-    await invoke("ai:answer", 1, { status: "done", label: "AI (Claude): Added Hero" });
+    await invoke(ipcContract.aiAnswer, 1, { status: "done", label: "AI (Claude): Added Hero" });
     expect((await command).status).toBe("done");
     // One no longer waiting changes nothing.
-    await invoke("ai:asking", 1);
+    await invoke(ipcContract.aiAsking, 1);
   });
 
   it("ends a request still waiting once its site closes or its window goes, as no decline (5.34)", async () => {
     const { ai, invoke, gone } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const command = ai.ask(addHero);
-    await invoke("ai:asking", 1);
-    await invoke("ai:listening", SESSION, false);
+    await invoke(ipcContract.aiAsking, 1);
+    await invoke(ipcContract.aiListening, SESSION, false);
     expect(await command).toEqual(said("not-found", "aiApps.answer.siteClosed"));
 
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const another = ai.ask(addHero);
-    await invoke("ai:asking", 2);
+    await invoke(ipcContract.aiAsking, 2);
     for (const listener of gone) listener();
     expect(await another).toEqual(said("not-found", "aiApps.answer.siteClosed"));
     // Gone, it listens no more.
@@ -220,12 +223,12 @@ describe("registerAiHandlers", () => {
   it("tells a paired app its change waits by id before its call gives up, and the outcome later (#1364)", async () => {
     vi.useFakeTimers();
     const { ai, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const late = vi.fn();
     const command = ai.ask(plan, CLAUDE, late);
-    await invoke("ai:asking", 1);
+    await invoke(ipcContract.aiAsking, 1);
     await vi.advanceTimersByTimeAsync(44_999);
-    await invoke("ai:answer", 99, { status: "done", data: {} });
+    await invoke(ipcContract.aiAnswer, 99, { status: "done", data: {} });
     // Before an MCP client's 60 s, it's told the change's id, and the question stays.
     await vi.advanceTimersByTimeAsync(1);
     const waiting = {
@@ -242,7 +245,7 @@ describe("registerAiHandlers", () => {
 
     const made = { status: "done", label: "AI (Claude): Build out the five pages" } as const;
     expect(late).not.toHaveBeenCalled();
-    await invoke("ai:answer", 1, made);
+    await invoke(ipcContract.aiAnswer, 1, made);
     expect(ai.changeStatus({ changeId: 1 }, CLAUDE)).toEqual(made);
     // The app's limits hear the person's answer too.
     expect(late).toHaveBeenCalledExactlyOnceWith(made);
@@ -260,12 +263,12 @@ describe("registerAiHandlers", () => {
 
   it("never makes a change sent again while the person decides twice (#1364)", async () => {
     const { ai, invoke, sent } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const late = vi.fn();
     const first = ai.ask(plan, CLAUDE, late);
     // Sent again before it's asked: the window may still refuse it, so this one waits its turn.
     expect(await ai.ask(plan, CLAUDE)).toEqual(said("busy", "aiApps.answer.tooMany"));
-    await invoke("ai:asking", 1);
+    await invoke(ipcContract.aiAsking, 1);
     sent.length = 0;
 
     expect(await ai.ask(plan, CLAUDE)).toEqual({
@@ -279,7 +282,7 @@ describe("registerAiHandlers", () => {
     expect(sent).toEqual([]);
 
     const made = { status: "done", label: "AI (Claude): Build out the five pages" } as const;
-    await invoke("ai:answer", 1, made);
+    await invoke(ipcContract.aiAnswer, 1, made);
     // The first call still open hears it, once, and so does changeStatus.
     expect(await first).toEqual(made);
     expect(late).not.toHaveBeenCalled();
@@ -292,9 +295,9 @@ describe("registerAiHandlers", () => {
   it("keeps the question once the app has its id, until the site closes (#1364)", async () => {
     vi.useFakeTimers();
     const { ai, invoke, sent } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const command = ai.ask(plan, CLAUDE);
-    await invoke("ai:asking", 1);
+    await invoke(ipcContract.aiAsking, 1);
     await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS);
     expect((await command).status).toBe("waiting");
     sent.length = 0;
@@ -302,7 +305,7 @@ describe("registerAiHandlers", () => {
     ai.cancel(CLAUDE);
     expect(sent).toEqual([]);
 
-    await invoke("ai:listening", SESSION, false);
+    await invoke(ipcContract.aiListening, SESSION, false);
     expect(ai.changeStatus({ changeId: 1 }, CLAUDE)).toEqual(
       said("not-found", "aiApps.answer.siteClosed"),
     );
@@ -311,12 +314,12 @@ describe("registerAiHandlers", () => {
   it("answers no waiting for a question asked for the assistant, which waits in its panel", async () => {
     vi.useFakeTimers();
     const { ai, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     let settled = false;
     void ai.ask({ ...addHero, app: "Assistant" }, "assistant").finally(() => {
       settled = true;
     });
-    await invoke("ai:asking", 1);
+    await invoke(ipcContract.aiAsking, 1);
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(settled).toBe(false);
   });
@@ -324,12 +327,12 @@ describe("registerAiHandlers", () => {
   it("gives up on a query sooner than on a command, which may wait for the person (D7)", async () => {
     vi.useFakeTimers();
     const { ai, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const query = ai.ask(outline);
     const command = ai.ask(addHero);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await query).toEqual(said("busy", "aiApps.answer.noAnswer"));
-    await invoke("ai:answer", 2, { status: "declined", message: "No" });
+    await invoke(ipcContract.aiAnswer, 2, { status: "declined", message: "No" });
     expect((await command).status).toBe("declined");
 
     const slow = ai.ask(addHero);
@@ -340,12 +343,12 @@ describe("registerAiHandlers", () => {
   it("waits on openPreview as long as the preview may take to open, past a query's time (#1255)", async () => {
     vi.useFakeTimers();
     const { ai, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const opening = ai.ask({ kind: "query", name: "openPreview", input: {} });
     // The person answers the question about code to trust, and the first build finishes.
     await vi.advanceTimersByTimeAsync(PREVIEW_OPEN_WAIT_MS);
     const address = "http://127.0.0.1:54321/0123456789abcdef/index.html";
-    await invoke("ai:answer", 1, { status: "done", data: { opened: true, address } });
+    await invoke(ipcContract.aiAnswer, 1, { status: "done", data: { opened: true, address } });
     expect(await opening).toEqual({ status: "done", data: { opened: true, address } });
 
     // Still answered for, a while after the preview gives up.
@@ -370,15 +373,19 @@ describe("registerAiHandlers", () => {
   });
 
   it("refuses a renderer it does not trust, and answers outside the contract", async () => {
-    const { invoke } = bridge({ trusted: false });
-    await expect(invoke("ai:listening", SESSION, true)).rejects.toThrow();
-    const trusted = bridge();
-    await expect(trusted.invoke("ai:answer", 1, { status: "maybe" })).rejects.toThrow();
+    const { invokeFrom, invokeRaw } = bridge();
+    await expect(
+      invokeFrom("https://elsewhere.example/", ipcContract.aiListening, SESSION, true),
+    ).rejects.toThrow(IPC_FAILED);
+    // A request the contract refuses, sent as it is.
+    await expect(invokeRaw(ipcContract.aiAnswer, 1, { status: "maybe" })).rejects.toThrow(
+      IPC_FAILED,
+    );
   });
 
   it("lets one command per app and a few queries wait, answering the rest busy at once (S21)", async () => {
     const { ai, sent, invoke } = bridge();
-    await invoke("ai:listening", SESSION, true);
+    await invoke(ipcContract.aiListening, SESSION, true);
     const first = ai.ask(addHero);
     // The same app's next command waits for the first; another app's goes.
     expect(await ai.ask(addHero)).toEqual(said("busy", "aiApps.answer.tooMany"));
@@ -388,10 +395,10 @@ describe("registerAiHandlers", () => {
     expect(sent).toHaveLength(6);
 
     // Once answered, its place is free again.
-    await invoke("ai:answer", 1, { status: "done", label: "AI (Claude): Added Hero" });
+    await invoke(ipcContract.aiAnswer, 1, { status: "done", label: "AI (Claude): Added Hero" });
     await first;
     void ai.ask(addHero);
-    await invoke("ai:answer", 3, { status: "done", data: {} });
+    await invoke(ipcContract.aiAnswer, 3, { status: "done", data: {} });
     await queries[0];
     void ai.ask(outline);
     expect(sent).toHaveLength(8);

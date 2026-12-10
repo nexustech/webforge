@@ -1,9 +1,10 @@
-import type { IpcMain } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import type { AssistantServiceOptions } from "./assistant/assistant-service.js";
 import { assistantFeature } from "./assistant-feature.js";
 import type { CredentialStore } from "./credential-store.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 
 const given = vi.hoisted(() => ({ options: undefined as AssistantServiceOptions | undefined }));
 vi.mock("./assistant/assistant-service.js", () => ({
@@ -17,10 +18,7 @@ const OPENING = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 
 /** The assistant's service as registered, with Version History answering `saved`. */
 function registered(saved: SaveVersionResult) {
-  const channels: string[] = [];
-  const ipc = {
-    handle: (channel: string) => channels.push(channel),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   const tools = { connectAssistant: vi.fn(), cancel: vi.fn() };
   assistantFeature({
     userData: "/no/such/folder",
@@ -30,14 +28,16 @@ function registered(saved: SaveVersionResult) {
     site: { staleReason: () => "stale-session", projectId: () => "project" },
     tools,
     versions: { saveVersionBefore: async () => saved },
-  }).register?.(ipc, () => true);
+  }).register?.(fake.ipc, trustedSender);
   if (given.options === undefined) throw new Error("No service was made");
-  return { options: given.options, channels, tools };
+  return { options: given.options, channels: fake.channels(), tools };
 }
 
 describe("assistantFeature (6.9a, #985)", () => {
   it("registers the assistant's calls once Electron is ready", () => {
-    expect(registered({ status: "skipped" }).channels).toContain("assistant:status");
+    expect(registered({ status: "skipped" }).channels).toContain(
+      ipcContract.assistantStatus.channel,
+    );
   });
 
   it("gives the conversation's safety version's id, or says one was held or failed", async () => {

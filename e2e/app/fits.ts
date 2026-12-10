@@ -10,23 +10,22 @@ import { settled } from "./settled.js";
 
 /**
  * Sizes the editor's window to `width` × `height` px, at `zoom` times the interface's text
- * (Settings' text size, 125% as 1.25), and waits until the page is as wide as that makes it: the
- * window unmaximized, and allowed smaller than the least it keeps for the size of its text (#1195).
+ * (Settings' text size, 125% as 1.25), and waits until the page is that size: the window
+ * unmaximized, and allowed smaller than the least it keeps for the size of its text (#1195).
+ * The zoom first, then the size: zooming grows the window's least size, and may grow the window.
  * Returns the page's width and height in CSS px.
+ *
+ * The zoom is set as a person sets it, with View's keys, through the editor's own preferences, so
+ * the editor draws what that zoom shows, Reset Interface Zoom in View included (#2256). For the
+ * editor's window, with no menu or dialog open while the zoom changes: no command runs then.
  */
 export async function sizeWindow(
   app: ElectronApplication,
   page: Page,
   { width, height, zoom = 1 }: { width: number; height: number; zoom?: number },
 ): Promise<{ width: number; height: number }> {
-  await page.evaluate(
-    (interfaceZoom) =>
-      (
-        window as unknown as { webforge: { prefs: { set(change: unknown): Promise<unknown> } } }
-      ).webforge.prefs.set({ interfaceZoom }),
-    zoom,
-  );
-  const css = Math.floor(width / zoom);
+  await zoomInterface(page, zoom);
+  const css = { width: Math.floor(width / zoom), height: Math.floor(height / zoom) };
   await expect(async () => {
     await app.evaluate(
       ({ BrowserWindow }, size) => {
@@ -37,10 +36,63 @@ export async function sizeWindow(
       },
       { width, height },
     );
-    const inner = await page.evaluate(() => window.innerWidth);
-    expect(Math.abs(inner - css)).toBeLessThanOrEqual(1);
+    const inner = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
   }).toPass();
   return page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+}
+
+/** The interface's zoom, as main holds it (Settings' text size, 1.25 for 125%). */
+const interfaceZoomOf = (page: Page): Promise<number> =>
+  page.evaluate(
+    async () =>
+      (
+        await (
+          window as unknown as {
+            webforge: { prefs: { get(): Promise<{ interfaceZoom: number }> } };
+          }
+        ).webforge.prefs.get()
+      ).interfaceZoom,
+  );
+
+/**
+ * Zooms the interface to `zoom` with View's Zoom In and Zoom Out Interface keys, one step at a time,
+ * each step waited for in main and then in the page's own scale, so the window is at its zoom
+ * before anything is sized (#2256). A step that doesn't land fails at once, and isn't pressed
+ * again: the app takes every press, quick ones included, unless a menu or dialog is open.
+ */
+async function zoomInterface(page: Page, zoom: number): Promise<void> {
+  let now = await interfaceZoomOf(page);
+  while (now !== zoom) {
+    const direction = zoom > now ? "in" : "out";
+    const before = { zoom: now, scale: await page.evaluate(() => window.devicePixelRatio) };
+    await page.keyboard.press(
+      direction === "in" ? "ControlOrMeta+Alt+Equal" : "ControlOrMeta+Alt+Minus",
+    );
+    await expect
+      .poll(() => interfaceZoomOf(page), {
+        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), the focus in the canvas's frame, or the zoom at its last level?`,
+        timeout: timeForRun(10_000),
+      })
+      .not.toBe(before.zoom);
+    now = await interfaceZoomOf(page);
+    if (direction === "in" ? now > zoom : now < zoom) {
+      throw new Error(
+        `Zoom ${zoom} isn't one of the interface's levels: it went from ${before.zoom} to ${now}`,
+      );
+    }
+    // Main has applied it once the page's scale has changed by the step.
+    const scale = (before.scale * now) / before.zoom;
+    await expect
+      .poll(() => page.evaluate(() => window.devicePixelRatio), {
+        timeout: timeForRun(10_000),
+      })
+      .toBeCloseTo(scale, 2);
+  }
 }
 
 /**
