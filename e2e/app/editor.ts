@@ -1,0 +1,60 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { clickOnCanvas } from "./canvas-click.js";
+
+// The editor's parts, as a spec finds them (#1978): each written once here, so a renamed panel or
+// canvas class is one edit. A spec takes them with `editor(page)`.
+
+/** The canvas's frame, which holds the page being edited. */
+export const CANVAS_FRAME = ".editor__canvas iframe";
+/** A step of the Undo History panel. */
+export const UNDO_STEP = ".undo-history__step";
+
+/** The editor in `page`: its regions, and what a spec does with them. */
+export function editor(page: Page) {
+  const canvas = page.frameLocator(CANVAS_FRAME);
+  const left = page.getByRole("region", { name: "Left panels" });
+  const right = page.getByRole("region", { name: "Right panels" });
+  return {
+    /** The page being edited, inside the canvas's frame. */
+    canvas,
+    /** The left panels: Add, Pages, Layers, Media… */
+    left,
+    /** The right panels: Edit, Site, Theme… */
+    right,
+    /** The bottom panel: the Stylesheet, the AI chat… */
+    drawer: page.getByRole("region", { name: "Bottom panel" }),
+    /** The canvas's toolbar: zoom, device view, page shown. */
+    toolbar: page.getByRole("toolbar", { name: "Canvas" }),
+    /** The Undo History panel's steps, newest first. */
+    undoSteps: page.locator(UNDO_STEP),
+
+    /**
+     * Selects a heading on the canvas, the page's first by default, as a person does: a click past
+     * the end of its text, at its bottom edge, where a click on the text would start editing it.
+     * Waits for the Edit panel to show it.
+     */
+    async selectHeading(heading: Locator = canvas.locator(".site-heading").first()) {
+      const box = await heading.boundingBox();
+      if (box === null) throw new Error("the heading isn't on the canvas");
+      await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
+      await expect(right.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
+    },
+
+    /** Adds `name` from the Add panel's `group` (Elements or Sections), which selects it. */
+    async addFromPanel(group: "Elements" | "Sections", name: string) {
+      await left.getByRole("tab", { name: "Add", exact: true }).click();
+      await left.getByRole("tab", { name: group, exact: true }).click();
+      await left.getByRole("button", { name, exact: true }).first().click();
+    },
+
+    /** The Layers panel's row for `name` (its start, as "FAQ" or "Hero"), the panel shown first. */
+    async layersRow(name: string | RegExp): Promise<Locator> {
+      await left.getByRole("tab", { name: "Layers", exact: true }).click();
+      const starts =
+        typeof name === "string"
+          ? new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)
+          : name;
+      return left.getByRole("treeitem", { name: starts }).first();
+    },
+  };
+}
