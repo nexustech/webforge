@@ -5,7 +5,7 @@ import { usablePort } from "@webforge/publish/ports";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { ipcContract } from "../shared/ipc-contract.js";
-import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import {
   createKeyFiles,
@@ -16,22 +16,14 @@ import {
   testConnection,
 } from "./publish-ipc.js";
 
-/**
- * The call `entry`, with any arguments, from the app's page, or from another frame when `trusted` is
- * false (#1981), with the chosen keys held in `keys`.
- */
-function invoker(
-  entry: ContractEntry,
+/** Publishing's calls, registered as the app registers them, with the chosen keys in `keys` (#1981). */
+function setUp(
   chooseKeyFile = async () => undefined as string | undefined,
-  trusted = true,
   keys: KeyFiles = createKeyFiles(),
 ) {
   const fake = fakeIpc();
   registerPublishHandlers(fake.ipc, trustedSender, { chooseKeyFile, timeoutMs: 2_000 }, keys);
-  return (...args: unknown[]) =>
-    trusted
-      ? fake.invokeRaw(entry, ...args)
-      : fake.invokeFrom("https://elsewhere.example/", entry, ...args);
+  return fake;
 }
 
 const folder = tempDirForFile("webforge-keys-");
@@ -108,7 +100,8 @@ describe("Test connection (4.3)", () => {
     ).toEqual({ ok: false, code: "bad-key" });
     // The renderer can't send a key's text instead of its handle.
     await expect(
-      invoker(ipcContract.publishTestConnection)(
+      setUp().invokeRaw(
+        ipcContract.publishTestConnection,
         { protocol: "sftp", host: "127.0.0.1", user: "baker", folder: "/site", signIn: "key" },
         { privateKey: rsa().privateKey },
         {},
@@ -129,10 +122,11 @@ describe("Test connection (4.3)", () => {
 
   it("says an unreachable host is unreachable, through the IPC call", async () => {
     const port = await closedPort();
-    const test = invoker(ipcContract.publishTestConnection);
+    const { invoke, invokeRaw } = setUp();
 
     expect(
-      await test(
+      await invoke(
+        ipcContract.publishTestConnection,
         { protocol: "ftps", host: "127.0.0.1", port, user: "baker", folder: "/site" },
         { password: "test-only-password" },
         {},
@@ -140,7 +134,12 @@ describe("Test connection (4.3)", () => {
     ).toEqual({ ok: false, code: "network" });
     // What the renderer sends is checked: no destination without a host.
     await expect(
-      test({ protocol: "ftps", host: "", user: "baker", folder: "/site" }, { password: "x" }, {}),
+      invokeRaw(
+        ipcContract.publishTestConnection,
+        { protocol: "ftps", host: "", user: "baker", folder: "/site" },
+        { password: "x" },
+        {},
+      ),
     ).rejects.toThrow(IPC_FAILED);
   });
 
@@ -182,17 +181,17 @@ describe("the private key file (4.3)", () => {
   });
 
   it("is cancelled with the dialog, and read once chosen", async () => {
-    expect(await invoker(ipcContract.publishChooseKeyFile)()).toEqual({ status: "cancelled" });
+    expect(await setUp().invoke(ipcContract.publishChooseKeyFile)).toEqual({ status: "cancelled" });
     const path = file("chosen", rsa().privateKey);
-    expect(await invoker(ipcContract.publishChooseKeyFile, async () => path)()).toMatchObject({
+    expect(await setUp(async () => path).invoke(ipcContract.publishChooseKeyFile)).toMatchObject({
       status: "chosen",
       name: "chosen",
     });
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(invoker(ipcContract.publishChooseKeyFile, undefined, false)()).rejects.toThrow(
-      IPC_FAILED,
-    );
+    await expect(
+      setUp().invokeFrom("https://elsewhere.example/", ipcContract.publishChooseKeyFile),
+    ).rejects.toThrow(IPC_FAILED);
   });
 });

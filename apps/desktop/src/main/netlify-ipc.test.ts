@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PublishDestination } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
-import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
 import { registerNetlifyHandlers } from "./netlify-ipc.js";
@@ -106,9 +105,9 @@ function handlers({
         }),
     accessTimeoutMs: 50,
   });
-  // Any arguments, so the contract's refusals can be shown (#1981).
-  const invoke = (entry: ContractEntry, ...args: unknown[]) => fake.invokeRaw(entry, ...args);
-  return { store, credentials, secrets, invoke, opened, asked };
+  // Calls typed by the contract; invokeRaw sends the requests it refuses, as they are (#1981).
+  const { invoke, invokeRaw } = fake;
+  return { store, credentials, secrets, invoke, invokeRaw, opened, asked };
 }
 
 /** The handle of a sign-in result. */
@@ -132,17 +131,18 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
       status: "listed",
       sites: [rosas],
     });
-    const saved = (await invoke(
+    const saved = await invoke(
       ipcContract.netlifySaveDestination,
       SESSION,
       { name: "Live", site: rosas },
       { handle },
-    )) as { status: string; destination: PublishDestination };
+    );
 
     expect(saved).toMatchObject({
       status: "saved",
       destination: { name: "Live", kind: "netlify", siteId: ROSAS, url: rosas.url },
     });
+    if (saved.status !== "saved") throw new Error(`Not saved: ${saved.status}`);
     expect(store.readMeta("publishDestinations")).toEqual([saved.destination]);
     expect(await secrets.signInFor(store.info.projectId, saved.destination)).toEqual({
       signIn: { token: TOKEN },
@@ -170,12 +170,13 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
   it("keeps a saved sign-in for the site the person picks, never one an edited file names (S32)", async () => {
     const { invoke, store } = handlers();
     const handle = handleOf(await invoke(ipcContract.netlifySignInWithToken, TOKEN));
-    const first = (await invoke(
+    const first = await invoke(
       ipcContract.netlifySaveDestination,
       SESSION,
       { name: "Live", site: rosas },
       { handle },
-    )) as { destination: PublishDestination };
+    );
+    if (first.status !== "saved") throw new Error(`Not saved: ${first.status}`);
     const { id } = first.destination;
 
     // Renamed, same site: kept.
@@ -270,7 +271,7 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
   });
 
   it("checks no site for a sign-in it doesn't hold, nor an address of the renderer's", async () => {
-    const { invoke, asked } = handlers({ fetchSite: async () => new Response(null) });
+    const { invoke, invokeRaw, asked } = handlers({ fetchSite: async () => new Response(null) });
 
     expect(
       await invoke(ipcContract.netlifyCheckAccess, SESSION, { handle: OPERATION }, ROSAS),
@@ -280,7 +281,7 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
     });
     // Only a site's id: an address isn't one.
     await expect(
-      invoke(
+      invokeRaw(
         ipcContract.netlifyCheckAccess,
         SESSION,
         { handle: OPERATION },
@@ -347,12 +348,12 @@ describe("registerNetlifyHandlers (4.2, ADR 0006 decision 4)", () => {
   });
 
   it("refuses arguments that aren't what the call takes", async () => {
-    const { invoke } = handlers();
+    const { invokeRaw } = handlers();
     await expect(
-      invoke(ipcContract.netlifySites, SESSION, { handle: "not-a-handle" }),
+      invokeRaw(ipcContract.netlifySites, SESSION, { handle: "not-a-handle" }),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      invoke(
+      invokeRaw(
         ipcContract.netlifySaveDestination,
         SESSION,
         { name: "Live", site: { id: "x", name: "x" } },

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob, PublishOutcome } from "../shared/export-worker-protocol.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import type { ExportRunner } from "./export-worker-client.js";
-import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
 import { type PublishRunDeps, registerPublishRun } from "./publish-run.js";
 import type { SiteStore } from "./site-store.js";
@@ -147,8 +147,7 @@ function handlers({
   };
   const fake = fakeIpc();
   registerPublishRun(fake.ipc, trustedSender, deps);
-  // Any arguments, so the contract's refusals can be shown (#1981).
-  const invoke = (entry: ContractEntry, ...args: unknown[]) => fake.invokeRaw(entry, ...args);
+  const invoke = fake.invoke;
   const publish = (replaceOtherSite = false) =>
     invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, { replaceOtherSite });
   const republish = (id = versionId) =>
