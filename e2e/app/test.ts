@@ -43,26 +43,37 @@ type Fixtures = {
   readonly page: Page;
 };
 
-/** Writes `file`'s site under a new folder in the system's temporary folder: its file's path. */
+/** How long a failed test's screenshot of the window may take: a hung renderer never gives one. */
+const SCREENSHOT_TIMEOUT_MS = 5_000;
+
+/**
+ * Writes `file`'s site under a new folder in the system's temporary folder: the folder and its
+ * file's path. A site that can't be written leaves no folder behind.
+ */
 function writeSiteFile(file: SiteFile): { readonly folder: string; readonly path: string } {
   // Never inside the repository, whose folders lint and the checks read.
   const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-spec-"));
-  const name = file.name ?? "Site";
-  const path = join(folder, `${name}.wforge`);
-  const store = ProjectStore.create(path, { name });
   try {
-    const site = createSite({
-      name,
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Page not found",
-    });
-    file.build(site, store);
-    store.saveSite(site);
-  } finally {
-    store.close();
+    const name = file.name ?? "Site";
+    const path = join(folder, `${name}.wforge`);
+    const store = ProjectStore.create(path, { name });
+    try {
+      const site = createSite({
+        name,
+        language: "en",
+        homeTitle: "Home",
+        notFoundTitle: "Page not found",
+      });
+      file.build(site, store);
+      store.saveSite(site);
+    } finally {
+      store.close();
+    }
+    return { folder, path };
+  } catch (error) {
+    void removeWhenFree(folder);
+    throw error;
   }
-  return { folder, path };
 }
 
 /** Playwright's `test` for the app's specs, with {@link Fixtures} and {@link Options}. */
@@ -71,15 +82,22 @@ export const test = base.extend<Options & Fixtures>({
   siteFile: [undefined, { option: true }],
 
   app: async ({ launch, siteFile }, use) => {
+    if (
+      siteFile !== undefined &&
+      (launch.site === false || (launch.args ?? []).some((arg) => arg.endsWith(".wforge")))
+    ) {
+      throw new Error("siteFile opens a site: it can't go with launch's site: false or a .wforge");
+    }
     const written = siteFile === undefined ? undefined : writeSiteFile(siteFile);
-    const app = await launchDesktopApp({
-      ...launch,
-      args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
-    });
+    let app: WebforgeApp | undefined;
     try {
+      app = await launchDesktopApp({
+        ...launch,
+        args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
+      });
       await use(app);
     } finally {
-      await app.close();
+      await app?.close();
       if (written !== undefined) void removeWhenFree(written.folder);
     }
   },
@@ -92,7 +110,7 @@ export const test = base.extend<Options & Fixtures>({
     // window isn't one it opened, so it takes no screenshot of it itself. Kept whether or not the
     // failure was expected.
     if (testInfo.status === "failed" || testInfo.status === "timedOut") {
-      const shot = await page.screenshot().catch(() => undefined);
+      const shot = await page.screenshot({ timeout: SCREENSHOT_TIMEOUT_MS }).catch(() => undefined);
       if (shot !== undefined) {
         await testInfo.attach("window", { body: shot, contentType: "image/png" });
       }

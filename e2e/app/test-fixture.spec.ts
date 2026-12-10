@@ -6,6 +6,9 @@ import { expect, test } from "./test.js";
 // launched is closed, the site file it wrote is gone with its folder, and the failure kept a
 // screenshot of the window. The second test reads what the first left.
 
+/** How long `removeWhenFree` may retry a folder still held (launch.ts, #1112). */
+const REMOVE_WINDOW_MS = 170_000;
+
 /** What the failing test, and its fixtures' teardown, left for the next test to check. */
 const left: {
   pid?: number | undefined;
@@ -41,7 +44,8 @@ checked(
 );
 
 checked("closed the failed test's app, removed its folder and kept a screenshot", async () => {
-  expect(left.pid, "the failing test's app's process").toBeDefined();
+  // Each test of this file reads what the one before it left: run the file whole.
+  expect(left.pid, "the failing test ran first, in this worker").toBeDefined();
   const pid = left.pid ?? 0;
   const running = () => {
     try {
@@ -53,6 +57,9 @@ checked("closed the failed test's app, removed its folder and kept a screenshot"
   };
   await expect.poll(running, { timeout: 30_000 }).toBe(false);
   expect(left.folder, "the failing test's site folder").toBeDefined();
-  await expect.poll(() => existsSync(left.folder ?? ""), { timeout: 30_000 }).toBe(false);
+  // As long as removeWhenFree may take on a busy Windows runner (#1112): 40 tries, 200 ms more
+  // between each, about 164 s.
+  checked.setTimeout(REMOVE_WINDOW_MS + 30_000);
+  await expect.poll(() => existsSync(left.folder ?? ""), { timeout: REMOVE_WINDOW_MS }).toBe(false);
   expect(left.attachments).toContain("window");
 });

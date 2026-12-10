@@ -1,19 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { clickOnCanvas } from "./canvas-click.js";
+import { clickOnCanvas, selectSection } from "./canvas-click.js";
+import { boxOf } from "./drag.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
 
-// The editor's parts, as a spec finds them (#1978): each written once here, so a renamed panel or
-// canvas class is one edit. A spec takes them with `editor(page)`.
-
-/** The canvas's frame, which holds the page being edited. */
-const CANVAS_FRAME = ".editor__canvas iframe";
-/** A step of the Undo History panel. */
-const UNDO_STEP = ".undo-history__step";
+// The editor's parts, as a spec finds them (#1978), from the selectors written once in
+// `selectors.ts`. A spec takes them with `editor(page)`.
 
 /** The editor in `page`: its regions, and what a spec does with them. */
 export function editor(page: Page) {
   const canvas = page.frameLocator(CANVAS_FRAME);
-  const left = page.getByRole("region", { name: "Left panels" });
-  const right = page.getByRole("region", { name: "Right panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
+  const right = page.getByRole("region", { name: RIGHT_PANELS });
   return {
     /** The page being edited, inside the canvas's frame. */
     canvas,
@@ -39,6 +36,12 @@ export function editor(page: Page) {
       await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
       await expect(right.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
     },
+
+    /** Selects a section, the page's first by default, in its padding (`canvas-click.ts`). */
+    selectSection: (section?: Locator) => selectSection(page, section),
+
+    /** `target`'s box on the window once it shows, named `name` in a failure (`drag.ts`). */
+    boxOf: (target: Locator, name: string) => boxOf(target, name),
 
     /** Adds `name` from the Add panel's `group` (Elements or Sections), which selects it. */
     async addFromPanel(group: "Elements" | "Sections", name: string) {
