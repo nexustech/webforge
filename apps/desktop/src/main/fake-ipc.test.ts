@@ -54,15 +54,13 @@ describe("fakeIpc (#1981)", () => {
     ).toThrow("second handler");
   });
 
-  it("calls from the page it's given, for a test of the whole app, which trusts its own", async () => {
+  it("calls from the page it's given, and trusts that page only", async () => {
     const page = "webforge-app://editor/index.html";
     const fake = fakeIpc(page);
-    registerIpcHandler(
-      fake.ipc,
-      "listVersions",
-      (url) => url === page,
-      async () => LISTED,
-    );
+    // Its own check trusts the page it calls from, and only that page.
+    expect(fake.trustedSender(page)).toBe(true);
+    expect(fake.trustedSender(TEST_APP_URL)).toBe(false);
+    registerIpcHandler(fake.ipc, "listVersions", fake.trustedSender, async () => LISTED);
 
     expect(await fake.invoke(ipcContract.listVersions, SESSION)).toEqual(LISTED);
     await expect(fake.invokeFrom(TEST_APP_URL, ipcContract.listVersions, SESSION)).rejects.toThrow(

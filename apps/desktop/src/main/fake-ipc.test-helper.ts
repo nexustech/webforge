@@ -40,7 +40,10 @@ const eventFrom = (senderUrl: string) =>
  * functions are given, and they register through main's real `registerIpcHandler`, so a call made
  * here is checked as the app checks it: who sent it, and its request against the contract.
  * `appUrl` is the app's page, which `invoke` and `invokeRaw` call from: `TEST_APP_URL`, which
- * `trustedSender` trusts, unless a test starts the whole app, which trusts a page of its own.
+ * `trustedSender` trusts, unless a test starts the whole app, which trusts a page of its own
+ * (`startApp` trusts `webforge-app://editor/index.html`). The fake's own `trustedSender` trusts the
+ * page it calls from, so the two can't differ; a test that calls from one page and trusts another
+ * has every call refused, and fails.
  */
 export function fakeIpc(appUrl = TEST_APP_URL) {
   const handlers = new Map<string, Handler>();
@@ -60,6 +63,8 @@ export function fakeIpc(appUrl = TEST_APP_URL) {
   };
   return {
     ipc,
+    /** Main's own check of the app's page, against the page this fake calls from. */
+    trustedSender: (senderUrl: string): boolean => isAppUrl(senderUrl, appUrl),
     /** Calls `entry` from the app's page, with a request as the contract types it. */
     async invoke<E extends ContractEntry>(
       entry: E,
