@@ -40,6 +40,7 @@ or {
       `$feature.register!($args)`,
       `register($args)`
     },
+    not $short <: within `protocol: $_`,
     register_diagnostic(span=$short, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
   }
 }
