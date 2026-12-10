@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CANVAS, COMPONENT_ATTRIBUTE } from "@webforge/engine/puck-dom";
+import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
-import { coveredAt, settled, stillForFrames } from "./settled.js";
+import { coveredAt, settled, stillForFrames, watchPress } from "./settled.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -63,85 +63,25 @@ export async function settledFit(page: Page): Promise<string> {
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";
 }
 
-/** Where a click's press landed on its target's page, and whether it was on its target (#2263). */
-type Press = {
-  /** The press's point on its page, in the page's pixels. */
-  readonly x: number;
-  readonly y: number;
-  /** What it hit, by its tag and Puck's id for the element it's in: never its text. */
-  readonly hit: string;
-  /** Whether that's the target, inside it, or the Puck wrapper around it, as `settled` counts it. */
-  readonly onTarget: boolean;
-  /** The target's box at the press, on its page. */
-  readonly box: string;
-};
-
 /**
- * Watches `target`'s page for the next press, in the capture phase, so the click's own press is
- * seen before anything handles it, and returns a function that takes the watch off and says where
- * that press landed: `null` if no press reached the page, `undefined` if the page went with the click
- * (a reload takes the listener and its record with it). One listener, for one click, so it can't
- * change another click's timing. A click that `settled` and `stillForFrames` passed has still, once
- * in 40 runs on Linux CI, selected the element below its target (#2130, #2263): this says whether
- * the press itself landed there.
+ * Clicks `target` with force, and fails if the press landed anywhere but on it, saying where
+ * ({@link watchPress}, #2263).
  */
-async function watchPress(target: Locator): Promise<() => Promise<Press | null | undefined>> {
-  const watch = await target.evaluateHandle(
-    (element, { attribute }) => {
-      const tenth = (value: number) => Math.round(value * 10) / 10;
-      const named = (node: Element) => {
-        const tag = node.tagName.toLowerCase();
-        const own = node.getAttribute(attribute);
-        if (own !== null) return `${tag}[${attribute}="${own}"]`;
-        const owner = node.parentElement?.closest(`[${attribute}]`);
-        const id = owner?.getAttribute(attribute);
-        return id === undefined || id === null ? tag : `${tag} in [${attribute}="${id}"]`;
-      };
-      const state: { press: Press | null; stop: () => void } = { press: null, stop: () => {} };
-      const record = (event: PointerEvent) => {
-        if (state.press !== null) return;
-        const hit = event.target instanceof Element ? event.target : null;
-        const rect = element.getBoundingClientRect();
-        state.press = {
-          x: tenth(event.clientX),
-          y: tenth(event.clientY),
-          hit: hit === null ? "nothing" : named(hit),
-          onTarget:
-            hit !== null &&
-            (hit === element || element.contains(hit) || hit === element.closest(`[${attribute}]`)),
-          box: `${tenth(rect.x)}, ${tenth(rect.y)} ${tenth(rect.width)} × ${tenth(rect.height)}`,
-        };
-      };
-      const document = element.ownerDocument;
-      document.addEventListener("pointerdown", record, { capture: true });
-      state.stop = () => document.removeEventListener("pointerdown", record, { capture: true });
-      return state;
-    },
-    { attribute: COMPONENT_ATTRIBUTE },
-  );
-  return async () => {
-    const press = await watch
-      .evaluate((state) => {
-        state.stop();
-        return state.press;
-      })
-      .catch(() => undefined);
-    await watch.dispose().catch(() => undefined);
-    return press;
-  };
-}
-
-/** Clicks `target` with force, and fails if the press landed anywhere but on it (#2263). */
 async function pressOn(target: Locator, options: Parameters<Locator["click"]>[0]): Promise<void> {
   const landed = await watchPress(target);
-  await target.click({ ...options, force: true });
-  const press = await landed();
-  // A click that reloaded its page took the record with it: there's nothing to check.
+  const press = await target.click({ ...options, force: true }).then(landed, async (error) => {
+    await landed();
+    throw error;
+  });
   if (press === undefined) return;
   if (press === null) throw new Error("the click on its target didn't reach its target's page");
-  if (!press.onTarget) {
+  if (press.landed === undefined) {
+    console.log("[press] the click's target was drawn anew, with no Puck wrapper to tell it by");
+    return;
+  }
+  if (!press.landed) {
     throw new Error(
-      `the click on its target landed at ${press.x}, ${press.y} on ${press.hit}, its target at ${press.box}`,
+      `the click on its target landed at ${press.at} on ${press.hit}, its target at ${press.box}`,
     );
   }
 }

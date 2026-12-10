@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { ACTION_BAR, COMPONENT } from "@webforge/engine/puck-dom";
+import { ACTION_BAR, COMPONENT, COMPONENT_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import { timeForRun } from "./budget.js";
 
 // What a test presses on can move as it's pressed: the selected element's bar takes its place after
@@ -16,14 +16,48 @@ const SETTLE_MS = 5_000;
 /** A box on the window, as Playwright's `boundingBox` gives it. */
 type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
 
+/** A length rounded to a tenth of a pixel, as boxes are compared and told. */
+export const tenth = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * What a press's point hit, against its target, as the target's page saw it: what
+ * {@link landsOn} decides by.
+ */
+type Landing = {
+  /** Whether it hit the target or something inside it. */
+  readonly inside: boolean;
+  /** Whether what it hit is one of Puck's wrappers itself. */
+  readonly onWrapper: boolean;
+  /** Puck's id for the nearest wrapper around what it hit, itself included; `null` outside any. */
+  readonly hitOwner: string | null;
+  /** Puck's id for the wrapper around the target, read when the target was found. */
+  readonly targetOwner: string | null;
+  /** Whether the target was still on its page, or had been drawn anew since it was found. */
+  readonly connected: boolean;
+};
+
+/**
+ * Whether a press landed on its target: on it, inside it, or on the Puck wrapper around it, which
+ * takes the pointer for an element on the canvas. A target drawn anew since it was found (rich
+ * text's stand-in swapped for its editor, say) is gone from its page, and its new self takes the
+ * press: anything in its wrapper counts then, by the wrapper's id (#2263). `undefined` when that
+ * can't be told: drawn anew, with no wrapper to go by.
+ */
+export function landsOn(landing: Landing): boolean | undefined {
+  if (landing.inside) return true;
+  const ownWrapper = landing.hitOwner !== null && landing.hitOwner === landing.targetOwner;
+  if (landing.connected) return landing.onWrapper && ownWrapper;
+  return landing.targetOwner === null ? undefined : ownWrapper;
+}
+
 /**
  * One look at `target`: its box, whether it was drawn anew since the last look, an animation still
  * running on it or around it, and what a press at `at` would hit instead of it (`null` when it
  * hits it), as {@link settled} looks twice and {@link coveredAt} once.
  */
 function lookAt(target: Locator, at: SettleOptions["at"]) {
-  return target.evaluate(
-    (element, { at, wrapper }) => {
+  const look = target.evaluate(
+    (element, { at, wrapper, attribute }) => {
       const marked = element as Element & { wfSettle?: true };
       const seen = marked.wfSettle === true;
       marked.wfSettle = true;
@@ -46,7 +80,9 @@ function lookAt(target: Locator, at: SettleOptions["at"]) {
         shown.right - shown.left < rect.width - 0.5 || shown.bottom - shown.top < rect.height - 0.5
           ? `only ${size(shown.right - shown.left, shown.bottom - shown.top)} of its ${size(rect.width, rect.height)} at ${Math.round(rect.left)}, ${Math.round(rect.top)} shows on its ${size(page.width, page.height)} page`
           : null;
-      let covered: string | null = null;
+      let hit: { name: string; landing: Landing } | null = null;
+      let missed: string | null = null;
+      let outerHit: string | null = null;
       if (at !== false) {
         const frame = view?.frameElement as HTMLElement | null | undefined;
         const zoom =
@@ -57,11 +93,22 @@ function lookAt(target: Locator, at: SettleOptions["at"]) {
         const y = at === undefined ? rect.top + rect.height / 2 : rect.top + at.y / zoom;
         const named = (hit: Element) =>
           `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`;
-        const hit = element.ownerDocument.elementFromPoint(x, y);
-        if (hit === null) covered = `nothing: ${cut ?? "the point is off its page"}`;
-        else if (hit !== element && !element.contains(hit) && hit !== element.closest(wrapper)) {
-          covered = named(hit);
-        } else if (frame !== null && frame !== undefined) {
+        const point = element.ownerDocument.elementFromPoint(x, y);
+        const owner = (node: Element) => node.closest(wrapper)?.getAttribute(attribute) ?? null;
+        if (point === null) missed = `nothing: ${cut ?? "the point is off its page"}`;
+        else {
+          hit = {
+            name: named(point),
+            landing: {
+              inside: point === element || element.contains(point),
+              onWrapper: point.matches(wrapper),
+              hitOwner: owner(point),
+              targetOwner: owner(element),
+              connected: true,
+            },
+          };
+        }
+        if (frame !== null && frame !== undefined) {
           // And in the window, the frame there: the canvas around it may scroll it out of sight
           // sideways, behind a panel, where the frame's own page still has it (#1850).
           const box = frame.getBoundingClientRect();
@@ -69,8 +116,8 @@ function lookAt(target: Locator, at: SettleOptions["at"]) {
             box.left + frame.clientLeft * zoom + x * zoom,
             box.top + frame.clientTop * zoom + y * zoom,
           );
-          if (outer === null) covered = "nothing: the point is off the window";
-          else if (outer !== frame) covered = `${named(outer)} in the window, not the canvas`;
+          if (outer === null) outerHit = "nothing: the point is off the window";
+          else if (outer !== frame) outerHit = `${named(outer)} in the window, not the canvas`;
         }
       }
       // A finite animation still running on it or around it, such as a dialog's opening zoom.
@@ -92,19 +139,27 @@ function lookAt(target: Locator, at: SettleOptions["at"]) {
           animation = `${named.animationName ?? running.constructor.name} on ${node.tagName.toLowerCase()}`;
         }
       }
-      const tenth = (value: number) => Math.round(value * 10) / 10;
       return {
         seen,
         animation,
-        x: tenth(rect.x),
-        y: tenth(rect.y),
-        width: tenth(rect.width),
-        height: tenth(rect.height),
-        covered,
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        hit,
+        missed,
+        outerHit,
       };
     },
-    { at, wrapper: COMPONENT },
+    { at, wrapper: COMPONENT, attribute: COMPONENT_ATTRIBUTE },
   );
+  return look.then(({ seen, animation, rect, hit, missed, outerHit }) => ({
+    seen,
+    animation,
+    x: tenth(rect.x),
+    y: tenth(rect.y),
+    width: tenth(rect.width),
+    height: tenth(rect.height),
+    covered:
+      at === false ? null : hit === null ? missed : landsOn(hit.landing) ? outerHit : hit.name,
+  }));
 }
 
 /** What {@link settled} takes. */
@@ -196,6 +251,117 @@ export async function coveredAt(
   at: { readonly x: number; readonly y: number } | undefined,
 ): Promise<string | null> {
   return (await lookAt(target, at)).covered;
+}
+
+/** Where a click's press landed on its target's page (#2263). */
+export type Press = {
+  /** Its point on that page, in the page's pixels. */
+  readonly at: string;
+  /** What it hit, by its tag and Puck's id for the element it's in: never its text. */
+  readonly hit: string;
+  /** Whether that's on the target ({@link landsOn}): `undefined` when it can't be told. */
+  readonly landed: boolean | undefined;
+  /** The target's box at the press, on its page. */
+  readonly box: string;
+};
+
+/** An error that says the page or its frame went away, as a reload or a closed window does. */
+const PAGE_GONE =
+  /Execution context was destroyed|frame (?:was|got) detached|has been closed|Target closed/i;
+
+/**
+ * Watches `target`'s page for the next press, in the capture phase, so a click's own press is seen
+ * before anything handles it. Returns a function that takes the watch off and says where that press
+ * landed: `null` if no press reached the page, `undefined` if the page went with the click (a
+ * reload takes the watch and its record with it) or the record couldn't be read. One listener, for
+ * one click, taken off even when the click throws, so it can't change another click's timing.
+ *
+ * A click that {@link settled} and {@link stillForFrames} passed has still, once in about 40 runs
+ * on Linux CI, selected the element below its target (#2130, #2263): this says whether the press
+ * itself landed there.
+ */
+export async function watchPress(
+  target: Locator,
+): Promise<() => Promise<Press | null | undefined>> {
+  const watch = await target.evaluateHandle(
+    (element, { wrapper, attribute }) => {
+      const owner = (node: Element) => node.closest(wrapper)?.getAttribute(attribute) ?? null;
+      const named = (node: Element) => {
+        const tag = node.tagName.toLowerCase();
+        const id = owner(node);
+        if (id === null) return tag;
+        return node.matches(wrapper)
+          ? `${tag}[${attribute}="${id}"]`
+          : `${tag} in [${attribute}="${id}"]`;
+      };
+      // Read now: a target drawn anew before the press is told by its wrapper's id.
+      const targetOwner = owner(element);
+      const state = {
+        press: null as {
+          x: number;
+          y: number;
+          hit: string;
+          landing: Landing | null;
+          box: readonly number[];
+        } | null,
+        stop: () => {},
+      };
+      const record = (event: PointerEvent) => {
+        // The click's own press: one the page dispatches itself isn't it.
+        if (state.press !== null || !event.isTrusted) return;
+        // By its node type, not `instanceof`: an element the editor's window made and moved into
+        // the canvas's frame (a link in text, say) keeps that window's prototypes (#2263).
+        const node = event.target as Node | null;
+        const hit = node !== null && node.nodeType === Node.ELEMENT_NODE ? (node as Element) : null;
+        const rect = element.getBoundingClientRect();
+        state.press = {
+          x: event.clientX,
+          y: event.clientY,
+          hit: hit === null ? `no element (${node?.nodeName ?? "nothing"})` : named(hit),
+          landing:
+            hit === null
+              ? null
+              : {
+                  inside: hit === element || element.contains(hit),
+                  onWrapper: hit.matches(wrapper),
+                  hitOwner: owner(hit),
+                  targetOwner,
+                  connected: element.isConnected,
+                },
+          box: [rect.x, rect.y, rect.width, rect.height],
+        };
+      };
+      const document = element.ownerDocument;
+      document.addEventListener("pointerdown", record, { capture: true });
+      state.stop = () => document.removeEventListener("pointerdown", record, { capture: true });
+      return state;
+    },
+    { wrapper: COMPONENT, attribute: COMPONENT_ATTRIBUTE },
+  );
+  return async () => {
+    const press = await watch
+      .evaluate((state) => {
+        state.stop();
+        return state.press;
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!PAGE_GONE.test(message)) {
+          const first = message.split("\n")[0];
+          console.log(`[press] where the click's press landed couldn't be read: ${first}`);
+        }
+        return undefined;
+      });
+    await watch.dispose().catch(() => undefined);
+    if (press === undefined || press === null) return press;
+    const [x = 0, y = 0, width = 0, height = 0] = press.box.map(tenth);
+    return {
+      at: `${tenth(press.x)}, ${tenth(press.y)}`,
+      hit: press.hit,
+      landed: press.landing === null ? false : landsOn(press.landing),
+      box: `${x}, ${y} ${width} × ${height}`,
+    };
+  };
 }
 
 /** How long {@link stillForFrames} waits for two frames before it looks without them. */
