@@ -186,20 +186,25 @@ describe("registerInterfaceZoomCommands", () => {
     ]);
   });
 
-  it("resets to 100%, and is turned off at 100%", () => {
-    const { registry, zoom, enabled } = setUp();
+  it("resets to 100%, and is left out of the menus at 100%, its keys doing nothing (#2187)", () => {
+    const { registry, zoom, enabled, saved } = setUp();
+    const reset = () => registry.get(COMMAND_IDS.interfaceZoomReset);
+    // Never off with a reason: hidden instead ("Hide Reset at 100%", product owner).
     expect(enabled()).toEqual([
       ["Zoom In Interface", true],
       ["Zoom Out Interface", true],
-      ["Reset Interface Zoom", false],
+      ["Reset Interface Zoom", true],
     ]);
+    expect(reset()?.hidden).toBe(true);
+    expect(registry.run(COMMAND_IDS.interfaceZoomReset)).toBe(true);
+    expect(saved).toEqual([]);
 
     registry.run(COMMAND_IDS.interfaceZoomOut);
-    expect(enabled()).toContainEqual(["Reset Interface Zoom", true]);
+    expect(reset()?.hidden).toBe(false);
     registry.run(COMMAND_IDS.interfaceZoomReset);
 
     expect(zoom()).toBe(1);
-    expect(enabled()).toContainEqual(["Reset Interface Zoom", false]);
+    expect(reset()?.hidden).toBe(true);
   });
 
   it("stops at 150% and 80%, each turned off at its limit", () => {

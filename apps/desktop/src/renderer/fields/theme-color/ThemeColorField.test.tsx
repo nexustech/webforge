@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FieldRendererProps } from "@webforge/editor-ui";
+import { type FieldRendererProps, fieldOff } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
+import { reason } from "@webforge/i18n";
 import { hexToOklch } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeColorField } from "./ThemeColorField.js";
@@ -31,7 +32,7 @@ function setUp(
     value,
     onChange,
     onCommit,
-    disabled,
+    ...fieldOff(disabled ? reason("shell.disabled.layoutLocked") : undefined),
   };
   render(
     <>

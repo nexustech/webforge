@@ -291,9 +291,15 @@ describe("TitleBar", () => {
     registry.register({ id: COMMAND_IDS.redo, label: "Redo", run: vi.fn() });
     renderTitleBar(registry);
 
-    act(() => registry.update(COMMAND_IDS.redo, { enabled: false }));
+    act(() =>
+      registry.update(COMMAND_IDS.redo, {
+        enabled: false,
+        disabledReason: reason("shell.disabled.noSelection"),
+      }),
+    );
 
-    expect((screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement).disabled).toBe(true);
+    // Off, saying why, and still in the keyboard's reach (#2187).
+    expect(screen.getByRole("button", { name: "Redo" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says in a disabled button's tooltip why it's disabled (#1010)", async () => {
@@ -349,6 +355,30 @@ describe("TitleBar", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Redo (Ctrl+Shift+Z)");
   });
 
+  it("shows a run of items' shared reason once, under the last, each described by it (#2187)", async () => {
+    const registry = createCommandRegistry();
+    const none = reason("shell.disabled.noSelection");
+    for (const [id, label] of [
+      ["edit.cut", "Cut"],
+      ["edit.copy", "Copy"],
+    ] as const) {
+      registry.register({ id, label, menu: "edit", ...availability(none), run: vi.fn() });
+    }
+    registry.register({ id: "edit.paste", label: "Paste", menu: "edit", run: vi.fn() });
+    renderTitleBar(registry);
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const cut = screen.getByRole("menuitem", { name: /^Cut/ });
+    const copy = screen.getByRole("menuitem", { name: /^Copy/ });
+    // Each is described by it, for a screen reader on any of them.
+    expect(cut.getAttribute("aria-description")).toBe(none);
+    expect(copy.getAttribute("aria-description")).toBe(none);
+    // Seen once, under the run's last: Paste, available, ends the run.
+    expect(cut.textContent).not.toContain(none);
+    expect(copy.textContent).toContain(none);
+    expect(screen.getByRole("menuitem", { name: /^Paste/ }).textContent).not.toContain(none);
+  });
+
   it("lists commands in the app menu, by menu", async () => {
     const registry = createCommandRegistry();
     const exportSite = vi.fn();
@@ -363,6 +393,7 @@ describe("TitleBar", () => {
       label: "Later",
       menu: "file",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -371,8 +402,10 @@ describe("TitleBar", () => {
     expect(screen.getByRole("menuitem", { name: "Later" }).getAttribute("aria-disabled")).toBe(
       "true",
     );
-    // Without a reason, a disabled item is its name alone.
-    expect(screen.getByRole("menuitem", { name: "Later" }).textContent).toBe("Later");
+    // Its reason under its name, describing it (#1010).
+    expect(screen.getByRole("menuitem", { name: "Later" }).textContent).toBe(
+      "LaterNothing selected: select an element first.",
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: /Export Site…/ }));
 
     expect(exportSite).toHaveBeenCalledOnce();
@@ -460,13 +493,11 @@ describe("CommandBox", () => {
       label: "Export Site…",
       run: exportSite,
     });
-    registry.register({ id: "x.off", label: "Unavailable", enabled: false, run: vi.fn() });
     renderTitleBar(registry);
 
     const box = screen.getByRole("button", { name: /^Search commands/ });
     expect(box.textContent).toContain("Bloom Bakery");
     await userEvent.click(box);
-    expect(screen.queryByRole("option", { name: "Unavailable" })).toBeNull();
     await userEvent.type(screen.getByRole("combobox"), "export");
     await userEvent.keyboard("{Enter}");
 
@@ -586,6 +617,7 @@ describe("CommandBox", () => {
       label: "Add Text",
       palette: "add",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -603,7 +635,7 @@ describe("CommandBox", () => {
     expect(groups).toEqual([
       ["Commands", ["Open Crash Reports Folder", "About Webforge"]],
       ["Go to page", ["About"]],
-      ["Add", ["Add Hero", "Add Text"]],
+      ["Add", ["Add Hero", "Add TextNothing selected: select an element first."]],
     ]);
     expect(screen.getByRole("option", { name: "Add Text" }).getAttribute("aria-disabled")).toBe(
       "true",
@@ -644,7 +676,47 @@ describe("CommandBox", () => {
     expect(screen.getByRole("option", { name: /^Undo Edited Heading text/ })).toBeTruthy();
   });
 
-  it("lists a disabled command that says why, off and with why, and leaves out one that doesn't (#1010)", async () => {
+  it("leaves out a command hidden while it has nothing to do, its keys still running it (#2187)", async () => {
+    const registry = createCommandRegistry();
+    const reset = vi.fn();
+    registry.register({
+      id: "view.interfaceZoomReset",
+      label: "Reset Interface Zoom",
+      menu: "view",
+      hidden: true,
+      run: reset,
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "reset interface");
+    expect(screen.queryByRole("option", { name: /^Reset Interface Zoom/ })).toBeNull();
+    expect(registry.run("view.interfaceZoomReset")).toBe(true);
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
+  it("leaves out Open Recent's placeholder, which runs nothing (#2187)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({ id: COMMAND_IDS.openRecent, label: "Open Recent", run: vi.fn() });
+    registry.register({
+      id: COMMAND_IDS.noRecent,
+      label: "No Recent Sites",
+      submenu: COMMAND_IDS.openRecent,
+      ...availability(reason("command.noRecent.reason")),
+      run: vi.fn(),
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "recent");
+    expect(screen.queryByRole("option", { name: /^No Recent Sites/ })).toBeNull();
+  });
+
+  it("lists a disabled command off and with why, after those that can run (#1010)", async () => {
     const registry = createCommandRegistry();
     registry.register({
       id: COMMAND_IDS.undo,
@@ -652,7 +724,6 @@ describe("CommandBox", () => {
       ...availability(reason("editor.undo.none")),
       run: vi.fn(),
     });
-    registry.register({ id: "a.disabled", label: "Later", enabled: false, run: vi.fn() });
     renderTitleBar(registry);
 
     act(() => {
@@ -664,7 +735,6 @@ describe("CommandBox", () => {
     expect(undo.getAttribute("aria-disabled")).toBe("true");
     expect(undo.getAttribute("aria-description")).toBe("Nothing to undo.");
     expect(undo.textContent).toContain("Nothing to undo.");
-    expect(screen.queryByRole("option", { name: "Later" })).toBeNull();
     // After the commands that can run, though registered first.
     expect(
       screen.getAllByRole("option").map((option) => option.getAttribute("data-value")),

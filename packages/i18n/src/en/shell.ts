@@ -13,6 +13,14 @@ export const shell = {
     "The layout is locked in Content mode: switch to Design mode to change it.",
   // A control that acts on the selected element, with nothing selected.
   "shell.disabled.noSelection": "Nothing selected: select an element first.",
+  // A command that acts on one element, with several selected (1.31, #2187).
+  "shell.disabled.several": "More than one selected: select just one first.",
+  // A command on the selected element, which isn't on the shown page any more (#2187).
+  "shell.disabled.notOnPage": "Not on this page: select an element on the page first.",
+  // A site's command with no site open (#2187).
+  "shell.disabled.noSite": "No site open: open or start a site first.",
+  // Show or hide a side's panels, with none on that side (#2187).
+  "shell.disabled.noPanels": "No panels on this side.",
   // The arrow beside Undo (UX-16).
   "shell.undoSteps": "Undo several steps",
   "shell.undoSteps.title": "Undo back to…",
@@ -99,6 +107,8 @@ export const shell = {
   "ui.picker.more.one": "{count} more isn't shown. Search to find it.",
   "ui.picker.more.other": "{count} more aren't shown. Search to find them.",
   "ui.picker.choose": "Choose",
+  // Choose, with nothing chosen in the list yet (#2187).
+  "ui.picker.choose.none": "Nothing chosen: choose one from the list first.",
   "ui.picker.cancel": "Cancel",
 
   // App menu (title bar).
@@ -274,6 +284,9 @@ export const shell = {
   "command.openRecent.isOpen": "This site is open now.",
   "command.noRecent": "No Recent Sites",
   "command.clearRecent": "Clear Recent…",
+  // Why No Recent Sites and Clear Recent are off (#2187).
+  "command.noRecent.reason": "The sites you open are listed here.",
+  "command.clearRecent.pinnedOnly": "Only pinned sites are listed: unpin one to clear it.",
   // A copy of the whole site as a ZIP, and a site opened from one (4.7): not Export's website.
   "command.saveSiteZip": "Save a Copy as ZIP…",
   "command.saveKeptCopy": "Save the Copy from Before the Update…",
@@ -287,6 +300,8 @@ export const shell = {
   "command.showPhonePreview": "Show Phone Preview…",
   // A page as Preview draws it, saved as a picture or a PDF to show someone (5.22, OL-9).
   "command.savePageImage": "Save Page as Image…",
+  // Why Save Page as Image and as PDF are off while one saves (#2187).
+  "command.savePage.saving": "Saving the page: wait for it to finish.",
   "command.savePagePdf": "Save Page as PDF…",
   "command.publish": "Publish…",
   "command.commandBox": "Search Commands…",
@@ -325,11 +340,17 @@ export const shell = {
   "command.simpleMode": "Use Simple Mode",
   "command.zoomIn": "Zoom In",
   "command.zoomOut": "Zoom Out",
+  // Why Zoom In and Zoom Out are off at the ends (#2187).
+  "command.zoomIn.most": "Zoomed in as far as it goes.",
+  "command.zoomOut.most": "Zoomed out as far as it goes.",
   "command.zoomActual": "Actual Size",
   "command.zoomFit": "Zoom to Fit",
   "command.interfaceZoomIn": "Zoom In Interface",
   "command.interfaceZoomOut": "Zoom Out Interface",
   "command.interfaceZoomReset": "Reset Interface Zoom",
+  // Why Zoom In and Zoom Out Interface are off at their ends (#2187).
+  "command.interfaceZoomIn.most": "As large as the interface goes.",
+  "command.interfaceZoomOut.most": "As small as the interface goes.",
   "command.showOutlines": "Show Outlines",
   "command.hideOutlines": "Hide Outlines",
   "command.showElementNames": "Show Element Names",
@@ -404,6 +425,8 @@ export const shell = {
   "edit.copyStyle.inParent": "Inside the {parent}: copy the {parent}'s style instead.",
   // Why Copy Style is off in Content mode, which has no Style tab: copying changes nothing (#1815).
   "edit.copyStyle.contentMode": "Styles are for Design mode: switch to Design mode to copy one.",
+  // Copy Style on an element with no style of its own, inside nothing that has one (#2187).
+  "edit.copyStyle.none": "This has no style to copy: select a section or element that has one.",
   "edit.pasteStyle": "Paste Style",
   "edit.pasteStyleOnto": "Paste Style (onto Another {item})",
   "edit.pasteStyle.nothingCopied": "No style copied: copy one first.",
@@ -434,6 +457,7 @@ export const shell = {
   "canvasToolbar.view.extraSpace": "Extra Space at the Bottom",
   "canvasToolbar.devices": "Devices",
   "canvasToolbar.rotate": "Rotate",
+  "canvasToolbar.rotate.noDevice": "This width isn't a device's: choose a device to rotate it.",
   // The selected element's toolbar, in the row under the canvas toolbar (SP-4): a Heading's level.
   "elementToolbar.label": "Selected element",
   "headingToolbar.level": "Heading level",
@@ -456,6 +480,9 @@ export const shell = {
   "columnsToolbar.columns": "Columns",
   "columnsToolbar.addColumn": "Add column",
   "columnsToolbar.removeColumn": "Remove last column",
+  // Why − and + are off at the ends (#2187).
+  "columnsToolbar.removeColumn.fewest": "This is the fewest columns it can have.",
+  "columnsToolbar.addColumn.most": "This is the most columns it can have.",
   // {device} is a device view: "Column widths on Mobile", as the Edit panel calls the field.
   "columnsToolbar.layoutOn": "Column widths on {device}",
   "columnsToolbar.previewLabel": "Columns preview",
@@ -470,6 +497,8 @@ export const shell = {
   "footerToolbar.columns": "Columns",
   "footerToolbar.addColumn": "Add column",
   "footerToolbar.removeColumn": "Remove last column",
+  "footerToolbar.removeColumn.none": "The Footer has no columns to remove.",
+  "footerToolbar.addColumn.most": "The Footer can't take more columns.",
   // {preset} is one of the presets above: "Started the Footer from “Full”".
   "footerToolbar.started": "Started the Footer from “{preset}”",
   // Its Undo toast, when it replaced elements: how far it reached (LF-15).

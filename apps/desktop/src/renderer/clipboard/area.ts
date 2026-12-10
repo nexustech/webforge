@@ -27,7 +27,9 @@ export const clipboardCommandsArea: Area<EditorContext> = {
       const stopLock = followLayoutLock(preferences, clipboardCommands.setLayoutLocked);
       // Several selected elements (1.31): Cut and Copy act on one.
       const stopSelection = session.ui.subscribe((ui) =>
-        clipboardCommands.setHasSelection(ui.nodeId !== null && (ui.others ?? []).length === 0),
+        clipboardCommands.setSelection(
+          ui.nodeId === null ? "none" : (ui.others ?? []).length > 0 ? "several" : "one",
+        ),
       );
       return () => {
         stopSelection();

@@ -15,7 +15,7 @@ import {
   useMenuDialog,
   useRowMenus,
 } from "@webforge/editor-ui";
-import { formatFileSize, t } from "@webforge/i18n";
+import { formatFileSize, reason, t } from "@webforge/i18n";
 import { VERSION_NAME_MAX } from "@webforge/model";
 import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -79,6 +79,8 @@ export function VersionHistoryPanel({
   // What an empty name puts back, said before and once it's empty.
   const saved = renaming === null ? "" : savedName(renaming.version);
   const [busy, setBusy] = useState(false);
+  // Why its buttons are off while one works (#2187).
+  const off = busy && reason("versionHistory.busy");
   // A right-click on a version opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
   // Opened once the menu has closed, so the dialog keeps the focus.
@@ -110,7 +112,7 @@ export function VersionHistoryPanel({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-end gap-2 border-b px-2 py-1.5">
-        <Button variant="outline" size="sm" onClick={onSave} disabled={busy}>
+        <Button variant="outline" size="sm" onClick={onSave} unavailable={off}>
           <SaveIcon aria-hidden />
           {t("versionHistory.save")}
         </Button>
@@ -186,7 +188,7 @@ export function VersionHistoryPanel({
                     label={t("versionHistory.actions", { name })}
                     menu={rowMenus.of(version.id)}
                     onCloseAutoFocus={menuDialog.onCloseAutoFocus}
-                    disabled={busy}
+                    unavailable={off}
                     className=""
                     items={() => (
                       <>
@@ -258,7 +260,7 @@ export function VersionHistoryPanel({
             size="sm"
             tooltip={t("versionHistory.cleanUpHelp")}
             onClick={() => run(() => actions.cleanUp())}
-            disabled={busy}
+            unavailable={off}
           >
             <BrushCleaningIcon aria-hidden />
             {t("versionHistory.cleanUp")}

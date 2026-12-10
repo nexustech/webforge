@@ -147,11 +147,11 @@ describe("zoom and size readout", () => {
     // Fit at 200%, the largest: only zooming out is left.
     setUp("desktop", { width: 320, height: 640, zoom: 2 });
 
-    expect((screen.getByRole("button", { name: "Zoom In" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Zoom In" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
-    expect((screen.getByRole("button", { name: "Zoom Out" }) as HTMLButtonElement).disabled).toBe(
-      false,
+    expect(screen.getByRole("button", { name: "Zoom Out" }).getAttribute("aria-disabled")).toBe(
+      "false",
     );
   });
 
@@ -407,8 +407,8 @@ describe("View menu and devices (F-ED-25)", () => {
     cleanup();
 
     setUp(950);
-    expect((screen.getByRole("button", { name: "Rotate" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Rotate" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
   });
 

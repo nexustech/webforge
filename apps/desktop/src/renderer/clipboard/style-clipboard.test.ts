@@ -210,9 +210,9 @@ describe("registerStyleCommands", () => {
     const commands = registerStyleCommands(registry, session, () => undefined);
     const copy = () => registry.get("edit.copyStyle");
 
-    // Nothing selected: no reason, as for Rename.
+    // Nothing selected: it says so (#2187).
     expect(copy()?.enabled).toBe(false);
-    expect(copy()?.disabledReason).toBeUndefined();
+    expect(copy()?.disabledReason).toBe("Nothing selected: select an element first.");
     select("item");
     expect(copy()).toMatchObject({
       enabled: false,

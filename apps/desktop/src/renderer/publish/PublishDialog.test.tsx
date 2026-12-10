@@ -149,12 +149,10 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     // A destination whose password isn't saved for it can't be tested until it's typed again.
     const second = within(rows[1] as HTMLElement);
     expect(
-      (
-        second.getByRole("button", {
-          name: "Test the connection to “Old host”",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      second
+        .getByRole("button", { name: "Test the connection to “Old host”" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("publishes to a destination as its first action, once its password is here (4.5)", async () => {
@@ -168,8 +166,8 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const second = within(rows[1] as HTMLElement);
     expect(first.getAllByRole("button")[0]?.getAttribute("aria-label")).toBe("Publish to “Live”");
     expect(
-      (second.getByRole("button", { name: "Publish to “Old host”" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      second.getByRole("button", { name: "Publish to “Old host”" }).getAttribute("aria-disabled"),
+    ).toBe("true");
     await user.click(screen.getByRole("button", { name: "Publish to “Live”" }));
     expect(onPublish).toHaveBeenCalledWith(live);
   });
@@ -230,7 +228,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const publishLive = screen.getByRole("button", { name: "Publish to “Live”" });
 
     expect(publishOld.hasAttribute("data-publish-primary")).toBe(true);
-    expect(publishOld).toHaveProperty("disabled", true);
+    expect(publishOld.getAttribute("aria-disabled")).toBe("true");
     expect(publishLive.hasAttribute("data-publish-primary")).toBe(false);
     expect(publishLive.className).toContain("bg-secondary");
   });
@@ -838,7 +836,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     expect(onPublish).toHaveBeenCalledWith(netlifyDestination);
 
     expect(
-      (second.getByRole("button", { name: "Publish to “Siteless”" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      second.getByRole("button", { name: "Publish to “Siteless”" }).getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });

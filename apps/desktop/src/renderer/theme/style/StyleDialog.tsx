@@ -8,7 +8,7 @@ import {
   TabsTrigger,
   UnsavedChanges,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -150,10 +150,12 @@ function OpenStyleDialog({
               onChange={(next) => state.setState({ scope: next })}
             />
             <div className="ml-auto flex gap-2">
-              <DialogCancel disabled={busy} onClick={cancel}>
+              {/* The way out is never off (#2187): while Apply works, a question of its own over
+                  the dialog, it waits, as Esc and the X do. */}
+              <DialogCancel onClick={() => (busy ? undefined : cancel())}>
                 {t("style.cancel")}
               </DialogCancel>
-              <Button disabled={busy} onClick={apply}>
+              <Button unavailable={busy && reason("style.applying")} onClick={apply}>
                 {t("style.apply")}
               </Button>
             </div>

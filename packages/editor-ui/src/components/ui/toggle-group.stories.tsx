@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { MonitorIcon, SmartphoneIcon, TabletIcon } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group.js";
 
@@ -32,7 +33,8 @@ export const Modes: Story = {
     <ToggleGroup type="single" defaultValue="design" aria-label="Mode">
       <ToggleGroupItem value="design">Design</ToggleGroupItem>
       <ToggleGroupItem value="content">Content</ToggleGroupItem>
-      <ToggleGroupItem value="locked" disabled>
+      {/* Off only with a reason (#2187), which its tooltip shows. */}
+      <ToggleGroupItem value="locked" unavailable={reason("shell.disabled.layoutLocked")}>
         Locked
       </ToggleGroupItem>
     </ToggleGroup>

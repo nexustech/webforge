@@ -21,8 +21,12 @@ const GROWS = "h-auto min-h-7 py-0.5";
  * disabled and says why (#1010), and a row that grows to a second line for a full label that wraps
  * there (#1739), never cut (UI rules §1).
  */
-export function commandRowProps(command: Command): ReturnType<typeof reasonRow> {
-  const props = reasonRow(reasonOf(command));
+export function commandRowProps(
+  command: Command,
+  /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
+  reasonShown = true,
+): ReturnType<typeof reasonRow> {
+  const props = reasonRow(reasonOf(command), reasonShown);
   return command.fullLabel === undefined || props.className !== undefined
     ? props
     : { ...props, className: GROWS };
@@ -37,12 +41,15 @@ export function commandRowProps(command: Command): ReturnType<typeof reasonRow> 
 export function CommandLabel({
   command,
   label,
+  reasonShown = true,
 }: {
   readonly command: Command;
   /** Its name here, when not its full label or label: the command box's `paletteLabel`. */
   readonly label?: string | undefined;
+  /** Whether it shows its reason, or another row of its run does (`reasonsShown`, #2187). */
+  readonly reasonShown?: boolean;
 }) {
   const name =
     label ?? (command.fullLabel === undefined ? command.label : wrapping(command.fullLabel));
-  return <LabelWithReason name={name} reason={reasonOf(command)} />;
+  return <LabelWithReason name={name} reason={reasonOf(command)} shown={reasonShown} />;
 }

@@ -1,10 +1,10 @@
 import type { Viewport } from "@webforge/engine";
-import { type MessageKey, t } from "@webforge/i18n";
+import { type DisabledReasonText, type MessageKey, reason, t } from "@webforge/i18n";
 import { INTERFACE_ZOOM_LEVELS, interfaceZoomStep } from "../../shared/ipc/prefs.js";
 import { disposers } from "../editor/disposers.js";
 import { type CanvasView, zoomStep } from "./canvas-view.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import type { CommandRegistry } from "./commands.js";
+import { availability, type CommandRegistry } from "./commands.js";
 import type { PreferencesStore } from "./preferences-store.js";
 
 /**
@@ -139,8 +139,9 @@ export function registerViewOptionCommands(
  * View → Zoom In Interface, Zoom Out Interface and Reset Interface Zoom (Mod + Alt + =, − and 0):
  * the whole window's scale, as VS Code zooms, unlike the canvas's Zoom In and Zoom Out. A
  * preference, so it's kept after a restart, never an undo step (U6); main zooms the windows when it
- * changes. Each is turned off where it would do nothing: at the largest or smallest level, or at
- * 100%. Returns a function that removes them.
+ * changes. Zoom In and Zoom Out are off at the largest and smallest level, saying why; Reset is
+ * left out of the menus at 100%, where it has nothing to put back, its keys doing nothing then
+ * (#2187; product owner, 9 Dec 2026, "Hide Reset at 100%"). Returns a function that removes them.
  */
 export function registerInterfaceZoomCommands(
   registry: CommandRegistry,
@@ -154,35 +155,57 @@ export function registerInterfaceZoomCommands(
     {
       id: COMMAND_IDS.interfaceZoomIn,
       label: "command.interfaceZoomIn",
-      enabled: (now: number) => now < Math.max(...INTERFACE_ZOOM_LEVELS),
+      off: (now: number) =>
+        now < Math.max(...INTERFACE_ZOOM_LEVELS)
+          ? undefined
+          : reason("command.interfaceZoomIn.most"),
+      hidden: () => false,
       run: () => zoomTo(interfaceZoomStep(zoom(), "in")),
     },
     {
       id: COMMAND_IDS.interfaceZoomOut,
       label: "command.interfaceZoomOut",
-      enabled: (now: number) => now > Math.min(...INTERFACE_ZOOM_LEVELS),
+      off: (now: number) =>
+        now > Math.min(...INTERFACE_ZOOM_LEVELS)
+          ? undefined
+          : reason("command.interfaceZoomOut.most"),
+      hidden: () => false,
       run: () => zoomTo(interfaceZoomStep(zoom(), "out")),
     },
     {
       id: COMMAND_IDS.interfaceZoomReset,
       label: "command.interfaceZoomReset",
-      enabled: (now: number) => now !== 1,
+      // Never off: left out of the menus instead at 100%, with no zoom to put back.
+      off: () => undefined,
+      hidden: (now: number) => now === 1,
       run: () => zoomTo(1),
     },
   ] as const satisfies readonly {
     readonly id: string;
     readonly label: MessageKey;
-    readonly enabled: (zoom: number) => boolean;
+    /** Why it's off at the zoom given, if it is (#2187). */
+    readonly off: (zoom: number) => DisabledReasonText | undefined;
+    /** Whether the menus and the command box leave it out at the zoom given (#2187). */
+    readonly hidden: (zoom: number) => boolean;
     readonly run: () => void;
   }[];
   const removers = disposers(
-    ...commands.map(({ id, label, enabled, run }) =>
-      registry.register({ id, label: t(label), menu: "view", enabled: enabled(zoom()), run }),
+    ...commands.map(({ id, label, off, hidden, run }) =>
+      registry.register({
+        id,
+        label: t(label),
+        menu: "view",
+        ...availability(off(zoom())),
+        hidden: hidden(zoom()),
+        run,
+      }),
     ),
   );
   removers.add(
     preferences.subscribe(() => {
-      for (const { id, enabled } of commands) registry.update(id, { enabled: enabled(zoom()) });
+      for (const { id, off, hidden } of commands) {
+        registry.update(id, { ...availability(off(zoom())), hidden: hidden(zoom()) });
+      }
     }),
   );
   return removers.dispose;

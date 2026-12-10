@@ -452,10 +452,13 @@ describe("registerLookCommands (2.27)", () => {
     const reasons = () =>
       [LOOK_COMMANDS.page, LOOK_COMMANDS.site].map((id) => registry.get(id)?.disabledReason);
 
-    // An element of the page, with a look: on, so no reason; with nothing selected, none either.
+    // An element of the page, with a look: on, so no reason. With nothing selected, off, saying so.
     expect(reasons()).toEqual([undefined, undefined]);
     session.select(null);
-    expect(reasons()).toEqual([undefined, undefined]);
+    expect(reasons()).toEqual([
+      "Nothing selected: select an element first.",
+      "Nothing selected: select an element first.",
+    ]);
     for (const [id, why] of [
       ["header", "Part of the shared Header: style it in the Edit panel's Style tab."],
       ["footer", "Part of the shared Footer: style it in the Edit panel's Style tab."],
@@ -479,6 +482,16 @@ describe("registerLookCommands (2.27)", () => {
       "The layout is locked in Content mode: switch to Design mode to change it.",
       "The layout is locked in Content mode: switch to Design mode to change it.",
     ]);
+    // Style This… styles one: with several selected it's off, saying so, though the first has a
+    // look of its own (#2187).
+    expect(
+      ownLookRefusal(
+        session.history.document.getState(),
+        session.library,
+        { ...session.ui.getState(), nodeId: "note", others: ["column"] },
+        false,
+      ),
+    ).toBe("More than one selected: select just one first.");
   });
 
   it("says a child item is styled through what holds it, on a page and in a linked copy (#1815)", () => {

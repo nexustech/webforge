@@ -150,7 +150,7 @@ export function CanvasToolbar({
       {/* LF-4: the zoom, Rotate, Fit, View and the size on the left; page and device on the right. */}
       {fit < FIT.zoom && (
         <>
-          {zoomSteps(scale).map(({ direction, label, tooltip, Icon, next, disabled }) => (
+          {zoomSteps(scale).map(({ direction, label, tooltip, Icon, next, disabled, why }) => (
             <Button
               key={direction}
               type="button"
@@ -158,7 +158,7 @@ export function CanvasToolbar({
               variant="ghost"
               aria-label={label}
               tooltip={tooltip}
-              disabled={disabled}
+              unavailable={disabled && why}
               onClick={() => onZoomChange(next)}
             >
               <Icon />
@@ -170,7 +170,7 @@ export function CanvasToolbar({
             variant="ghost"
             aria-label={t("canvasToolbar.rotate")}
             tooltip={t("canvasToolbar.rotate")}
-            disabled={rotated === undefined}
+            unavailable={rotated === undefined && reason("canvasToolbar.rotate.noDevice")}
             onClick={rotate}
           >
             <RotateCwIcon />
@@ -313,6 +313,8 @@ function zoomSteps(scale: number) {
       Icon: direction === "in" ? ZoomInIcon : ZoomOutIcon,
       next,
       disabled: Math.abs(next - scale) < 0.005,
+      // Why it's off, at its end (#2187).
+      why: reason(direction === "in" ? "command.zoomIn.most" : "command.zoomOut.most"),
     };
   });
 }

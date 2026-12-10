@@ -171,9 +171,11 @@ export function AssistantPanel(props: AssistantPanelProps) {
           <Button
             size="sm"
             variant="ghost"
-            // Off while it replies, which the conversation shows.
-            disabled={replying !== undefined}
-            unavailable={turns.length === 0 && reason("assistant.newConversation.empty")}
+            // Off while it replies, which the conversation shows, and before anything is said.
+            unavailable={
+              (replying !== undefined && reason("assistant.replying.reason")) ||
+              (turns.length === 0 && reason("assistant.newConversation.empty"))
+            }
             onClick={() => void model.newConversation()}
           >
             <PlusIcon aria-hidden />
@@ -184,7 +186,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             <Button
               size="sm"
               variant="ghost"
-              disabled={replying !== undefined}
+              unavailable={replying !== undefined && reason("assistant.replying.reason")}
               onClick={() => void model.answerSite(false)}
             >
               {t("assistant.site.stop")}
@@ -384,7 +386,11 @@ export function AssistantPanel(props: AssistantPanelProps) {
             {t("assistant.examples.open")}
           </Button>
           {replying === undefined ? (
-            <Button size="sm" type="submit" disabled={text.trim() === ""}>
+            <Button
+              size="sm"
+              type="submit"
+              unavailable={text.trim() === "" && reason("assistant.send.empty")}
+            >
               {t("assistant.send")}
             </Button>
           ) : (
@@ -396,7 +402,10 @@ export function AssistantPanel(props: AssistantPanelProps) {
               <Button
                 size="sm"
                 type="submit"
-                disabled={text.trim() === "" || answering !== undefined}
+                unavailable={
+                  (text.trim() === "" && reason("assistant.send.empty")) ||
+                  (answering !== undefined && reason("assistant.answering.reason"))
+                }
               >
                 {t(pending === undefined ? "assistant.sendAfter" : "assistant.question.send")}
               </Button>

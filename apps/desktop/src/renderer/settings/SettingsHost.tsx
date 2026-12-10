@@ -1,9 +1,10 @@
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useEffect, useState } from "react";
 import { disposers } from "../editor/disposers.js";
 import type { OpenSettings, SettingsRegistry } from "../editor/settings-registry.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability } from "../shell/commands.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 
 /** Props of {@link SettingsHost}. */
@@ -38,6 +39,9 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
 
   useEffect(() => {
     const hasSite = () => registry.list().some((entry) => entry.heading === "site");
+    // Site Settings… is on while a site's part is there, and says why not otherwise (#2187).
+    const siteAvailability = () =>
+      availability(hasSite() ? undefined : reason("shell.disabled.noSite"));
     /** Opens the dialog on the first section of `heading`'s first part. */
     const open = (heading: "app" | "site") => {
       const entries = registry.list();
@@ -67,13 +71,11 @@ export function SettingsHost({ registry, site = true }: SettingsHostProps) {
               label: t("site.settings.command"),
               // Site › Site Settings…, with the theme (#1016).
               menu: "site",
-              enabled: hasSite(),
+              ...siteAvailability(),
               run: () => open("site"),
             }),
             // Site Settings… is on while a site's part is there, as other site-only commands are.
-            registry.subscribe(() =>
-              commands.update(COMMAND_IDS.siteSettings, { enabled: hasSite() }),
-            ),
+            registry.subscribe(() => commands.update(COMMAND_IDS.siteSettings, siteAvailability())),
           ]
         : []),
       // A step that needs a setting opens the dialog on its section, and hears how it closed.
