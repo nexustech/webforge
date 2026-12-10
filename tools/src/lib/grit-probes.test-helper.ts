@@ -45,9 +45,14 @@ export function reportedProbes(
     cwd: folder,
     encoding: "utf8",
   });
-  const report = JSON.parse(run.stdout) as {
-    diagnostics: { category: string; location: { start: { line: number } } }[];
-  };
+  // A plugin Biome can't read gives no report, only its error: say that, not JSON's.
+  if (run.error) throw run.error;
+  let report: { diagnostics: { category: string; location: { start: { line: number } } }[] };
+  try {
+    report = JSON.parse(run.stdout) as typeof report;
+  } catch {
+    throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
+  }
   return report.diagnostics
     .filter((diagnostic) => diagnostic.category === "plugin")
     .map((diagnostic) => probeOfLine[diagnostic.location.start.line] ?? -1);

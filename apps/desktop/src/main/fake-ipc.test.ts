@@ -29,14 +29,14 @@ describe("fakeIpc (#1981)", () => {
     const { fake, list } = listing();
 
     await expect(
-      fake.invokeRaw(ipcContract.listVersions, { senderUrl: "https://example.com/" }, SESSION),
+      fake.invokeFrom("https://example.com/", ipcContract.listVersions, SESSION),
     ).rejects.toThrow(IPC_FAILED);
-    await expect(fake.invokeRaw(ipcContract.listVersions, {}, "not a session")).rejects.toThrow(
+    await expect(fake.invokeRaw(ipcContract.listVersions, "not a session")).rejects.toThrow(
       IPC_FAILED,
     );
     expect(list).not.toHaveBeenCalled();
     // The same through invokeRaw, from the app's page and inside the contract, goes through.
-    expect(await fake.invokeRaw(ipcContract.listVersions, {}, SESSION)).toEqual(LISTED);
+    expect(await fake.invokeRaw(ipcContract.listVersions, SESSION)).toEqual(LISTED);
   });
 
   it("fails for a call nothing handles, and for a second handler on one channel", async () => {

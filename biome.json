@@ -149,7 +149,11 @@
       "plugins": ["./tools/biome/no-forced-click.grit"]
     },
     {
-      "includes": ["apps/desktop/src/main/**/*.test.ts"],
+      "includes": [
+        "apps/desktop/src/main/**/*.test.ts",
+        "apps/desktop/src/main/**/*.test-helper.ts",
+        "!apps/desktop/src/main/fake-ipc.test-helper.ts"
+      ],
       "plugins": ["./tools/biome/no-hand-built-ipc.grit"]
     },
     {

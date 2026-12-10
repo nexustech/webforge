@@ -22,10 +22,29 @@ const PROBES: GritProbes = [
   [["const ipc = { handle: vi.fn() };"], true],
   [["const ipc = { handle: vi.fn((channel: string) => channel) };"], true],
   [["const ipc = { handle: function (channel: string) { return channel; } };"], true],
+  [["const ipc = { handle: async (channel: string) => channel };"], true],
+  [["const ipc = { handle: vi.fn().mockImplementation((channel: string) => channel) };"], true],
+  [
+    [
+      "const ipc = {",
+      "  handle(channel: string, handler: Handler) {",
+      "    handlers.set(channel, handler);",
+      "  },",
+      "};",
+    ],
+    true,
+  ],
   // A handle that's a value: a sign-in's, in test data, or a schema.
   [['const account = { handle: "rosa" };'], false],
   [['const signedIn = { status: "signed-in", handle: { name: "rosa" } };'], false],
   [["const schema = { handle: handleSchema };"], false],
+  // Fakes of Electron's protocol.handle, which fakeIpc() doesn't replace.
+  [["const session = { protocol: { handle: vi.fn() } };"], false],
+  [["const deps = { protocol: () => ({ handle: vi.fn() }) };"], false],
+  [["const session = { protocol: { handle(scheme: string) { return scheme; } } };"], false],
+  // A function's type, not a function.
+  [["type Ipc = { handle: (channel: string) => void };"], false],
+  [["const take = (ipc: { handle: (channel: string) => void }) => ipc;"], false],
   // What the helper gives.
   [["const { ipc } = fakeIpc();"], false],
 ];
@@ -35,7 +54,7 @@ const DECLARATIONS = [
   "type Handler = (event: unknown, ...args: unknown[]) => unknown;",
   "declare const handlers: Map<string, Handler>;",
   "declare const channels: string[];",
-  "declare const vi: { fn(f?: unknown): unknown };",
+  "declare const vi: { fn(f?: unknown): { mockImplementation(f: unknown): unknown } };",
   "declare const handleSchema: unknown;",
   "declare function fakeIpc(): { ipc: unknown };",
 ];
