@@ -1,18 +1,13 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
+import { IPC_FAILED } from "./ipc.js";
 
 function setUp(beforeClose?: () => Promise<void>, crashed = false) {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   const onClosed = vi.fn();
-  const flushOnClose = createFlushOnClose(ipc, (url) => url === APP_URL, {
+  const flushOnClose = createFlushOnClose(fake.ipc, trustedSender, {
     timeoutMs: 5_000,
     onClosed,
     ...(beforeClose === undefined ? {} : { beforeClose }),
@@ -45,11 +40,8 @@ function setUp(beforeClose?: () => Promise<void>, crashed = false) {
     closeListener?.(event);
     return event;
   };
-  const answer = (id: unknown, senderUrl = APP_URL) =>
-    handlers.get("project:flushed")?.(
-      { senderFrame: { url: senderUrl } } as unknown as IpcMainInvokeEvent,
-      id,
-    );
+  // The window's answer that it has saved, from the app's page (#1981).
+  const answer = (id: number) => fake.invoke(ipcContract.projectFlushed, id);
   const press = (input: Record<string, unknown>) => {
     const event = { preventDefault: vi.fn() };
     inputListener?.(event, {
@@ -62,7 +54,7 @@ function setUp(beforeClose?: () => Promise<void>, crashed = false) {
     });
     return event;
   };
-  return { window, sent, userCloses, answer, onClosed, press };
+  return { window, sent, userCloses, answer, fake, onClosed, press };
 }
 
 beforeEach(() => {
@@ -129,12 +121,15 @@ describe("createFlushOnClose", () => {
   });
 
   it("ignores answers for other requests and from other frames", async () => {
-    const { window, userCloses, answer } = setUp();
+    const { window, userCloses, answer, fake } = setUp();
     userCloses();
 
     await answer(2);
-    await expect(answer(1, "https://example.com/")).rejects.toThrow("ipc-failed");
-    await expect(answer("1")).rejects.toThrow();
+    await expect(
+      fake.invokeFrom("https://example.com/", ipcContract.projectFlushed, 1),
+    ).rejects.toThrow(IPC_FAILED);
+    // A request the contract refuses, sent as it is.
+    await expect(fake.invokeRaw(ipcContract.projectFlushed, "1")).rejects.toThrow(IPC_FAILED);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(window.close).not.toHaveBeenCalled();

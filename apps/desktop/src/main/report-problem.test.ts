@@ -1,6 +1,8 @@
 import { t } from "@webforge/i18n";
-import type { IpcMainInvokeEvent, NativeImage } from "electron";
+import type { NativeImage } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerReportHandlers } from "./report-ipc.js";
 import {
   createReportCalls,
@@ -28,7 +30,7 @@ function image(width = 1600): NativeImage {
 }
 
 function setUp(changes: Partial<ReportParts> = {}) {
-  const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+  const fake = fakeIpc();
   const parts: ReportParts = {
     ...PARTS,
     openExternal: vi.fn(async () => undefined),
@@ -39,14 +41,8 @@ function setUp(changes: Partial<ReportParts> = {}) {
   };
   // As main registers them: the calls created when first used (#892).
   const calls = createReportCalls(parts);
-  registerReportHandlers(
-    { handle: (channel, handler) => handlers.set(channel, handler) },
-    () => true,
-    async () => calls,
-  );
-  const invoke = (channel: string, ...args: unknown[]) =>
-    handlers.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
-  return { parts, invoke };
+  registerReportHandlers(fake.ipc, trustedSender, async () => calls);
+  return { parts, invoke: fake.invoke };
 }
 
 afterEach(() => {
@@ -101,44 +97,47 @@ describe("Report a Problem (5.23, OL-10)", () => {
     vi.stubGlobal("fetch", fetch);
     const { parts, invoke } = setUp();
 
-    expect(await invoke("app:open-report", "issue", "It froze")).toBe("opened");
+    expect(await invoke(ipcContract.openReport, "issue", "It froze")).toBe("opened");
     expect(parts.openExternal).toHaveBeenCalledOnce();
-    expect(await invoke("app:open-report", "mail", "It froze")).toBe("unavailable");
+    expect(await invoke(ipcContract.openReport, "mail", "It froze")).toBe("unavailable");
     expect(fetch).not.toHaveBeenCalled();
-    expect(await invoke("app:get-report-info")).toEqual({ ...PARTS, mail: false });
+    expect(await invoke(ipcContract.getReportInfo)).toEqual({ ...PARTS, mail: false });
 
     // Shortened to fit: opened, and the person told to paste the rest.
-    expect(await invoke("app:open-report", "issue", "Broke & froze; ".repeat(400))).toBe("cut");
+    expect(await invoke(ipcContract.openReport, "issue", "Broke & froze; ".repeat(400))).toBe(
+      "cut",
+    );
 
     const failing = setUp({ openExternal: async () => Promise.reject(new Error("no browser")) });
-    expect(await failing.invoke("app:open-report", "issue", "It froze")).toBe("failed");
+    expect(await failing.invoke(ipcContract.openReport, "issue", "It froze")).toBe("failed");
   });
 
   it("takes the window's screenshot when asked, shows it small, and saves it as PNG", async () => {
     const { parts, invoke } = setUp();
-    expect(await invoke("app:save-window-capture")).toBe("none");
+    expect(await invoke(ipcContract.saveWindowCapture)).toBe("none");
 
-    const taken = (await invoke("app:capture-window")) as { status: string; preview: string };
+    const taken = await invoke(ipcContract.captureWindow);
     expect(taken.status).toBe("captured");
+    if (taken.status !== "captured") throw new Error(`Not captured: ${taken.status}`);
     expect(taken.preview.startsWith("data:image/jpeg;base64,")).toBe(true);
 
-    expect(await invoke("app:save-window-capture")).toBe("saved");
+    expect(await invoke(ipcContract.saveWindowCapture)).toBe("saved");
     expect(parts.writeFile).toHaveBeenCalledWith(
       "C:/Users/rosa/Desktop/screenshot.png",
       Buffer.from("png"),
     );
     // Forgotten when the dialog closes: nothing more to save.
-    await invoke("app:discard-window-capture");
-    expect(await invoke("app:save-window-capture")).toBe("none");
+    await invoke(ipcContract.discardWindowCapture);
+    expect(await invoke(ipcContract.saveWindowCapture)).toBe("none");
   });
 
   it("says when there's no window to take, or the person cancels saving", async () => {
     const none = setUp({ capture: async () => undefined });
-    expect(await none.invoke("app:capture-window")).toEqual({ status: "failed" });
+    expect(await none.invoke(ipcContract.captureWindow)).toEqual({ status: "failed" });
 
     const cancelled = setUp({ chooseFile: async () => undefined });
-    await cancelled.invoke("app:capture-window");
-    expect(await cancelled.invoke("app:save-window-capture")).toBe("cancelled");
+    await cancelled.invoke(ipcContract.captureWindow);
+    expect(await cancelled.invoke(ipcContract.saveWindowCapture)).toBe("cancelled");
     expect(cancelled.parts.writeFile).not.toHaveBeenCalled();
   });
 });

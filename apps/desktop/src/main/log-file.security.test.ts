@@ -17,6 +17,7 @@ const fakeElectron = {
   },
   ipcMain: {
     on: (channel: string) => registered.push(`on:${channel}`),
+    // biome-ignore lint/plugin/no-hand-built-ipc: electron-log's own ipcMain, not main's calls
     handle: (channel: string) => registered.push(`handle:${channel}`),
   },
 };

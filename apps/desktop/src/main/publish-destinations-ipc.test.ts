@@ -70,7 +70,7 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
 
 /** The id of the destination a save gave back. */
 function savedId(result: IpcResponse<"publishSaveDestination">): string {
-  if (!("destination" in result)) throw new Error(`Not saved: ${result.status}`);
+  if (result.status !== "saved") throw new Error(`Not saved: ${result.status}`);
   return result.destination.id;
 }
 
