@@ -1,13 +1,11 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
+import { REMOVE_WINDOW_MS } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it
 // launched is closed, the site file it wrote is gone with its folder, and the failure kept a
 // screenshot of the window. The second test reads what the first left.
-
-/** How long `removeWhenFree` may retry a folder still held (launch.ts, #1112). */
-const REMOVE_WINDOW_MS = 170_000;
 
 /** What the failing test, and its fixtures' teardown, left for the next test to check. */
 const left: {
