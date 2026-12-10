@@ -84,7 +84,8 @@ export const test = base.extend<Options & Fixtures>({
   app: async ({ launch, siteFile }, use) => {
     if (
       siteFile !== undefined &&
-      (launch.site === false || (launch.args ?? []).some((arg) => arg.endsWith(".wforge")))
+      (launch.site === false ||
+        (launch.args ?? []).some((arg) => arg.toLowerCase().endsWith(".wforge")))
     ) {
       throw new Error("siteFile opens a site: it can't go with launch's site: false or a .wforge");
     }

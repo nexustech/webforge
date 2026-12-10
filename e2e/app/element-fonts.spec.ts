@@ -1,5 +1,4 @@
 import { mkdtempSync, readdirSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
@@ -8,7 +7,7 @@ import { ProjectStore } from "@webforge/storage";
 import { themePreset } from "@webforge/themes";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 
 // A font for each element (3.22, PF-5): a Heading's Font set to Accent takes the theme's accent
@@ -25,7 +24,7 @@ test.beforeEach(() => {
 test.afterEach(async () => {
   await app?.close();
   app = undefined;
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  void removeWhenFree(dir);
 });
 
 /** A site with a Section holding a Heading, its theme's accent font Pacifico. */
