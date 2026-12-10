@@ -1088,6 +1088,11 @@ describe("style field renderers (1.14 part 2)", () => {
     await user.keyboard("{Enter}");
     expect(onResetToDefault).not.toHaveBeenCalled();
     expect(screen.getByRole("menuitem", { name: "Reset to Default" })).toBe(reset);
+    // Escape closes the tooltip, then the menu (WCAG 1.4.13: the tooltip goes first).
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("groups the fields by what they set, each group closing and opening (UX-13)", async () => {
