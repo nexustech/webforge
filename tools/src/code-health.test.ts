@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
@@ -15,6 +16,16 @@ import {
 } from "./code-health.js";
 import { withoutLongPrefix } from "./lib/duplicates.js";
 
+/** `root` as a git checkout of its files: the guards are read from what git tracks. */
+const track = (root: string) => {
+  for (const args of [
+    ["init", "-q"],
+    ["add", "-A"],
+  ]) {
+    expect(spawnSync("git", args, { cwd: root }).status).toBe(0);
+  }
+};
+
 /** A snapshot with `changes` over an empty one. */
 const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   version: 1,
@@ -25,6 +36,7 @@ const snapshot = (changes: Partial<Snapshot> = {}): Snapshot => ({
   largeFiles: [{ path: "packages/model/src/site.ts", lines: 450 }],
   duplicates: { blocks: 2, lines: 24, largest: [] },
   guards: { "tools/biome/no-hand-built-ipc.grit": 3 },
+  guardsCoveringNothing: [],
   ...changes,
 });
 
@@ -76,6 +88,7 @@ describe("pnpm code-health (#2276)", () => {
       Array.from({ length: 401 }, (_, n) => `export const x${n} = "${n}";\n`).join(""),
     );
 
+    track(root);
     const measured = await measure(root, "abc1234");
 
     expect(measured.commit).toBe("abc1234");
@@ -129,6 +142,7 @@ describe("pnpm code-health (#2276)", () => {
     writeFileSync(join(root, "biome.json"), "{}\n");
     mkdirSync(join(root, "tools", "src"), { recursive: true });
     writeFileSync(join(root, "tools", "src", "run.ts"), "export const run = 1;\n");
+    track(root);
     const json = join(root, "now.json");
 
     expect(await main(["--json", json], root)).toContain("Product code: 1 lines in 1 files.");

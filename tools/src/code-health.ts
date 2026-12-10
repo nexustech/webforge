@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { optionIn } from "@webforge/tools/lib/args";
-import { guardReports, guardsIn } from "@webforge/tools/lib/biome-plugin";
+import {
+  guardCoversAFile,
+  guardReports,
+  guardsIn,
+  onlyRootBiomeConfig,
+  trackedFiles,
+} from "@webforge/tools/lib/biome-plugin";
 import { type DuplicateBlock, duplicatesIn } from "@webforge/tools/lib/duplicates";
 import { listProductFiles, PRODUCT_RULE_VERSION } from "@webforge/tools/lib/product-files";
 
@@ -39,6 +45,8 @@ export interface Snapshot {
     readonly largest: readonly DuplicateBlock[];
   };
   readonly guards: Readonly<Record<string, number>>;
+  /** Guards whose paths take no tracked file: their 0 would mean nothing, so they're named. */
+  readonly guardsCoveringNothing: readonly string[];
 }
 
 /** The lines of `text`, as an editor counts them: a last line without a newline counts. */
@@ -76,8 +84,16 @@ export async function measure(root: string, commit?: string): Promise<Snapshot> 
   // A folder of this run's own, so two runs at once can't write over each other's config.
   const scratch = mkdtempSync(join(cache, "run-"));
   try {
+    const tracked = trackedFiles(root);
+    onlyRootBiomeConfig(tracked);
+    const all = guardsIn(root);
+    const guardsCoveringNothing = all
+      .filter((guard) => !guardCoversAFile(guard, tracked))
+      .map(({ plugin }) => plugin);
     const guards = Object.fromEntries(
-      guardsIn(root).map((guard) => [guard.plugin, guardReports(root, guard, scratch).length]),
+      all
+        .filter(({ plugin }) => !guardsCoveringNothing.includes(plugin))
+        .map((guard) => [guard.plugin, guardReports(root, guard, scratch).length]),
     );
     return {
       version: SNAPSHOT_VERSION,
@@ -95,6 +111,7 @@ export async function measure(root: string, commit?: string): Promise<Snapshot> 
         largest: duplicates.slice(0, 10),
       },
       guards,
+      guardsCoveringNothing,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -124,6 +141,9 @@ export function report(snapshot: Snapshot): string {
     "",
     "What each refactoring guard still reports:",
     ...Object.entries(snapshot.guards).map(([plugin, reports]) => `  ${count(reports)}  ${plugin}`),
+    ...snapshot.guardsCoveringNothing.map(
+      (plugin) => `  covers no file: ${plugin} (its paths in biome.json take no tracked file)`,
+    ),
   ].join("\n");
 }
 
