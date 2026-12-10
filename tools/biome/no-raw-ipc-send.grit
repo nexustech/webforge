@@ -159,6 +159,38 @@ or {
   `$t30.senderFrame?.postMessage($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
   },
+  `$u1["webContents"]?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u2["webContents"]?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u3["webContents"]?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u4?.["webContents"]?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u5?.["webContents"]?.sendToFrame($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u6?.["webContents"]?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u7?.mainFrame?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u8?.mainFrame?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u9?.senderFrame?.send($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  `$u10?.senderFrame?.postMessage($args)` as $call where {
+    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+  },
+  // Any `.reply` call, not only an IPC event's: none is in main or the preload's product code, and
+  // tests, which have fakes with one (export-worker-client.test.ts), are left out by biome.json.
   `$t31.reply($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="event.reply is a raw send: send from main with sendEvent (main/send-event.ts), which types it by its event.")
   },
