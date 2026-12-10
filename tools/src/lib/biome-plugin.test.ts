@@ -68,9 +68,10 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
 
   it("counts the same through a symlink to the checkout, as macOS's temp folder is (#2308)", () => {
     const root = checkout({ "src/a.ts": FAKE, "lib/c.ts": FAKE });
-    // A junction on Windows, which needs no admin rights; a symlink elsewhere. macOS reaches its
-    // temp folder through /var -> /private/var, so Biome walks real paths under a root given
-    // through a link, and panicked when its VCS root wasn't the real one.
+    // macOS reaches its temp folder through /var -> /private/var, so Biome walks real paths under
+    // a root given through a link, and panicked when its VCS root wasn't the real one. Only a
+    // symlink shows it: Linux and macOS failed here without the fix. On Windows this is a junction
+    // (no admin rights needed), which passes either way, so Windows doesn't check it.
     const link = join(tempDirForFile("biome-plugin-link-"), "checkout");
     symlinkSync(root, link, "junction");
 
@@ -82,6 +83,15 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
 
     expect(reports.map(({ path }) => path)).toEqual(["src/a.ts"]);
   }, 60_000);
+
+  it("refuses a scratch folder outside the checkout, rather than letting Biome panic (#2308)", () => {
+    const root = checkout({ "src/a.ts": FAKE });
+    const outside = tempDirForFile("biome-plugin-outside-");
+
+    expect(() =>
+      guardReports(root, { plugin: "guard.grit", includes: ["src/**/*.ts"] }, outside),
+    ).toThrow(/must be inside the checkout once links are resolved/);
+  });
 
   it("throws on a run that read nothing or a target that isn't there, never reading it as 0", () => {
     const root = checkout({ "src/a.ts": FAKE });
