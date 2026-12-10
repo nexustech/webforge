@@ -7,14 +7,13 @@ import {
 } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
+import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type DestinationsDeps, registerDestinationHandlers } from "./publish-destinations-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const HOST_KEY = `SHA256:${"a".repeat(43)}`;
@@ -58,23 +57,20 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
   };
   const keys = new Map([["5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f", "PRIVATE KEY TEXT"]]);
   const test = vi.fn<DestinationsDeps["test"]>(async () => ({ ok: true }));
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerDestinationHandlers(ipc, () => true, {
+  const fake = fakeIpc();
+  registerDestinationHandlers(fake.ipc, trustedSender, {
     site: () => site,
     secrets,
     keys: { get: (handle) => keys.get(handle) },
     test,
   });
-  const invoke = (channel: string, ...args: unknown[]) =>
-    registered.get(channel)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent, ...args);
+  // Any arguments, so the contract's refusals can be shown (#1981).
+  const invoke = (entry: ContractEntry, ...args: unknown[]) => fake.invokeRaw(entry, ...args);
   const save = (draft: unknown, signIn: unknown, trust: unknown = { hostKey: HOST_KEY }) =>
-    invoke("publish:saveDestination", SESSION, draft, signIn, trust) as Promise<
+    invoke(ipcContract.publishSaveDestination, SESSION, draft, signIn, trust) as Promise<
       { status: "saved"; destination: PublishDestination } | { status: string; reason?: string }
     >;
-  const list = () => invoke("publish:destinations", SESSION);
+  const list = () => invoke(ipcContract.publishDestinations, SESSION);
   return { store, path, credentials, secrets, invoke, save, list, test };
 }
 
@@ -174,7 +170,9 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
     const [destination] = store.readMeta("publishDestinations");
 
-    expect(await invoke("publish:removeDestination", SESSION, id)).toEqual({ status: "removed" });
+    expect(await invoke(ipcContract.publishRemoveDestination, SESSION, id)).toEqual({
+      status: "removed",
+    });
     expect(await list()).toEqual({ status: "listed", destinations: [] });
     if (destination === undefined) throw new Error("No destination");
     expect(await secrets.signInFor(store.info.projectId, destination)).toBeUndefined();
@@ -217,7 +215,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     });
     expect(await marked()).toEqual([first]);
     // Removed since: no one is marked, and the dialog gives the first its primary.
-    expect(await invoke("publish:removeDestination", SESSION, first)).toEqual({
+    expect(await invoke(ipcContract.publishRemoveDestination, SESSION, first)).toEqual({
       status: "removed",
     });
     expect(await marked()).toEqual([]);
@@ -272,7 +270,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     const { save, invoke, test } = handlers();
     const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
     const testSaved = (settings: unknown, trust: unknown = { hostKey: HOST_KEY }) =>
-      invoke("publish:testSavedDestination", SESSION, id, settings, trust);
+      invoke(ipcContract.publishTestSavedDestination, SESSION, id, settings, trust);
 
     expect(await testSaved({ ...sftp, folder: "/shop" })).toEqual({ ok: true });
     expect(test).toHaveBeenCalledExactlyOnceWith(
@@ -287,7 +285,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     });
     expect(
       await invoke(
-        "publish:testSavedDestination",
+        ipcContract.publishTestSavedDestination,
         SESSION,
         "6e7f8091-2b3c-4d4e-9f50-6b7c8d9e0f1a",
         sftp,

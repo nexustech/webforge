@@ -1,26 +1,19 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { registerFailureLog } from "./failure-ipc.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { setLogSink } from "./log.js";
-
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 afterEach(() => {
   setLogSink();
   vi.restoreAllMocks();
 });
 
+/** The failure log's call, with any arguments, so its refusals can be shown (#1981). */
 function invoker(now?: () => number) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => registered.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
-  registerFailureLog(ipc, () => true, now);
-  return (...args: unknown[]) =>
-    registered.get("app:log-failure")?.(
-      { senderFrame: { url: "app" } } as IpcMainInvokeEvent,
-      ...args,
-    );
+  const fake = fakeIpc();
+  registerFailureLog(fake.ipc, trustedSender, now);
+  return (...args: unknown[]) => fake.invokeRaw(ipcContract.logFailure, ...args);
 }
 
 describe("registerFailureLog (R12)", () => {

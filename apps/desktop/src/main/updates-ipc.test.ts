@@ -1,24 +1,22 @@
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { ipcContract } from "../shared/ipc-contract.js";
+import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import type { Updater, UpdateService } from "./updates.js";
 import { createUpdates, updatesFeature } from "./updates-ipc.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
 /** The feature's `updates:status`, called as from a renderer that `trusted` says it trusts or not. */
 function featureWith(service: UpdateService | undefined, trusted = true, supported = true) {
-  const registered = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, handler: Handler) => registered.set(name, handler),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   const feature = updatesFeature(() => service, supported);
-  feature.register?.(ipc, () => trusted);
-  const called = (name: string) =>
-    registered.get(name)?.({ senderFrame: { url: "app" } } as IpcMainInvokeEvent);
+  feature.register?.(fake.ipc, trustedSender);
+  // From the app's page, or from another frame when `trusted` is false (#1981).
+  const called = (entry: ContractEntry) =>
+    trusted ? fake.invokeRaw(entry) : fake.invokeFrom("https://elsewhere.example/", entry);
   return {
     feature,
-    status: () => called("updates:status"),
-    automatic: () => called("updates:automatic"),
+    status: () => called(ipcContract.updatesStatus),
+    automatic: () => called(ipcContract.updatesAutomatic),
   };
 }
 
@@ -55,7 +53,7 @@ describe("updatesFeature (0.5a)", () => {
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(featureWith(fakeService(), false).status()).rejects.toThrow();
+    await expect(featureWith(fakeService(), false).status()).rejects.toThrow(IPC_FAILED);
   });
 });
 
