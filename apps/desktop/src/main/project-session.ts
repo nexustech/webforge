@@ -213,6 +213,21 @@ const CLOSE_WAIT_MS = 5_000;
  */
 export const CLEAN_UP_WAIT_MS = 5_000;
 
+/**
+ * After a clean-up whose collection committed, `store`'s new mark for Clean up's suggestion
+ * (#2255): nothing this sitting left is unreferenced any more, and a VACUUM may have numbered the
+ * blobs afresh. Not after a collection that failed: this sitting's leftovers are still there, and
+ * must stay above the mark, uncounted. A mark it can't read is logged, never the clean-up's own
+ * result lost to it.
+ */
+function noteCleanedUp(store: ProjectStore): void {
+  try {
+    store.noteCleanedUp();
+  } catch (error) {
+    logFailure("Webforge could not note where a clean-up left a site file", error);
+  }
+}
+
 /** What a {@link ProjectSession} is made with, injectable for tests. */
 export type ProjectSessionOptions = {
   /** Who may use the open site's file when: the main process, or the storage writer (R13b). */
@@ -734,15 +749,12 @@ export class ProjectSession {
           keep: [...keep],
           vacuum: "always",
         });
-        // Once its collection has committed, nothing this sitting left is unreferenced any more,
-        // and a VACUUM may have numbered the blobs afresh: what's there now is the suggestion's
-        // new mark. Not when the collection itself failed: this sitting's leftovers are still there,
-        // and must stay above the mark, uncounted (#2255).
-        if (cleaned.status === "cleaned" || cleaned.collected === true) store.noteCleanedUp();
         if (cleaned.status === "failed") {
           log.error("Webforge could not clean up a site file");
+          if (cleaned.collected === true) noteCleanedUp(store);
           return { status: "failed", reason: "unknown" };
         }
+        noteCleanedUp(store);
         return { status: "cleaned", freedBytes: cleaned.freedBytes };
       } finally {
         if (this.#writing === writing) this.#writing = undefined;

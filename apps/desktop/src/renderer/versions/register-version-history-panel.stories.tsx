@@ -37,7 +37,9 @@ const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
 /**
  * The height Version History's panel has in a 960 × 600 window, the app's smallest, measured in the
  * built app (#2255): 307 CSS px, opened from the folded left column. At 125% text the smallest
- * window, 1200 × 750, lays out as 960 × 600 does, so it's 307 CSS px there too, drawn at 384.
+ * window is 1200 × 750 where the screen's work area allows it (`zoomedMinimumSize` caps it below
+ * that on a smaller screen); that window lays out as 960 × 600 does, so it's 307 CSS px there too,
+ * drawn at 384.
  */
 const PANEL_AT_960 = 307;
 /** What the story's box adds around the panel: its title row (the app's tab row) and padding. */
