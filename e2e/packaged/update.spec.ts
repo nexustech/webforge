@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, type SpawnOptions, spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, createReadStream, existsSync, mkdtempSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { appWindow, startOverCdp } from "../cdp-app.js";
+import { killTree } from "../processes.js";
 
 // Webforge updates itself (0.5a, ADR 0024): an unsigned 0.0.1, installed as a person installs it,
 // finds 0.0.2 on a local feed, downloads it in the background, says so, and installs it when it's
@@ -30,6 +31,10 @@ let installDir: string;
 let feed: Server | undefined;
 let child: ChildProcess | undefined;
 let browser: Browser | undefined;
+/** The setup's builds and install still running, with their heartbeats, for afterAll to end. */
+const working = new Set<{ readonly child: ChildProcess; readonly heartbeat: NodeJS.Timeout }>();
+/** How often a setup step that is still running says so (#2301). */
+const HEARTBEAT_MS = 30_000;
 
 test.describe.configure({ mode: "serial" });
 test.skip(!runs, "Installs Webforge: Windows with WEBFORGE_E2E_INSTALL=1 only");
@@ -40,13 +45,9 @@ test.skip(!runs, "Installs Webforge: Windows with WEBFORGE_E2E_INSTALL=1 only");
  */
 async function buildInstaller(version: string): Promise<string> {
   const output = join(workDir, version);
-  // A step of its own, not blocking the worker, its output passed on as the test's, on purpose: a
-  // build takes minutes, and CI's stall watch (e2e/stall-watch.reporter.ts, #2043) ends a worker
-  // that takes no step and says nothing for its declared timeout and three minutes (about four
-  // here; this hook's 15 minutes is set as it runs, which the watch can't see). A quiet
-  // execFileSync here was ended mid-build (#2301): keep the steps and the output.
-  await test.step(`builds the ${version} installer`, async () => {
-    const build = spawn(
+  await test.step(`builds the ${version} installer`, () =>
+    runReporting(
+      `building the ${version} installer`,
       "pnpm",
       [
         "run",
@@ -57,14 +58,57 @@ async function buildInstaller(version: string): Promise<string> {
         "-c.nsis.createStartMenuShortcut=false",
       ],
       { cwd: desktopDir, stdio: ["ignore", "pipe", "pipe"], shell: true },
-    );
-    // Through this process's own output, which Playwright reports, not inherited past it.
-    build.stdout.on("data", (chunk: Buffer) => process.stdout.write(chunk));
-    build.stderr.on("data", (chunk: Buffer) => process.stderr.write(chunk));
-    const [code] = (await once(build, "exit")) as [number | null];
-    if (code !== 0) throw new Error(`the ${version} installer's build exited with ${code}`);
-  });
+    ));
   return output;
+}
+
+/**
+ * Runs `command` without blocking the worker, its output (if piped) passed on as the test's, and
+ * says it's still `doing` every 30 s until it ends, which throws unless it ended well.
+ *
+ * On purpose, for CI's stall watch (e2e/stall-watch.reporter.ts, #2043), which ends a worker that
+ * says nothing for the test's declared timeout and three minutes (about four here: beforeAll's 15
+ * minutes is set as it runs, which the watch can't see). A quiet execFileSync building the
+ * installers was ended mid-build (#2301). Its output alone isn't enough: electron-builder says
+ * "building target=nsis" and then nothing while 7za and makensis run, which took 45–50 s on a
+ * good run, and on the one ended (run 48594178831) 7za was still running about four minutes in.
+ * Keep the heartbeat, the output and the steps.
+ */
+async function runReporting(
+  doing: string,
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+): Promise<void> {
+  const started = Date.now();
+  const child = spawn(command, args, options);
+  // Through this process's own output, which Playwright reports, not inherited past it.
+  child.stdout?.on("data", (chunk: Buffer) => process.stdout.write(chunk));
+  child.stderr?.on("data", (chunk: Buffer) => process.stderr.write(chunk));
+  const heartbeat = setInterval(() => {
+    process.stdout.write(`Still ${doing} (${Math.round((Date.now() - started) / 1000)} s).\n`);
+  }, HEARTBEAT_MS);
+  const entry = { child, heartbeat };
+  working.add(entry);
+  try {
+    // "close", not "exit": the piped output has all been passed on by then.
+    const [code, signal] = (await once(child, "close")) as [number | null, NodeJS.Signals | null];
+    if (code !== 0) {
+      throw new Error(`${doing} ended with ${signal === null ? `exit code ${code}` : signal}`);
+    }
+  } finally {
+    clearInterval(heartbeat);
+    working.delete(entry);
+  }
+}
+
+/** Ends the setup's builds and install still running, with their child processes (7za, makensis). */
+async function endSetup(): Promise<void> {
+  for (const { child, heartbeat } of working) {
+    clearInterval(heartbeat);
+    if (child.pid !== undefined && child.exitCode === null) await killTree(child.pid);
+  }
+  working.clear();
 }
 
 /** Serves `dir`'s files over http on this computer: the update feed. */
@@ -156,11 +200,13 @@ test.beforeAll(async () => {
   copyFileSync(join(second, "latest.yml"), join(second, "beta.yml"));
   // Silent, into a folder of the test's own, as electron-builder's per-user installer allows; a
   // step that doesn't block, as the builds (#2301).
-  await test.step("installs 0.0.1", async () => {
-    const install = spawn(join(first, "Webforge-Setup-0.0.1.exe"), ["/S", `/D=${installDir}`]);
-    const [code] = (await once(install, "exit")) as [number | null];
-    if (code !== 0) throw new Error(`the 0.0.1 installer exited with ${code}`);
-  });
+  await test.step("installs 0.0.1", () =>
+    runReporting(
+      "installing 0.0.1",
+      join(first, "Webforge-Setup-0.0.1.exe"),
+      ["/S", `/D=${installDir}`],
+      { stdio: "ignore" },
+    ));
 });
 
 /** Ends Webforge and every process it started, as a failed test can leave them. */
@@ -176,6 +222,9 @@ async function endWebforge(): Promise<void> {
 
 test.afterAll(async () => {
   test.setTimeout(3 * 60_000);
+  // A build or the install that failed or ran out of time, so it isn't writing into workDir as it's
+  // removed: an EBUSY there would hide the real error.
+  await endSetup();
   await endWebforge();
   feed?.close();
   // An update a failed test left installing finishes first: its installer holds the files.
