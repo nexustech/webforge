@@ -5,7 +5,7 @@ import { readTemplates } from "@webforge/templates/node";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import { ipcContract } from "../shared/ipc-contract.js";
-import { fakeIpc, TEST_APP_URL, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerTemplatesHandlers } from "./templates-ipc.js";
 
 /**
@@ -15,8 +15,10 @@ import { registerTemplatesHandlers } from "./templates-ipc.js";
 function invoker(trusted = true) {
   const fake = fakeIpc();
   registerTemplatesHandlers(fake.ipc, trustedSender, readTemplates);
-  const senderUrl = trusted ? TEST_APP_URL : "https://elsewhere.example/";
-  return () => fake.invokeRaw(ipcContract.listTemplates, { senderUrl });
+  return () =>
+    trusted
+      ? fake.invoke(ipcContract.listTemplates)
+      : fake.invokeFrom("https://elsewhere.example/", ipcContract.listTemplates);
 }
 
 /** The templates New Site lists: every one the app ships but Blank, which it offers on its own. */

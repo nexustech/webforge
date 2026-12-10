@@ -405,14 +405,14 @@ describe("the versions IPC calls (4.6)", () => {
     const { invokeRaw, sessionId } = setUp();
     const id = crypto.randomUUID();
     // Requests outside the contract: refused before the handler runs.
-    await expect(invokeRaw(ipcContract.updateVersion, {}, sessionId, id, {})).rejects.toThrow();
+    await expect(invokeRaw(ipcContract.updateVersion, sessionId, id, {})).rejects.toThrow();
     await expect(
-      invokeRaw(ipcContract.updateVersion, {}, sessionId, id, {
+      invokeRaw(ipcContract.updateVersion, sessionId, id, {
         name: "x".repeat(VERSION_NAME_MAX + 1),
       }),
     ).rejects.toThrow();
     await expect(
-      invokeRaw(ipcContract.updateVersion, {}, sessionId, id, { kept: "yes" }),
+      invokeRaw(ipcContract.updateVersion, sessionId, id, { kept: "yes" }),
     ).rejects.toThrow();
   });
 
@@ -525,9 +525,7 @@ describe("the versions IPC calls (4.6)", () => {
       pictureOf: async () => undefined,
       versionsKept: async () => 5,
     });
-    await expect(
-      fake.invokeRaw(ipcContract.listVersions, { senderUrl: "https://x" }, ""),
-    ).rejects.toThrow();
+    await expect(fake.invokeFrom("https://x", ipcContract.listVersions, "")).rejects.toThrow();
   });
 
   it("opens a version as a new site, which replaces the open one with no destinations (P5)", async () => {
