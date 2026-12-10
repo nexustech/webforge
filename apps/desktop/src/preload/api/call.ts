@@ -14,6 +14,28 @@ export type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>;
  */
 export type Subscribe = (channel: string, listener: (...args: unknown[]) => void) => () => void;
 
+/** The part of Electron's `ipcRenderer` a {@link Subscribe} listens with. */
+export interface Listening {
+  on(channel: string, listener: (event: unknown, ...args: unknown[]) => void): unknown;
+  removeListener(channel: string, listener: (event: unknown, ...args: unknown[]) => void): unknown;
+}
+
+/**
+ * The preload's one way to listen to main (#1986): `tools/biome/no-raw-ipc-send.grit` fails the
+ * lint at an `ipcRenderer.on` or `once` anywhere else in the preload. Each preload (the editor's,
+ * the Help window's) builds its {@link Subscribe} here.
+ */
+export function createSubscribe(ipcRenderer: Listening): Subscribe {
+  return (channel, listener) => {
+    // Never hand the IpcRendererEvent (and its `sender`) to the renderer.
+    const forward = (_event: unknown, ...args: unknown[]) => listener(...args);
+    ipcRenderer.on(channel, forward);
+    return () => {
+      ipcRenderer.removeListener(channel, forward);
+    };
+  };
+}
+
 /** Calls the contract entry `name` and validates the response against its schema. */
 export type Call = <N extends IpcName>(name: N, ...args: IpcRequest<N>) => Promise<IpcResponse<N>>;
 

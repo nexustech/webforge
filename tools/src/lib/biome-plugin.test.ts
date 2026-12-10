@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
-import { guardReports, guardsIn, pluginDiagnostics } from "./biome-plugin.js";
+import {
+  diagnosticsIn,
+  guardCoversAFile,
+  guardReports,
+  guardsIn,
+  onlyRootBiomeConfig,
+  pluginDiagnostics,
+} from "./biome-plugin.js";
 
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -61,8 +68,42 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
 
   it("throws on a run that read nothing or a target that isn't there, never reading it as 0", () => {
     const root = checkout({ "src/a.ts": FAKE });
-    expect(() => pluginDiagnostics(["no-such-folder"], root)).toThrow(/Biome/);
+    expect(() => pluginDiagnostics(["no-such-folder"], root)).toThrow(/internalError/);
     const empty = checkout({});
-    expect(() => pluginDiagnostics(["."], join(empty, "scratch"))).toThrow(/read no file|Biome/);
+    expect(() => pluginDiagnostics(["."], join(empty, "scratch"))).toThrow(/read no file/);
   }, 60_000);
+
+  it("throws on a plugin's runtime error, or a report with no file, rather than counting it", () => {
+    const report = (diagnostic: object) => ({
+      summary: { changed: 0, unchanged: 1 },
+      diagnostics: [{ category: "plugin", ...diagnostic }],
+    });
+    const at = (line: number, path?: string) => ({
+      location: { ...(path === undefined ? {} : { path }), start: { line } },
+    });
+    // Biome's path on Windows, with `\`, read with `/`.
+    expect(diagnosticsIn(report({ message: "fake", ...at(3, "src\\a.ts") }), "here")).toEqual([
+      { path: "src/a.ts", line: 3 },
+    ]);
+    expect(() => diagnosticsIn(report({ message: "fake", ...at(0, "src/a.ts") }), "here")).toThrow(
+      /failed as it ran/,
+    );
+    expect(() =>
+      diagnosticsIn(report({ message: "pattern errored: no such node", ...at(3, "a.ts") }), "here"),
+    ).toThrow(/failed as it ran/);
+    expect(() => diagnosticsIn(report({ message: "fake", ...at(3) }), "here")).toThrow(/no file/);
+  });
+
+  it("refuses a nested biome.json, whose plugins would add to every guard's count", () => {
+    expect(() => onlyRootBiomeConfig(["biome.json", "src/a.ts"])).not.toThrow();
+    expect(() => onlyRootBiomeConfig(["biome.json", "packages/x/biome.json"])).toThrow(
+      /packages\/x\/biome\.json/,
+    );
+  });
+
+  it("tells a guard that covers no tracked file, whose 0 would mean nothing", () => {
+    const guard = { plugin: "x.grit", includes: ["src/**/*.test.ts", "!src/keep.test.ts"] };
+    expect(guardCoversAFile(guard, ["src/a/b.test.ts"])).toBe(true);
+    expect(guardCoversAFile(guard, ["src/keep.test.ts", "src/a.ts"])).toBe(false);
+  });
 });

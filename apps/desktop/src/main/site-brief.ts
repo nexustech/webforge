@@ -16,6 +16,7 @@ import {
 import type { AiWindow } from "./ai-ipc.js";
 import { registerIpcHandler } from "./ipc.js";
 import { businessKindKey, categoryKey, templateNameKey } from "./main-strings.js";
+import { sendEvent } from "./send-event.js";
 
 /** How long a brief waits for the person to create the site or close the quick start. */
 const BRIEF_TIMEOUT_MS = 30 * 60_000;
@@ -261,7 +262,7 @@ export function createSiteBriefs(options: SiteBriefsOptions) {
         // The app gave up on the request: the quick start stays open, and briefStatus tells it.
         signal?.addEventListener("abort", gaveUp, { once: true });
         if (signal?.aborted === true) gaveUp();
-        target.webContents.send(aiEvents.brief.channel, id, brief);
+        sendEvent(target, aiEvents.brief, id, brief);
       });
       return outcome === "waiting" ? waiting(id) : answerFor(id, kept, outcome);
     },

@@ -1,6 +1,7 @@
 import type { IpcMain } from "electron";
 import { appEvents } from "../shared/ipc/app.js";
 import { registerIpcHandler } from "./ipc.js";
+import { sendEvent } from "./send-event.js";
 
 /** How long a closing window waits for the renderer's last save before it closes anyway. */
 const FLUSH_TIMEOUT_MS = 5_000;
@@ -86,7 +87,7 @@ export function createFlushOnClose(
       };
       const timer = setTimeout(done, timeoutMs);
       waiting.set(id, done);
-      window.webContents.send(appEvents.flushRequest.channel, id);
+      sendEvent(window, appEvents.flushRequest, id);
     });
 
   return {

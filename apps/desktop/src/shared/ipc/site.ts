@@ -35,6 +35,7 @@ const exportDocumentSchema = z.strictObject({
 });
 
 import type { ExportChoices } from "@webforge/model";
+import type { IpcEvent } from "../ipc-event.js";
 
 export type { ExportChoices };
 
@@ -287,7 +288,7 @@ export const siteEvents = {
     channel: "site:export-progress",
     args: z.tuple([operationIdSchema, exportProgressSchema]),
   },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.site`. */
 export interface SiteApi {

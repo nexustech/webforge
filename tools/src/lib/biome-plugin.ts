@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -57,23 +57,35 @@ export function pluginDiagnostics(
   } catch {
     throw new Error(`Biome gave no report (exit ${run.status}): ${run.stderr}`);
   }
+  return diagnosticsIn(parsed, `${cwd} (${targets.join(" ")})`);
+}
+
+/**
+ * The plugins' diagnostics in Biome's JSON report of a run over `what`, or an error when the run
+ * went wrong: an internal error, no file read, or a plugin diagnostic with no file or line, or one
+ * a plugin's own runtime error gave (at line 0, or as "errored:").
+ */
+export function diagnosticsIn(parsed: unknown, what: string): PluginDiagnostic[] {
   const report = reportSchema.parse(parsed);
   const internal = report.diagnostics.find(({ category }) => category?.startsWith("internalError"));
   if (internal !== undefined) {
     throw new Error(`Biome failed (${internal.category}): ${internal.message ?? ""}`);
   }
   if (report.summary.changed + report.summary.unchanged === 0) {
-    throw new Error(`Biome read no file in ${cwd} (${targets.join(" ")})`);
+    throw new Error(`Biome read no file in ${what}`);
   }
   return report.diagnostics
     .filter(({ category }) => category === "plugin")
     .map(({ location, message = "" }) => {
       const line = location?.start?.line ?? 0;
-      // A grit pattern that fails as it runs reports at line 0, or as "errored:".
+      const path = location?.path;
       if (line === 0 || message.includes("errored:")) {
         throw new Error(`A plugin failed as it ran: ${message}`);
       }
-      return { path: (location?.path ?? "").replaceAll("\\", "/"), line };
+      if (path === undefined || path === "") {
+        throw new Error(`A plugin reported with no file: ${message}`);
+      }
+      return { path: path.replaceAll("\\", "/"), line };
     });
 }
 
@@ -95,6 +107,52 @@ const biomeConfigSchema = z.object({
 
 const biomeConfigIn = (root: string) =>
   biomeConfigSchema.parse(JSON.parse(readFileSync(join(root, "biome.json"), "utf8")));
+
+/** The files git tracks in the checkout at `root`, by their paths from it (with `/`). */
+export function trackedFiles(root: string): string[] {
+  const run = spawnSync("git", ["ls-files", "-z"], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (run.error) throw run.error;
+  if (run.status !== 0) throw new Error(`git ls-files failed in ${root}: ${run.stderr}`);
+  return run.stdout.split("\0").filter((path) => path !== "");
+}
+
+/**
+ * Refuses a checkout whose tracked files hold a `biome.json` besides the root's: Biome would apply
+ * a nested one's plugins in every guard's run, and its report doesn't name the plugin, so their
+ * reports would be added to every guard's count.
+ */
+export function onlyRootBiomeConfig(tracked: readonly string[]): void {
+  const nested = tracked.filter(
+    (path) => path.endsWith("/biome.json") || path.endsWith("/biome.jsonc"),
+  );
+  if (nested.length > 0) {
+    throw new Error(
+      `Guard counts read only the root biome.json, but these are tracked too: ${nested.join(", ")}`,
+    );
+  }
+}
+
+/**
+ * Whether any of the `tracked` files is on `guard`'s paths: a guard that covers no file reports
+ * nothing, which would read as a clean 0. It's a check for paths that match nothing, not the count,
+ * and it's approximate both ways. It reads the override's `includes` only, not `biome.json`'s
+ * `files.includes` or what `.gitignore` leaves out of a tracked file, so it can find a file Biome
+ * never runs the guard on. And Node's `matchesGlob` doesn't match into dot-folders, so it can miss
+ * one Biome does.
+ */
+export function guardCoversAFile(guard: Guard, tracked: readonly string[]): boolean {
+  const taken = guard.includes.filter((glob) => !glob.startsWith("!"));
+  const left = guard.includes.filter((glob) => glob.startsWith("!")).map((glob) => glob.slice(1));
+  return tracked.some(
+    (path) =>
+      taken.some((glob) => matchesGlob(path, glob)) &&
+      !left.some((glob) => matchesGlob(path, glob)),
+  );
+}
 
 /** A guard: a grit plugin and the paths `biome.json` runs it on (its override's `includes`). */
 export interface Guard {
