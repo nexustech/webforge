@@ -271,7 +271,7 @@ export type Press = {
   readonly changes: string;
 };
 
-/** The most changes a press keeps, so a page that keeps changing can't fill a log. */
+/** The most changes a press keeps, the last ones, so a page that keeps changing can't fill a log. */
 const MOST_CHANGES = 60;
 
 /** An error that says the page or its frame went away, as a reload or a closed window does. */
@@ -287,9 +287,13 @@ const PAGE_GONE =
  *
  * A click that {@link settled} and {@link stillForFrames} passed has still, once in about 40 runs
  * on Linux CI, selected the element below its target (#2130, #2263): this says whether the press
- * itself landed there. With it, what changed on the page meanwhile (a node added, an attribute set,
- * a picture loaded, a scroll, a section resized), by observers and listeners that read no box until
- * the press, so a miss names what moved its target (#2275).
+ * itself landed there. With it, what changed meanwhile, by observers and listeners that read no box
+ * until the press (a box read lays the page out, which alone hid a miss): on the page, a node added,
+ * an attribute set, a picture loaded, a scroll, a section resized; and in the editor around it, the
+ * canvas frame resized, a style or class set on it or an element around it, a scroll; with, at the
+ * press, the frame's box and zoom. A miss can then say what moved its target, or the canvas (#2275).
+ * A resize is reported at the next frame, so one just before the press can be missing, and the
+ * first sizes are the starting ones. The last {@link MOST_CHANGES} changes are kept.
  */
 export async function watchPress(
   target: Locator,
@@ -312,9 +316,18 @@ export async function watchPress(
       // lays the page out, and that alone has hidden a miss (#2263).
       const start = performance.now();
       const ms = () => Math.round(performance.now() - start);
+      // The last `most` changes, and how many earlier ones went: the one just before the press is
+      // the one that matters. None after the press.
       const changes: string[] = [];
-      const note = (change: string) => {
-        if (changes.length < most) changes.push(`${ms()} ${change}`);
+      let dropped = 0;
+      let captured = false;
+      const note = (change: () => string) => {
+        if (captured) return;
+        if (changes.length === most) {
+          changes.shift();
+          dropped += 1;
+        }
+        changes.push(`${ms()} ${change()}`);
       };
       const nameOf = (node: Node | null) =>
         node === null
@@ -322,7 +335,7 @@ export async function watchPress(
           : node.nodeType === Node.ELEMENT_NODE
             ? named(node as Element)
             : node.nodeName;
-      const mutations = new MutationObserver((records) => {
+      const noteMutations = (records: readonly MutationRecord[]) => {
         for (const each of records) {
           const what =
             each.type === "attributes"
@@ -330,24 +343,61 @@ export async function watchPress(
               : each.type === "childList"
                 ? ` +${each.addedNodes.length} -${each.removedNodes.length}`
                 : "";
-          note(`${each.type} ${nameOf(each.target)}${what}`);
+          note(() => `${each.type} ${nameOf(each.target)}${what}`);
         }
-      });
+      };
+      const mutations = new MutationObserver(noteMutations);
       mutations.observe(page, { subtree: true, childList: true, attributes: true });
       const onEvent = (event: Event) =>
-        note(`${event.type} ${nameOf(event.target as Node | null)}`);
+        note(() => `${event.type} ${nameOf(event.target as Node | null)}`);
       const events = ["load", "error", "scroll"];
       for (const type of events) page.addEventListener(type, onEvent, { capture: true });
       const sizes = new ResizeObserver((entries) => {
         for (const each of entries) {
           const { width, height } = each.contentRect;
-          note(`resize ${nameOf(each.target)} ${Math.round(width)} × ${Math.round(height)}`);
+          const shown = each.target === frame ? "the canvas frame" : nameOf(each.target);
+          note(() => `resize ${shown} ${Math.round(width)} × ${Math.round(height)}`);
         }
       });
       sizes.observe(page.documentElement);
       for (const section of page.querySelectorAll(`${wrapper}`)) {
         if (section.parentElement?.closest(wrapper) === null) sizes.observe(section);
       }
+      // The editor around the page: the canvas frame and what holds it, by tag and how far out,
+      // never a class or a style's value. A frame moved or scaled moves every point on its page.
+      const frame = (page.defaultView?.frameElement ?? null) as HTMLElement | null;
+      const around: Element[] = [];
+      for (let each = frame; each !== null; each = each.parentElement) around.push(each);
+      const aroundName = (node: Node) => {
+        const out = around.indexOf(node as Element);
+        return out === 0
+          ? "the canvas frame"
+          : `${node.nodeName.toLowerCase()} ${out} out from the frame`;
+      };
+      const editorMutations = new MutationObserver((records) => {
+        for (const each of records) {
+          note(() => `editor: ${aroundName(each.target)} @${each.attributeName}`);
+        }
+      });
+      for (const each of around) {
+        editorMutations.observe(each, { attributes: true, attributeFilter: ["style", "class"] });
+      }
+      if (frame !== null) sizes.observe(frame);
+      const editor = frame?.ownerDocument ?? null;
+      const onEditorScroll = (event: Event) => {
+        const scrolled = event.target as Node | null;
+        note(
+          () => `editor: scroll ${scrolled === null ? "nothing" : scrolled.nodeName.toLowerCase()}`,
+        );
+      };
+      editor?.addEventListener("scroll", onEditorScroll, { capture: true });
+      const observing = () => {
+        mutations.disconnect();
+        editorMutations.disconnect();
+        sizes.disconnect();
+        for (const type of events) page.removeEventListener(type, onEvent, { capture: true });
+        editor?.removeEventListener("scroll", onEditorScroll, { capture: true });
+      };
       const state = {
         press: null as {
           x: number;
@@ -358,6 +408,25 @@ export async function watchPress(
           changes: string;
         } | null,
         stop: () => {},
+      };
+      /** The log at the press, with mutations not yet delivered, and the frame's box and zoom. */
+      const changesUntilPress = () => {
+        noteMutations(mutations.takeRecords());
+        for (const each of editorMutations.takeRecords()) {
+          note(() => `editor: ${aroundName(each.target)} @${each.attributeName}`);
+        }
+        captured = true;
+        const frameBox = frame?.getBoundingClientRect();
+        const zoom =
+          frame !== null && frameBox !== undefined && frame.offsetWidth > 0
+            ? frameBox.width / frame.offsetWidth
+            : 1;
+        const shownFrame =
+          frameBox === undefined
+            ? "no frame"
+            : `the frame at ${Math.round(frameBox.x)}, ${Math.round(frameBox.y)} ${Math.round(frameBox.width)} × ${Math.round(frameBox.height)}, zoom ${Math.round(zoom * 1000) / 1000}`;
+        const earlier = dropped === 0 ? "" : `(${dropped} earlier not shown) `;
+        return `${earlier}${changes.join(" | ") || "nothing"}, then the press at ${ms()} (scrolled ${Math.round(page.defaultView?.scrollY ?? 0)}; ${shownFrame})`;
       };
       const record = (event: PointerEvent) => {
         // The click's own press: one the page dispatches itself isn't it.
@@ -382,16 +451,15 @@ export async function watchPress(
                   connected: element.isConnected,
                 },
           box: [rect.x, rect.y, rect.width, rect.height],
-          changes: `${changes.join(" | ") || "nothing"}, then the press at ${ms()} (scrolled ${Math.round(page.defaultView?.scrollY ?? 0)})`,
+          changes: changesUntilPress(),
         };
+        observing();
       };
       const document = element.ownerDocument;
       document.addEventListener("pointerdown", record, { capture: true });
       state.stop = () => {
         document.removeEventListener("pointerdown", record, { capture: true });
-        mutations.disconnect();
-        sizes.disconnect();
-        for (const type of events) page.removeEventListener(type, onEvent, { capture: true });
+        observing();
       };
       return state;
     },
