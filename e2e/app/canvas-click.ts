@@ -79,12 +79,13 @@ type Press = {
 /**
  * Watches `target`'s page for the next press, in the capture phase, so the click's own press is
  * seen before anything handles it, and returns a function that takes the watch off and says where
- * that press landed: `null` if no press reached the page. One listener, for one click, so it can't
+ * that press landed: `null` if no press reached the page, `undefined` if the page went with the click
+ * (a reload takes the listener and its record with it). One listener, for one click, so it can't
  * change another click's timing. A click that `settled` and `stillForFrames` passed has still, once
  * in 40 runs on Linux CI, selected the element below its target (#2130, #2263): this says whether
  * the press itself landed there.
  */
-async function watchPress(target: Locator): Promise<() => Promise<Press | null>> {
+async function watchPress(target: Locator): Promise<() => Promise<Press | null | undefined>> {
   const watch = await target.evaluateHandle(
     (element, { attribute }) => {
       const tenth = (value: number) => Math.round(value * 10) / 10;
@@ -119,11 +120,13 @@ async function watchPress(target: Locator): Promise<() => Promise<Press | null>>
     { attribute: COMPONENT_ATTRIBUTE },
   );
   return async () => {
-    const press = await watch.evaluate((state) => {
-      state.stop();
-      return state.press;
-    });
-    await watch.dispose();
+    const press = await watch
+      .evaluate((state) => {
+        state.stop();
+        return state.press;
+      })
+      .catch(() => undefined);
+    await watch.dispose().catch(() => undefined);
     return press;
   };
 }
@@ -133,6 +136,8 @@ async function pressOn(target: Locator, options: Parameters<Locator["click"]>[0]
   const landed = await watchPress(target);
   await target.click({ ...options, force: true });
   const press = await landed();
+  // A click that reloaded its page took the record with it: there's nothing to check.
+  if (press === undefined) return;
   if (press === null) throw new Error("the click on its target didn't reach its target's page");
   if (!press.onTarget) {
     throw new Error(
