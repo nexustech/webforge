@@ -37,7 +37,7 @@ describe("the product-file rule (#2276)", () => {
     }
   });
 
-  it("lists a checkout's product files without walking into node_modules or dist", () => {
+  it("lists a checkout's product files without walking into the folders it skips", () => {
     const root = tempDirForFile("product-files-");
     const write = (path: string) => {
       mkdirSync(join(root, path, ".."), { recursive: true });
@@ -50,6 +50,10 @@ describe("the product-file rule (#2276)", () => {
     write("tools/src/run.ts");
     write("apps/desktop/src/main/app.ts");
     write("packages/site-components/.storybook/preview.tsx");
+    // Paths the rule itself would keep: only the walk's skipped folders leave these out.
+    expect(isProductFile("packages/model/coverage/report.ts")).toBe(true);
+    write("packages/model/coverage/report.ts");
+    write("apps/desktop/storybook-static/index.ts");
 
     expect(listProductFiles(root)).toEqual([
       "apps/desktop/src/main/app.ts",

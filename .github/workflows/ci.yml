@@ -198,10 +198,11 @@ jobs:
           if matches "$shared" || matches "$e2e_groups" || grep -Evq "$unit_only" <<< "$files"; then e2e=true; else e2e=false; fi
           # What can behave differently on macOS (#2215; the reasons are in the PR that added it):
           # main and preload, the code they share and the export worker; the renderer's start-up;
-          # packaging; this workflow; the E2E helpers that launch the app, end its processes or
+          # packaging; this workflow; the E2E helpers that launch the app (and the app specs' fixture,
+          # app/test.ts, which does it for them), end its processes or
           # start the packaged one; and the packaged app's tests, which branch on macOS. Unit tests
           # and snapshots don't count. tools/src/ci-macos-paths.test.ts checks paths against it.
-          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|(app/launch\.ts|processes\.ts|cdp-app\.ts|playwright\.packaged\.config\.ts)$)'
+          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|(app/(launch|test)\.ts|processes\.ts|cdp-app\.ts|playwright\.packaged\.config\.ts)$)'
           code=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|/__snapshots__/' <<< "$files" || true)
           if grep -Eq "$macos_paths" <<< "$code"; then
             macos=true
