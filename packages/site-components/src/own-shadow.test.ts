@@ -9,8 +9,9 @@ import type { FieldDef, RenderContext, ResolvedImage } from "./schema.js";
 // the Appearance styles has an outer shadow of its own, as a component's class: it would show
 // under the inner one, and `None` wouldn't take it away (#2289, which found none). This holds it,
 // for every component that has the inner shadow, through every choice its select and toggle
-// fields offer. It first checks that each of them drew the inner shadow somewhere, so a change to
-// how or where that's drawn fails here rather than leaving nothing to check.
+// fields offer, each given what it draws only with (a picture, a social profile, a post's tags).
+// It first checks that each of them drew the inner shadow somewhere, so a change to how or where
+// that's drawn fails here rather than leaving nothing to check.
 
 /**
  * An outer shadow a class gives: `shadow`, `shadow-md`, `shadow-[0_1px_2px_#000]`,
@@ -37,7 +38,19 @@ const picture: ResolvedImage = {
   height: 427,
   alt: "",
 };
-const context: RenderContext = { ...EDITOR_RENDER_CONTEXT, image: () => picture };
+/**
+ * The editor's context, with what an element draws only when it has it: a picture, a social
+ * profile (Social links), a post's tags and its page's address (Post tags, Share buttons), and an
+ * embed's frame drawn when it has no address yet (the two embeds).
+ */
+const context: RenderContext = {
+  ...EDITOR_RENDER_CONTEXT,
+  image: () => picture,
+  socialProfiles: [{ network: "facebook", url: "https://www.facebook.com/ourbakery" }],
+  item: () => ({ kind: "tags", tags: [{ name: "News", path: "blog/tag/news" }] }),
+  pageAddress: "https://example.com/blog/spring-opening.html",
+  emptyEmbed: true,
+};
 
 /** A value for each field of a kind an element needs filled before it draws: a picture. */
 const FILLED: Readonly<Partial<Record<FieldDef["kind"], unknown>>> = {
@@ -48,7 +61,6 @@ describe("an element the Appearance styles (#2289)", () => {
   it("carries no outer shadow of its own under the inner one, for any component's choices", () => {
     const both: string[] = [];
     const withInner = new Set<string>();
-    const drewNothing = new Set<string>();
     const types = Object.entries(siteLibrary.components).filter(
       ([, component]) => "lookShadowInner" in component.fields,
     );
@@ -76,7 +88,6 @@ describe("an element the Appearance styles (#2289)", () => {
           { ...filled, ...setting, lookShadow: "large", lookShadowInner: true },
           context,
         );
-        if (html === "") drewNothing.add(type);
         for (const [, list = ""] of html.matchAll(/class="([^"]*)"/g)) {
           const classes = list.split(" ");
           if (!classes.some((name) => INNER_SHADOW.test(name))) continue;
@@ -88,21 +99,9 @@ describe("an element the Appearance styles (#2289)", () => {
         }
       }
     }
-    // Every component with the inner shadow drew it on some element, or there was nothing to check:
-    // but for those that draw nothing at all without content the kit has no way to give (links to
-    // other sites, an embed's address, the site's posts, a page's address), named here.
+    // Every component with the inner shadow drew it on some element, or there was nothing to check.
     expect(types.length).toBeGreaterThan(0);
-    const unchecked = types.map(([type]) => type).filter((type) => !withInner.has(type));
-    expect(unchecked.filter((type) => !drewNothing.has(type))).toEqual([]);
-    expect(unchecked).toMatchInlineSnapshot(`
-      [
-        "SocialLinks",
-        "EmbedVideo",
-        "EmbedMap",
-        "PostTags",
-        "ShareButtons",
-      ]
-    `);
+    expect(types.map(([type]) => type).filter((type) => !withInner.has(type))).toEqual([]);
     expect(both).toEqual([]);
   }, 120_000);
 });
