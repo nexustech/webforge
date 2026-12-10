@@ -60,12 +60,11 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
     keys: { get: (handle) => keys.get(handle) },
     test,
   });
-  const invoke = fake.invoke;
   type Save = IpcRequest<"publishSaveDestination">;
   const save = (draft: Save[1], signIn: Save[2], trust: Save[3] = { hostKey: HOST_KEY }) =>
-    invoke(ipcContract.publishSaveDestination, SESSION, draft, signIn, trust);
-  const list = () => invoke(ipcContract.publishDestinations, SESSION);
-  return { store, path, credentials, secrets, invoke, save, list, test };
+    fake.invoke(ipcContract.publishSaveDestination, SESSION, draft, signIn, trust);
+  const list = () => fake.invoke(ipcContract.publishDestinations, SESSION);
+  return { store, path, credentials, secrets, invoke: fake.invoke, save, list, test };
 }
 
 /** The id of the destination a save gave back. */
