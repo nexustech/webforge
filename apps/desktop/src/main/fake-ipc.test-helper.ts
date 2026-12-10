@@ -66,13 +66,19 @@ export function fakeIpc() {
       return (await handlerOf(entry)(eventFrom(TEST_APP_URL), ...args)) as z.output<E["response"]>;
     },
     /**
-     * Calls `entry` as anything could: from `senderUrl` (the app's page unless given), with any
-     * arguments. For the tests that show a refusal: another frame's call, or a request outside
-     * the contract.
+     * Calls `entry` from the app's page with any arguments: for the tests that show a request
+     * outside the contract refused.
      */
-    async invokeRaw(
+    async invokeRaw(entry: ContractEntry, ...args: unknown[]): Promise<unknown> {
+      return handlerOf(entry)(eventFrom(TEST_APP_URL), ...args);
+    },
+    /**
+     * Calls `entry` from the frame at `senderUrl`, with any arguments: for the tests that show
+     * another frame's call refused.
+     */
+    async invokeFrom(
+      senderUrl: string,
       entry: ContractEntry,
-      { senderUrl = TEST_APP_URL }: { readonly senderUrl?: string },
       ...args: unknown[]
     ): Promise<unknown> {
       return handlerOf(entry)(eventFrom(senderUrl), ...args);
