@@ -78,7 +78,8 @@ export const AtSmallestWindow: Story = at(384);
  */
 export const ViewMenuWithItemsOff: Story = {
   ...at(478),
-  args: { viewport: 900, zoom: 2, size: { width: 900, height: 2400, zoom: 2 } },
+  // 777 px: no device's width, nor a device's height turned on its side (900 px is one).
+  args: { viewport: 777, zoom: 2, size: { width: 777, height: 2400, zoom: 2 } },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "View" }));
     // The menu is drawn outside the story's root.

@@ -357,7 +357,8 @@ function ViewMenu({
   const { zoom, rotate } = moved;
   return (
     <>
-      <DropdownMenu>
+      {/* Not modal, as the panels' menus: the editor stays as it is behind it (#2251). */}
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
