@@ -540,9 +540,14 @@ const colourOf =
  */
 export function perDevice(value: unknown, one: (value: unknown) => string): string {
   if (!isResponsiveValue(value as Responsive<unknown>)) return one(value);
+  return byDevices((device) => one(resolveResponsive(value as Responsive<unknown>, device)));
+}
+
+/** Each device's classes from `classesOn`, only across its own widths, as {@link perDevice}. */
+function byDevices(classesOn: (device: Breakpoint) => string): string {
   return rangeClasses(
     DEVICES.map((device) => {
-      const classes = one(resolveResponsive(value as Responsive<unknown>, device));
+      const classes = classesOn(device);
       return { device, classes: classes.split(" ").filter((name) => name !== ""), same: classes };
     }),
   ).join(" ");
@@ -623,10 +628,7 @@ const shadow: FieldClasses = (value, values) => {
       resolveResponsive(value as Responsive<unknown>, device),
       resolveResponsive(inner as Responsive<unknown>, device),
     );
-  return perDevice(
-    { $responsive: { mobile: "mobile", tablet: "tablet", desktop: "desktop" } },
-    (device) => byDevice(device as Breakpoint),
-  );
+  return byDevices(byDevice);
 };
 
 /**
@@ -830,11 +832,6 @@ export function whereOwnColour(
     return "";
   }
   const on = typeof classes === "string" ? () => classes : classes;
-  const own = Object.fromEntries(
-    DEVICES.map((device) => [device, ownColourOn(values, device) ? on(device).trim() : ""]),
-  );
-  const drawn = perDevice({ $responsive: own }, (value) =>
-    typeof value === "string" ? value : "",
-  );
+  const drawn = byDevices((device) => (ownColourOn(values, device) ? on(device).trim() : ""));
   return drawn === "" ? "" : ` ${drawn}`;
 }
