@@ -57,9 +57,8 @@ export interface Listening {
 
 /**
  * The preload's one way to listen to main (#1986): `tools/biome/no-raw-ipc-send.grit` fails the
- * lint at an `ipcRenderer.on`, `once`, `addListener`, `prependListener` or `prependOnceListener`
- * anywhere else in the preload. Each preload (the editor's, the Help window's) builds its
- * {@link Subscribe} here, and its builders listen through {@link createListen}'s `listen`.
+ * lint at an `ipcRenderer.on` or `once` anywhere else in the preload. Each preload (the editor's,
+ * the Help window's) builds its {@link Subscribe} here.
  */
 export function createSubscribe(ipcRenderer: Listening): Subscribe {
   return (channel, listener) => {
