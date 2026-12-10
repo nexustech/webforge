@@ -371,6 +371,11 @@ describe("scaffold", () => {
     expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
       "export function calendarFeature(): AppFeature {",
     );
+    // Main's handler test calls through fakeIpc(), never a fake ipcMain of its own (#1981).
+    const handlerTest = read(root, "apps/desktop/src/main/calendar-ipc.test.ts");
+    expect(handlerTest).toContain("registerCalendarHandlers(fake.ipc, trustedSender);");
+    expect(handlerTest).toContain("invoke(ipcContract.calendarStatus)");
+    expect(handlerTest).not.toContain("handle:");
     // Listed with why it needn't name the open site, as every channel is (#979).
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
       `  "calendar:status": "the calendar's own settings, whichever site is open",\n};`,
