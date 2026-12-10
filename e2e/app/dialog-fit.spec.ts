@@ -31,6 +31,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { LONG_PAGE } from "./long-names.js";
+import { reasonlessItems } from "./menu-reasons.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
 import { settled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
@@ -43,7 +44,9 @@ import { stubFileDialogs } from "./sites.js";
 // - 4: when something inside it scrolls, it doesn't scroll itself as well;
 // - 5: its top stays put through each change of state driven here;
 // - 6: the title bar fits with every optional control showing;
-// - 9: a select's choice cut short shows whole in its tooltip (#2050), in every round.
+// - 9: a select's choice cut short shows whole in its tooltip (#2050), in every round;
+// - 10: a menu's item that's off says why, under it or under the last of its run (UR-11, UR-13,
+//   #2251), in every round that opens menus, on opening and after each change.
 // A dialog, panel or title bar control added later is added to CASES (`docs/extending.md`).
 //
 // One broken dialog doesn't hide the rest: each case is a step whose rules are soft, and a case
@@ -73,7 +76,7 @@ const ROUNDS: readonly Round[] = [
     theme: "dark",
     // Tab round each dialog at a person's pace (8) once, here: its tooltips' waits make it about
     // 30 s a round, and the Tab order doesn't change with the window's size or colours.
-    rules: [2, 3, 4, 5, 6, 8, 9],
+    rules: [2, 3, 4, 5, 6, 8, 9, 10],
     changes: true,
   },
   // Appearance changes colours, not layout: Light skips the changes of state, which Dark covers.
@@ -83,7 +86,7 @@ const ROUNDS: readonly Round[] = [
     height: 600,
     zoom: 1,
     theme: "light",
-    rules: [2, 3, 4, 6, 9],
+    rules: [2, 3, 4, 6, 9, 10],
     changes: false,
   },
   {
@@ -93,7 +96,7 @@ const ROUNDS: readonly Round[] = [
     zoom: 1,
     theme: "dark",
     // The keyboard's ends (7) once, here: they don't change with the window's size or colours.
-    rules: [2, 3, 4, 5, 6, 7, 9],
+    rules: [2, 3, 4, 5, 6, 7, 9, 10],
     changes: true,
   },
   {
@@ -102,7 +105,7 @@ const ROUNDS: readonly Round[] = [
     height: 768,
     zoom: 1,
     theme: "light",
-    rules: [2, 3, 4, 6, 9],
+    rules: [2, 3, 4, 6, 9, 10],
     changes: false,
   },
   // At 125% the smallest window allowed, 1200 × 750, lays out as 960 × 600 does, so the round at
@@ -113,7 +116,7 @@ const ROUNDS: readonly Round[] = [
     height: 768,
     zoom: 1.25,
     theme: "dark",
-    rules: [2, 3, 4, 5, 6, 9],
+    rules: [2, 3, 4, 5, 6, 9, 10],
     changes: true,
   },
   // Dialogs below the title bar at 150% text (#1411): Theme Studio's X was under the window's own
@@ -167,7 +170,11 @@ type KnownFault = {
   readonly change?: string;
 };
 
-const KNOWN_FAULTS: readonly KnownFault[] = [];
+const KNOWN_FAULTS: readonly KnownFault[] = [
+  // The first page's Move Up, off with no reason: the Pages panel's menu takes `unavailable` in
+  // #2251's second PR, which removes this entry.
+  { case: "a page's actions", rule: 10, issue: 2251 },
+];
 
 /** Whether an AI app's key can be kept: Windows' and macOS's keychains (ADR 0006 §5, ADR 0021). */
 
@@ -1416,6 +1423,16 @@ const SELECT_SETTLE_MS = 1000;
  * `Select` gives its tooltip after a `ResizeObserver` and a render, so a cut one is measured again
  * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
  */
+/** Rule 10 (#2251): a menu's items that are off without saying why, once under their run. */
+async function reasonFaults(
+  each: FitCase,
+  rules: readonly FitRule[],
+  target: Locator,
+): Promise<FitFault[]> {
+  if (!rules.includes(10) || each.kind !== "menu") return [];
+  return (await reasonlessItems(target)).map((says) => ({ rule: 10, says }));
+}
+
 async function selectFaults(target: Locator): Promise<FitFault[]> {
   const until = Date.now() + timeForRun(SELECT_SETTLE_MS);
   let { cut } = await cutSelects(target);
@@ -1437,6 +1454,7 @@ async function checkCase(context: Context, each: FitCase): Promise<void> {
   let fit: Fit = await fitOf(target);
   const faults = fitFaults(fit, rules, overlap);
   if (rules.includes(9)) faults.push(...(await selectFaults(target)));
+  faults.push(...(await reasonFaults(each, rules, target)));
   if (rules.includes(7) && each.kind === "dialog")
     faults.push(...(await keyboardFaults(page, target)));
   if (rules.includes(8) && each.kind === "dialog")
@@ -1451,6 +1469,7 @@ async function checkCase(context: Context, each: FitCase): Promise<void> {
       const changed = [
         ...fitFaults(after, rules, overlap),
         ...(rules.includes(9) ? await selectFaults(target) : []),
+        ...(await reasonFaults(each, rules, target)),
       ];
       for (const fault of changed) {
         faults.push({ ...fault, says: `after ${change.name}, ${fault.says}`, change: change.name });

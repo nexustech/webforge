@@ -8,6 +8,7 @@ import { EditPanelHost, type EditPanelHostProps } from "../editor/EditPanelHost.
 import { type ItemCssServices, itemCssThrough } from "../editor/ItemCssView.js";
 import { fieldRenderers } from "../fields/index.js";
 import { HelpButton } from "../help/index.js";
+import { reasonOf } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type PreferencesStore, usePreferences } from "../shell/preferences-store.js";
@@ -70,7 +71,7 @@ function PreferredEditPanel({
       : [
           {
             label: command.label,
-            enabled: command.enabled !== false,
+            unavailable: reasonOf(command),
             onSelect: () => void registry.run(command.id),
           },
         ],
