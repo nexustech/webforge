@@ -147,11 +147,10 @@ function handlers({
   };
   const fake = fakeIpc();
   registerPublishRun(fake.ipc, trustedSender, deps);
-  const invoke = fake.invoke;
   const publish = (replaceOtherSite = false) =>
-    invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, { replaceOtherSite });
+    fake.invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, { replaceOtherSite });
   const republish = (id = versionId) =>
-    invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, {
+    fake.invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, {
       replaceOtherSite: false,
       versionId: id,
     });
@@ -159,7 +158,7 @@ function handlers({
     store,
     runner,
     sendProgress,
-    invoke,
+    invoke: fake.invoke,
     publish,
     republish,
     versionId,
