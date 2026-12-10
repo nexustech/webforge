@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import {
   type IpcName,
   type IpcRequest,
@@ -13,6 +14,40 @@ export type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>;
  * script, without the event object). Returns a function that stops listening.
  */
 export type Subscribe = (channel: string, listener: (...args: unknown[]) => void) => () => void;
+
+/**
+ * Listens to one of main's events (`appEvents.flushRequest`…), typed by its schema (#1986): the
+ * listener is called with the message's arguments once they match `event.args`, and a message that
+ * doesn't match never reaches it. Returns a function that stops listening.
+ */
+export type Listen = <A extends z.ZodTuple>(
+  event: { readonly channel: string; readonly args: A },
+  listener: (...args: z.output<A>) => void,
+) => () => void;
+
+/**
+ * Builds a {@link Listen} on `subscribe`. A message that fails its event's schema is dropped and
+ * `dropped` is told its channel, never its content: a silent drop would hide main and the preload
+ * disagreeing about an event.
+ */
+export function createListen(subscribe: Subscribe, dropped: (channel: string) => void): Listen {
+  return (event, listener) =>
+    subscribe(event.channel, (...args) => {
+      const parsed = event.args.safeParse(args);
+      if (parsed.success) listener(...parsed.data);
+      else dropped(event.channel);
+    });
+}
+
+/**
+ * Logs a dropped event through the editor's failure log (`app:log-failure`, R12), by its channel
+ * only. Main caps that log at ten lines a minute, so a sender gone wrong can't flood it.
+ */
+export const logDroppedEvent =
+  (call: Call) =>
+  (channel: string): void => {
+    call("logFailure", "ipc.event", `dropped ${channel}`).catch(() => undefined);
+  };
 
 /** The part of Electron's `ipcRenderer` a {@link Subscribe} listens with. */
 export interface Listening {

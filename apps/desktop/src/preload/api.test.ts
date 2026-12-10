@@ -315,6 +315,18 @@ describe("createWebforgeApi app events", () => {
     expect(listeners.has("project:asking")).toBe(false);
   });
 
+  it("logs a malformed event by its channel, never its content, and doesn't act on it (#1986)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const save = vi.fn(async () => undefined);
+    api.app.onFlushRequest(save);
+
+    listeners.get("app:flush")?.("/home/sam/Bakery.wforge");
+
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(invoke.mock.calls).toEqual([["app:log-failure", "ipc.event", "dropped app:flush"]]);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("answers even when saving fails, and ignores malformed requests", async () => {
     const { api, invoke, listeners } = withEvents();
     const save = vi.fn(async () => {

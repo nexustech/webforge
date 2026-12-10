@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { aiApi } from "./ai.js";
-import { createCall } from "./call.js";
+import { createCall, createListen } from "./call.js";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const addHero: AiRequest = {
@@ -17,10 +17,10 @@ describe("the ai API's requests (4.8, 6.9b)", () => {
     const invoke = vi.fn(async () => null);
     const api = aiApi(
       createCall(invoke),
-      vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+      createListen((channel, listener) => {
         listeners.set(channel, listener);
         return () => listeners.delete(channel);
-      }),
+      }, vi.fn()),
     );
     const cancelled = new Set<number>();
     const answers = new Map<number, (response: AiResponse) => void>();
