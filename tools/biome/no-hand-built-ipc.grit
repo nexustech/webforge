@@ -1,0 +1,45 @@
+// #1981: a main-process test never builds its own fake ipcMain (`{ handle: (channel, handler) =>
+// … }`). It takes fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls
+// handlers as the app does, through main's real registration: who sent the call, and its request
+// against the contract. A `handle` that holds a value (a sign-in's handle) is no fake, nor a fake of
+// Electron's `protocol.handle`, nor a function's type.
+// A warning while main's tests move to fakeIpc() (#1981, first part); an error once they all have.
+language js
+
+or {
+  `handle: $value` as $pair where {
+    // A function: an arrow or function expression (never a function's type), or a vi.fn.
+    $value <: or {
+      JsArrowFunctionExpression(),
+      JsFunctionExpression(),
+      `vi.fn($fake)`,
+      `vi.fn()`,
+      `vi.fn($fake).$method($impl)`,
+      `vi.fn().$method($impl)`,
+      `vi.fn<$type>($fake)`,
+      `vi.fn<$type>()`,
+      `vi.fn<$type>($fake).$method($impl)`,
+      `vi.fn<$type>().$method($impl)`
+    },
+    // Electron's protocol.handle has a fake of its own, which fakeIpc() doesn't replace.
+    not $pair <: within `protocol: $_`,
+    register_diagnostic(span=$value, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+  },
+  JsMethodObjectMember() as $shorthand where {
+    $shorthand <: `handle($args) { $body }`,
+    not $shorthand <: within `protocol: $_`,
+    register_diagnostic(span=$shorthand, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+  },
+  // A `handle` made beforehand and passed to a feature's register as `{ handle }`. Only there: a
+  // sign-in's `{ handle }` passed to a call is a value.
+  JsShorthandPropertyObjectMember() as $short where {
+    $short <: r"handle",
+    $short <: within or {
+      `$feature.register($args)`,
+      `$feature.register?.($args)`,
+      `$feature.register!($args)`,
+      `register($args)`
+    },
+    register_diagnostic(span=$short, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+  }
+}

@@ -150,6 +150,14 @@
     },
     {
       "includes": [
+        "apps/desktop/src/main/**/*.test.ts",
+        "apps/desktop/src/main/**/*.test-helper.ts",
+        "!apps/desktop/src/main/fake-ipc.test-helper.ts"
+      ],
+      "plugins": ["./tools/biome/no-hand-built-ipc.grit"]
+    },
+    {
+      "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",
         "**/*.test.ts",

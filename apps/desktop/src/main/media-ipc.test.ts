@@ -3,27 +3,23 @@ import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { createWriterJobs, readAtMost } from "../worker/writer-jobs.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { registerMediaHandlers } from "./media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
 import type { ImportFileResult, ImportSource } from "./site-media.js";
 
-type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
-
-const APP_URL = "file:///app/index.html";
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const tempDir = tempDirFactory("webforge-media-ipc-");
 const pdf = new TextEncoder().encode("%PDF-1.7\nprice list");
 
 function setUp(chosen: readonly string[] | undefined, open = true) {
-  const handlers = new Map<string, Handler>();
-  const ipc = {
-    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-  } as unknown as Pick<IpcMain, "handle">;
+  const fake = fakeIpc();
   // Reads and checks as the storage writer does; stores nowhere.
   const jobs = createWriterJobs(() => ({
     putAll: (assets: readonly unknown[]) => assets.map(() => "a".repeat(64)),
@@ -56,17 +52,17 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
     forSession: vi.fn(() => session),
   } as unknown as Pick<ProjectSession, "staleReason" | "forSession">;
   const chooseMediaFiles = vi.fn(async () => chosen);
-  registerMediaHandlers(ipc, (url) => url === APP_URL, withSession, { chooseMediaFiles });
-  const invoke = (channel: string, ...args: unknown[]) =>
-    handlers.get(channel)?.({ senderFrame: { url: APP_URL } } as IpcMainInvokeEvent, ...args);
-  return { invoke, session, chooseMediaFiles };
+  registerMediaHandlers(fake.ipc, trustedSender, withSession, { chooseMediaFiles });
+  return { invoke: fake.invoke, invokeRaw: fake.invokeRaw, session, chooseMediaFiles };
 }
 
 describe("registerMediaHandlers", () => {
   it("imports dropped files from their bytes", async () => {
     const { invoke, session } = setUp(undefined);
 
-    const result = await invoke("media:import", SESSION, [{ fileName: "prices.pdf", data: pdf }]);
+    const result = await invoke(ipcContract.importMedia, SESSION, [
+      { fileName: "prices.pdf", data: pdf },
+    ]);
 
     expect(result).toMatchObject({ status: "imported", items: [{ fileName: "prices.pdf" }] });
     expect(session.importFile).toHaveBeenCalledWith(expect.any(String), "prices.pdf", {
@@ -78,7 +74,7 @@ describe("registerMediaHandlers", () => {
     const { invoke, session } = setUp(undefined);
 
     await expect(
-      invoke("media:import", "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [
+      invoke(ipcContract.importMedia, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [
         { fileName: "prices.pdf", data: pdf },
       ]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
@@ -89,13 +85,13 @@ describe("registerMediaHandlers", () => {
     const { invoke } = setUp(undefined);
 
     await expect(
-      invoke("media:import", SESSION, [{ fileName: "../prices.pdf", data: pdf }]),
-    ).rejects.toThrow();
+      invoke(ipcContract.importMedia, SESSION, [{ fileName: "../prices.pdf", data: pdf }]),
+    ).rejects.toThrow(IPC_FAILED);
     await expect(
-      invoke("media:import", SESSION, [
+      invoke(ipcContract.importMedia, SESSION, [
         { fileName: "big.pdf", data: new Uint8Array(MAX_MEDIA_BYTES + 1) },
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
   });
 
   it("refuses one request carrying more than 100 MB in all", async () => {
@@ -103,12 +99,12 @@ describe("registerMediaHandlers", () => {
     const full = new Uint8Array(MAX_MEDIA_BYTES);
 
     await expect(
-      invoke("media:import", SESSION, [
+      invoke(ipcContract.importMedia, SESSION, [
         { fileName: "a.pdf", data: full },
         { fileName: "b.pdf", data: full },
         { fileName: "c.pdf", data: pdf },
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(IPC_FAILED);
     expect(session.importFile).not.toHaveBeenCalled();
   });
 
@@ -122,7 +118,7 @@ describe("registerMediaHandlers", () => {
     const { invoke, session } = setUp(paths);
     vi.mocked(session.importFile).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
 
-    await expect(invoke("media:choose", SESSION)).resolves.toEqual({
+    await expect(invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
       status: "failed",
       reason: "read-only",
     });
@@ -138,7 +134,7 @@ describe("registerMediaHandlers", () => {
     truncateSync(big, MAX_MEDIA_BYTES + 1);
     const { invoke } = setUp([prices, big]);
 
-    await expect(invoke("media:choose", SESSION)).resolves.toMatchObject({
+    await expect(invoke(ipcContract.chooseMedia, SESSION)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
       rejected: [{ fileName: "Big.pdf", reason: "too-large" }],
@@ -151,7 +147,7 @@ describe("registerMediaHandlers", () => {
     writeFileSync(prices, pdf);
     const { invoke, session } = setUp(undefined);
 
-    await expect(invoke("media:import-paths", SESSION, [prices])).resolves.toMatchObject({
+    await expect(invoke(ipcContract.importMediaPaths, SESSION, [prices])).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
     });
@@ -161,26 +157,26 @@ describe("registerMediaHandlers", () => {
     // Refused whole, and answered as a failure: nothing read.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     session.importFile.mockClear();
-    await expect(invoke("media:import-paths", SESSION, ["Prices.pdf"])).resolves.toEqual({
+    await expect(invoke(ipcContract.importMediaPaths, SESSION, ["Prices.pdf"])).resolves.toEqual({
       status: "failed",
       reason: "unknown",
     });
     expect(session.importFile).not.toHaveBeenCalled();
     await expect(
-      invoke("media:import-paths", "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [prices]),
+      invoke(ipcContract.importMediaPaths, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [prices]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
   });
 
   it("does nothing when the user cancels, or without a site", async () => {
-    await expect(setUp(undefined).invoke("media:choose", SESSION)).resolves.toEqual({
+    await expect(setUp(undefined).invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
       status: "canceled",
     });
-    await expect(setUp([]).invoke("media:choose", SESSION)).resolves.toEqual({
+    await expect(setUp([]).invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
       status: "canceled",
     });
 
     const closed = setUp(["/nowhere.pdf"], false);
-    await expect(closed.invoke("media:choose", SESSION)).resolves.toEqual({
+    await expect(closed.invoke(ipcContract.chooseMedia, SESSION)).resolves.toEqual({
       status: "failed",
       reason: "no-site",
     });
@@ -196,7 +192,10 @@ describe("registerMediaHandlers", () => {
     mkdirSync(folder);
 
     await expect(
-      setUp([folder, join(dir, "Secret plans.pdf"), prices]).invoke("media:choose", SESSION),
+      setUp([folder, join(dir, "Secret plans.pdf"), prices]).invoke(
+        ipcContract.chooseMedia,
+        SESSION,
+      ),
     ).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf" }],
@@ -254,20 +253,14 @@ describe("registerMediaHandlers and a hand-off (R6)", () => {
       new Promise<readonly string[]>((resolve) => {
         choose = resolve;
       });
-    const handlers = new Map<string, Handler>();
-    const ipc = {
-      handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
-    } as unknown as Pick<IpcMain, "handle">;
-    registerMediaHandlers(ipc, (url) => url === APP_URL, project, { chooseMediaFiles });
+    const fake = fakeIpc();
+    registerMediaHandlers(fake.ipc, trustedSender, project, { chooseMediaFiles });
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const chosen = handlers.get("media:choose")?.(
-      { senderFrame: { url: APP_URL } } as IpcMainInvokeEvent,
-      opened.project.sessionId,
-    );
+    const chosen = fake.invoke(ipcContract.chooseMedia, opened.project.sessionId);
     await project.create(join(dir, "Florist.wforge"));
     choose([prices]);
 
