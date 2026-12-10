@@ -224,12 +224,12 @@ test.describe("editor modes", () => {
     await expect(edit.getByText("https://book.example")).toBeVisible();
     await expect(frame.locator(".site-hero a.btn")).toHaveText("Visit us");
 
-    // Quarantined on Linux from here, after the steps above, which may move the layout under the
-    // FAQ's title: its click selected the question under it there (#2263).
-    test.fixme(process.platform === "linux", "flaky on Linux CI: #2263");
-    // A list item added to the FAQ: its title clicked selects the FAQ, not the question under it,
-    // which a click that landed low once did on a slow runner (#2130).
-    await clickOnCanvas(frame.locator(".site-faq :is(h1, h2)").first());
+    // A list item added to the FAQ, selected in Layers: on Linux CI a click on its title, straight
+    // after the link's save, landed on the question under it (#2130, #2263), as the canvas moved a
+    // few ms after it held still (#2275). This step is about adding the item, not that click.
+    const left = page.getByRole("region", { name: "Left panels" });
+    await left.getByRole("tab", { name: "Layers", exact: true }).click();
+    await left.getByRole("treeitem", { name: /^FAQ/ }).click();
     await expect(edit.getByRole("heading", { name: "FAQ", level: 2, exact: true })).toBeVisible();
     await edit.getByRole("button", { name: "Add Question" }).click();
     await expect(frame.locator(".site-faq-item")).toHaveCount(2);
