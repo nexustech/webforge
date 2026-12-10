@@ -18,6 +18,20 @@ import {
 } from "./field-spec.js";
 import { PLAIN_RENDERERS } from "./plain-renderers.js";
 
+/**
+ * Why Move Up and Move Down are off at an end of a list, and nothing where they can move (#2187,
+ * #2251): a list's items here, and the Pages and Menu panels' rows.
+ */
+export function moveReasons(
+  first: boolean,
+  last: boolean,
+): { readonly up: DisabledReasonText | undefined; readonly down: DisabledReasonText | undefined } {
+  return {
+    up: first ? reason("editPanel.list.first") : undefined,
+    down: last ? reason("editPanel.list.last") : undefined,
+  };
+}
+
 /** The items of a list's value; anything else is an empty list. */
 function itemsOf(value: unknown): readonly ListItem[] {
   return Array.isArray(value)
@@ -174,6 +188,7 @@ export function ListField({
       ) : (
         <ul className="flex flex-col gap-1">
           {items.map((entry, index) => {
+            const moves = moveReasons(index === 0, index === items.length - 1);
             // The added item opens only as it arrives, the last of one more item than before.
             const expanded =
               open !== null &&
@@ -222,16 +237,14 @@ export function ListField({
                     <>
                       <RowAction
                         label={t("editPanel.list.moveUp", { name })}
-                        unavailable={off || (index === 0 && reason("editPanel.list.first"))}
+                        unavailable={off || (moves.up ?? false)}
                         onClick={() => change({ type: "move", id: entry.id, to: index - 1 })}
                       >
                         <ArrowUpIcon className="size-3.5" />
                       </RowAction>
                       <RowAction
                         label={t("editPanel.list.moveDown", { name })}
-                        unavailable={
-                          off || (index === items.length - 1 && reason("editPanel.list.last"))
-                        }
+                        unavailable={off || (moves.down ?? false)}
                         onClick={() => change({ type: "move", id: entry.id, to: index + 1 })}
                       >
                         <ArrowDownIcon className="size-3.5" />

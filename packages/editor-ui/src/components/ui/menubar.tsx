@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn.js";
 import {
   type MenuItemAvailability,
   menuItemOff,
+  type NoDisabled,
   type PlainMenuItemAvailability,
   plainMenuItemOff,
 } from "./disabled-reason.js";
@@ -94,6 +95,7 @@ export function MenubarItem({
   reasonAs,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.Item> &
+  NoDisabled &
   PlainMenuItemAvailability & {
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
@@ -121,7 +123,7 @@ export function MenubarCheckboxItem({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.CheckboxItem> & MenuItemAvailability) {
+}: ComponentProps<typeof MenubarPrimitive.CheckboxItem> & NoDisabled & MenuItemAvailability) {
   return (
     <MenubarPrimitive.CheckboxItem
       data-slot="menubar-checkbox-item"
@@ -175,7 +177,7 @@ export function MenubarSubTrigger({
   unavailable,
   reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.SubTrigger> & MenuItemAvailability) {
+}: ComponentProps<typeof MenubarPrimitive.SubTrigger> & NoDisabled & MenuItemAvailability) {
   return (
     <MenubarPrimitive.SubTrigger
       data-slot="menubar-sub-trigger"

@@ -446,7 +446,8 @@ describe("PagesPanel (F-ED-13)", () => {
 
     await openMenu("Page not found");
     const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-    expect(items).toEqual(["Page Settings…", "Rename…", "Move Up", "Move Down"]);
+    // Move Down is off at the end of the list, saying so (#2251).
+    expect(items).toEqual(["Page Settings…", "Rename…", "Move Up", "Move DownAlready last."]);
     expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
     await userEvent.keyboard("{Escape}");
 
