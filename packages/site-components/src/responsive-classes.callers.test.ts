@@ -154,13 +154,12 @@ const shown = (devices: readonly DeviceClasses[]) =>
   devices.map(({ device, same }) => `${device}: ${same || "none"}`).join(", ");
 
 /**
- * Shared fields known not to draw per device as their set does, each with its issue: the test fails
- * once one is fixed, until its entry comes out.
+ * Shared fields known not to draw per device as their set does, each with its issue and how it
+ * draws now ("neither", "mobileFirstClasses", or both "and"): the test fails on any change, a fix
+ * or a fault turning into another, until its entry is changed or taken out. None now: #2281's inner
+ * shadow drew by neither until it was fixed.
  */
-const KNOWN: Readonly<Record<string, string>> = {
-  // Read as a plain boolean, so set per device it draws the outer shadow (#2281).
-  "DIALOG_FIELDS.lookShadowInner": "#2281",
-};
+const KNOWN: Readonly<Record<string, { readonly issue: string; readonly builders: string }>> = {};
 
 describe("the classes of a value set per device (#2196)", () => {
   it("are given for every device, by every value of every responsive field that builds them mobile first", () => {
@@ -255,8 +254,13 @@ describe("the classes of a value set per device (#2196)", () => {
     const wrong: string[] = [];
     for (const [set, fields] of Object.entries(SHARED_SETS)) {
       for (const [name, field] of Object.entries(fields)) {
-        const values = field.responsive === true ? valuesOf(field) : null;
-        if (values === null) continue;
+        if (field.responsive !== true) continue;
+        const values = valuesOf(field);
+        if (values === null) {
+          // A field of free values can't be gone through: it needs another way to be checked.
+          expect(field.kind, `${set}'s ${name} has values the test can't list`).toBe("box");
+          continue;
+        }
         // An element that has the field: the set's very object, as the library has it.
         const holder = Object.entries(siteLibrary.components).find(
           ([, component]) => component.fields[name] === field,
@@ -280,9 +284,13 @@ describe("the classes of a value set per device (#2196)", () => {
             .find((each) => each.length > 0) ?? [];
         const drawsByRanges = builders.length === 1 && builders[0] === "rangeClasses";
         const known = KNOWN[`${set}.${name}`];
+        const drawn = builders.join(" and ") || "neither";
         if (known !== undefined) {
-          if (drawsByRanges)
-            wrong.push(`${set}'s ${name} draws by ranges now: take out ${known}'s entry`);
+          if (drawn !== known.builders) {
+            wrong.push(
+              `${set}'s ${name} draws by ${drawn} now, not ${known.builders}: change or take out ${known.issue}'s entry`,
+            );
+          }
         } else if (!drawsByRanges) {
           wrong.push(
             `${set}'s ${name} (on a ${type}) draws per device by ${builders.join(" and ") || "neither builder"}`,
