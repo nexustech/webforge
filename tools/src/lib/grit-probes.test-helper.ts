@@ -35,8 +35,11 @@ export function reportedProbes(
     probeOfLine.push(undefined);
   }
   writeFileSync(join(folder, "probe.ts"), `${lines.join("\n")}\n`);
-  return pluginDiagnostics(["probe.ts"], folder).map(
-    (diagnostic) => probeOfLine[diagnostic.line] ?? -1,
+  return (
+    pluginDiagnostics(["probe.ts"], folder)
+      .map((diagnostic) => probeOfLine[diagnostic.line] ?? -1)
+      // In the file's order: Biome's report orders a plugin's errors otherwise than its warnings.
+      .sort((a, b) => a - b)
   );
 }
 
