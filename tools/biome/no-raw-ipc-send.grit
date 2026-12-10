@@ -56,7 +56,7 @@ or {
       `sendToFrame`,
       `postMessage`
     },
-    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
   },
   `$o1.webContents?.send($args)` as $call where {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")

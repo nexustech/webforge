@@ -22,6 +22,12 @@ const PROBES: GritProbes = [
   // The other ways a raw send could come back (merge review of PR 2300).
   [['event.sender.send("app:flush", 1);'], true],
   [['win.webContents?.send("app:flush", 1);'], true],
+  // Grit can't take a metavariable after `?.`, so each optional form is a branch of its own.
+  [['win?.webContents?.send("app:flush", 1);'], true],
+  [['win.webContents?.sendToFrame(1, "app:flush");'], true],
+  [['win?.webContents?.sendToFrame(1, "app:flush");'], true],
+  [['win.webContents?.postMessage("app:flush", 1);'], true],
+  [['win?.webContents?.postMessage("app:flush", 1);'], true],
   [['win["webContents"].send("app:flush", 1);'], true],
   [['win.webContents.mainFrame.send("app:flush", 1);'], true],
   [['win.webContents.postMessage("app:flush", 1);'], true],
