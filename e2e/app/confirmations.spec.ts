@@ -1,5 +1,4 @@
 import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
@@ -10,7 +9,7 @@ import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 
 // Site-wide confirmations (1.26, D7, F-ED-14): deleting a page, or an element of the shared Footer,
 // says how many pages it changes first, and stays one undo step. Nothing else changes the site
@@ -61,7 +60,7 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  void removeWhenFree(dir);
 });
 
 const canvas = () => page.frameLocator(".editor__canvas iframe");
