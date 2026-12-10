@@ -26,13 +26,18 @@ export function registerClipboardCommands(
   level: () => EditorLevel = () => "simple",
 ): {
   readonly remove: () => void;
-  readonly setHasSelection: (selected: boolean) => void;
+  /** How many elements are selected: Cut and Copy act on one (1.31), and say why not (#2187). */
+  readonly setSelection: (selected: "none" | "one" | "several") => void;
   readonly setLayoutLocked: (locked: boolean) => void;
 } {
-  let selected = session.ui.getState().nodeId !== null;
+  let selected: "none" | "one" | "several" = session.ui.getState().nodeId === null ? "none" : "one";
   let locked = false;
-  // Why each is off, if it is: nothing to copy, or Content mode's lock (M3) on a change.
-  const noSelection = () => (selected ? undefined : reason("shell.disabled.noSelection"));
+  // Why each is off, if it is: nothing to copy, more than one, or Content mode's lock (M3) on a
+  // change.
+  const noSelection = () =>
+    selected === "one"
+      ? undefined
+      : reason(selected === "none" ? "shell.disabled.noSelection" : "shell.disabled.several");
   const lockedOut = () => (locked ? reason("shell.disabled.layoutLocked") : undefined);
   const removers = disposers(
     registry.register({
@@ -84,7 +89,7 @@ export function registerClipboardCommands(
     remove: () => {
       removers.dispose();
     },
-    setHasSelection: (next) => {
+    setSelection: (next) => {
       selected = next;
       update();
     },
