@@ -218,6 +218,18 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Instead:** give the first check after such a change `UNTIL_SAVED` from `e2e/app/budget.ts`, the generous wait ADR 0014 gives what main does. The checks after it find the change made, and keep their usual wait. How long the save takes is a budget's question, not the test's (#1949).
 - **Found by:** #1147, #1694 and #1928, from CI.
 
+### 29. An untyped way round the type checker where the typed path works
+
+- **Looks like:**
+  - main's IPC tests moving onto `fakeIpc()` (#1981) sent calls that should succeed through `invokeRaw`, which takes any arguments and answers `unknown`. That was two of the themes tests' calls (PR 2259), then about 80 calls across export's, mcp's, publish destinations', failure's, updates' and help's tests (PR 2268).
+  - the same holds for an `as` cast over a call's answer, or a raw channel string where a contract entry would do.
+- **Why it hurts:** the type checker stops seeing the call. A request the contract would refuse, or an answer read as the wrong shape, compiles and fails only at run time, if a test happens to reach it. Typing PR 2268's calls found:
+  - an export request fixture whose read-only arrays the contract doesn't take;
+  - a sign-in kind widened to `string`;
+  - a list's answer read without checking that it was the success.
+- **Instead:** take the typed path (`invoke(ipcContract.<call>, …)`, a fixture typed by `IpcRequest<…>`, an answer narrowed on its `status`) wherever it compiles. Keep the escape hatch for the case the types refuse on purpose: a request outside the contract, sent to show it refused, which is `invokeRaw`'s one use. Say so beside it. A helper that has to serve both offers a typed call and a separate raw one, never one untyped call for both.
+- **Found by:** merge review of PR 2259 (`themes-ipc.test.ts`), 10 Dec 2026; merge review of PR 2268 (six of main's IPC tests), 10 Dec 2026.
+
 ## Planning
 
 ### 23. A shared piece left to "whichever lands first"

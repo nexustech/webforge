@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import { registerFailureLog } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import { setLogSink } from "./log.js";
 
 afterEach(() => {
@@ -9,11 +10,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The failure log's call, with any arguments, so its refusals can be shown (#1981). */
-function invoker(now?: () => number) {
+/** The failure log's call, registered as the app registers it (#1981). */
+function setUp(now?: () => number) {
   const fake = fakeIpc();
   registerFailureLog(fake.ipc, trustedSender, now);
-  return (...args: unknown[]) => fake.invokeRaw(ipcContract.logFailure, ...args);
+  return fake;
+}
+
+/** The failure log's call from the app's page, typed by the contract. */
+function invoker(now?: () => number) {
+  const fake = setUp(now);
+  return (...args: IpcRequest<"logFailure">) => fake.invoke(ipcContract.logFailure, ...args);
 }
 
 describe("registerFailureLog (R12)", () => {
@@ -32,15 +39,18 @@ describe("registerFailureLog (R12)", () => {
   it("refuses anything but a plain context and code, so no message or path gets in", async () => {
     const lines: string[] = [];
     setLogSink((_level, line) => lines.push(line));
-    const invoke = invoker();
+    const fake = setUp();
 
+    // Requests the contract refuses, sent as they are.
     for (const [context, code] of [
       ["clipboard.paste", "EACCES: permission denied, open '/home/ana/x'"],
       ["/home/ana", "TypeError"],
       ["Clipboard paste", "TypeError"],
       ["clipboard.paste", "a b c"],
     ]) {
-      await expect(invoke(context, code)).rejects.toThrow("ipc-failed");
+      await expect(fake.invokeRaw(ipcContract.logFailure, context, code)).rejects.toThrow(
+        IPC_FAILED,
+      );
     }
     expect(lines.join("\n")).not.toMatch(/home|EACCES:/);
   });

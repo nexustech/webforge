@@ -1,22 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { ipcContract } from "../shared/ipc-contract.js";
-import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { Updater, UpdateService } from "./updates.js";
 import { createUpdates, updatesFeature } from "./updates-ipc.js";
 
-/** The feature's `updates:status`, called as from a renderer that `trusted` says it trusts or not. */
-function featureWith(service: UpdateService | undefined, trusted = true, supported = true) {
+/**
+ * The updates feature, registered as the app registers it (#1981), with its calls made from the
+ * app's page; `fake` makes them from elsewhere.
+ */
+function featureWith(service: UpdateService | undefined, supported = true) {
   const fake = fakeIpc();
   const feature = updatesFeature(() => service, supported);
   feature.register?.(fake.ipc, trustedSender);
-  // From the app's page, or from another frame when `trusted` is false (#1981).
-  const called = (entry: ContractEntry) =>
-    trusted ? fake.invokeRaw(entry) : fake.invokeFrom("https://elsewhere.example/", entry);
   return {
     feature,
-    status: () => called(ipcContract.updatesStatus),
-    automatic: () => called(ipcContract.updatesAutomatic),
+    fake,
+    status: () => fake.invoke(ipcContract.updatesStatus),
+    automatic: () => fake.invoke(ipcContract.updatesAutomatic),
   };
 }
 
@@ -32,8 +33,8 @@ function fakeService(): UpdateService {
 
 describe("updatesFeature (0.5a)", () => {
   it("tells the window whether this build looks for updates by itself (#1746)", async () => {
-    expect(await featureWith(undefined, true, true).automatic()).toBe(true);
-    expect(await featureWith(undefined, true, false).automatic()).toBe(false);
+    expect(await featureWith(undefined, true).automatic()).toBe(true);
+    expect(await featureWith(undefined, false).automatic()).toBe(false);
   });
 
   it("tells the window the update's state", async () => {
@@ -53,7 +54,12 @@ describe("updatesFeature (0.5a)", () => {
   });
 
   it("refuses a renderer it does not trust", async () => {
-    await expect(featureWith(fakeService(), false).status()).rejects.toThrow(IPC_FAILED);
+    await expect(
+      featureWith(fakeService()).fake.invokeFrom(
+        "https://elsewhere.example/",
+        ipcContract.updatesStatus,
+      ),
+    ).rejects.toThrow(IPC_FAILED);
   });
 });
 

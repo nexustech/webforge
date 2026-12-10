@@ -3,6 +3,7 @@ import { DEFAULT_THEME } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
 import type { ExportChoices } from "../shared/ipc/site.js";
+import type { IpcRequest } from "../shared/ipc-contract.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import {
   type ExportDeps,
@@ -12,7 +13,7 @@ import {
   registerExportHandlers,
   toExportResult,
 } from "./export-ipc.js";
-import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 
 const snapshot: SiteSnapshot = {
@@ -32,7 +33,7 @@ const folder: ExportChoices = {
   askWebAddress: true,
 };
 const zip: ExportChoices = { ...folder, format: "zip", minify: true, developerFiles: true };
-const request = {
+const request: IpcRequest<"exportSite">[1] = {
   snapshot,
   media: [
     {
@@ -47,7 +48,7 @@ const request = {
   ],
   choices: folder,
   output: { minify: false, developerFiles: false },
-} as const;
+};
 const exported: ExportOutcome = {
   type: "exported",
   pages: 1,
@@ -99,26 +100,23 @@ function setUp(dialogs: ExportDialogs, run: RunExport | ExportOutcome = exported
     show: vi.fn(async (): Promise<"opened" | "missing"> => "opened"),
   } satisfies ExportDeps;
   registerExportHandlers(fake.ipc, trustedSender, deps);
-  // Each call as the window loaded for opening A sends it: any request, so the tests can show
-  // the contract's refusals (#1981).
-  const call =
-    (entry: ContractEntry) =>
-    (...args: unknown[]) =>
-      fake.invokeRaw(entry, ...(entry === ipcContract.cancelExport ? args : [SITE_A, ...args]));
-  const exportSite = call(ipcContract.exportSite);
-  const cancelExport = call(ipcContract.cancelExport);
+  // Each call as the window loaded for opening A sends it, typed by the contract (#1981).
   return {
     ...deps,
     choices,
     readMedia,
     opened,
     /** Exports `request` as operation `operationId` (A14). */
-    invoke: (request: unknown, operationId = OPERATION) => exportSite(request, operationId),
-    cancel: (operationId = OPERATION) => cancelExport(operationId),
-    choicesOf: call(ipcContract.exportChoices),
-    setChoices: call(ipcContract.setExportChoices),
-    openLast: call(ipcContract.openExport),
-    showLast: call(ipcContract.showExport),
+    invoke: (request: IpcRequest<"exportSite">[1], operationId = OPERATION) =>
+      fake.invoke(ipcContract.exportSite, SITE_A, request, operationId),
+    /** Sends an export request the contract refuses, as it is. */
+    invokeRefused: (request: unknown) =>
+      fake.invokeRaw(ipcContract.exportSite, SITE_A, request, OPERATION),
+    cancel: (operationId = OPERATION) => fake.invoke(ipcContract.cancelExport, operationId),
+    choicesOf: () => fake.invoke(ipcContract.exportChoices, SITE_A),
+    setChoices: (kept: ExportChoices) => fake.invoke(ipcContract.setExportChoices, SITE_A, kept),
+    openLast: () => fake.invoke(ipcContract.openExport, SITE_A),
+    showLast: () => fake.invoke(ipcContract.showExport, SITE_A),
   };
 }
 
@@ -431,17 +429,17 @@ describe("registerExportHandlers", () => {
 
   it("rejects a snapshot that is not a valid site, or unknown choices, before asking for a folder", async () => {
     const chooseExportFolder = vi.fn(async () => "/sites/my-site");
-    const { invoke } = setUp({ chooseExportFolder, chooseExportZip: async () => undefined });
+    const { invokeRefused } = setUp({ chooseExportFolder, chooseExportZip: async () => undefined });
 
-    await expect(invoke({ ...request, snapshot: { ...snapshot, pages: [] } })).rejects.toThrow(
-      IPC_FAILED,
-    );
     await expect(
-      invoke({ ...request, media: [{ ...request.media[0], hash: "../secret" }] }),
+      invokeRefused({ ...request, snapshot: { ...snapshot, pages: [] } }),
     ).rejects.toThrow(IPC_FAILED);
-    await expect(invoke({ ...request, choices: { ...folder, format: "tar" } })).rejects.toThrow(
-      IPC_FAILED,
-    );
+    await expect(
+      invokeRefused({ ...request, media: [{ ...request.media[0], hash: "../secret" }] }),
+    ).rejects.toThrow(IPC_FAILED);
+    await expect(
+      invokeRefused({ ...request, choices: { ...folder, format: "tar" } }),
+    ).rejects.toThrow(IPC_FAILED);
     expect(chooseExportFolder).not.toHaveBeenCalled();
   });
 });

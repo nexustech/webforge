@@ -8,9 +8,9 @@ import {
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
-import { type ContractEntry, fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type DestinationsDeps, registerDestinationHandlers } from "./publish-destinations-ipc.js";
 import { createPublishSecrets } from "./publish-secrets.js";
 import type { SiteStore } from "./site-store.js";
@@ -64,12 +64,10 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
     keys: { get: (handle) => keys.get(handle) },
     test,
   });
-  // Any arguments, so the contract's refusals can be shown (#1981).
-  const invoke = (entry: ContractEntry, ...args: unknown[]) => fake.invokeRaw(entry, ...args);
-  const save = (draft: unknown, signIn: unknown, trust: unknown = { hostKey: HOST_KEY }) =>
-    invoke(ipcContract.publishSaveDestination, SESSION, draft, signIn, trust) as Promise<
-      { status: "saved"; destination: PublishDestination } | { status: string; reason?: string }
-    >;
+  const invoke = fake.invoke;
+  type Save = IpcRequest<"publishSaveDestination">;
+  const save = (draft: Save[1], signIn: Save[2], trust: Save[3] = { hostKey: HOST_KEY }) =>
+    invoke(ipcContract.publishSaveDestination, SESSION, draft, signIn, trust);
   const list = () => invoke(ipcContract.publishDestinations, SESSION);
   return { store, path, credentials, secrets, invoke, save, list, test };
 }
@@ -146,7 +144,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
 
   it("saves an SFTP key by its handle, and refuses a handle no key is held under", async () => {
     const { save, secrets, store } = handlers();
-    const settings = { ...sftp, signIn: "key" };
+    const settings = { ...sftp, signIn: "key" as const };
     const handle = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 
     savedId(await save({ name: "Key", settings }, { keyHandle: handle, passphrase: "pass" }));
@@ -189,12 +187,13 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
         },
       ),
     );
-    const marked = async () =>
-      (
-        (await list()) as { destinations: { destination: { id: string }; lastPublished?: true }[] }
-      ).destinations
+    const marked = async () => {
+      const listed = await list();
+      if (!("destinations" in listed)) throw new Error(`Not listed: ${listed.status}`);
+      return listed.destinations
         .filter(({ lastPublished }) => lastPublished === true)
         .map(({ destination }) => destination.id);
+    };
     const published = (destinationId: string, publishedAt: string) =>
       store.saveVersion("", "on-publish", {
         publishedTo: { destinationId, publishedAt, check: "live" },
@@ -269,7 +268,8 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
   it("tests a saved destination with its sign-in, only as it was saved (S2)", async () => {
     const { save, invoke, test } = handlers();
     const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
-    const testSaved = (settings: unknown, trust: unknown = { hostKey: HOST_KEY }) =>
+    type TestSaved = IpcRequest<"publishTestSavedDestination">;
+    const testSaved = (settings: TestSaved[2], trust: TestSaved[3] = { hostKey: HOST_KEY }) =>
       invoke(ipcContract.publishTestSavedDestination, SESSION, id, settings, trust);
 
     expect(await testSaved({ ...sftp, folder: "/shop" })).toEqual({ ok: true });
