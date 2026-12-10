@@ -40,8 +40,11 @@ test.skip(!runs, "Installs Webforge: Windows with WEBFORGE_E2E_INSTALL=1 only");
  */
 async function buildInstaller(version: string): Promise<string> {
   const output = join(workDir, version);
-  // A step of its own, not blocking the worker, its output passed on as the test's: a build takes
-  // minutes, and CI's stall watch ends a worker that says nothing for about four (#2301, #2043).
+  // A step of its own, not blocking the worker, its output passed on as the test's, on purpose: a
+  // build takes minutes, and CI's stall watch (e2e/stall-watch.reporter.ts, #2043) ends a worker
+  // that takes no step and says nothing for its declared timeout and three minutes (about four
+  // here; this hook's 15 minutes is set as it runs, which the watch can't see). A quiet
+  // execFileSync here was ended mid-build (#2301): keep the steps and the output.
   await test.step(`builds the ${version} installer`, async () => {
     const build = spawn(
       "pnpm",
@@ -151,8 +154,13 @@ test.beforeAll(async () => {
   // Beta's feed file, as the release workflow uploads it beside Stable's (5.2, ADR 0024): a
   // version below 1.0.0 follows Beta.
   copyFileSync(join(second, "latest.yml"), join(second, "beta.yml"));
-  // Silent, into a folder of the test's own, as electron-builder's per-user installer allows.
-  execFileSync(join(first, "Webforge-Setup-0.0.1.exe"), ["/S", `/D=${installDir}`]);
+  // Silent, into a folder of the test's own, as electron-builder's per-user installer allows; a
+  // step that doesn't block, as the builds (#2301).
+  await test.step("installs 0.0.1", async () => {
+    const install = spawn(join(first, "Webforge-Setup-0.0.1.exe"), ["/S", `/D=${installDir}`]);
+    const [code] = (await once(install, "exit")) as [number | null];
+    if (code !== 0) throw new Error(`the 0.0.1 installer exited with ${code}`);
+  });
 });
 
 /** Ends Webforge and every process it started, as a failed test can leave them. */
