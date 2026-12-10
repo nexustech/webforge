@@ -1,5 +1,4 @@
 import { existsSync, mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -7,7 +6,7 @@ import { createSite, type MediaId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { OPEN_WAIT } from "./budget.js";
-import { launchDesktopApp, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 
@@ -20,7 +19,7 @@ let app: WebforgeApp | undefined;
 test.afterEach(async () => {
   await app?.close();
   app = undefined;
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  void removeWhenFree(dir);
 });
 
 /** Rosa's Bakery: its home page titled "Fresh bread", a photo in Media, and a saved version. */

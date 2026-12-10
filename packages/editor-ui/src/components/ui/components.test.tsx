@@ -359,6 +359,54 @@ describe("DropdownMenu", () => {
     await user.click(screen.getByRole("menuitem", { name: /Publish now/ }));
     expect(onSelect).toHaveBeenCalledOnce();
   });
+
+  it("turns an item off with its reason, every kind of item: described by it, never chosen (#2251)", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button>Publish</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem unavailable={NOTHING_CHANGED} onSelect={onSelect}>
+            Republish
+          </DropdownMenuItem>
+          <DropdownMenuCheckboxItem unavailable={NOTHING_CHANGED} checked>
+            Open when done
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuRadioGroup value="netlify">
+            <DropdownMenuRadioItem unavailable={NOTHING_CHANGED} value="netlify">
+              Netlify
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger unavailable={NOTHING_CHANGED}>More</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem>Settings</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuItem unavailable={false}>Settings</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    for (const item of [
+      screen.getByRole("menuitem", { name: "Republish" }),
+      screen.getByRole("menuitemcheckbox", { name: "Open when done" }),
+      screen.getByRole("menuitemradio", { name: "Netlify" }),
+      screen.getByRole("menuitem", { name: "More" }),
+    ]) {
+      expect(item.getAttribute("aria-disabled")).toBe("true");
+      expect(item.getAttribute("aria-description")).toBe(NOTHING_CHANGED);
+    }
+    await user.click(screen.getByRole("menuitem", { name: "Republish" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    // Available, it's an ordinary item.
+    const settings = screen.getByRole("menuitem", { name: "Settings" });
+    expect(settings.hasAttribute("aria-disabled")).toBe(false);
+    expect(settings.hasAttribute("aria-description")).toBe(false);
+  });
 });
 
 describe("ContextMenu", () => {
