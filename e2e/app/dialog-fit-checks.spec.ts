@@ -194,9 +194,16 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
       6,
       /rule 6: .* starts at [\d.]+, left of the window controls' area at [\d.]+/,
     );
+    // And on macOS, no area measured at all, which would leave the left edge at 0 checking nothing.
+    expectCaught(
+      titleBarFaults({ ...bar, area: false }, "darwin"),
+      6,
+      /rule 6: no window controls' area measured/,
+    );
     if (process.platform === "darwin") {
       await page.getByRole("banner").evaluate((header) => {
         const under = document.createElement("button");
+        under.dataset.testBreak = "";
         under.textContent = "Under the lights";
         under.style.cssText = "position: fixed; left: 0; top: 0; width: 20px; overflow: hidden";
         header.append(under);
@@ -206,7 +213,9 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
         6,
         /rule 6: Under the lights starts at 0, left of the window controls' area/,
       );
-      await page.getByRole("banner").evaluate((header) => header.lastElementChild?.remove());
+      await page
+        .getByRole("banner")
+        .evaluate((header) => header.querySelector("[data-test-break]")?.remove());
     }
 
     // 6: a title bar control reaching under the window's own buttons on the right.

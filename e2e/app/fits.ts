@@ -350,8 +350,10 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
 
 /**
  * The title bar's layout with Site Check showing `count`: whether any two of its controls are over
- * each other or anything is cut off, where Publish ends against the window's own buttons (Windows,
- * Linux), and how wide the search box is, which takes what's left (#1166).
+ * each other or anything is cut off, where the controls end against the window's own buttons on the
+ * right (Windows, Linux) and start against them on the left (macOS's traffic lights, #1549), and
+ * how wide the search box is, which takes what's left (#1166). `area` says whether the window
+ * controls' area was measured at all.
  */
 export function titleBarLayout(page: Page, count: string) {
   return page.getByRole("banner").evaluate((header, shown) => {
@@ -367,12 +369,11 @@ export function titleBarLayout(page: Page, count: string) {
         windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };
       }
     ).windowControlsOverlay;
-    const room =
-      overlay?.visible === true
-        ? overlay.getTitlebarAreaRect().right
-        : document.documentElement.clientWidth;
-    // Where the page's room starts: after macOS's traffic lights, on the left (#1549); 0 elsewhere.
-    const start = overlay?.visible === true ? overlay.getTitlebarAreaRect().left : 0;
+    // The page's room between the window's own buttons: after macOS's traffic lights on the left
+    // (#1549), before Windows' and Linux's buttons on the right.
+    const area = overlay?.visible === true ? overlay.getTitlebarAreaRect() : undefined;
+    const room = area?.right ?? document.documentElement.clientWidth;
+    const start = area?.left ?? 0;
     // Each control: a button, a menu's title or a choice, not one holding another.
     const controls = [
       ...header.querySelectorAll<HTMLElement>("button, [role='menuitem'], [role='radio']"),
@@ -410,6 +411,7 @@ export function titleBarLayout(page: Page, count: string) {
     );
     return {
       searchWidth: searchBox?.getBoundingClientRect().width ?? 0,
+      area: area !== undefined,
       room,
       start,
       furthestLeft: leftmost?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY,
@@ -429,10 +431,22 @@ export type TitleBarLayout = Awaited<ReturnType<typeof titleBarLayout>>;
 
 /**
  * The faults of rule 6 in `layout`: controls over each other, the bar scrolling sideways, or a
- * control reaching into the window controls' area. Half a pixel for the zoom's rounding (#1195).
+ * control reaching into the window controls' area, on the right or, under macOS's traffic lights,
+ * on the left (#1549). On macOS, whose buttons are always drawn over the page, an area not measured
+ * is a fault too, as the left edge would check nothing. Half a pixel for the zoom's rounding
+ * (#1195).
  */
-export function titleBarFaults(layout: TitleBarLayout): FitFault[] {
+export function titleBarFaults(
+  layout: TitleBarLayout,
+  platform: NodeJS.Platform = process.platform,
+): FitFault[] {
   const faults: FitFault[] = [];
+  if (platform === "darwin" && !layout.area) {
+    faults.push({
+      rule: 6,
+      says: "no window controls' area measured, so nothing checks the traffic lights",
+    });
+  }
   if (layout.overlaps.length > 0) {
     faults.push({ rule: 6, says: `controls over each other: ${layout.overlaps.join(", ")}` });
   }
