@@ -2,8 +2,14 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
-import { type MenuItemAvailability, menuItemOff } from "./disabled-reason.js";
+import {
+  type MenuItemAvailability,
+  menuItemOff,
+  type PlainMenuItemAvailability,
+  plainMenuItemOff,
+} from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
+import { MenuItemTip } from "./menu-item-tip.js";
 import { menuStyles } from "./menu-styles.js";
 
 /** A right-click menu (canvas, Layers, Pages). */
@@ -42,23 +48,26 @@ export function ContextMenuItem({
   variant = "default",
   unavailable,
   reasonShown,
+  reasonAs,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.Item> &
-  MenuItemAvailability & {
+  PlainMenuItemAvailability & {
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
   }) {
   return (
-    <ContextMenuPrimitive.Item
-      data-slot="context-menu-item"
-      data-variant={variant}
-      {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, inset === true && menuStyles.inset),
-        className,
-      )}
-    />
+    <MenuItemTip unavailable={unavailable} reasonAs={reasonAs}>
+      <ContextMenuPrimitive.Item
+        data-slot="context-menu-item"
+        data-variant={variant}
+        {...props}
+        {...plainMenuItemOff(
+          { unavailable, reasonShown, reasonAs },
+          cn(menuStyles.item, inset === true && menuStyles.inset),
+          className,
+        )}
+      />
+    </MenuItemTip>
   );
 }
 

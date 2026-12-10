@@ -771,8 +771,8 @@ describe("disabled fields and fields with an error (R11)", () => {
     expect(
       screen
         .getByRole("menuitem", { name: t("editPanel.resetField") })
-        .hasAttribute("data-disabled"),
-    ).toBe(true);
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
     // The dot says the value is Mobile's own, but doesn't offer to clear it.
     expect(screen.queryByRole("button", { name: /Mobile/ })).toBeNull();
     expect(onReset).not.toHaveBeenCalled();
@@ -1064,13 +1064,30 @@ describe("style field renderers (1.14 part 2)", () => {
     fireEvent.contextMenu(screen.getByText("Gap", { selector: "label" }));
     const reset = await screen.findByRole("menuitem", { name: "Reset to Default" });
     expect(reset.getAttribute("aria-disabled")).toBe("true");
-    // It says why, under its name and as its description (UR-11, #2251).
-    expect(reset.getAttribute("aria-description")).toBe("Already the default.");
-    expect(reset.textContent).toContain("Already the default.");
+    // It says why in a tooltip, not under its name (UR-15, #2251).
+    expect(reset.textContent).toBe("Reset to Default");
     await user.keyboard("{Escape}");
     screen.getByLabelText("Gap").focus();
     await user.keyboard("{Meta>}{Escape}{/Meta}");
     expect(onResetToDefault).not.toHaveBeenCalled();
+  });
+
+  it("keeps an off Reset in reach: it takes the focus, opens its tooltip, and Enter does nothing (UR-15)", async () => {
+    const { onResetToDefault, user } = renderStyle();
+
+    fireEvent.contextMenu(screen.getByText("Gap", { selector: "label" }));
+    const reset = await screen.findByRole("menuitem", { name: "Reset to Default" });
+    // A screen reader hears why as its description.
+    const described = reset.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(described)?.textContent).toBe("Already the default.");
+    // The arrow keys reach it, and its tooltip opens as they do.
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(reset);
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Already the default.");
+    // Choosing it does nothing, and the menu stays open.
+    await user.keyboard("{Enter}");
+    expect(onResetToDefault).not.toHaveBeenCalled();
+    expect(screen.getByRole("menuitem", { name: "Reset to Default" })).toBe(reset);
   });
 
   it("groups the fields by what they set, each group closing and opening (UX-13)", async () => {
@@ -1146,8 +1163,8 @@ describe("style field renderers (1.14 part 2)", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Spacing" }));
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      // Off with nothing changed, saying so under its name (#2251).
-      "Reset Group to DefaultNothing in this group is changed.",
+      // Off with nothing changed, saying so in its tooltip (UR-15, #2251).
+      "Reset Group to Default",
       "Collapse All",
       "Apply Look to Every Section on This Page",
       "Apply Look to Every Section on the SiteThe layout is locked in Content mode: switch to Design mode to change it.",

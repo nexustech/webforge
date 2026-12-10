@@ -7,6 +7,7 @@ import {
   DisabledReason,
   LabelWithReason,
   menuItemOff,
+  plainMenuItemOff,
   reasonRow,
   reasonsShown,
   tipWithReason,
@@ -136,5 +137,23 @@ describe("menuItemOff (#2251)", () => {
       "aria-description": PASTE,
       className: "row",
     });
+  });
+});
+
+describe("plainMenuItemOff (UR-15, #2251)", () => {
+  it("leaves a reason shown in a line to menuItemOff", () => {
+    expect(plainMenuItemOff({ unavailable: PASTE }, "row")).toEqual(
+      menuItemOff({ unavailable: PASTE }, "row"),
+    );
+    expect(plainMenuItemOff({ reasonAs: "tooltip" }, "row")).toEqual({ className: "row" });
+  });
+
+  it("keeps an item whose tooltip says why focusable: aria-disabled, and choosing it does nothing", () => {
+    const off = plainMenuItemOff({ unavailable: PASTE, reasonAs: "tooltip" }, "row");
+    expect(off).not.toHaveProperty("disabled");
+    expect(off["aria-disabled"]).toBe(true);
+    const event = new Event("menu.itemSelect", { cancelable: true });
+    off.onSelect?.(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

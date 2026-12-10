@@ -318,8 +318,13 @@ export function FieldList({
                 <ContextMenuContent>
                   {/* Only where the panel can reset: never an item that's on and does nothing. */}
                   {onResetToDefault === undefined ? null : (
-                    <ContextMenuItem unavailable={resetOff} onSelect={resetGroup}>
-                      <LabelWithReason name={t("editPanel.resetGroup")} reason={resetOff} />
+                    // With nothing to put back, greyed out, its reason a tooltip (UR-15).
+                    <ContextMenuItem
+                      unavailable={resetOff}
+                      reasonAs="tooltip"
+                      onSelect={resetGroup}
+                    >
+                      {t("editPanel.resetGroup")}
                     </ContextMenuItem>
                   )}
                   <ContextMenuItem onSelect={() => onToggleAll(all)}>

@@ -2,9 +2,15 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
-import { type MenuItemAvailability, menuItemOff } from "./disabled-reason.js";
+import {
+  type MenuItemAvailability,
+  menuItemOff,
+  type PlainMenuItemAvailability,
+  plainMenuItemOff,
+} from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import { useMenuClosing } from "./menu-closing.js";
+import { MenuItemTip } from "./menu-item-tip.js";
 import { menuStyles } from "./menu-styles.js";
 
 /** A menu opened from a button: split-button menus (Preview, Export, Publish), "more" menus. */
@@ -57,23 +63,26 @@ export function DropdownMenuItem({
   variant = "default",
   unavailable,
   reasonShown,
+  reasonAs,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Item> &
-  MenuItemAvailability & {
+  PlainMenuItemAvailability & {
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
   }) {
   return (
-    <DropdownMenuPrimitive.Item
-      data-slot="dropdown-menu-item"
-      data-variant={variant}
-      {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, inset === true && menuStyles.inset),
-        className,
-      )}
-    />
+    <MenuItemTip unavailable={unavailable} reasonAs={reasonAs}>
+      <DropdownMenuPrimitive.Item
+        data-slot="dropdown-menu-item"
+        data-variant={variant}
+        {...props}
+        {...plainMenuItemOff(
+          { unavailable, reasonShown, reasonAs },
+          cn(menuStyles.item, inset === true && menuStyles.inset),
+          className,
+        )}
+      />
+    </MenuItemTip>
   );
 }
 

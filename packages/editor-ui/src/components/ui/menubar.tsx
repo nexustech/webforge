@@ -2,9 +2,15 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { Menubar as MenubarPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
-import { type MenuItemAvailability, menuItemOff } from "./disabled-reason.js";
+import {
+  type MenuItemAvailability,
+  menuItemOff,
+  type PlainMenuItemAvailability,
+  plainMenuItemOff,
+} from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import { focusMovedAway, useMenuClosing } from "./menu-closing.js";
+import { MenuItemTip } from "./menu-item-tip.js";
 import { menuStyles } from "./menu-styles.js";
 
 /** The app menu bar in the title bar (File, Edit, View, Help). */
@@ -85,23 +91,26 @@ export function MenubarItem({
   variant = "default",
   unavailable,
   reasonShown,
+  reasonAs,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.Item> &
-  MenuItemAvailability & {
+  PlainMenuItemAvailability & {
     readonly inset?: boolean;
     readonly variant?: "default" | "destructive";
   }) {
   return (
-    <MenubarPrimitive.Item
-      data-slot="menubar-item"
-      data-variant={variant}
-      {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, inset === true && menuStyles.inset),
-        className,
-      )}
-    />
+    <MenuItemTip unavailable={unavailable} reasonAs={reasonAs}>
+      <MenubarPrimitive.Item
+        data-slot="menubar-item"
+        data-variant={variant}
+        {...props}
+        {...plainMenuItemOff(
+          { unavailable, reasonShown, reasonAs },
+          cn(menuStyles.item, inset === true && menuStyles.inset),
+          className,
+        )}
+      />
+    </MenuItemTip>
   );
 }
 

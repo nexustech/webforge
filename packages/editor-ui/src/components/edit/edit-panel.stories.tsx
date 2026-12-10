@@ -374,8 +374,8 @@ export const SearchAndGroupActions: Story = {
 };
 
 /**
- * An option's right-click menu with nothing to put back (#2251): Reset to Default is off and says
- * why under its name.
+ * An option's right-click menu with nothing to put back (#2251): Reset to Default is greyed out,
+ * and the arrow keys reach it and open its tooltip saying why (UR-15).
  */
 export const ResetSaysWhy: Story = {
   args: {
@@ -400,6 +400,7 @@ export const ResetSaysWhy: Story = {
       clientX: 40,
       clientY: 120,
     });
+    await userEvent.keyboard("{ArrowDown}");
   },
 };
 

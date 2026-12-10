@@ -65,6 +65,23 @@ export type MenuItemAvailability = {
 };
 
 /**
+ * A plain menu item's {@link MenuItemAvailability}, with where its reason shows: in a line under it
+ * (the default), or in a tooltip (UR-15, the Edit panel's Resets, #2251). Off with a tooltip, the
+ * item stays focusable: the arrow keys and the pointer reach it and open its tooltip, choosing it
+ * does nothing and the menu stays open, and it's described by the reason (`aria-describedby`, from
+ * {@link MenuItemTip}).
+ */
+export type PlainMenuItemAvailability = MenuItemAvailability & {
+  readonly reasonAs?: "line" | "tooltip" | undefined;
+};
+
+/** Greyed out while it's off and focusable, highlighted or not (UR-15). */
+const OFF_FOCUSABLE = "aria-disabled:text-disabled aria-disabled:data-[highlighted]:text-disabled";
+
+/** Choosing an item that's off and focusable: nothing, with the menu left open (UR-15). */
+const keepOpen = (event: Event) => event.preventDefault();
+
+/**
  * The props a menu item gives its Radix item from its {@link MenuItemAvailability}: off with its
  * reason, never off without one. Its classes are the item's own (`base`), then the reason's row,
  * then the caller's (`className`), which win.
@@ -81,6 +98,30 @@ export function menuItemOff(
   if (unavailable === undefined || unavailable === false) return { className: cn(base, className) };
   const row = reasonRow(unavailable, reasonShown);
   return { disabled: true, ...row, className: cn(base, row.className, className) };
+}
+
+/**
+ * {@link menuItemOff} for a plain item, which can say why in a tooltip instead (UR-15): then it's
+ * `aria-disabled` rather than Radix's `disabled`, so it keeps the focus, and choosing it does
+ * nothing, with the menu left open.
+ */
+export function plainMenuItemOff(
+  availability: PlainMenuItemAvailability,
+  base: string,
+  className?: string,
+): ReturnType<typeof menuItemOff> & {
+  readonly "aria-disabled"?: true;
+  readonly onSelect?: (event: Event) => void;
+} {
+  const { unavailable, reasonAs } = availability;
+  if (reasonAs !== "tooltip" || unavailable === undefined || unavailable === false) {
+    return menuItemOff(availability, base, className);
+  }
+  return {
+    "aria-disabled": true,
+    onSelect: keepOpen,
+    className: cn(base, OFF_FOCUSABLE, className),
+  };
 }
 
 /**

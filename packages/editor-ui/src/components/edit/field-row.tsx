@@ -8,7 +8,6 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
-import { LabelWithReason } from "../ui/disabled-reason.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   DeviceValue,
@@ -205,11 +204,9 @@ export function FieldRow({
       <ContextMenu modal={false}>
         <ContextMenuTrigger asChild>{label}</ContextMenuTrigger>
         <ContextMenuContent>
-          <ContextMenuItem unavailable={resetOff} onSelect={resetField}>
-            <LabelWithReason
-              name={field.resetLabel ?? t("editPanel.resetField")}
-              reason={resetOff}
-            />
+          {/* With nothing to put back, greyed out, its reason a tooltip (UR-15). */}
+          <ContextMenuItem unavailable={resetOff} reasonAs="tooltip" onSelect={resetField}>
+            {field.resetLabel ?? t("editPanel.resetField")}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
