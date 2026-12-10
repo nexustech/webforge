@@ -1,5 +1,4 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -8,7 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium, type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
-import { launchDesktopApp, needsKeychain, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, needsKeychain, removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { openPreview, stubFileDialogs } from "./sites.js";
 
@@ -35,7 +34,7 @@ test.beforeEach(async () => {
 test.afterEach(async () => {
   await app.close();
   for (const folder of folders.splice(0)) {
-    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    void removeWhenFree(folder);
   }
 });
 

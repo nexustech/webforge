@@ -1,5 +1,4 @@
 import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
@@ -9,7 +8,7 @@ import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
 
 // The editor's marks on the canvas, at any zoom (#1789, UI rules §8.2 and §8.4): a hint is drawn at
@@ -366,7 +365,7 @@ test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 60
     // Closed before its folder goes, which it holds open.
     await app?.close();
     app = undefined;
-    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    void removeWhenFree(folder);
   }
 });
 

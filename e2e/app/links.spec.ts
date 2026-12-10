@@ -1,30 +1,24 @@
 import { mkdtempSync, readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, type PageId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { Page } from "@playwright/test";
+import type { PageId, SiteDoc } from "@webforge/model";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { removeWhenFree, type WebforgeApp } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Links (1.19, F-ED-18): a button links to a section on another page; renaming that page keeps
 // the exported link working, and the section gets its anchor.
 
 let dir: string;
-let app: ElectronApplication;
+let app: WebforgeApp;
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-links-"));
-  const sitePath = join(dir, "Links.wforge");
-  const site = createSite({
-    name: "Links",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
+/** A Hero, a Section with a link in text and a button with a link, and an About page. */
+const linksSite = (site: SiteDoc) => {
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
   home.doc.content.push({
@@ -68,25 +62,27 @@ test.beforeEach(async () => {
     },
   };
   site.pageOrder.splice(1, 0, about);
-  const store = ProjectStore.create(sitePath, { name: "Links" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+};
+
+test.use({ siteFile: { name: "Links", build: linksSite } });
+
+// The fixture's app and window (test.ts), launched and closed for each test; a folder of the
+// test's own to export to.
+test.beforeEach(({ app: launched, page: window }) => {
+  app = launched;
+  page = window;
+  dir = mkdtempSync(join(tmpdir(), "webforge-links-"));
 });
 
-test.afterEach(async () => {
-  await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+test.afterEach(() => {
+  void removeWhenFree(dir);
 });
 
-const right = () => page.getByRole("region", { name: "Right panels" });
+const right = () => editor(page).right;
 
 test("links a button to a section, and the exported link follows a renamed page", async () => {
   // Select the Hero in Layers: no canvas geometry, whatever the zoom.
-  const left = page.getByRole("region", { name: "Left panels" });
-  await left.getByRole("treeitem", { name: /^Hero/ }).click();
+  await (await editor(page).layersRow("Hero")).click();
   await expect(right().getByRole("heading", { name: "Hero", exact: true })).toBeVisible();
 
   // The first button's link: the Hero has a second button's too (HH-5).
@@ -121,12 +117,12 @@ test("links a button to a section, and the exported link follows a renamed page"
 });
 
 test("follows no link on the canvas, from a click or Enter: the canvas stays on the page (#337)", async () => {
-  const canvas = page.frameLocator(".editor__canvas iframe");
+  const canvas = editor(page).canvas;
   const where = () =>
     page.evaluate(
-      () =>
-        document.querySelector<HTMLIFrameElement>(".editor__canvas iframe")?.contentWindow?.location
-          .href,
+      (frameSelector) =>
+        document.querySelector<HTMLIFrameElement>(frameSelector)?.contentWindow?.location.href,
+      CANVAS_FRAME,
     );
   const before = await where();
 
