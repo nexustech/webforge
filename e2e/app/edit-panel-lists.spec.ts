@@ -1,74 +1,60 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Repeating lists in the Edit panel (F-ED-6): a FAQ's questions, and a Testimonials section's
 // testimonials (2.7b), are added, moved, edited and deleted there, one labelled undo step each.
 
-let dir: string;
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-lists-"));
-  const sitePath = join(dir, "Lists.wforge");
-  const site = createSite({
+// A site with a FAQ of two questions and Testimonials of one, opened by the fixture (test.ts).
+test.use({
+  siteFile: {
     name: "Lists",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Faq",
-    props: {
-      id: "faq",
-      title: "Questions",
-      items: [
-        { type: "FaqItem", props: { id: "q1", question: "Open on Sunday?", answer: "<p>No</p>" } },
-        { type: "FaqItem", props: { id: "q2", question: "Parking?", answer: "<p>Yes</p>" } },
-      ],
-    },
-  });
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Testimonials",
-    props: {
-      id: "testimonials",
-      title: "Kind words",
-      variant: "cards",
-      items: [
-        {
-          type: "Testimonial",
-          props: { id: "t1", quote: "Lovely bread.", name: "Priya", role: "" },
+    build: (site) => {
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Faq",
+        props: {
+          id: "faq",
+          title: "Questions",
+          items: [
+            {
+              type: "FaqItem",
+              props: { id: "q1", question: "Open on Sunday?", answer: "<p>No</p>" },
+            },
+            { type: "FaqItem", props: { id: "q2", question: "Parking?", answer: "<p>Yes</p>" } },
+          ],
         },
-      ],
+      });
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Testimonials",
+        props: {
+          id: "testimonials",
+          title: "Kind words",
+          variant: "cards",
+          items: [
+            {
+              type: "Testimonial",
+              props: { id: "t1", quote: "Lovely bread.", name: "Priya", role: "" },
+            },
+          ],
+        },
+      });
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Lists" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(dir);
+// The fixture's window, its app launched and closed for each test; Undo History, the left
+// column's second tab after Add, shown.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 const questions = () => canvas().locator(".site-faq-item summary");
 
 test("adds, moves and deletes a FAQ's questions in the Edit panel, one step each", async () => {

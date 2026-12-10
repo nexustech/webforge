@@ -1,38 +1,25 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { clickOnCanvas } from "./canvas-click.js";
-import { CANVAS_START_TIMEOUT_MS, launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { CANVAS_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // The Edit panel's Advanced tab (Advanced mode, F-ED-11): CSS classes, attributes and the anchor
 // go onto the element's own HTML on the canvas, each change one labelled undo step.
 
-let app: ElectronApplication;
+let app: WebforgeApp;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's app and window (test.ts), launched and closed for each test.
+test.beforeEach(({ app: launched, page: window }) => {
+  app = launched;
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
-
-/**
- * Selects the heading by clicking past the end of its text (clicking the text edits it), at its
- * bottom edge: once it is selected, its quick actions sit over its top edge, below the Header.
- */
-async function selectHeading(): Promise<void> {
-  const heading = canvas().locator(".site-heading");
-  const box = await heading.boundingBox();
-  if (box === null) throw new Error("Heading not visible");
-  await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
-}
+const canvas = () => editor(page).canvas;
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
+const selectHeading = () => editor(page).selectHeading();
 
 test("sets an element's anchor and classes on the Advanced tab, in Advanced mode only", async () => {
   await selectHeading();

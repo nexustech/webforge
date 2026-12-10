@@ -1,35 +1,30 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 import { windowAxe } from "./window-axe.js";
 
 // Spacing handles on the canvas (1.32, F-ED-25): grips on the selected element's edges set its
 // padding and margin, each drag one labelled undo step; Esc cancels a drag.
 
-let app: ElectronApplication;
+let app: WebforgeApp;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+// The fixture's app and window (test.ts), launched and closed for each test; Undo History shown.
+test.beforeEach(async ({ app: launched, page: window }) => {
+  app = launched;
+  page = window;
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const canvas = () => editor(page).canvas;
+const panel = () => editor(page).right;
 /** Undo History's steps, newest first, down to "Opened page". */
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 const grip = (property: "padding" | "margin", side: "top" | "bottom") =>
   canvas().locator(`.wf-grip[data-property="${property}"][data-side="${side}"]`);
 
@@ -92,13 +87,7 @@ async function expectOnly(
 }
 
 /** Selects the heading by clicking past the end of its text, at its bottom edge. */
-async function selectHeading(): Promise<void> {
-  const heading = canvas().locator(".site-heading");
-  const box = await heading.boundingBox();
-  if (box === null) throw new Error("Heading not visible");
-  await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
-  await expect(panel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
-}
+const selectHeading = () => editor(page).selectHeading();
 
 /**
  * Presses on `handle` and moves the mouse `by` pixels down (up if negative), without letting go:
