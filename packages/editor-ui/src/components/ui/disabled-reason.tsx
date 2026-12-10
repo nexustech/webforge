@@ -53,6 +53,28 @@ export function reasonRow(
 }
 
 /**
+ * Whether a menu item can be chosen (#2251, UR-11), as a `Button`'s `unavailable` says: available,
+ * or off with its reason. The item's label shows the reason (`LabelWithReason`, `CommandLabel`);
+ * its row is off, described by the reason, and grows for the reason's line where it shows.
+ */
+export type MenuItemAvailability = {
+  /** Why it's off, from `reason()`, or `false` (or nothing) while it's available. */
+  readonly unavailable?: false | DisabledReasonText | undefined;
+  /** Whether its row shows the reason, or another row of its run does ({@link reasonsShown}). */
+  readonly reasonShown?: boolean | undefined;
+};
+
+/** The props a menu item gives its Radix item from its {@link MenuItemAvailability}. */
+export function menuItemOff({ unavailable, reasonShown = true }: MenuItemAvailability): {
+  readonly disabled?: true;
+  readonly className?: string;
+  readonly "aria-description"?: string;
+} {
+  if (unavailable === undefined || unavailable === false) return {};
+  return { disabled: true, ...reasonRow(unavailable, reasonShown) };
+}
+
+/**
  * Which of a menu's rows show their reason (#2187; product owner, 9 Dec 2026): a run of rows in a
  * row sharing one reason shows it once, under the last, so a menu with nothing selected keeps its
  * height; each row of the run is still described by it ({@link reasonRow}). A row whose reason

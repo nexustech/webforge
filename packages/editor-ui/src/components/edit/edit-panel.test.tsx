@@ -1060,6 +1060,9 @@ describe("style field renderers (1.14 part 2)", () => {
     fireEvent.contextMenu(screen.getByText("Gap", { selector: "label" }));
     const reset = await screen.findByRole("menuitem", { name: "Reset to Default" });
     expect(reset.getAttribute("aria-disabled")).toBe("true");
+    // It says why, under its name and as its description (UR-11, #2251).
+    expect(reset.getAttribute("aria-description")).toBe("Already the default.");
+    expect(reset.textContent).toContain("Already the default.");
     await user.keyboard("{Escape}");
     screen.getByLabelText("Gap").focus();
     await user.keyboard("{Meta>}{Escape}{/Meta}");
@@ -1115,7 +1118,11 @@ describe("style field renderers (1.14 part 2)", () => {
       id === "spacing"
         ? [
             { label: "Apply Look to Every Section on This Page", onSelect: apply },
-            { label: "Apply Look to Every Section on the Site", enabled: false, onSelect: apply },
+            {
+              label: "Apply Look to Every Section on the Site",
+              unavailable: reason("shell.disabled.layoutLocked"),
+              onSelect: apply,
+            },
           ]
         : [],
     );
@@ -1134,12 +1141,17 @@ describe("style field renderers (1.14 part 2)", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Spacing" }));
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "Reset Group to Default",
+      // Off with nothing changed, saying so under its name (#2251).
+      "Reset Group to DefaultNothing here differs from the default.",
       "Collapse All",
       "Apply Look to Every Section on This Page",
-      "Apply Look to Every Section on the Site",
+      "Apply Look to Every Section on the SiteThe layout is locked in Content mode: switch to Design mode to change it.",
     ]);
     expect(items[3]?.getAttribute("aria-disabled")).toBe("true");
+    // Off with its reason, under its name and as its description (#2251).
+    expect(items[3]?.getAttribute("aria-description")).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
     await user.click(screen.getByRole("menuitem", { name: /on This Page/ }));
     expect(apply).toHaveBeenCalledOnce();
     expect(groupActions).toHaveBeenCalledWith("options");

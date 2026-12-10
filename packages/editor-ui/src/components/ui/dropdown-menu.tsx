@@ -2,6 +2,7 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { type MenuItemAvailability, menuItemOff } from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import { useMenuClosing } from "./menu-closing.js";
 import { menuStyles } from "./menu-styles.js";
@@ -54,17 +55,23 @@ export function DropdownMenuItem({
   className,
   inset,
   variant = "default",
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.Item> & {
-  readonly inset?: boolean;
-  readonly variant?: "default" | "destructive";
-}) {
+}: ComponentProps<typeof DropdownMenuPrimitive.Item> &
+  MenuItemAvailability & {
+    readonly inset?: boolean;
+    readonly variant?: "default" | "destructive";
+  }) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       data-variant={variant}
-      className={cn(menuStyles.item, inset === true && menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, inset === true && menuStyles.inset, off.className, className)}
     />
   );
 }
@@ -73,13 +80,18 @@ export function DropdownMenuItem({
 export function DropdownMenuCheckboxItem({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+}: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(menuStyles.item, menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.inset, off.className, className)}
     >
       <span className={menuStyles.indicator}>
         <DropdownMenuPrimitive.ItemIndicator>
@@ -102,13 +114,18 @@ export function DropdownMenuRadioGroup(
 export function DropdownMenuRadioItem({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+}: ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(menuStyles.item, menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.inset, off.className, className)}
     >
       <span className={menuStyles.indicator}>
         <DropdownMenuPrimitive.ItemIndicator>
@@ -168,13 +185,18 @@ export function DropdownMenuSub(props: ComponentProps<typeof DropdownMenuPrimiti
 export function DropdownMenuSubTrigger({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
+}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <DropdownMenuPrimitive.SubTrigger
       data-slot="dropdown-menu-sub-trigger"
-      className={cn(menuStyles.item, menuStyles.subTrigger, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.subTrigger, off.className, className)}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />

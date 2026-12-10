@@ -2,6 +2,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { type MenuItemAvailability, menuItemOff } from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import { menuStyles } from "./menu-styles.js";
 
@@ -39,17 +40,23 @@ export function ContextMenuItem({
   className,
   inset,
   variant = "default",
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof ContextMenuPrimitive.Item> & {
-  readonly inset?: boolean;
-  readonly variant?: "default" | "destructive";
-}) {
+}: ComponentProps<typeof ContextMenuPrimitive.Item> &
+  MenuItemAvailability & {
+    readonly inset?: boolean;
+    readonly variant?: "default" | "destructive";
+  }) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
       data-variant={variant}
-      className={cn(menuStyles.item, inset === true && menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, inset === true && menuStyles.inset, off.className, className)}
     />
   );
 }
@@ -58,13 +65,18 @@ export function ContextMenuItem({
 export function ContextMenuCheckboxItem({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
+}: ComponentProps<typeof ContextMenuPrimitive.CheckboxItem> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
-      className={cn(menuStyles.item, menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.inset, off.className, className)}
     >
       <span className={menuStyles.indicator}>
         <ContextMenuPrimitive.ItemIndicator>
@@ -124,13 +136,18 @@ export function ContextMenuSub(props: ComponentProps<typeof ContextMenuPrimitive
 export function ContextMenuSubTrigger({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
+}: ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <ContextMenuPrimitive.SubTrigger
       data-slot="context-menu-sub-trigger"
-      className={cn(menuStyles.item, menuStyles.subTrigger, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.subTrigger, off.className, className)}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />

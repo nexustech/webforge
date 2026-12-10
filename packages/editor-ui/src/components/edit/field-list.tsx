@@ -9,7 +9,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
-import { tipWithReason } from "../ui/disabled-reason.js";
+import { LabelWithReason, tipWithReason } from "../ui/disabled-reason.js";
 import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
@@ -185,8 +185,15 @@ export function FieldList({
         const changed = inGroup.filter(resettable);
         // Marked as its fields are, with words for a screen reader (#1517).
         const dotted = inGroup.some(marked);
+        // Why Reset Group is off, while it is (#2251): a changed field's own reason, or that
+        // nothing here differs from the default.
+        const resetOff =
+          changed.length > 0
+            ? undefined
+            : (inGroup.find((field) => field.changed === true && field.disabledReason !== undefined)
+                ?.disabledReason ?? reason("editPanel.resetGroup.same"));
         const resetGroup =
-          changed.length > 0 && onResetToDefault !== undefined
+          resetOff === undefined && onResetToDefault !== undefined
             ? () =>
                 onResetToDefault(
                   changed.map((field) => field.name),
@@ -304,8 +311,8 @@ export function FieldList({
                   </button>
                 </ContextMenuTrigger>
                 <ContextMenuContent>
-                  <ContextMenuItem disabled={resetGroup === undefined} onSelect={resetGroup}>
-                    {t("editPanel.resetGroup")}
+                  <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetGroup}>
+                    <LabelWithReason name={t("editPanel.resetGroup")} reason={resetOff} />
                   </ContextMenuItem>
                   <ContextMenuItem onSelect={() => onToggleAll(all)}>
                     {all.every((each) => !closed.includes(each))
@@ -316,10 +323,13 @@ export function FieldList({
                   {actions.map((action) => (
                     <ContextMenuItem
                       key={action.label}
-                      disabled={action.enabled === false}
+                      unavailable={action.unavailable ?? false}
                       onSelect={() => action.onSelect()}
                     >
-                      {action.label}
+                      <LabelWithReason
+                        name={action.label}
+                        reason={action.unavailable === false ? undefined : action.unavailable}
+                      />
                     </ContextMenuItem>
                   ))}
                 </ContextMenuContent>

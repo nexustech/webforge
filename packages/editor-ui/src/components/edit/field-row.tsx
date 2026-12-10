@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
@@ -8,6 +8,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
+import { LabelWithReason } from "../ui/disabled-reason.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   DeviceValue,
@@ -175,8 +176,18 @@ export function FieldRow({
       ? undefined
       : `${id}-help`;
   const errorId = field.error === undefined ? undefined : `${id}-error`;
+  // Why Reset is off, while it is (#2251): the field's own reason, or that it's already the default.
+  const resetOff =
+    field.disabledReason ??
+    (field.changed === true
+      ? undefined
+      : reason(
+          field.resetLabel === undefined
+            ? "editPanel.resetField.same"
+            : "editPanel.resetToLook.same",
+        ));
   const resetField =
-    resettable(field) && onResetToDefault !== undefined
+    resetOff === undefined && onResetToDefault !== undefined
       ? () => onResetToDefault([field.name])
       : undefined;
   const wide = isWide(field);
@@ -262,8 +273,11 @@ export function FieldRow({
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <ContextMenuItem disabled={resetField === undefined} onSelect={resetField}>
-            {field.resetLabel ?? t("editPanel.resetField")}
+          <ContextMenuItem unavailable={resetOff ?? false} onSelect={resetField}>
+            <LabelWithReason
+              name={field.resetLabel ?? t("editPanel.resetField")}
+              reason={resetOff}
+            />
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

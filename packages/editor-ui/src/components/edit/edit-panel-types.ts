@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { FieldAvailability, FieldSpec } from "./field-spec.js";
 
@@ -88,8 +89,8 @@ export type OptionGroup = { readonly id: string; readonly label: string };
 export type GroupAction = {
   /** Translated: "Apply Look to Every Button on This Page". */
   readonly label: string;
-  /** Shown greyed out when false. */
-  readonly enabled?: boolean;
+  /** Why it's off, while it is (UR-11, #2251): shown under it, greyed out. */
+  readonly unavailable?: false | DisabledReasonText | undefined;
   onSelect(): void;
 };
 

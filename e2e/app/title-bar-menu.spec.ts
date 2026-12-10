@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { reasonlessItems } from "./menu-reasons.js";
 
 // The editor's own menus in the title bar, on Windows and Linux; macOS uses the system's menu bar
 // (LF-13), which menu-bar-keys.spec.ts covers.
@@ -134,6 +135,8 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
     });
     expect(runs.length, name).toBeGreaterThan(1);
     expect(Math.max(...runs), name).toBeLessThanOrEqual(7);
+    // Every item that's off says why, once under its run (UR-11, UR-13, #2251).
+    expect(await reasonlessItems(menu), name).toEqual([]);
     await page.keyboard.press("Escape");
     await closingDone();
   }
@@ -200,6 +203,39 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
     await page.keyboard.press("Escape");
     await expect(box).toBeHidden();
   }
+});
+
+test("the walk of a menu fails an item that's off with no reason, or whose reason no item shows (#2251)", async () => {
+  // A menu built in the page, as the app's are drawn: the check, not the app, is under test.
+  await page.evaluate(() => {
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Walked");
+    const item = (name: string, attributes: Record<string, string>, shown?: string) => {
+      const row = document.createElement("div");
+      row.setAttribute("role", "menuitem");
+      for (const [key, value] of Object.entries(attributes)) row.setAttribute(key, value);
+      row.textContent = name;
+      if (shown !== undefined) {
+        const line = document.createElement("span");
+        line.dataset.slot = "disabled-reason";
+        line.textContent = shown;
+        row.append(line);
+      }
+      menu.append(row);
+    };
+    const why = "Nothing selected: select an element first.";
+    item("Open", {});
+    item("Silent", { "aria-disabled": "true" });
+    item("Cut", { "aria-disabled": "true", "aria-description": why });
+    item("Copy", { "data-disabled": "", "aria-description": why }, why);
+    item("Hidden", { "aria-disabled": "true", "aria-description": "Never shown." });
+    document.body.append(menu);
+  });
+  expect(await reasonlessItems(page.getByRole("menu", { name: "Walked" }))).toEqual([
+    `"Silent" is off and doesn't say why`,
+    `"Hidden" is off for a reason no item of its run shows: Never shown.`,
+  ]);
 });
 
 test("lists Edit in its groups, and the site's settings, theme and stylesheet under Site (#1016)", async () => {

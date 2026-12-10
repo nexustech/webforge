@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   DisabledReason,
   LabelWithReason,
+  menuItemOff,
   reasonRow,
   reasonsShown,
   tipWithReason,
@@ -108,5 +109,26 @@ describe("reasonsShown (#2187; product owner, 9 Dec 2026)", () => {
         { reason: PASTE_GROUP, separated: true },
       ]),
     ).toEqual([true, false, true, false, true, true]);
+  });
+});
+
+describe("menuItemOff (#2251)", () => {
+  it("leaves an available item as it is", () => {
+    expect(menuItemOff({})).toEqual({});
+    expect(menuItemOff({ unavailable: false })).toEqual({});
+  });
+
+  it("turns an item off with its reason: described by it, its row grown for the reason's line", () => {
+    expect(menuItemOff({ unavailable: PASTE })).toEqual({
+      disabled: true,
+      ...reasonRow(PASTE),
+    });
+  });
+
+  it("keeps the description, not the taller row, where another item of its run shows the reason", () => {
+    expect(menuItemOff({ unavailable: PASTE, reasonShown: false })).toEqual({
+      disabled: true,
+      "aria-description": PASTE,
+    });
   });
 });

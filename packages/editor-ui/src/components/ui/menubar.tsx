@@ -2,6 +2,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { Menubar as MenubarPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn.js";
+import { type MenuItemAvailability, menuItemOff } from "./disabled-reason.js";
 import { useMenuCollision } from "./menu-clearance.js";
 import { focusMovedAway, useMenuClosing } from "./menu-closing.js";
 import { menuStyles } from "./menu-styles.js";
@@ -82,17 +83,23 @@ export function MenubarItem({
   className,
   inset,
   variant = "default",
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.Item> & {
-  readonly inset?: boolean;
-  readonly variant?: "default" | "destructive";
-}) {
+}: ComponentProps<typeof MenubarPrimitive.Item> &
+  MenuItemAvailability & {
+    readonly inset?: boolean;
+    readonly variant?: "default" | "destructive";
+  }) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <MenubarPrimitive.Item
       data-slot="menubar-item"
       data-variant={variant}
-      className={cn(menuStyles.item, inset === true && menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, inset === true && menuStyles.inset, off.className, className)}
     />
   );
 }
@@ -101,13 +108,18 @@ export function MenubarItem({
 export function MenubarCheckboxItem({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.CheckboxItem>) {
+}: ComponentProps<typeof MenubarPrimitive.CheckboxItem> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <MenubarPrimitive.CheckboxItem
       data-slot="menubar-checkbox-item"
-      className={cn(menuStyles.item, menuStyles.inset, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.inset, off.className, className)}
     >
       <span className={menuStyles.indicator}>
         <MenubarPrimitive.ItemIndicator>
@@ -149,13 +161,18 @@ export function MenubarSub(props: ComponentProps<typeof MenubarPrimitive.Sub>) {
 export function MenubarSubTrigger({
   className,
   children,
+  unavailable,
+  reasonShown,
   ...props
-}: ComponentProps<typeof MenubarPrimitive.SubTrigger>) {
+}: ComponentProps<typeof MenubarPrimitive.SubTrigger> & MenuItemAvailability) {
+  // Off with its reason (#2251), never off without one.
+  const off = menuItemOff({ unavailable, reasonShown });
   return (
     <MenubarPrimitive.SubTrigger
       data-slot="menubar-sub-trigger"
-      className={cn(menuStyles.item, menuStyles.subTrigger, className)}
       {...props}
+      {...off}
+      className={cn(menuStyles.item, menuStyles.subTrigger, off.className, className)}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />
