@@ -483,3 +483,42 @@ export const EditMenuUndoNamesStep: Story = {
     await page.findByRole("menuitem", { name: /^Undo Renamed page/ });
   },
 };
+
+/** Off with nothing selected, as the element commands are (#2187). */
+const NOTHING_SELECTED = availability(reason("shell.disabled.noSelection"));
+
+/**
+ * Edit with nothing selected (#2187; product owner, 9 Dec 2026): a run of items sharing one reason
+ * shows it once, under the last. Paste, available, ends Cut and Copy's run, so Duplicate and
+ * Delete's says it again.
+ */
+export const EditMenuNothingSelected: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={[
+        ...COMMANDS,
+        { id: "edit.cut", label: "Cut", menu: "edit", ...NOTHING_SELECTED, run: noop },
+        { id: "edit.copy", label: "Copy", menu: "edit", ...NOTHING_SELECTED, run: noop },
+        { id: "edit.paste", label: "Paste", menu: "edit", run: noop },
+        { id: "edit.duplicate", label: "Duplicate", menu: "edit", ...NOTHING_SELECTED, run: noop },
+        { id: "edit.delete", label: "Delete", menu: "edit", ...NOTHING_SELECTED, run: noop },
+      ]}
+      width={960}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
+    const page = within(canvasElement.ownerDocument.body);
+    (await page.findByRole("menuitem", { name: "Edit" })).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    // Each item is described by the reason, shown under the run's last only.
+    const cut = await page.findByRole("menuitem", { name: /^Cut/ });
+    await expect(cut).toHaveAttribute(
+      "aria-description",
+      "Nothing selected: select an element first.",
+    );
+    await expect(page.getAllByText("Nothing selected: select an element first.")).toHaveLength(2);
+  },
+};
