@@ -5,6 +5,7 @@ import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { fieldTarget } from "../editor/field-target.js";
+import { oneElementRefusal } from "../editor/selection.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, untilFirstUpdate } from "../shell/commands.js";
 import { openHelpWith } from "./HelpCommands.js";
@@ -41,11 +42,9 @@ export const helpForElementArea: Area<WindowContext> = {
      * that is found can be of a kind with no help page.
      */
     const refusal = (): DisabledReasonText | undefined => {
-      const { nodeId, others = [] } = session.ui.getState();
-      if (nodeId === null) return reason("shell.disabled.noSelection");
-      if (others.length > 0) return reason("shell.disabled.several");
       const target = found();
-      if (target === undefined) return reason("shell.disabled.notOnPage");
+      const off = oneElementRefusal(session.ui.getState(), target !== undefined);
+      if (off !== undefined || target === undefined) return off;
       return elementHelp().has(target.node.type) ? undefined : reason("help.forElement.none");
     };
     // What it was last set to: set again only when that changes.

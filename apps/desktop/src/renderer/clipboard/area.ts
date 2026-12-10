@@ -1,10 +1,11 @@
 import { toast } from "@webforge/editor-ui";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
+import { selectionCount } from "../editor/selection.js";
 import { sharedCutConfirmation } from "../editor/shared-confirmations.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { registerLookCommands } from "./apply-look.js";
-import { registerClipboardCommands, selectionCount } from "./register-clipboard-commands.js";
+import { registerClipboardCommands } from "./register-clipboard-commands.js";
 import { registerStyleCommands } from "./style-clipboard.js";
 
 /**

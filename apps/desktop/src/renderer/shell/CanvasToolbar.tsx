@@ -20,7 +20,7 @@ import {
   WithTooltip,
 } from "@webforge/editor-ui";
 import type { CanvasSize, Viewport } from "@webforge/engine";
-import { reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { PageId } from "@webforge/model";
 import {
   ChevronDownIcon,
@@ -134,6 +134,8 @@ export function CanvasToolbar({
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);
   const width = widthOf(viewport, size?.width);
   const rotated = rotatedWidth(width, canvas.devices);
+  // Off for a width that's no device's, saying why: the button's and the View menu's (#2251).
+  const rotateOff = rotated === undefined ? reason("canvasToolbar.rotate.noDevice") : undefined;
   const rotate = () => {
     if (rotated !== undefined) onViewportChange(viewportFor(rotated));
   };
@@ -149,7 +151,7 @@ export function CanvasToolbar({
       {/* LF-4: the zoom, Rotate, Fit, View and the size on the left; page and device on the right. */}
       {fit < FIT.zoom && (
         <>
-          {zoomSteps(scale).map(({ direction, label, tooltip, Icon, next, disabled, why }) => (
+          {zoomSteps(scale).map(({ direction, label, tooltip, Icon, next, unavailable }) => (
             <Button
               key={direction}
               type="button"
@@ -157,7 +159,7 @@ export function CanvasToolbar({
               variant="ghost"
               aria-label={label}
               tooltip={tooltip}
-              unavailable={disabled && why}
+              unavailable={unavailable ?? false}
               onClick={() => onZoomChange(next)}
             >
               <Icon />
@@ -169,7 +171,7 @@ export function CanvasToolbar({
             variant="ghost"
             aria-label={t("canvasToolbar.rotate")}
             tooltip={t("canvasToolbar.rotate")}
-            unavailable={rotated === undefined && reason("canvasToolbar.rotate.noDevice")}
+            unavailable={rotateOff ?? false}
             onClick={rotate}
           >
             <RotateCwIcon />
@@ -209,7 +211,7 @@ export function CanvasToolbar({
         onCanvasChange={onCanvasChange}
         moved={{
           ...(fit >= FIT.zoom
-            ? { zoom: { scale, onZoomChange }, rotate: { rotated, rotate } }
+            ? { zoom: { scale, onZoomChange }, rotate: { unavailable: rotateOff, rotate } }
             : {}),
           ...(fit >= FIT.width ? { width: true } : {}),
         }}
@@ -311,9 +313,11 @@ function zoomSteps(scale: number) {
       tooltip: withShortcut(label, direction === "in" ? COMMAND_IDS.zoomIn : COMMAND_IDS.zoomOut),
       Icon: direction === "in" ? ZoomInIcon : ZoomOutIcon,
       next,
-      disabled: Math.abs(next - scale) < 0.005,
-      // Why it's off, at its end (#2187).
-      why: reason(direction === "in" ? "command.zoomIn.most" : "command.zoomOut.most"),
+      // Off at its end, saying why (#2187), on the toolbar and in the View menu alike.
+      unavailable:
+        Math.abs(next - scale) < 0.005
+          ? reason(direction === "in" ? "command.zoomIn.most" : "command.zoomOut.most")
+          : undefined,
     };
   });
 }
@@ -322,7 +326,10 @@ function zoomSteps(scale: number) {
 type MovedControls = {
   readonly zoom?: { readonly scale: number; readonly onZoomChange: (zoom: CanvasZoom) => void };
   /** Rotate (F-ED-25, UX-8): off for a width that is no device's. */
-  readonly rotate?: { readonly rotated: number | undefined; readonly rotate: () => void };
+  readonly rotate?: {
+    readonly unavailable: DisabledReasonText | undefined;
+    readonly rotate: () => void;
+  };
   /** The width box, as *Canvas width…*. */
   readonly width?: true;
 };
@@ -348,11 +355,6 @@ function ViewMenu({
   const [widthOpen, setWidthOpen] = useState(false);
   const dialog = useMenuDialog<"width">(() => setWidthOpen(true));
   const { zoom, rotate } = moved;
-  // Why Rotate is off: the width is no device's (#2251), as the toolbar's own button says.
-  const rotateOff =
-    rotate !== undefined && rotate.rotated === undefined
-      ? reason("canvasToolbar.rotate.noDevice")
-      : undefined;
   return (
     <>
       <DropdownMenu>
@@ -378,28 +380,24 @@ function ViewMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={dialog.onCloseAutoFocus}>
           {zoom !== undefined &&
-            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, disabled, why }) => {
-              // Why it's off, at its end: on the item and in the line under it alike.
-              const off = disabled ? why : undefined;
-              return (
-                <DropdownMenuItem
-                  key={direction}
-                  unavailable={off}
-                  // Kept open, to zoom again.
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    zoom.onZoomChange(next);
-                  }}
-                >
-                  <Icon aria-hidden />
-                  <LabelWithReason name={label} reason={off} />
-                </DropdownMenuItem>
-              );
-            })}
+            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, unavailable }) => (
+              <DropdownMenuItem
+                key={direction}
+                unavailable={unavailable}
+                // Kept open, to zoom again.
+                onSelect={(event) => {
+                  event.preventDefault();
+                  zoom.onZoomChange(next);
+                }}
+              >
+                <Icon aria-hidden />
+                <LabelWithReason name={label} reason={unavailable} />
+              </DropdownMenuItem>
+            ))}
           {rotate !== undefined && (
-            <DropdownMenuItem unavailable={rotateOff} onSelect={rotate.rotate}>
+            <DropdownMenuItem unavailable={rotate.unavailable} onSelect={rotate.rotate}>
               <RotateCwIcon aria-hidden />
-              <LabelWithReason name={t("canvasToolbar.rotate")} reason={rotateOff} />
+              <LabelWithReason name={t("canvasToolbar.rotate")} reason={rotate.unavailable} />
             </DropdownMenuItem>
           )}
           {moved.width && (

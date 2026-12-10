@@ -2,19 +2,11 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
 import { disposers } from "../editor/disposers.js";
+import { selectionCount } from "../editor/selection.js";
 import type { SharedPlace } from "../editor/shared-confirmations.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { type ClipboardSession, copySelected, pasteElements } from "./element-clipboard.js";
-
-/** How many elements `ui` has selected, as Cut and Copy count them (1.31): they act on one. */
-export function selectionCount(ui: {
-  readonly nodeId: string | null;
-  readonly others?: readonly string[] | undefined;
-}): "none" | "one" | "several" {
-  if (ui.nodeId === null) return "none";
-  return (ui.others ?? []).length > 0 ? "several" : "one";
-}
 
 /**
  * Registers Cut, Copy, Paste and Paste as Linked Copy (F-ED-23) for sections and elements (1.25)

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { registerClipboardCommands, selectionCount } from "./register-clipboard-commands.js";
+import { registerClipboardCommands } from "./register-clipboard-commands.js";
 
 describe("registerClipboardCommands", () => {
   const setup = () => {
@@ -53,8 +53,6 @@ describe("registerClipboardCommands", () => {
       enabled: false,
       disabledReason: "More than one selected: select just one first.",
     });
-    expect(selectionCount({ nodeId: null })).toBe("none");
-    expect(selectionCount({ nodeId: "a", others: [] })).toBe("one");
   });
 
   it("turns Cut and Paste off while Content mode locks the layout; Copy still works", () => {
