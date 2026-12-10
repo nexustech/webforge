@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { LEFT_PANELS } from "./selectors.js";
 
 /**
  * Sets `item` to Don't Publish from its row's eye in Layers (UX-23). The row is found by that eye,
@@ -7,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
  */
 export async function dontPublish(page: Page, item: string): Promise<void> {
   const tree = page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tree", { name: "Layers" });
   const eye = (state: string) =>
     ({ name: `${state} Choose whether ${item} shows…`, exact: true }) as const;

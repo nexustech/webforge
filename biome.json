@@ -158,6 +158,17 @@
     },
     {
       "includes": [
+        "apps/desktop/src/main/**/*.ts",
+        "apps/desktop/src/preload/**/*.ts",
+        "!**/*.test.ts",
+        "!**/*.test-helper.ts",
+        "!apps/desktop/src/main/send-event.ts",
+        "!apps/desktop/src/preload/api/call.ts"
+      ],
+      "plugins": ["./tools/biome/no-raw-ipc-send.grit"]
+    },
+    {
+      "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",
         "**/*.test.ts",

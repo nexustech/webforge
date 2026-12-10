@@ -11,6 +11,7 @@ import {
 import { createOpenRouterSignIn } from "./assistant/openrouter-sign-in.js";
 import { registerAssistantHandlers } from "./assistant-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { sendEvent } from "./send-event.js";
 import type { Versions } from "./versions-ipc.js";
 
 /** What the assistant works with (6.9a, ADR 0026, #985). */
@@ -60,8 +61,7 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
         }),
         projectOf: (session) =>
           deps.site.staleReason(session) === undefined ? deps.site.projectId() : undefined,
-        emit: (event: AssistantEvent) =>
-          deps.window()?.webContents.send(assistantEvents.event.channel, event),
+        emit: (event: AssistantEvent) => sendEvent(deps.window(), assistantEvents.event, event),
         openExternal,
         connectTools: (beforeCommand, stage) => deps.tools.connectAssistant(beforeCommand, stage),
         cancelQuestions: () => deps.tools.cancel(ASSISTANT_APP_ID),

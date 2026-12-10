@@ -11,6 +11,7 @@ import {
 import { PUBLISH_ERROR_CODES } from "@webforge/publish/codes";
 import { z } from "zod";
 import { PUBLISH_FAILURES } from "../export-worker-protocol.js";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema } from "./project.js";
 
 /**
@@ -354,7 +355,7 @@ export const publishEvents = {
     channel: "publish:progress",
     args: z.tuple([operationIdSchema, publishProgressSchema]),
   },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.publish`: publishing's calls to the main process (Phase 4). */
 export interface PublishApi {

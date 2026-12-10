@@ -12,6 +12,7 @@ import { registerIpcHandler } from "./ipc.js";
 import { licenceFiles, registerLicenceHandlers } from "./licences.js";
 import { registerReportHandlers } from "./report-ipc.js";
 import type { ReportCalls } from "./report-problem.js";
+import { sendEvent } from "./send-event.js";
 import { registerSpellCheckHandlers } from "./spellcheck.js";
 
 /** What the app's own calls work with (#985). */
@@ -61,8 +62,7 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
             runMenuCommand(id, {
               focused: deps.focusedWindow,
               isOther: (window) => deps.helpWindows.is(window),
-              runInEditor: (command) =>
-                deps.mainWindow()?.webContents.send(appEvents.runCommand.channel, command),
+              runInEditor: (command) => sendEvent(deps.mainWindow(), appEvents.runCommand, command),
             }),
         });
         deps.menu.setApplicationMenu(
