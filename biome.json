@@ -149,6 +149,10 @@
       "plugins": ["./tools/biome/no-forced-click.grit"]
     },
     {
+      "includes": ["apps/desktop/src/main/**/*.test.ts"],
+      "plugins": ["./tools/biome/no-hand-built-ipc.grit"]
+    },
+    {
       "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",

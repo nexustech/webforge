@@ -1,0 +1,17 @@
+// #1981: a main-process test never builds its own fake ipcMain (`{ handle: (channel, handler) =>
+// … }`). It takes fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls
+// handlers as the app does, through main's real registration: who sent the call, and its request
+// against the contract. A `handle` that holds a value (a sign-in's handle) is no fake.
+// A warning while main's tests move to fakeIpc() (#1981, first part); an error once they all have.
+language js
+
+`handle: $value` where {
+  $value <: or {
+    `($args) => $body`,
+    `() => $body`,
+    `function ($args) { $body }`,
+    `vi.fn($fake)`,
+    `vi.fn()`
+  },
+  register_diagnostic(span=$value, severity="warn", message="Don't build a fake ipcMain: take fakeIpc() from apps/desktop/src/main/fake-ipc.test-helper.ts, which calls handlers as the app does.")
+}
