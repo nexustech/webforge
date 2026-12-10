@@ -16,7 +16,10 @@ or {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
   `ipcRenderer.$listen($args)` as $call where {
-    $listen <: or { `on`, `once` },
-    register_diagnostic(span=$call, severity="error", message="Listen to main with createSubscribe and the typed `on` (preload/api/call.ts), never ipcRenderer itself.")
+    $listen <: or {
+      `on`,
+      `once`
+    },
+    register_diagnostic(span=$call, severity="error", message="Listen to main with createSubscribe and listen (preload/api/call.ts), never ipcRenderer itself.")
   }
 }
