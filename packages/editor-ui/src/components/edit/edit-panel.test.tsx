@@ -7,6 +7,7 @@ import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { EditorLevelProvider } from "./editor-level.js";
 import { FieldRenderersProvider } from "./field-context.js";
+import { resetReason } from "./field-row.js";
 import type { FieldAvailability, FieldRendererProps } from "./field-spec.js";
 import { ListField } from "./list-field.js";
 
@@ -1146,7 +1147,7 @@ describe("style field renderers (1.14 part 2)", () => {
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
       // Off with nothing changed, saying so under its name (#2251).
-      "Reset Group to DefaultNothing here differs from the default.",
+      "Reset Group to DefaultNothing in this group is changed.",
       "Collapse All",
       "Apply Look to Every Section on This Page",
       "Apply Look to Every Section on the SiteThe layout is locked in Content mode: switch to Design mode to change it.",
@@ -1759,6 +1760,48 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
 
     expect(input.value).toBe("");
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("Reset's reason and menu (#2251)", () => {
+  const locked = reason("shell.disabled.layoutLocked");
+  const field = (changes: Partial<EditPanelField>) =>
+    ({
+      name: "corners",
+      kind: "text",
+      label: "Corners",
+      group: "content",
+      value: "a",
+      ...changes,
+    }) as EditPanelField;
+
+  it("says it's already the default before why the option is off, which Reset wouldn't change", () => {
+    expect(resetReason(field({}))).toBe("Already the default.");
+    expect(resetReason(field({ disabled: true, disabledReason: locked }))).toBe(
+      "Already the default.",
+    );
+    expect(resetReason(field({ resetLabel: "Reset to Theme's Look" }))).toBe(
+      "Already the theme's look.",
+    );
+    // Changed: its own reason while it's off, none while it's on.
+    expect(resetReason(field({ changed: true, disabled: true, disabledReason: locked }))).toBe(
+      locked,
+    );
+    expect(resetReason(field({ changed: true }))).toBeUndefined();
+  });
+
+  it("opens no menu on an option's label where the panel can't reset", () => {
+    render(
+      <EditPanel
+        heading="Heading"
+        fields={[field({ changed: true })]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    // Nothing takes the right-click: no menu of its own opens, the system's isn't held back.
+    expect(fireEvent.contextMenu(screen.getByText("Corners", { selector: "label" }))).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 

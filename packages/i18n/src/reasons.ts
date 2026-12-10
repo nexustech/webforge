@@ -136,7 +136,6 @@ export const DISABLED_REASON_KEYS = [
   "command.clearRecent.pinnedOnly",
   "editPanel.resetField.same",
   "editPanel.resetToLook.same",
-  "editPanel.resetGroup.same",
   "help.forElement.none",
   "shell.disabled.notOnPage",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
@@ -173,7 +172,6 @@ export const REASONS_WITHOUT_ACTION = [
   "help.forElement.none",
   "editPanel.resetField.same",
   "editPanel.resetToLook.same",
-  "editPanel.resetGroup.same",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
 
 /**

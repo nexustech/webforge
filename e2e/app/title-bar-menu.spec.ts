@@ -239,8 +239,8 @@ test("the walk of a menu fails an item off with no reason, or its reason shown n
   });
   expect(await reasonlessItems(page.getByRole("menu", { name: "Walked" }))).toEqual([
     `"Silent" is off and doesn't say why`,
-    `"Hidden" is off for a reason no item of its run shows: Never shown.`,
-    `"Paste Style" shows the reason the next item of its run shows again: Nothing copied: copy a style first.`,
+    `"Hidden": off, the reason shown under none of them: Never shown.`,
+    `"Paste Style", "Paste Look": off, the reason shown under "Paste Style", "Paste Look", not once under the last: Nothing copied: copy a style first.`,
   ]);
 });
 

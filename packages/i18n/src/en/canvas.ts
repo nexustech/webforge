@@ -200,7 +200,6 @@ export const canvas = {
   // Why Reset is off: there's nothing to put back (#2251).
   "editPanel.resetField.same": "Already the default.",
   "editPanel.resetToLook.same": "Already the theme's look.",
-  "editPanel.resetGroup.same": "Nothing here differs from the default.",
   // An option group's header, on hover (SP-7): "Copy Spacing", "Paste Spacing", "Reset Spacing".
   "editPanel.group.copy": "Copy {group}",
   "editPanel.group.paste": "Paste {group}",

@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "./dropdown-menu.js";
 
-/** Why Unpublish is off in the story: nothing is published there yet. */
+/** Why Unpublish is off in the story: the destination has no password saved. */
 const UNPUBLISH_OFF = reason("publish.run.signInFirst");
 const meta = {
   title: "Base/DropdownMenu",

@@ -19,7 +19,7 @@ import type {
   FieldGroup,
   OptionGroup,
 } from "./edit-panel-types.js";
-import { ChangedDot, FieldRow, marked, resetReason, resettable } from "./field-row.js";
+import { ChangedDot, FieldRow, marked, resettable } from "./field-row.js";
 import type { FieldKind } from "./field-spec.js";
 
 /** The groups of fields that name none (UX-13), by kind; each id is its translation key's. */
@@ -145,10 +145,6 @@ type FieldListProps = Omit<EditPanelProps, "heading" | "fields"> & {
   onCopy(copied: CopiedGroup): void;
 };
 
-/** Why a field found can't be reset, if one was. */
-const resetReasonOf = (field: EditPanelField | undefined) =>
-  field === undefined ? undefined : resetReason(field);
-
 /** An Edit panel tab's fields, by option group (UX-13), each group closing, copying and resetting. */
 export function FieldList({
   idPrefix,
@@ -191,13 +187,17 @@ export function FieldList({
         const changed = inGroup.filter(resettable);
         // Marked as its fields are, with words for a screen reader (#1517).
         const dotted = inGroup.some(marked);
-        // Why Reset Group is off, while it is (#2251): why its changed fields can't be reset, or
-        // that nothing here differs from the default.
+        // Why Reset is off, while it is (#1714, #2251), one reason for its button and its menu's
+        // Reset Group: where a changed option is off by its own `unavailable`, that some options
+        // are off for now, each saying why under it; else that nothing in it is changed.
         const resetOff =
           changed.length > 0
             ? undefined
-            : (resetReasonOf(inGroup.find((field) => field.changed === true)) ??
-              reason("editPanel.resetGroup.same"));
+            : reason(
+                inGroup.some((field) => field.changed === true && field.disabled === true)
+                  ? "editPanel.group.locked"
+                  : "editPanel.group.reset.nothing",
+              );
         const resetGroup =
           resetOff === undefined && onResetToDefault !== undefined
             ? () =>
@@ -225,10 +225,10 @@ export function FieldList({
                 (field) =>
                   field.disabled !== true && copied.values.get(field.name)?.kind === field.kind,
               );
-        // Why Paste or Reset is off, while it is (#1714): where what would change is a field that's
-        // off by its own `unavailable` (List style with an icon chosen, hover speed with an instant
+        // Why Paste is off, while it is (#1714): where what would change is a field that's off by
+        // its own `unavailable` (List style with an icon chosen, hover speed with an instant
         // effect, a badge on a plan that isn't featured), it says some options are off for now,
-        // each saying why under it, not that nothing fits or changed.
+        // each saying why under it, not that nothing fits.
         const fitsLocked =
           copied !== null &&
           inGroup.some(
@@ -241,9 +241,6 @@ export function FieldList({
             : fitsLocked
               ? "editPanel.group.locked"
               : "editPanel.group.paste.notHere";
-        const resetWhy = inGroup.some((field) => field.changed === true && field.disabled === true)
-          ? "editPanel.group.locked"
-          : "editPanel.group.reset.nothing";
         const paste =
           onPaste === undefined || copied === null || pasted.length === 0
             ? undefined
@@ -267,7 +264,9 @@ export function FieldList({
                   "sticky top-0 z-10 bg-panel shadow-[0_1px_0_var(--color-border)] hover:bg-[color-mix(in_oklab,var(--color-panel),var(--color-foreground)_6%)]",
               )}
             >
-              <ContextMenu>
+              {/* Not modal: a modal menu hides the rest of the window from screen readers while its
+                  controls stay focusable (axe: aria-hidden-focus). */}
+              <ContextMenu modal={false}>
                 <ContextMenuTrigger asChild>
                   <button
                     id={`${bodyId}-title`}
@@ -361,7 +360,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.reset", { group: name })}
                   onClick={resetGroup}
-                  why={reason(resetWhy)}
+                  why={resetOff}
                 >
                   <RotateCcwIcon />
                 </GroupButton>

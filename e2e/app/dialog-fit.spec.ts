@@ -46,7 +46,7 @@ import { stubFileDialogs } from "./sites.js";
 // - 6: the title bar fits with every optional control showing;
 // - 9: a select's choice cut short shows whole in its tooltip (#2050), in every round;
 // - 10: a menu's item that's off says why, under it or under the last of its run (UR-11, UR-13,
-//   #2251), in every round that opens menus.
+//   #2251), in every round that opens menus, on opening and after each change.
 // A dialog, panel or title bar control added later is added to CASES (`docs/extending.md`).
 //
 // One broken dialog doesn't hide the rest: each case is a step whose rules are soft, and a case
@@ -127,7 +127,7 @@ const ROUNDS: readonly Round[] = [
     height: 900,
     zoom: 1.5,
     theme: "dark",
-    rules: [2, 6, 9, 10],
+    rules: [2, 6, 9],
     changes: false,
     dialogsOnly: true,
   },
@@ -1423,6 +1423,16 @@ const SELECT_SETTLE_MS = 1000;
  * `Select` gives its tooltip after a `ResizeObserver` and a render, so a cut one is measured again
  * for up to {@link SELECT_SETTLE_MS} before it's a fault (#2149); one that fits ends it at once.
  */
+/** Rule 10 (#2251): a menu's items that are off without saying why, once under their run. */
+async function reasonFaults(
+  each: FitCase,
+  rules: readonly FitRule[],
+  target: Locator,
+): Promise<FitFault[]> {
+  if (!rules.includes(10) || each.kind !== "menu") return [];
+  return (await reasonlessItems(target)).map((says) => ({ rule: 10, says }));
+}
+
 async function selectFaults(target: Locator): Promise<FitFault[]> {
   const until = Date.now() + timeForRun(SELECT_SETTLE_MS);
   let { cut } = await cutSelects(target);
@@ -1444,9 +1454,7 @@ async function checkCase(context: Context, each: FitCase): Promise<void> {
   let fit: Fit = await fitOf(target);
   const faults = fitFaults(fit, rules, overlap);
   if (rules.includes(9)) faults.push(...(await selectFaults(target)));
-  if (rules.includes(10) && each.kind === "menu") {
-    for (const says of await reasonlessItems(target)) faults.push({ rule: 10, says });
-  }
+  faults.push(...(await reasonFaults(each, rules, target)));
   if (rules.includes(7) && each.kind === "dialog")
     faults.push(...(await keyboardFaults(page, target)));
   if (rules.includes(8) && each.kind === "dialog")
@@ -1461,6 +1469,7 @@ async function checkCase(context: Context, each: FitCase): Promise<void> {
       const changed = [
         ...fitFaults(after, rules, overlap),
         ...(rules.includes(9) ? await selectFaults(target) : []),
+        ...(await reasonFaults(each, rules, target)),
       ];
       for (const fault of changed) {
         faults.push({ ...fault, says: `after ${change.name}, ${fault.says}`, change: change.name });

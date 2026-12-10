@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { userEvent, within } from "storybook/test";
+import { fireEvent, userEvent, within } from "storybook/test";
 import { inAdvancedMode } from "../../simple-mode.js";
 import { EditPanel } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -370,6 +370,36 @@ export const SearchAndGroupActions: Story = {
     const panel = within(canvasElement);
     await userEvent.type(panel.getByRole("searchbox", { name: "Search options" }), "pad");
     panel.getByRole("button", { name: "Copy Spacing" }).focus();
+  },
+};
+
+/**
+ * An option's right-click menu with nothing to put back (#2251): Reset to Default is off and says
+ * why under its name.
+ */
+export const ResetSaysWhy: Story = {
+  args: {
+    heading: "Section",
+    onResetToDefault: () => undefined,
+    fields: [
+      {
+        name: "padding",
+        kind: "spacing",
+        label: "Padding",
+        group: "style",
+        value: "small",
+        options: sizes,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const style = panel.queryByRole("tab", { name: "Style" });
+    if (style !== null) await userEvent.click(style);
+    fireEvent.contextMenu(await panel.findByText("Padding", { selector: "label" }), {
+      clientX: 40,
+      clientY: 120,
+    });
   },
 };
 
