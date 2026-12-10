@@ -40,7 +40,7 @@ Look for these in every diff, since reviews have found each more than once:
 - a control hidden until the pointer is on it (`opacity-0` with `group-hover`);
 - an ID, a key or a code on screen when a lookup misses;
 - a hand-built button, empty state, footer or dialog where `@webforge/editor-ui` has one;
-- a new dialog, panel, menu or title bar control that isn't in `CASES` in `e2e/app/dialog-fit.spec.ts`, or a panel without a story;
+- a new dialog, panel, menu or title bar control that isn't in `CASES` in `e2e/app/dialog-fit/cases.ts`, or a panel without a story;
 - a new word for something the glossary already names;
 - a price, a discount, a trial length or a refund term in a string or a help page.
 
