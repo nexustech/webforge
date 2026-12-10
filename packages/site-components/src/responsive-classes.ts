@@ -61,6 +61,9 @@ export type DeviceClasses = {
  * Each device's classes mobile first, smallest device first in `devices`: Mobile's as they are, then
  * each larger device's with its variant (`md:`, `lg:`) where they differ from the device before.
  * Every device must give each class it sets a class of its own, so a larger one can undo it.
+ * Its callers do (#2196): a value set per device always has a Desktop value (`responsiveSchema`),
+ * and every value a responsive field allows gives classes, which `responsive-classes.callers.test.ts`
+ * checks for every component's fields.
  */
 export function mobileFirstClasses(devices: readonly DeviceClasses[]): string[] {
   const parts: string[] = [];
