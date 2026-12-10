@@ -75,7 +75,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     );
     await expect
       .poll(() => interfaceZoomOf(page), {
-        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open? No command runs then.`,
+        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), the focus in the canvas's frame, or the zoom at its last level?`,
         timeout: timeForRun(10_000),
       })
       .not.toBe(before.zoom);
