@@ -291,7 +291,10 @@ describe("the classes of a value set per device (#2196)", () => {
             .find((each) => each.length > 0) ?? [];
         const drawsByRanges = builders.length === 1 && builders[0] === "rangeClasses";
         const known = KNOWN[`${set}.${name}`];
-        const drawn = (builders.join(" and ") || "neither") as Drawn;
+        const drawn: Drawn =
+          builders.length === 2
+            ? "mobileFirstClasses and rangeClasses"
+            : (builders[0] ?? "neither");
         if (known !== undefined) {
           if (drawn !== known.builders) {
             wrong.push(

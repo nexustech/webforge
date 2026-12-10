@@ -832,11 +832,6 @@ export function whereOwnColour(
     return "";
   }
   const on = typeof classes === "string" ? () => classes : classes;
-  const own = Object.fromEntries(
-    DEVICES.map((device) => [device, ownColourOn(values, device) ? on(device).trim() : ""]),
-  );
-  const drawn = perDevice({ $responsive: own }, (value) =>
-    typeof value === "string" ? value : "",
-  );
+  const drawn = byDevices((device) => (ownColourOn(values, device) ? on(device).trim() : ""));
   return drawn === "" ? "" : ` ${drawn}`;
 }
