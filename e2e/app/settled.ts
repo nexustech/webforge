@@ -263,7 +263,16 @@ export type Press = {
   readonly landed: boolean | undefined;
   /** The target's box at the press, on its page. */
   readonly box: string;
+  /**
+   * What changed on the page from the watch's start to the press, in order, each with its time in
+   * ms: what a miss moved by (#2275). Tags, Puck ids, attribute names, event types and sizes only:
+   * never an attribute's value or any text.
+   */
+  readonly changes: string;
 };
+
+/** The most changes a press keeps, so a page that keeps changing can't fill a log. */
+const MOST_CHANGES = 60;
 
 /** An error that says the page or its frame went away, as a reload or a closed window does. */
 const PAGE_GONE =
@@ -278,13 +287,15 @@ const PAGE_GONE =
  *
  * A click that {@link settled} and {@link stillForFrames} passed has still, once in about 40 runs
  * on Linux CI, selected the element below its target (#2130, #2263): this says whether the press
- * itself landed there.
+ * itself landed there. With it, what changed on the page meanwhile (a node added, an attribute set,
+ * a picture loaded, a scroll, a section resized), by observers and listeners that read no box until
+ * the press, so a miss names what moved its target (#2275).
  */
 export async function watchPress(
   target: Locator,
 ): Promise<() => Promise<Press | null | undefined>> {
   const watch = await target.evaluateHandle(
-    (element, { wrapper, attribute }) => {
+    (element, { wrapper, attribute, most }) => {
       const owner = (node: Element) => node.closest(wrapper)?.getAttribute(attribute) ?? null;
       const named = (node: Element) => {
         const tag = node.tagName.toLowerCase();
@@ -296,6 +307,47 @@ export async function watchPress(
       };
       // Read now: a target drawn anew before the press is told by its wrapper's id.
       const targetOwner = owner(element);
+      const page = element.ownerDocument;
+      // What changes on the page until the press, without reading a box before it: a box read
+      // lays the page out, and that alone has hidden a miss (#2263).
+      const start = performance.now();
+      const ms = () => Math.round(performance.now() - start);
+      const changes: string[] = [];
+      const note = (change: string) => {
+        if (changes.length < most) changes.push(`${ms()} ${change}`);
+      };
+      const nameOf = (node: Node | null) =>
+        node === null
+          ? "nothing"
+          : node.nodeType === Node.ELEMENT_NODE
+            ? named(node as Element)
+            : node.nodeName;
+      const mutations = new MutationObserver((records) => {
+        for (const each of records) {
+          const what =
+            each.type === "attributes"
+              ? ` @${each.attributeName}`
+              : each.type === "childList"
+                ? ` +${each.addedNodes.length} -${each.removedNodes.length}`
+                : "";
+          note(`${each.type} ${nameOf(each.target)}${what}`);
+        }
+      });
+      mutations.observe(page, { subtree: true, childList: true, attributes: true });
+      const onEvent = (event: Event) =>
+        note(`${event.type} ${nameOf(event.target as Node | null)}`);
+      const events = ["load", "error", "scroll"];
+      for (const type of events) page.addEventListener(type, onEvent, { capture: true });
+      const sizes = new ResizeObserver((entries) => {
+        for (const each of entries) {
+          const { width, height } = each.contentRect;
+          note(`resize ${nameOf(each.target)} ${Math.round(width)} × ${Math.round(height)}`);
+        }
+      });
+      sizes.observe(page.documentElement);
+      for (const section of page.querySelectorAll(`${wrapper}`)) {
+        if (section.parentElement?.closest(wrapper) === null) sizes.observe(section);
+      }
       const state = {
         press: null as {
           x: number;
@@ -303,6 +355,7 @@ export async function watchPress(
           hit: string;
           landing: Landing | null;
           box: readonly number[];
+          changes: string;
         } | null,
         stop: () => {},
       };
@@ -329,14 +382,20 @@ export async function watchPress(
                   connected: element.isConnected,
                 },
           box: [rect.x, rect.y, rect.width, rect.height],
+          changes: `${changes.join(" | ") || "nothing"}, then the press at ${ms()} (scrolled ${Math.round(page.defaultView?.scrollY ?? 0)})`,
         };
       };
       const document = element.ownerDocument;
       document.addEventListener("pointerdown", record, { capture: true });
-      state.stop = () => document.removeEventListener("pointerdown", record, { capture: true });
+      state.stop = () => {
+        document.removeEventListener("pointerdown", record, { capture: true });
+        mutations.disconnect();
+        sizes.disconnect();
+        for (const type of events) page.removeEventListener(type, onEvent, { capture: true });
+      };
       return state;
     },
-    { wrapper: COMPONENT, attribute: COMPONENT_ATTRIBUTE },
+    { wrapper: COMPONENT, attribute: COMPONENT_ATTRIBUTE, most: MOST_CHANGES },
   );
   return async () => {
     const press = await watch
@@ -360,6 +419,7 @@ export async function watchPress(
       hit: press.hit,
       landed: press.landing === null ? false : landsOn(press.landing),
       box: `${x}, ${y} ${width} × ${height}`,
+      changes: press.changes,
     };
   };
 }
