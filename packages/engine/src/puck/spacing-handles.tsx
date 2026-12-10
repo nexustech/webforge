@@ -237,12 +237,13 @@ export function pageSize(document: PageDocument): {
   const view = document.documentElement;
   const page = view.getBoundingClientRect();
   const sections = document.querySelector(ROOT_DROP_ZONE);
+  const zone = sections?.getBoundingClientRect();
   const content =
-    sections === null
+    sections === null || zone === undefined
       ? { width: page.width, height: page.height }
       : {
-          width: sections.getBoundingClientRect().left - page.left + sections.scrollWidth,
-          height: sections.getBoundingClientRect().top - page.top + sections.scrollHeight,
+          width: zone.left - page.left + sections.scrollWidth,
+          height: zone.top - page.top + sections.scrollHeight,
         };
   return {
     width: Math.max(content.width, view.clientWidth),

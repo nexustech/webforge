@@ -33,9 +33,17 @@ let pickers: GripPicker[];
 let breakpoint: Breakpoint = "desktop";
 
 /** Shows the handles of a Section whose padding is `padding`, drawn with `style` around `inside`. */
-function show(padding: unknown, style = "padding: 64px 16px; margin: 0", inside = "") {
-  // As Puck draws it: the element inside a wrapper of its own.
-  document.body.innerHTML = `<div data-puck-component="s"><section style="${style}">${inside}</section></div>`;
+function show(
+  padding: unknown,
+  style = "padding: 64px 16px; margin: 0",
+  inside = "",
+  inRootZone = false,
+) {
+  // As Puck draws it: the element inside a wrapper of its own, on a page in Puck's root drop zone.
+  const section = `<div data-puck-component="s"><section style="${style}">${inside}</section></div>`;
+  document.body.innerHTML = inRootZone
+    ? `<div data-puck-dropzone="root:default-zone">${section}</div>`
+    : section;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -475,7 +483,7 @@ describe("spacing handles (1.32)", () => {
       });
     });
 
-    it("leaves a section above the page's end its room below, though the page's root is as tall as the view", () => {
+    it("gives a section above the page's end its room below, though the page's root is as tall as the view", () => {
       // The root's box, 748 px, would put every section below the first screen on the page's end.
       const above = { left: 0, top: 1000, width: 1135, height: 400 };
       const bottom = pageSize(page()).height - (above.top + above.height);
@@ -492,6 +500,32 @@ describe("spacing handles (1.32)", () => {
     it("is the root's box with no drop zone, such as a page drawn outside Puck", () => {
       expect(pageSize(page(null))).toEqual({ width: 1135, height: 748 });
     });
+  });
+
+  it("leaves a section's bottom grips off the edge where the page's sections reach below it, though its root is as tall as the view (#2242)", () => {
+    // A section 1000 to 1400 px down a page whose root, as in the canvas, is as tall as the view,
+    // 748 px, its sections in Puck's root drop zone reaching 2000 px.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return this.tagName === "SECTION"
+        ? new DOMRect(0, 1000, 1135, 400)
+        : new DOMRect(0, 0, 1135, 748);
+    });
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      return this.matches('[data-puck-dropzone="root:default-zone"]') ? 2000 : 748;
+    });
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(1135);
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1135);
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(748);
+    try {
+      show({}, "padding: 64px 24px; margin: 0", "", true);
+      const box = host.querySelector<HTMLElement>(".wf-padding-grips");
+      // Its sides are the page's edges; below it, 600 px of the page.
+      expect(box?.dataset["edge"]?.split(" ").sort()).toEqual(["left", "right"]);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("reads the value of the device the canvas shows", () => {
@@ -1189,5 +1223,49 @@ describe("useAddPlace (#1826)", () => {
     expect(measured.mock.calls.length).toBe(first + 1);
     expect(mutations.map((record) => record.attributeName)).toEqual(["style"]);
     watched.disconnect();
+  });
+
+  /**
+   * A section ending 900 px down the page, with no bottom padding, so its + goes below it where the
+   * page has room: in Puck's root drop zone, which reaches `reach` down, on a page whose own scroll
+   * size the canvas's chrome has grown to 1200.
+   */
+  function onPageReaching(reach: number): void {
+    document.body.innerHTML =
+      '<div data-puck-dropzone="root:default-zone"><div data-puck-component="s"><section style="padding-bottom: 0"></section></div></div>';
+    const zone = document.querySelector<HTMLElement>('[data-puck-dropzone="root:default-zone"]');
+    const section = document.querySelector("section");
+    if (zone === null || section === null) throw new Error("no page");
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === section) return new DOMRect(0, 100, 1000, 800);
+      if (this === zone || this === document.documentElement) return new DOMRect(0, 0, 1000, 600);
+      return new DOMRect(0, 0, 0, 0);
+    });
+    vi.spyOn(zone, "scrollHeight", "get").mockReturnValue(reach);
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(1200);
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(600);
+  }
+
+  it("goes below a section only where the page's content reaches below it, never by the page's scroll size (#2242)", async () => {
+    // The sections end at this one: no room below, though the chrome has grown the scroll size.
+    onPageReaching(900);
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    addRoot = createRoot(outer);
+    act(() => addRoot.render(<AddOf shown />));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(document.querySelector(".wf-add")?.hasAttribute("data-outside")).toBe(false);
+  });
+
+  it("goes below a section where the page's content has room for it there", async () => {
+    onPageReaching(1200);
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    addRoot = createRoot(outer);
+    act(() => addRoot.render(<AddOf shown />));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(document.querySelector(".wf-add")?.hasAttribute("data-outside")).toBe(true);
   });
 });
