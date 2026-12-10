@@ -86,10 +86,12 @@ export function ToggleGroupItem({
       onClick?.(event);
     },
   };
-  if (shown === undefined)
+  // An option that can be off keeps its tooltip, closed while there's nothing to say, so going
+  // off and on doesn't remount it.
+  if (tooltip === undefined && unavailable === undefined)
     return <ToggleGroupPrimitive.Item {...item}>{children}</ToggleGroupPrimitive.Item>;
   return (
-    <Tooltip {...root}>
+    <Tooltip {...(shown === undefined ? { open: false, onOpenChange: () => undefined } : root)}>
       {/* The item outside, the tooltip's trigger inside: each sets `data-state`, and the item's
           ("on") must win, as its look follows it. */}
       <ToggleGroupPrimitive.Item {...item} asChild>

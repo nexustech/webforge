@@ -491,7 +491,7 @@ describe("registerLookCommands (2.27)", () => {
         { ...session.ui.getState(), nodeId: "note", others: ["column"] },
         false,
       ),
-    ).toBe("Several are selected: select just one first.");
+    ).toBe("More than one selected: select just one first.");
   });
 
   it("says a child item is styled through what holds it, on a page and in a linked copy (#1815)", () => {

@@ -173,7 +173,9 @@ function AddButton({
       type="button"
       size="sm"
       variant="ghost"
-      // Relative: the canvas's drag handle covers the button.
+      // The row's width, through its tooltip's wrapper (#2187): its hover, its click and the
+      // canvas's drag handle reach across the row. Relative: the drag handle covers the button.
+      place="w-full"
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
       unavailable={why ?? false}
       onClick={() => onAdd(item.type)}

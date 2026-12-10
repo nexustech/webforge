@@ -52,9 +52,12 @@ export function IconField({
     <div className="flex flex-wrap items-center gap-1.5">
       {current === undefined ? null : <LucideIcon name={current} className="size-5 shrink-0" />}
       {/* A long icon name shortens the label rather than widen the panel; a tooltip shows it whole
-          while it's cut, and the accessible name keeps it whole (#1015). */}
-      <WithTooltip tooltip={action} whenCut>
+          while it's cut, and the accessible name keeps it whole (#1015). While the field is off,
+          the button's own tooltip shows it whole, then why: one tooltip, as Radix closes one
+          when another opens (#2187). */}
+      <WithTooltip tooltip={disabledReason === undefined ? action : undefined} whenCut>
         <Button
+          tooltip={disabledReason === undefined ? undefined : action}
           id={id}
           type="button"
           size="sm"

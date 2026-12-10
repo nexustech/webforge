@@ -25,7 +25,7 @@ export const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:bg-muted aria-disabled:bg-muted aria-disabled:hover:bg-muted",
         ghost: "hover:bg-hover aria-disabled:hover:bg-transparent",
-        link: "text-info underline-offset-4 hover:underline",
+        link: "text-info underline-offset-4 hover:underline aria-disabled:hover:no-underline",
       },
       size: {
         default: "h-7 px-2.5",

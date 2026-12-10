@@ -49,11 +49,19 @@ export function registerNotes(
   let last = "";
   const update = () => {
     const layer = selectedLayer(session);
-    const key = `${layer?.id ?? ""}:${layer?.note === undefined}`;
+    const key = `${layer?.id ?? ""}:${layer?.note === undefined}:${(session.ui.getState().others ?? []).length > 0}`;
     if (key === last) return;
     last = key;
+    // Notes are on one element at a time (#2187).
+    const several = (session.ui.getState().others ?? []).length > 0;
     registry.update(COMMAND_IDS.note, {
-      ...availability(layer === undefined ? reason("shell.disabled.noSelection") : undefined),
+      ...availability(
+        layer !== undefined
+          ? undefined
+          : several
+            ? reason("shell.disabled.several")
+            : reason("shell.disabled.noSelection"),
+      ),
       label: t(layer?.note === undefined ? "notes.add" : "notes.edit"),
     });
     registry.update(

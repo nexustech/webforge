@@ -14,7 +14,9 @@ export const shell = {
   // A control that acts on the selected element, with nothing selected.
   "shell.disabled.noSelection": "Nothing selected: select an element first.",
   // A command that acts on one element, with several selected (1.31, #2187).
-  "shell.disabled.several": "Several are selected: select just one first.",
+  "shell.disabled.several": "More than one selected: select just one first.",
+  // A command on the selected element, which isn't on the shown page any more (#2187).
+  "shell.disabled.notOnPage": "Not on this page: select an element on the page first.",
   // A site's command with no site open (#2187).
   "shell.disabled.noSite": "No site open: open or start a site first.",
   // Show or hide a side's panels, with none on that side (#2187).

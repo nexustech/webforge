@@ -252,8 +252,8 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     const reason = () => registry.get("edit.rename")?.disabledReason;
     for (const [id, why] of [
       [copiedNodeId("c1", "t"), "Inside a linked copy: detach the copy to rename this element."],
-      // Found nowhere, as none selected.
-      ["header-logo", "Nothing selected: select an element first."],
+      // Found nowhere on the page.
+      ["header-logo", "Not on this page: select an element on the page first."],
       [null, "Nothing selected: select an element first."],
     ] as const) {
       session.select(id);
@@ -290,16 +290,16 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     // No undo step: the selection is the editor's (U6).
     expect(session.history.entries().map((entry) => entry.label)).toEqual(["Added Heading"]);
 
-    // Off, and why (#1801): inside a linked copy, whose copy finds the others. None for an element
-    // it can't find, nor with nothing selected. The Header's reason is `layers.test.ts`'s.
+    // Off, and why (#1801, #2187): inside a linked copy, whose copy finds the others; an element
+    // it can't find on the page; nothing selected. The Header's reason is `layers.test.ts`'s.
     const reason = () => registry.get("edit.selectSimilar")?.disabledReason;
     for (const [id, why] of [
       [
         copiedNodeId("c1", "t"),
         "Inside a linked copy: select the copy itself to find its other copies.",
       ],
-      // Found nowhere, as none selected.
-      ["header-logo", "Nothing selected: select an element first."],
+      // Found nowhere on the page.
+      ["header-logo", "Not on this page: select an element on the page first."],
       [null, "Nothing selected: select an element first."],
     ] as const) {
       session.select(id);

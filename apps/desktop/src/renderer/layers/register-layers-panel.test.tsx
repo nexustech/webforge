@@ -1,9 +1,9 @@
-import { reason } from "@webforge/i18n";
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { isMac } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import {
   type CollectionId,
   copiedNodeId,

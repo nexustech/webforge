@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { FieldRenderersProvider } from "@webforge/editor-ui";
+import { FieldRenderersProvider, fieldOff } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -90,6 +91,33 @@ describe("the icon field (F-ED-22)", () => {
     expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(
       "Change Icon (croissant)…",
     );
+  });
+
+  it("shows one tooltip while it's off, the name whole and then why, cut short or not (#2187)", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <IconField
+        id="icon"
+        labelId="icon-label"
+        name="icon"
+        field={{ kind: "icon", label: "Icon" }}
+        value="croissant"
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        {...fieldOff(reason("shell.disabled.layoutLocked"))}
+      />,
+    );
+    const change = screen.getByRole("button", { name: /Change Icon \(croissant\)/ });
+    const label = within(change).getByText("Change Icon (croissant)…");
+    Object.defineProperty(label, "scrollWidth", { configurable: true, value: 180 });
+    Object.defineProperty(label, "clientWidth", { configurable: true, value: 120 });
+    await user.hover(change);
+    const tip = await screen.findByRole("tooltip", {}, { timeout: 2000 });
+    expect(tip.textContent).toContain("Change Icon (croissant)…");
+    expect(tip.textContent).toContain(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
+    expect(screen.getAllByRole("tooltip")).toHaveLength(1);
   });
 });
 

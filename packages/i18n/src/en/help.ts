@@ -2,6 +2,8 @@
 export const help = {
   "command.help": "{appName} Help",
   "command.helpForElement": "Help for This Element",
+  // Why it's off for an element whose kind has no help page (#2187).
+  "help.forElement.none": "No help page for this kind of element.",
   "help.button": "Help: {topic}",
   "help.window.title": "{appName} Help",
   "help.topic": "Help: {title}",

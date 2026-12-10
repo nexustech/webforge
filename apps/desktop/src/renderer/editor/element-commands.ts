@@ -130,8 +130,9 @@ export function registerElementCommands(
     }
   });
   const update = () => {
-    // Each off says why (#1010, #2187): an element it can't find counts as none selected.
-    const none = () => reason("shell.disabled.noSelection");
+    // Each off says why (#1010, #2187); the refusals cover nothing selected, so an element they
+    // let through and it can't find isn't on the page.
+    const none = () => reason("shell.disabled.notOnPage");
     const hidable = canHide(session.ui.getState().nodeId);
     registry.update("edit.toggleHidden", {
       ...availability(hidable ? undefined : (hideRefusal(session, locked) ?? none())),

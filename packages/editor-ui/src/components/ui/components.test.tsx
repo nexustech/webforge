@@ -216,6 +216,22 @@ describe("ToggleGroup", () => {
     expect((await screen.findByRole("tooltip")).textContent).toContain(NOTHING_CHANGED);
   });
 
+  it("keeps an option that goes off and on, with no tooltip of its own, the same element (#2187)", () => {
+    const options = (off: boolean) => (
+      <ToggleGroup type="single" defaultValue="desktop">
+        <ToggleGroupItem value="desktop">Desktop</ToggleGroupItem>
+        <ToggleGroupItem value="mobile" unavailable={off && NOTHING_CHANGED}>
+          Mobile
+        </ToggleGroupItem>
+      </ToggleGroup>
+    );
+    const view = render(options(false));
+    const mobile = screen.getByRole("radio", { name: "Mobile" });
+    view.rerender(options(true));
+    expect(screen.getByRole("radio", { name: "Mobile" })).toBe(mobile);
+    expect(mobile.getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
     render(
       <ToggleGroup type="single">
@@ -505,6 +521,45 @@ describe("Tooltip", () => {
       </>,
     );
     expect(screen.getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("keeps a button that can be off in its wrapper, available or not (#1011, #2187)", () => {
+    const view = render(
+      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={false}>
+        U
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Move Up" });
+    expect(button.parentElement?.tagName).toBe("SPAN");
+    view.rerender(
+      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={NOTHING_CHANGED}>
+        U
+      </Button>,
+    );
+    // The same element: going off didn't remount it.
+    expect(screen.getByRole("button", { name: "Move Up" })).toBe(button);
+  });
+
+  it("describes a button in a wrapper by its tooltip while it's open, and keeps the description (#1672)", async () => {
+    render(
+      <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" unavailable={false}>
+        C
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Copy" });
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button);
+    await screen.findByRole("tooltip");
+    // The button, not only the wrapper Radix describes: it's what a screen reader is on.
+    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(description?.textContent).toBe("Copy (Ctrl+C)");
+    // Leaving it, the description stays in the page and only stops describing it: removed as the
+    // focus moved on, it threw a dialog's focus back to the dialog (#1672).
+    await userEvent.tab();
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
+    expect(description?.isConnected).toBe(true);
   });
 
   it("places a button by its tooltip's wrapper while it has one, else by itself (#2187)", () => {

@@ -179,7 +179,7 @@ describe("registerCanvasCommands", () => {
     commands.setLayoutLocked(false);
     commands.setSeveral(true);
     expect(registry.get("edit.editText")?.enabled).toBe(false);
-    expect(reason("edit.editText")).toBe("Several are selected: select just one first.");
+    expect(reason("edit.editText")).toBe("More than one selected: select just one first.");
     commands.setHasSelection(false);
     expect(reason("edit.editText")).toBe("Nothing selected: select an element first.");
   });
