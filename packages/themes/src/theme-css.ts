@@ -631,6 +631,25 @@ export const VALUE_TOKENS = [
   "links",
 ] as const satisfies readonly (keyof ThemeTokens)[];
 
+/** One of {@link VALUE_TOKENS}. */
+type ValueToken = (typeof VALUE_TOKENS)[number];
+
+/**
+ * The default theme's values, which {@link themeShape} gives every theme: each of
+ * {@link VALUE_TOKENS}, and only those, each checked against its token's type. A token added to
+ * the list fails to compile until its value is here.
+ */
+const DEFAULT_VALUES: Pick<ThemeTokens, ValueToken> = {
+  colors: DEFAULT_THEME.colors,
+  scheme: DEFAULT_THEME.scheme,
+  radius: DEFAULT_THEME.radius,
+  border: DEFAULT_THEME.border,
+  effects: DEFAULT_THEME.effects,
+  spacing: DEFAULT_THEME.spacing,
+  typeScale: DEFAULT_THEME.typeScale,
+  links: DEFAULT_THEME.links,
+};
+
 /**
  * A theme's shape (3.2): everything {@link themeCss} needs Tailwind and daisyUI for, with its
  * values ({@link VALUE_TOKENS}) set to the default theme's. Two themes of one shape compile to the
@@ -639,10 +658,9 @@ export const VALUE_TOKENS = [
  * rules, or the fonts the stylesheet loads.
  */
 export function themeShape(tokens: ThemeTokens): ThemeTokens {
-  const values = Object.fromEntries(VALUE_TOKENS.map((token) => [token, DEFAULT_THEME[token]]));
   return {
     ...tokens,
-    ...values,
+    ...DEFAULT_VALUES,
     inverse: inverseColors(DEFAULT_THEME),
     // Its own colours' ids, which its utilities are named for, and the default theme's main colour
     // for each: a value or a name changes no rule.

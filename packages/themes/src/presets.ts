@@ -41,8 +41,9 @@ export const THEME_PRESETS: readonly ThemeTokens[] = [
       "accent-content": WHITE,
       neutral: ok(0.25, 0.02, 265),
       "neutral-content": WHITE,
-      // Its status colours are its own, not the curated themes' (curated/palette.ts): warning is a
-      // little lighter and stronger here, on purpose, so its screenshots stay as they are (#1999).
+      // Its status colours, on purpose, so its screenshots stay as they are (#1999): info, success
+      // and error are the curated themes' (curated/palette.ts); warning is its own, a little
+      // lighter and stronger, with INK on it rather than their dark warning text.
       info: ok(0.45, 0.14, 245),
       "info-content": WHITE,
       success: ok(0.45, 0.12, 150),
@@ -52,7 +53,8 @@ export const THEME_PRESETS: readonly ThemeTokens[] = [
       error: ok(0.48, 0.19, 27),
       "error-content": WHITE,
     },
-    // Inverse sections: near-black, with light brand colours that pass on it too.
+    // Inverse sections: near-black, with light brand colours that pass on it too. Its status
+    // colours here are all its own, not the curated themes' dark ones, and so is the INK on them.
     inverse: {
       "base-100": INK,
       "base-200": ok(0.24, 0.015, 265),
