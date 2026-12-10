@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
-import { coveredAt, settled, stillForFrames } from "./settled.js";
+import { coveredAt, settled, stillForFrames, watchPress } from "./settled.js";
 
 /**
  * The canvas toolbar's size readout, "1600 × 640 @ 100%", or "" before the canvas has measured the
@@ -63,6 +63,30 @@ export async function settledFit(page: Page): Promise<string> {
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";
 }
 
+/**
+ * Clicks `target` with force, and fails if the press landed anywhere but on it, saying where
+ * ({@link watchPress}, #2263).
+ */
+async function pressOn(target: Locator, options: Parameters<Locator["click"]>[0]): Promise<void> {
+  const landed = await watchPress(target);
+  const press = await target.click({ ...options, force: true }).then(landed, async (error) => {
+    // The click's own error is the one to see, whatever reading the press does.
+    await landed().catch(() => undefined);
+    throw error;
+  });
+  if (press === undefined) return;
+  if (press === null) throw new Error("the click on its target didn't reach its target's page");
+  if (press.landed === undefined) {
+    console.log("[press] the click's target was drawn anew, with no Puck wrapper to tell it by");
+    return;
+  }
+  if (!press.landed) {
+    throw new Error(
+      `the click on its target landed at ${press.at} on ${press.hit}, its target at ${press.box}`,
+    );
+  }
+}
+
 /** How long a canvas click settles its target again, at most, if it moves just before the press. */
 const STILL_MS = 15_000;
 
@@ -91,7 +115,9 @@ type CanvasClickOptions = Omit<NonNullable<Parameters<Locator["click"]>[0]>, "fo
  * - and still across two animation frames just before the click, or settled again
  *   ({@link stillForFrames}, #2130).
  *
- * With `settle: false`, only the point is checked, once, and the click is made at once.
+ * With `settle: false`, only the point is checked, once, and the click is made at once. Either way,
+ * the click fails if its press landed anywhere but on `target`, saying where ({@link watchPress},
+ * #2263).
  */
 export async function clickOnCanvas(
   target: Locator,
@@ -115,7 +141,7 @@ export async function clickOnCanvas(
     await target.scrollIntoViewIfNeeded();
     const covered = await coveredAt(target, options.position);
     if (covered !== null) throw new Error(`the click's point on its target hits ${covered}`);
-    await target.click({ ...options, force: true });
+    await pressOn(target, options);
     return;
   }
   const settleTarget = () =>
@@ -138,7 +164,7 @@ export async function clickOnCanvas(
     box = await settleTarget();
   }
   const position = options.position ?? { x: box.width / 2, y: box.height / 2 };
-  await target.click({ ...options, position, force: true });
+  await pressOn(target, { ...options, position });
 }
 
 /**

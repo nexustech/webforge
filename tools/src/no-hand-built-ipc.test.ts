@@ -55,6 +55,7 @@ const PROBES: GritProbes = [
   [["const session = { protocol: { handle: vi.fn() } };"], false],
   [["const deps = { protocol: () => ({ handle: vi.fn() }) };"], false],
   [["const session = { protocol: { handle(scheme: string) { return scheme; } } };"], false],
+  [["const handle = vi.fn();", "feature.register?.({ protocol: { handle } }, () => true);"], false],
   // A function's type, not a function.
   [["type Ipc = { handle: (channel: string) => void };"], false],
   [["const take = (ipc: { handle: (channel: string) => void }) => ipc;"], false],
