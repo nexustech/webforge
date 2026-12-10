@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { appEvents } from "../shared/ipc/app.js";
 import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
@@ -79,7 +80,7 @@ describe("createSiteSwitch", () => {
       requestFlush: async () => undefined,
       capture: async () => undefined,
       recent: { saveThumbnail: async () => undefined },
-      tellWindow: (channel) => told.push(channel),
+      tellWindow: (event) => told.push(event.channel),
     });
     withWindow.switches.chosen();
     withWindow.switches.asking();
@@ -93,10 +94,10 @@ describe("createSiteSwitch", () => {
   });
 
   it("tells the window only the project's events, never another channel (#1788)", () => {
-    type Channel = Parameters<NonNullable<SiteSwitchOptions["tellWindow"]>>[0];
-    expectTypeOf<Channel>().toEqualTypeOf<"project:chosen" | "project:asking">();
+    type Told = Parameters<NonNullable<SiteSwitchOptions["tellWindow"]>>[0];
+    expectTypeOf<Told["channel"]>().toEqualTypeOf<"project:chosen" | "project:asking">();
     const tellWindow: NonNullable<SiteSwitchOptions["tellWindow"]> = () => undefined;
-    // @ts-expect-error: another domain's channel isn't the window's to be told here.
-    tellWindow("app:flush");
+    // @ts-expect-error: another domain's event isn't the window's to be told here.
+    tellWindow(appEvents.flushRequest);
   });
 });

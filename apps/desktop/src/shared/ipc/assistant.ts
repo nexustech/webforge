@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema } from "./project.js";
 
 /**
@@ -656,7 +657,7 @@ export const assistantChannels = {
 /** Messages the main process sends the editor window. Its preload checks each one's arguments. */
 export const assistantEvents = {
   event: { channel: "assistant:event", args: z.tuple([eventSchema]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.assistant` (ADR 0026 §7). */
 export interface AssistantApi {
