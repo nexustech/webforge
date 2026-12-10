@@ -1,5 +1,7 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import { sizeWindow as sizeAndZoom } from "./fits.js";
 import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
 
 // The editor's own menus in the title bar, on Windows and Linux; macOS uses the system's menu bar
 // (LF-13), which menu-bar-keys.spec.ts covers.
@@ -200,6 +202,25 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
     await page.keyboard.press("Escape");
     await expect(box).toBeHidden();
   }
+});
+
+test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%, none at 100% (#2256)", async () => {
+  // fits.ts zooms through the editor's own preferences, as the keys do, so the editor draws that
+  // zoom: dialog-fit's zoomed rounds see the View people see there.
+  const view = page.getByRole("menu", { name: "View" });
+  const reset = view.getByRole("menuitem", { name: /^Reset Interface Zoom/ });
+  await sizeAndZoom(app, page, { width: 960, height: 600, zoom: 1.25 });
+  expect(await page.evaluate(() => window.innerWidth)).toBe(768);
+  await openTitleBarMenu(page, "View");
+  await expect(reset).toBeVisible();
+  await expect(reset).not.toHaveAttribute("aria-disabled", "true");
+  await closeTitleBarMenus(page);
+  await sizeAndZoom(app, page, { width: 960, height: 600 });
+  expect(await page.evaluate(() => window.innerWidth)).toBe(960);
+  await openTitleBarMenu(page, "View");
+  await expect(view.getByRole("menuitem", { name: /^Zoom Out Interface/ })).toBeVisible();
+  await expect(reset).toHaveCount(0);
+  await closeTitleBarMenus(page);
 });
 
 test("lists Edit in its groups, and the site's settings, theme and stylesheet under Site (#1016)", async () => {
