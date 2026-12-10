@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { DRAWER_ITEM, RICH_TEXT } from "@webforge/engine/puck-dom";
+import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
@@ -53,7 +54,9 @@ async function expectSteps(labels: string[], current: string): Promise<void> {
 /** Waits until the history's coalescing window (1 s) has passed, as a pause in typing would. */
 async function pauseTyping(): Promise<void> {
   const start = await page.evaluate(() => Date.now());
-  await expect.poll(() => page.evaluate(() => Date.now())).toBeGreaterThan(start + 1_200);
+  await expect
+    .poll(() => page.evaluate(() => Date.now()))
+    .toBeGreaterThan(start + COALESCE_WINDOW_MS + 200);
 }
 
 const left = () => page.getByRole("region", { name: "Left panels" });
@@ -237,21 +240,72 @@ test.describe("Puck canvas with Webforge history", () => {
         MessagePort.prototype.postMessage = post;
       };
     });
+    // The text exactly, its spaces too: `toHaveText` would read "it. " as "it." (#2241).
+    const text = () =>
+      canvas()
+        .locator(".site-text")
+        .evaluate((element) => element.textContent);
+    // Each typed key's time, as the editor times the pauses in typing: by its keydown, in the
+    // canvas, not by when the busy page got round to it (typing-pauses.ts, #307).
+    await canvas()
+      .locator("body")
+      .evaluate((body) => {
+        const frame = body.ownerDocument.defaultView as (Window & { keyTimes?: number[] }) | null;
+        if (frame === null) return;
+        const times: number[] = [];
+        frame.keyTimes = times;
+        frame.addEventListener(
+          "keydown",
+          (event) => {
+            if ([...event.key].length === 1) times.push(event.timeStamp);
+          },
+          { capture: true },
+        );
+      });
     try {
       await page.keyboard.type(" Indeed.", { delay: 20 });
       // Puck has passed the last keystrokes on (after 50 ms), but React hasn't rendered them yet.
       await new Promise((resolve) => setTimeout(resolve, 300));
       await page.keyboard.press("ControlOrMeta+z");
-      await expect(canvas().locator(".site-text")).toHaveText(STARTER_TEXT);
+      // The first Undo has taken back the typing's last step, wherever a pause split it.
+      await expect.poll(text).not.toBe(`${STARTER_TEXT} Indeed.`);
     } finally {
       await page.evaluate(() =>
         (window as { restorePostMessage?: () => void }).restorePostMessage?.(),
       );
     }
 
-    await expectSteps(["Edited Text text"], "Opened page");
-    await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(canvas().locator(".site-text")).toHaveText(`${STARTER_TEXT} Indeed.`);
+    // How many steps the typing made. A gap between keystrokes longer than the history's coalescing
+    // window (the editor's TYPING_PAUSE_MS) starts a new one, timed by the keystrokes (#307). So the
+    // typing makes one step, and one more for each such gap at most, as a slow runner's (#2241).
+    // With no such gap, exactly one: keystrokes split by when they arrived (#307, PR #308) or at a
+    // word fail.
+    const keyTimes = await canvas()
+      .locator("body")
+      .evaluate(
+        (body) =>
+          (body.ownerDocument.defaultView as (Window & { keyTimes?: number[] }) | null)?.keyTimes ??
+          [],
+      );
+    const gaps = keyTimes
+      .slice(1)
+      .map((time, index) => Math.round(time - (keyTimes[index] ?? time)));
+    const pauses = gaps.filter((gap) => gap > COALESCE_WINDOW_MS).length;
+    const labels = await steps().allTextContents();
+    const typing = labels.length - 1;
+    const made = `the typing made ${typing} steps (${labels.join(", ")}), its gaps ${gaps.join(", ")} ms`;
+    expect(typing, made).toBeGreaterThanOrEqual(1);
+    expect(typing, made).toBeLessThanOrEqual(1 + pauses);
+    await expectSteps(
+      Array(typing).fill("Edited Text text"),
+      typing === 1 ? "Opened page" : "Edited Text text",
+    );
+    // The rest of the typing, undone; then all of it, redone.
+    for (let more = 1; more < typing; more += 1) await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(text).toBe(STARTER_TEXT);
+    await expect(currentStep()).toHaveText("Opened page");
+    for (let step = 0; step < typing; step += 1) await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(text).toBe(`${STARTER_TEXT} Indeed.`);
   });
 
   test("runs a second Ctrl/Cmd+Z after the first when both follow typing at once", async () => {

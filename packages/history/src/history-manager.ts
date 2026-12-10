@@ -61,6 +61,13 @@ export type HistoryState<S> = {
   readonly transaction: string | null;
 };
 
+/**
+ * How long after an edit the next one of the same kind joins its undo step: the history's default
+ * coalescing window, in ms. The editor's pause in typing that starts a new step is as long
+ * (`TYPING_PAUSE_MS`), and the E2E tests time typing against it.
+ */
+export const COALESCE_WINDOW_MS = 1000;
+
 /** Options of {@link HistoryManager.run}. */
 export type RunOptions<S> = {
   /**
@@ -149,7 +156,7 @@ type BaseOptions<D> = {
    * large page's insert-and-delete steps reach long before 200 entries would.
    */
   readonly maxBytes?: number;
-  /** Default coalescing window in ms. Default 1000. */
+  /** Default coalescing window in ms. Default {@link COALESCE_WINDOW_MS}. */
   readonly coalesceWindowMs?: number;
   /** Clock, injectable for tests. */
   readonly now?: () => number;
@@ -243,7 +250,7 @@ function historyManagerWith<D extends Objectish, S>(
 ): HistoryManager<D, S> {
   const limit = options.limit ?? 200;
   const maxBytes = options.maxBytes ?? 50 * 1024 * 1024;
-  const defaultWindow = options.coalesceWindowMs ?? 1000;
+  const defaultWindow = options.coalesceWindowMs ?? COALESCE_WINDOW_MS;
   const now = options.now ?? Date.now;
 
   const { finish } = options;
