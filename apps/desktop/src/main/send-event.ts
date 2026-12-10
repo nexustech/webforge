@@ -4,7 +4,7 @@ import type { EventArgs, IpcEvent } from "../shared/ipc-event.js";
 // the lint at a `webContents.send` anywhere else in main, so every message is typed by its event.
 
 /** A window main can send a message to: a `BrowserWindow`, or a test's stand-in for one. */
-export interface EventTarget {
+export interface EventWindow {
   readonly webContents: { send(channel: string, ...args: unknown[]): void };
 }
 
@@ -13,7 +13,7 @@ export interface EventTarget {
  * With no window (`undefined`, `null`) it does nothing, as a window that has closed can't hear it.
  */
 export function sendEvent<E extends IpcEvent>(
-  target: EventTarget | null | undefined,
+  target: EventWindow | null | undefined,
   event: E,
   ...args: EventArgs<E>
 ): void {
