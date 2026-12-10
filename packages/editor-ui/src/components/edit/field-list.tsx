@@ -9,7 +9,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../ui/context-menu.js";
-import { tipWithReason } from "../ui/disabled-reason.js";
+import { LabelWithReason, reasonsShown, tipWithReason } from "../ui/disabled-reason.js";
 import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
@@ -180,13 +180,26 @@ export function FieldList({
       ) : null}
       {groups.map(({ key, id, label: name, fields: inGroup }, index) => {
         const actions = groupActions?.(id) ?? [];
+        // A run of actions off for one reason shows it once, under the last (UR-13).
+        const actionReasonsShown = reasonsShown(actions, (action) => action.unavailable);
         // Searching shows every group with a match open.
         const open = query !== "" || !closed.includes(key);
         const changed = inGroup.filter(resettable);
         // Marked as its fields are, with words for a screen reader (#1517).
         const dotted = inGroup.some(marked);
+        // Why Reset is off, while it is (#1714, #2251), one reason for its button and its menu's
+        // Reset Group: where a changed option is off by its own `unavailable`, that some options
+        // are off for now, each saying why under it; else that nothing in it is changed.
+        const resetOff =
+          changed.length > 0
+            ? undefined
+            : reason(
+                inGroup.some((field) => field.changed === true && field.disabled === true)
+                  ? "editPanel.group.locked"
+                  : "editPanel.group.reset.nothing",
+              );
         const resetGroup =
-          changed.length > 0 && onResetToDefault !== undefined
+          resetOff === undefined && onResetToDefault !== undefined
             ? () =>
                 onResetToDefault(
                   changed.map((field) => field.name),
@@ -212,10 +225,10 @@ export function FieldList({
                 (field) =>
                   field.disabled !== true && copied.values.get(field.name)?.kind === field.kind,
               );
-        // Why Paste or Reset is off, while it is (#1714): where what would change is a field that's
-        // off by its own `unavailable` (List style with an icon chosen, hover speed with an instant
+        // Why Paste is off, while it is (#1714): where what would change is a field that's off by
+        // its own `unavailable` (List style with an icon chosen, hover speed with an instant
         // effect, a badge on a plan that isn't featured), it says some options are off for now,
-        // each saying why under it, not that nothing fits or changed.
+        // each saying why under it, not that nothing fits.
         const fitsLocked =
           copied !== null &&
           inGroup.some(
@@ -228,9 +241,6 @@ export function FieldList({
             : fitsLocked
               ? "editPanel.group.locked"
               : "editPanel.group.paste.notHere";
-        const resetWhy = inGroup.some((field) => field.changed === true && field.disabled === true)
-          ? "editPanel.group.locked"
-          : "editPanel.group.reset.nothing";
         const paste =
           onPaste === undefined || copied === null || pasted.length === 0
             ? undefined
@@ -254,7 +264,9 @@ export function FieldList({
                   "sticky top-0 z-10 bg-panel shadow-[0_1px_0_var(--color-border)] hover:bg-[color-mix(in_oklab,var(--color-panel),var(--color-foreground)_6%)]",
               )}
             >
-              <ContextMenu>
+              {/* Not modal: a modal menu hides the rest of the window from screen readers while its
+                  controls stay focusable (axe: aria-hidden-focus). */}
+              <ContextMenu modal={false}>
                 <ContextMenuTrigger asChild>
                   <button
                     id={`${bodyId}-title`}
@@ -304,22 +316,35 @@ export function FieldList({
                   </button>
                 </ContextMenuTrigger>
                 <ContextMenuContent>
-                  <ContextMenuItem disabled={resetGroup === undefined} onSelect={resetGroup}>
-                    {t("editPanel.resetGroup")}
-                  </ContextMenuItem>
+                  {/* Only where the panel can reset: never an item that's on and does nothing. */}
+                  {onResetToDefault === undefined ? null : (
+                    // With nothing to put back, greyed out, its reason a tooltip (UR-15).
+                    <ContextMenuItem
+                      unavailable={resetOff}
+                      reasonAs="tooltip"
+                      onSelect={resetGroup}
+                    >
+                      {t("editPanel.resetGroup")}
+                    </ContextMenuItem>
+                  )}
                   <ContextMenuItem onSelect={() => onToggleAll(all)}>
                     {all.every((each) => !closed.includes(each))
                       ? t("editPanel.collapseAll")
                       : t("editPanel.expandAll")}
                   </ContextMenuItem>
                   {actions.length === 0 ? null : <ContextMenuSeparator />}
-                  {actions.map((action) => (
+                  {actions.map((action, index) => (
                     <ContextMenuItem
                       key={action.label}
-                      disabled={action.enabled === false}
+                      unavailable={action.unavailable}
+                      reasonShown={actionReasonsShown[index]}
                       onSelect={() => action.onSelect()}
                     >
-                      {action.label}
+                      <LabelWithReason
+                        name={action.label}
+                        reason={action.unavailable}
+                        shown={actionReasonsShown[index] ?? true}
+                      />
                     </ContextMenuItem>
                   ))}
                 </ContextMenuContent>
@@ -340,7 +365,7 @@ export function FieldList({
                 <GroupButton
                   label={t("editPanel.group.reset", { group: name })}
                   onClick={resetGroup}
-                  why={reason(resetWhy)}
+                  why={resetOff}
                 >
                   <RotateCcwIcon />
                 </GroupButton>
