@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
 import { ipcContract } from "../shared/ipc-contract.js";
@@ -33,17 +33,24 @@ function emitter() {
 }
 
 const tempDir = tempDirFactory("webforge-app-");
+// The app trusts the dev server's page when ELECTRON_RENDERER_URL is set (app.ts): unset here,
+// it trusts APP_URL whatever the shell the tests run in sets.
+beforeEach(() => {
+  vi.stubEnv("ELECTRON_RENDERER_URL", undefined);
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
+
+/** The editor's page, as the app loads it unpackaged without a dev server (see below). */
+const APP_URL = "webforge-app://editor/index.html";
 
 /**
  * Electron as far as the app uses it, in a folder of its own for the user's data. `primary` is
  * whether this launch gets the single-instance lock.
  */
-/** The editor's page, as the app loads it. */
-const APP_URL = "webforge-app://editor/index.html";
-
 function fakeElectron(options: { primary?: boolean } = {}) {
   const userData = tempDir();
   const appEvents = emitter();
