@@ -1,41 +1,57 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { cutSelects, cutText } from "./cut-text.js";
+import { editor } from "./editor.js";
 import { openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
-import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
+import {
+  launchDesktopApp,
+  newUserDataDir,
+  removeWhenFree,
+  type WebforgeApp,
+  waitForCanvas,
+} from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { expect, test as fixture } from "./test.js";
 
 // The Edit panel (1.14): the selected element's fields, each change one labelled undo step.
 
-let app: ElectronApplication;
+let app: WebforgeApp;
 let page: Page;
 /** The app's user data, its own for each test: UX-13 restarts the app with it. */
 let userDataDir: string;
+/** An app a test launched again itself (UX-13's restart), which the fixture didn't. */
+let relaunched: WebforgeApp | undefined;
 
-test.beforeEach(async () => {
-  userDataDir = newUserDataDir();
-  app = await launchDesktopApp({ userDataDir });
-  page = await app.firstWindow();
-  // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+/** The fixture (test.ts), each test's app given user data of its own, removed after. */
+const test = fixture.extend({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  launch: async ({}, use) => {
+    userDataDir = newUserDataDir();
+    await use({ userDataDir });
+    void removeWhenFree(userDataDir);
+  },
+});
+
+// The fixture's app and window, launched and closed for each test; Undo History, the left
+// column's second tab after Add, shown.
+test.beforeEach(async ({ app: launched, page: window }) => {
+  app = launched;
+  page = window;
+  relaunched = undefined;
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
 test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(userDataDir);
+  await relaunched?.close();
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 /** The editor's right-hand panels, where the Edit panel is (not Puck's own field UI). */
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 /** The Heading's own colour field, apart from the Appearance group's colours (2.22). */
 const headingColour = () => panel().locator('[data-field="color"]');
 /** A device view in the canvas toolbar (1.15). */
@@ -71,10 +87,7 @@ async function expectTabsClear(where: string): Promise<void> {
  * bottom edge: once it is selected, its quick actions sit over its top edge, below the Header.
  */
 async function selectHeading(): Promise<void> {
-  const heading = canvas().locator(".site-heading");
-  const box = await heading.boundingBox();
-  if (box === null) throw new Error("Heading not visible");
-  await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
+  await editor(page).selectHeading();
 }
 
 test.describe("Edit panel", () => {
@@ -588,7 +601,8 @@ test("remembers the option groups closed for a kind of element, after a restart 
 
   // The same user data, so the same preferences.
   await app.close();
-  app = await launchDesktopApp({ userDataDir });
+  relaunched = await launchDesktopApp({ userDataDir });
+  app = relaunched;
   page = await app.firstWindow();
   await waitForCanvas(page);
   await selectHeading();
