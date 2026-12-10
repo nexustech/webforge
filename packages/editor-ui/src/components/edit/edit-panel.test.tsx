@@ -7,6 +7,7 @@ import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { EditorLevelProvider } from "./editor-level.js";
 import { FieldRenderersProvider } from "./field-context.js";
+import { resetReason } from "./field-row.js";
 import type { FieldAvailability, FieldRendererProps } from "./field-spec.js";
 import { ListField } from "./list-field.js";
 
@@ -180,7 +181,10 @@ describe("EditPanel", () => {
         value: "a",
         options: [{ label: "A", value: "a" }],
         changed: true,
-        disabled,
+        // Off as a field always is: with its reason (FieldAvailability).
+        ...(disabled
+          ? { disabled: true, disabledReason: reason("shell.disabled.layoutLocked") }
+          : {}),
       }) as EditPanelField;
     const props = {
       heading: "Heading",
@@ -767,8 +771,8 @@ describe("disabled fields and fields with an error (R11)", () => {
     expect(
       screen
         .getByRole("menuitem", { name: t("editPanel.resetField") })
-        .hasAttribute("data-disabled"),
-    ).toBe(true);
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
     // The dot says the value is Mobile's own, but doesn't offer to clear it.
     expect(screen.queryByRole("button", { name: /Mobile/ })).toBeNull();
     expect(onReset).not.toHaveBeenCalled();
@@ -1060,10 +1064,35 @@ describe("style field renderers (1.14 part 2)", () => {
     fireEvent.contextMenu(screen.getByText("Gap", { selector: "label" }));
     const reset = await screen.findByRole("menuitem", { name: "Reset to Default" });
     expect(reset.getAttribute("aria-disabled")).toBe("true");
+    // It says why in a tooltip, not under its name (UR-15, #2251).
+    expect(reset.textContent).toBe("Reset to Default");
     await user.keyboard("{Escape}");
     screen.getByLabelText("Gap").focus();
     await user.keyboard("{Meta>}{Escape}{/Meta}");
     expect(onResetToDefault).not.toHaveBeenCalled();
+  });
+
+  it("keeps an off Reset in reach: it takes the focus, opens its tooltip, and Enter does nothing (UR-15)", async () => {
+    const { onResetToDefault, user } = renderStyle();
+
+    fireEvent.contextMenu(screen.getByText("Gap", { selector: "label" }));
+    const reset = await screen.findByRole("menuitem", { name: "Reset to Default" });
+    // A screen reader hears why as its description.
+    const described = reset.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(described)?.textContent).toBe("Already the default.");
+    // The arrow keys reach it, and its tooltip opens as they do.
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(reset);
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Already the default.");
+    // Choosing it does nothing, and the menu stays open.
+    await user.keyboard("{Enter}");
+    expect(onResetToDefault).not.toHaveBeenCalled();
+    expect(screen.getByRole("menuitem", { name: "Reset to Default" })).toBe(reset);
+    // Escape closes the tooltip, then the menu (WCAG 1.4.13: the tooltip goes first).
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("groups the fields by what they set, each group closing and opening (UX-13)", async () => {
@@ -1115,7 +1144,11 @@ describe("style field renderers (1.14 part 2)", () => {
       id === "spacing"
         ? [
             { label: "Apply Look to Every Section on This Page", onSelect: apply },
-            { label: "Apply Look to Every Section on the Site", enabled: false, onSelect: apply },
+            {
+              label: "Apply Look to Every Section on the Site",
+              unavailable: reason("shell.disabled.layoutLocked"),
+              onSelect: apply,
+            },
           ]
         : [],
     );
@@ -1125,6 +1158,7 @@ describe("style field renderers (1.14 part 2)", () => {
         fields={styleFields}
         onChange={vi.fn()}
         onCommit={vi.fn()}
+        onResetToDefault={vi.fn()}
         groupActions={groupActions}
       />,
     );
@@ -1134,15 +1168,56 @@ describe("style field renderers (1.14 part 2)", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Spacing" }));
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
+      // Off with nothing changed, saying so in its tooltip (UR-15, #2251).
       "Reset Group to Default",
       "Collapse All",
       "Apply Look to Every Section on This Page",
-      "Apply Look to Every Section on the Site",
+      "Apply Look to Every Section on the SiteThe layout is locked in Content mode: switch to Design mode to change it.",
     ]);
     expect(items[3]?.getAttribute("aria-disabled")).toBe("true");
+    // Off with its reason, under its name and as its description (#2251).
+    expect(items[3]?.getAttribute("aria-description")).toBe(
+      "The layout is locked in Content mode: switch to Design mode to change it.",
+    );
     await user.click(screen.getByRole("menuitem", { name: /on This Page/ }));
     expect(apply).toHaveBeenCalledOnce();
     expect(groupActions).toHaveBeenCalledWith("options");
+  });
+
+  it("shows a reason its actions share once, and no Reset where the panel can't reset (#2251)", async () => {
+    const locked = reason("shell.disabled.layoutLocked");
+    render(
+      <EditPanel
+        heading="Section"
+        fields={styleFields}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        groupActions={(id) =>
+          id === "spacing"
+            ? [
+                { label: "Apply Look to This Page", unavailable: locked, onSelect: vi.fn() },
+                { label: "Apply Look to the Site", unavailable: locked, onSelect: vi.fn() },
+              ]
+            : []
+        }
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: "Style" }));
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Spacing" }));
+    const items = await screen.findAllByRole("menuitem");
+    // No Reset Group: nothing could act on it. The run's reason shows once, under the last (UR-13),
+    // and describes both.
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Collapse All",
+      "Apply Look to This Page",
+      `Apply Look to the Site${locked}`,
+    ]);
+    expect(items.slice(1).map((item) => item.getAttribute("aria-description"))).toEqual([
+      locked,
+      locked,
+    ]);
   });
 
   it("shows only the fields whose name has the searched text, and Esc clears it (UX-13)", async () => {
@@ -1707,6 +1782,48 @@ describe("Advanced tab and checked text fields (F-ED-11)", () => {
 
     expect(input.value).toBe("");
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("Reset's reason and menu (#2251)", () => {
+  const locked = reason("shell.disabled.layoutLocked");
+  const field = (changes: Partial<EditPanelField>) =>
+    ({
+      name: "corners",
+      kind: "text",
+      label: "Corners",
+      group: "content",
+      value: "a",
+      ...changes,
+    }) as EditPanelField;
+
+  it("says it's already the default before why the option is off, which Reset wouldn't change", () => {
+    expect(resetReason(field({}))).toBe("Already the default.");
+    expect(resetReason(field({ disabled: true, disabledReason: locked }))).toBe(
+      "Already the default.",
+    );
+    expect(resetReason(field({ resetLabel: "Reset to Theme's Look" }))).toBe(
+      "Already the theme's look.",
+    );
+    // Changed: its own reason while it's off, none while it's on.
+    expect(resetReason(field({ changed: true, disabled: true, disabledReason: locked }))).toBe(
+      locked,
+    );
+    expect(resetReason(field({ changed: true }))).toBeUndefined();
+  });
+
+  it("opens no menu on an option's label where the panel can't reset", () => {
+    render(
+      <EditPanel
+        heading="Heading"
+        fields={[field({ changed: true })]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    // Nothing takes the right-click: no menu of its own opens, the system's isn't held back.
+    expect(fireEvent.contextMenu(screen.getByText("Corners", { selector: "label" }))).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 

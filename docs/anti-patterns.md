@@ -243,7 +243,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   - a request the contract refuses comes from the trusted page.
 
   Pin the refusal to the error it should be (`IPC_FAILED`, not any error). The same holds for any layered check: a permission test with valid input, a validation test with full permission.
-- **Found by:** merge review of PR 2261 (`versions-ipc.test.ts`), 10 Dec 2026; merge review of PR 2283 (`project-ipc.test.ts`), 10 Dec 2026.
+- **Found by:** merge review of PR 2261 (`versions-ipc.test.ts`), 10 Dec 2026; merge review of PR 2283 (`project-ipc.test.ts`), 10 Dec 2026; merge review of PR 2293 (`product-files.test.ts`: a walk test that the rule's own patterns passed, whether or not the walk skipped `node_modules`), 10 Dec 2026.
 
 ## Planning
 

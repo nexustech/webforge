@@ -1,4 +1,4 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ACTION_BAR,
   CANVAS,
@@ -12,37 +12,33 @@ import {
 import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
+import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { WebforgeApp } from "./launch.js";
 import { colourDistance, screenColours } from "./screen-colour.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { clickSettled, settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // Selection chrome on the canvas (1.12): magenta outlines and the selected element's quick
 // actions, each one labelled undo step.
 
-let app: ElectronApplication;
+let app: WebforgeApp;
 let page: Page;
 
 const STARTER_HEADING = "Welcome to our business";
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+// The fixture's app and window (test.ts), launched and closed for each test; Undo History, the
+// left column's second tab after Add, shown.
+test.beforeEach(async ({ app: launched, page: window }) => {
+  app = launched;
+  page = window;
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const steps = () => editor(page).undoSteps;
 /** A quick action of the selected element (a hovered element shows a bar of its own too). */
 const quickAction = (title: string) =>
   canvas()
@@ -61,10 +57,7 @@ const selectedBar = () =>
  * bottom edge: once it is selected, its quick actions sit over its top edge, below the Header.
  */
 async function selectHeading(): Promise<void> {
-  const heading = canvas().locator("h1");
-  const box = await heading.boundingBox();
-  if (box === null) throw new Error("Heading not visible");
-  await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
+  await editor(page).selectHeading(canvas().locator("h1"));
   await expect(quickAction("Move down")).toBeVisible();
 }
 
@@ -314,7 +307,7 @@ test.describe("keyboard and floating add", () => {
   });
 
   test("Ctrl/Cmd-click selects several elements, deleted together; a plain click one again (1.31)", async () => {
-    const panel = page.getByRole("region", { name: "Right panels" });
+    const panel = editor(page).right;
     await selectHeading();
     await canvas()
       .getByText(STARTER_TEXT)
@@ -350,9 +343,7 @@ test.describe("keyboard and floating add", () => {
       modifiers: ["ControlOrMeta"],
       position: { x: 4, y: box.height - 4 },
     });
-    await expect(
-      page.getByRole("region", { name: "Right panels" }).getByText("2 elements selected"),
-    ).toBeVisible();
+    await expect(editor(page).right.getByText("2 elements selected")).toBeVisible();
 
     await page.keyboard.press("Delete");
 
@@ -412,14 +403,8 @@ test.describe("keyboard and floating add", () => {
     await clickOnCanvas(section, { position: { x: 10, y: box.height - 4 } });
 
     await canvas().getByRole("button", { name: "Add a section here" }).click();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("button", { name: "Section", exact: true })
-      .click();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tab", { name: "Undo History" })
-      .click();
+    await editor(page).left.getByRole("button", { name: "Section", exact: true }).click();
+    await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 
     await expect(steps().first()).toHaveText("Added Section");
     await expect(canvas().locator(".site-section")).toHaveCount(2);
@@ -456,14 +441,8 @@ test.describe("keyboard and floating add", () => {
     await expect(canvas().locator(".wf-tip")).toHaveText("Add a section here");
     await page.mouse.down();
     await page.mouse.up();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("button", { name: "Section", exact: true })
-      .click();
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tab", { name: "Undo History" })
-      .click();
+    await editor(page).left.getByRole("button", { name: "Section", exact: true }).click();
+    await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 
     await expect(steps().first()).toHaveText("Added Section");
     await expect(canvas().locator(".site-section")).toHaveCount(2);
@@ -580,10 +559,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
       await sizeWindow(app, page, each);
       await settledFit(page);
       if (each.scale !== "Fit") {
-        await page
-          .getByRole("toolbar", { name: "Canvas" })
-          .getByRole("combobox", { name: "Zoom" })
-          .selectOption(each.scale);
+        await editor(page).toolbar.getByRole("combobox", { name: "Zoom" }).selectOption(each.scale);
       }
       const before = await editedBarClear(named);
       if (each.wraps === true) expect(before.wrapped).toBe(true);
@@ -648,9 +624,9 @@ test.describe("the backdrop round the page (#1902)", () => {
   /** Points just outside the page's edges that the canvas shows, and the backdrop's colour. */
   const round = () =>
     page.evaluate(
-      ({ scrollerSelector, outside }) => {
+      ({ scrollerSelector, outside, frameSelector }) => {
         const scroller = document.querySelector<HTMLElement>(`.editor__canvas ${scrollerSelector}`);
-        const frame = document.querySelector(".editor__canvas iframe");
+        const frame = document.querySelector(frameSelector);
         const panel = document.querySelector(".canvas-backdrop");
         if (scroller === null || frame === null || panel === null) {
           throw new Error("No canvas, page or backdrop");
@@ -676,7 +652,7 @@ test.describe("the backdrop round the page (#1902)", () => {
           .map(Number);
         return { points, backdrop };
       },
-      { scrollerSelector: CANVAS, outside: OUTSIDE },
+      { scrollerSelector: CANVAS, outside: OUTSIDE, frameSelector: CANVAS_FRAME },
     );
 
   /** Each edge of the page the canvas shows whose colour just outside isn't the backdrop's. */
@@ -703,36 +679,33 @@ test.describe("the backdrop round the page (#1902)", () => {
     { width: 1366, height: 768 },
   ]) {
     for (const theme of ["dark", "light"] as const) {
-      test(`shows the editor's backdrop round the page, ${size.width} × ${size.height}, ${theme}`, async () => {
-        // The editor reads its appearance as it starts: launched again in Light.
-        if (theme !== "dark") {
-          await app.close();
-          app = await launchDesktopApp({ theme });
-          page = await app.firstWindow();
-          await waitForCanvas(page);
-        }
-        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await sizeWindow(app, page, size);
-        const toolbar = page.getByRole("toolbar", { name: "Canvas" });
-        const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
-        const frame = page.locator(".editor__canvas iframe");
-        const faults: string[] = [];
-        for (const device of ["Mobile", "Tablet", "Desktop"]) {
-          await toolbar.getByRole("radio", { name: device }).click();
-          await settledFit(page);
-          faults.push(...(await bands(`${device} at Fit`)));
-          await zoom.selectOption("100%");
-          await settled(frame, "the page", { at: false, scroll: false });
-          faults.push(...(await bands(`${device} at 100%`)));
-          // A page wider than the canvas: the canvas's padding shows past its right edge once
-          // scrolled there.
-          if ((await scrollCanvas(page, "right")) > 0) {
+      test.describe(`${size.width} × ${size.height}, ${theme}`, () => {
+        // The editor reads its appearance as it starts: launched in the theme.
+        test.use({ launch: { theme } });
+        test("shows the editor's backdrop round the page", async () => {
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await sizeWindow(app, page, size);
+          const toolbar = editor(page).toolbar;
+          const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
+          const frame = page.locator(CANVAS_FRAME);
+          const faults: string[] = [];
+          for (const device of ["Mobile", "Tablet", "Desktop"]) {
+            await toolbar.getByRole("radio", { name: device }).click();
+            await settledFit(page);
+            faults.push(...(await bands(`${device} at Fit`)));
+            await zoom.selectOption("100%");
             await settled(frame, "the page", { at: false, scroll: false });
-            faults.push(...(await bands(`${device} at 100%, scrolled right`)));
-            await scrollCanvas(page, "left");
+            faults.push(...(await bands(`${device} at 100%`)));
+            // A page wider than the canvas: the canvas's padding shows past its right edge once
+            // scrolled there.
+            if ((await scrollCanvas(page, "right")) > 0) {
+              await settled(frame, "the page", { at: false, scroll: false });
+              faults.push(...(await bands(`${device} at 100%, scrolled right`)));
+              await scrollCanvas(page, "left");
+            }
           }
-        }
-        expect(faults).toEqual([]);
+          expect(faults).toEqual([]);
+        });
       });
     }
   }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import { waitForCanvas } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
 
 /**
  * axe-core, as `@axe-core/playwright` has it: run in the canvas's own frame, which AxeBuilder's
@@ -34,7 +35,7 @@ type CanvasAxeResults = {
  */
 export async function canvasAxe(page: Page): Promise<CanvasAxeResults> {
   await waitForCanvas(page);
-  const element = await page.locator(".editor__canvas iframe").elementHandle();
+  const element = await page.locator(CANVAS_FRAME).elementHandle();
   const frame = await element?.contentFrame();
   if (frame === null || frame === undefined) throw new Error("No canvas frame");
   // Once its transitions have finished: a colour part-way through one (the theme's arriving on a
