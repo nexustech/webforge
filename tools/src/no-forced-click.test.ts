@@ -1,20 +1,15 @@
-import { spawnSync } from "node:child_process";
-import { copyFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
+import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
 // Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
 // times that on a busy machine, so it sets its own timeout.
 
 const plugin = fileURLToPath(new URL("../biome/no-forced-click.grit", import.meta.url));
-const biome = fileURLToPath(
-  new URL("../../node_modules/@biomejs/biome/bin/biome", import.meta.url),
-);
 
 /** Each probe: the lines of a spec, and whether the plugin refuses them. */
-const PROBES: readonly (readonly [readonly string[], boolean])[] = [
+const PROBES: GritProbes = [
   [["await section.click({ force: true });"], true],
   [["await section.click({ position: { x: 10, y: 4 }, force: true });"], true],
   [["await link.dblclick({ force: true });"], true],
@@ -43,43 +38,8 @@ const DECLARATIONS = [
 
 const folder = tempDirForFile("forced-click-");
 
-/** The probes the plugin reports, by index, linting them with only the plugin's config. */
-function reportedProbes(): number[] {
-  copyFileSync(plugin, join(folder, "no-forced-click.grit"));
-  writeFileSync(
-    join(folder, "biome.json"),
-    JSON.stringify({ root: true, plugins: ["./no-forced-click.grit"] }),
-  );
-  // Each probe in a function of its own, and which probe each line of the file holds (from 1).
-  const lines = [...DECLARATIONS];
-  const probeOfLine: (number | undefined)[] = [undefined, ...DECLARATIONS.map(() => undefined)];
-  for (const [index, [probe]] of PROBES.entries()) {
-    lines.push(`export async function probe${index}() {`);
-    probeOfLine.push(undefined);
-    for (const line of probe) {
-      lines.push(`  ${line}`);
-      probeOfLine.push(index);
-    }
-    lines.push("}");
-    probeOfLine.push(undefined);
-  }
-  writeFileSync(join(folder, "probe.ts"), `${lines.join("\n")}\n`);
-  const run = spawnSync(process.execPath, [biome, "lint", "--reporter=json", "probe.ts"], {
-    cwd: folder,
-    encoding: "utf8",
-  });
-  const report = JSON.parse(run.stdout) as {
-    diagnostics: { category: string; location: { start: { line: number } } }[];
-  };
-  return report.diagnostics
-    .filter((diagnostic) => diagnostic.category === "plugin")
-    .map((diagnostic) => probeOfLine[diagnostic.location.start.line] ?? -1);
-}
-
 describe("the Biome plugin against forced clicks (#2238)", () => {
   it("refuses a forced click, double click or tap, and leaves the rest and a click that says why", () => {
-    const refused = PROBES.flatMap(([, expected], index) => (expected ? [index] : []));
-
-    expect(reportedProbes()).toEqual(refused);
+    expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
   }, 30_000);
 });
