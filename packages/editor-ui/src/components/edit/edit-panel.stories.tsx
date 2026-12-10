@@ -383,6 +383,8 @@ async function openPaddingMenu(canvasElement: HTMLElement): Promise<void> {
     clientX: 40,
     clientY: 120,
   });
+  // The menu is drawn outside the story's root; once it's open, the arrow keys move into it.
+  await within(canvasElement.ownerDocument.body).findByRole("menuitem", { name: /^Reset/ });
   await userEvent.keyboard("{ArrowDown}");
 }
 
@@ -479,6 +481,7 @@ export const GroupMenuWithItemsOff: Story = {
       clientX: 40,
       clientY: 110,
     });
+    await within(canvasElement.ownerDocument.body).findByRole("menuitem", { name: /^Reset Group/ });
     await userEvent.keyboard("{ArrowDown}");
   },
 };

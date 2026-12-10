@@ -5,6 +5,7 @@ import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { fieldTarget } from "../editor/field-target.js";
+import { oneElementRefusal } from "../editor/selection.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, untilFirstUpdate } from "../shell/commands.js";
 import { openHelpWith } from "./HelpCommands.js";
@@ -26,23 +27,25 @@ function elementHelp(): ReadonlyMap<string, HelpTarget> {
 export const helpForElementArea: Area<WindowContext> = {
   id: "helpForElement",
   register: ({ api, session, commands }) => {
-    const selected = (): HelpTarget | undefined => {
+    /** The element selected, found on its page, if one is: never several. */
+    const found = () => {
       const { pageId, nodeId, others = [] } = session.ui.getState();
       if (others.length > 0) return undefined;
-      const target = fieldTarget(
-        session.history.document.getState(),
-        session.library,
-        pageId,
-        nodeId,
-      );
+      return fieldTarget(session.history.document.getState(), session.library, pageId, nodeId);
+    };
+    const selected = (): HelpTarget | undefined => {
+      const target = found();
       return target === undefined ? undefined : elementHelp().get(target.node.type);
     };
-    /** Why it's off, while it is. */
+    /**
+     * Why it's off, while it is: an element found nowhere isn't on the page (#2251), and only one
+     * that is found can be of a kind with no help page.
+     */
     const refusal = (): DisabledReasonText | undefined => {
-      const { nodeId, others = [] } = session.ui.getState();
-      if (nodeId === null) return reason("shell.disabled.noSelection");
-      if (others.length > 0) return reason("shell.disabled.several");
-      return selected() === undefined ? reason("help.forElement.none") : undefined;
+      const target = found();
+      const off = oneElementRefusal(session.ui.getState(), target !== undefined);
+      if (off !== undefined || target === undefined) return off;
+      return elementHelp().has(target.node.type) ? undefined : reason("help.forElement.none");
     };
     // What it was last set to: set again only when that changes.
     let last: DisabledReasonText | undefined | null = null;

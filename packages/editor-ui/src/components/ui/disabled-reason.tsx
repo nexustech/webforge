@@ -65,6 +65,12 @@ export type MenuItemAvailability = {
 };
 
 /**
+ * A menu item has no `disabled` of its own (#2251): it's off through `unavailable`, with its reason,
+ * so it can't be off without one, as a `Button` can't (#2187).
+ */
+export type NoDisabled = { readonly disabled?: never };
+
+/**
  * A plain menu item's {@link MenuItemAvailability}, with where its reason shows: in a line under it
  * (the default), or in a tooltip (UR-15, the Edit panel's Resets, #2251). Off with a tooltip, the
  * item stays focusable: the arrow keys and the pointer reach it and open its tooltip, choosing it

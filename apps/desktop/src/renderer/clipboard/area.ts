@@ -1,6 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
+import { selectionCount } from "../editor/selection.js";
 import { sharedCutConfirmation } from "../editor/shared-confirmations.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { registerLookCommands } from "./apply-look.js";
@@ -27,9 +28,7 @@ export const clipboardCommandsArea: Area<EditorContext> = {
       const stopLock = followLayoutLock(preferences, clipboardCommands.setLayoutLocked);
       // Several selected elements (1.31): Cut and Copy act on one.
       const stopSelection = session.ui.subscribe((ui) =>
-        clipboardCommands.setSelection(
-          ui.nodeId === null ? "none" : (ui.others ?? []).length > 0 ? "several" : "one",
-        ),
+        clipboardCommands.setSelection(selectionCount(ui)),
       );
       return () => {
         stopSelection();

@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, layerOf, setLayerNote } from "../editor/layers.js";
+import { oneElementRefusal, selectionCount } from "../editor/selection.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
@@ -49,19 +50,13 @@ export function registerNotes(
   let last = "";
   const update = () => {
     const layer = selectedLayer(session);
-    const key = `${layer?.id ?? ""}:${layer?.note === undefined}:${(session.ui.getState().others ?? []).length > 0}`;
+    const ui = session.ui.getState();
+    const key = `${layer?.id ?? ""}:${layer?.note === undefined}:${selectionCount(ui)}`;
     if (key === last) return;
     last = key;
-    // Notes are on one element at a time (#2187).
-    const several = (session.ui.getState().others ?? []).length > 0;
+    // Notes are on one element at a time (#2187), one found on the page (#2251).
     registry.update(COMMAND_IDS.note, {
-      ...availability(
-        layer !== undefined
-          ? undefined
-          : several
-            ? reason("shell.disabled.several")
-            : reason("shell.disabled.noSelection"),
-      ),
+      ...availability(oneElementRefusal(ui, layer !== undefined)),
       label: t(layer?.note === undefined ? "notes.add" : "notes.edit"),
     });
     registry.update(
