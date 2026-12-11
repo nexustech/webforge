@@ -352,7 +352,10 @@ export const publishEvents = {
   },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.publish`: publishing's calls to the main process (Phase 4). One method for each of its calls (#1987). */
+/**
+ * `window.webforge.publish`: publishing's calls to the main process (Phase 4). One method for each
+ * of its calls (#1987).
+ */
 export type PublishApi = DomainApi<
   typeof publishChannels,
   {
