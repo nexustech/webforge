@@ -1,7 +1,7 @@
 import { DEFAULT_THEME, type ThemeTokens } from "@webforge/model";
 import { type CatalogueFont, FONT_CATALOGUE, fontFacesFor } from "@webforge/themes";
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { fontsChannels } from "../shared/ipc/fonts.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { FontFetch, FontLibrary } from "./font-library.js";
 import type { ExpectedFont } from "./fonts.js";
@@ -133,7 +133,7 @@ describe("createSiteFonts (2.2, A12)", () => {
     fonts.register(fake.ipc, trustedSender);
 
     expect(makeLibrary).toHaveBeenCalledOnce();
-    expect(fake.channels()).toContain(ipcContract.listFonts.channel);
+    expect(fake.channels()).toContain(fontsChannels.list.channel);
   });
 });
 

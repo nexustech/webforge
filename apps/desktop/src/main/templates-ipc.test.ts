@@ -4,7 +4,7 @@ import { BLANK_TEMPLATE_ID, TEMPLATE_IDS } from "@webforge/templates";
 import { readTemplates } from "@webforge/templates/node";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { templatesChannels } from "../shared/ipc/templates.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { registerTemplatesHandlers } from "./templates-ipc.js";
@@ -18,8 +18,8 @@ function invoker(trusted = true) {
   registerTemplatesHandlers(fake.ipc, trustedSender, readTemplates);
   return () =>
     trusted
-      ? fake.invoke(ipcContract.listTemplates)
-      : fake.invokeFrom("https://elsewhere.example/", ipcContract.listTemplates);
+      ? fake.invoke(templatesChannels.list)
+      : fake.invokeFrom("https://elsewhere.example/", templatesChannels.list);
 }
 
 /** The templates New Site lists: every one the app ships but Blank, which it offers on its own. */
@@ -60,7 +60,7 @@ describe("registerTemplatesHandlers (2.14a)", () => {
     registerTemplatesHandlers(fake.ipc, trustedSender, () =>
       readTemplates().map((folder) => ({ ...folder, thumbnail: "/no/such/thumbnail.png" })),
     );
-    const listed = await fake.invoke(ipcContract.listTemplates);
+    const listed = await fake.invoke(templatesChannels.list);
     expect(listed).toEqual(LISTED.map((id) => expect.objectContaining({ id, thumbnail: null })));
   });
 
@@ -75,7 +75,7 @@ describe("registerTemplatesHandlers (2.14a)", () => {
     const read = vi.fn(() => readTemplates().map((folder) => ({ ...folder, thumbnail })));
     const fake = fakeIpc();
     registerTemplatesHandlers(fake.ipc, trustedSender, read);
-    const list = () => fake.invoke(ipcContract.listTemplates);
+    const list = () => fake.invoke(templatesChannels.list);
 
     const first = await list();
     // Gone from disk: a second list that read it again would have no thumbnail.

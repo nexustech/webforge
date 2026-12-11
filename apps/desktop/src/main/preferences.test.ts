@@ -2,8 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { DEFAULT_PREFERENCES, prefsChannels } from "../shared/ipc/prefs.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import {
@@ -212,17 +211,13 @@ describe("registerPreferencesHandlers", () => {
     const onChange = vi.fn();
     registerPreferencesHandlers(fake.ipc, trustedSender, store, onChange);
 
-    await expect(fake.invoke(ipcContract.getPreferences)).resolves.toEqual(DEFAULT_PREFERENCES);
-    await expect(
-      fake.invoke(ipcContract.setPreferences, { theme: "light" }),
-    ).resolves.toMatchObject({
+    await expect(fake.invoke(prefsChannels.get)).resolves.toEqual(DEFAULT_PREFERENCES);
+    await expect(fake.invoke(prefsChannels.set, { theme: "light" })).resolves.toMatchObject({
       theme: "light",
     });
     expect(store.set).toHaveBeenCalledWith({ theme: "light" });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ theme: "light" }));
     // A request the contract refuses, sent as it is.
-    await expect(fake.invokeRaw(ipcContract.setPreferences, { theme: "blue" })).rejects.toThrow(
-      IPC_FAILED,
-    );
+    await expect(fake.invokeRaw(prefsChannels.set, { theme: "blue" })).rejects.toThrow(IPC_FAILED);
   });
 });

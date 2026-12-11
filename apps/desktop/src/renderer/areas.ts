@@ -1,12 +1,11 @@
 import { addPanelArea } from "./add/area.js";
 import { aiRequestsArea } from "./ai/area.js";
 import { aiAppsArea } from "./ai-apps/area.js";
-import { assistantPanelArea } from "./assistant/area.js";
+import { assistantOverlaysArea, assistantPanelArea } from "./assistant/area.js";
 import { clipboardCommandsArea, styleCommandsArea } from "./clipboard/area.js";
 import { codeTrustArea } from "./code-trust/index.js";
 import { editPanelArea } from "./edit-panel/area.js";
 import type { Area, EditorContext, WindowContext } from "./editor/areas.js";
-import { EDITOR_SERVICES } from "./editor/Editor.js";
 import {
   canvasCommandsArea,
   canvasPointerArea,
@@ -21,11 +20,13 @@ import {
   textToolbarsArea,
 } from "./editor/editor-areas.js";
 import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
-import { CanvasView, SiteWide } from "./editor/window-services.js";
+import { CanvasView, EDITOR_SERVICES, SiteWide } from "./editor/window-services.js";
+import { elementMenuArea } from "./element-menu/area.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
 import { helpForElementArea } from "./help/index.js";
 import { layersPanelArea } from "./layers/area.js";
+import { linksArea } from "./links/area.js";
 import { canvasImagesArea, mediaPanelArea, thumbnailsArea } from "./media/area.js";
 import { canvasNavigationArea } from "./menu/area.js";
 import { notesArea } from "./notes/area.js";
@@ -85,6 +86,10 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
   headerToolbarArea,
   columnsToolbarArea,
   footerToolbarArea,
+  // What the editor draws over the canvas for these areas (#2006).
+  linksArea,
+  assistantOverlaysArea,
+  elementMenuArea,
   // Last: the window's canvas toolbar readout and panels' pointer, connected to each engine (#2006).
   canvasViewArea,
   canvasPointerArea,

@@ -1,6 +1,6 @@
 import { mapEntriesOf } from "@webforge/model";
 import type { z } from "zod";
-import type { ApiOf, IpcChannels, IpcEntry, RequestOf, ResponseOf } from "../../shared/ipc-api.js";
+import type { ApiOf, ArgsOf, IpcChannels, IpcEntry, ResponseOf } from "../../shared/ipc-api.js";
 import {
   type IpcName,
   type IpcRequest,
@@ -83,12 +83,12 @@ export type Call = <N extends IpcName>(name: N, ...args: IpcRequest<N>) => Promi
  */
 export type CallEntry = <E extends IpcEntry>(
   entry: E,
-  ...args: RequestOf<E>
+  ...args: ArgsOf<E>
 ) => Promise<ResponseOf<E>>;
 
 /** Builds a {@link CallEntry} on top of an IPC `invoke` function. */
 export function createCallEntry(invoke: Invoke): CallEntry {
-  return async <E extends IpcEntry>(entry: E, ...args: RequestOf<E>): Promise<ResponseOf<E>> =>
+  return async <E extends IpcEntry>(entry: E, ...args: ArgsOf<E>): Promise<ResponseOf<E>> =>
     // The schema is named as the type argument: inferred from `entry.response`, it would widen to
     // the entry's constraint, and the answer to `unknown`.
     checked<E["response"]>(entry.response, await invoke(entry.channel, ...args));

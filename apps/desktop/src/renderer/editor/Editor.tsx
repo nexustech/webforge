@@ -21,12 +21,7 @@ import {
 import { shallow } from "zustand/shallow";
 import type { CustomDevice } from "../../shared/ipc/prefs.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
-import { BusinessDraftHost } from "../assistant/BusinessDraftHost.js";
-import { RewriteHost } from "../assistant/RewriteHost.js";
-import { CanvasElementMenu } from "../element-menu/CanvasElementMenu.js";
 import { createErrorReporter, type ReportError } from "../error-reporting.js";
-import { RichTextLinkHost } from "../links/RichTextLinkHost.js";
-import { SharedSectionNameDialog } from "../shared-sections/SharedSectionCommands.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { widthOf } from "../shell/canvas-size.js";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
@@ -42,7 +37,6 @@ import {
   usePreferences,
 } from "../shell/preferences-store.js";
 import { REGION_ATTRIBUTE } from "../shell/regions.js";
-import { siteSession } from "../storage/index.js";
 import {
   type Area,
   connectAreas,
@@ -56,6 +50,7 @@ import { CanvasResizeHandles } from "./CanvasResizeHandles.js";
 import { isDialogText } from "./dialog-keys.js";
 import { disposers } from "./disposers.js";
 import { canvasPreviews, createPreviewStore } from "./edit-previews.js";
+import { createEditorOverlays, EditorOverlays } from "./editor-overlays.js";
 import {
   connectEngine,
   currentPage,
@@ -65,17 +60,15 @@ import {
 import { createEngineHost } from "./engine-host.js";
 import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
-import type { Layer } from "./layers.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
-import type { ServiceNeeds, Services } from "./services.js";
+import type { Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
-import type { SharedSectionNaming } from "./shared-sections.js";
 import type { CompileCanvasCss } from "./site-css.js";
 import { homePageDocument, SitePictureStage } from "./site-picture.js";
 import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
-import { CanvasView, SiteWide } from "./window-services.js";
+import { CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -117,17 +110,6 @@ export type EditorProps = {
    * Header or Footer asks, and which Undo and Redo wait for.
    */
   readonly services: Services<WindowContext>;
-};
-
-/**
- * The services the editor reads itself (#2006), listed as an area lists its own: the question
- * before what changes more than the page shown (D7), which deleting or cutting an element of the
- * shared Header or Footer asks and Undo and Redo wait for, and the canvas toolbar's readout, whose
- * edges it draws. The composition root's test checks a provider gives each.
- */
-export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
-  id: "editor",
-  uses: [SiteWide, CanvasView],
 };
 
 /** The View menu's options as the canvas takes them (F-ED-25), but for the editor's level. */
@@ -224,20 +206,16 @@ export function Editor({
   // *Edit* on an image (F-ED-25) opens the Edit panel's image picker: the panel shows, and the
   // field opens it once it is drawn.
   const [imagePicks] = useState(createImagePickRequests);
-  // The layer whose name the rename dialog asks for (F2, or the element menu's Rename).
-  const [renaming, setRenaming] = useState<Layer | null>(null);
   const pickImageRef = useRef((nodeId: string) => {
     panels.show("edit");
     imagePicks.request(nodeId);
   });
   const { history } = session;
   const registry = useCommandRegistry();
-  // The shared-section name the dialog asks for (saving or renaming one), while it is open.
-  const [naming, setNaming] = useState<SharedSectionNaming | null>(null);
-  // What an area's commands open: the dialogs above, and the Edit panel's image picker.
+  // What the areas draw over the canvas (#2006): the element menu, the link popover, their dialogs.
+  const [overlays] = useState(createEditorOverlays);
+  // What an area's commands open of the editor's own: the Edit panel's image picker.
   const [dialogs] = useState<EditorDialogs>(() => ({
-    nameSharedSection: setNaming,
-    rename: setRenaming,
     pickImage: (nodeId) => pickImageRef.current(nodeId),
   }));
   useEffect(() => {
@@ -383,7 +361,9 @@ export function Editor({
   );
 
   // The areas' panels, commands, toolbars and connections to the canvas (2.20, B1), in the order
-  // of the composition root's list. Each follows the mode itself, through the preferences.
+  // of the composition root's list. Each follows the mode itself, through the preferences. A
+  // dependency that changes connects them again, which closes any open overlay: each area makes
+  // its overlay's component as it registers.
   useEffect(
     () =>
       connectAreas(
@@ -399,6 +379,7 @@ export function Editor({
           compileCss,
           editPreviews,
           dialogs,
+          overlays,
           imagePicks,
         },
         services,
@@ -415,6 +396,7 @@ export function Editor({
       compileCss,
       editPreviews,
       dialogs,
+      overlays,
       imagePicks,
       services,
     ],
@@ -424,27 +406,8 @@ export function Editor({
     <div className="editor">
       <CanvasBreadcrumbs session={session} engine={engine} end={breadcrumbsEnd} />
       <SharedRegionBanner session={session} />
-      <RichTextLinkHost session={session} engine={engine} />
       <SitePictureStage app={api.app} draw={drawHomePage} />
-      <RewriteHost
-        session={session}
-        engine={engine}
-        api={api.assistant}
-        sessionId={siteSession()}
-      />
-      <BusinessDraftHost
-        session={session}
-        api={api.assistant}
-        takeAbout={api.project.takeBusinessAbout}
-        sessionId={siteSession()}
-      />
-      <SharedSectionNameDialog session={session} naming={naming} onClose={() => setNaming(null)} />
-      <CanvasElementMenu
-        engine={engine}
-        session={session}
-        renaming={renaming}
-        onRenamingChange={setRenaming}
-      />
+      <EditorOverlays registry={overlays} engine={engine} session={session} />
       {/* A spacing grip's sizes, from a click or Enter on it (#1830). */}
       <GripPicker engine={engine} session={session} flush={() => host.flush()} />
       <div className="editor__stage">

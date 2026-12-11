@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
+import { prefsChannels } from "../shared/ipc/prefs.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
+import { updatesChannels } from "../shared/ipc/updates.js";
 import { allChannels, ipcContract } from "../shared/ipc-contract.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
@@ -325,7 +327,7 @@ describe("startApp", () => {
     await fake.start();
 
     expect(fake.parts.updater).not.toHaveBeenCalled();
-    expect(await fake.invoke(ipcContract.updatesStatus)).toEqual({ state: "idle" });
+    expect(await fake.invoke(updatesChannels.status)).toEqual({ state: "idle" });
   });
 
   it("follows Beta below 1.0.0 and Stable from it, until the person chooses in Settings (5.2)", async () => {
@@ -351,9 +353,9 @@ describe("startApp", () => {
       try {
         await fake.start();
         await vi.waitFor(() => expect(channels).not.toEqual([]));
-        await fake.invoke(ipcContract.setPreferences, { theme: "light" });
-        await fake.invoke(ipcContract.setPreferences, { updateChannel: "stable" });
-        await fake.invoke(ipcContract.setPreferences, { updateChannel: "beta" });
+        await fake.invoke(prefsChannels.set, { theme: "light" });
+        await fake.invoke(prefsChannels.set, { updateChannel: "stable" });
+        await fake.invoke(prefsChannels.set, { updateChannel: "beta" });
       } finally {
         Reflect.deleteProperty(process, "resourcesPath");
         if (platform !== undefined) Object.defineProperty(process, "platform", platform);
@@ -375,8 +377,8 @@ describe("startApp", () => {
       name: "Webforge",
       version: "1.2.3",
     });
-    await fake.invoke(ipcContract.setPreferences, { theme: "light" });
-    await fake.invoke(ipcContract.setPreferences, { theme: "light" });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
 
     expect(window?.setBackgroundColor).toHaveBeenCalledTimes(1);
   });
@@ -396,7 +398,7 @@ describe("startApp", () => {
     expect(window?.setBackgroundColor).toHaveBeenLastCalledWith("#edf0f4");
 
     // A person who chose Dark keeps it, whatever the computer does.
-    await fake.invoke(ipcContract.setPreferences, { theme: "dark" });
+    await fake.invoke(prefsChannels.set, { theme: "dark" });
     expect(window?.setBackgroundColor).toHaveBeenLastCalledWith("#2c3134");
     nativeTheme.emit("updated");
     expect(window?.setBackgroundColor).toHaveBeenCalledTimes(2);
@@ -418,8 +420,8 @@ describe("startApp", () => {
       webPreferences: { zoomFactor: 1.25, sandbox: true, contextIsolation: true },
     });
     expect(window?.setMinimumSize).toHaveBeenCalledWith(1200, 750);
-    await fake.invoke(ipcContract.setPreferences, { interfaceZoom: 1.5 });
-    await fake.invoke(ipcContract.setPreferences, { theme: "light" });
+    await fake.invoke(prefsChannels.set, { interfaceZoom: 1.5 });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
 
     expect(window?.webContents.setZoomFactor).toHaveBeenCalledTimes(1);
     expect(window?.webContents.setZoomFactor).toHaveBeenCalledWith(1.5);

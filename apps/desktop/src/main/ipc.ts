@@ -117,7 +117,10 @@ export function registerDomain<C extends IpcChannels>(
   ipc: Pick<IpcMain, "handle">,
   isTrustedSender: (senderUrl: string) => boolean,
   channels: C,
-  impl: ImplOf<C>,
+  // `NoInfer`: `C` comes from `channels` alone. Inferred from the handlers too, TypeScript widened
+  // a handler's literal answer (`{ status: "failed" }` to `status: string`), which then didn't match
+  // its call's response. A type test in ipc.test.ts fails without it.
+  impl: NoInfer<ImplOf<C>>,
 ): void {
   for (const method of keysOf<keyof C & string>(channels)) {
     registerEntry(ipc, channels[method], isTrustedSender, impl[method]);
