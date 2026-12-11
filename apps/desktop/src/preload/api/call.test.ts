@@ -131,6 +131,28 @@ describe("callsOf (#1987)", () => {
     expect(invoke.mock.calls).toEqual([["test:echo", "hi"], ["test:forget"]]);
   });
 
+  it("leaves an optional argument left out out of the request, as the schema's tuple takes it", async () => {
+    const named = {
+      name: {
+        channel: "test:name",
+        request: z.tuple([z.string(), z.string().optional()]),
+        response: z.null(),
+      },
+    } as const satisfies IpcChannels;
+    const invoke = vi.fn(async () => null);
+    const api = callsOf(createCallEntry(invoke), named);
+
+    // As a caller passes an optional value it may not have (netlify's createSite, its name).
+    const unnamed: string | undefined = undefined;
+    await api.name("site", unnamed);
+    await api.name("site", "Bakery");
+
+    expect(invoke.mock.calls).toEqual([
+      ["test:name", "site"],
+      ["test:name", "site", "Bakery"],
+    ]);
+  });
+
   it("rejects an answer its entry's schema refuses, rather than handing it on", async () => {
     const api = callsOf(
       createCallEntry(async () => 42),

@@ -20,31 +20,6 @@ import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { Command } from "../shell/commands.js";
 
-/**
- * The commands the element menu runs, in its order (1.35). They are the Edit menu's own, so an item
- * has the same label, shortcut, confirmations (D7) and undo step, and is off when its command is.
- */
-export const ELEMENT_MENU_COMMANDS = {
-  duplicate: COMMAND_IDS.duplicate,
-  cut: COMMAND_IDS.cut,
-  copy: COMMAND_IDS.copy,
-  paste: COMMAND_IDS.paste,
-  pasteLinked: COMMAND_IDS.pasteLinked,
-  styleThis: COMMAND_IDS.styleThis,
-  copyStyle: COMMAND_IDS.copyStyle,
-  pasteStyle: COMMAND_IDS.pasteStyle,
-  applyLookOnPage: COMMAND_IDS.applyLookOnPage,
-  applyLookOnSite: COMMAND_IDS.applyLookOnSite,
-  saveShared: COMMAND_IDS.saveSharedSection,
-  detachShared: COMMAND_IDS.detachSharedSection,
-  selectSimilar: COMMAND_IDS.selectSimilar,
-  selectParent: COMMAND_IDS.selectParent,
-  note: COMMAND_IDS.note,
-  resolveNote: COMMAND_IDS.resolveNote,
-  help: COMMAND_IDS.helpForElement,
-  remove: COMMAND_IDS.delete,
-} as const;
-
 /** The gap between the point and the menu, on the side it opens to. */
 const SIDE_OFFSET = 4;
 
@@ -108,25 +83,27 @@ export function ElementMenu({
   // Rename and Style this… open their dialogs as the other menus open theirs: once the menu has
   // closed.
   const menuDialog = useMenuDialog<() => void>((open) => open());
-  const duplicate = useCommand(ELEMENT_MENU_COMMANDS.duplicate);
-  const save = useCommand(ELEMENT_MENU_COMMANDS.saveShared);
-  const detach = useCommand(ELEMENT_MENU_COMMANDS.detachShared);
-  const remove = useCommand(ELEMENT_MENU_COMMANDS.remove);
-  const selectSimilar = useCommand(ELEMENT_MENU_COMMANDS.selectSimilar);
-  const selectParent = useCommand(ELEMENT_MENU_COMMANDS.selectParent);
-  const cut = useCommand(ELEMENT_MENU_COMMANDS.cut);
-  const copy = useCommand(ELEMENT_MENU_COMMANDS.copy);
-  const paste = useCommand(ELEMENT_MENU_COMMANDS.paste);
-  const pasteLinked = useCommand(ELEMENT_MENU_COMMANDS.pasteLinked);
+  // The Edit menu's own commands (1.35), so an item has the same label, shortcut, confirmations
+  // (D7) and undo step, and is off when its command is.
+  const duplicate = useCommand(COMMAND_IDS.duplicate);
+  const save = useCommand(COMMAND_IDS.saveSharedSection);
+  const detach = useCommand(COMMAND_IDS.detachSharedSection);
+  const remove = useCommand(COMMAND_IDS.delete);
+  const selectSimilar = useCommand(COMMAND_IDS.selectSimilar);
+  const selectParent = useCommand(COMMAND_IDS.selectParent);
+  const cut = useCommand(COMMAND_IDS.cut);
+  const copy = useCommand(COMMAND_IDS.copy);
+  const paste = useCommand(COMMAND_IDS.paste);
+  const pasteLinked = useCommand(COMMAND_IDS.pasteLinked);
   const clipboard = [cut, copy, paste, pasteLinked];
-  const copyStyle = useCommand(ELEMENT_MENU_COMMANDS.copyStyle);
-  const pasteStyle = useCommand(ELEMENT_MENU_COMMANDS.pasteStyle);
-  const applyLookOnPage = useCommand(ELEMENT_MENU_COMMANDS.applyLookOnPage);
-  const applyLookOnSite = useCommand(ELEMENT_MENU_COMMANDS.applyLookOnSite);
-  const styleThis = useCommand(ELEMENT_MENU_COMMANDS.styleThis);
-  const help = useCommand(ELEMENT_MENU_COMMANDS.help);
-  const note = useCommand(ELEMENT_MENU_COMMANDS.note);
-  const resolveNote = useCommand(ELEMENT_MENU_COMMANDS.resolveNote);
+  const copyStyle = useCommand(COMMAND_IDS.copyStyle);
+  const pasteStyle = useCommand(COMMAND_IDS.pasteStyle);
+  const applyLookOnPage = useCommand(COMMAND_IDS.applyLookOnPage);
+  const applyLookOnSite = useCommand(COMMAND_IDS.applyLookOnSite);
+  const styleThis = useCommand(COMMAND_IDS.styleThis);
+  const help = useCommand(COMMAND_IDS.helpForElement);
+  const note = useCommand(COMMAND_IDS.note);
+  const resolveNote = useCommand(COMMAND_IDS.resolveNote);
   const style = [styleThis, copyStyle, pasteStyle, applyLookOnPage, applyLookOnSite];
   // A linked copy can be detached; anything else can be saved, if it is a section.
   const shared = detach !== undefined && detach.enabled !== false ? detach : save;

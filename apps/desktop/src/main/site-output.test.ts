@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { netlifyChannels } from "../shared/ipc/netlify.js";
 import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { ProjectSession } from "./project-session.js";
@@ -53,7 +54,7 @@ describe("siteOutput (#985)", () => {
         ipcContract.publishDestinations.channel,
         ipcContract.publishSite.channel,
         ipcContract.publishTestConnection.channel,
-        ipcContract.netlifyStatus.channel,
+        netlifyChannels.status.channel,
       ]),
     );
   });
