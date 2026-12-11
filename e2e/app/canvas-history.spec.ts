@@ -4,7 +4,8 @@ import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
-import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, UNDO_STEP } from "./selectors.js";
+import { editor } from "./editor.js";
+import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
 import { expect, test as fixture } from "./test.js";
 
 // Phase 0 spike (spec/02-mvp-spec.md §6, ADR 0004): Puck runs on the canvas, but every change goes
@@ -49,7 +50,7 @@ test.afterEach(() => {
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
-const steps = () => page.locator(UNDO_STEP);
+const steps = () => editor(page).undoSteps;
 const currentStep = () => page.locator(`${UNDO_STEP}[aria-current="step"]`);
 
 /** Labels in the Undo History panel, newest first. */
@@ -323,7 +324,7 @@ test.describe("Puck canvas with Webforge history", () => {
     const box = await heading.boundingBox();
     if (box === null) throw new Error("Heading not visible");
     await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: 2 } });
-    const panel = page.getByRole("region", { name: "Right panels" });
+    const panel = page.getByRole("region", { name: RIGHT_PANELS });
     await panel.getByRole("tab", { name: "Style" }).click();
     await panel.getByLabel("Size", { exact: true }).selectOption("small");
     await expect(canvas().locator("h3")).toHaveCount(1);

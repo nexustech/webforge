@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { ACTION_BAR, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { editor } from "./editor.js";
-import { CANVAS_AREA } from "./selectors.js";
+import { CANVAS_AREA, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The canvas's scrolling (#1176, the UX/UI review's F3 and F19): an element selected from outside
@@ -28,9 +28,9 @@ test.beforeEach(async ({ page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const left = () => page.getByRole("region", { name: "Left panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
 const drawer = () => page.getByRole("region", { name: "Bottom panel" });
-const right = () => page.getByRole("region", { name: "Right panels" });
+const right = () => page.getByRole("region", { name: RIGHT_PANELS });
 
 /** How far the canvas's page scrolls beyond its view, in its own pixels. */
 const scrollRoom = () =>

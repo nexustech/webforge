@@ -5,6 +5,7 @@ import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
+import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { openPreview } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -176,8 +177,8 @@ test("draws the columns last first on Mobile once set there, keeping their order
   app,
 }) => {
   test.setTimeout(150_000);
-  const left = page.getByRole("region", { name: "Left panels" });
-  const right = page.getByRole("region", { name: "Right panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
+  const right = page.getByRole("region", { name: RIGHT_PANELS });
   // The fourth Columns, which says which column is which.
   await left
     .getByRole("treeitem", { name: /^Columns/ })
