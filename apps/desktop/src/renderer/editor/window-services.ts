@@ -7,9 +7,11 @@ import type { WindowContext } from "./areas.js";
 import type { CanvasPointerHost } from "./canvas-pointer.js";
 import type { CodeTrust } from "./code-trust.js";
 import type { FirstTips } from "./first-tips.js";
+import type { Layer } from "./layers.js";
 import type { OwnThemes as OwnThemeList } from "./own-themes.js";
 import type { PublishRequests } from "./publish-requests.js";
 import { defineService, type ServiceNeeds } from "./services.js";
+import type { SharedSectionNaming as Naming } from "./shared-sections.js";
 import type { VersionActions, VersionList } from "./version-history.js";
 
 // The services the window's and the editor's areas share (#984, #2006): each provided by one area,
@@ -125,3 +127,15 @@ export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
   id: "editor",
   uses: [SiteWide, CanvasView],
 };
+
+/**
+ * The shared-section name the editor asks for (1.29), saving one or renaming one: `null` while it
+ * asks for none. Setting it opens the dialog; the dialog sets it back. Shared sections provide it.
+ */
+export const SharedSectionNaming = defineService<StoreApi<Naming | null>>("sharedSectionNaming");
+
+/**
+ * The layer whose new name the editor asks for (F2, or the element menu's Rename), `null` while it
+ * asks for none: setting it opens the dialog. The element menu provides it.
+ */
+export const LayerRenaming = defineService<StoreApi<Layer | null>>("layerRenaming");

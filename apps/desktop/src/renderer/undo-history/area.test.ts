@@ -2,6 +2,7 @@ import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
 import type { EditorContext } from "../editor/areas.js";
 import { createPreviewStore } from "../editor/edit-previews.js";
+import { createEditorOverlays } from "../editor/editor-overlays.js";
 import { createEngineHost } from "../editor/engine-host.js";
 import { createImagePickRequests } from "../editor/image-picks.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
@@ -24,7 +25,8 @@ function setUp() {
     engine,
     compileCss: async () => ({ status: "failed" }),
     editPreviews: createPreviewStore(),
-    dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
+    dialogs: { pickImage: vi.fn() },
+    overlays: createEditorOverlays(),
     imagePicks: createImagePickRequests(),
   };
   const enabled = (id: CommandId) => registries.commands.get(id)?.enabled !== false;

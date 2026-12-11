@@ -9,10 +9,10 @@ import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import type { PreviewChoices } from "./edit-previews.js";
+import type { EditorOverlayRegistry } from "./editor-overlays.js";
 import type { EditorSession } from "./editor-session.js";
 import type { EngineHandle } from "./engine-host.js";
 import type { ImagePickRequests } from "./image-picks.js";
-import type { Layer } from "./layers.js";
 import type { Provision, Service, Services, ServiceUse } from "./services.js";
 
 /** An item drawn on Desktop or Mobile (3.13a), in the site's theme or in `theme` (4.10). */
@@ -24,7 +24,6 @@ export type ItemPreviews = (
 
 import { disposers } from "./disposers.js";
 import type { SettingsRegistry } from "./settings-registry.js";
-import type { SharedSectionNaming } from "./shared-sections.js";
 import type { CompileCanvasCss } from "./site-css.js";
 
 /**
@@ -95,16 +94,20 @@ export type EditorContext = AreaContext &
     readonly editPreviews: StoreApi<PreviewChoices>;
     /** The editor's own dialogs and panels, which an area's commands open. */
     readonly dialogs: EditorDialogs;
+    /**
+     * What an area draws over or beside the canvas (#2006): its overlays, which the editor draws
+     * with the engine and the session, in the order they register.
+     */
+    readonly overlays: EditorOverlayRegistry;
     /** Requests to open the Edit panel's image picker, from *Edit* on an image (F-ED-25). */
     readonly imagePicks: ImagePickRequests;
   };
 
-/** The dialogs and panels the editor shows when an area asks. */
+/**
+ * The editor's own panels that an area opens: its dialogs are its areas' overlays now (#2006), with
+ * what they ask for in services (`SharedSectionNaming`, `LayerRenaming`).
+ */
 export type EditorDialogs = {
-  /** Asks for a shared section's name, to save one or rename one (1.29). */
-  readonly nameSharedSection: (naming: SharedSectionNaming) => void;
-  /** Asks for a layer's new name (F2, or the element menu's Rename). */
-  readonly rename: (layer: Layer) => void;
   /** Opens the Edit panel's image picker for an image element (F-ED-25). */
   readonly pickImage: (nodeId: string) => void;
 };

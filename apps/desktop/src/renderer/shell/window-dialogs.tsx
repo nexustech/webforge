@@ -1,5 +1,5 @@
-import { emitter } from "@webforge/model/emitter";
 import { type ComponentType, useSyncExternalStore } from "react";
+import { createRegistry, type Registry } from "../editor/registry.js";
 import { DialogErrorBoundary } from "./DialogErrorBoundary.js";
 
 /**
@@ -18,40 +18,11 @@ type WindowDialog = {
 };
 
 /** The window's dialogs that areas register (2.3b): App draws each once, with {@link WindowDialogs}. */
-export type WindowDialogRegistry = {
-  /** Adds a dialog and returns a function that removes it. Ids must be unique. */
-  register(dialog: WindowDialog): () => void;
-  /** The dialogs, in the order they were registered; the same list until one comes or goes. */
-  list(): readonly WindowDialog[];
-  /** Calls `listener` after a dialog is added or removed; returns a function that stops it. */
-  subscribe(listener: () => void): () => void;
-};
+export type WindowDialogRegistry = Registry<WindowDialog>;
 
 /** Creates an empty registry. */
 export function createWindowDialogs(): WindowDialogRegistry {
-  let dialogs: readonly WindowDialog[] = [];
-  const listeners = emitter();
-  const changed = () => {
-    listeners.emit();
-  };
-  return {
-    register(dialog) {
-      if (dialogs.some((each) => each.id === dialog.id)) {
-        throw new Error(`The dialog "${dialog.id}" is already registered`);
-      }
-      dialogs = [...dialogs, dialog];
-      changed();
-      return () => {
-        if (!dialogs.includes(dialog)) return;
-        dialogs = dialogs.filter((each) => each !== dialog);
-        changed();
-      };
-    },
-    list: () => dialogs,
-    subscribe(listener) {
-      return listeners.add(listener);
-    },
-  };
+  return createRegistry<WindowDialog>("dialog");
 }
 
 /**

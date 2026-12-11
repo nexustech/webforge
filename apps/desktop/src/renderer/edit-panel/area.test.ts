@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { describe, expect, it, vi } from "vitest";
 import type { EditorContext } from "../editor/areas.js";
 import { createPreviewStore } from "../editor/edit-previews.js";
+import { createEditorOverlays } from "../editor/editor-overlays.js";
 import { createEngineHost } from "../editor/engine-host.js";
 import { createImagePickRequests } from "../editor/image-picks.js";
 import { createOwnThemes } from "../editor/own-themes.js";
@@ -26,7 +27,8 @@ describe("editPanelArea (#668)", () => {
       engine: createEngineHost(),
       compileCss: async () => ({ status: "failed" }),
       editPreviews: createPreviewStore(),
-      dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
+      dialogs: { pickImage: vi.fn() },
+      overlays: createEditorOverlays(),
       imagePicks: createImagePickRequests(),
     };
 

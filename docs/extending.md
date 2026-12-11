@@ -41,7 +41,7 @@ export const bookingsPanelArea: Area<EditorContext> = {
 - **The composition root,** `renderer/areas.ts`, lists every area in order. Menus, the command box and each panel slot list what is registered in the order it registers, so an area's place in its list is its place there.
 - **The context** (`editor/areas.ts`) holds what an area registers into and works on:
   - every context: `api`, `session`, `commands`, `panels`, `preferences`, and `use` for the services;
-  - the editor's: `toolbars`, `engine`, `compileCss` (`api`'s, the one way the site's CSS is compiled: a test fakes `api`), `editPreviews`, `imagePicks` (the Edit panel's image picker, opened from the canvas), and `dialogs` (the editor's dialogs: naming a shared section, renaming a layer, picking an image);
+  - the editor's: `toolbars`, `engine`, `compileCss` (`api`'s, the one way the site's CSS is compiled: a test fakes `api`), `editPreviews`, `imagePicks` (the Edit panel's image picker, opened from the canvas), `dialogs` (`pickImage`, which opens it), and `overlays` (what the area draws over the canvas: see [Editor overlays](#editor-overlays));
   - the window's: its basics only, `settings`, `windowDialogs`, `appVersion` and `siteUiState` (the open site's UI state when the window opened).
   - State areas share, in either list, is a **service** (#984, #2006), never a new field on the context, a prop of `Editor` or a line in `App.tsx`. See [Services](#services).
   - `SiteWide`, the question before what changes more than the page shown (D7), has `setBeforeSiteWideAction(hook)`: the hook runs before an action that changes every page, once the person has agreed, as 4.6's automatic version before a site-wide action does.
@@ -76,20 +76,20 @@ export const pageCommandsArea: Area<WindowContext> = {
 
 - **`App` makes every service once, with `createWindowServices(windowContext)` (`renderer/areas.ts`: both lists' services),** before either list registers, a service another uses first (a provider's `make` may `use` the services its area lists). It lives as long as the window, which loads again for another site, so a service's state is the open site's. Making one has no side effect: an area subscribes, listens or calls main when it registers.
 - **A service is made from the window's context, in either list,** so an editor area's service can't reach the canvas engine, which comes and goes (`editor/areas.test.ts` holds that by its types). Connect to the engine in `register`, with `ctx.engine.whileMounted`.
-- **`App` and `Editor` list the services they read themselves, as an area does** (`APP_SERVICES` in `renderer/areas.ts`, `EDITOR_SERVICES` in `editor/Editor.tsx`), and read them through `services.forArea(…)`: `App` gives `Editor` the set as one prop, `services`. The composition root's check covers their lists too.
+- **`App` and `Editor` list the services they read themselves, as an area does** (`APP_SERVICES` in `renderer/areas.ts`, `EDITOR_SERVICES` in `editor/window-services.ts`), and read them through `services.forArea(…)`: `App` gives `Editor` the set as one prop, `services`. The composition root's check covers their lists too.
 - **It throws before any area registers** on a service no area provides, one provided twice, or providers that use each other in a cycle; `use` throws on a service the area doesn't list in `uses` (or `provides`). The composition root's test (`editor/areas.test.ts`) checks both lists, and App's and Editor's own reads, together with `checkServices`, so a missing provider fails a unit test, not the window.
 - **The services now:**
   - Publish provides `PublishedYear`, `OnNetlify` (whether the site has a Netlify destination) and `Publishing` (Version History's republish requests);
   - Code trust provides `TrustedCode` (#649: asks before the site's code runs);
   - Site provides `PageSettings`; Version History provides `VersionHistory`;
   - Site Check provides `SiteCheckIgnored` and `SiteCheckToFix`; onboarding provides `TipPlaces` and `TourShowing`;
-  - the shell provides `SiteWide` (D7) and `CanvasView` (the canvas toolbar's readout); Theme provides `OwnThemes` (My themes, 2.23); the editor's canvas areas provide `CanvasPointer` (what a panel points at on the canvas, which Layers uses) and keep `CanvasView` in step with each engine; Add provides `SectionPreviews` (UX-10).
+  - the shell provides `SiteWide` (D7) and `CanvasView` (the canvas toolbar's readout); Theme provides `OwnThemes` (My themes, 2.23); the editor's canvas areas provide `CanvasPointer` (what a panel points at on the canvas, which Layers uses) and keep `CanvasView` in step with each engine; Add provides `SectionPreviews` (UX-10); shared sections provide `SharedSectionNaming`; the element menu provides `LayerRenaming`.
 - **`TipPlaces`,** the first-time tips (OB-4): `use(TipPlaces).reached("export")` says the person has reached a tip's place, and the onboarding area shows it if it's the first time. A tip that follows a dialog is reached once the dialog has closed (`whenClosed` in `editor/first-tips.ts`); a new tip adds its id to `TipId`, its strings and, if it points at something, an anchor in `onboarding/tips.ts`.
 - **In a test** that registers one area alone, give its services with `servicesForTest([PublishedYear, store], …)` (`testing/services.ts`). A test that draws `Editor` without the window takes `windowServicesForTest({ api, session, commands, panels })` (`testing/window-services.ts`): the real lists' services, as `App` makes them.
 
 ### Two lists: the editor's and the window's
 
-`EDITOR_AREAS` is connected by `Editor` as its canvas mounts; `WINDOW_AREAS` by `App`, after the shell's own commands (New Site, About, the panel toggles). Both use the one set of services `App` made first. React runs a child's effects before its parent's, so the Edit menu's commands (all the editor's) come after Undo and Redo, while Export follows Site Settings in the File menu and the zoom commands follow the panel toggles in the View menu. An area needing the canvas engine or the editor's dialogs goes in `EDITOR_AREAS`; one adding to the File, View or Help menus usually belongs in `WINDOW_AREAS`. The window's context is made once, so its areas register once and a panel keeps what it shows.
+`EDITOR_AREAS` is connected by `Editor` as its canvas mounts; `WINDOW_AREAS` by `App`, after the shell's own commands (New Site, About, the panel toggles). Both use the one set of services `App` made first. React runs a child's effects before its parent's, so the Edit menu's commands (all the editor's) come after Undo and Redo, while Export follows Site Settings in the File menu and the zoom commands follow the panel toggles in the View menu. An area needing the canvas engine, or drawing an overlay, goes in `EDITOR_AREAS`; one adding to the File, View or Help menus usually belongs in `WINDOW_AREAS`. The window's context is made once, so its areas register once and a panel keeps what it shows.
 
 ### Boundaries
 
@@ -99,7 +99,7 @@ export const pageCommandsArea: Area<WindowContext> = {
 - **No cycles between areas** (`tools/src/check-area-cycles.ts`): two areas needing each other move what both need into `editor/` or `shell/`.
 - **`shell/`, `editor/` and `testing/` are what every area builds on,** not areas.
   - `editor/` imports no area (`renderer-editor-imports-no-area`, #379). What two areas share, such as the shared sections' and Layers' commands, the links' changes or the settings registry, lives in `editor/`, or in `@webforge/model` when it is a pure function of the document.
-  - `Editor.tsx`, which draws the editor's dialogs and menus from the areas, is the exception. `editor/`'s tests and stories may use areas too, through their `index.ts`.
+  - `Editor.tsx` too, with no exception: an area registers what the editor draws for it as an overlay (#2006). `editor/`'s tests and stories may use areas, through their `index.ts`.
 - **`renderer/testing/` is for tests and stories only** (`renderer-testing-only-in-tests`).
 - **The renderer never imports Node or Electron,** and only `packages/engine` imports Puck.
 
@@ -163,6 +163,10 @@ Every dialog ends with the same footer (#1444), so the eye learns it once:
 ### Window dialogs
 
 A dialog an area opens from anywhere (Theme Studio), not from inside one of its panels, is drawn once by the window: `windowDialogs.register({ id, component })` from a window area (`shell/window-dialogs.tsx`), its open state kept by the area (a store it makes as it registers). A dialog a panel opens for itself stays in that panel.
+
+### Editor overlays
+
+What an area draws over or beside the canvas (the element menu, a text's link popover, the assistant's rewrite, the shared section's name dialog) is an overlay: `overlays.register({ id, component })` from an editor area (`editor/editor-overlays.tsx`), whose `component` the editor draws once, with `engine` (the canvas engine while one is mounted, else `null`) and `session`. It draws them in the order they register, with `Editor.tsx` importing none of them (#2006). What opens one from elsewhere is a service its area provides, as `SharedSectionNaming` (set by the Add panel and the shared-section commands) and `LayerRenaming` (set by F2 and the element menu's Rename) are; the overlay follows its store. The window dialogs and the overlays share `createRegistry` (`editor/registry.ts`).
 
 ## Commands
 
