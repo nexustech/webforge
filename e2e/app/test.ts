@@ -48,7 +48,7 @@ type Options = {
  * site file in `args`, `site: false`). The app it gives, and its first window with the canvas waited
  * for unless it starts without a site, are the test's from then on; it's closed after the test.
  */
-export type Relaunch = (
+type Relaunch = (
   options?: LaunchOptions,
 ) => Promise<{ readonly app: WebforgeApp; readonly page: Page }>;
 
