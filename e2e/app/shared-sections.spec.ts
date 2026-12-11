@@ -4,6 +4,7 @@ import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { type Box, below, boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { LEFT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -224,7 +225,7 @@ test("renames and deletes a shared section on no page from the Add panel, and un
   await editMenu(app, /^Delete(?! shared)/);
   await expect(headings()).toHaveCount(0);
 
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Add" }).click();
   const shared = left.getByRole("list", { name: "Shared sections" });
   await shared.getByRole("button", { name: "Actions for “Welcome”" }).click();

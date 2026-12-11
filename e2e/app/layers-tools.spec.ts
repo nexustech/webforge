@@ -6,7 +6,7 @@ import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { chooseFromSubmenu } from "./menus.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_FRAME, RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -472,7 +472,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   // no room for the menu on the pointer's right, so it opens on its left.
   await sizeWindow(app, page, { width: 960, height: 600 });
   await page
-    .getByRole("region", { name: "Right panels" })
+    .getByRole("region", { name: RIGHT_PANELS })
     .getByRole("button", { name: "Hide Right Panels" })
     .click();
   const footer = canvas().locator(componentSelector("footer")).first();

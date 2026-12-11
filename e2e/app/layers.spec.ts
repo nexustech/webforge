@@ -7,6 +7,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { RIGHT_PANELS } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -143,7 +144,7 @@ test("leaves out of the export a layer not published, and a draft page, but not 
 
     // A draft page (G37): added, then made a draft from its menu in the Pages panel.
     await page
-      .getByRole("region", { name: "Right panels" })
+      .getByRole("region", { name: RIGHT_PANELS })
       .getByRole("tab", { name: "Site" })
       .click();
     await page.getByRole("button", { name: "Add Page" }).click();
