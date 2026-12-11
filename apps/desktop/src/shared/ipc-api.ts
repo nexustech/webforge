@@ -23,7 +23,7 @@ export type IpcChannels = { readonly [method: string]: IpcEntry };
  * preprocessed field's input type is `unknown`, so the API would take anything there. Main parses
  * every request again either way.
  */
-export type RequestOf<E extends IpcEntry> = z.output<E["request"]>;
+type RequestOf<E extends IpcEntry> = z.output<E["request"]>;
 
 /**
  * Every argument list `entry`'s request schema accepts, before it's parsed: what a test may send to
