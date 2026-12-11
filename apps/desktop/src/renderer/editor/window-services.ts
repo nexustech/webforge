@@ -3,6 +3,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { DialogRequest } from "../shell/dialog-request.js";
+import type { PanelControls as PanelControlsApi } from "../shell/panel-commands.js";
 import type { AddItem } from "./add-item.js";
 import type { WindowContext } from "./areas.js";
 import type { CanvasPointerHost } from "./canvas-pointer.js";
@@ -31,6 +32,13 @@ export type PageSettingsOpener = { readonly show: (tab?: PageSettingsTab) => voi
 
 /** The window's {@link PageSettingsOpener}, which the Site area provides. */
 export const PageSettings = defineService<PageSettingsOpener>("pageSettings");
+
+/**
+ * Between the panel commands and the layout that draws the panels (#2007): the layout attaches
+ * what it does and says what it shows. The shell's panel commands provide it; App gives it to the
+ * layout.
+ */
+export const PanelControls = defineService<PanelControlsApi>("panelControls");
 
 /**
  * The year the open site was last published in (F-CM-8), `undefined` when it hasn't been: as its

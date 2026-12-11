@@ -10,7 +10,7 @@ import { registerAppSettings } from "./app-settings.js";
  */
 export const settingsArea: Area<WindowContext> = {
   id: "settings",
-  register: ({ api, settings, preferences, commands, appVersion }) => {
+  register: ({ api, settings, preferences, commands, info }) => {
     // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
     let automatic: boolean | undefined;
     void api.updates
@@ -25,7 +25,7 @@ export const settingsArea: Area<WindowContext> = {
       () => {
         commands.run(COMMAND_IDS.aiApps);
       },
-      appVersion,
+      info.version,
       () => automatic,
     );
   },

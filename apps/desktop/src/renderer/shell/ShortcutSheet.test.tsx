@@ -1,12 +1,18 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { notTitleCase } from "@webforge/test-utils";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { createCommandRegistry, installCommandShortcuts } from "./commands.js";
+import {
+  type CommandRegistry,
+  createCommandRegistry,
+  installCommandShortcuts,
+} from "./commands.js";
 import { filterSheet, shortcutSheet } from "./SheetGroups.js";
-import { ShortcutSheet } from "./ShortcutSheet.js";
+import { registerShortcutSheet } from "./ShortcutSheet.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -199,12 +205,22 @@ describe("filterSheet", () => {
   });
 });
 
+/** The sheet as the editor's window registers it (#2007), drawn with the window's dialogs. */
+function EditorSheet({ registry }: { readonly registry: CommandRegistry }) {
+  const [dialogs] = useState(() => {
+    const made = createWindowDialogs();
+    registerShortcutSheet({ commands: registry, windowDialogs: made });
+    return made;
+  });
+  return <WindowDialogs registry={dialogs} />;
+}
+
 describe("ShortcutSheet", () => {
   it("opens from the Help menu's command and from ?, listing every group", () => {
     const registry = registryWith(false);
     render(
       <CommandRegistryProvider registry={registry}>
-        <ShortcutSheet />
+        <EditorSheet registry={registry} />
       </CommandRegistryProvider>,
     );
     const remove = installCommandShortcuts(window, registry);
@@ -234,7 +250,7 @@ describe("ShortcutSheet", () => {
     const registry = registryWith(false);
     render(
       <CommandRegistryProvider registry={registry}>
-        <ShortcutSheet />
+        <EditorSheet registry={registry} />
       </CommandRegistryProvider>,
     );
     act(() => {
@@ -279,7 +295,7 @@ describe("ShortcutSheet", () => {
     const registry = registryWith(false);
     render(
       <CommandRegistryProvider registry={registry}>
-        <ShortcutSheet />
+        <EditorSheet registry={registry} />
       </CommandRegistryProvider>,
     );
     act(() => {

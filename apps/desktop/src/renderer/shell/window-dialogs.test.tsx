@@ -118,3 +118,34 @@ describe("a window dialog's error (#1320)", () => {
     expect(screen.getByText("The dialog")).toBeDefined();
   });
 });
+
+describe("a window dialog's layer (#2007)", () => {
+  it("draws a dialog on the top layer after the others, whichever registered later", () => {
+    const dialogs = createWindowDialogs();
+    const drawn = (id: string) => () => <p data-dialog={id}>{id}</p>;
+    const removers = [
+      dialogs.register({ id: "studio", component: drawn("studio"), close: () => undefined }),
+      dialogs.register({
+        id: "question",
+        component: drawn("question"),
+        close: () => undefined,
+        layer: "top",
+      }),
+    ];
+    render(<WindowDialogs registry={dialogs} />);
+    const order = () =>
+      [...document.querySelectorAll("[data-dialog]")].map((each) => each.textContent);
+    expect(order()).toEqual(["studio", "question"]);
+
+    // A dialog registered after it, as an area registered again (StrictMode, HMR) would be.
+    act(() => {
+      removers.push(
+        dialogs.register({ id: "later", component: drawn("later"), close: () => undefined }),
+      );
+    });
+    expect(order()).toEqual(["studio", "later", "question"]);
+    act(() => {
+      for (const remove of removers) remove();
+    });
+  });
+});
