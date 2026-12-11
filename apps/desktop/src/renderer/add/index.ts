@@ -5,7 +5,6 @@
 export { type AddTarget, addTarget, footerTargetFor, insertAt } from "./add-items.js";
 export {
   createItemPreviews,
-  createSectionPreviews,
   ownItemContexts,
   previewContext,
   sampleNode,
