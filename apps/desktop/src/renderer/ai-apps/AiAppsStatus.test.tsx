@@ -58,7 +58,7 @@ describe("the title bar's AI apps status (4.9)", () => {
     };
     const mcp = {
       status: async () => status,
-      seenMoved: async () => undefined,
+      seenMoved: async () => null,
     } as unknown as Parameters<typeof AiAppsDialog>[0]["mcp"];
     const draw = (open: boolean) => (
       <>
@@ -95,7 +95,7 @@ describe("the title bar's AI apps status (4.9)", () => {
     const stop = onAiAppsChanged(told);
     const mcp = {
       status: async () => undefined,
-      seenMoved: async () => undefined,
+      seenMoved: async () => null,
     } as unknown as Parameters<typeof AiAppsDialog>[0]["mcp"];
     // A new `notify` each time, as the start screen's command gives it.
     const draw = (open: boolean) => (

@@ -1,7 +1,7 @@
 import type { Protocol } from "electron";
-import { MEDIA_SCHEME } from "../shared/ipc/media.js";
+import { MEDIA_SCHEME, mediaChannels } from "../shared/ipc/media.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { type MediaDialogs, registerMediaHandlers } from "./media-ipc.js";
 import { createMediaResponder } from "./media-protocol.js";
 import type { ProjectSession } from "./project-session.js";
@@ -51,13 +51,21 @@ export function mediaFeature(deps: MediaFeatureDeps): AppFeature {
       deps.protocol().handle(MEDIA_SCHEME, (request) => respond(request.url));
       registerMediaHandlers(ipc, isTrustedSender, deps.session, deps.dialogs);
       // For the site the renderer was loaded for only (R6); a window loaded again starts again.
-      registerIpcHandler(ipc, "prepareThumbnails", isTrustedSender, (sessionId, hashes) => {
-        if (deps.session.staleReason(sessionId) === undefined) {
-          const signal = stopPreparing();
-          void respond.prepare(hashes, { signal, whenFree: deps.whenFree }).catch(() => undefined);
-        }
-        return null;
-      });
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        { prepareThumbnails: mediaChannels.prepareThumbnails },
+        {
+          prepareThumbnails: (sessionId, hashes) => {
+            if (deps.session.staleReason(sessionId) === undefined) {
+              const signal = stopPreparing();
+              void respond
+                .prepare(hashes, { signal, whenFree: deps.whenFree })
+                .catch(() => undefined);
+            }
+          },
+        },
+      );
     },
     site: {
       opened: () => void stopPreparing(),

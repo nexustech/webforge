@@ -252,6 +252,13 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   Pin the refusal to the error it should be (`IPC_FAILED`, not any error). The same holds for any layered check: a permission test with valid input, a validation test with full permission.
 - **Found by:** merge review of PR 2261 (`versions-ipc.test.ts`), 10 Dec 2026; merge review of PR 2283 (`project-ipc.test.ts`), 10 Dec 2026; merge review of PR 2293 (`product-files.test.ts`: a walk test that the rule's own patterns passed, whether or not the walk skipped `node_modules`), 10 Dec 2026.
 
+### 32. A call moved to a new record loses its contract-kit checks
+
+- **Looks like:** an IPC call moves out of its domain's record into a record of its own (`helpWindowChannels`, `mediaInternalChannels`), and nobody adds `describeChannels(…)` for the new record. The domain's contract test still runs for the record it names, so nothing fails, but the moved call's arguments (one too many, a wrong type, a value over its cap) are no longer checked.
+- **Why it hurts:** the calls that move are the ones that differ: the Help window's, the less trusted window; a dropped file's paths. They lose the checks that matter most, silently.
+- **Instead:** a new record of calls gets its own `describeChannels` in its domain's contract test, beside the record it came from. `apps/desktop/src/contract-checks.test.ts` checks it: every record listed in `ipcDomains`, `windowChannels` or `internalChannels` must be named in some `describeChannels` block, or it fails, naming the record.
+- **Found by:** merge review of PR 2330 (`help.test.ts`: `helpWindowChannels`), 11 Dec 2026; merge review of PR 2337 (`media.test.ts`: `mediaInternalChannels`), 11 Dec 2026.
+
 ## Planning
 
 ### 23. A shared piece left to "whichever lands first"
