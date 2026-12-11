@@ -1,8 +1,13 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { IpcMain } from "electron";
-import { type ChosenPostFiles, POST_FILE_BYTES_MAX, POST_FILES_MAX } from "../shared/ipc/posts.js";
-import { registerIpcHandler } from "./ipc.js";
+import {
+  type ChosenPostFiles,
+  POST_FILE_BYTES_MAX,
+  POST_FILES_MAX,
+  postsChannels,
+} from "../shared/ipc/posts.js";
+import { registerDomain } from "./ipc.js";
 
 /** What reading posts to import needs: the system's dialog, and the files it gives. */
 export type PostsParts = {
@@ -45,5 +50,7 @@ export function registerPostsHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   parts: PostsParts,
 ): void {
-  registerIpcHandler(ipc, "postsChooseFiles", isTrustedSender, () => chooseAndReadPostFiles(parts));
+  registerDomain(ipc, isTrustedSender, postsChannels, {
+    chooseFiles: () => chooseAndReadPostFiles(parts),
+  });
 }

@@ -31,9 +31,10 @@ import type {
   FontDownloadResult,
   InstalledFont,
 } from "../shared/ipc/fonts.js";
+import { fontsChannels } from "../shared/ipc/fonts.js";
 import { type BundleFetch, bodyOf } from "./bundle-download.js";
 import { createFontReader, type ExpectedFont, type FontReader } from "./fonts.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { log, logFailure } from "./log.js";
 
 /** Where fonts are downloaded from: Fontsource's API, and jsDelivr's copies of its packages. */
@@ -479,7 +480,9 @@ export function registerFontHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   library: FontLibrary,
 ): void {
-  registerIpcHandler(ipc, "listFonts", isTrustedSender, () => library.list());
-  registerIpcHandler(ipc, "browseFonts", isTrustedSender, () => library.browse());
-  registerIpcHandler(ipc, "downloadFont", isTrustedSender, (id) => library.download(id));
+  registerDomain(ipc, isTrustedSender, fontsChannels, {
+    list: () => library.list(),
+    browse: () => library.browse(),
+    download: (id) => library.download(id),
+  });
 }

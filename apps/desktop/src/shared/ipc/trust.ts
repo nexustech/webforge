@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 import { sessionIdSchema } from "./project.js";
 
 /**
@@ -22,37 +23,26 @@ const untrustedResultSchema = z.discriminatedUnion("status", [
   trustFailureSchema,
 ]);
 
-/** See {@link trustChannels}' `untrustedCode`. */
-type UntrustedCodeResult = z.infer<typeof untrustedResultSchema>;
-
 const trustResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("trusted") }),
   trustFailureSchema,
 ]);
 
-/** See {@link trustChannels}' `trustCode`. */
-type TrustCodeResult = z.infer<typeof trustResultSchema>;
-
 /** IPC channels of the `trust` domain (`trust:*`, #649). Each one's arguments are checked. */
 export const trustChannels = {
   /** Which of these pieces of the open site's code its owner hasn't written here or confirmed. */
-  untrustedCode: {
+  untrusted: {
     channel: "trust:untrusted-code",
     request: z.tuple([sessionIdSchema, codeTextsSchema]),
     response: untrustedResultSchema,
   },
   /** Trusts these pieces of the open site's code: the owner wrote them here, or confirmed them. */
-  trustCode: {
+  trust: {
     channel: "trust:trust-code",
     request: z.tuple([sessionIdSchema, codeTextsSchema]),
     response: trustResultSchema,
   },
 } as const;
 
-/** `window.webforge.trust`: which of the open site's code its owner trusts (#649). */
-export interface TrustApi {
-  /** Which of `texts`, pieces of the code of the site `sessionId` opened, aren't trusted yet. */
-  untrusted(sessionId: string, texts: readonly string[]): Promise<UntrustedCodeResult>;
-  /** Trusts `texts` for the site `sessionId` opened: its owner wrote or confirmed them. */
-  trust(sessionId: string, texts: readonly string[]): Promise<TrustCodeResult>;
-}
+/** `window.webforge.trust`: which of the open site's code its owner trusts (#649). One method for each of its calls (#1987). */
+export type TrustApi = ApiOf<typeof trustChannels>;

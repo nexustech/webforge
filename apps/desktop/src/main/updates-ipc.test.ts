@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { updatesChannels } from "../shared/ipc/updates.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { Updater, UpdateService } from "./updates.js";
@@ -16,8 +16,8 @@ function featureWith(service: UpdateService | undefined, supported = true) {
   return {
     feature,
     fake,
-    status: () => fake.invoke(ipcContract.updatesStatus),
-    automatic: () => fake.invoke(ipcContract.updatesAutomatic),
+    status: () => fake.invoke(updatesChannels.status),
+    automatic: () => fake.invoke(updatesChannels.automatic),
   };
 }
 
@@ -57,7 +57,7 @@ describe("updatesFeature (0.5a)", () => {
     await expect(
       featureWith(fakeService()).fake.invokeFrom(
         "https://elsewhere.example/",
-        ipcContract.updatesStatus,
+        updatesChannels.status,
       ),
     ).rejects.toThrow(IPC_FAILED);
   });

@@ -1,4 +1,12 @@
+import { canvasChannels } from "../shared/ipc/canvas.js";
+import { clipboardChannels } from "../shared/ipc/clipboard.js";
+import { fontsChannels } from "../shared/ipc/fonts.js";
+import { helpChannels } from "../shared/ipc/help.js";
+import { postsChannels } from "../shared/ipc/posts.js";
+import { prefsChannels } from "../shared/ipc/prefs.js";
+import { templatesChannels } from "../shared/ipc/templates.js";
 import { themesChannels } from "../shared/ipc/themes.js";
+import { trustChannels } from "../shared/ipc/trust.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
 import { aiApi } from "./api/ai.js";
 import { appApi } from "./api/app.js";
@@ -12,21 +20,13 @@ import {
   logDroppedEvent,
   type Subscribe,
 } from "./api/call.js";
-import { canvasApi } from "./api/canvas.js";
-import { clipboardApi } from "./api/clipboard.js";
-import { fontsApi } from "./api/fonts.js";
-import { helpApi } from "./api/help.js";
 import { mcpApi } from "./api/mcp.js";
 import { mediaApi, type PathOfFile } from "./api/media.js";
 import { netlifyApi } from "./api/netlify.js";
-import { postsApi } from "./api/posts.js";
-import { prefsApi } from "./api/prefs.js";
 import { previewApi } from "./api/preview.js";
 import { projectApi } from "./api/project.js";
 import { publishApi } from "./api/publish.js";
 import { siteApi } from "./api/site.js";
-import { templatesApi } from "./api/templates.js";
-import { trustApi } from "./api/trust.js";
 import { updatesApi } from "./api/updates.js";
 import { versionsApi } from "./api/versions.js";
 
@@ -49,24 +49,24 @@ export function createWebforgeApi(
   return {
     ai: aiApi(call, listen),
     app: appApi(call, listen),
-    canvas: canvasApi(call),
-    clipboard: clipboardApi(call),
-    fonts: fontsApi(call),
+    canvas: callsOf(callEntry, canvasChannels),
+    clipboard: callsOf(callEntry, clipboardChannels),
+    fonts: callsOf(callEntry, fontsChannels),
     media: mediaApi(call, pathOf),
-    prefs: prefsApi(call),
+    prefs: callsOf(callEntry, prefsChannels),
     project: projectApi(call, listen),
     site: siteApi(call, listen),
-    templates: templatesApi(call),
+    templates: callsOf(callEntry, templatesChannels),
     themes: callsOf(callEntry, themesChannels),
     preview: previewApi(call, listen),
     publish: publishApi(call, listen),
-    trust: trustApi(call),
+    trust: callsOf(callEntry, trustChannels),
     versions: versionsApi(call, listen),
     mcp: mcpApi(call),
-    help: helpApi(call),
+    help: callsOf(callEntry, helpChannels),
     netlify: netlifyApi(call),
-    updates: updatesApi(call, listen),
-    posts: postsApi(call),
+    updates: updatesApi(callEntry, listen),
+    posts: callsOf(callEntry, postsChannels),
     assistant: assistantApi(call, listen),
   };
 }

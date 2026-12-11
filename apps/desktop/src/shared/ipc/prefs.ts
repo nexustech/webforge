@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 import { updateChannelSchema } from "../update-channel.js";
 import { REPORT_TEXT_MAX } from "./app.js";
 
@@ -250,23 +251,18 @@ export function applyPreferencesChange(
 
 /** IPC channels of the `prefs` domain (`prefs:*`). */
 export const prefsChannels = {
-  getPreferences: {
+  get: {
     channel: "prefs:get",
     request: z.tuple([]),
     response: preferencesSchema,
   },
   /** Changes some preferences, saves them and returns them all. */
-  setPreferences: {
+  set: {
     channel: "prefs:set",
     request: z.tuple([preferencesChangeSchema]),
     response: preferencesSchema,
   },
 } as const;
 
-/** `window.webforge.prefs`. */
-export interface PrefsApi {
-  /** The current preferences (defaults until the person changes something). */
-  get(): Promise<Preferences>;
-  /** Changes some preferences and returns them all. */
-  set(change: PreferencesChange): Promise<Preferences>;
-}
+/** `window.webforge.prefs`. One method for each of its calls (#1987). */
+export type PrefsApi = ApiOf<typeof prefsChannels>;
