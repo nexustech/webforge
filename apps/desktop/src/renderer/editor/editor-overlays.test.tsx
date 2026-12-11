@@ -128,4 +128,33 @@ describe("an overlay's error (#2007)", () => {
     await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Close" }));
     expect(screen.getByText("Local, closed")).toBeTruthy();
   });
+
+  it("gives up on an overlay that fails however it's drawn, once its message is closed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    function Broken(): never {
+      throw new Error("An overlay's mistake");
+    }
+    const registry = createEditorOverlays();
+    registry.register({ id: "broken", component: Broken, close: vi.fn() });
+    registry.register({ id: "link", component: named("Link") });
+    render(<EditorOverlays registry={registry} engine={null} session={sessionWith()} />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Close" }));
+    // Not back at once, the editor out of reach behind it.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Link: no engine, session")).toBeTruthy();
+  });
+
+  it("says so again for a new error, once the overlay has drawn since its message closed", async () => {
+    const { renaming, mend, user } = setUp();
+    act(() => renaming.open("Heading"));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // Drawn again, closed, without an error; then it fails when next opened.
+    act(() => renaming.open("Button"));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    mend();
+  });
 });
