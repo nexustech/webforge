@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,9 +52,16 @@ type Options = {
  * Its preferences carry over in the user data, so `theme` and `tips`, which only a first launch
  * writes, aren't taken. The site it opens is the test's `siteFile` again, or one in `args` the test
  * keeps itself; without either it's a new, empty site, as the first's was removed as it closed.
+ *
+ * With `freshUserData`, it starts instead on user data of its own, new, as on another computer:
+ * nothing the person's app kept carries over (preferences, their own themes, recent sites), so what
+ * it shows of a site comes from the site file alone. The launch's `theme` and `tips` are written
+ * there again. That user data is removed with the test's, once its app has closed.
  */
 type Relaunch = (
-  options?: Omit<LaunchOptions, "userDataDir" | "theme" | "tips">,
+  options?: Omit<LaunchOptions, "userDataDir" | "theme" | "tips"> & {
+    readonly freshUserData?: boolean;
+  },
 ) => Promise<{ readonly app: WebforgeApp; readonly page: Page }>;
 
 /** Throws if `options` would have the app open `siteFile`'s site and another, or none. */
@@ -75,13 +83,72 @@ type Fixtures = {
   readonly page: Page;
   /** Starts the app again, on the same user data: see {@link Relaunch}. */
   readonly relaunch: Relaunch;
+  /**
+   * A folder of the test's own in the system's temporary folder, for the files it makes (a site it
+   * saves, an export): removed after the test, only once its app has closed (#2342).
+   */
+  readonly folder: string;
 };
 
-/** The app's run for a test: its first launch, and how to start it again. */
+/** The app's run for a test: its first launch, how to start it again, and its folder. */
 type Session = {
   readonly first: WebforgeApp;
   readonly relaunch: Relaunch;
+  readonly folder: string;
 };
+
+/** How long a process the test closed may take to be seen to exit. */
+const GONE_WITHIN_MS = 10_000;
+
+/** A process a test launched, as Node keeps it: whether it has exited, and its id to name it by. */
+type Launched = Pick<ChildProcess, "pid" | "exitCode" | "signalCode">;
+
+/**
+ * The process Playwright started `app` in, or none once the app has closed by itself (a launch
+ * that handed its site to a running app), when Playwright throws rather than give it.
+ */
+function processOf(app: WebforgeApp): Launched | undefined {
+  try {
+    return app.process();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Removes a test's folders once the apps it launched have gone (#2342): removed under a running
+ * app, a site file could go before its last save. `children` are their processes, as Node keeps
+ * them: one has gone once Node has seen it exit, never by its id, which Windows soon gives another
+ * process. Called once the close has been awaited, so it checks the order, not the timing; it
+ * waits up to `withinMs` for an exit Node hasn't seen yet. If one still runs, it keeps `folder`,
+ * the test's own, and throws naming it and the process; `others` (the site file's folder, the user
+ * data) go either way, as {@link removeWhenFree} waits until nothing holds them.
+ *
+ * On Windows, Playwright starts Electron in a shell, and that is the process here: Electron can
+ * outlive it (`removeWhenFree`), so there the guard sees the shell's exit, and `removeWhenFree`'s
+ * retries keep the folders until Electron lets go.
+ */
+export async function removeOnceGone(
+  children: readonly Launched[],
+  folder: string,
+  others: readonly string[],
+  withinMs = GONE_WITHIN_MS,
+): Promise<void> {
+  for (const other of others) void removeWhenFree(other);
+  const exited = (child: Launched) => child.exitCode !== null || child.signalCode !== null;
+  const until = Date.now() + withinMs;
+  let left = children.filter((child) => !exited(child));
+  while (left.length > 0 && Date.now() < until) {
+    await new Promise((settled) => setTimeout(settled, 200));
+    left = left.filter((child) => !exited(child));
+  }
+  if (left.length > 0) {
+    throw new Error(
+      `the test's folder ${folder} would be removed while its app still runs (process ${left.map((child) => child.pid).join(", ")}, #2342)`,
+    );
+  }
+  void removeWhenFree(folder);
+}
 
 /** How long a failed test's screenshot of the window may take: a hung renderer never gives one. */
 const SCREENSHOT_TIMEOUT_MS = 5_000;
@@ -142,21 +209,81 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
       userDataDir,
       args: [...(launch.args ?? []), ...(written === undefined ? [] : [written.path])],
     };
+    // Never inside the repository, whose folders lint and the checks read.
+    const folder = mkdtempSync(join(tmpdir(), "webforge-e2e-test-"));
+    // Every app the test launched, by process: none may still run as its folders go.
+    const launched: Launched[] = [];
+    // The user data of relaunches on new user data, removed with the test's.
+    const freshUserData: string[] = [];
     let running: WebforgeApp | undefined;
     let window: Page | undefined;
     let first: WebforgeApp | undefined;
+    /** Removes the test's folders once its apps have gone ({@link removeOnceGone}). */
+    const removeFolders = () =>
+      removeOnceGone(launched, folder, [
+        ...(written === undefined ? [] : [written.folder]),
+        ...(launch.userDataDir === undefined ? [userDataDir] : []),
+        ...freshUserData,
+      ]);
+    /** Keeps `app`'s process to check at the end, if Playwright still has one. */
+    const track = (app: WebforgeApp) => {
+      const child = processOf(app);
+      if (child !== undefined) launched.push(child);
+    };
+    /**
+     * Ends the test's run: a failed test's screenshot, the app closed, then its folders removed
+     * once its apps have gone. The close's own error is thrown after the folders, never hidden by
+     * the guard's.
+     */
+    const endSession = async () => {
+      // The close's own error, kept to throw after the folders: the guard's would hide it.
+      let closing: { readonly error: unknown } | undefined;
+      // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
+      // the first app's. Kept whether or not the failure was expected. A shot that fails doesn't
+      // stop the close.
+      if (testInfo.status === "failed" || testInfo.status === "timedOut") {
+        try {
+          // The first app's window if it's still open: firstWindow() would wait for one to come.
+          const shown = window ?? first?.windows()[0];
+          if (shown !== undefined) await attachWindowShot(shown, testInfo, "window");
+        } catch {
+          // The test's own failure is the one to report.
+        }
+      }
+      try {
+        await running?.close();
+      } catch (error) {
+        closing = { error };
+      }
+      try {
+        await removeFolders();
+      } catch (guard) {
+        // An app that wouldn't close is the fault; the guard's report is what it led to.
+        if (closing !== undefined) {
+          throw new AggregateError(
+            [closing.error, guard],
+            "the app didn't close, so its test's folder was kept",
+          );
+        }
+        throw guard;
+      }
+      if (closing !== undefined) throw closing.error;
+    };
     try {
       running = await launchDesktopApp(given);
+      track(running);
       first = running;
-      const relaunch: Relaunch = async (options = {}) => {
+      const relaunch: Relaunch = async ({ freshUserData: fresh = false, ...options } = {}) => {
         checkSiteFile(siteFile, options);
         // Closed first: its single-instance lock, which the user data folder keys, would end the
         // next app at once.
         await running?.close();
         running = undefined;
         window = undefined;
-        const next = { ...given, ...options, userDataDir };
+        const next = { ...given, ...options, userDataDir: fresh ? newUserDataDir() : userDataDir };
+        if (fresh) freshUserData.push(next.userDataDir);
         const app = await launchDesktopApp(next);
+        track(app);
         let page: Page | undefined;
         await closedIfItThrows(app, async () => {
           page = await app.firstWindow();
@@ -167,21 +294,9 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
         window = page;
         return { app, page };
       };
-      await use({ first, relaunch });
+      await use({ first, relaunch, folder });
     } finally {
-      try {
-        // A failed test keeps what the window showed: the relaunched app's after a relaunch, else
-        // the first app's. Kept whether or not the failure was expected.
-        if (testInfo.status === "failed" || testInfo.status === "timedOut") {
-          // The first app's window if it's still open: firstWindow() would wait for one to come.
-          const shown = window ?? first?.windows()[0];
-          if (shown !== undefined) await attachWindowShot(shown, testInfo, "window");
-        }
-        await running?.close();
-      } finally {
-        if (written !== undefined) void removeWhenFree(written.folder);
-        if (launch.userDataDir === undefined) void removeWhenFree(userDataDir);
-      }
+      await endSession();
     }
   },
 
@@ -191,6 +306,10 @@ export const test = base.extend<Options & Fixtures & { readonly session: Session
 
   relaunch: async ({ session }, use) => {
     await use(session.relaunch);
+  },
+
+  folder: async ({ session }, use) => {
+    await use(session.folder);
   },
 
   page: async ({ app, launch }, use) => {

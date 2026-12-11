@@ -56,10 +56,7 @@ export const addPanelArea: Area<EditorContext> = {
           rename: (id) => {
             const shared = sharedSection(session.history.document.getState(), id);
             if (shared !== undefined) {
-              use(SharedSectionNamingRequest).setState(
-                { kind: "rename", id, suggested: shared.name },
-                true,
-              );
+              use(SharedSectionNamingRequest).open({ kind: "rename", id, suggested: shared.name });
             }
           },
           remove: (id) => removeSharedSection(session, id, siteWide),

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { aiInternalChannels } from "../shared/ipc/ai.js";
 import { mcpChannels } from "../shared/ipc/mcp.js";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps-feature.js";
 import type { CredentialStore } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -96,9 +96,9 @@ describe("aiAppsFeature (4.9, #985)", () => {
 
     expect(channels()).toEqual(
       expect.arrayContaining([
-        ipcContract.aiAnswer.channel,
-        ipcContract.aiListening.channel,
-        ipcContract.aiBriefAnswer.channel,
+        aiInternalChannels.answer.channel,
+        aiInternalChannels.listening.channel,
+        aiInternalChannels.briefAnswer.channel,
         mcpChannels.status.channel,
         mcpChannels.setEnabled.channel,
       ]),

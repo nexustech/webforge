@@ -35,6 +35,7 @@ const exportDocumentSchema = z.strictObject({
 });
 
 import type { ExportChoices } from "@webforge/model";
+import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 
 export type { ExportChoices };
@@ -221,7 +222,7 @@ export const siteChannels = {
    * there (export pipeline, 07), as operation `operationId`, which its progress and its cancel
    * name. An id already under way is refused (`canceled`).
    */
-  exportSite: {
+  export: {
     channel: "site:export",
     request: z.tuple([sessionIdSchema, exportRequestSchema, operationIdSchema]),
     response: exportResultSchema,
@@ -290,25 +291,13 @@ export const siteEvents = {
   },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.site`. */
-export interface SiteApi {
-  /**
-   * Shows a folder or save dialog, then builds the site opened as `sessionId` and writes it there,
-   * as operation `operationId` (a new UUID for each export).
-   */
-  export(sessionId: string, request: ExportRequest, operationId: string): Promise<ExportResult>;
-  /** What the person chose for the last export of the site opened as `sessionId`. */
-  exportChoices(sessionId: string): Promise<ExportChoices>;
-  /** Remembers the person's export choices with the site opened as `sessionId`. */
-  setExportChoices(sessionId: string, choices: ExportChoices): Promise<null>;
-  /** Opens the last export of the site opened as `sessionId` from disk. */
-  openExport(sessionId: string): Promise<"opened" | "none" | "missing">;
-  /** Shows the last export of the site opened as `sessionId` in the file manager. */
-  showExport(sessionId: string): Promise<"opened" | "none" | "missing">;
-  /** Cancels export `operationId`, if it is under way. */
-  cancelExport(operationId: string): Promise<null>;
-  /** Downloads the file at `url` to keep with the site opened as `sessionId`. */
-  bundleFile(sessionId: string, url: string): Promise<BundleResult>;
-  /** Tells `listener` how far each export comes, by its operation, until the returned function is called. */
-  onExportProgress(listener: (operationId: string, progress: ExportProgress) => void): () => void;
-}
+/** `window.webforge.site`. One method for each of its calls (#1987). */
+export type SiteApi = DomainApi<
+  typeof siteChannels,
+  {
+    /** Calls `listener` with each export's progress, by its operation. Returns a stop function. */
+    readonly onExportProgress: (
+      listener: (operationId: string, progress: ExportProgress) => void,
+    ) => () => void;
+  }
+>;

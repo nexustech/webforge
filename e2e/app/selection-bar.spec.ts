@@ -1,5 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
@@ -8,12 +6,12 @@ import {
   OVERLAY,
   SELECTED_COMPONENT,
 } from "@webforge/engine/puck-dom";
-import { APP_START_TIMEOUT_MS, removeWhenFree, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
 import { clickSettled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test } from "./test.js";
 
 // The selected element's bar (#1177, the UX/UI review's F5): wherever an element on the Café's
 // home page is, at Desktop and Mobile widths and at any scroll, its bar stays inside the canvas and
@@ -23,24 +21,13 @@ import { expect, test as fixture } from "./test.js";
 let dir: string;
 let page: Page;
 
-// The fixture's app starts with no site, at Get started (test.ts), and the folder the site is
-// saved in is removed only once that app has closed, which holds the site open there: the folder
-// hangs off the launch, which the app's run is built from, so it goes after it (#2342).
-const test = fixture.extend<{ ownFolder: string }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
-  ownFolder: async ({}, use) => {
-    const made = mkdtempSync(join(tmpdir(), "webforge-selection-bar-"));
-    dir = made;
-    await use(made);
-    void removeWhenFree(made);
-  },
-  launch: async ({ ownFolder: _ }, use) => {
-    await use({ site: false });
-  },
-});
+// The fixture's app starts with no site, at Get started (test.ts).
+test.use({ launch: { site: false } });
 
 // The fixture's window, the Café made in it from its template.
-test.beforeEach(async ({ app, page: window }) => {
+test.beforeEach(async ({ app, page: window, folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
   page = window;
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,

@@ -5,7 +5,10 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
 import { mediaChannels } from "../shared/ipc/media.js";
-import { type IpcRequest, ipcContract } from "../shared/ipc-contract.js";
+import { publishChannels } from "../shared/ipc/publish.js";
+import type { ExportRequest } from "../shared/ipc/site.js";
+import { siteChannels } from "../shared/ipc/site.js";
+import { ipcContract } from "../shared/ipc-contract.js";
 import { registerExportHandlers } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerMediaHandlers } from "./media-ipc.js";
@@ -137,7 +140,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       open: async () => "opened",
       show: async () => "opened",
     });
-    const exportRequest: IpcRequest<"exportSite">[1] = {
+    const exportRequest: ExportRequest = {
       snapshot,
       media: [
         {
@@ -152,13 +155,13 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       output: { minify: false, developerFiles: false },
     };
     await invoke(
-      ipcContract.exportSite,
+      siteChannels.export,
       SESSION,
       exportRequest,
       "44444444-4444-4444-8444-444444444441",
     );
     await invoke(
-      ipcContract.exportSite,
+      siteChannels.export,
       SESSION,
       exportRequest,
       "44444444-4444-4444-8444-444444444442",
@@ -185,7 +188,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       holdManifest: () => () => undefined,
     } as never);
     await invoke(
-      ipcContract.publishSite,
+      publishChannels.publish,
       SESSION,
       "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
       "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",
