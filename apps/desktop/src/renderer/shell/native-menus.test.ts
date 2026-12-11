@@ -1,6 +1,6 @@
 import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appChannels, type NativeMenus } from "../../shared/ipc/app.js";
+import { type AppApi, appChannels } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, createCommandRegistry, electronAccelerator } from "./commands.js";
@@ -43,7 +43,7 @@ describe("macOS's menu bar (LF-13)", () => {
     registry.register({ id: COMMAND_IDS.clearText, label: "Not in a menu", run: vi.fn() });
     let chosen: (id: string) => void = () => undefined;
     const app = {
-      setNativeMenus: vi.fn(async (_menus: NativeMenus) => null),
+      setNativeMenus: vi.fn<AppApi["setNativeMenus"]>(async () => null),
       onRunCommand: vi.fn((run: (id: string) => void) => {
         chosen = run;
         return () => undefined;

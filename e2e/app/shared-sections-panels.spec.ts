@@ -1,8 +1,9 @@
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { OVERLAY, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import { UNTIL_SAVED } from "./budget.js";
 import { selectSection } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
@@ -31,12 +32,12 @@ const confirmation = () => page.getByRole("alertdialog");
 const DELETE = /^Delete(?! shared)/;
 
 /** Runs an Edit menu command in `app`. */
-async function editMenu(app: ElectronApplication, name: string | RegExp): Promise<void> {
+async function editMenu(app: WebforgeApp, name: string | RegExp): Promise<void> {
   await chooseFromMenu(app, page, "Edit", name);
 }
 
 /** Runs a command in Edit › Shared Section (#1016) in `app`. */
-async function sharedSectionMenu(app: ElectronApplication, name: string): Promise<void> {
+async function sharedSectionMenu(app: WebforgeApp, name: string): Promise<void> {
   await chooseFromSubmenu(app, page, "Edit", "Shared Section", name);
 }
 
@@ -44,7 +45,7 @@ async function sharedSectionMenu(app: ElectronApplication, name: string): Promis
  * Deletes heading `index` through the Edit menu: a click on its text selects it (and edits it, so
  * the Delete key would go to the text).
  */
-async function deleteHeading(app: ElectronApplication, index: number): Promise<void> {
+async function deleteHeading(app: WebforgeApp, index: number): Promise<void> {
   await headings().nth(index).click();
   await expect(panel().getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   await editMenu(app, DELETE);

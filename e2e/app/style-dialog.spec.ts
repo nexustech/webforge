@@ -15,9 +15,9 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const left = () => editor(page).left;
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 const dialog = () => page.getByRole("dialog", { name: "Style this Hero" });
 
 /** Adds a Hero, which is selected, and opens Style this Hero… from the Style tab. */

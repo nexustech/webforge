@@ -1,6 +1,6 @@
 import type { BrowserWindow, ContextMenuParams, MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import {
@@ -146,12 +146,12 @@ describe("spell check languages", () => {
       "http://127.0.0.1:9/",
     );
 
-    await expect(fake.invoke(ipcContract.setSpellCheckLanguage, "fr")).resolves.toBeNull();
+    await expect(fake.invoke(appChannels.setSpellCheckLanguage, "fr")).resolves.toBeNull();
     await expect(
-      fake.invokeFrom("https://evil.example", ipcContract.setSpellCheckLanguage, "de"),
+      fake.invokeFrom("https://evil.example", appChannels.setSpellCheckLanguage, "de"),
     ).rejects.toThrow(IPC_FAILED);
     // A request the contract refuses, sent as it is.
-    await expect(fake.invokeRaw(ipcContract.setSpellCheckLanguage, "not a tag")).rejects.toThrow(
+    await expect(fake.invokeRaw(appChannels.setSpellCheckLanguage, "not a tag")).rejects.toThrow(
       IPC_FAILED,
     );
 

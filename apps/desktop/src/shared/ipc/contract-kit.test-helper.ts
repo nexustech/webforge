@@ -230,52 +230,104 @@ export function sampleOf(schema: z.ZodType): Sample {
   return { ok: false, where: `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}` };
 }
 
-/** `value` with its first string or list over the limit `schema` sets, or undefined if none has one. */
-export function overLimit(schema: z.ZodType, value: unknown): unknown {
+/** What {@link overLimit} made: `value` with one string or list over its cap, or where it couldn't. */
+export type OverLimit =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly where: string };
+
+/**
+ * Whether zod refused a value for a cap alone: each issue is `too_big`, or a union's, one of whose
+ * options refused it for that alone.
+ */
+export const refusedForCapOnly = (issues: readonly z.core.$ZodIssue[]): boolean =>
+  issues.length > 0 &&
+  issues.every(
+    (issue) =>
+      issue.code === "too_big" ||
+      (issue.code === "invalid_union" && issue.errors.some(refusedForCapOnly)),
+  );
+
+/**
+ * `text`, which `schema` accepts, made `max + 1` characters long so that its cap alone refuses it:
+ * padded at its end, its start, or inside it (an address before its `@`), with `a`, `0` or its own
+ * last character. Undefined when no padding keeps it to its format or pattern.
+ */
+function paddedPast(schema: z.ZodType, text: string, max: number): string | undefined {
+  const count = max + 1 - text.length;
+  const fills = [...new Set(["a", "0", text.at(-1) ?? "a"])];
+  const places = [text.length, ...Array.from({ length: text.length }, (_, at) => at)];
+  for (const place of places) {
+    for (const fill of fills) {
+      const padded = text.slice(0, place) + fill.repeat(count) + text.slice(place);
+      const parsed = schema.safeParse(padded);
+      if (!parsed.success && refusedForCapOnly(parsed.error.issues)) return padded;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * `value`, which `schema` accepts, with its first string or list that has a cap put over it, or
+ * undefined if none has one. A string keeps to its format or pattern (an address stays an address),
+ * so only its cap can refuse it; where none can, the result says where. Only that first one is
+ * tried: a call's later capped strings and lists aren't checked here.
+ */
+export function overLimit(schema: z.ZodType, value: unknown, path = ""): OverLimit | undefined {
   const def = defOf(schema);
+  /** `value` with an item replaced by what was made for it (`put`), or where it couldn't be. */
+  const within = (over: OverLimit, put: (made: unknown) => unknown): OverLimit =>
+    over.ok ? { ok: true, value: put(over.value) } : over;
   switch (def.type) {
     case "string": {
       const max = limit(checksOf(def), "max_length", "maximum");
-      return max === undefined || typeof value !== "string" ? undefined : "a".repeat(max + 1);
+      if (max === undefined || typeof value !== "string") return undefined;
+      const padded = paddedPast(schema, value, max);
+      return padded === undefined
+        ? { ok: false, where: `${path || "(top)"} (string of at most ${max})` }
+        : { ok: true, value: padded };
     }
     case "array": {
       const max = limit(checksOf(def), "max_length", "maximum");
       if (max !== undefined && Array.isArray(value) && value.length > 0) {
-        return Array.from({ length: max + 1 }, () => value[0]);
+        return { ok: true, value: Array.from({ length: max + 1 }, () => value[0]) };
       }
       if (!Array.isArray(value)) return undefined;
       for (const [index, item] of value.entries()) {
-        const over = overLimit(def.element as z.ZodType, item);
-        if (over !== undefined) return value.map((each, at) => (at === index ? over : each));
+        const over = overLimit(def.element as z.ZodType, item, `${path}[]`);
+        if (over !== undefined) {
+          return within(over, (made) => value.map((each, at) => (at === index ? made : each)));
+        }
       }
       return undefined;
     }
     case "tuple":
       if (!Array.isArray(value)) return undefined;
       for (const [index, item] of (def.items as z.ZodType[]).entries()) {
-        const over = overLimit(item, value[index]);
-        if (over !== undefined) return value.map((each, at) => (at === index ? over : each));
+        const over = overLimit(item, value[index], `${path}[${index}]`);
+        if (over !== undefined) {
+          return within(over, (made) => value.map((each, at) => (at === index ? made : each)));
+        }
       }
       return undefined;
     case "object":
       if (typeof value !== "object" || value === null) return undefined;
       for (const [key, member] of Object.entries(def.shape as Record<string, z.ZodType>)) {
         if (!(key in value)) continue;
-        const over = overLimit(member, (value as Record<string, unknown>)[key]);
-        if (over !== undefined) return { ...value, [key]: over };
+        const over = overLimit(member, (value as Record<string, unknown>)[key], `${path}.${key}`);
+        if (over !== undefined) return within(over, (made) => ({ ...value, [key]: made }));
       }
       return undefined;
     case "nullable":
     case "optional":
     case "default":
     case "readonly":
-      return overLimit(def.innerType as z.ZodType, value);
+      return overLimit(def.innerType as z.ZodType, value, path);
     case "pipe":
-      return overLimit(def.in as z.ZodType, value);
+      return overLimit(def.in as z.ZodType, value, path);
     case "union":
       for (const option of def.options as z.ZodType[]) {
         if (!option.safeParse(value).success) continue;
-        const over = overLimit(option, value);
+        const over = overLimit(option, value, path);
         if (over !== undefined) return over;
       }
       return undefined;
@@ -322,9 +374,12 @@ export type ChannelSamples = {
 };
 
 /**
- * Checks each of `channels`, a `shared/ipc` module's (`aiChannels`): a request and a response
+ * Checks each of `channels`, a `shared/ipc` module's (`themesChannels`): a request and a response
  * round-trip; the request refuses an argument too many, a wrong type and a string or list over its
  * limit; and a strict object refuses a key it doesn't know. `samples` gives what the kit can't make.
+ *
+ * The limit is checked on the request's first string or list with a cap only (see
+ * {@link overLimit}), and is passed only when the cap alone refuses it, not the string's format.
  */
 export function describeChannels<Channels extends Readonly<Record<string, Channel>>>(
   domain: string,
@@ -370,7 +425,13 @@ export function describeChannels<Channels extends Readonly<Record<string, Channe
         }
         const over = overLimit(request, values);
         if (over !== undefined) {
-          expect(request.safeParse(over).success, "over its limit").toBe(false);
+          const where = over.ok ? "" : over.where;
+          expect(over.ok, `no value over its cap keeps its format: ${where}`).toBe(true);
+          const parsed = request.safeParse(over.ok ? over.value : undefined);
+          expect(parsed.success, "over its limit").toBe(false);
+          expect(refusedForCapOnly(parsed.error?.issues ?? []), "refused for its cap alone").toBe(
+            true,
+          );
         }
       });
 

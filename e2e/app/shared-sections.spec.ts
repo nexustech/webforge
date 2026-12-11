@@ -1,8 +1,9 @@
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { type Box, below, boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
@@ -27,7 +28,7 @@ const banner = () => page.locator(".editor > [role='status']");
 const headings = () => canvas().locator(".site-heading");
 
 /** Runs an Edit menu command in `app`, once the menu a previous command closed has gone. */
-async function editMenu(app: ElectronApplication, name: string | RegExp): Promise<void> {
+async function editMenu(app: WebforgeApp, name: string | RegExp): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await chooseFromMenu(app, page, "Edit", name);
 }
@@ -36,7 +37,7 @@ async function editMenu(app: ElectronApplication, name: string | RegExp): Promis
  * Runs a command in Edit › Shared Section (#1016) in `app`, once the menu a previous one closed has
  * gone.
  */
-async function sharedSectionMenu(app: ElectronApplication, name: string): Promise<void> {
+async function sharedSectionMenu(app: WebforgeApp, name: string): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await chooseFromSubmenu(app, page, "Edit", "Shared Section", name);
 }
@@ -45,7 +46,7 @@ async function sharedSectionMenu(app: ElectronApplication, name: string): Promis
  * Saves the selected section as shared section `name`, from its dialog in `app`, and waits for the
  * dialog to go: it fades out over the canvas, which takes no clicks or drags meanwhile (#1478).
  */
-async function saveAsShared(app: ElectronApplication, name: string): Promise<void> {
+async function saveAsShared(app: WebforgeApp, name: string): Promise<void> {
   await sharedSectionMenu(app, "Save as Shared Section…");
   const dialog = page.getByRole("dialog", { name: "Save as shared section" });
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
@@ -224,7 +225,7 @@ test("renames and deletes a shared section on no page from the Add panel, and un
   await editMenu(app, /^Delete(?! shared)/);
   await expect(headings()).toHaveCount(0);
 
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Add" }).click();
   const shared = left.getByRole("list", { name: "Shared sections" });
   await shared.getByRole("button", { name: "Actions for “Welcome”" }).click();

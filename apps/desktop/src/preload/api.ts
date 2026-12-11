@@ -45,28 +45,28 @@ export function createWebforgeApi(
   const call = createCall(invoke);
   const callEntry = createCallEntry(invoke);
   // An event that fails its schema goes into the failure log by its channel (#1986).
-  const listen = createListen(subscribe, logDroppedEvent(call));
+  const listen = createListen(subscribe, logDroppedEvent(callEntry));
   return {
-    ai: aiApi(call, listen),
-    app: appApi(call, listen),
+    ai: aiApi(callEntry, listen),
+    app: appApi(callEntry, listen),
     canvas: callsOf(callEntry, canvasChannels),
     clipboard: callsOf(callEntry, clipboardChannels),
     fonts: callsOf(callEntry, fontsChannels),
     media: mediaApi(callEntry, pathOf),
     prefs: callsOf(callEntry, prefsChannels),
     project: projectApi(call, listen),
-    site: siteApi(call, listen),
+    site: siteApi(callEntry, listen),
     templates: callsOf(callEntry, templatesChannels),
     themes: callsOf(callEntry, themesChannels),
-    preview: previewApi(call, listen),
-    publish: publishApi(call, listen),
+    preview: previewApi(callEntry, listen),
+    publish: publishApi(callEntry, listen),
     trust: callsOf(callEntry, trustChannels),
-    versions: versionsApi(call, listen),
+    versions: versionsApi(callEntry, listen),
     mcp: callsOf(callEntry, mcpChannels),
     help: callsOf(callEntry, helpChannels),
     netlify: callsOf(callEntry, netlifyChannels),
     updates: updatesApi(callEntry, listen),
     posts: callsOf(callEntry, postsChannels),
-    assistant: assistantApi(call, listen),
+    assistant: assistantApi(callEntry, listen),
   };
 }

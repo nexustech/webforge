@@ -2,13 +2,13 @@ import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type PageId, VERSION_NAME_MAX } from "@webforge/model";
 import { createElement } from "react";
-import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import { Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
+import { registerCommandDialog } from "../shell/command-dialog.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { siteSession } from "../storage/index.js";
 import {
@@ -59,26 +59,8 @@ export const versionHistoryArea: Area<WindowContext> = {
     const publishing = use(Publishing);
     const { list, actions } = use(VersionHistory);
 
-    const naming = createStore<{ readonly open: boolean }>(() => ({ open: false }));
-    const askName = () => naming.setState({ open: true });
-    const close = () => naming.setState({ open: false });
-    function SaveVersion() {
-      const { open } = useStore(naming);
-      return createElement(NameDialog, {
-        open,
-        title: t("versionHistory.saveDialog.title"),
-        description: t("versionHistory.saveDialog.description"),
-        label: t("versionHistory.saveDialog.name"),
-        initialValue: "",
-        confirm: t("versionHistory.saveDialog.confirm"),
-        maxLength: VERSION_NAME_MAX,
-        onSubmit: (name) => {
-          close();
-          void actions.save(name);
-        },
-        onCancel: close,
-      });
-    }
+    const naming = createDialogRequest();
+    const askName = () => naming.open();
 
     // Each version saved, the person's or main's own, is given its picture after (#1561), of the
     // page shown as it was saved.
@@ -86,13 +68,29 @@ export const versionHistoryArea: Area<WindowContext> = {
       actions.addPicture(version.id, version.pageId),
     );
     const stops = disposers(
-      windowDialogs.register({ id: "saveVersion", component: SaveVersion, close }),
-      commands.register({
-        id: COMMAND_IDS.saveVersion,
-        label: t("versionHistory.save"),
-        menu: "file",
-        run: askName,
-      }),
+      registerCommandDialog(
+        { commands, windowDialogs },
+        {
+          id: "saveVersion",
+          command: { id: COMMAND_IDS.saveVersion, label: t("versionHistory.save"), menu: "file" },
+          request: naming,
+          render: ({ open, close }) =>
+            createElement(NameDialog, {
+              open,
+              title: t("versionHistory.saveDialog.title"),
+              description: t("versionHistory.saveDialog.description"),
+              label: t("versionHistory.saveDialog.name"),
+              initialValue: "",
+              confirm: t("versionHistory.saveDialog.confirm"),
+              maxLength: VERSION_NAME_MAX,
+              onSubmit: (name) => {
+                close();
+                void actions.save(name);
+              },
+              onCancel: close,
+            }),
+        },
+      ),
       registerVersionHistoryPanel(panels, list, actions, askName),
       // Site › Version History, and the command box (#1165): its panel was only a tab's icon.
       commands.register({

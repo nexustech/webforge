@@ -113,7 +113,8 @@ export const netlifyChannels = {
   },
   /**
    * Signs in in the person's browser (Netlify's OAuth ticket flow): up to 5 minutes for them to
-   * approve. The sign-in is held in main under its handle.
+   * approve. `operationId` names it for `cancelSignIn`; the sign-in is held in main under its
+   * handle.
    */
   signIn: {
     channel: "netlify:sign-in",

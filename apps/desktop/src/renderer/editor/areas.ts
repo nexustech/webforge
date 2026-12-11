@@ -7,7 +7,7 @@ import type { CommandRegistry } from "../shell/commands.js";
 import type { ContextualToolbarRegistry } from "../shell/contextual-toolbars.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
-import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
+import type { ShellContext } from "../shell/shell-context.js";
 import type { PreviewChoices } from "./edit-previews.js";
 import type { EditorOverlayRegistry } from "./editor-overlays.js";
 import type { EditorSession } from "./editor-session.js";
@@ -67,15 +67,14 @@ type AreaContext = {
  * so its areas register once and a panel keeps what it shows (Layers' collapsed layers and filter).
  */
 export type WindowContext = AreaContext &
-  ServiceUse & {
+  ServiceUse &
+  // The shell's own (#2007): its way to main, commands, dialogs (Theme Studio, 2.3b) and the app's
+  // name and version, which the update channel's default follows (5.2).
+  ShellContext & {
     /** The open site's state in this window when it opened, as main kept it (R9); none for none. */
     readonly siteUiState: SiteUiState | undefined;
     /** The parts of the window's Settings dialog (LF-12). */
     readonly settings: SettingsRegistry;
-    /** The running app's version (About's), which the update channel's default follows (5.2). */
-    readonly appVersion: string;
-    /** Dialogs the window draws once, whatever the panels show (Theme Studio, 2.3b). */
-    readonly windowDialogs: WindowDialogRegistry;
   };
 
 /**
