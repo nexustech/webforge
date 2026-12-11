@@ -6,7 +6,11 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import type { ComponentType } from "react";
+import { useStore } from "zustand";
+import type { StoreApi } from "zustand/vanilla";
 import { disposers } from "../editor/disposers.js";
+import type { EditorOverlayProps } from "../editor/editor-overlays.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementName } from "../editor/labels.js";
 import { SHARED_REGIONS } from "../editor/shared-layout.js";
@@ -233,4 +237,23 @@ export function SharedSectionNameDialog({
       onCancel={onClose}
     />
   );
+}
+
+/**
+ * The shared section's name dialog as the editor draws it (#2006), open while `naming` holds what
+ * the name is for: saving a section as one, or renaming one (`SharedSectionNaming`).
+ */
+export function sharedSectionNameOverlay(
+  naming: StoreApi<SharedSectionNaming | null>,
+): ComponentType<EditorOverlayProps> {
+  return function SharedSectionNameOverlay({ session }: EditorOverlayProps) {
+    const asked = useStore(naming);
+    return (
+      <SharedSectionNameDialog
+        session={session}
+        naming={asked}
+        onClose={() => naming.setState(null, true)}
+      />
+    );
+  };
 }

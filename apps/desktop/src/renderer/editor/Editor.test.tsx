@@ -22,11 +22,11 @@ import { sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
 import type { WindowContext } from "./areas.js";
-import { EDITOR_SERVICES, Editor } from "./Editor.js";
+import { Editor } from "./Editor.js";
 import type { EditorSession } from "./editor-session.js";
 import type { Services } from "./services.js";
 import { saveAsSharedSection } from "./shared-sections.js";
-import { SiteWide } from "./window-services.js";
+import { EDITOR_SERVICES, SiteWide } from "./window-services.js";
 
 const compileCss = vi.fn(async () => ({
   status: "compiled" as const,

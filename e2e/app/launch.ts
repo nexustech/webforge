@@ -29,6 +29,20 @@ export const desktopVersion: string = (
   JSON.parse(readFileSync(desktopPackageJson, "utf8")) as { version: string }
 ).version;
 
+/**
+ * Whether process `pid` is still running. A missing id is not: `process.kill(0, 0)` would signal
+ * the runner's own process group on POSIX, and say yes.
+ */
+export function isRunning(pid: number | undefined): boolean {
+  if (pid === undefined || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A fresh folder for the app's user data (preferences, credentials), so tests never share one. */
 export function newUserDataDir(): string {
   return mkdtempSync(join(tmpdir(), "webforge-e2e-user-"));
