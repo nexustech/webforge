@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
-import { TrustedCode } from "../editor/window-services.js";
+import { CanvasView, TrustedCode } from "../editor/window-services.js";
 import { widthOf } from "../shell/canvas-size.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { siteSession } from "../storage/index.js";
@@ -22,8 +22,9 @@ const LEFT_OUT_TOAST = "preview-left-out";
  */
 export const previewArea: Area<WindowContext> = {
   id: "preview",
-  uses: [TrustedCode],
-  register: ({ api, canvasView, commands, session, windowDialogs, use }) => {
+  uses: [TrustedCode, CanvasView],
+  register: ({ api, commands, session, windowDialogs, use }) => {
+    const canvasView = use(CanvasView);
     const codeTrust = use(TrustedCode);
     const phone = createStore<PhoneState>(() => ({ status: "closed" }));
     const removeDialog = windowDialogs.register({

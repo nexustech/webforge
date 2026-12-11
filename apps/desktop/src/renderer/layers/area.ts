@@ -1,4 +1,7 @@
 import type { Area, WindowContext } from "../editor/areas.js";
+import { createCanvasPointer } from "../editor/canvas-pointer.js";
+import { provide } from "../editor/services.js";
+import { CanvasPointer } from "../editor/window-services.js";
 import { registerLayersPanel } from "./register-layers-panel.js";
 
 /**
@@ -7,6 +10,8 @@ import { registerLayersPanel } from "./register-layers-panel.js";
  */
 export const layersPanelArea: Area<WindowContext> = {
   id: "layersPanel",
-  register: ({ panels, session, preferences, canvasPointer }) =>
-    registerLayersPanel(panels, session, { preferences, canvas: canvasPointer }),
+  // What Layers points at on the canvas, which the editor connects to the engine it mounts (#2006).
+  provides: [provide(CanvasPointer, () => createCanvasPointer())],
+  register: ({ panels, session, preferences, use }) =>
+    registerLayersPanel(panels, session, { preferences, canvas: use(CanvasPointer) }),
 };

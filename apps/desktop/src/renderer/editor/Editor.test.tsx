@@ -11,7 +11,6 @@ import { EDITOR_AREAS } from "../areas.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
-import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
@@ -19,9 +18,13 @@ import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
+import { windowServicesForTest } from "../testing/window-services.js";
+import type { WindowContext } from "./areas.js";
 import { Editor } from "./Editor.js";
 import type { EditorSession } from "./editor-session.js";
+import type { Services } from "./services.js";
 import { saveAsSharedSection } from "./shared-sections.js";
+import { SiteWide } from "./window-services.js";
 
 const compileCss = vi.fn(async () => ({
   status: "compiled" as const,
@@ -42,6 +45,21 @@ describe("Editor", () => {
   let engine: FakeEngine;
   let registry: CommandRegistry;
   let panels: PanelRegistry;
+
+  /** The window's services for `session`'s editor (#2006): made once per session, as App does. */
+  const made = new WeakMap<EditorSession, Services<WindowContext>>();
+  function servicesOf(session: EditorSession): Services<WindowContext> {
+    const known = made.get(session);
+    if (known !== undefined) return known;
+    const services = windowServicesForTest({
+      api: fakePreloadApi(),
+      session,
+      commands: registry,
+      panels,
+    });
+    made.set(session, services);
+    return services;
+  }
   let createEngine: () => FakeEngine;
 
   beforeEach(async () => {
@@ -60,6 +78,7 @@ describe("Editor", () => {
             <ContextualToolbarsProvider registry={createContextualToolbars()}>
               <Editor
                 session={session}
+                services={servicesOf(session)}
                 areas={EDITOR_AREAS}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
@@ -159,7 +178,7 @@ describe("Editor", () => {
   });
 
   it("renames a shared section, refusing a name in use, and deletes it after asking (D7)", async () => {
-    const siteWide = createSiteWideConfirm();
+    const siteWide = servicesOf(session).use(SiteWide);
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -168,10 +187,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
-                siteWide={siteWide}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -242,6 +261,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
@@ -376,6 +396,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
@@ -411,6 +432,7 @@ describe("Editor", () => {
             <ContextualToolbarsProvider registry={createContextualToolbars()}>
               <Editor
                 session={session}
+                services={servicesOf(session)}
                 areas={EDITOR_AREAS}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
@@ -474,6 +496,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
@@ -526,6 +549,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={() => content}
                 compileCss={compileCss}
@@ -550,6 +574,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
@@ -579,6 +604,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
@@ -624,6 +650,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={api}
                 createEngine={createEngine}
                 compileCss={compileCss}
@@ -656,6 +683,7 @@ describe("Editor", () => {
             <ContextualToolbarsProvider registry={toolbars}>
               <Editor
                 session={session}
+                services={servicesOf(session)}
                 areas={EDITOR_AREAS}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
@@ -741,7 +769,7 @@ describe("Editor", () => {
   });
 
   it("ignores Ctrl+Z while an answered site-wide change waits for its version (4.6)", async () => {
-    const siteWide = createSiteWideConfirm();
+    const siteWide = servicesOf(session).use(SiteWide);
     let saved: () => void = () => undefined;
     siteWide.setBeforeSiteWideAction(
       () =>
@@ -757,10 +785,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}
-                siteWide={siteWide}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -828,6 +856,7 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={servicesOf(session)}
                 api={fakePreloadApi()}
                 createEngine={createEngine}
                 compileCss={compileCss}

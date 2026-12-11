@@ -29,7 +29,7 @@ import { previewArea } from "./preview/area.js";
 import { publishArea } from "./publish/area.js";
 import { settingsArea } from "./settings/area.js";
 import { sharedSectionCommandsArea } from "./shared-sections/area.js";
-import { viewCommandsArea } from "./shell/area.js";
+import { siteWideArea, viewCommandsArea } from "./shell/area.js";
 import { canvasItemArea, pageCommandsArea, sitePanelArea } from "./site/area.js";
 import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
@@ -84,6 +84,8 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
 
 /** The areas the window registers (App), in order. */
 export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
+  // First: what changes more than the page shown asks, and holds the commands meanwhile (D7).
+  siteWideArea,
   sitePanelArea,
   pageCommandsArea,
   layersPanelArea,

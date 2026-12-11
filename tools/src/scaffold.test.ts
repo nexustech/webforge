@@ -244,6 +244,8 @@ describe("scaffold", () => {
       'import { registerBookingsPanel } from "./register-bookings-panel.js";',
     );
     expect(areaFile).toContain("export const showBookingsCommandsArea: Area<EditorContext> = {");
+    // An editor area shares state through services too (#2006).
+    expect(areaFile).toContain("`provides` and `uses` (editor/window-services.ts)");
     const list = read(root, "apps/desktop/src/renderer/areas.ts");
     expect(list).toContain(
       'import { bookingsArea, bookingsPanelArea, showBookingsCommandsArea } from "./bookings/area.js";',

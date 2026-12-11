@@ -3,22 +3,17 @@ import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { SiteUiState } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
-import type { CanvasView } from "../shell/canvas-view.js";
 import type { CommandRegistry } from "../shell/commands.js";
-import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { ContextualToolbarRegistry } from "../shell/contextual-toolbars.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
-import type { AddItem } from "./add-item.js";
-import type { CanvasPointer } from "./canvas-pointer.js";
 import type { PreviewChoices } from "./edit-previews.js";
 import type { EditorSession } from "./editor-session.js";
 import type { EngineHandle } from "./engine-host.js";
 import type { ImagePickRequests } from "./image-picks.js";
 import type { Layer } from "./layers.js";
-import type { OwnThemes } from "./own-themes.js";
-import { makeServices, type Provision, type Service, type ServiceUse } from "./services.js";
+import type { Provision, Service, ServiceNeeds, Services, ServiceUse } from "./services.js";
 
 /** An item drawn on Desktop or Mobile (3.13a), in the site's theme or in `theme` (4.10). */
 export type ItemPreviews = (
@@ -37,14 +32,16 @@ import type { CompileCanvasCss } from "./site-css.js";
  * toolbars, connections to the canvas) and how to remove it all again. The composition root,
  * `renderer/areas.ts`, lists the areas in the order they register.
  */
-export type Area<Context> = {
+export type Area<Context, Base = WindowContext> = ServiceNeeds<Base> & {
   /** A name for the area, unique in its list. */
   readonly id: string;
   /**
-   * The services it makes for the other areas (#984): each made once, before any area registers,
-   * as `provide(PublishedYear, (ctx) => …)`. Their tokens are in `editor/window-services.ts`.
+   * The services it makes for the other areas (#984): each made once for the window, before either
+   * list registers, as `provide(PublishedYear, (ctx) => …)`, from the window's context, whichever
+   * list the area is in (#2006). So an editor area's service can't reach the canvas engine, which
+   * comes and goes. Their tokens are in `editor/window-services.ts`.
    */
-  readonly provides?: readonly Provision<Context>[];
+  readonly provides?: readonly Provision<Base>[];
   /** The services it uses, through `ctx.use`: another area provides each. */
   readonly uses?: readonly Service<unknown>[];
   /** Registers the area on `ctx`; returns how to remove what it registered. */
@@ -74,60 +71,33 @@ export type WindowContext = AreaContext &
   ServiceUse & {
     /** The open site's state in this window when it opened, as main kept it (R9); none for none. */
     readonly siteUiState: SiteUiState | undefined;
-    /** Asks before what changes more than the page shown (D7); AI apps' changes too, and close it. */
-    readonly siteWide: Pick<
-      SiteWideConfirm,
-      | "confirmSiteWide"
-      | "current"
-      | "busy"
-      | "answer"
-      | "setBeforeSiteWideAction"
-      | "beforeUnaskedChange"
-    >;
-    /** The canvas toolbar's zoom and size readout (1.15). */
-    readonly canvasView: CanvasView;
-    /** What a panel points at on the canvas: an element to outline, a drop point (SP-8, SP-10). */
-    readonly canvasPointer: CanvasPointer;
     /** The parts of the window's Settings dialog (LF-12). */
     readonly settings: SettingsRegistry;
     /** The running app's version (About's), which the update channel's default follows (5.2). */
     readonly appVersion: string;
     /** Dialogs the window draws once, whatever the panels show (Theme Studio, 2.3b). */
     readonly windowDialogs: WindowDialogRegistry;
-    /** My themes (2.23): the person's own themes, one list for the window's theme and fields. */
-    readonly ownThemes: OwnThemes;
   };
 
-/** What the editor gives the areas it registers, around its canvas (Editor). */
-export type EditorContext = AreaContext & {
-  /** The selected element's own toolbars, in the row under the canvas toolbar (SP-4). */
-  readonly toolbars: ContextualToolbarRegistry;
-  /** The canvas engine, while the editor has one mounted. */
-  readonly engine: EngineHandle;
-  /** Asks before what changes more than the page shown (D7); without it, changes happen at once. */
-  readonly siteWide?: Pick<
-    SiteWideConfirm,
-    "confirmSiteWide" | "current" | "busy" | "setBeforeSiteWideAction" | "beforeUnaskedChange"
-  >;
-  /** Compiles the site CSS for the canvas. */
-  readonly compileCss: CompileCanvasCss;
-  /**
-   * The sections' larger previews in the Add panel (UX-10), drawn with the site's theme: made once
-   * for the editor's session, so the drawings they keep outlive the areas registering again.
-   */
-  readonly sectionPreviews: (item: AddItem) => ReactNode;
-  /** The edit-only previews the person turned on (UX-26), for this window. */
-  readonly editPreviews: StoreApi<PreviewChoices>;
-  /** The editor's own dialogs and panels, which an area's commands open. */
-  readonly dialogs: EditorDialogs;
-  /** Requests to open the Edit panel's image picker, from *Edit* on an image (F-ED-25). */
-  readonly imagePicks: ImagePickRequests;
-  /**
-   * My themes (2.23), the window's: a colour field's change to a built-in theme makes it the
-   * person's own, as the Theme tab's does (TC-3). Without it, such a change happens at once.
-   */
-  readonly ownThemes?: OwnThemes | undefined;
-};
+/**
+ * What the editor gives the areas it registers, around its canvas (Editor), with the window's
+ * services through `use` (#2006).
+ */
+export type EditorContext = AreaContext &
+  ServiceUse & {
+    /** The selected element's own toolbars, in the row under the canvas toolbar (SP-4). */
+    readonly toolbars: ContextualToolbarRegistry;
+    /** The canvas engine, while the editor has one mounted. */
+    readonly engine: EngineHandle;
+    /** Compiles the site CSS for the canvas. */
+    readonly compileCss: CompileCanvasCss;
+    /** The edit-only previews the person turned on (UX-26), for this window. */
+    readonly editPreviews: StoreApi<PreviewChoices>;
+    /** The editor's own dialogs and panels, which an area's commands open. */
+    readonly dialogs: EditorDialogs;
+    /** Requests to open the Edit panel's image picker, from *Edit* on an image (F-ED-25). */
+    readonly imagePicks: ImagePickRequests;
+  };
 
 /** The dialogs and panels the editor shows when an area asks. */
 export type EditorDialogs = {
@@ -140,14 +110,16 @@ export type EditorDialogs = {
 };
 
 /**
- * Registers `areas` on `ctx` in their order (2.20, B1), once the services they provide are made
- * (#984); returns how to remove them all, in the opposite order. Throws, before any registers, on a
- * service no area provides, one provided twice, or providers that use each other in a cycle.
+ * Registers `areas` on `ctx` in their order (2.20, B1), each with its `use` of `services`, which
+ * the window made for both lists before either registers (#984, #2006); returns how to remove them
+ * all, in the opposite order.
  */
-export function connectAreas<Context>(
-  areas: readonly Area<Context>[],
+export function connectAreas<Context extends ServiceUse, Base>(
+  areas: readonly Area<Context, Base>[],
   ctx: Omit<Context, keyof ServiceUse>,
+  services: Services<Base>,
 ): () => void {
-  const contextOf = makeServices(areas, ctx);
-  return disposers(...areas.map((area) => area.register(contextOf(area)))).dispose;
+  return disposers(
+    ...areas.map((area) => area.register({ ...ctx, use: services.forArea(area) } as Context)),
+  ).dispose;
 }

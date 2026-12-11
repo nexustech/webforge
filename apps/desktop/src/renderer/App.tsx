@@ -4,7 +4,6 @@ import {
   type ResizableLayout,
   Toaster,
   TooltipProvider,
-  toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
@@ -16,12 +15,12 @@ import type { WebforgeApi } from "../shared/webforge-api.js";
 import { AiAppsStatus } from "./ai-apps/AiAppsStatus.js";
 import { EDITOR_AREAS, WINDOW_AREAS } from "./areas.js";
 import { connectAreas, type WindowContext } from "./editor/areas.js";
-import { createCanvasPointer } from "./editor/canvas-pointer.js";
 import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
-import { createOwnThemes } from "./editor/own-themes.js";
+import { createServices } from "./editor/services.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
+import { CanvasView, SiteWide } from "./editor/window-services.js";
 import { HelpCommands, HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { SettingsHost } from "./settings/SettingsHost.js";
@@ -29,15 +28,10 @@ import { AboutDialog } from "./shell/AboutDialog.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
 import { CommandButton } from "./shell/CommandButton.js";
-import { createCanvasView } from "./shell/canvas-view.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
 import { COMMAND_IDS } from "./shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "./shell/commands.js";
-import {
-  createSiteWideConfirm,
-  pauseCommandsWhileAsking,
-  SiteWideConfirmDialog,
-} from "./shell/confirm-site-wide.js";
+import { SiteWideConfirmDialog } from "./shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "./shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "./shell/contextual-toolbars.js";
 import { DiagnosticsWindow } from "./shell/Diagnostics.js";
@@ -99,16 +93,8 @@ export function App({
   const [registry] = useState(createCommandRegistry);
   const [panels] = useState(createPanelRegistry);
   const [toolbars] = useState(createContextualToolbars);
-  const [canvasView] = useState(createCanvasView);
-  const [canvasPointer] = useState(createCanvasPointer);
   const [settings] = useState(createSettingsRegistry);
   const [windowDialogs] = useState(createWindowDialogs);
-  // Actions that change more than the page shown ask first (D7); one dialog for the window.
-  const [siteWide] = useState(createSiteWideConfirm);
-  // My themes (2.23): one list for the window, which the theme and the colour fields both change.
-  const [ownThemes] = useState(() =>
-    createOwnThemes(() => api.themes, { notify: (message) => toast.error(message) }),
-  );
   // The person's preferences, and Design or Content mode (M3) remembered with the open site (R9).
   const [preferences] = useState(() =>
     createPreferencesStore(
@@ -143,7 +129,6 @@ export function App({
   }, [api, siteLanguage]);
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
-  useEffect(() => pauseCommandsWhileAsking(siteWide, registry), [siteWide, registry]);
   // The window's areas (2.20, B1): the Site and Layers panels, Go to page, Open Crash Reports,
   // the View menu's zoom and device views, and Export, after the shell's own commands. Their
   // context is made once, so they register once; they reach main through its `api` (#668).
@@ -153,16 +138,19 @@ export function App({
     commands: registry,
     panels,
     preferences,
-    siteWide,
-    canvasView,
-    canvasPointer,
     settings,
     appVersion: info.version,
     siteUiState: uiState ?? undefined,
     windowDialogs,
-    ownThemes,
   }));
-  useEffect(() => connectAreas(WINDOW_AREAS, windowContext), [windowContext]);
+  // The services the window's and the editor's areas share (#984, #2006): made once, here, before
+  // either list registers (the editor's first: React runs a child's effects before its parent's),
+  // for as long as the window, which a switch to another site loads again. Making them has no
+  // side effect; an area subscribes when it registers.
+  const [services] = useState(() =>
+    createServices<WindowContext>([...WINDOW_AREAS, ...EDITOR_AREAS], windowContext),
+  );
+  useEffect(() => connectAreas(WINDOW_AREAS, windowContext, services), [windowContext, services]);
 
   // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the
   // theme shown: registered again as that changes, so `theme` is the one shown when it runs.
@@ -282,7 +270,7 @@ export function App({
                         <div className="flex h-full flex-col">
                           <CanvasToolbarHost
                             session={session}
-                            view={canvasView}
+                            view={services.use(CanvasView)}
                             preferences={preferences}
                           />
                           <div className="min-h-0 flex-1">
@@ -298,10 +286,7 @@ export function App({
                                   preferences={preferences}
                                 />
                               }
-                              siteWide={siteWide}
-                              ownThemes={ownThemes}
-                              canvasView={canvasView}
-                              canvasPointer={canvasPointer}
+                              services={services}
                             />
                           </div>
                         </div>
@@ -331,7 +316,7 @@ export function App({
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
                 <SettingsHost registry={settings} />
                 <WindowDialogs registry={windowDialogs} />
-                <SiteWideConfirmDialog confirm={siteWide} />
+                <SiteWideConfirmDialog confirm={services.use(SiteWide)} />
                 <Toaster theme={theme} />
               </EditorLevelProvider>
             </TooltipProvider>

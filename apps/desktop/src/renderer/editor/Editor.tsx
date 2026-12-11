@@ -21,7 +21,6 @@ import {
 import { shallow } from "zustand/shallow";
 import type { CustomDevice } from "../../shared/ipc/prefs.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
-import { createSectionPreviews } from "../add/index.js";
 import { BusinessDraftHost } from "../assistant/BusinessDraftHost.js";
 import { RewriteHost } from "../assistant/RewriteHost.js";
 import { CanvasElementMenu } from "../element-menu/CanvasElementMenu.js";
@@ -30,14 +29,10 @@ import { RichTextLinkHost } from "../links/RichTextLinkHost.js";
 import { SharedSectionNameDialog } from "../shared-sections/SharedSectionCommands.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { widthOf } from "../shell/canvas-size.js";
-import { type CanvasView, connectCanvasView } from "../shell/canvas-view.js";
+import { type CanvasView as CanvasViewStore, connectCanvasView } from "../shell/canvas-view.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { installCommandShortcuts } from "../shell/commands.js";
-import {
-  dropHeld,
-  historyCommandMindingQuestions,
-  type SiteWideConfirm,
-} from "../shell/confirm-site-wide.js";
+import { dropHeld, historyCommandMindingQuestions } from "../shell/confirm-site-wide.js";
 import { useContextualToolbars } from "../shell/contextual-toolbar-context.js";
 import { usePanelRegistry } from "../shell/panel-context.js";
 import {
@@ -48,11 +43,16 @@ import {
 } from "../shell/preferences-store.js";
 import { REGION_ATTRIBUTE } from "../shell/regions.js";
 import { siteSession } from "../storage/index.js";
-import { type Area, connectAreas, type EditorContext, type EditorDialogs } from "./areas.js";
+import {
+  type Area,
+  connectAreas,
+  type EditorContext,
+  type EditorDialogs,
+  type WindowContext,
+} from "./areas.js";
 import { CanvasBreadcrumbs } from "./CanvasBreadcrumbs.js";
 import { CanvasCover } from "./CanvasCover.js";
 import { CanvasResizeHandles } from "./CanvasResizeHandles.js";
-import type { CanvasPointerHost } from "./canvas-pointer.js";
 import { isDialogText } from "./dialog-keys.js";
 import { disposers } from "./disposers.js";
 import { canvasPreviews, createPreviewStore } from "./edit-previews.js";
@@ -66,15 +66,16 @@ import { createEngineHost } from "./engine-host.js";
 import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
 import type { Layer } from "./layers.js";
-import type { OwnThemes } from "./own-themes.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
+import type { Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
-import { type SharedSectionNaming, sharedSection } from "./shared-sections.js";
+import type { SharedSectionNaming } from "./shared-sections.js";
 import type { CompileCanvasCss } from "./site-css.js";
 import { homePageDocument, SitePictureStage } from "./site-picture.js";
 import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
+import { CanvasPointer, CanvasView, SiteWide } from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -110,25 +111,14 @@ export type EditorProps = {
    * the window gives, as it holds the toolbars.
    */
   readonly breadcrumbsEnd?: ReactNode;
-  /** The canvas toolbar's zoom and size readout (1.15), kept in step with the engine. */
-  readonly canvasView?: CanvasView;
-  /** What the window's panels point at on the canvas (SP-8, SP-10), shown on the engine. */
-  readonly canvasPointer?: CanvasPointerHost;
   /**
-   * Asks before what changes more than the page shown (D7): deleting or cutting an element of the
-   * shared Header or Footer. Undo and Redo wait while it asks. Without it, they happen at once.
+   * The services the window made for its areas and the editor's (#984, #2006), which the editor
+   * uses itself too: the canvas toolbar's readout (`CanvasView`), kept in step with the engine;
+   * what the panels point at on the canvas (`CanvasPointer`); and the question before what changes
+   * more than the page shown (`SiteWide`, D7), which deleting or cutting an element of the shared
+   * Header or Footer asks, and which Undo and Redo wait for.
    */
-  readonly siteWide?: Pick<
-    SiteWideConfirm,
-    | "confirmSiteWide"
-    | "current"
-    | "busy"
-    | "afterChange"
-    | "setBeforeSiteWideAction"
-    | "beforeUnaskedChange"
-  >;
-  /** My themes (2.23), the window's, for its areas: see {@link EditorContext}. */
-  readonly ownThemes?: OwnThemes | undefined;
+  readonly services: Services<WindowContext>;
 };
 
 /** The View menu's options as the canvas takes them (F-ED-25), but for the editor's level. */
@@ -152,7 +142,7 @@ function CanvasEdges({
   devices,
 }: {
   readonly session: EditorSession;
-  readonly view: CanvasView;
+  readonly view: CanvasViewStore;
   readonly container: RefObject<HTMLElement | null>;
   readonly devices: readonly CustomDevice[];
 }) {
@@ -184,11 +174,11 @@ export function Editor({
   reportError: givenReportError,
   preferences: givenPreferences,
   breadcrumbsEnd,
-  canvasView,
-  canvasPointer,
-  siteWide,
-  ownThemes,
+  services,
 }: EditorProps) {
+  const siteWide = services.use(SiteWide);
+  const canvasView = services.use(CanvasView);
+  const canvasPointer = services.use(CanvasPointer);
   const canvasRef = useRef<HTMLDivElement>(null);
   const compileCss = useMemo<CompileCanvasCss>(
     () => givenCompileCss ?? ((request) => api.canvas.compileCss(request)),
@@ -217,17 +207,6 @@ export function Editor({
   const advanced = useEditorLevel() === "advanced";
   /** The edit-only previews the user turned on (UX-26), for this window. */
   const [editPreviews] = useState(() => createPreviewStore());
-  // The sections' larger previews in the Add panel (UX-10), drawn with the site's theme. Made once
-  // for the editor's session, so the drawings they keep outlive the areas registering again.
-  const [sectionPreviews] = useState(() =>
-    createSectionPreviews({
-      library: session.library,
-      theme: () => session.history.document.getState().theme,
-      sharedSection: (id) => sharedSection(session.history.document.getState(), id)?.section,
-      compileCss,
-      subscribe: (listener) => session.history.document.subscribe(listener),
-    }),
-  );
   // The canvas engine as the areas see it, while one is mounted (2.20, B1).
   const [host] = useState(createEngineHost);
   const panels = usePanelRegistry();
@@ -283,10 +262,7 @@ export function Editor({
     if (page !== undefined) {
       engine.loadPage(page.doc, canvasLayout(site, page.id), site.sharedSections);
     }
-    const connection = connectEngine(
-      siteWide === undefined ? engine : confirmSharedRemovals(engine, session, siteWide),
-      session,
-    );
+    const connection = connectEngine(confirmSharedRemovals(engine, session, siteWide), session);
     setEngine(engine);
     // Undo or Redo held for a change's version (#1344), dropped as the editor closes.
     const held = new Set<() => void>();
@@ -301,9 +277,7 @@ export function Editor({
         // Nothing changes while a question about the whole site waits for its answer (D7), and
         // Esc goes to the dialog; Undo pressed as the answered change waits for its version (4.6)
         // comes once it's made (#1344).
-        return siteWide === undefined
-          ? run(command)
-          : historyCommandMindingQuestions(siteWide, command, run, held);
+        return historyCommandMindingQuestions(siteWide, command, run, held);
       },
       // Ctrl/Cmd+Z in a dialog's text undoes the text, not a step of the site behind it (#421
       // review); elsewhere in a dialog it is the site's.
@@ -389,7 +363,7 @@ export function Editor({
 
   useEffect(
     () =>
-      engine === null || canvasView === undefined
+      engine === null
         ? undefined
         : connectCanvasView(engine, canvasView, {
             // The same changes the session shows the engine (`engine.setViewport`).
@@ -401,7 +375,7 @@ export function Editor({
     [engine, canvasView, session],
   );
   useEffect(
-    () => (engine === null ? undefined : canvasPointer?.connect(engine)),
+    () => (engine === null ? undefined : canvasPointer.connect(engine)),
     [engine, canvasPointer],
   );
 
@@ -420,22 +394,23 @@ export function Editor({
   // of the composition root's list. Each follows the mode itself, through the preferences.
   useEffect(
     () =>
-      connectAreas(areas, {
-        api,
-        session,
-        commands: registry,
-        panels,
-        toolbars,
-        preferences,
-        engine: host,
-        ...(siteWide === undefined ? {} : { siteWide }),
-        ownThemes,
-        compileCss,
-        sectionPreviews,
-        editPreviews,
-        dialogs,
-        imagePicks,
-      }),
+      connectAreas(
+        areas,
+        {
+          api,
+          session,
+          commands: registry,
+          panels,
+          toolbars,
+          preferences,
+          engine: host,
+          compileCss,
+          editPreviews,
+          dialogs,
+          imagePicks,
+        },
+        services,
+      ),
     [
       api,
       areas,
@@ -445,13 +420,11 @@ export function Editor({
       toolbars,
       preferences,
       host,
-      siteWide,
-      ownThemes,
       compileCss,
-      sectionPreviews,
       editPreviews,
       dialogs,
       imagePicks,
+      services,
     ],
   );
 
@@ -490,14 +463,7 @@ export function Editor({
           ref={canvasRef}
         />
         <CanvasCover engine={engine} />
-        {canvasView !== undefined && (
-          <CanvasEdges
-            session={session}
-            view={canvasView}
-            container={canvasRef}
-            devices={devices}
-          />
-        )}
+        <CanvasEdges session={session} view={canvasView} container={canvasRef} devices={devices} />
       </div>
     </div>
   );

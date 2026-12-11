@@ -7,7 +7,7 @@ import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
-import { Publishing, VersionHistory } from "../editor/window-services.js";
+import { Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { siteSession } from "../storage/index.js";
@@ -31,7 +31,7 @@ import { workingNotice } from "./working-notice.js";
  */
 export const versionHistoryArea: Area<WindowContext> = {
   id: "versionHistory",
-  uses: [Publishing],
+  uses: [Publishing, SiteWide],
   // Its list and actions, which AI apps' While you were away restores with (5.36).
   provides: [
     provide(VersionHistory, ({ api, session, commands, use }: WindowContext) => {
@@ -55,17 +55,7 @@ export const versionHistoryArea: Area<WindowContext> = {
       return { list, actions };
     }),
   ],
-  register: ({
-    api,
-    session,
-    commands,
-    panels,
-    siteWide,
-    windowDialogs,
-    settings,
-    preferences,
-    use,
-  }) => {
+  register: ({ api, session, commands, panels, windowDialogs, settings, preferences, use }) => {
     const publishing = use(Publishing);
     const { list, actions } = use(VersionHistory);
 
@@ -111,7 +101,7 @@ export const versionHistoryArea: Area<WindowContext> = {
         menu: "site",
         run: () => panels.show(VERSION_HISTORY_PANEL_ID),
       }),
-      siteWide.setBeforeSiteWideAction((action, options) =>
+      use(SiteWide).setBeforeSiteWideAction((action, options) =>
         actions.beforeSiteWide(action, options),
       ),
       registerVersionSettings(settings, preferences),

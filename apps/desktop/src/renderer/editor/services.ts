@@ -67,20 +67,26 @@ export function checkServices<Context>(areas: readonly ServiceNeeds<Context>[]):
   }
 }
 
+/** The services made for the window, and how each area and the composition root reach them. */
+export type Services<Base> = {
+  /** An area's `use`: the services it lists in its `uses` or `provides`, and no other. */
+  readonly forArea: (area: ServiceNeeds<Base>) => ServiceUse["use"];
+  /** The composition root's own `use` (App, Editor): any service the areas provide. */
+  readonly use: ServiceUse["use"];
+};
+
 /**
- * Makes every service `areas` provide, once each, a service another uses first; returns each
- * area's context: `base` and its `use`. Throws when {@link checkServices} does, and on providers
- * that use each other in a cycle.
+ * Makes every service `areas` provide, once each, a service another uses first, from `base` (#984,
+ * #2006): the window's context, so the window's areas and the editor's share one set, made before
+ * either list registers. Throws when {@link checkServices} does, and on providers that use each
+ * other in a cycle. Making a service has no side effect: an area subscribes when it registers.
  */
-export function makeServices<Context>(
-  areas: readonly ServiceNeeds<Context>[],
-  base: Omit<Context, keyof ServiceUse>,
-): (area: ServiceNeeds<Context>) => Context {
+export function createServices<Base extends ServiceUse>(
+  areas: readonly ServiceNeeds<Base>[],
+  base: Omit<Base, keyof ServiceUse>,
+): Services<Base> {
   checkServices(areas);
-  const provisions = new Map<
-    string,
-    Provision<Context> & { readonly area: ServiceNeeds<Context> }
-  >();
+  const provisions = new Map<string, Provision<Base> & { readonly area: ServiceNeeds<Base> }>();
   for (const area of areas) {
     for (const provision of area.provides ?? []) {
       provisions.set(provision.service.id, { ...provision, area });
@@ -96,25 +102,24 @@ export function makeServices<Context>(
       throw new Error(`Services use each other in a cycle: ${[...making, id].join(" → ")}`);
     }
     making.push(id);
-    const value = provision.make(contextOf(provision.area));
+    const value = provision.make({ ...base, use: forArea(provision.area) } as Base);
     making.pop();
     made.set(id, value);
     return value;
   };
-  const contextOf = (area: ServiceNeeds<Context>): Context => {
+  const forArea = (area: ServiceNeeds<Base>): ServiceUse["use"] => {
     const listed = new Set(
       [...(area.uses ?? []), ...(area.provides ?? []).map(({ service }) => service)].map(
         (service) => service.id,
       ),
     );
-    const use = <T>(service: Service<T>): T => {
+    return <T>(service: Service<T>): T => {
       if (!listed.has(service.id)) {
         throw new Error(`${area.id} uses "${service.id}" without listing it in its uses`);
       }
       return serviceValue(service.id) as T;
     };
-    return { ...base, use } as Context;
   };
   for (const id of provisions.keys()) serviceValue(id);
-  return contextOf;
+  return { forArea, use: <T>(service: Service<T>): T => serviceValue(service.id) as T };
 }

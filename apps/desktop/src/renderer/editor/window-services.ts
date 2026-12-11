@@ -1,12 +1,19 @@
+import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
+import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
+import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import type { AddItem } from "./add-item.js";
+import type { CanvasPointerHost } from "./canvas-pointer.js";
 import type { CodeTrust } from "./code-trust.js";
 import type { FirstTips } from "./first-tips.js";
+import type { OwnThemes as OwnThemeList } from "./own-themes.js";
 import type { PublishRequests } from "./publish-requests.js";
 import { defineService } from "./services.js";
 import type { VersionActions, VersionList } from "./version-history.js";
 
-// The services the window's areas share (#984): each provided by one area, listed in `uses` by
-// the areas that use it. The area that provides each says so beside its token.
+// The services the window's and the editor's areas share (#984, #2006): each provided by one area,
+// listed in `uses` by the areas that use it, made once for the window before either list
+// registers. The area that provides each says so beside its token.
 
 /** A tab of Page Settings (#1443), named as Settings' sections are. */
 export type PageSettingsTab = "general" | "search" | "social";
@@ -78,3 +85,31 @@ export const SiteCheckIgnored = defineService<{
   readonly initial: readonly string[];
   readonly save: (ignored: readonly string[]) => void;
 }>("siteCheckIgnored");
+
+/**
+ * Asks before what changes more than the page shown (D7): AI apps' changes too, and closing the
+ * site. One for the window, as its dialog is. The shell provides it.
+ */
+export const SiteWide = defineService<SiteWideConfirm>("siteWide");
+
+/**
+ * My themes (2.23): the person's own themes, one list for the window, which the Theme tab and a
+ * colour field both change (TC-3). Theme provides it.
+ */
+export const OwnThemes = defineService<OwnThemeList>("ownThemes");
+
+/** The canvas toolbar's zoom and size readout (1.15). The shell's view commands provide it. */
+export const CanvasView = defineService<CanvasViewStore>("canvasView");
+
+/**
+ * What a panel points at on the canvas: an element to outline, a drop point (SP-8, SP-10). The
+ * editor connects it to the engine it mounts. The editor's canvas areas provide it.
+ */
+export const CanvasPointer = defineService<CanvasPointerHost>("canvasPointer");
+
+/**
+ * The sections' larger previews in the Add panel (UX-10), drawn with the site's theme: made once
+ * for the window's session, so the drawings they keep outlive the areas registering again. Add
+ * provides it.
+ */
+export const SectionPreviews = defineService<(item: AddItem) => ReactNode>("sectionPreviews");

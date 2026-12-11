@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
-import { type Area, connectAreas } from "./areas.js";
-import { checkServices, defineService, provide, type ServiceUse } from "./services.js";
+import { type Area, connectAreas, type EditorContext } from "./areas.js";
+import {
+  checkServices,
+  createServices,
+  defineService,
+  provide,
+  type ServiceUse,
+} from "./services.js";
 
 /** A context of the tests' own: a log, and the services. */
 type Log = { readonly log: string[] } & ServiceUse;
@@ -9,10 +15,14 @@ type Log = { readonly log: string[] } & ServiceUse;
 const Year = defineService<number>("year");
 const Label = defineService<string>("label");
 
+/** Connects `areas` on `base` with services made for them alone, as the window makes its own. */
+const connect = (areas: readonly Area<Log, Log>[], base: Omit<Log, keyof ServiceUse>) =>
+  connectAreas(areas, base, createServices(areas, base));
+
 describe("connectAreas (2.20, B1)", () => {
   it("registers the areas in order, and removes them in the opposite order", () => {
     const log: string[] = [];
-    const area = (id: string): Area<Log> => ({
+    const area = (id: string): Area<Log, Log> => ({
       id,
       register: (ctx) => {
         ctx.log.push(`register ${id}`);
@@ -20,7 +30,7 @@ describe("connectAreas (2.20, B1)", () => {
       },
     });
 
-    const remove = connectAreas([area("a"), area("b")], { log });
+    const remove = connect([area("a"), area("b")], { log });
     remove();
 
     expect(log).toEqual(["register a", "register b", "remove b", "remove a"]);
@@ -28,12 +38,12 @@ describe("connectAreas (2.20, B1)", () => {
 });
 
 describe("connectAreas' services (#984)", () => {
-  const provider: Area<Log> = {
+  const provider: Area<Log, Log> = {
     id: "provider",
     provides: [provide(Year, () => 2026)],
     register: () => () => undefined,
   };
-  const user = (uses: Area<Log>["uses"] = [Year]): Area<Log> => ({
+  const user = (uses: Area<Log, Log>["uses"] = [Year]): Area<Log, Log> => ({
     id: "user",
     ...(uses === undefined ? {} : { uses }),
     register: ({ log, use }) => {
@@ -44,7 +54,7 @@ describe("connectAreas' services (#984)", () => {
 
   it("makes each service before any area registers, wherever its provider is listed", () => {
     const log: string[] = [];
-    const labelled: Area<Log> = {
+    const labelled: Area<Log, Log> = {
       id: "labelled",
       uses: [Year],
       provides: [provide(Label, ({ use }: Log) => `since ${use(Year)}`)],
@@ -54,7 +64,7 @@ describe("connectAreas' services (#984)", () => {
       },
     };
 
-    connectAreas([user(), labelled, provider], { log });
+    connect([user(), labelled, provider], { log });
 
     expect(log).toEqual(["year 2026", "since 2026"]);
   });
@@ -62,46 +72,84 @@ describe("connectAreas' services (#984)", () => {
   it("fails before any area registers when no area provides a service used", () => {
     const log: string[] = [];
 
-    expect(() => connectAreas([user(), { ...provider, provides: [] }], { log })).toThrow(
+    expect(() => connect([user(), { ...provider, provides: [] }], { log })).toThrow(
       'user uses "year", which no area provides',
     );
     expect(log).toEqual([]);
   });
 
   it("fails when two areas provide the same service", () => {
-    expect(() => connectAreas([provider, { ...provider, id: "other" }], { log: [] })).toThrow(
+    expect(() => connect([provider, { ...provider, id: "other" }], { log: [] })).toThrow(
       '"year" is provided by both provider and other',
     );
   });
 
   it("fails when services use each other in a cycle", () => {
-    const year: Area<Log> = {
+    const year: Area<Log, Log> = {
       id: "year",
       uses: [Label],
       provides: [provide(Year, ({ use }: Log) => use(Label).length)],
       register: () => () => undefined,
     };
-    const label: Area<Log> = {
+    const label: Area<Log, Log> = {
       id: "label",
       uses: [Year],
       provides: [provide(Label, ({ use }: Log) => String(use(Year)))],
       register: () => () => undefined,
     };
 
-    expect(() => connectAreas([year, label], { log: [] })).toThrow(/cycle: year → label → year/);
+    expect(() => connect([year, label], { log: [] })).toThrow(/cycle: year → label → year/);
   });
 
   it("gives an area only the services it lists", () => {
-    expect(() => connectAreas([provider, user([])], { log: [] })).toThrow(
+    expect(() => connect([provider, user([])], { log: [] })).toThrow(
       'user uses "year" without listing it in its uses',
     );
   });
+  it("makes one set for two lists, each registering with its own context (#2006)", () => {
+    const window: string[] = [];
+    const editor: string[] = [];
+    const labelled: Area<Log, Log> = {
+      id: "labelled",
+      uses: [Year],
+      provides: [provide(Label, ({ use }: Log) => `since ${use(Year)}`)],
+      register: () => () => undefined,
+    };
+    const reader: Area<Log, Log> = {
+      id: "reader",
+      uses: [Label],
+      register: ({ log, use }) => {
+        log.push(use(Label));
+        return () => undefined;
+      },
+    };
+    const services = createServices([provider, labelled, reader], { log: [] });
+
+    connectAreas([provider], { log: window }, services);
+    connectAreas([reader, labelled], { log: editor }, services);
+
+    expect(editor).toEqual(["since 2026"]);
+    // The composition root reaches any of them, as App and Editor do.
+    expect(services.use(Label)).toBe("since 2026");
+  });
 });
 
+/** Never called: it only has to compile, or not. */
+export function editorProvisionsGetNoEngine(): Area<EditorContext> {
+  const Engine = defineService<unknown>("engine");
+  return {
+    id: "engineMaker",
+    provides: [
+      // @ts-expect-error: a service is made from the window's context, which has no canvas engine.
+      provide(Engine, ({ engine }: EditorContext) => engine),
+    ],
+    register: () => () => undefined,
+  };
+}
+
 describe("the composition root (2.20, B1)", () => {
-  it("provides every service an area uses, once (#984)", () => {
-    expect(() => checkServices(WINDOW_AREAS)).not.toThrow();
-    expect(() => checkServices(EDITOR_AREAS)).not.toThrow();
+  it("provides every service an area of either list uses, once (#984, #2006)", () => {
+    expect(() => checkServices([...WINDOW_AREAS, ...EDITOR_AREAS])).not.toThrow();
   });
 
   it("names each area once", () => {
