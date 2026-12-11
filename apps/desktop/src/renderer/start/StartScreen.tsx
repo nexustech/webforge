@@ -387,7 +387,7 @@ export function StartScreen({
           clipboard={clipboard ?? window.webforge.clipboard}
         />
         <SettingsHost registry={settings} site={false} />
-        <ShortcutSheet editor={false} />
+        <ShortcutSheet />
         <Toaster theme={theme} />
       </TooltipProvider>
     </CommandRegistryProvider>

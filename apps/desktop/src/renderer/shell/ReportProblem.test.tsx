@@ -8,7 +8,8 @@ import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
 import { createPreferencesStore } from "./preferences-store.js";
-import { ReportProblem, type ReportProblemProps } from "./ReportProblem.js";
+import { type ReportProblemProps, registerReportProblem } from "./ReportProblem.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -32,9 +33,11 @@ function setUp(draft = "", info = INFO) {
     { preferences: saved },
   );
   const registry = createCommandRegistry({ mac: false });
+  const windowDialogs = createWindowDialogs();
+  registerReportProblem({ commands: registry, windowDialogs }, { api, copyText, preferences });
   render(
     <CommandRegistryProvider registry={registry}>
-      <ReportProblem api={api} copyText={copyText} preferences={preferences} />
+      <WindowDialogs registry={windowDialogs} />
     </CommandRegistryProvider>,
   );
   const open = async () => {
