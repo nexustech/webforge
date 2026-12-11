@@ -249,9 +249,7 @@ export function App({
                   </main>
                 </div>
                 <SiteCommands
-                  project={api.project}
-                  templates={api.templates}
-                  ai={api.ai}
+                  api={api}
                   // Content mode refuses an AI app's brief for a new site (4.12a, §5.10).
                   refuseBrief={() => preferences.getState().mode === "content"}
                 />

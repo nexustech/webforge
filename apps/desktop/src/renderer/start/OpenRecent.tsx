@@ -33,23 +33,20 @@ export type ShownRecentSites = {
 
 /** Props of {@link OpenRecent}. */
 export type OpenRecentProps = {
-  /** Lists, opens and clears the recent sites; injectable for tests. Defaults to the preload API. */
-  readonly project?: Pick<ProjectApi, "listRecent" | "openRecent" | "clearRecent"> | undefined;
+  /** Lists, opens and clears the recent sites: the preload API's (#668), or a test's. */
+  readonly project: Pick<ProjectApi, "listRecent" | "openRecent" | "clearRecent">;
   /** Starts the window over with the newly opened site; injectable for tests. */
   readonly restart?: (() => void) | undefined;
   /** The Recent list the window shows (the start screen's); listed here when left out. */
   readonly recent?: ShownRecentSites | undefined;
 };
 
-/** The calls File › Open Recent makes: `project`, or the preload API's. */
-const projectApi = (project: OpenRecentProps["project"]) => project ?? window.webforge.project;
-
 /**
  * The recent sites, read when called, as SiteCommands' are. A list that can't be read is an empty
  * one, as on the start screen, and says so (#1971).
  */
 const readRecent = (project: OpenRecentProps["project"]) =>
-  callMain(() => projectApi(project).listRecent(), {
+  callMain(() => project.listRecent(), {
     context: "site.recent",
     failed: t("site.start.listUnreadable"),
   }).then((sites) => sites ?? []);
@@ -144,14 +141,12 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
                 // The site open now: shown, but opening it again would only start the window over.
                 ...availability(site.open ? reason("command.openRecent.isOpen") : undefined),
                 run: () =>
-                  openSiteWith(() => projectApi(project).openRecent(site.id), restart).then(
-                    (message) => {
-                      if (message === undefined) return;
-                      toast.error(message);
-                      // A site whose file has gone has left the list.
-                      relist();
-                    },
-                  ),
+                  openSiteWith(() => project.openRecent(site.id), restart).then((message) => {
+                    if (message === undefined) return;
+                    toast.error(message);
+                    // A site whose file has gone has left the list.
+                    relist();
+                  }),
               }),
             ),
             registry.register({
@@ -170,16 +165,14 @@ export function OpenRecent({ project, restart, recent }: OpenRecentProps) {
 
   const clear = async () => {
     setConfirming(false);
-    await callMain(() => projectApi(project).clearRecent(), {
+    await callMain(() => project.clearRecent(), {
       context: "site.recent",
       failed: t("site.start.listFailed"),
     });
     if (changed === undefined) {
       // Clear has said if it failed, so a list that can't be read again keeps what it showed.
       setListed(
-        (await callMain(() => projectApi(project).listRecent(), { context: "site.recent" })) ??
-          listed ??
-          [],
+        (await callMain(() => project.listRecent(), { context: "site.recent" })) ?? listed ?? [],
       );
     } else {
       changed();

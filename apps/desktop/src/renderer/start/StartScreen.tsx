@@ -19,17 +19,10 @@ import {
   WandSparklesIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { AiApi } from "../../shared/ipc/ai.js";
-import type { AppApi } from "../../shared/ipc/app.js";
-import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
-import type { HelpApi } from "../../shared/ipc/help.js";
-import type { McpApi } from "../../shared/ipc/mcp.js";
-import type { PrefsApi } from "../../shared/ipc/prefs.js";
 import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
 import type { ProjectApi } from "../../shared/ipc/project.js";
-import type { TemplatesApi } from "../../shared/ipc/templates.js";
-import type { UpdatesApi } from "../../shared/ipc/updates.js";
 import type { AppInfo, RecentSite } from "../../shared/ipc-contract.js";
+import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { AiAppsCommand } from "../ai-apps/index.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { HelpCommands, openHelpWith } from "../help/index.js";
@@ -67,45 +60,15 @@ export type StartScreenProps = {
   readonly info: AppInfo;
   /** The person's preferences as the window started, for Settings… (#1016). */
   readonly preferences?: Preferences;
-  /** The preload API's site calls; injectable for tests. */
-  readonly project?: Pick<
-    ProjectApi,
-    | "create"
-    | "open"
-    | "openZip"
-    | "listRecent"
-    | "openRecent"
-    | "pinRecent"
-    | "removeRecent"
-    | "clearRecent"
-  >;
-  /** Lists the templates New Site offers; injectable for tests. */
-  readonly templates?: Pick<TemplatesApi, "list">;
-  /** Answers the main process's save requests, and tells of a crash (#1733); injectable for tests. */
-  readonly app?: Pick<
-    AppApi,
-    "onFlushRequest" | "hasCrashNotice" | "markCrashNoticeSeen" | "openCrashReports"
-  >;
+  /**
+   * The main process, through the preload API (#668): `window.webforge`, which `main.tsx` passes,
+   * or `fakePreloadApi()` in tests. Fixed for the window's life.
+   */
+  readonly api: WebforgeApi;
   /** Starts the window over with the newly opened site; injectable for tests. */
   readonly restart?: () => void;
   /** Formats times on the Recent list; injectable for tests. */
   readonly locale?: string;
-  /** Opens the Help window (5.4b); injectable for tests. */
-  readonly help?: Pick<HelpApi, "open">;
-  /** AI apps' briefs (4.12a), for New Site's quick start; injectable for tests. */
-  readonly ai?: Pick<AiApi, "onBrief">;
-  /** The person's preferences, where the quick start asks for the tour (OB-1); injectable for tests. */
-  readonly prefs?: Pick<PrefsApi, "get" | "set">;
-  /**
-   * Webforge's own update (0.5a), whose notice shows here too, and whether this build looks for
-   * them by itself, for Settings (#1746); injectable for tests.
-   */
-  readonly updates?: Pick<UpdatesApi, "status" | "onStatus"> &
-    Partial<Pick<UpdatesApi, "automatic">>;
-  /** AI apps (F-AI-1), connected from here before any site exists (#1244); injectable for tests. */
-  readonly mcp?: McpApi;
-  /** Copies AI apps' commands and key (4.9); injectable for tests. */
-  readonly clipboard?: Pick<ClipboardApi, "copyText" | "copySecret">;
 };
 
 /**
@@ -113,29 +76,15 @@ export type StartScreenProps = {
  * start a site (the quick start, QS-4, or New Site's dialog, 2.14a), open one or try an example
  * (PG-3); on the right, the recent sites, searchable, pinned ones first, and a Help tab.
  */
-export function StartScreen({
-  info,
-  preferences,
-  project,
-  templates,
-  app,
-  restart,
-  locale,
-  help,
-  ai,
-  prefs,
-  updates,
-  mcp,
-  clipboard,
-}: StartScreenProps) {
+export function StartScreen({ info, preferences, api, restart, locale }: StartScreenProps) {
   const [registry] = useState(createCommandRegistry);
   // Unknown until main first answers: neither the welcome nor the list shows before then, so a
   // returning user never sees the first start's welcome flash past (#456 review).
   const [recent, setRecent] = useState<readonly RecentSite[]>();
   // Why something couldn't be done, and whether it was opening a file, which a button offers again.
   const [message, setMessage] = useState<{ readonly text: string; readonly open: boolean }>();
-  // Read once: the effects below must not run again just because this component re-renders.
-  const [api] = useState(() => project ?? window.webforge.project);
+  // The site calls: `api` is fixed for the window's life, so the effects below run once.
+  const { project } = api;
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
 
@@ -145,19 +94,19 @@ export function StartScreen({
   const [preferenceStore] = useState(() =>
     createPreferencesStore(
       { preferences: preferences ?? DEFAULT_PREFERENCES },
-      { preferences: (change) => (prefs ?? window.webforge.prefs).set(change) },
+      { preferences: (change) => api.prefs.set(change) },
     ),
   );
   // Whether this build looks for updates by itself, for Settings › Updates to say (#1746).
   const updatesAutomatic = useRef<boolean>(undefined);
   useEffect(() => {
-    (updates ?? window.webforge.updates)
-      .automatic?.()
+    api.updates
+      .automatic()
       .then((answer) => {
         updatesAutomatic.current = answer;
       })
       .catch((error: unknown) => reportFailure("settings.updatesAutomatic", error));
-  }, [updates]);
+  }, [api]);
   // Its AI apps line too (#1244): an app is connected here, before it's asked for a site (4.12a).
   useEffect(
     () =>
@@ -177,22 +126,22 @@ export function StartScreen({
   const theme = useShownTheme(preferenceStore);
 
   // Nothing to save here: answer at once, so closing the window never waits for a timeout.
-  useEffect(() => (app ?? window.webforge.app).onFlushRequest(async () => undefined), [app]);
+  useEffect(() => api.app.onFlushRequest(async () => undefined), [api]);
 
   // The notice after a crash (#1733), at once: there's no tour here. Asked once per screen.
   const askedForCrash = useRef(false);
   useEffect(() => {
     if (askedForCrash.current) return;
     askedForCrash.current = true;
-    crashNoticeIfUnseen(app ?? window.webforge.app);
-  }, [app]);
+    crashNoticeIfUnseen(api.app);
+  }, [api]);
 
   // An update ready to install says so here as in the editor (0.5a).
-  useEffect(() => watchUpdates(updates ?? window.webforge.updates), [updates]);
+  useEffect(() => watchUpdates(api.updates), [api]);
 
   useEffect(() => {
     let current = true;
-    api.listRecent().then(
+    project.listRecent().then(
       (sites) => {
         if (current) setRecent(sites);
       },
@@ -204,11 +153,11 @@ export function StartScreen({
     return () => {
       current = false;
     };
-  }, [api]);
+  }, [project]);
 
   // File › Open Recent's commands call it from an effect event, so it may be new on every render.
   const relist = () => {
-    api.listRecent().then(setRecent, () => undefined);
+    project.listRecent().then(setRecent, () => undefined);
   };
 
   /**
@@ -271,7 +220,7 @@ export function StartScreen({
     setOpening(undefined);
     setMessage(text === undefined ? undefined : { text, open: true });
     // A site that turned out to be missing has left the list.
-    const sites = await api.listRecent().catch(() => recent ?? []);
+    const sites = await project.listRecent().catch(() => recent ?? []);
     lostFocus.current = site !== undefined && !sites.some((each) => each.id === site);
     setRecent(sites);
   };
@@ -289,7 +238,7 @@ export function StartScreen({
       setMessage({ text: t("site.start.listFailed"), open: false });
     }
     // Main orders the list: pinned sites first.
-    setRecent(await api.listRecent().catch(() => recent ?? []));
+    setRecent(await project.listRecent().catch(() => recent ?? []));
   };
 
   return (
@@ -299,8 +248,8 @@ export function StartScreen({
           <TitleBar
             siteName={t("app.name")}
             // On macOS the menus are the menu bar's (LF-13).
-            menuBar={isMac() ? window.webforge.app : undefined}
-            searchHelp={(search) => openHelpWith(help ?? window.webforge.help, { search })}
+            menuBar={isMac() ? api.app : undefined}
+            searchHelp={(search) => openHelpWith(api.help, { search })}
           />
           {/* Not an editing surface: a reading size, larger than the editor's panels (SC-1). */}
           <div className="relative flex min-h-0 flex-1">
@@ -319,7 +268,7 @@ export function StartScreen({
                 info={info}
                 // The welcome's cards are the actions until there are recent sites: never both (#1167).
                 actions={recent !== undefined && recent.length > 0}
-                onOpen={() => void run(() => api.open())}
+                onOpen={() => void run(() => project.open())}
               />
               <section
                 className={cn(
@@ -332,7 +281,7 @@ export function StartScreen({
                 {message === undefined || busy ? null : (
                   <StartMessage
                     message={message.text}
-                    {...(message.open ? { onOpen: () => void run(() => api.open()) } : {})}
+                    {...(message.open ? { onOpen: () => void run(() => project.open()) } : {})}
                   />
                 )}
                 <Tabs defaultValue="recent" className="flex w-full max-w-5xl flex-col gap-6">
@@ -346,18 +295,18 @@ export function StartScreen({
                   </TabsList>
                   <TabsContent value="recent" className="bg-transparent">
                     {recent === undefined ? null : recent.length === 0 ? (
-                      <Welcome info={info} onOpen={() => void run(() => api.open())} />
+                      <Welcome info={info} onOpen={() => void run(() => project.open())} />
                     ) : (
                       <RecentSites
                         sites={recent}
                         locale={locale}
-                        onOpen={(site) => void run(() => api.openRecent(site.id), site.id)}
+                        onOpen={(site) => void run(() => project.openRecent(site.id), site.id)}
                         busy={shown && opening !== undefined}
                         opening={opening}
                         onPin={(site, pinned) =>
-                          void changeList(() => api.pinRecent(site.id, pinned))
+                          void changeList(() => project.pinRecent(site.id, pinned))
                         }
-                        onRemove={(site) => void changeList(() => api.removeRecent(site.id))}
+                        onRemove={(site) => void changeList(() => project.removeRecent(site.id))}
                       />
                     )}
                   </TabsContent>
@@ -370,22 +319,16 @@ export function StartScreen({
           </div>
         </div>
         {/* First, so it heads the Help menu: F1, and the help pages in Search Commands (5.4b). */}
-        <HelpCommands help={help ?? window.webforge.help} />
+        <HelpCommands help={api.help} />
         <SiteCommands
           example
-          project={api}
+          api={api}
           // File › Open Recent lists what the Recent list shows, and Clear Recent updates it (3.18).
           recent={{ sites: recent, changed: relist }}
-          {...(templates === undefined ? {} : { templates })}
           {...(restart === undefined ? {} : { restart })}
-          {...(ai === undefined ? {} : { ai })}
-          {...(prefs === undefined ? {} : { prefs })}
         />
         <AboutDialog info={info} />
-        <AiAppsCommand
-          mcp={mcp ?? window.webforge.mcp}
-          clipboard={clipboard ?? window.webforge.clipboard}
-        />
+        <AiAppsCommand mcp={api.mcp} clipboard={api.clipboard} />
         <SettingsHost registry={settings} site={false} />
         <ShortcutSheet />
         <Toaster theme={theme} />

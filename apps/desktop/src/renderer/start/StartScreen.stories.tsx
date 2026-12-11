@@ -2,11 +2,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
-import type { RecentSite } from "../../shared/ipc/project.js";
+import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { storyPreloadApi } from "../testing/story-preload.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen, type StartScreenProps } from "./StartScreen.js";
+
+/** A story's arguments: the start screen's, with its site calls in place of the whole API. */
+type StoryArgs = Omit<StartScreenProps, "api"> & {
+  readonly project: Partial<ProjectApi>;
+};
 
 // The window with no site open (F-SITE-1, F-SITE-2, LF-10): start one, open one, try an example,
 // or pick a recent one (2.20, B6). The preload API's calls are stand-ins, so nothing opens.
@@ -26,7 +32,8 @@ const recent = (id: string, name: string, extra: Partial<RecentSite> = {}): Rece
   ...extra,
 });
 
-const project = (sites: readonly RecentSite[]): NonNullable<StartScreenProps["project"]> => ({
+/** The site calls a story's start screen makes, listing `sites`. */
+const project = (sites: readonly RecentSite[]): StoryArgs["project"] => ({
   create: async () => ({ status: "canceled" }),
   open: async () => ({ status: "canceled" }),
   openZip: async () => ({ status: "canceled" }),
@@ -57,9 +64,19 @@ const many = [
   recent("f", "Clarity Accounts", { folder: "Work" }),
 ];
 
+/** The preload API a story's start screen is given, with `calls` for its sites (#2008). */
+const storyApi = (calls: StoryArgs["project"], { crashed = false } = {}) =>
+  storyPreloadApi({
+    project: calls,
+    app: { hasCrashNotice: async () => crashed },
+    templates: { list: async () => [example] },
+    updates: { status: async () => ({ state: "idle" }) },
+    // AI apps, off, as on a first start (#1244).
+    mcp: { status: async () => ({ enabled: false, address: null, moved: false, apps: [] }) },
+  });
+
 const meta = {
   title: "Start/StartScreen",
-  component: StartScreen,
   // The whole window, as the app shows it: screenshotted at 1280×800 (e2e/visual).
   tags: ["full-window"],
   parameters: { layout: "fullscreen" },
@@ -72,33 +89,15 @@ const meta = {
       </div>
     ),
   ],
+  // Each story gives its site calls; the rest of the preload API is the stories' own (#2008).
+  render: ({ project: calls, ...args }) => <StartScreen {...args} api={storyApi(calls)} />,
   args: {
     info: { name: "Webforge", version: "1.0.0" },
-    app: {
-      onFlushRequest: () => () => undefined,
-      hasCrashNotice: async () => false,
-      markCrashNoticeSeen: async () => null,
-      openCrashReports: async () => null,
-    },
-    templates: { list: async () => [example] },
     restart: () => undefined,
     locale: "en-GB",
     project: project([]),
-    help: { open: async () => true },
-    updates: { status: async () => ({ state: "idle" }), onStatus: () => () => undefined },
-    // AI apps, off, as on a first start (#1244).
-    mcp: {
-      status: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-      setEnabled: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-      add: async () => ({ status: "off" }),
-      seenMoved: async () => null,
-      setUnasked: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-      install: async () => ({ status: "opened" }),
-      remove: async () => ({ enabled: false, address: null, moved: false, apps: [] }),
-    },
-    clipboard: { copyText: async () => null, copySecret: async () => null },
   },
-} satisfies Meta<typeof StartScreen>;
+} satisfies Meta<StoryArgs>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -283,16 +282,12 @@ export const Toast: Story = {
   },
   args: {
     project: project([recent("a", "Rosa's Bakery"), recent("b", "Hightown Plumbing")]),
-    app: {
-      onFlushRequest: () => () => undefined,
-      hasCrashNotice: async () => true,
-      markCrashNoticeSeen: async () => null,
-      openCrashReports: async () => null,
-    },
   },
-  render: (args, { globals }) => (
+  // Main says Webforge closed unexpectedly last time (#1733).
+  render: ({ project: calls, ...args }, { globals }) => (
     <StartScreen
       {...args}
+      api={storyApi(calls, { crashed: true })}
       preferences={{
         ...DEFAULT_PREFERENCES,
         theme: globals.theme === "light" ? "light" : "dark",

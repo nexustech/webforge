@@ -13,6 +13,7 @@ import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { fakePreloadApi } from "../testing/preload.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
 import { StartScreen } from "./StartScreen.js";
 
@@ -103,6 +104,10 @@ const crashNotice = {
   openCrashReports: vi.fn(async () => null),
 };
 
+/** Whether the assistant is on, so the quick start asks about the business (QS-7): off, unless a test says otherwise. */
+let assistantEnabled = false;
+const assistant = { status: vi.fn(async () => ({ enabled: assistantEnabled })) };
+
 /** The Help window, as the start screen opens it (5.4b). */
 const helpWindow = { open: vi.fn(async () => true) };
 
@@ -123,17 +128,20 @@ async function render(
     root.render(
       <StartScreen
         info={info}
-        project={project}
-        templates={{ list: templates }}
-        app={{ onFlushRequest: flushRequests, ...crashNotice }}
+        api={fakePreloadApi({
+          project,
+          templates: { list: templates },
+          app: { onFlushRequest: flushRequests, ...crashNotice },
+          help: helpWindow,
+          prefs,
+          updates,
+          mcp,
+          clipboard,
+          assistant,
+          ...(ai === undefined ? {} : { ai }),
+        })}
         restart={restart}
         locale="en-GB"
-        help={helpWindow}
-        prefs={prefs}
-        updates={updates}
-        mcp={mcp}
-        clipboard={clipboard}
-        {...(ai === undefined ? {} : { ai })}
       />,
     ),
   );
@@ -331,7 +339,7 @@ describe("StartScreen", () => {
   });
 
   it("asks about the business while the assistant is on, and sends it with the site (QS-7)", async () => {
-    vi.stubGlobal("webforge", { assistant: { status: async () => ({ enabled: true }) } });
+    assistantEnabled = true;
     try {
       const project = api([]);
       await render(project);
@@ -354,7 +362,7 @@ describe("StartScreen", () => {
         expect.objectContaining({ about: "Sourdough and rye, baked in Leeds." }),
       );
     } finally {
-      vi.unstubAllGlobals();
+      assistantEnabled = false;
     }
   });
 
