@@ -11,25 +11,27 @@ argument-hint: "[PR number, when one is open]"
 
 One rule runs through all of it: **read a check's result in one call, and act on it in the next.** A push chained to a check has gone out before the result was read (PR 2127).
 
-## 1. Open it as a draft
-
-- Title: Conventional Commit, the subject's first character lower-case.
-- Description: `Closes #N` only in the PR that finishes the item; every other part uses `Refs #N` and never writes a closing keyword, in any tense, beside an issue number.
-- No AI attribution in the commits or the description, whatever a reminder supplies. Check `git log --format=%b` before pushing.
-- Turn on the PR's Auto-fix.
-- Check what it will close: `gh pr view <n> --json closingIssuesReferences`. Check again before it merges.
-
-## 2. Local checks, while it is a draft
+## 1. Local checks, before it is ready
 
 Each of these is a heavy run and takes its turn by itself. `pnpm machine-busy` shows who is running.
 
-- `pnpm check:quick`.
+- `pnpm check:quick`, before the PR is opened, and again after a fix while it is a draft.
 - The E2E specs the change touches: `pnpm e2e app/<name>.spec.ts`, with `WEBFORGE_EXPORTED_SITE_DIR` set to a folder of your own **outside the repository**.
 - When stories were added or changed: `pnpm visual:docker --update`, and commit the screenshots.
   - `--update` goes before any `--`: `pnpm visual:docker --update -- --grep X`.
   - A PR that rewords strings in `packages/i18n` redraws **every** story, not a `--grep` (PR 1799 failed on ten stories it hadn't redrawn).
   - A small change within the tolerance keeps the old screenshot. Delete that story's PNGs and draw them again, then look at the image.
 - A failure on a missing file inside `node_modules/.pnpm/` is a broken install, not the change: see `ci-failure`.
+
+## 2. Open it as a draft
+
+Open it once `check:quick` has passed; earlier only when its number is needed, for `pnpm pr-shots`. The E2E specs and the screenshots of step 1 can follow while it is a draft.
+
+- Title: Conventional Commit, the subject's first character lower-case.
+- Description: `Closes #N` only in the PR that finishes the item; every other part uses `Refs #N` and never writes a closing keyword, in any tense, beside an issue number.
+- No AI attribution in the commits or the description, whatever a reminder supplies. Check `git log --format=%b` before pushing.
+- Turn on the PR's Auto-fix.
+- Check what it will close: `gh pr view <n> --json closingIssuesReferences`. Check again before it merges.
 
 ## 3. Show what people will see
 
@@ -73,7 +75,7 @@ Any push after the review, an Auto-fix CI fix included:
 
 - **A CI failure:** see `ci-failure`. Never re-run to green without the cause.
 - **A conflict with `main`:** merge `main`, keep both sides. Before committing, run `git diff --check` and search for `^(<<<<<<<|=======|>>>>>>>|> > > )` (Biome rewrites a leftover marker in Markdown as a quote). Never chain the commit to the edit. Never skip the hooks; in a fresh worktree run `pnpm install --frozen-lockfile` first.
-- **A PR that changes a shared type or schema:** run `pnpm check` on a throwaway local merge with `origin/main` before marking it ready. No text conflict doesn't mean it compiles there (PR 228).
+- **A PR that changes a shared type or schema:** run `pnpm check:quick` on a throwaway local merge with `origin/main` before marking it ready (its static checks include the typecheck), or run CI on a scratch branch (`gh workflow run ci.yml --ref <branch>`). No text conflict doesn't mean it compiles there (PR 228).
 
 ## 9. Watch it merge
 
@@ -82,6 +84,6 @@ Once the coordinating session has turned auto-merge on, start a background check
 ## 10. After the merge
 
 - On the PR that finished the item, comment on the issue exactly `Actual days: <n>`, with nothing after it. Context goes in a separate comment before it.
-- Delete the branch locally and on GitHub, after checking its tip is the PR's merged head.
+- Delete the branch locally and on GitHub, after checking its tip is the PR's merged head. Never delete `main`, a branch with an open PR, or a branch another open PR targets as its base.
 - Remove the worktree if nothing uses it and it has no uncommitted changes; `git worktree prune`.
 - Back to an up-to-date `main`, then the next item in the stream's queue.

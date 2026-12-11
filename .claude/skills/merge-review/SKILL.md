@@ -77,7 +77,7 @@ gh pr merge <n> --auto --squash
 
 Never chain the two. Chained on 1 Dec, PR 1836 merged over PR 1837's run.
 
-If auto mode refuses the arm, quote the product owner (31 Oct 2026): "Auto merge PRs once they have passed a high effort code review you are responsible for this and you will coordinate streams."
+If auto mode refuses the arm, leave that PR, arm the others, and ask the owner in chat. A refused permission is theirs to settle, in the session.
 
 **A PR that was starved** (it went behind `main` while green): turn the others' auto-merge off, `gh pr update-branch <n>`, arm it, and restore the others once it merges. That needs no new review.
 

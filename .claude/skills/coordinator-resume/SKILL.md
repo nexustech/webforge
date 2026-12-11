@@ -27,7 +27,7 @@ It wakes you when a ready PR has carried `awaiting merge review` for 20 minutes 
 The weekly look back reports the machine's load from it.
 
 - Copy `scripts/monitor.ps1` to the scratchpad the same way.
-- Run it in the background: `pwsh -NoProfile -File <scratchpad>/monitor.ps1 -Hours 24`. Start it again each day.
+- Run it in the background, writing its CSV to a folder that outlives the scratchpad and sits outside the repository: `pwsh -NoProfile -File <scratchpad>/monitor.ps1 -Hours 24 -Out "$HOME\.webforge-coordinator\machine-load-week.csv"` (create the folder first). Start it again each day; it adds to the same file, so a reboot or a new coordinating session doesn't lose or split the week.
 
 ### 4. Find what is waiting
 
