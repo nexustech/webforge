@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
-import { LEFT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -42,7 +41,7 @@ async function ownsEscape(dialog: Locator): Promise<void> {
 
 /** Adds a Features, and returns it on the canvas with its background colour as drawn. */
 async function addFeatures() {
-  const left = page.getByRole("region", { name: LEFT_PANELS });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("button", { name: "Features", exact: true }).click();
   const features = canvas().locator(".site-features").first();

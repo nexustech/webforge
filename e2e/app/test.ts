@@ -56,7 +56,8 @@ type Options = {
  * With `freshUserData`, it starts instead on user data of its own, new, as on another computer:
  * nothing the person's app kept carries over (preferences, their own themes, recent sites), so what
  * it shows of a site comes from the site file alone. The launch's `theme` and `tips` are written
- * there again. That user data is removed with the test's, once its app has closed.
+ * there again. That user data is removed with the test's, once its app has closed. A `relaunch()`
+ * after it, without `freshUserData`, starts on the test's first user data again.
  */
 type Relaunch = (
   options?: Omit<LaunchOptions, "userDataDir" | "theme" | "tips"> & {

@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { chooseFromMenu } from "./menus.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Style this ‹kind›… (3.13a, CT-2): from the Style tab, a change shows on the canvas at once and
@@ -16,8 +15,8 @@ test.beforeEach(({ page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const left = () => page.getByRole("region", { name: LEFT_PANELS });
-const panel = () => page.getByRole("region", { name: RIGHT_PANELS });
+const left = () => editor(page).left;
+const panel = () => editor(page).right;
 const steps = () => editor(page).undoSteps;
 const dialog = () => page.getByRole("dialog", { name: "Style this Hero" });
 

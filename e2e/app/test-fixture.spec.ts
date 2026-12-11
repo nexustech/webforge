@@ -116,6 +116,8 @@ test("relaunch on new user data starts on a folder of its own, without the first
 });
 
 test("the new user data folder goes with the test's, once its app has closed", async () => {
+  // A removal waited for, up to REMOVE_POLL_MS.
+  test.setTimeout(REMOVE_POLL_MS + 30_000);
   expect(left.freshUserData, "the relaunch's new user data folder").toBeDefined();
   await expect
     .poll(() => existsSync(left.freshUserData ?? ""), { timeout: REMOVE_POLL_MS })

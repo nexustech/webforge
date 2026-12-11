@@ -1,7 +1,7 @@
 import { join } from "node:path";
+import { editor } from "./editor.js";
 import { openBothColumns, scrollingSideways } from "./fits.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
@@ -37,8 +37,8 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
   await createFromTemplate(page, TEMPLATES[0]);
   await waitForCanvas(page);
 
-  const right = page.getByRole("region", { name: RIGHT_PANELS });
-  const tree = page.getByRole("region", { name: LEFT_PANELS }).getByRole("tree", {
+  const right = editor(page).right;
+  const tree = editor(page).left.getByRole("tree", {
     name: "Layers",
   });
   let checked = 0;
@@ -52,10 +52,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
     await openBothColumns(page);
     // Every element, not only the sections: their rows open.
-    await page
-      .getByRole("region", { name: LEFT_PANELS })
-      .getByRole("button", { name: "Expand all" })
-      .click();
+    await editor(page).left.getByRole("button", { name: "Expand all" }).click();
     const rows = tree.getByRole("treeitem");
     for (let index = 0; index < (await rows.count()); index += 1) {
       const item = rows.nth(index);
@@ -67,7 +64,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
         if ((await tabButton.count()) === 0) continue;
         await tabButton.click();
         expect(
-          await scrollingSideways(page.getByRole("region", { name: RIGHT_PANELS })),
+          await scrollingSideways(editor(page).right),
           `${name}, ${tab}, at ${width} px`,
         ).toEqual([]);
         checked += 1;
