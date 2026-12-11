@@ -59,7 +59,7 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
           }),
           // On macOS the editor's menus are the menu bar's (LF-13): rebuilt as its commands change.
           setNativeMenus: (menus) => {
-            if (deps.platform !== "darwin") return null;
+            if (deps.platform !== "darwin") return;
             const template = applicationMenu(deps.platform, deps.development, {
               menus,
               // Undo and Redo, whose keys the menu bar takes, act on the Help window when it's
@@ -75,7 +75,6 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
             deps.menu.setApplicationMenu(
               template === null ? null : deps.menu.buildFromTemplate(template),
             );
-            return null;
           },
         },
       );

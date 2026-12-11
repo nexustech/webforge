@@ -69,7 +69,6 @@ const FIELD_KIND = [
 /** An IPC domain's. */
 const IPC_DOMAIN = [
   "apps/desktop/src/shared/ipc-contract.ts",
-  "apps/desktop/src/shared/ipc-contract.test.ts",
   "apps/desktop/src/shared/ipc-sessions.test.ts",
   "apps/desktop/src/shared/webforge-api.ts",
   "apps/desktop/src/preload/api.ts",
@@ -370,13 +369,6 @@ describe("scaffold", () => {
     ]);
     expect(read(root, "apps/desktop/src/shared/ipc-contract.ts")).toContain(
       "calendar: calendarChannels,",
-    );
-    expect(read(root, "apps/desktop/src/shared/ipc-contract.ts")).not.toContain(
-      "...calendarChannels,",
-    );
-    // Keyed by method, so listed apart from the flat `ipcContract` (#1987).
-    expect(read(root, "apps/desktop/src/shared/ipc-contract.test.ts")).toContain(
-      '  "calendar",\n];',
     );
     expect(read(root, "apps/desktop/src/shared/webforge-api.ts")).toContain(
       "  readonly calendar: CalendarApi;\n}",
