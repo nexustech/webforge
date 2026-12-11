@@ -10,7 +10,7 @@ import { disposers } from "../editor/disposers.js";
 import { reportFailure } from "../log.js";
 import { offerTour } from "../onboarding/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { StartArea, StartContext } from "../shell/shell-context.js";
+import type { ShellArea, StartContext } from "../shell/shell-context.js";
 import { NewSiteDialog } from "./NewSiteDialog.js";
 import { openSiteWith, siteAsking, siteChosen } from "./open-site.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
@@ -282,7 +282,7 @@ export function registerSiteCommands({
 }
 
 /** The site commands (#2008), an area both windows list: New Site, Open Site and the rest. */
-export const siteCommandsArea: StartArea = {
+export const siteCommandsArea: ShellArea<StartContext> = {
   id: "siteCommands",
   register: (ctx) => registerSiteCommands(ctx),
 };

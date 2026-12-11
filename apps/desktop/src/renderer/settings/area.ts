@@ -1,7 +1,7 @@
 import { disposers } from "../editor/disposers.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { StartArea } from "../shell/shell-context.js";
+import type { ShellArea, StartContext } from "../shell/shell-context.js";
 import { registerAppSettings } from "./app-settings.js";
 import { registerSettingsHost } from "./register-settings-host.js";
 
@@ -11,7 +11,7 @@ import { registerSettingsHost } from "./register-settings-host.js";
  * (#752); the site-settings area adds the open site's. Registered once, with the window: the
  * editor's and the start screen's list it alike (#2008).
  */
-export const settingsArea: StartArea = {
+export const settingsArea: ShellArea<StartContext> = {
   id: "settings",
   register: (ctx) => {
     const { api, settings, preferences, commands, info } = ctx;

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { useState } from "react";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
@@ -75,6 +76,22 @@ const storyApi = (calls: StoryArgs["project"], { crashed = false } = {}) =>
     mcp: { status: async () => ({ enabled: false, address: null, moved: false, apps: [] }) },
   });
 
+/**
+ * A story's start screen, its preload API made once, as `main.tsx` gives one for the window's life:
+ * made again on each draw, the start screen's areas would register again and read again.
+ */
+function StoryStartScreen({
+  calls,
+  crashed = false,
+  ...props
+}: Omit<StartScreenProps, "api"> & {
+  readonly calls: StoryArgs["project"];
+  readonly crashed?: boolean;
+}) {
+  const [api] = useState(() => storyApi(calls, { crashed }));
+  return <StartScreen {...props} api={api} />;
+}
+
 const meta = {
   title: "Start/StartScreen",
   // The whole window, as the app shows it: screenshotted at 1280×800 (e2e/visual).
@@ -90,7 +107,7 @@ const meta = {
     ),
   ],
   // Each story gives its site calls; the rest of the preload API is the stories' own (#2008).
-  render: ({ project: calls, ...args }) => <StartScreen {...args} api={storyApi(calls)} />,
+  render: ({ project: calls, ...args }) => <StoryStartScreen {...args} calls={calls} />,
   args: {
     info: { name: "Webforge", version: "1.0.0" },
     restart: () => undefined,
@@ -285,9 +302,10 @@ export const Toast: Story = {
   },
   // Main says Webforge closed unexpectedly last time (#1733).
   render: ({ project: calls, ...args }, { globals }) => (
-    <StartScreen
+    <StoryStartScreen
       {...args}
-      api={storyApi(calls, { crashed: true })}
+      calls={calls}
+      crashed
       preferences={{
         ...DEFAULT_PREFERENCES,
         theme: globals.theme === "light" ? "light" : "dark",

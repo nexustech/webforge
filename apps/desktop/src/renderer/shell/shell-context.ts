@@ -28,14 +28,15 @@ export type ShellContext = {
 
 /**
  * An area of the shell's own (#2007), as an editor area is (`Area` in `editor/areas.ts`) but on
- * {@link ShellContext} alone: it provides and uses no service, so it goes in the window's list as it
- * is, and the start screen's (#2008).
+ * {@link ShellContext} alone, or on {@link StartContext} for one the start screen lists too
+ * (`ShellArea<StartContext>`, #2008): it provides and uses no service, so it goes in the window's
+ * list as it is, and the start screen's.
  */
-export type ShellArea = {
+export type ShellArea<Context extends ShellContext = ShellContext> = {
   /** A name for the area, unique in its list. */
   readonly id: string;
   /** Registers the area on `ctx`; returns how to remove what it registered. */
-  readonly register: (ctx: ShellContext) => () => void;
+  readonly register: (ctx: Context) => () => void;
 };
 
 /**
@@ -51,12 +52,4 @@ export type StartContext = ShellContext & {
   readonly recentSites: RecentList;
   /** Starts the window over with the site just created or opened: it loads it (1.8). */
   readonly startOver: () => void;
-};
-
-/** An area the start screen lists, as the editor's window does (#2008): on {@link StartContext}. */
-export type StartArea = {
-  /** A name for the area, unique in its list. */
-  readonly id: string;
-  /** Registers the area on `ctx`; returns how to remove what it registered. */
-  readonly register: (ctx: StartContext) => () => void;
 };

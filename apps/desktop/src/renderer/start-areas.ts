@@ -2,7 +2,7 @@ import { aiAppsArea } from "./ai-apps/area.js";
 import { disposers } from "./editor/disposers.js";
 import { settingsArea } from "./settings/area.js";
 import { shellArea } from "./shell/shell-area.js";
-import type { StartArea, StartContext } from "./shell/shell-context.js";
+import type { ShellArea, StartContext } from "./shell/shell-context.js";
 import { siteCommandsArea } from "./start/register-site-commands.js";
 
 /**
@@ -12,7 +12,7 @@ import { siteCommandsArea } from "./start/register-site-commands.js";
  * rule holds `shellArea` alone, as Settings and the site commands reach the editor only through an
  * area's index and type-only imports, which it follows and the bundler doesn't.
  */
-export const START_AREAS: readonly StartArea[] = [
+export const START_AREAS: readonly ShellArea<StartContext>[] = [
   // First, so Help and its pages head the Help menu and the command box's Help group (5.4b).
   shellArea,
   // New Site, Open Site, Open Recent and the rest, and Try an Example (3.18, PG-3).

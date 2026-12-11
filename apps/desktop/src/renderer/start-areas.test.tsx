@@ -81,7 +81,7 @@ describe("the start screen's areas (#2008)", () => {
   ] as const) {
     it(`offers a paired app's working without asking ${shown === 1 ? "with" : "without"} a site open (5.35)`, async () => {
       const ctx = shellContext(siteOpen);
-      connectStartAreas(ctx);
+      const remove = connectStartAreas(ctx);
       render(
         <CommandRegistryProvider registry={ctx.commands}>
           <WindowDialogs registry={ctx.windowDialogs} />
@@ -92,6 +92,7 @@ describe("the start screen's areas (#2008)", () => {
       });
       expect(await screen.findByText("Claude")).toBeDefined();
       expect(screen.queryAllByText("No, ask first")).toHaveLength(shown);
+      act(() => remove());
     });
   }
 });
