@@ -45,6 +45,7 @@ describe("ci.yml's macos_paths", () => {
     "e2e/app/dialog-fit.spec.ts",
     "e2e/app/dialog-fit-checks.spec.ts",
     "e2e/app/dialog-fit/cases.ts",
+    "e2e/app/small-window.spec.ts",
   ])("turns macOS on for %s", (path) => {
     expect(rule.test(path)).toBe(true);
   });
@@ -59,6 +60,9 @@ describe("ci.yml's macos_paths", () => {
     "e2e/app/launch.ts.orig",
     "e2e/app/dialog-fits.ts",
     "e2e/app/fits.ts.orig",
+    // A dot escaped: any other character there isn't the file.
+    "e2e/app/fitsXts",
+    "e2e/app/small-windowXspec.ts",
     ".github/workflows/merge-queue.yml",
     "package.json",
     "docs/commands.md",
