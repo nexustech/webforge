@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
+import { APP_SERVICES, EDITOR_AREAS, WINDOW_AREAS } from "../areas.js";
 import { type Area, connectAreas, type EditorContext } from "./areas.js";
+import { EDITOR_SERVICES } from "./Editor.js";
 import {
   checkServices,
   createServices,
@@ -12,17 +13,20 @@ import {
 /** A context of the tests' own: a log, and the services. */
 type Log = { readonly log: string[] } & ServiceUse;
 
+/** An area of the tests' own, on their log. */
+type LogArea = Area<Log, Log>;
+
 const Year = defineService<number>("year");
 const Label = defineService<string>("label");
 
 /** Connects `areas` on `base` with services made for them alone, as the window makes its own. */
-const connect = (areas: readonly Area<Log, Log>[], base: Omit<Log, keyof ServiceUse>) =>
+const connect = (areas: readonly LogArea[], base: Omit<Log, keyof ServiceUse>) =>
   connectAreas(areas, base, createServices(areas, base));
 
 describe("connectAreas (2.20, B1)", () => {
   it("registers the areas in order, and removes them in the opposite order", () => {
     const log: string[] = [];
-    const area = (id: string): Area<Log, Log> => ({
+    const area = (id: string): LogArea => ({
       id,
       register: (ctx) => {
         ctx.log.push(`register ${id}`);
@@ -38,12 +42,12 @@ describe("connectAreas (2.20, B1)", () => {
 });
 
 describe("connectAreas' services (#984)", () => {
-  const provider: Area<Log, Log> = {
+  const provider: LogArea = {
     id: "provider",
     provides: [provide(Year, () => 2026)],
     register: () => () => undefined,
   };
-  const user = (uses: Area<Log, Log>["uses"] = [Year]): Area<Log, Log> => ({
+  const user = (uses: LogArea["uses"] = [Year]): LogArea => ({
     id: "user",
     ...(uses === undefined ? {} : { uses }),
     register: ({ log, use }) => {
@@ -54,7 +58,7 @@ describe("connectAreas' services (#984)", () => {
 
   it("makes each service before any area registers, wherever its provider is listed", () => {
     const log: string[] = [];
-    const labelled: Area<Log, Log> = {
+    const labelled: LogArea = {
       id: "labelled",
       uses: [Year],
       provides: [provide(Label, ({ use }: Log) => `since ${use(Year)}`)],
@@ -85,13 +89,13 @@ describe("connectAreas' services (#984)", () => {
   });
 
   it("fails when services use each other in a cycle", () => {
-    const year: Area<Log, Log> = {
+    const year: LogArea = {
       id: "year",
       uses: [Label],
       provides: [provide(Year, ({ use }: Log) => use(Label).length)],
       register: () => () => undefined,
     };
-    const label: Area<Log, Log> = {
+    const label: LogArea = {
       id: "label",
       uses: [Year],
       provides: [provide(Label, ({ use }: Log) => String(use(Year)))],
@@ -109,13 +113,13 @@ describe("connectAreas' services (#984)", () => {
   it("makes one set for two lists, each registering with its own context (#2006)", () => {
     const window: string[] = [];
     const editor: string[] = [];
-    const labelled: Area<Log, Log> = {
+    const labelled: LogArea = {
       id: "labelled",
       uses: [Year],
       provides: [provide(Label, ({ use }: Log) => `since ${use(Year)}`)],
       register: () => () => undefined,
     };
-    const reader: Area<Log, Log> = {
+    const reader: LogArea = {
       id: "reader",
       uses: [Label],
       register: ({ log, use }) => {
@@ -129,27 +133,31 @@ describe("connectAreas' services (#984)", () => {
     connectAreas([reader, labelled], { log: editor }, services);
 
     expect(editor).toEqual(["since 2026"]);
-    // The composition root reaches any of them, as App and Editor do.
-    expect(services.use(Label)).toBe("since 2026");
+    // The composition root reads what it lists, as App and Editor do.
+    expect(services.forArea({ id: "root", uses: [Label] })(Label)).toBe("since 2026");
+    expect(() => services.forArea({ id: "root" })(Label)).toThrow(/root uses "label"/);
+  });
+
+  it("makes an editor area's service from the window's context, with no canvas engine", () => {
+    // Only has to compile, or not: a service can't reach the engine, which comes and goes.
+    const Engine = defineService<unknown>("engine");
+    const engineMaker: Area<EditorContext> = {
+      id: "engineMaker",
+      provides: [
+        // @ts-expect-error: a service is made from the window's context, which has no engine.
+        provide(Engine, ({ engine }: EditorContext) => engine),
+      ],
+      register: () => () => undefined,
+    };
+    expect(engineMaker.provides).toHaveLength(1);
   });
 });
 
-/** Never called: it only has to compile, or not. */
-export function editorProvisionsGetNoEngine(): Area<EditorContext> {
-  const Engine = defineService<unknown>("engine");
-  return {
-    id: "engineMaker",
-    provides: [
-      // @ts-expect-error: a service is made from the window's context, which has no canvas engine.
-      provide(Engine, ({ engine }: EditorContext) => engine),
-    ],
-    register: () => () => undefined,
-  };
-}
-
 describe("the composition root (2.20, B1)", () => {
   it("provides every service an area of either list uses, once (#984, #2006)", () => {
-    expect(() => checkServices([...WINDOW_AREAS, ...EDITOR_AREAS])).not.toThrow();
+    expect(() =>
+      checkServices([...WINDOW_AREAS, ...EDITOR_AREAS, APP_SERVICES, EDITOR_SERVICES]),
+    ).not.toThrow();
   });
 
   it("names each area once", () => {

@@ -13,11 +13,10 @@ import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.j
 import { starterSite } from "../shared/starter-site.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
 import { AiAppsStatus } from "./ai-apps/AiAppsStatus.js";
-import { EDITOR_AREAS, WINDOW_AREAS } from "./areas.js";
+import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "./areas.js";
 import { connectAreas, type WindowContext } from "./editor/areas.js";
 import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
-import { createServices } from "./editor/services.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
 import { CanvasView, SiteWide } from "./editor/window-services.js";
@@ -147,9 +146,8 @@ export function App({
   // either list registers (the editor's first: React runs a child's effects before its parent's),
   // for as long as the window, which a switch to another site loads again. Making them has no
   // side effect; an area subscribes when it registers.
-  const [services] = useState(() =>
-    createServices<WindowContext>([...WINDOW_AREAS, ...EDITOR_AREAS], windowContext),
-  );
+  const [services] = useState(() => createWindowServices(windowContext));
+  const use = services.forArea(APP_SERVICES);
   useEffect(() => connectAreas(WINDOW_AREAS, windowContext, services), [windowContext, services]);
 
   // View → Use Light/Dark Appearance (the editor's look, not the site's theme), labelled for the
@@ -270,7 +268,7 @@ export function App({
                         <div className="flex h-full flex-col">
                           <CanvasToolbarHost
                             session={session}
-                            view={services.use(CanvasView)}
+                            view={use(CanvasView)}
                             preferences={preferences}
                           />
                           <div className="min-h-0 flex-1">
@@ -316,7 +314,7 @@ export function App({
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />
                 <SettingsHost registry={settings} />
                 <WindowDialogs registry={windowDialogs} />
-                <SiteWideConfirmDialog confirm={services.use(SiteWide)} />
+                <SiteWideConfirmDialog confirm={use(SiteWide)} />
                 <Toaster theme={theme} />
               </EditorLevelProvider>
             </TooltipProvider>

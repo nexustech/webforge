@@ -29,7 +29,7 @@ import { RichTextLinkHost } from "../links/RichTextLinkHost.js";
 import { SharedSectionNameDialog } from "../shared-sections/SharedSectionCommands.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { widthOf } from "../shell/canvas-size.js";
-import { type CanvasView as CanvasViewStore, connectCanvasView } from "../shell/canvas-view.js";
+import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
 import { useCommandRegistry } from "../shell/command-context.js";
 import { installCommandShortcuts } from "../shell/commands.js";
 import { dropHeld, historyCommandMindingQuestions } from "../shell/confirm-site-wide.js";
@@ -67,7 +67,7 @@ import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
 import type { Layer } from "./layers.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
-import type { Services } from "./services.js";
+import type { ServiceNeeds, Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
 import type { SharedSectionNaming } from "./shared-sections.js";
@@ -75,7 +75,7 @@ import type { CompileCanvasCss } from "./site-css.js";
 import { homePageDocument, SitePictureStage } from "./site-picture.js";
 import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
-import { CanvasPointer, CanvasView, SiteWide } from "./window-services.js";
+import { CanvasView, SiteWide } from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -92,8 +92,6 @@ export type EditorProps = {
   readonly areas: readonly Area<EditorContext>[];
   /** Creates the canvas engine; injectable for tests. */
   readonly createEngine?: () => CanvasEngine;
-  /** Compiles the site CSS for the canvas; injectable for tests. Defaults to `api`'s. */
-  readonly compileCss?: CompileCanvasCss;
   /**
    * Reports an error in the canvas as a local crash report (R3); injectable for tests. Defaults to
    * `api`'s.
@@ -119,6 +117,17 @@ export type EditorProps = {
    * Header or Footer asks, and which Undo and Redo wait for.
    */
   readonly services: Services<WindowContext>;
+};
+
+/**
+ * The services the editor reads itself (#2006), listed as an area lists its own: the question
+ * before what changes more than the page shown (D7), which deleting or cutting an element of the
+ * shared Header or Footer asks and Undo and Redo wait for, and the canvas toolbar's readout, whose
+ * edges it draws. The composition root's test checks a provider gives each.
+ */
+export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
+  id: "editor",
+  uses: [SiteWide, CanvasView],
 };
 
 /** The View menu's options as the canvas takes them (F-ED-25), but for the editor's level. */
@@ -170,19 +179,20 @@ export function Editor({
   api,
   areas,
   createEngine = createPuckEngine,
-  compileCss: givenCompileCss,
   reportError: givenReportError,
   preferences: givenPreferences,
   breadcrumbsEnd,
   services,
 }: EditorProps) {
-  const siteWide = services.use(SiteWide);
-  const canvasView = services.use(CanvasView);
-  const canvasPointer = services.use(CanvasPointer);
+  const use = services.forArea(EDITOR_SERVICES);
+  const siteWide = use(SiteWide);
+  const canvasView = use(CanvasView);
   const canvasRef = useRef<HTMLDivElement>(null);
   const compileCss = useMemo<CompileCanvasCss>(
-    () => givenCompileCss ?? ((request) => api.canvas.compileCss(request)),
-    [givenCompileCss, api],
+    // One way to compile the site's CSS, `api`'s, for the canvas, its areas and the Add panel's
+    // previews alike: a test fakes `api` (#2006).
+    () => (request) => api.canvas.compileCss(request),
+    [api],
   );
   const reportError = useMemo(
     () =>
@@ -360,24 +370,6 @@ export function Editor({
   useEffect(() => {
     engine?.setMode(mode);
   }, [engine, mode]);
-
-  useEffect(
-    () =>
-      engine === null
-        ? undefined
-        : connectCanvasView(engine, canvasView, {
-            // The same changes the session shows the engine (`engine.setViewport`).
-            onViewport: (listener) =>
-              session.ui.subscribe((state, previous) => {
-                if (state.viewport !== previous.viewport) listener();
-              }),
-          }),
-    [engine, canvasView, session],
-  );
-  useEffect(
-    () => (engine === null ? undefined : canvasPointer.connect(engine)),
-    [engine, canvasPointer],
-  );
 
   // "Deleted Heading · Undo" after each delete (D4, 1.11).
   useEffect(

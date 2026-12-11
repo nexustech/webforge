@@ -41,7 +41,7 @@ export const bookingsPanelArea: Area<EditorContext> = {
 - **The composition root,** `renderer/areas.ts`, lists every area in order. Menus, the command box and each panel slot list what is registered in the order it registers, so an area's place in its list is its place there.
 - **The context** (`editor/areas.ts`) holds what an area registers into and works on:
   - every context: `api`, `session`, `commands`, `panels`, `preferences`, and `use` for the services;
-  - the editor's: `toolbars`, `engine`, `compileCss`, `editPreviews`, `imagePicks` (the Edit panel's image picker, opened from the canvas), and `dialogs` (the editor's dialogs: naming a shared section, renaming a layer, picking an image);
+  - the editor's: `toolbars`, `engine`, `compileCss` (`api`'s, the one way the site's CSS is compiled: a test fakes `api`), `editPreviews`, `imagePicks` (the Edit panel's image picker, opened from the canvas), and `dialogs` (the editor's dialogs: naming a shared section, renaming a layer, picking an image);
   - the window's: its basics only, `settings`, `windowDialogs`, `appVersion` and `siteUiState` (the open site's UI state when the window opened).
   - State areas share, in either list, is a **service** (#984, #2006), never a new field on the context, a prop of `Editor` or a line in `App.tsx`. See [Services](#services).
   - `SiteWide`, the question before what changes more than the page shown (D7), has `setBeforeSiteWideAction(hook)`: the hook runs before an action that changes every page, once the person has agreed, as 4.6's automatic version before a site-wide action does.
@@ -74,16 +74,16 @@ export const pageCommandsArea: Area<WindowContext> = {
 };
 ```
 
-- **`App` makes every service once, with `createServices([...WINDOW_AREAS, ...EDITOR_AREAS], windowContext)`,** before either list registers, a service another uses first (a provider's `make` may `use` the services its area lists). It lives as long as the window, which loads again for another site, so a service's state is the open site's. Making one has no side effect: an area subscribes, listens or calls main when it registers.
+- **`App` makes every service once, with `createWindowServices(windowContext)` (`renderer/areas.ts`: both lists' services),** before either list registers, a service another uses first (a provider's `make` may `use` the services its area lists). It lives as long as the window, which loads again for another site, so a service's state is the open site's. Making one has no side effect: an area subscribes, listens or calls main when it registers.
 - **A service is made from the window's context, in either list,** so an editor area's service can't reach the canvas engine, which comes and goes (`editor/areas.test.ts` holds that by its types). Connect to the engine in `register`, with `ctx.engine.whileMounted`.
-- **`App` and `Editor` reach a service through the set's own `use`** (`services.use(CanvasView)`), as the composition root: `App` gives `Editor` the set as one prop, `services`.
-- **It throws before any area registers** on a service no area provides, one provided twice, or providers that use each other in a cycle; `use` throws on a service the area doesn't list in `uses` (or `provides`). The composition root's test (`editor/areas.test.ts`) checks both lists together with `checkServices`, so a missing provider fails a unit test, not the window.
+- **`App` and `Editor` list the services they read themselves, as an area does** (`APP_SERVICES` in `renderer/areas.ts`, `EDITOR_SERVICES` in `editor/Editor.tsx`), and read them through `services.forArea(…)`: `App` gives `Editor` the set as one prop, `services`. The composition root's check covers their lists too.
+- **It throws before any area registers** on a service no area provides, one provided twice, or providers that use each other in a cycle; `use` throws on a service the area doesn't list in `uses` (or `provides`). The composition root's test (`editor/areas.test.ts`) checks both lists, and App's and Editor's own reads, together with `checkServices`, so a missing provider fails a unit test, not the window.
 - **The services now:**
   - Publish provides `PublishedYear`, `OnNetlify` (whether the site has a Netlify destination) and `Publishing` (Version History's republish requests);
   - Code trust provides `TrustedCode` (#649: asks before the site's code runs);
   - Site provides `PageSettings`; Version History provides `VersionHistory`;
   - Site Check provides `SiteCheckIgnored` and `SiteCheckToFix`; onboarding provides `TipPlaces` and `TourShowing`;
-  - the shell provides `SiteWide` (D7) and `CanvasView` (the canvas toolbar's readout); Theme provides `OwnThemes` (My themes, 2.23); Layers provides `CanvasPointer` (what a panel points at on the canvas); Add provides `SectionPreviews` (UX-10).
+  - the shell provides `SiteWide` (D7) and `CanvasView` (the canvas toolbar's readout); Theme provides `OwnThemes` (My themes, 2.23); the editor's canvas areas provide `CanvasPointer` (what a panel points at on the canvas, which Layers uses) and keep `CanvasView` in step with each engine; Add provides `SectionPreviews` (UX-10).
 - **`TipPlaces`,** the first-time tips (OB-4): `use(TipPlaces).reached("export")` says the person has reached a tip's place, and the onboarding area shows it if it's the first time. A tip that follows a dialog is reached once the dialog has closed (`whenClosed` in `editor/first-tips.ts`); a new tip adds its id to `TipId`, its strings and, if it points at something, an anchor in `onboarding/tips.ts`.
 - **In a test** that registers one area alone, give its services with `servicesForTest([PublishedYear, store], …)` (`testing/services.ts`). A test that draws `Editor` without the window takes `windowServicesForTest({ api, session, commands, panels })` (`testing/window-services.ts`): the real lists' services, as `App` makes them.
 

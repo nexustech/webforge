@@ -1,6 +1,7 @@
 /**
- * Services the window's areas share (#984, E1): what one area provides, such as Publish's record of
- * the last publish, and others use, without a field on the window's context for each. A service is
+ * Services the window's and the editor's areas share (#984, E1, #2006): what one area provides,
+ * such as Publish's record of the last publish, and others use, without a field on a context for
+ * each. A service is
  * named by a token, defined in editor/ so that any area can import it, and typed by its value.
  */
 export type Service<T> = {
@@ -67,12 +68,13 @@ export function checkServices<Context>(areas: readonly ServiceNeeds<Context>[]):
   }
 }
 
-/** The services made for the window, and how each area and the composition root reach them. */
+/**
+ * The services made for the window, and how each area reaches them: the services it lists in its
+ * `uses` or `provides`, and no other. App and Editor list theirs as an area does, so a provider
+ * gone fails the composition root's check rather than the window.
+ */
 export type Services<Base> = {
-  /** An area's `use`: the services it lists in its `uses` or `provides`, and no other. */
   readonly forArea: (area: ServiceNeeds<Base>) => ServiceUse["use"];
-  /** The composition root's own `use` (App, Editor): any service the areas provide. */
-  readonly use: ServiceUse["use"];
 };
 
 /**
@@ -80,6 +82,11 @@ export type Services<Base> = {
  * #2006): the window's context, so the window's areas and the editor's share one set, made before
  * either list registers. Throws when {@link checkServices} does, and on providers that use each
  * other in a cycle. Making a service has no side effect: an area subscribes when it registers.
+ *
+ * The set lives as long as the window's renderer, and so for one open site: opening another site
+ * starts the window over (`start/open-site.ts`'s `restart`, a reload). A switch to another site in
+ * the same renderer would need the set made again, keyed on the session, or a service would carry
+ * the first site's state into the second.
  */
 export function createServices<Base extends ServiceUse>(
   areas: readonly ServiceNeeds<Base>[],
@@ -121,5 +128,5 @@ export function createServices<Base extends ServiceUse>(
     };
   };
   for (const id of provisions.keys()) serviceValue(id);
-  return { forArea, use: <T>(service: Service<T>): T => serviceValue(service.id) as T };
+  return { forArea };
 }

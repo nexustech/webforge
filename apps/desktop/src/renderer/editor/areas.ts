@@ -13,7 +13,7 @@ import type { EditorSession } from "./editor-session.js";
 import type { EngineHandle } from "./engine-host.js";
 import type { ImagePickRequests } from "./image-picks.js";
 import type { Layer } from "./layers.js";
-import type { Provision, Service, ServiceNeeds, Services, ServiceUse } from "./services.js";
+import type { Provision, Service, Services, ServiceUse } from "./services.js";
 
 /** An item drawn on Desktop or Mobile (3.13a), in the site's theme or in `theme` (4.10). */
 export type ItemPreviews = (
@@ -32,7 +32,7 @@ import type { CompileCanvasCss } from "./site-css.js";
  * toolbars, connections to the canvas) and how to remove it all again. The composition root,
  * `renderer/areas.ts`, lists the areas in the order they register.
  */
-export type Area<Context, Base = WindowContext> = ServiceNeeds<Base> & {
+export type Area<Context, Base = WindowContext> = {
   /** A name for the area, unique in its list. */
   readonly id: string;
   /**
