@@ -266,8 +266,10 @@ type LaunchOptions = {
   /**
    * Run once the app has started and settled, before it's returned and before its window's canvas
    * is waited for, given the app: for a spec that changes the main process before anything waits on
-   * its window, which has started loading by then (`fonts.spec.ts`' stand-in for Fontsource), and
-   * for `launch-failures.spec.ts`, as a step there that throws would be (#2292).
+   * its window, which has started loading by then (`fonts.spec.ts`' stand-in for Fontsource); for
+   * a spec that does something in the window before the canvas is waited for (`menu-bar-keys.spec.ts`
+   * shows Undo History first); and for `launch-failures.spec.ts`, as a step there that throws would
+   * be (#2292).
    */
   readonly afterStart?: (app: ElectronApplication) => Promise<void>;
 };

@@ -1,13 +1,24 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { timeForRun } from "./budget.js";
 import { CASES, type Context, connectAiApp, sideTab } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
-import { checkCase, expectFaults, firstLines, start } from "./dialog-fit/run.js";
+import {
+  checkCase,
+  expectFaults,
+  firstLines,
+  readyForRound,
+  seedSite,
+  start,
+} from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
-import { HAS_KEYCHAIN } from "./launch.js";
+import { HAS_KEYCHAIN, removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { settled } from "./settled.js";
+import { test as fixture } from "./test.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
 // review of 25 Nov 2026 opened (its §2), at 960 × 600 and 1366 × 768, in Dark and Light, and at
@@ -139,13 +150,40 @@ for (const round of ROUNDS) {
   });
 }
 
-test("the Link dialog keeps its height through its link types after the window is resized (#1715)", async () => {
-  const round = ROUNDS[0];
-  if (round === undefined) throw new Error("no rounds");
-  // Opened in a larger window, which is then made the round's size with it open.
-  const context = await start({ ...round, width: 1366, height: 768 });
-  const { app, page } = context;
-  try {
+/** The first round, which the Link dialog's test opens in. */
+const FIRST_ROUND = ROUNDS[0];
+
+/**
+ * The app specs' fixture (test.ts) on the rounds' seeded site, in the first round's appearance:
+ * the site written to a folder of its own before the launch, removed after the app has closed.
+ */
+const seeded = fixture.extend<{ seededSite: string }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from its first parameter, and this one needs none.
+  seededSite: async ({}, use) => {
+    const folder = mkdtempSync(join(tmpdir(), "webforge-fit-"));
+    try {
+      await use(seedSite(folder));
+    } finally {
+      void removeWhenFree(folder);
+    }
+  },
+  launch: async ({ launch, seededSite }, use) => {
+    await use({
+      ...launch,
+      args: [...(launch.args ?? []), seededSite],
+      theme: FIRST_ROUND?.theme ?? "dark",
+    });
+  },
+});
+
+seeded(
+  "the Link dialog keeps its height through its link types after the window is resized (#1715)",
+  async ({ app, page }) => {
+    const round = FIRST_ROUND;
+    if (round === undefined) throw new Error("no rounds");
+    // Opened in a larger window, which is then made the round's size with it open.
+    await readyForRound(app, page, { ...round, width: 1366, height: 768 });
+    const context = { app, page, round };
     const link = CASES.find((each) => each.name === "Link");
     if (link === undefined) throw new Error("no Link case");
     const dialog = await link.open(context);
@@ -173,7 +211,5 @@ test("the Link dialog keeps its height through its link types after the window i
         expect(await height(), `resized on ${before}, then ${kind}`).toBe(kept);
       }
     }
-  } finally {
-    await context.app.close();
-  }
-});
+  },
+);

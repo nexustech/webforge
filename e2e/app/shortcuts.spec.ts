@@ -1,35 +1,30 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // The keyboard shortcut standard (1.38, F-ED-27): the sheet from the Help menu and `?`, the view
 // keys, Electron's own zoom keys gone, and no shortcut taking keys from text being typed.
 
-let app: ElectronApplication;
+/** The fixture's window (test.ts), its app launched and closed for each test. */
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
 const mac = process.platform === "darwin";
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
+const canvas = () => editor(page).canvas;
+const toolbar = () => editor(page).toolbar;
 const sheet = () => page.getByRole("dialog", { name: "Keyboard Shortcuts" });
 const palette = () => page.getByRole("dialog", { name: "Commands" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const panel = () => editor(page).right;
 const device = (name: "Desktop" | "Tablet" | "Mobile") => toolbar().getByRole("radio", { name });
-/** The whole window's zoom, which Electron's default menu changed on Ctrl/Cmd + = and −. */
-const windowZoom = () =>
+/** `app`'s whole window's zoom, which Electron's default menu changed on Ctrl/Cmd + = and −. */
+const windowZoom = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor(),
   );
@@ -42,7 +37,7 @@ async function selectHeading(): Promise<void> {
   await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
 }
 
-test("lists every shortcut in a sheet, from the Help menu and from ?", async () => {
+test("lists every shortcut in a sheet, from the Help menu and from ?", async ({ app }) => {
   await chooseFromMenu(app, page, "Help", "Keyboard Shortcuts");
 
   await expect(sheet()).toBeVisible();
@@ -63,8 +58,12 @@ test("lists every shortcut in a sheet, from the Help menu and from ?", async () 
   await expect(sheet()).toBeVisible();
 });
 
-/** Gives the window a size, its CSS pixels the same at the default interface zoom. */
-async function resizeWindow(width: number, height: number): Promise<void> {
+/** Gives `app`'s window a size, its CSS pixels the same at the default interface zoom. */
+async function resizeWindow(
+  app: ElectronApplication,
+  width: number,
+  height: number,
+): Promise<void> {
   await app.evaluate(
     ({ BrowserWindow }, size) => {
       const window = BrowserWindow.getAllWindows()[0];
@@ -98,12 +97,14 @@ const overflow = () =>
       .map((row) => row.textContent),
   }));
 
-test("lays the sheet out in columns that fit the window, never scrolling sideways (#1410)", async () => {
+test("lays the sheet out in columns that fit the window, never scrolling sideways (#1410)", async ({
+  app,
+}) => {
   for (const [width, height, wide] of [
     [1280, 800, 3],
     [960, 600, 2],
   ] as const) {
-    await resizeWindow(width, height);
+    await resizeWindow(app, width, height);
     await page.keyboard.press("Shift+Slash");
     await expect(sheet()).toBeVisible();
     await expect.poll(columns, `${width} px`).toBe(wide);
@@ -134,7 +135,9 @@ test("finds shortcuts by name or keys, and Esc clears the search before it close
   await expect(sheet()).toBeHidden();
 });
 
-test("switches device views and zooms the canvas from the keyboard, not the window", async () => {
+test("switches device views and zooms the canvas from the keyboard, not the window", async ({
+  app,
+}) => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
   // The size readout, once the canvas has measured the page: in its name, shown or not (#1008).
   await expect(
@@ -163,7 +166,7 @@ test("switches device views and zooms the canvas from the keyboard, not the wind
   await page.keyboard.press("ControlOrMeta+9");
   await expect(zoom).toHaveValue("fit");
 
-  expect(await windowZoom()).toBe(1);
+  expect(await windowZoom(app)).toBe(1);
 });
 
 test("leaves keys to a text field being typed in, except the app's own Mod keys", async () => {
@@ -204,12 +207,12 @@ test("leaves ? to rich text edited on the canvas, where Mod+K links", async () =
 
 test("in rich text: Mod+K links, Shift+Space types a non-breaking space, Alt+Enter splits the element", async () => {
   const text = canvas().getByText("Tell visitors what you do and why they will love it.");
-  const editor = canvas().locator(`.site-text ${RICH_TEXT}`);
+  const richText = canvas().locator(`.site-text ${RICH_TEXT}`);
   await text.click();
-  await editor.click();
+  await richText.click();
 
   // Mod+K with a word selected asks for the link, as the toolbar's Link… does.
-  await placeCaret(editor, "end");
+  await placeCaret(richText, "end");
   await page.keyboard.press("Shift+ControlOrMeta+ArrowLeft");
   // Once the editor has the selection: the toolbar's Link… turns on with it.
   await expect(
@@ -221,11 +224,11 @@ test("in rich text: Mod+K links, Shift+Space types a non-breaking space, Alt+Ent
   await page.keyboard.press("Escape");
   await expect(link).toHaveCount(0);
 
-  await editor.click();
-  await placeCaret(editor, "start");
+  await richText.click();
+  await placeCaret(richText, "start");
   await page.keyboard.type("Open", { delay: 20 });
   await page.keyboard.press("Shift+Space");
-  await expect(editor).toContainText("Open Tell visitors");
+  await expect(richText).toContainText("Open Tell visitors");
 
   // Split just before "Tell": one step, the second half in an element of its own.
   await page.keyboard.press("Alt+Enter");
@@ -237,9 +240,9 @@ test("in rich text: Mod+K links, Shift+Space types a non-breaking space, Alt+Ent
   await page.keyboard.press("Escape");
   // The first editor, left, keeps its half: it doesn't write its old text back.
   await expect(canvas().locator(".site-text").first()).toHaveText("Open\u00a0");
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   await left.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText("Split Text");
+  await expect(editor(page).undoSteps.first()).toHaveText("Split Text");
 
   // One step: undo joins it again, with what was typed.
   await page.keyboard.press("ControlOrMeta+z");
