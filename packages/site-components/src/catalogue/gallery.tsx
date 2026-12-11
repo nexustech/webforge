@@ -6,7 +6,7 @@ import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
 import { optionsOf } from "../options.js";
-import { Picture, placedPicture } from "../picture.js";
+import { Picture, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
@@ -185,9 +185,9 @@ function firstShown(values: Readonly<Record<string, unknown>>, context: RenderCo
   const images = imagePropsOf(values);
   if (images === undefined || context.emptyImage !== undefined) return undefined;
   for (const props of images) {
-    const placed = isRecord(props.image) ? props.image.mediaId : undefined;
-    if (props.hidden === true || typeof placed !== "string") continue;
-    if (context.image(placed) !== null && typeof props.id === "string") return props.id;
+    if (props.hidden === true) continue;
+    const picture = placedPicture(placedImage(props.image), context);
+    if (picture !== null && typeof props.id === "string") return props.id;
   }
   return undefined;
 }

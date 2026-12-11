@@ -23,7 +23,7 @@ const MARKS_CSS = `
   box-sizing: border-box;
   border-radius: 3px;
   background: var(--wf-primary, ${CHROME_COLOURS.primary});
-  color: var(--wf-primary-foreground, #fff);
+  color: var(--wf-primary-foreground, ${CHROME_COLOURS.primaryForeground});
   font: 600 11px/14px system-ui, sans-serif;
   white-space: nowrap;
   pointer-events: none;

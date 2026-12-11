@@ -28,8 +28,6 @@ const ELEMENT = COMPONENT;
 /** The room *Extra space at the bottom* leaves below the page's last section, in CSS pixels. */
 const EXTRA_SPACE = 320;
 
-/** The tints of margins and padding (SP-3), on the canvas's spacing overlay and grips alike. */
-
 /** How tall a name label is on screen, in pixels: it sits that far above its element. */
 const NAME_HEIGHT = 16;
 
@@ -67,7 +65,7 @@ const VIEW_CSS = `
   border-radius: 2px;
   /* As the hovered element's name chip (SP-1): the accent, white text. */
   background: var(--wf-primary, ${CHROME_COLOURS.primary});
-  color: var(--wf-primary-foreground, #fff);
+  color: var(--wf-primary-foreground, ${CHROME_COLOURS.primaryForeground});
   font: 500 11px/14px system-ui, sans-serif;
   white-space: nowrap;
   transform: scale(calc(1 / var(--wf-view-zoom, 1)));

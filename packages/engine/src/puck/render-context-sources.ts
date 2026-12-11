@@ -161,8 +161,16 @@ export function staticContext(
   return context as RenderContext;
 }
 
-/** A change to the canvas's parts: a part given a value takes it, one given `undefined` goes. */
-export type PartsChange = { readonly [Key in keyof CanvasParts]?: CanvasParts[Key] | undefined };
+/**
+ * A change to the canvas's parts: a part given a value takes it, and an optional one given
+ * `undefined` goes. A part the context always has (its image lookup, its navigation) can't be
+ * given `undefined`.
+ */
+export type PartsChange = {
+  readonly [Key in keyof CanvasParts]?: undefined extends CanvasParts[Key]
+    ? CanvasParts[Key] | undefined
+    : CanvasParts[Key];
+};
 
 /** `parts` with `change` made (#1975): what each setter of the engine does to its own parts. */
 export function withParts(parts: CanvasParts, change: PartsChange): CanvasParts {

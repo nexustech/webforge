@@ -1,15 +1,13 @@
 import { t } from "@webforge/i18n/components";
 import {
   type Breakpoint,
-  type ImageValue,
-  imageValueSchema,
   isResponsiveValue,
   type Responsive,
   resolveResponsive,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
 import { optionsOf } from "./options.js";
-import { Picture, placedPicture } from "./picture.js";
+import { Picture, placedImage, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";
 
@@ -88,12 +86,6 @@ type BackgroundValues = {
   readonly overlay?: unknown;
   readonly overlayColor?: unknown;
   readonly [field: string]: unknown;
-};
-
-/** The image field's value, checked as every image field's is; `undefined` for none. */
-const placedImage = (value: unknown): ImageValue | undefined => {
-  const parsed = imageValueSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
 };
 
 /** The overlay's strength and colour, the defaults for a value it doesn't know. */

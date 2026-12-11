@@ -19,6 +19,8 @@ export const CHROME_COLOURS = {
    * editor's CSS): the light theme's, as `theme.css` has it.
    */
   primary: "#0a6fb7",
+  /** Text on the primary colour where its tokens haven't reached the canvas: the light theme's. */
+  primaryForeground: "#ffffff",
 } as const;
 
 /**

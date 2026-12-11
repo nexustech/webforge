@@ -66,4 +66,12 @@ describe("changing the canvas's parts (#1975)", () => {
     expect(next).not.toBe(parts);
     expect("pageHeading" in parts).toBe(true);
   });
+
+  it("can't drop a part the context always has", () => {
+    const { parts } = splitRenderContext(EDITOR_RENDER_CONTEXT);
+    // Types only: a context with no image lookup would fail as the canvas draws a picture.
+    // @ts-expect-error: `image` is required, so `undefined` can't remove it.
+    const wrong = () => withParts(parts, { image: undefined });
+    expect(wrong).toBeTypeOf("function");
+  });
 });

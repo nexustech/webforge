@@ -354,7 +354,7 @@ export type ChromeTokens = {
 /** The light theme's colours, where the editor document has no tokens (a test without its CSS). */
 const DEFAULT_TOKENS: ChromeTokens = {
   primary: CHROME_COLOURS.primary,
-  primaryForeground: "#ffffff",
+  primaryForeground: CHROME_COLOURS.primaryForeground,
   grid: "#f028f3",
   popover: "#ffffff",
   popoverForeground: "#26292b",

@@ -62,6 +62,7 @@ import {
 } from "./engine-support.js";
 import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
+import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
 import { createPuckOverrides } from "./puck-overrides.js";
 import {
@@ -123,22 +124,6 @@ const NO_LOOKS: NonNullable<RenderContext["looks"]> = {};
  * - Puck's header (with its Undo/Redo buttons) is replaced, and its Ctrl/Cmd+Z hotkeys never fire
  *   because {@link installHistoryKeys} takes those keys first, in the host and in the iframe.
  */
-/**
- * `run`, once a turn however often it's asked for (#1975): after the docs have stopped changing for
- * the turn, as a drag or an undo changes them often.
- */
-function oncePerTurn(run: () => void): () => void {
-  let due = false;
-  return () => {
-    if (due) return;
-    due = true;
-    queueMicrotask(() => {
-      due = false;
-      run();
-    });
-  };
-}
-
 export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine {
   let root: Root | null = null;
   /** What wraps the canvas (`MountOptions.errorBoundary`); nothing until one is given. */

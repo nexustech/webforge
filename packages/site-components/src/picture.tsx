@@ -1,3 +1,4 @@
+import { type ImageValue, imageValueSchema } from "@webforge/model";
 import type { CSSProperties } from "react";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 
@@ -18,6 +19,12 @@ function pictureStyle(image: ResolvedImage, shaped: boolean): CSSProperties | un
     ...crop,
   };
   return Object.keys(style).length === 0 ? undefined : style;
+}
+
+/** An image field's value, checked as every image field's is; `undefined` for none. */
+export function placedImage(value: unknown): ImageValue | undefined {
+  const parsed = imageValueSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
