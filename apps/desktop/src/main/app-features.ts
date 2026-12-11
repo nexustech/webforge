@@ -1,0 +1,191 @@
+import type { aiFeatures } from "./ai-features.js";
+import { appCallsFeature } from "./app-calls.js";
+import type { AppFeature } from "./app-feature.js";
+import type { AppLifecycle } from "./app-lifecycle.js";
+import type { AppElectron, AppParts } from "./app-parts.js";
+import type { helpWindowsFor } from "./app-setup.js";
+import type { createBackupSchedule } from "./backup-schedule.js";
+import type { createBackups, createKeptCopies } from "./backups.js";
+import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
+import type { createElementClipboard } from "./clipboard.js";
+import type { createCodeTrust } from "./code-trust.js";
+import type { createNativeDialogs } from "./dialogs.js";
+import { mediaFeature } from "./media-feature.js";
+import type { createMyThemes } from "./my-themes.js";
+import type { ProjectSession } from "./project-session.js";
+import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import type { createSecretClipboard } from "./secret-clipboard.js";
+import { siteCallsFeature } from "./site-calls.js";
+import type { siteFontsOf } from "./site-fonts.js";
+import type { siteOutput } from "./site-output.js";
+import type { createSiteSwitch } from "./site-switch.js";
+import type { createTemplatesFeature } from "./templates-ipc.js";
+import { myThemesFeature } from "./themes-ipc.js";
+import { codeTrustFeature } from "./trust-ipc.js";
+import type { createUpdates } from "./updates-ipc.js";
+import { usageFeatureFor } from "./usage-feature.js";
+
+// The app's features (A12), apart from `startApp` (#2365): a domain added here, by hand or by
+// `pnpm scaffold ipc-domain`, leaves `app.ts` the size it is.
+
+/** What `startApp` has made that its features are built from. */
+export type AppFeatureParts = {
+  readonly electron: AppElectron;
+  readonly parts: Pick<AppParts, "recoveryDialogs">;
+  readonly devServerUrl: string | undefined;
+  readonly lifecycle: AppLifecycle;
+  readonly projectSession: ProjectSession;
+  readonly backups: ReturnType<typeof createBackups>;
+  readonly backupSchedule: ReturnType<typeof createBackupSchedule>;
+  readonly keptCopies: ReturnType<typeof createKeptCopies>;
+  readonly recentSites: ReturnType<typeof createRecentSites>;
+  readonly myThemes: ReturnType<typeof createMyThemes>;
+  readonly codeTrust: ReturnType<typeof createCodeTrust>;
+  readonly fonts: ReturnType<typeof siteFontsOf>;
+  readonly templates: ReturnType<typeof createTemplatesFeature>;
+  readonly output: ReturnType<typeof siteOutput>;
+  readonly canvasStyles: ReturnType<typeof createCanvasStyles>;
+  readonly updates: ReturnType<typeof createUpdates>;
+  readonly ai: ReturnType<typeof aiFeatures>;
+  readonly dialogs: ReturnType<typeof createNativeDialogs>;
+  readonly siteSwitch: ReturnType<typeof createSiteSwitch>;
+  readonly helpWindows: ReturnType<typeof helpWindowsFor>;
+  readonly crashReports: ReturnType<AppParts["startCrashReports"]>;
+  readonly elementClipboard: ReturnType<typeof createElementClipboard>;
+  readonly secretClipboard: ReturnType<typeof createSecretClipboard>;
+  /** Starts a utility process of the export worker's script, its crash a local report (R3). */
+  readonly forkWorker: Parameters<typeof siteOutput>[0]["forkWorker"];
+  /** The renderer saves its last changes (`app:flush`). */
+  readonly requestFlush: () => Promise<void>;
+};
+
+/**
+ * The order the features are registered, told as sites open, are saved and close, and started in
+ * (A12). Each site event goes to them in this order, synchronously; a feature added goes last.
+ */
+export const APP_FEATURE_ORDER = [
+  "backups",
+  "recentSites",
+  "myThemes",
+  "fonts",
+  "templates",
+  "export",
+  "preview",
+  "codeTrust",
+  "destinations",
+  "publish",
+  "media",
+  "canvasStyles",
+  "updates",
+  "versions",
+  "aiApps",
+  "assistant",
+  "appCalls",
+  "siteCalls",
+  "publishCalls",
+  "netlify",
+  "usage",
+] as const;
+
+/** One of the app's features, by its place in {@link APP_FEATURE_ORDER}. */
+type AppFeatureName = (typeof APP_FEATURE_ORDER)[number];
+
+/**
+ * The app's features (A12), in {@link APP_FEATURE_ORDER}: each is told as sites open, are saved and
+ * close (a hand-off's included), registered once Electron is ready, and given its last work before
+ * Webforge exits.
+ */
+export function appFeatures(featureParts: AppFeatureParts): readonly AppFeature[] {
+  const {
+    electron,
+    parts,
+    devServerUrl,
+    lifecycle,
+    projectSession,
+    backups,
+    backupSchedule,
+    keptCopies,
+    recentSites,
+    myThemes,
+    codeTrust,
+    fonts,
+    templates,
+    output,
+    canvasStyles,
+    updates,
+    ai,
+    dialogs,
+    siteSwitch,
+    helpWindows,
+    crashReports,
+    elementClipboard,
+    secretClipboard,
+    forkWorker,
+    requestFlush,
+  } = featureParts;
+  const { app, BrowserWindow, Menu, session } = electron;
+  const byName: { readonly [Name in AppFeatureName]: AppFeature } = {
+    // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
+    backups: { site: backupSchedule },
+    recentSites: recentSitesFeature(recentSites, projectSession),
+    myThemes: myThemesFeature(myThemes),
+    fonts: fonts,
+    templates: templates,
+    export: output.export,
+    preview: output.preview,
+    codeTrust: codeTrustFeature(codeTrust, projectSession),
+    destinations: output.destinations,
+    publish: output.publish,
+    // Media's images and imports (1.16).
+    media: mediaFeature({
+      startWorker: () => forkWorker("Webforge thumbnails"),
+      session: projectSession,
+      dialogs: dialogs.media,
+      protocol: () => session.defaultSession.protocol,
+      whenFree: () => output.export.runner.whenIdle(),
+    }),
+    canvasStyles: canvasStylesFeature(canvasStyles, () => projectSession.current() !== null),
+    // Webforge's own updates (0.5a): their state for the window. Quitting installs one, last.
+    updates: updates,
+    versions: ai.versions,
+    aiApps: ai.aiApps,
+    assistant: ai.assistant,
+    // Its name and version, the macOS menu bar, spell check, failures, guides, Help and licences.
+    appCalls: appCallsFeature({
+      app,
+      menu: Menu,
+      focusedWindow: () => BrowserWindow.getFocusedWindow(),
+      session: () => session.defaultSession,
+      shell: () => electron.shell,
+      platform: process.platform,
+      development: devServerUrl !== undefined,
+      helpWindows,
+      mainWindow: () => lifecycle.mainWindow(),
+      crashReports,
+      reportDialogs: dialogs.report,
+    }),
+    // Opening and closing sites, the Recent list, copy and paste, bundled files, imported posts.
+    siteCalls: siteCallsFeature({
+      session: projectSession,
+      dialogs: dialogs.project,
+      options: {
+        recovery: { backups, dialogs: parts.recoveryDialogs },
+        recent: recentSites,
+        ...siteSwitch.switches,
+        template: templates.template,
+        flush: requestFlush,
+        keptCopies,
+      },
+      net: electron.net,
+      packaged: app.isPackaged,
+      clipboard: elementClipboard,
+      writeText: (text) => electron.clipboard.writeText(text),
+      copySecret: (secret) => secretClipboard.copy(secret),
+      choosePostFiles: dialogs.posts.choosePostFiles,
+    }),
+    publishCalls: output.publishCalls,
+    netlify: output.netlify,
+    usage: usageFeatureFor(electron, crashReports, dialogs, lifecycle),
+  };
+  return APP_FEATURE_ORDER.map((name) => byName[name]);
+}
