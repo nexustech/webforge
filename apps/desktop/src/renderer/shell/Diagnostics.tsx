@@ -18,7 +18,7 @@ import {
   EmptyState,
 } from "@webforge/editor-ui";
 import { languageName, reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { createElement, useEffect, useId, useState } from "react";
 import {
   type DiagnosticCount,
   isDiagnosticCount,
@@ -28,6 +28,7 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import type { AppApi } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
+import { type CommandDialogProps, registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
 
@@ -249,7 +250,7 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
 }
 
 /** Props of {@link DiagnosticsWindow}. */
-export type DiagnosticsWindowProps = {
+export type DiagnosticsWindowProps = CommandDialogProps & {
   readonly api: Pick<
     AppApi,
     "getDiagnostics" | "saveDiagnostics" | "openDiagnosticsFolder" | "clearDiagnostics"
@@ -257,39 +258,58 @@ export type DiagnosticsWindowProps = {
 };
 
 /**
- * Help › Diagnostics… (5.41, BD-2): registers its command, which the Help menu and the command
- * palette both list, and shows the summary as main reads it each time it opens. Mounted with the
- * app, so it's there with no site open.
+ * Help › Diagnostics… (5.41, BD-2), which the Help menu and the command palette both list: it shows
+ * the summary as main reads it each time it opens. Registered by the shell (#2007), so it's there
+ * with no site open.
  */
-export function DiagnosticsWindow({ api }: DiagnosticsWindowProps) {
+export function registerDiagnostics(
+  ctx: Parameters<typeof registerCommandDialog>[0],
+  api: DiagnosticsWindowProps["api"],
+): () => void {
+  return registerCommandDialog(ctx, {
+    id: "diagnostics",
+    command: { id: COMMAND_IDS.diagnostics, label: t("command.diagnostics"), menu: "help" },
+    render: (props) => createElement(DiagnosticsWindow, { ...props, api }),
+  });
+}
+
+/** The summary, read again each time it opens. */
+export function DiagnosticsWindow({ open, close, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
-  const [open, setOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
   const [status, setStatus] = useState<DiagnosticsStatus | null>(null);
-
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.diagnostics,
-        label: t("command.diagnostics"),
-        menu: "help",
-        run: () => {
-          setStatus(null);
-          setDiagnostics(undefined);
-          setOpen(true);
-          api.getDiagnostics().then(setDiagnostics, (error: unknown) => {
-            reportFailure("diagnostics.read", error);
-            setDiagnostics(null);
-          });
-        },
-      }),
-    [registry, api],
-  );
+  // Opened again, it starts as it first did: reading, with nothing said yet.
+  const [shown, setShown] = useState(open);
+  if (shown !== open) {
+    setShown(open);
+    if (open) {
+      setStatus(null);
+      setDiagnostics(undefined);
+    }
+  }
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    api.getDiagnostics().then(
+      (read) => {
+        if (current) setDiagnostics(read);
+      },
+      (error: unknown) => {
+        reportFailure("diagnostics.read", error);
+        if (current) setDiagnostics(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, api]);
 
   return (
     <DiagnosticsDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
       diagnostics={diagnostics}
       status={status}
       // A logged name, so text: one that names no command has no label (#2002).

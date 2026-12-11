@@ -10,10 +10,10 @@ import {
   Textarea,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useRef, useState } from "react";
+import { createElement, useEffect, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
-import { useCommandRegistry } from "./command-context.js";
+import { type CommandDialogProps, registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { PreferencesStore } from "./preferences-store.js";
 
@@ -176,7 +176,10 @@ export function ReportProblemDialog(props: ReportProblemDialogProps) {
 }
 
 /** Props of {@link ReportProblem}. */
-export type ReportProblemProps = {
+export type ReportProblemProps = CommandDialogProps & ReportProblemNeeds;
+
+/** What Report a Problem works with, beside its open state. */
+type ReportProblemNeeds = {
   readonly api: Pick<
     AppApi,
     "getReportInfo" | "openReport" | "captureWindow" | "saveWindowCapture" | "discardWindowCapture"
@@ -193,13 +196,29 @@ const nextPaint = () =>
   });
 
 /**
- * Help › Report a Problem (5.23, OL-10): registers its command, and shows its dialog with the
- * message kept in the person's preferences, so it survives the dialog closing and the app
- * restarting until they clear it. Mounted with the app, so it's there with no site open.
+ * Help › Report a Problem (5.23, OL-10): its command and its dialog, with the message kept in the
+ * person's preferences, so it survives the dialog closing and the app restarting until they clear
+ * it. Registered with the window (#2007), so it's there with no site open.
  */
-export function ReportProblem({ api, copyText, preferences }: ReportProblemProps) {
-  const registry = useCommandRegistry();
-  const [open, setOpen] = useState(false);
+export function registerReportProblem(
+  ctx: Parameters<typeof registerCommandDialog>[0],
+  needs: ReportProblemNeeds,
+): () => void {
+  return registerCommandDialog(ctx, {
+    id: "reportProblem",
+    command: { id: COMMAND_IDS.reportProblem, label: t("command.reportProblem"), menu: "help" },
+    render: (props) => createElement(ReportProblem, { ...props, ...needs }),
+  });
+}
+
+/** Report a Problem's dialog, reading the app's version and system each time it opens. */
+export function ReportProblem({
+  open,
+  close: closeDialog,
+  api,
+  copyText,
+  preferences,
+}: ReportProblemProps) {
   const [info, setInfo] = useState<ReportInfo | "unreadable" | null>(null);
   const [text, setText] = useState(() => preferences.getState().preferences.reportDraft);
   const [screenshot, setScreenshot] = useState<string | null>(null);
@@ -220,24 +239,29 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
     preferences.change({ reportDraft: next });
   };
 
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.reportProblem,
-        label: t("command.reportProblem"),
-        menu: "help",
-        run: () => {
-          setStatus(null);
-          setOpen(true);
-          api.getReportInfo().then(setInfo, (error: unknown) => {
-            reportFailure("report.info", error);
-            // Not "still reading" for good: Copy then copies the message alone (#2023).
-            setInfo("unreadable");
-          });
-        },
-      }),
-    [registry, api],
-  );
+  // Opened again, nothing said yet.
+  const [shown, setShown] = useState(open);
+  if (shown !== open) {
+    setShown(open);
+    if (open) setStatus(null);
+  }
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    api.getReportInfo().then(
+      (read) => {
+        if (current) setInfo(read);
+      },
+      (error: unknown) => {
+        reportFailure("report.info", error);
+        // Not "still reading" for good: Copy then copies the message alone (#2023).
+        if (current) setInfo("unreadable");
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, api]);
 
   const discardCapture = () => {
     void api
@@ -247,7 +271,7 @@ export function ReportProblem({ api, copyText, preferences }: ReportProblemProps
 
   const close = () => {
     keepNow(text);
-    setOpen(false);
+    closeDialog();
     setScreenshot(null);
     discardCapture();
   };

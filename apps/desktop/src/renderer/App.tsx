@@ -20,10 +20,9 @@ import { createEditorSession, type EditorSession } from "./editor/editor-session
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
 import { CanvasView, PanelControls } from "./editor/window-services.js";
-import { HelpCommands, HelpProvider, openHelpWith } from "./help/index.js";
+import { HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { SettingsHost } from "./settings/SettingsHost.js";
-import { AboutDialog } from "./shell/AboutDialog.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
 import { CommandButton } from "./shell/CommandButton.js";
@@ -32,17 +31,13 @@ import { COMMAND_IDS } from "./shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "./shell/commands.js";
 import { ContextualToolbarsProvider } from "./shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "./shell/contextual-toolbars.js";
-import { DiagnosticsWindow } from "./shell/Diagnostics.js";
 import { SelectedElementToolbar } from "./shell/ElementToolbarRow.js";
 import { ModeToggle } from "./shell/ModeToggle.js";
-import { OpenSourceLicences } from "./shell/OpenSourceLicences.js";
 import { PanelsMenu } from "./shell/PanelsMenu.js";
 import { PanelRegistryProvider } from "./shell/panel-context.js";
 import { createPanelRegistry } from "./shell/panels.js";
 import { createPreferencesStore, usePreferences } from "./shell/preferences-store.js";
-import { ReportProblem } from "./shell/ReportProblem.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
-import { ShortcutSheet } from "./shell/ShortcutSheet.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
 import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
@@ -137,7 +132,7 @@ export function App({
     panels,
     preferences,
     settings,
-    appVersion: info.version,
+    info,
     siteUiState: uiState ?? undefined,
     windowDialogs,
   }));
@@ -252,16 +247,6 @@ export function App({
                     />
                   </main>
                 </div>
-                <HelpCommands help={api.help} />
-                <ReportProblem
-                  api={api.app}
-                  copyText={(text) => api.clipboard.copyText(text)}
-                  preferences={preferences}
-                />
-                <DiagnosticsWindow api={api.app} />
-                <AboutDialog info={info} />
-                <OpenSourceLicences licences={api.app} />
-                <ShortcutSheet />
                 <SiteCommands
                   project={api.project}
                   templates={api.templates}

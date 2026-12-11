@@ -9,7 +9,8 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { countWords, DiagnosticsWindow, type DiagnosticsWindowProps } from "./Diagnostics.js";
+import { countWords, type DiagnosticsWindowProps, registerDiagnostics } from "./Diagnostics.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -52,9 +53,11 @@ function setUp() {
     clearDiagnostics: vi.fn(async () => cleared),
   };
   const registry = createCommandRegistry({ mac: false });
+  const windowDialogs = createWindowDialogs();
+  registerDiagnostics({ commands: registry, windowDialogs }, api);
   render(
     <CommandRegistryProvider registry={registry}>
-      <DiagnosticsWindow api={api} />
+      <WindowDialogs registry={windowDialogs} />
     </CommandRegistryProvider>,
   );
   const open = async () => {

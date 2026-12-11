@@ -10,6 +10,7 @@ import {
   SiteWideConfirmDialog,
 } from "./confirm-site-wide.js";
 import { createPanelControls, registerPanelCommands } from "./panel-commands.js";
+import { registerReportProblem } from "./ReportProblem.js";
 import { registerRegionCommands } from "./regions.js";
 import {
   registerInterfaceZoomCommands,
@@ -72,4 +73,17 @@ export const panelCommandsArea: Area<WindowContext> = {
   id: "panelCommands",
   provides: [provide(PanelControls, () => createPanelControls())],
   register: ({ commands, use }) => registerPanelCommands(commands, use(PanelControls)),
+};
+
+/**
+ * Help › Report a Problem (5.23, OL-10, #2007), which App drew and registered: the message kept in
+ * the person's preferences, so only the editor's window, which has them, registers it.
+ */
+export const reportProblemArea: Area<WindowContext> = {
+  id: "reportProblem",
+  register: ({ api, commands, windowDialogs, preferences }) =>
+    registerReportProblem(
+      { commands, windowDialogs },
+      { api: api.app, copyText: (text) => api.clipboard.copyText(text), preferences },
+    ),
 };

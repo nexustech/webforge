@@ -37,10 +37,12 @@ import { settingsArea } from "./settings/area.js";
 import { sharedSectionCommandsArea } from "./shared-sections/area.js";
 import {
   panelCommandsArea,
+  reportProblemArea,
   siteWideArea,
   viewCommandsArea,
   viewTogglesArea,
 } from "./shell/area.js";
+import { shellArea } from "./shell/shell-area.js";
 import { canvasItemArea, pageCommandsArea, sitePanelArea } from "./site/area.js";
 import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
@@ -104,6 +106,9 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
 export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   // First: what changes more than the page shown asks, and holds the commands meanwhile (D7).
   siteWideArea,
+  // The Help menu's own items, there with no site open, which the start screen has too (#2007).
+  shellArea,
+  reportProblemArea,
   sitePanelArea,
   pageCommandsArea,
   layersPanelArea,
