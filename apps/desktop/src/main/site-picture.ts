@@ -1,7 +1,8 @@
 import type { IpcMain } from "electron";
 import { appEvents } from "../shared/ipc/app.js";
+import { projectInternalChannels } from "../shared/ipc/project.js";
 import { type CapturedWindow, captureArea } from "./canvas-capture.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
 
 /**
@@ -46,10 +47,16 @@ export function createSitePicture(
   const waiting = new Map<number, (drawn: boolean) => void>();
   let nextId = 1;
 
-  registerIpcHandler(ipc, "sitePictureDrawn", isTrustedSender, (id, drawn) => {
-    waiting.get(id)?.(drawn);
-    return null;
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    { sitePictureDrawn: projectInternalChannels.sitePictureDrawn },
+    {
+      sitePictureDrawn: (id, drawn) => {
+        waiting.get(id)?.(drawn);
+      },
+    },
+  );
 
   /** Asks the renderer to draw the home page; whether it did, in time. */
   const draw = (window: PicturedWindow, id: number): Promise<boolean> =>

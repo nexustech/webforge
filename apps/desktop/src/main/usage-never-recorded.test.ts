@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../shared/export-worker-protocol.js";
 import { appChannels } from "../shared/ipc/app.js";
 import { mediaChannels } from "../shared/ipc/media.js";
+import { projectChannels } from "../shared/ipc/project.js";
 import { publishChannels } from "../shared/ipc/publish.js";
 import type { ExportRequest } from "../shared/ipc/site.js";
 import { siteChannels } from "../shared/ipc/site.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import { registerExportHandlers } from "./export-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { registerMediaHandlers } from "./media-ipc.js";
@@ -95,7 +95,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       },
       { queue: createOpenQueue() },
     );
-    await invoke(ipcContract.createProject, {
+    await invoke(projectChannels.create, {
       name: snapshot.name,
       theme: "bistro",
       template: "cafe",
@@ -105,7 +105,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     // Edited: its first change, and one that couldn't be saved.
     feature.site?.opened?.({} as never, `/sites/${MARKER}.wforge`);
     feature.site?.committed?.();
-    await invoke(ipcContract.commitSite, SESSION, []);
+    await invoke(projectChannels.commit, SESSION, []);
 
     // Exported: once refused for a page named with the marker, once done.
     const outcomes: ExportOutcome[] = [

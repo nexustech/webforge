@@ -2,12 +2,6 @@ import { mapEntriesOf } from "@webforge/model";
 import type { z } from "zod";
 import { appChannels } from "../../shared/ipc/app.js";
 import type { ApiOf, ArgsOf, IpcChannels, IpcEntry, ResponseOf } from "../../shared/ipc-api.js";
-import {
-  type IpcName,
-  type IpcRequest,
-  type IpcResponse,
-  ipcContract,
-} from "../../shared/ipc-contract.js";
 
 /** Sends one IPC request to the main process (`ipcRenderer.invoke` in the preload script). */
 export type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>;
@@ -75,9 +69,6 @@ export function createSubscribe(ipcRenderer: Listening): Subscribe {
   };
 }
 
-/** Calls the contract entry `name` and validates the response against its schema. */
-export type Call = <N extends IpcName>(name: N, ...args: IpcRequest<N>) => Promise<IpcResponse<N>>;
-
 /**
  * Calls one contract entry (#1987): sends its channel with `args`, and checks the answer against its
  * response schema, so a wrong answer is a rejection, never a value of the wrong type.
@@ -120,12 +111,3 @@ export const callsOf = <C extends IpcChannels>(call: CallEntry, channels: C): Ap
       (...args) =>
         call(entry, ...args),
   );
-
-/** Builds a {@link Call} on top of an IPC `invoke` function. */
-export function createCall(invoke: Invoke): Call {
-  return async (name, ...args) => {
-    const entry = ipcContract[name];
-    // TypeScript can't narrow the schema union by N; the parse result matches IpcResponse<N>.
-    return entry.response.parse(await invoke(entry.channel, ...args)) as IpcResponse<typeof name>;
-  };
-}

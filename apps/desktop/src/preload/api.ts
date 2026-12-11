@@ -15,7 +15,6 @@ import { appApi } from "./api/app.js";
 import { assistantApi } from "./api/assistant.js";
 import {
   callsOf,
-  createCall,
   createCallEntry,
   createListen,
   type Invoke,
@@ -42,7 +41,6 @@ export function createWebforgeApi(
   subscribe: Subscribe,
   pathOf: PathOfFile = () => "",
 ): WebforgeApi {
-  const call = createCall(invoke);
   const callEntry = createCallEntry(invoke);
   // An event that fails its schema goes into the failure log by its channel (#1986).
   const listen = createListen(subscribe, logDroppedEvent(callEntry));
@@ -54,7 +52,7 @@ export function createWebforgeApi(
     fonts: callsOf(callEntry, fontsChannels),
     media: mediaApi(callEntry, pathOf),
     prefs: callsOf(callEntry, prefsChannels),
-    project: projectApi(call, listen),
+    project: projectApi(callEntry, listen),
     site: siteApi(callEntry, listen),
     templates: callsOf(callEntry, templatesChannels),
     themes: callsOf(callEntry, themesChannels),

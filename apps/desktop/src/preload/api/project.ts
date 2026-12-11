@@ -1,26 +1,9 @@
-import { type ProjectApi, projectEvents } from "../../shared/ipc/project.js";
-import type { Call, Listen } from "./call.js";
+import { type ProjectApi, projectChannels, projectEvents } from "../../shared/ipc/project.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.project`. */
-export const projectApi = (call: Call, listen: Listen): ProjectApi => ({
-  create: (request) => call("createProject", request),
-  open: () => call("openProject"),
-  saveZip: (sessionId) => call("saveSiteZip", sessionId),
-  keptCopy: (sessionId) => call("keptCopy", sessionId),
-  saveKeptCopy: (sessionId) => call("saveKeptCopy", sessionId),
-  openZip: () => call("openSiteZip"),
+/** `window.webforge.project`: its calls, and what main sends it. */
+export const projectApi = (call: CallEntry, listen: Listen): ProjectApi => ({
+  ...callsOf(call, projectChannels),
   onChosen: (listener) => listen(projectEvents.chosen, listener),
   onAsking: (listener) => listen(projectEvents.asking, listener),
-  takeBusinessAbout: (sessionId) => call("takeBusinessAbout", sessionId),
-  getCurrent: () => call("getCurrentProject"),
-  readSite: () => call("readSite"),
-  listRecent: () => call("listRecentSites"),
-  openRecent: (id) => call("openRecentSite", id),
-  pinRecent: (id, pinned) => call("pinRecentSite", id, pinned),
-  removeRecent: (id) => call("removeRecentSite", id),
-  clearRecent: () => call("clearRecentSites"),
-  close: (sessionId) => call("closeProject", sessionId),
-  commit: (sessionId, changes) => call("commitSite", sessionId, [...changes]),
-  getUiState: () => call("getUiState"),
-  setUiState: (sessionId, state) => call("setUiState", sessionId, state),
 });
