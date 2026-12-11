@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { siteChannels } from "../shared/ipc/site.js";
 import { createExportFeature, openExport, showExport } from "./export-feature.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { WorkerProcess } from "./worker-process.js";
@@ -95,8 +95,8 @@ describe("createExportFeature (A12)", () => {
 
     feature().register?.(fake.ipc, trustedSender);
 
-    expect(fake.channels()).toContain(ipcContract.exportSite.channel);
-    expect(fake.channels()).toContain(ipcContract.cancelExport.channel);
+    expect(fake.channels()).toContain(siteChannels.export.channel);
+    expect(fake.channels()).toContain(siteChannels.cancelExport.channel);
   });
 
   it("starts no worker for a site that closes without exporting", () => {
@@ -133,7 +133,7 @@ describe("createExportFeature (A12)", () => {
     ).register?.(fake.ipc, trustedSender);
 
     void fake.invoke(
-      ipcContract.exportSite,
+      siteChannels.export,
       "11111111-1111-4111-8111-111111111111",
       {
         snapshot,

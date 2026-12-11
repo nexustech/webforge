@@ -7,12 +7,13 @@ import {
   type PhoneAddress,
   PREVIEW_OPEN_WAIT_MS,
   type PreviewPage,
+  previewChannels,
   type SavePageResult,
 } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { AppFeature } from "./app-feature.js";
 import { snapshotOf } from "./export-ipc.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { log } from "./log.js";
 import type { CaptureKind, PageCapture } from "./page-capture.js";
 import type { PreviewBuilder } from "./preview-builder.js";
@@ -504,37 +505,27 @@ export function registerPreviewHandlers(
   preview: Preview,
   saves: PageSaves,
 ): void {
-  registerIpcHandler(ipc, "previewOpen", isTrustedSender, (sessionId, site, page) =>
-    timedPreview("computer", site, () => preview.open(sessionId, site, page)),
-  );
-  registerIpcHandler(ipc, "previewNextOpened", isTrustedSender, (sessionId) =>
-    preview.nextOpened(sessionId),
-  );
-  registerIpcHandler(ipc, "previewCancelNext", isTrustedSender, (sessionId) => {
-    preview.cancelNext(sessionId);
-    return null;
+  registerDomain(ipc, isTrustedSender, previewChannels, {
+    open: (sessionId, site, page) =>
+      timedPreview("computer", site, () => preview.open(sessionId, site, page)),
+    nextOpened: (sessionId) => preview.nextOpened(sessionId),
+    cancelNext: (sessionId) => {
+      preview.cancelNext(sessionId);
+    },
+    openVersion: (sessionId, site, page) => preview.openVersion(sessionId, site, page),
+    update: async (sessionId, site) => {
+      await preview.update(sessionId, site);
+    },
+    show: (page) => {
+      preview.show(page);
+    },
+    phone: (sessionId, site, page) =>
+      timedPreview("phone", site, () => preview.phone(sessionId, site, page)),
+    stopPhone: async () => {
+      await preview.stopPhone();
+    },
+    savePage: (sessionId, site, page) => savePage(preview, saves, sessionId, site, page),
   });
-  registerIpcHandler(ipc, "previewVersion", isTrustedSender, (sessionId, site, page) =>
-    preview.openVersion(sessionId, site, page),
-  );
-  registerIpcHandler(ipc, "previewUpdate", isTrustedSender, async (sessionId, site) => {
-    await preview.update(sessionId, site);
-    return null;
-  });
-  registerIpcHandler(ipc, "previewShow", isTrustedSender, (page) => {
-    preview.show(page);
-    return null;
-  });
-  registerIpcHandler(ipc, "previewPhone", isTrustedSender, (sessionId, site, page) =>
-    timedPreview("phone", site, () => preview.phone(sessionId, site, page)),
-  );
-  registerIpcHandler(ipc, "previewStopPhone", isTrustedSender, async () => {
-    await preview.stopPhone();
-    return null;
-  });
-  registerIpcHandler(ipc, "previewSavePage", isTrustedSender, (sessionId, site, page) =>
-    savePage(preview, saves, sessionId, site, page),
-  );
 }
 
 /**

@@ -1,8 +1,8 @@
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
+import { previewChannels } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { PreviewBuilder } from "./preview-builder.js";
@@ -516,7 +516,7 @@ describe("registerPreviewHandlers (3.2)", () => {
 
   it("opens the preview at a page of its own, never anywhere else", async () => {
     const { fake, deps } = setUp();
-    expect(await fake.invoke(ipcContract.previewOpen, SITE_A, site("Bakery"), "about.html")).toBe(
+    expect(await fake.invoke(previewChannels.open, SITE_A, site("Bakery"), "about.html")).toBe(
       "opened",
     );
 
@@ -527,7 +527,7 @@ describe("registerPreviewHandlers (3.2)", () => {
       "a.txt",
     ]) {
       await expect(
-        fake.invoke(ipcContract.previewOpen, SITE_A, site("Bakery"), page),
+        fake.invoke(previewChannels.open, SITE_A, site("Bakery"), page),
         page,
       ).rejects.toThrow(IPC_FAILED);
     }
@@ -535,13 +535,13 @@ describe("registerPreviewHandlers (3.2)", () => {
   });
 
   it("takes changes and the page shown", async () => {
-    expect(await setUp().fake.invoke(ipcContract.previewUpdate, SITE_A, site("Bakery"))).toBe(null);
-    expect(await setUp().fake.invoke(ipcContract.previewShow, "about.html")).toBe(null);
+    expect(await setUp().fake.invoke(previewChannels.update, SITE_A, site("Bakery"))).toBe(null);
+    expect(await setUp().fake.invoke(previewChannels.show, "about.html")).toBe(null);
   });
 
   it("refuses a call without its opening of the site (#663)", async () => {
     await expect(
-      setUp().fake.invokeRaw(ipcContract.previewOpen, site("A"), "index.html"),
+      setUp().fake.invokeRaw(previewChannels.open, site("A"), "index.html"),
     ).rejects.toThrow(IPC_FAILED);
   });
 
@@ -549,7 +549,7 @@ describe("registerPreviewHandlers (3.2)", () => {
     await expect(
       setUp().fake.invokeFrom(
         "https://elsewhere.example/",
-        ipcContract.previewOpen,
+        previewChannels.open,
         SITE_A,
         site("A"),
         "index.html",
