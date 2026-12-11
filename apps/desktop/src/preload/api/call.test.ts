@@ -7,6 +7,7 @@ import {
   type Listening,
   logDroppedEvent,
 } from "./call.js";
+import { fakeSubscribe } from "./call.test-helper.js";
 
 /** An `ipcRenderer` that keeps its listeners, and a way to send one of them a message. */
 function ipcRenderer() {
@@ -46,14 +47,9 @@ describe("createSubscribe (#1986)", () => {
 describe("createListen (#1986)", () => {
   /** A Subscribe that keeps its listeners, a way to send them a message, and what was dropped. */
   function listening() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
+    const { subscribe, listeners, emit } = fakeSubscribe();
     const dropped = vi.fn();
-    const listen = createListen((channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    }, dropped);
-    const emit = (channel: string, ...args: unknown[]) => listeners.get(channel)?.(...args);
-    return { listen, emit, dropped, listeners };
+    return { listen: createListen(subscribe, dropped), emit, dropped, listeners };
   }
 
   it("calls the listener with a message's arguments once they match the event's schema", () => {

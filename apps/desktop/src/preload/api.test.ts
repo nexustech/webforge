@@ -1,6 +1,7 @@
 import { changedDocuments, createSite, DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
+import { fakeSubscribe } from "./api/call.test-helper.js";
 import { createWebforgeApi, type Invoke, type Subscribe } from "./api.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
@@ -269,11 +270,7 @@ describe("createWebforgeApi site export", () => {
 
 describe("createWebforgeApi app events", () => {
   function withEvents() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const subscribe: Subscribe = (channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    };
+    const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => null);
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }
@@ -360,11 +357,7 @@ describe("createWebforgeApi app events", () => {
 
 describe("createWebforgeApi AI requests (4.8)", () => {
   function withEvents() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const subscribe: Subscribe = (channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    };
+    const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => null);
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }

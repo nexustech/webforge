@@ -184,10 +184,10 @@ or {
     register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
   },
   `$u9?.senderFrame?.send($args)` as $call where {
-    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
   },
   `$u10?.senderFrame?.postMessage($args)` as $call where {
-    register_diagnostic(span=$call, severity="error", message="Send a window a message with sendEvent (main/send-event.ts), which types it by its event.")
+    register_diagnostic(span=$call, severity="error", message="An IPC event's sender is a raw channel: send from main with sendEvent (main/send-event.ts), and from the preload through its typed call (preload/api/call.ts).")
   },
   // Any `.reply` call, not only an IPC event's: none is in main or the preload's product code, and
   // tests, which have fakes with one (export-worker-client.test.ts), are left out by biome.json.

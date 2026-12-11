@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, matchesGlob, relative, resolve } from "node:path";
+import { isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -185,7 +185,7 @@ export function guardReports(root: string, guard: Guard, scratch: string): Plugi
   const real = realpathSync(root);
   const config = realpathSync(scratch);
   const inside = relative(real, config);
-  if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) {
+  if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
     throw new Error(
       `The guard count's scratch folder must be inside the checkout once links are resolved, but ${config} isn't inside ${real}.`,
     );

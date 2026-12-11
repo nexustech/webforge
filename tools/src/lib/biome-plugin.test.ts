@@ -93,6 +93,21 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
     ).toThrow(/must be inside the checkout once links are resolved/);
   });
 
+  it("takes a scratch folder inside the checkout whose name starts with two dots (#2308)", () => {
+    const root = checkout({ "src/a.ts": FAKE });
+    // Ignored, as the real scratch folder is (under node_modules): Biome refuses a second config.
+    writeFileSync(join(root, ".gitignore"), "scratch/\n..cache/\n");
+    mkdirSync(join(root, "..cache"));
+
+    const reports = guardReports(
+      root,
+      { plugin: "guard.grit", includes: ["src/**/*.ts"] },
+      join(root, "..cache"),
+    );
+
+    expect(reports.map(({ path }) => path)).toEqual(["src/a.ts"]);
+  }, 60_000);
+
   it("throws on a run that read nothing or a target that isn't there, never reading it as 0", () => {
     const root = checkout({ "src/a.ts": FAKE });
     expect(() => pluginDiagnostics(["no-such-folder"], root)).toThrow(/internalError/);
