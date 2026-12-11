@@ -33,6 +33,7 @@ import { type Box, onFrameScrolled, textLines } from "./bar-placement.js";
 import { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
 import { visibleSideways } from "./canvas-scroll.js";
 import { canvasZoom } from "./canvas-zoom.js";
+import { CHROME_COLOURS, SPACING_TINTS } from "./chrome-colours.js";
 import { inEditorWindow } from "./context-menu.js";
 import { startGripDrag } from "./grip-drag.js";
 import {
@@ -100,8 +101,6 @@ export function boxHandleFields(
  * clicks on its text, and the Edit panel's Space inside and Space outside set the same values
  * (WCAG 2.5.8's Equivalent exception; UR-12, product owner, 1 Dec 2026).
  */
-/** The grips' solid tints (SP-3): the spacing overlay's, strong enough to grab. */
-const GRIP_TINT = { margin: "#e8913a", padding: "#5f9e45" } as const;
 
 /** The rules that put a grip onto its edge, its target only as deep as the room it has (#1821). */
 const onEdge = (selector: (side: BoxSide) => string) =>
@@ -137,8 +136,8 @@ export const SPACING_HANDLES_CSS = `
   border-radius: calc(3px / var(--wf-zoom, 1));
   background: var(--wf-grip-tint);
 }
-.wf-grip[data-property="padding"] { --wf-grip-tint: ${GRIP_TINT.padding}; }
-.wf-grip[data-property="margin"] { --wf-grip-tint: ${GRIP_TINT.margin}; --wf-grip-at: -24px; }
+.wf-grip[data-property="padding"] { --wf-grip-tint: ${SPACING_TINTS.padding.grip}; }
+.wf-grip[data-property="margin"] { --wf-grip-tint: ${SPACING_TINTS.margin.grip}; --wf-grip-at: -24px; }
 .wf-grip[data-side="top"], .wf-grip[data-side="bottom"] {
   left: calc(50% - 46px / var(--wf-zoom, 1));
   width: calc(28px / var(--wf-zoom, 1));
@@ -189,8 +188,8 @@ ${onEdge(
   z-index: 2;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #1f1f1f;
-  color: #fff;
+  background: ${CHROME_COLOURS.readout};
+  color: ${CHROME_COLOURS.onFill};
   font: 500 12px/16px system-ui, sans-serif;
   white-space: nowrap;
   pointer-events: none;

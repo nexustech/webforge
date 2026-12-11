@@ -6,8 +6,11 @@ import { clipboardCommandsArea, styleCommandsArea } from "./clipboard/area.js";
 import { codeTrustArea } from "./code-trust/index.js";
 import { editPanelArea } from "./edit-panel/area.js";
 import type { Area, EditorContext, WindowContext } from "./editor/areas.js";
+import { EDITOR_SERVICES } from "./editor/Editor.js";
 import {
   canvasCommandsArea,
+  canvasPointerArea,
+  canvasViewArea,
   columnsToolbarArea,
   customCssArea,
   elementCommandsArea,
@@ -17,6 +20,8 @@ import {
   siteCssArea,
   textToolbarsArea,
 } from "./editor/editor-areas.js";
+import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
+import { CanvasView, SiteWide } from "./editor/window-services.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
 import { helpForElementArea } from "./help/index.js";
@@ -29,7 +34,7 @@ import { previewArea } from "./preview/area.js";
 import { publishArea } from "./publish/area.js";
 import { settingsArea } from "./settings/area.js";
 import { sharedSectionCommandsArea } from "./shared-sections/area.js";
-import { viewCommandsArea } from "./shell/area.js";
+import { siteWideArea, viewCommandsArea } from "./shell/area.js";
 import { canvasItemArea, pageCommandsArea, sitePanelArea } from "./site/area.js";
 import { siteCheckArea } from "./site-check/area.js";
 import { canvasSettingsArea, siteCodeArea, siteSettingsArea } from "./site-settings/area.js";
@@ -80,10 +85,15 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
   headerToolbarArea,
   columnsToolbarArea,
   footerToolbarArea,
+  // Last: the window's canvas toolbar readout and panels' pointer, connected to each engine (#2006).
+  canvasViewArea,
+  canvasPointerArea,
 ];
 
 /** The areas the window registers (App), in order. */
 export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
+  // First: what changes more than the page shown asks, and holds the commands meanwhile (D7).
+  siteWideArea,
   sitePanelArea,
   pageCommandsArea,
   layersPanelArea,
@@ -115,3 +125,24 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   // Last in File (#1016).
   closeSiteArea,
 ];
+
+/**
+ * The services the window reads itself (#2006), listed as an area lists its own: the canvas
+ * toolbar's readout and the question before what changes more than the page shown (D7), whose
+ * dialog it draws.
+ */
+export const APP_SERVICES: ServiceNeeds<WindowContext> = {
+  id: "app",
+  uses: [CanvasView, SiteWide],
+};
+
+/**
+ * The services the window's areas and the editor's share (#984, #2006), made once from `window`,
+ * before either list registers; App's and Editor's own reads are checked with them.
+ */
+export function createWindowServices(window: Omit<WindowContext, "use">): Services<WindowContext> {
+  return createServices<WindowContext>(
+    [...WINDOW_AREAS, ...EDITOR_AREAS, APP_SERVICES, EDITOR_SERVICES],
+    window,
+  );
+}

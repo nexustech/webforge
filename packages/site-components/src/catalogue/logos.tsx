@@ -4,7 +4,8 @@ import { createContext, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
-import { Picture } from "../picture.js";
+import { optionsOf } from "../options.js";
+import { Picture, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
 
@@ -25,7 +26,7 @@ const logos = defineSection({
   label: t("section.logos"),
   name: "logos",
   category: t("category.logos"),
-  variants: LOGOS_LAYOUTS.map((value) => ({ label: t(`field.logosLayout.${value}`), value })),
+  variants: optionsOf("field.logosLayout.", LOGOS_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     items: { kind: "slot", label: t("field.logos"), allow: ["Logo"] },
@@ -94,7 +95,7 @@ function LogoView({
   readonly context: RenderContext;
 }) {
   const layout = useContext(LogosLayoutContext);
-  const image = placed === undefined ? null : context.image(placed.mediaId);
+  const image = placedPicture(placed, context);
   // Until an image is chosen: a space to see and select on the canvas, and nothing in the export.
   if (image === null && context.emptyImage === undefined) return null;
   const linked = linkValue(link);

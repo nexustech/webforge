@@ -9,7 +9,7 @@ import { starterSite } from "../../shared/starter-site.js";
 import type { WindowContext } from "../editor/areas.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { Publishing, VersionHistory } from "../editor/window-services.js";
+import { Publishing, SiteWide, VersionHistory } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
@@ -72,7 +72,6 @@ function setUp() {
     session,
     windowDialogs,
     settings,
-    siteWide,
     ...servicesForTest([Publishing, publishing]),
   } as unknown as WindowContext;
   // Its list and actions, made as the window makes the service it provides (5.36).
@@ -81,7 +80,11 @@ function setUp() {
     ?.make(base);
   const context = {
     ...base,
-    ...servicesForTest([Publishing, publishing], [VersionHistory, versionHistory]),
+    ...servicesForTest(
+      [Publishing, publishing],
+      [VersionHistory, versionHistory],
+      [SiteWide, siteWide],
+    ),
   } as unknown as WindowContext;
   const remove = versionHistoryArea.register(context);
   render(<WindowDialogs registry={windowDialogs} />);

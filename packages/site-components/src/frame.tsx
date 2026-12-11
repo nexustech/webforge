@@ -29,6 +29,7 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
+import { optionsOf } from "./options.js";
 import type { DefaultsOf, FieldDef, RenderContext, RenderPropsOf, ValuesOf } from "./schema.js";
 import {
   PageHeadingHere,
@@ -124,7 +125,7 @@ export const CONTENT_WIDTH_FIELD = {
   label: t("field.contentWidth"),
   help: t("field.contentWidth.help"),
   group: "style",
-  options: CONTENT_WIDTHS.map((value) => ({ label: t(`field.contentWidth.${value}`), value })),
+  options: optionsOf("field.contentWidth.", CONTENT_WIDTHS),
 } as const satisfies FieldDef;
 
 /** Each content width's class: 768, 896 and 1152 px, or the page's width less the padding. */

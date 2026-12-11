@@ -5,7 +5,8 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
-import { Picture } from "../picture.js";
+import { optionsOf } from "../options.js";
+import { Picture, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
@@ -184,9 +185,9 @@ function firstShown(values: Readonly<Record<string, unknown>>, context: RenderCo
   const images = imagePropsOf(values);
   if (images === undefined || context.emptyImage !== undefined) return undefined;
   for (const props of images) {
-    const placed = isRecord(props.image) ? props.image.mediaId : undefined;
-    if (props.hidden === true || typeof placed !== "string") continue;
-    if (context.image(placed) !== null && typeof props.id === "string") return props.id;
+    if (props.hidden === true) continue;
+    const picture = placedPicture(placedImage(props.image), context);
+    if (picture !== null && typeof props.id === "string") return props.id;
   }
   return undefined;
 }
@@ -261,12 +262,12 @@ const gallery = defineSection({
     shape: {
       kind: "select",
       label: t("field.imageShape"),
-      options: CUT_SHAPES.map((value) => ({ label: t(`field.imageShape.${value}`), value })),
+      options: optionsOf("field.imageShape.", CUT_SHAPES),
     },
     gap: {
       kind: "slider",
       label: t("field.galleryGap"),
-      steps: GALLERY_GAPS.map((value) => ({ label: t(`field.gap.${value}`), value })),
+      steps: optionsOf("field.gap.", GALLERY_GAPS),
     },
     images: { kind: "slot", label: t("field.images"), allow: ["GalleryImage"] },
   },
@@ -350,7 +351,7 @@ const galleryImage = defineComponent({
   defaults: { caption: "" },
   render: ({ id, values, context }) => {
     const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     const alt = placed?.alt ?? image?.alt ?? "";
     // On the canvas an inline caption is the editor, not text: then the alt text or the fallback.
     const caption = typeof values.caption === "string" ? values.caption.trim() : "";

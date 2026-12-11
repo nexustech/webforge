@@ -1,9 +1,12 @@
+import { themesChannels } from "../shared/ipc/themes.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
 import { aiApi } from "./api/ai.js";
 import { appApi } from "./api/app.js";
 import { assistantApi } from "./api/assistant.js";
 import {
+  callsOf,
   createCall,
+  createCallEntry,
   createListen,
   type Invoke,
   logDroppedEvent,
@@ -23,7 +26,6 @@ import { projectApi } from "./api/project.js";
 import { publishApi } from "./api/publish.js";
 import { siteApi } from "./api/site.js";
 import { templatesApi } from "./api/templates.js";
-import { themesApi } from "./api/themes.js";
 import { trustApi } from "./api/trust.js";
 import { updatesApi } from "./api/updates.js";
 import { versionsApi } from "./api/versions.js";
@@ -41,6 +43,7 @@ export function createWebforgeApi(
   pathOf: PathOfFile = () => "",
 ): WebforgeApi {
   const call = createCall(invoke);
+  const callEntry = createCallEntry(invoke);
   // An event that fails its schema goes into the failure log by its channel (#1986).
   const listen = createListen(subscribe, logDroppedEvent(call));
   return {
@@ -54,7 +57,7 @@ export function createWebforgeApi(
     project: projectApi(call, listen),
     site: siteApi(call, listen),
     templates: templatesApi(call),
-    themes: themesApi(call),
+    themes: callsOf(callEntry, themesChannels),
     preview: previewApi(call, listen),
     publish: publishApi(call, listen),
     trust: trustApi(call),

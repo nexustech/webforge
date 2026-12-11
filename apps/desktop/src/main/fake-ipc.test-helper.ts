@@ -1,5 +1,6 @@
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import type { z } from "zod";
+import type { IpcEntry, RequestInputOf } from "../shared/ipc-api.js";
 import { isAppUrl } from "./security.js";
 
 /**
@@ -14,22 +15,7 @@ export const TEST_APP_URL = "file:///app/index.html";
  */
 export const trustedSender = (senderUrl: string): boolean => isAppUrl(senderUrl, TEST_APP_URL);
 
-/**
- * One entry of the IPC contract, as `ipcContract` has them: its channel and its request's and
- * response's schemas. A test names the call by the entry itself, never by its channel's string,
- * so #1987, which makes each call one definition, changes only where the entry comes from.
- */
-export type ContractEntry = {
-  readonly channel: string;
-  readonly request: z.ZodType<readonly unknown[]>;
-  readonly response: z.ZodType;
-};
-
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
-
-/** The arguments `entry`'s request takes, as the renderer sends them. */
-type RequestOf<E extends ContractEntry> =
-  z.input<E["request"]> extends infer A extends readonly unknown[] ? A : never;
 
 /** A call from `senderUrl`'s frame, as Electron hands one to a handler. */
 const eventFrom = (senderUrl: string) =>
@@ -57,7 +43,7 @@ export function fakeIpc(appUrl = TEST_APP_URL) {
       handlers.set(channel, handler);
     },
   };
-  const handlerOf = (entry: ContractEntry): Handler => {
+  const handlerOf = (entry: IpcEntry): Handler => {
     const handler = handlers.get(entry.channel);
     if (handler === undefined) throw new Error(`No handler for ${entry.channel}`);
     return handler;
@@ -67,9 +53,9 @@ export function fakeIpc(appUrl = TEST_APP_URL) {
     /** Main's own check of the app's page, against the page this fake calls from. */
     trustedSender: (senderUrl: string): boolean => isAppUrl(senderUrl, appUrl),
     /** Calls `entry` from the app's page, with a request as the contract types it. */
-    async invoke<E extends ContractEntry>(
+    async invoke<E extends IpcEntry>(
       entry: E,
-      ...args: RequestOf<E>
+      ...args: RequestInputOf<E>
     ): Promise<z.output<E["response"]>> {
       return (await handlerOf(entry)(eventFrom(appUrl), ...args)) as z.output<E["response"]>;
     },
@@ -77,18 +63,14 @@ export function fakeIpc(appUrl = TEST_APP_URL) {
      * Calls `entry` from the app's page with any arguments: for the tests that show a request
      * outside the contract refused.
      */
-    async invokeRaw(entry: ContractEntry, ...args: unknown[]): Promise<unknown> {
+    async invokeRaw(entry: IpcEntry, ...args: unknown[]): Promise<unknown> {
       return handlerOf(entry)(eventFrom(appUrl), ...args);
     },
     /**
      * Calls `entry` from the frame at `senderUrl`, with any arguments: for the tests that show
      * another frame's call refused.
      */
-    async invokeFrom(
-      senderUrl: string,
-      entry: ContractEntry,
-      ...args: unknown[]
-    ): Promise<unknown> {
+    async invokeFrom(senderUrl: string, entry: IpcEntry, ...args: unknown[]): Promise<unknown> {
       return handlerOf(entry)(eventFrom(senderUrl), ...args);
     },
     /** The channels registered, in order. */

@@ -1,6 +1,7 @@
 /**
- * Services the window's areas share (#984, E1): what one area provides, such as Publish's record of
- * the last publish, and others use, without a field on the window's context for each. A service is
+ * Services the window's and the editor's areas share (#984, E1, #2006): what one area provides,
+ * such as Publish's record of the last publish, and others use, without a field on a context for
+ * each. A service is
  * named by a token, defined in editor/ so that any area can import it, and typed by its value.
  */
 export type Service<T> = {
@@ -68,19 +69,31 @@ export function checkServices<Context>(areas: readonly ServiceNeeds<Context>[]):
 }
 
 /**
- * Makes every service `areas` provide, once each, a service another uses first; returns each
- * area's context: `base` and its `use`. Throws when {@link checkServices} does, and on providers
- * that use each other in a cycle.
+ * The services made for the window, and how each area reaches them: the services it lists in its
+ * `uses` or `provides`, and no other. App and Editor list theirs as an area does, so a provider
+ * gone fails the composition root's check rather than the window.
  */
-export function makeServices<Context>(
-  areas: readonly ServiceNeeds<Context>[],
-  base: Omit<Context, keyof ServiceUse>,
-): (area: ServiceNeeds<Context>) => Context {
+export type Services<Base> = {
+  readonly forArea: (area: ServiceNeeds<Base>) => ServiceUse["use"];
+};
+
+/**
+ * Makes every service `areas` provide, once each, a service another uses first, from `base` (#984,
+ * #2006): the window's context, so the window's areas and the editor's share one set, made before
+ * either list registers. Throws when {@link checkServices} does, and on providers that use each
+ * other in a cycle. Making a service has no side effect: an area subscribes when it registers.
+ *
+ * The set lives as long as the window's renderer, and so for one open site: opening another site
+ * starts the window over (`start/open-site.ts`'s `restart`, a reload). A switch to another site in
+ * the same renderer would need the set made again, keyed on the session, or a service would carry
+ * the first site's state into the second.
+ */
+export function createServices<Base extends ServiceUse>(
+  areas: readonly ServiceNeeds<Base>[],
+  base: Omit<Base, keyof ServiceUse>,
+): Services<Base> {
   checkServices(areas);
-  const provisions = new Map<
-    string,
-    Provision<Context> & { readonly area: ServiceNeeds<Context> }
-  >();
+  const provisions = new Map<string, Provision<Base> & { readonly area: ServiceNeeds<Base> }>();
   for (const area of areas) {
     for (const provision of area.provides ?? []) {
       provisions.set(provision.service.id, { ...provision, area });
@@ -96,25 +109,24 @@ export function makeServices<Context>(
       throw new Error(`Services use each other in a cycle: ${[...making, id].join(" → ")}`);
     }
     making.push(id);
-    const value = provision.make(contextOf(provision.area));
+    const value = provision.make({ ...base, use: forArea(provision.area) } as Base);
     making.pop();
     made.set(id, value);
     return value;
   };
-  const contextOf = (area: ServiceNeeds<Context>): Context => {
+  const forArea = (area: ServiceNeeds<Base>): ServiceUse["use"] => {
     const listed = new Set(
       [...(area.uses ?? []), ...(area.provides ?? []).map(({ service }) => service)].map(
         (service) => service.id,
       ),
     );
-    const use = <T>(service: Service<T>): T => {
+    return <T>(service: Service<T>): T => {
       if (!listed.has(service.id)) {
         throw new Error(`${area.id} uses "${service.id}" without listing it in its uses`);
       }
       return serviceValue(service.id) as T;
     };
-    return { ...base, use } as Context;
   };
   for (const id of provisions.keys()) serviceValue(id);
-  return contextOf;
+  return { forArea };
 }
