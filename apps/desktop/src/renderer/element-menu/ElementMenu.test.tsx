@@ -14,7 +14,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { CanvasElementMenu, type CanvasElementMenuProps } from "./CanvasElementMenu.js";
-import { ELEMENT_MENU_COMMANDS, ElementMenu } from "./ElementMenu.js";
+import { ElementMenu } from "./ElementMenu.js";
 
 afterEach(cleanup);
 
@@ -23,12 +23,12 @@ function registry(shared: { save: boolean; detach: boolean }) {
   const commands = createCommandRegistry();
   const run = vi.fn();
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.duplicate,
+    id: COMMAND_IDS.duplicate,
     label: "Duplicate",
     run: () => run("duplicate"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.saveShared,
+    id: COMMAND_IDS.saveSharedSection,
     label: "Save as Shared Section…",
     ...(shared.save
       ? {}
@@ -36,7 +36,7 @@ function registry(shared: { save: boolean; detach: boolean }) {
     run: () => run("save"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.detachShared,
+    id: COMMAND_IDS.detachSharedSection,
     label: "Detach from Shared Section",
     ...(shared.detach
       ? {}
@@ -44,17 +44,17 @@ function registry(shared: { save: boolean; detach: boolean }) {
     run: () => run("detach"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.selectSimilar,
+    id: COMMAND_IDS.selectSimilar,
     label: "Select Similar",
     run: () => run("similar"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.selectParent,
+    id: COMMAND_IDS.selectParent,
     label: "Select Parent",
     run: () => run("parent"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.remove,
+    id: COMMAND_IDS.delete,
     label: "Delete",
     enabled: false,
     disabledReason: reason("shell.disabled.noSelection"),
@@ -152,7 +152,7 @@ describe("ElementMenu (1.35)", () => {
 
   it("says why Rename and a command are off, under each and to a screen reader (#1677)", () => {
     const { commands } = registry({ save: false, detach: false });
-    commands.update(ELEMENT_MENU_COMMANDS.remove, {
+    commands.update(COMMAND_IDS.delete, {
       enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
     });
@@ -191,11 +191,11 @@ describe("ElementMenu (1.35)", () => {
   it("offers Cut, Copy, Paste and Paste as Linked Copy with their keys (F-ED-23, F-ED-27)", async () => {
     const { commands } = registry({ save: true, detach: false });
     const pasteLinked = vi.fn();
-    commands.register({ id: ELEMENT_MENU_COMMANDS.cut, label: "Cut", run: vi.fn() });
-    commands.register({ id: ELEMENT_MENU_COMMANDS.copy, label: "Copy", run: vi.fn() });
-    commands.register({ id: ELEMENT_MENU_COMMANDS.paste, label: "Paste", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.cut, label: "Cut", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copy, label: "Copy", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.paste, label: "Paste", run: vi.fn() });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.pasteLinked,
+      id: COMMAND_IDS.pasteLinked,
       label: "Paste as Linked Copy",
       run: pasteLinked,
     });
@@ -218,10 +218,10 @@ describe("ElementMenu (1.35)", () => {
   it("shows a reason shared by items in a row once, under the last, as Content mode's lock (UR-13, #2251)", () => {
     const { commands } = registry({ save: true, detach: false });
     const locked = reason("shell.disabled.layoutLocked");
-    commands.register({ id: ELEMENT_MENU_COMMANDS.copy, label: "Copy", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copy, label: "Copy", run: vi.fn() });
     for (const [id, label] of [
-      [ELEMENT_MENU_COMMANDS.paste, "Paste"],
-      [ELEMENT_MENU_COMMANDS.pasteLinked, "Paste as Linked Copy"],
+      [COMMAND_IDS.paste, "Paste"],
+      [COMMAND_IDS.pasteLinked, "Paste as Linked Copy"],
     ] as const) {
       commands.register({ id, label, enabled: false, disabledReason: locked, run: vi.fn() });
     }
@@ -290,7 +290,7 @@ describe("ElementMenu (1.35)", () => {
     const { commands } = registry({ save: true, detach: false });
     const style = vi.fn();
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.styleThis,
+      id: COMMAND_IDS.styleThis,
       label: "Style This Button…",
       run: style,
     });
@@ -323,9 +323,9 @@ describe("ElementMenu (1.35)", () => {
     const { commands } = registry({ save: true, detach: false });
     const note = vi.fn();
     const resolve = vi.fn();
-    commands.register({ id: ELEMENT_MENU_COMMANDS.note, label: "Edit Note…", run: note });
+    commands.register({ id: COMMAND_IDS.note, label: "Edit Note…", run: note });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.resolveNote,
+      id: COMMAND_IDS.resolveNote,
       label: "Resolve Note",
       enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
@@ -349,7 +349,7 @@ describe("ElementMenu (1.35)", () => {
 
     expect(items().map(([label]) => label)).toContain("Edit Note…");
     expect(menu().queryByRole("menuitem", { name: "Resolve Note" })).toBeNull();
-    act(() => commands.update(ELEMENT_MENU_COMMANDS.resolveNote, { enabled: true }));
+    act(() => commands.update(COMMAND_IDS.resolveNote, { enabled: true }));
     expect(menu().getByRole("menuitem", { name: "Resolve Note" })).toBeTruthy();
     await userEvent.click(menu().getByRole("menuitem", { name: "Edit Note…" }));
     await waitFor(() => expect(note).toHaveBeenCalledOnce());
@@ -361,12 +361,12 @@ describe("ElementMenu (1.35)", () => {
     const onSite = vi.fn();
     commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.applyLookOnPage,
+      id: COMMAND_IDS.applyLookOnPage,
       label: "Apply Look to Every Button on This Page",
       run: vi.fn(),
     });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.applyLookOnSite,
+      id: COMMAND_IDS.applyLookOnSite,
       label: "Apply Look to Every Button on the Site",
       run: onSite,
     });
