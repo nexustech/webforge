@@ -239,7 +239,8 @@ describe("the copy kept from before an update (#1525)", () => {
     expect(existsSync(earlier.path)).toBe(true);
   });
 
-  it("leaves no part-copied file behind when the copy can't be put in place", () => {
+  // Quarantined (#2316): timed out in a Linux CI shard and passed on a re-run. Fixed or deleted by 18 Dec.
+  it.skip("leaves no part-copied file behind when the copy can't be put in place", () => {
     const backed = backups();
     const folder = join(dir, "backups", store.info.projectId);
     // Something in the way of the copy's name, so the copy is made but can't be renamed into it.
