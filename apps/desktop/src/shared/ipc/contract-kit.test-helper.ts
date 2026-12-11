@@ -235,7 +235,10 @@ export type OverLimit =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly where: string };
 
-/** Whether zod refused a value for a cap alone: each issue is `too_big`, or a union one of whose options refused it for that alone. */
+/**
+ * Whether zod refused a value for a cap alone: each issue is `too_big`, or a union's, one of whose
+ * options refused it for that alone.
+ */
 export const refusedForCapOnly = (issues: readonly z.core.$ZodIssue[]): boolean =>
   issues.length > 0 &&
   issues.every(
@@ -271,7 +274,7 @@ function paddedPast(schema: z.ZodType, text: string, max: number): string | unde
  */
 export function overLimit(schema: z.ZodType, value: unknown, path = ""): OverLimit | undefined {
   const def = defOf(schema);
-  /** `value` with the item at `key` replaced by what was made for it, or where it couldn't be. */
+  /** `value` with an item replaced by what was made for it (`put`), or where it couldn't be. */
   const within = (over: OverLimit, put: (made: unknown) => unknown): OverLimit =>
     over.ok ? { ok: true, value: put(over.value) } : over;
   switch (def.type) {
