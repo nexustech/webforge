@@ -52,7 +52,7 @@ export function registerIpcHandler<N extends IpcName>(
  * Registers main's handler for one contract entry, as {@link registerIpcHandler} describes (#1987).
  * A handler for a call that answers `null` may give back nothing: main sends the `null`.
  */
-export function registerEntry<E extends IpcEntry>(
+function registerEntry<E extends IpcEntry>(
   ipc: Pick<IpcMain, "handle">,
   entry: E,
   isTrustedSender: (senderUrl: string) => boolean,

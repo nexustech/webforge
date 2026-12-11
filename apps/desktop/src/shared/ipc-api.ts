@@ -18,9 +18,10 @@ export interface IpcEntry {
 export type IpcChannels = { readonly [method: string]: IpcEntry };
 
 /**
- * The arguments `entry` is called with: its request schema's parsed type, which the renderer holds
- * (an `OwnTheme`, not every shape the schema would accept, which can be `unknown` where a field is
- * preprocessed). Main parses the request again either way.
+ * The arguments `entry` is called with: its request schema's parsed type (`z.output`), which the
+ * renderer holds, such as an `OwnTheme`. Not `z.input`, on purpose (coordinating session, #1987): a
+ * preprocessed field's input type is `unknown`, so the API would take anything there. Main parses
+ * every request again either way.
  */
 export type RequestOf<E extends IpcEntry> = z.output<E["request"]>;
 
@@ -32,13 +33,13 @@ export type RequestInputOf<E extends IpcEntry> =
   z.input<E["request"]> extends infer A extends readonly unknown[] ? A : never;
 
 /** The arguments `entry`'s handler gets, once main has parsed the request. */
-export type ParsedRequestOf<E extends IpcEntry> = z.output<E["request"]>;
+type ParsedRequestOf<E extends IpcEntry> = z.output<E["request"]>;
 
 /** What `entry` answers the renderer, once the preload has checked it. */
 export type ResponseOf<E extends IpcEntry> = z.output<E["response"]>;
 
 /** The method `window.webforge` gives `entry`. */
-export type MethodOf<E extends IpcEntry> = (...args: RequestOf<E>) => Promise<ResponseOf<E>>;
+type MethodOf<E extends IpcEntry> = (...args: RequestOf<E>) => Promise<ResponseOf<E>>;
 
 /** A domain's API, one method for each of its calls. */
 export type ApiOf<C extends IpcChannels> = { readonly [K in keyof C]: MethodOf<C[K]> };
@@ -47,7 +48,7 @@ export type ApiOf<C extends IpcChannels> = { readonly [K in keyof C]: MethodOf<C
  * What main's handler for `entry` may give back: the response, or nothing for a call that answers
  * `null` (main sends the `null`, so no handler writes `return null`).
  */
-export type HandlerAnswerOf<E extends IpcEntry> =
+type HandlerAnswerOf<E extends IpcEntry> =
   | z.input<E["response"]>
   // biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing answers `null`.
   | (null extends z.input<E["response"]> ? undefined | void : never);
