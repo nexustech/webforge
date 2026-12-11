@@ -1,9 +1,7 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { BACKGROUND_WAIT, timeForRun } from "./budget.js";
-import { APP_START_TIMEOUT_MS, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
@@ -29,12 +27,9 @@ let dir: string;
 // The fixture's app starts with no site, at Get started (test.ts).
 test.use({ launch: { site: false } });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-thumbnails-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 /** A new site from the Café template, made in the fixture's window, its page drawn on the canvas. */

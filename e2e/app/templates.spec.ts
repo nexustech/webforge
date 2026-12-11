@@ -57,17 +57,14 @@ test.beforeAll(async () => {
   }
 });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-templates-"));
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 // A wait added to every opening, which Windows' backstop lets through (#561, #569).
 test.afterAll(() => {
   expectMedianWithin(openings, openMedianBudgetMs(), "Opening the templates' sites");
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
 });
 
 for (const template of TEMPLATES) {
