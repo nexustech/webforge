@@ -1,15 +1,12 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { CANVAS_INNER, drawnHintBox, GRIPS_HELD } from "@webforge/engine/puck-dom";
-import { createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
 import { settledFit, sizeReadout } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
+import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
+import { expect, type SiteFile, test } from "./test.js";
 
 // The editor's marks on the canvas, at any zoom (#1789, UI rules §8.2 and §8.4): a hint is drawn at
 // 11 px on screen or more without moving the page, and the selection's spacing grips cover none of
@@ -18,17 +15,16 @@ import { settled } from "./settled.js";
 // cover 1 px of the text (coordinator, 1 Dec 2026), never more. A section's floating + covers none of
 // its text or hint, nor the next section's (#1826).
 
-let app: ElectronApplication | undefined;
 let page: Page;
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const canvas = () => editor(page).canvas;
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const panel = () => page.getByRole("region", { name: RIGHT_PANELS });
 
 /** A box in the canvas page's own pixels, from the top of the page. */
 type Box = {
@@ -61,7 +57,7 @@ type Marks = {
 /** Measures `section`'s grips (it is selected) and its hint, as {@link Marks}. */
 async function marks(section: Locator): Promise<Marks> {
   const zoom = await page
-    .locator(".editor__canvas iframe")
+    .locator(CANVAS_FRAME)
     .evaluate(
       (element: HTMLIFrameElement) => element.getBoundingClientRect().width / element.offsetWidth,
     );
@@ -197,17 +193,16 @@ for (const size of [
   { width: 960, height: 600 },
   { width: 1366, height: 768 },
 ]) {
-  test(`hints readable and clear of the grips at Fit, 50% and 100%, ${size.width} × ${size.height} (#1789)`, async () => {
-    app = await launchDesktopApp();
-    page = await app.firstWindow();
-    await waitForCanvas(page);
+  test(`hints readable and clear of the grips at Fit, 50% and 100%, ${size.width} × ${size.height} (#1789)`, async ({
+    app,
+  }) => {
     await sizeWindow(app, page, size);
     await openBothColumns(page);
 
     // Contact buttons with none turned on: a section whose only content is its hint (#1785).
     await left().getByRole("tab", { name: "Add", exact: true }).click();
     await left().getByRole("button", { name: "Contact buttons", exact: true }).click();
-    const panel = page.getByRole("region", { name: "Right panels" });
+    const panel = page.getByRole("region", { name: RIGHT_PANELS });
     await panel.getByRole("tab", { name: "Style" }).click();
     for (const name of ["Call button", "Email button"]) {
       await panel.getByRole("switch", { name }).click();
@@ -280,55 +275,44 @@ for (const size of [
 
 /**
  * A site whose Footer has three columns, the last a Heading showing Site Settings' phone number,
- * which is empty: its hint, in the narrowest place near the page's right edge. Returns the site
- * file's path, in `folder`.
+ * which is empty: its hint, in the narrowest place near the page's right edge. For the fixture to
+ * open (test.ts).
  */
-function siteWithPhoneInFooter(folder: string): string {
-  const path = join(folder, "Bakery.wforge");
-  const site = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  const column = (id: string, content: readonly unknown[]) => ({
-    type: "FooterColumn",
-    props: { id, content: [...content] },
-  });
-  const heading = (id: string, text: string, bindings?: Record<string, string>) => ({
-    type: "Heading",
-    props: { id, text, size: "small", ...(bindings === undefined ? {} : { bindings }) },
-  });
-  site.layout.footer = [
-    {
-      type: "Footer",
-      props: {
-        id: "footer",
-        text: "Thanks for visiting.",
-        variant: "columns",
-        columns: [
-          column("footer-one", [heading("footer-visit", "Visit us")]),
-          column("footer-two", [heading("footer-open", "Open daily")]),
-          column("footer-call", [heading("footer-phone", "Phone", { text: "contact.phone" })]),
-        ],
+const PHONE_IN_FOOTER: SiteFile = {
+  name: "Bakery",
+  build: (site) => {
+    const column = (id: string, content: readonly unknown[]) => ({
+      type: "FooterColumn",
+      props: { id, content: [...content] },
+    });
+    const heading = (id: string, text: string, bindings?: Record<string, string>) => ({
+      type: "Heading",
+      props: { id, text, size: "small", ...(bindings === undefined ? {} : { bindings }) },
+    });
+    site.layout.footer = [
+      {
+        type: "Footer",
+        props: {
+          id: "footer",
+          text: "Thanks for visiting.",
+          variant: "columns",
+          columns: [
+            column("footer-one", [heading("footer-visit", "Visit us")]),
+            column("footer-two", [heading("footer-open", "Open daily")]),
+            column("footer-call", [heading("footer-phone", "Phone", { text: "contact.phone" })]),
+          ],
+        },
       },
-    },
-  ] as typeof site.layout.footer;
-  const store = ProjectStore.create(path, { name: "Bakery" });
-  try {
-    store.saveSite(site);
-  } finally {
-    store.close();
-  }
-  return path;
-}
+    ] as typeof site.layout.footer;
+  },
+};
 
-test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 600 (#1789)", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "webforge-hint-"));
-  try {
-    app = await launchDesktopApp({ args: [siteWithPhoneInFooter(folder)] });
-    page = await app.firstWindow();
-    await waitForCanvas(page);
+test.describe(() => {
+  test.use({ siteFile: PHONE_IN_FOOTER });
+
+  test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 600 (#1789)", async ({
+    app,
+  }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await settledFit(page);
 
@@ -358,23 +342,17 @@ test("keeps a hint in the Footer's last column inside the page at Fit, 960 × 60
       .evaluate((root) => root.scrollWidth - root.clientWidth);
     expect(sideways).toBeLessThanOrEqual(0);
     const around = await page
-      .locator(".editor__canvas")
+      .locator(CANVAS_AREA)
       .evaluate((area) => area.scrollWidth - area.clientWidth);
     expect(around).toBeLessThanOrEqual(0);
-  } finally {
-    // Closed before its folder goes, which it holds open.
-    await app?.close();
-    app = undefined;
-    void removeWhenFree(folder);
-  }
+  });
 });
 
 // At 100% the page's left side is within reach since #1829 (PR 1833).
 for (const scale of ["fit", "100%"] as const) {
-  test(`a press on a section's text beside a grip reaches the text, at ${scale}, 960 × 600 (#1821)`, async () => {
-    app = await launchDesktopApp();
-    page = await app.firstWindow();
-    await waitForCanvas(page);
+  test(`a press on a section's text beside a grip reaches the text, at ${scale}, 960 × 600 (#1821)`, async ({
+    app,
+  }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
     const zoom = page
@@ -424,11 +402,11 @@ for (const scale of ["fit", "100%"] as const) {
     // left side reached by scrolling since #1829. The canvas's scroller brings the point into view.
     // The canvas's scroller, as canvas-toolbar.spec.ts's `pageEdges` finds it: a test-side scroll,
     // which the app's own bringing into view (#1834) doesn't depend on.
-    const canvasFrame = page.locator(".editor__canvas iframe");
+    const canvasFrame = page.locator(CANVAS_FRAME);
     await page.evaluate(
-      ({ selector, x, zoom }) => {
+      ({ selector, frameAt, x, zoom }) => {
         const scroller = document.querySelector<HTMLElement>(selector)?.parentElement;
-        const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+        const frame = document.querySelector<HTMLIFrameElement>(frameAt);
         if (scroller === null || scroller === undefined || frame === null) return;
         const onWindow = frame.getBoundingClientRect().left + x * zoom;
         const shown = scroller.getBoundingClientRect();
@@ -436,7 +414,7 @@ for (const scale of ["fit", "100%"] as const) {
           scroller.scrollLeft += onWindow - (shown.left + shown.width / 2);
         }
       },
-      { selector: CANVAS_INNER, x: nearest.x, zoom: seen.zoom },
+      { selector: CANVAS_INNER, frameAt: CANVAS_FRAME, x: nearest.x, zoom: seen.zoom },
     );
     // From the page's own pixels to the window's: the frame's place and the zoom.
     const frame = await canvasFrame.boundingBox();
@@ -524,10 +502,9 @@ for (const size of [
   { width: 1280, height: 800 },
   { width: 1366, height: 768 },
 ]) {
-  test(`a press on each grip reaches it, clear of the section's bar and the canvas's edges, ${size.width} × ${size.height} (#1957, #2015)`, async () => {
-    app = await launchDesktopApp();
-    page = await app.firstWindow();
-    await waitForCanvas(page);
+  test(`a press on each grip reaches it, clear of the section's bar and the canvas's edges, ${size.width} × ${size.height} (#1957, #2015)`, async ({
+    app,
+  }) => {
     await sizeWindow(app, page, size);
     await openBothColumns(page);
 

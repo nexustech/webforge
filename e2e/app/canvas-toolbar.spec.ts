@@ -1,41 +1,37 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
+import { editor } from "./editor.js";
 import { openBothColumns } from "./fits.js";
-import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
+import type { WebforgeApp } from "./launch.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // The canvas toolbar (1.15, F-ED-8): device views, a custom width and the page shown, none of
 // them an undo step (U6).
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for:
+// the page's markup shows before its styles, under a cover that takes the clicks (#1101).
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tab", { name: "Undo History" })
     .click();
   await expect(canvas().locator("h1")).toHaveText("Welcome to our business");
-  // The page's markup shows before its styles, under a cover that takes the clicks (#1101).
-  await waitForCanvas(page);
 });
 
-test.afterEach(async () => {
-  // None yet when the first test's launch didn't finish (#1101): its own error is the one to see.
-  await app?.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
 /** The page's width inside the canvas, in CSS pixels, whatever the zoom. */
 const pageWidth = () =>
   canvas()
     .locator("body")
     .evaluate((body) => body.ownerDocument.documentElement.clientWidth);
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 
 /** The size readout, a button that lists the devices. */
 const readout = () => toolbar().getByRole("button", { name: /^Page size/ });
@@ -43,13 +39,13 @@ const readout = () => toolbar().getByRole("button", { name: /^Page size/ });
 const size = () => sizeReadout(page);
 
 /**
- * Sets the window's content to `width` × 900 and waits until the editor's page has that size. The
+ * Sets `app`'s window's content to `width` × 900 and waits until the editor's page has that size. The
  * canvas lays out again after that: a check of the page's width must tell the new layout from the
  * one before, which on a busy computer is still there for a while (#1084), as
  * {@link desktopWidth} does. Both side columns open, as they were measured before a narrow window
  * folded the left (#1742).
  */
-async function windowWidth(width: number): Promise<void> {
+async function windowWidth(app: WebforgeApp, width: number): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
   await app.evaluate(
     ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size, 900),
@@ -65,23 +61,26 @@ async function windowWidth(width: number): Promise<void> {
  * the width of the page's frame.
  */
 const room = () =>
-  page.evaluate((selector) => {
-    const inner = document.querySelector<HTMLElement>(selector);
-    const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
-    if (inner === null) return null;
-    const style = getComputedStyle(inner);
-    const px = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
-    return {
-      width:
-        inner.getBoundingClientRect().width -
-        px("padding-left") -
-        px("padding-right") -
-        px("border-left-width") -
-        px("border-right-width"),
-      scrolls: inner.scrollHeight > inner.clientHeight,
-      frameWidth: frame?.contentWindow?.innerWidth,
-    };
-  }, CANVAS_INNER);
+  page.evaluate(
+    ({ selector, frameAt }) => {
+      const inner = document.querySelector<HTMLElement>(selector);
+      const frame = document.querySelector<HTMLIFrameElement>(frameAt);
+      if (inner === null) return null;
+      const style = getComputedStyle(inner);
+      const px = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+      return {
+        width:
+          inner.getBoundingClientRect().width -
+          px("padding-left") -
+          px("padding-right") -
+          px("border-left-width") -
+          px("border-right-width"),
+        scrolls: inner.scrollHeight > inner.clientHeight,
+        frameWidth: frame?.contentWindow?.innerWidth,
+      };
+    },
+    { selector: CANVAS_INNER, frameAt: CANVAS_FRAME },
+  );
 
 /**
  * How the page's frame sits in the room: "fills" when it fills it, to a pixel (Desktop takes its
@@ -117,9 +116,9 @@ async function desktopWidth(): Promise<number> {
   return pageWidth();
 }
 
-test("switches device views and widths at once, without undo steps", async () => {
+test("switches device views and widths at once, without undo steps", async ({ app }) => {
   // Wide enough for the width box, which a narrower toolbar moves into its View menu (#1008).
-  await windowWidth(1600);
+  await windowWidth(app, 1600);
   // Desktop fills the canvas (PH2-18), never under the desktop layout's 1024 px.
   await expect.poll(pageWidth).toBeGreaterThanOrEqual(1024);
 
@@ -162,10 +161,12 @@ test("zooms the canvas and shows the size and scale, back to Fit when the view c
   await expect(steps()).toHaveText(["Opened page"]);
 });
 
-test("a device view fits a zoom the canvas showed already, and a zoom chosen just after it stays (#1905)", async () => {
+test("a device view fits a zoom the canvas showed already, and a zoom chosen just after it stays (#1905)", async ({
+  app,
+}) => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
   // Room for Mobile at 100% at Fit, but not for Tablet (at 960 px, Fit shows Mobile at 94%).
-  await windowWidth(1366);
+  await windowWidth(app, 1366);
   await toolbar().getByRole("radio", { name: "Mobile" }).click();
   expect(await settledFit(page)).toMatch(/^375 × \d+ @ 100%$/);
 
@@ -201,7 +202,9 @@ async function zoomStays(value: string): Promise<void> {
     .toEqual(Array.from({ length: 5 }, () => value));
 }
 
-test("keeps a zoom above Fit, though the page then overflows the canvas (#134)", async () => {
+test("keeps a zoom above Fit, though the page then overflows the canvas (#134)", async ({
+  app,
+}) => {
   // A 1280 × 800 window, so Fit is well under 150% (on a large screen it might not be).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
   await app.evaluate(({ BrowserWindow }) =>
@@ -226,9 +229,9 @@ test("keeps a zoom above Fit, though the page then overflows the canvas (#134)",
  */
 function pageEdges(scrolled: "left" | "right") {
   return page.evaluate(
-    ({ selector, side }) => {
+    ({ selector, frameAt, side }) => {
       const scroller = document.querySelector<HTMLElement>(selector)?.parentElement;
-      const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+      const frame = document.querySelector<HTMLIFrameElement>(frameAt);
       if (scroller === null || scroller === undefined || frame === null) return null;
       scroller.scrollLeft = side === "left" ? 0 : scroller.scrollWidth;
       const view = scroller.getBoundingClientRect();
@@ -239,22 +242,25 @@ function pageEdges(scrolled: "left" | "right") {
         x >= viewLeft - 1 && x <= viewRight + 1 ? "in view" : "out of view";
       return { left: seen(box.left), right: seen(box.right) };
     },
-    { selector: CANVAS_INNER, side: scrolled },
+    { selector: CANVAS_INNER, frameAt: CANVAS_FRAME, side: scrolled },
   );
 }
 
 /** How far the page's middle is from the canvas's, in pixels, as shown now. */
 function middleOffset() {
-  return page.evaluate((selector) => {
-    const scroller = document.querySelector<HTMLElement>(selector)?.parentElement;
-    const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
-    if (scroller === null || scroller === undefined || frame === null) return null;
-    const view = scroller.getBoundingClientRect();
-    const box = frame.getBoundingClientRect();
-    return Math.round(
-      box.left + box.width / 2 - (view.left + scroller.clientLeft + scroller.clientWidth / 2),
-    );
-  }, CANVAS_INNER);
+  return page.evaluate(
+    ({ selector, frameAt }) => {
+      const scroller = document.querySelector<HTMLElement>(selector)?.parentElement;
+      const frame = document.querySelector<HTMLIFrameElement>(frameAt);
+      if (scroller === null || scroller === undefined || frame === null) return null;
+      const view = scroller.getBoundingClientRect();
+      const box = frame.getBoundingClientRect();
+      return Math.round(
+        box.left + box.width / 2 - (view.left + scroller.clientLeft + scroller.clientWidth / 2),
+      );
+    },
+    { selector: CANVAS_INNER, frameAt: CANVAS_FRAME },
+  );
 }
 
 /** The page's `left` on the canvas: "0px" when it's drawn from the canvas's left edge (#1829). */
@@ -267,9 +273,11 @@ const pageLeft = () =>
 /** Whether the page is drawn from the canvas's left edge (#1829), not centred. */
 const anchoredLeft = async () => (await pageLeft()) === "0px";
 
-test("keeps a chosen zoom as the window, the panels and the interface zoom change; Fit follows them (#1817)", async () => {
+test("keeps a chosen zoom as the window, the panels and the interface zoom change; Fit follows them (#1817)", async ({
+  app,
+}) => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
-  await windowWidth(1280);
+  await windowWidth(app, 1280);
   await settledFit(page);
   await zoom.selectOption("200%");
   await expect.poll(size).toMatch(/@ 200%$/);
@@ -277,10 +285,10 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   // its width on screen over its own. A mismatch would leave every reveal a second late (#1769).
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const frame = document.querySelector<HTMLElement>(".editor__canvas iframe");
+      page.evaluate((frameAt) => {
+        const frame = document.querySelector<HTMLElement>(frameAt);
         return frame === null ? 0 : frame.getBoundingClientRect().width / frame.offsetWidth;
-      }),
+      }, CANVAS_FRAME),
     )
     .toBeCloseTo(2, 2);
   // From Fit, the page was centred: the zoom keeps its middle in view, as before (#1829), to within
@@ -288,9 +296,9 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
 
   // The window: narrower, and wider than Desktop's 1024 px, where Desktop takes the room.
-  await windowWidth(1100);
+  await windowWidth(app, 1100);
   await zoomStays("2");
-  await windowWidth(1600);
+  await windowWidth(app, 1600);
   await zoomStays("2");
   await expect.poll(size).toMatch(/@ 200%$/);
   // The left panels hidden and shown again.
@@ -306,7 +314,7 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await zoomStays("2");
   // The narrowest window, where 200% (2048 px of page) overflows the canvas: it scrolls sideways,
   // as a zoom above Fit may (#134), to both of the page's edges (#1829).
-  await windowWidth(960);
+  await windowWidth(app, 960);
   await zoomStays("2");
   await expect.poll(size).toMatch(/@ 200%$/);
   expect(await pageEdges("left")).toEqual({ left: "in view", right: "out of view" });
@@ -315,15 +323,17 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   // Fit follows the canvas's size: a wider window fits the page at a larger scale.
   await zoom.selectOption("fit");
   const narrow = await settledFit(page);
-  await windowWidth(1100);
+  await windowWidth(app, 1100);
   await expect.poll(size).not.toBe(narrow);
   await expect(zoom).toHaveValue("fit");
 });
 
-test("starts Mobile at 150% from the canvas's left edge only once it's too wide to centre, and keeps it (#1829)", async () => {
+test("starts Mobile at 150% from the canvas's left edge only once it's too wide to centre, and keeps it (#1829)", async ({
+  app,
+}) => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
   await toolbar().getByRole("radio", { name: "Mobile" }).click();
-  await windowWidth(1400);
+  await windowWidth(app, 1400);
   await settledFit(page);
   await zoom.selectOption("150%");
   await expect.poll(size).toMatch(/^375 × \d+ @ 150%$/);
@@ -331,7 +341,7 @@ test("starts Mobile at 150% from the canvas's left edge only once it's too wide 
   // never back and forth as the scrollbar that brings takes room (#134's trap).
   const seen: boolean[] = [];
   for (const width of [1300, 1250, 1200, 1150, 1100, 1050, 1000]) {
-    await windowWidth(width);
+    await windowWidth(app, width);
     await zoomStays("1.5");
     const samples: boolean[] = [];
     await expect
@@ -352,16 +362,18 @@ test("starts Mobile at 150% from the canvas's left edge only once it's too wide 
   expect(await pageEdges("left")).toEqual({ left: "in view", right: "out of view" });
   // Mobile at 200% (750 px) in the narrowest window: from the left, both edges within reach.
   await zoom.selectOption("200%");
-  await windowWidth(960);
+  await windowWidth(app, 960);
   await zoomStays("2");
   expect(await pageEdges("left")).toEqual({ left: "in view", right: "out of view" });
   expect(await pageEdges("right")).toEqual({ left: "out of view", right: "in view" });
 });
 
-test("centres Mobile at 150% again once the canvas grows to have the room (#1834)", async () => {
+test("centres Mobile at 150% again once the canvas grows to have the room (#1834)", async ({
+  app,
+}) => {
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
   await toolbar().getByRole("radio", { name: "Mobile" }).click();
-  await windowWidth(1000);
+  await windowWidth(app, 1000);
   await settledFit(page);
   await zoom.selectOption("150%");
   await expect.poll(size).toMatch(/^375 × \d+ @ 150%$/);
@@ -371,7 +383,7 @@ test("centres Mobile at 150% again once the canvas grows to have the room (#1834
 
   // A wider window gives the canvas the room again: the page is centred, nothing else having drawn
   // the canvas again.
-  await windowWidth(1300);
+  await windowWidth(app, 1300);
   await zoomStays("1.5");
   await expect.poll(pageLeft).not.toBe("0px");
   await expect.poll(async () => Math.abs((await middleOffset()) ?? 999)).toBeLessThanOrEqual(10);
@@ -384,9 +396,9 @@ test("centres Mobile at 150% again once the canvas grows to have the room (#1834
  */
 function selectedSideways() {
   return page.evaluate(
-    ({ inner, selected }) => {
+    ({ inner, frameAt, selected }) => {
       const scroller = document.querySelector<HTMLElement>(inner)?.parentElement;
-      const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
+      const frame = document.querySelector<HTMLIFrameElement>(frameAt);
       const box = frame?.contentDocument?.querySelector(selected)?.getBoundingClientRect();
       if (scroller === null || scroller === undefined || frame === null || box === undefined) {
         return "nothing selected";
@@ -401,17 +413,17 @@ function selectedSideways() {
       if (left >= viewLeft - 1 && left <= viewRight + 1) return "in view";
       return right > viewLeft && left < viewRight ? "partly" : "out of view";
     },
-    { inner: CANVAS_INNER, selected: SELECTED_COMPONENT },
+    { inner: CANVAS_INNER, frameAt: CANVAS_FRAME, selected: SELECTED_COMPONENT },
   );
 }
 
 /**
- * Adds Columns of three to the page, in a 960 px window at Fit: each column about a third of the
+ * Adds Columns of three to the page, in `app`'s window at 960 px and Fit: each column about a third of the
  * page wide, narrow enough to be out of the canvas's view at 200% (#1834).
  */
-async function threeColumns(): Promise<void> {
-  await windowWidth(960);
-  const left = page.getByRole("region", { name: "Left panels" });
+async function threeColumns(app: WebforgeApp): Promise<void> {
+  await windowWidth(app, 960);
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Add", exact: true }).click();
   await left.getByRole("tab", { name: "Elements" }).click();
   await left.getByRole("button", { name: "Columns", exact: true }).click();
@@ -427,15 +439,17 @@ async function threeColumns(): Promise<void> {
 /** Selects the `index`th Column (from 0) from Layers. */
 async function selectColumn(index: number): Promise<void> {
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tree", { name: "Layers" })
     .getByRole("treeitem", { name: /^Column(?!s)/ })
     .nth(index)
     .click();
 }
 
-test("scrolls sideways to an element selected from Layers at the page's right side, at 200% (#1834)", async () => {
-  await threeColumns();
+test("scrolls sideways to an element selected from Layers at the page's right side, at 200% (#1834)", async ({
+  app,
+}) => {
+  await threeColumns(app);
   // At Fit the page fits: nothing to scroll.
   await selectColumn(2);
   expect(await selectedSideways()).toBe("in view");
@@ -453,8 +467,10 @@ test("scrolls sideways to an element selected from Layers at the page's right si
   await expect.poll(selectedSideways).toBe("in view");
 });
 
-test("a zoom keeps its middle, then brings back a selection it left out of view, just far enough (#1834)", async () => {
-  await threeColumns();
+test("a zoom keeps its middle, then brings back a selection it left out of view, just far enough (#1834)", async ({
+  app,
+}) => {
+  await threeColumns(app);
   const zoom = toolbar().getByRole("combobox", { name: "Zoom" });
   // The middle column, in view at 200% around the page's middle: only the middle is kept (#1829).
   await selectColumn(1);
@@ -475,19 +491,21 @@ test("a zoom keeps its middle, then brings back a selection it left out of view,
   // With nothing selected the zoom keeps the middle only: the #1817 test above.
 });
 
-test("fills the canvas in Desktop view as the window grows and shrinks, and keeps fixed widths (PH2-18)", async () => {
+test("fills the canvas in Desktop view as the window grows and shrinks, and keeps fixed widths (PH2-18)", async ({
+  app,
+}) => {
   const width = toolbar().getByRole("spinbutton", { name: "Canvas width in pixels" });
 
-  await windowWidth(1800);
+  await windowWidth(app, 1800);
   const wide = await desktopWidth();
   expect(wide).toBeGreaterThan(1100);
   await expect(width).toHaveValue(String(wide));
 
-  await windowWidth(2200);
+  await windowWidth(app, 2200);
   expect(await desktopWidth()).toBeGreaterThan(wide);
 
   // A window narrower than the desktop layout: Desktop stays 1024 px, zoomed out to fit.
-  await windowWidth(1100);
+  await windowWidth(app, 1100);
   await expect.poll(pageWidth).toBe(1024);
   await expect.poll(size).toMatch(/^1024 × [0-9]+ @ [1-9][0-9]%$/);
 
@@ -495,15 +513,17 @@ test("fills the canvas in Desktop view as the window grows and shrinks, and keep
   await readout().click();
   await page.getByRole("menuitem", { name: "Desktop (1440)" }).click();
   await expect.poll(pageWidth).toBe(1440);
-  await windowWidth(2200);
+  await windowWidth(app, 2200);
   await expect.poll(size).toMatch(/^1440 × [0-9]+ @ [0-9]+%$/);
   expect(await pageWidth()).toBe(1440);
   await expect(steps()).toHaveText(["Opened page"]);
 });
 
-test("lays a long page out in Desktop view without overflowing sideways, its scrollbar inside the frame (PH2-18)", async () => {
+test("lays a long page out in Desktop view without overflowing sideways, its scrollbar inside the frame (PH2-18)", async ({
+  app,
+}) => {
   // Long enough to scroll: four Heroes after the starter page's own section.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Add", exact: true }).click();
   await left.getByRole("tab", { name: "Sections" }).click();
   for (let hero = 0; hero < 4; hero += 1) {
@@ -513,7 +533,7 @@ test("lays a long page out in Desktop view without overflowing sideways, its scr
       .click();
   }
   // Wide enough for a page wider than Desktop's least, 1024 px, beside two 300 px columns (#1007).
-  await windowWidth(1800);
+  await windowWidth(app, 1800);
   // Its scrollbar is inside the frame, so the readout counts 15 px more than the page has: the
   // frame filling the room tells the new layout from the old (#1084, #1108).
   await expect.poll(frameFit).toBe("fills");
@@ -539,7 +559,9 @@ test("lays a long page out in Desktop view without overflowing sideways, its scr
   await expect.poll(size).toMatch(new RegExp(`^${frame.width} × [0-9]+ @ 100%$`));
 });
 
-test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest in its View menu (#1008)", async () => {
+test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest in its View menu (#1008)", async ({
+  app,
+}) => {
   /** What of the toolbar is cut off: controls past its edges, or content wider than it. */
   const cutOff = () =>
     toolbar().evaluate((bar) => {
@@ -615,11 +637,13 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
   await expect(steps()).toHaveText(["Opened page"]);
 });
 
-test("selects a section from a click in its padding when Desktop is zoomed out (F-ED-3, PH2-18)", async () => {
+test("selects a section from a click in its padding when Desktop is zoomed out (F-ED-3, PH2-18)", async ({
+  app,
+}) => {
   // A window too narrow for the desktop layout: Desktop stays 1024 px and the canvas zooms out.
-  await windowWidth(1100);
+  await windowWidth(app, 1100);
   await expect.poll(size).toMatch(/^1024 × [0-9]+ @ [1-9][0-9]%$/);
-  const right = page.getByRole("region", { name: "Right panels" });
+  const right = page.getByRole("region", { name: RIGHT_PANELS });
   await right.getByRole("tab", { name: "Edit", exact: true }).click();
 
   // As a person clicks: on the screen, into the section's bottom padding (8 of its own pixels in),
@@ -678,40 +702,31 @@ test("drags the canvas's edge to a width that snaps to Tablet, without an undo s
   await expect(steps()).toHaveCount(before);
 });
 
-test("keeps a device the person added, after a restart (F-ED-25)", async () => {
+test("keeps a device the person added, after a restart (F-ED-25)", async ({ relaunch }) => {
   // Three launches and closes of the app: on a busy machine each takes tens of seconds (#518).
   test.slow();
-  await app.close();
-  const userData = newUserDataDir();
-  try {
-    app = await launchDesktopApp({ userDataDir: userData });
-    page = await app.firstWindow();
-    await toolbar()
-      .getByRole("button", { name: /^Page size|^Devices$/ })
-      .click();
-    await page.getByRole("menuitem", { name: "Add Device…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add a device" });
-    await dialog.getByRole("textbox", { name: "Name" }).fill("Kiosk");
-    await dialog.getByRole("spinbutton", { name: "Width in pixels" }).fill("1080");
-    await dialog.getByRole("spinbutton", { name: "Height in pixels" }).fill("1920");
-    await dialog.getByRole("button", { name: "Add Device" }).click();
-    await expect.poll(pageWidth).toBe(1080);
-    await app.close();
+  // Started again on the test's user data (test.ts), its window waited for, as each restart below.
+  page = (await relaunch()).page;
+  await toolbar()
+    .getByRole("button", { name: /^Page size|^Devices$/ })
+    .click();
+  await page.getByRole("menuitem", { name: "Add Device…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a device" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Kiosk");
+  await dialog.getByRole("spinbutton", { name: "Width in pixels" }).fill("1080");
+  await dialog.getByRole("spinbutton", { name: "Height in pixels" }).fill("1920");
+  await dialog.getByRole("button", { name: "Add Device" }).click();
+  await expect.poll(pageWidth).toBe(1080);
 
-    app = await launchDesktopApp({ userDataDir: userData });
-    page = await app.firstWindow();
-    await toolbar()
-      .getByRole("button", { name: /^Page size|^Devices$/ })
-      .click();
-    await page.getByRole("menuitem", { name: "Kiosk (1080 × 1920)" }).click();
-    await expect.poll(pageWidth).toBe(1080);
-    // Rotated: its height as the width.
-    await toolbar().getByRole("button", { name: "Rotate" }).click();
-    await expect.poll(pageWidth).toBe(1920);
-  } finally {
-    await app.close();
-    void removeWhenFree(userData);
-  }
+  page = (await relaunch()).page;
+  await toolbar()
+    .getByRole("button", { name: /^Page size|^Devices$/ })
+    .click();
+  await page.getByRole("menuitem", { name: "Kiosk (1080 × 1920)" }).click();
+  await expect.poll(pageWidth).toBe(1080);
+  // Rotated: its height as the width.
+  await toolbar().getByRole("button", { name: "Rotate" }).click();
+  await expect.poll(pageWidth).toBe(1920);
 });
 
 test("shows the Header's mobile menu open in the Mobile view, as a preview only (UX-26)", async () => {

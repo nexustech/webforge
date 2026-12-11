@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, overlapping, selectSection, sideBandOnPage } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { settled } from "./settled.js";
@@ -12,12 +11,10 @@ import { windowAxe } from "./window-axe.js";
 // Spacing handles on the canvas (1.32, F-ED-25): grips on the selected element's edges set its
 // padding and margin, each drag one labelled undo step; Esc cancels a drag.
 
-let app: WebforgeApp;
 let page: Page;
 
-// The fixture's app and window (test.ts), launched and closed for each test; Undo History shown.
-test.beforeEach(async ({ app: launched, page: window }) => {
-  app = launched;
+// The fixture's window (test.ts), its app launched and closed for each test; Undo History shown.
+test.beforeEach(async ({ page: window }) => {
   page = window;
   await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
@@ -257,7 +254,9 @@ test("clicks a grip to choose a size, one step; reaches the grips by keyboard; E
   await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
 });
 
-test("takes a side in px in Advanced mode, from the grip and the Edit panel; Custom in Simple (C4a, #1830)", async () => {
+test("takes a side in px in Advanced mode, from the grip and the Edit panel; Custom in Simple (C4a, #1830)", async ({
+  app,
+}) => {
   const section = canvas().locator(".site-section").first();
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
   await selectSection(page);
@@ -326,7 +325,9 @@ test("takes a side in px in Advanced mode, from the grip and the Edit panel; Cus
   await expect(section).toHaveCSS("padding-top", "13px");
 });
 
-test("shows a margin, or a Tablet's side, set in px at once, never without (#1944)", async () => {
+test("shows a margin, or a Tablet's side, set in px at once, never without (#1944)", async ({
+  app,
+}) => {
   const section = canvas().locator(".site-section").first();
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
   await selectSection(page);
