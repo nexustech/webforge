@@ -22,7 +22,13 @@ function output(file: string, args: readonly string[]): Promise<{ text: string; 
     const run = execFile(
       file,
       args,
-      { timeout: COMMAND_LIMIT_MS, killSignal: "SIGKILL", windowsHide: true },
+      {
+        timeout: COMMAND_LIMIT_MS,
+        killSignal: "SIGKILL",
+        windowsHide: true,
+        // The C locale's dates and names, which `ps`' `lstart` is read as.
+        env: { ...process.env, LC_ALL: "C" },
+      },
       (_error, stdout) => resolve({ text: String(stdout), ...(run.pid ? { id: run.pid } : {}) }),
     );
   });
@@ -103,9 +109,12 @@ function signal(id: number): void {
   }
 }
 
-/** The names of the browsers' processes the export's specs launch (#2329). */
+/**
+ * The names of the browsers' processes the export's specs launch (#2329), as the last part of what
+ * the system lists: macOS' `ps` gives the whole path (…/Playwright.app/Contents/MacOS/Playwright).
+ */
 const BROWSER_PROCESS =
-  /^(?:playwright\.exe|pw_run|minibrowser|webkit|chrome|chromium|headless_shell|msedge|firefox)/i;
+  /(?:^|[/])(?:playwright(?:\.exe)?|pw_run|minibrowser|webkit|chrome|chromium|headless_shell|msedge|firefox)[^/]*$/i;
 
 /**
  * The browser's processes under `worker` (#2329): each child of the worker named as a browser is
@@ -136,12 +145,18 @@ export type CloseWithinTools = {
 };
 
 /**
- * Waits up to `limitMs` for `closing`, a browser's close (#2043, #2329). If it hasn't settled by
- * then, ends each of `recorded` (the browser's processes as they were before it closed) still
- * running as the same process: its id, name and start time all as recorded, since Windows gives a
- * gone process's id to another within seconds. A browser's web and network processes can outlive
- * it, holding its pipes, so its close never ends on its own. Says on one line what it ended and
- * what it skipped, then waits up to `afterMs` more, and goes on whether or not the close has ended.
+ * Waits up to `limitMs` for `closing`, the browser's close (#2043, #2329). If it hasn't settled by
+ * then, lists the processes again and ends the browser's:
+ * - each of `recorded` (its processes as they were before it closed) still running as the same
+ *   process, its id, name and start time all as recorded, since Windows gives a gone process's id
+ *   to another within seconds; with
+ * - the browser's processes under `worker` now, in case the listing before the close failed.
+ *
+ * It ends only the tops of what it found, each with everything under it, so no id is ended after
+ * its process has gone and its id may have been taken. Likely, the browser's own processes outlive
+ * its first one and hold its pipes, so its close never ends on its own (#2329). Says on one line
+ * what it ended and what it skipped, then waits up to `afterMs` more. Playwright's own close of the
+ * browser comes after, with no limit: if ending these didn't end it, the stall watch (#2043) does.
  */
 export async function closeWithin(
   closing: Promise<unknown>,
@@ -150,6 +165,7 @@ export async function closeWithin(
     readonly name: string;
     readonly limitMs: number;
     readonly afterMs: number;
+    readonly worker?: number;
     readonly tools?: CloseWithinTools;
   },
 ): Promise<"closed" | "ended"> {
@@ -164,14 +180,19 @@ export async function closeWithin(
     now.some(
       (each) => each.id === was.id && each.name === was.name && each.started === was.started,
     );
-  const running = recorded.filter(same);
-  const skipped = recorded.filter((each) => !same(each));
-  for (const each of running) await tools.kill(each.id, now);
+  const found = new Map<number, Listed>();
+  for (const each of recorded.filter(same)) found.set(each.id, each);
+  for (const each of browserProcesses(now, options.worker ?? process.pid)) found.set(each.id, each);
+  // The tops: those whose parent isn't among them. Ending one ends everything under it.
+  const tops = [...found.values()].filter((each) => !found.has(each.parent));
+  for (const each of tops) await tools.kill(each.id, now);
   const named = (list: readonly Listed[]) =>
     list.map((each) => `${each.name} (${each.id})`).join(", ") || "none";
+  const skipped = recorded.filter((each) => !found.has(each.id));
   tools.report(
     `${options.name}'s browser didn't close within ${options.limitMs / 1000} s (#2329): ended ` +
-      named(running) +
+      named(tops) +
+      (found.size > tops.length ? `, with the ${found.size - tops.length} under them` : "") +
       (skipped.length === 0 ? "" : `; gone, or their ids taken since: ${named(skipped)}`) +
       ".",
   );

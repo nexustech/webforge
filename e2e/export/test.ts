@@ -43,8 +43,10 @@ export const test = base.extend<
   // waiting while it does: twice the Windows export job sat silent until its 26-minute limit, as
   // WebKit's worker closed to make way for Edge's. This closes it first, before Playwright's own
   // close, which then finds it closed. Its processes are recorded before it closes: once, WebKit's
-  // own process was gone by the limit while its web and network processes, no longer under the
-  // worker, held its pipes and kept its close from ending (#2329).
+  // first process (Playwright.exe) was gone by the limit while its close never ended, likely as
+  // processes it had started (its GPU process, say), no longer under the worker, held its pipes
+  // (#2329). Playwright's own close comes after this, with no limit, so the stall watch is still
+  // what ends a close that ending these didn't.
   browserClosesInTime: [
     async ({ browser }, use, workerInfo) => {
       await use(undefined);
@@ -55,9 +57,10 @@ export const test = base.extend<
         afterMs: 15_000,
       });
     },
-    // Its own limit, since Playwright's for a worker's fixtures is the test's: listing, closing,
-    // listing again, killing and closing again.
-    { scope: "worker", auto: true, timeout: 120_000 },
+    // Its own limit, since Playwright's for a worker's fixtures is the test's: listing (up to 30 s),
+    // closing (30 s), listing again (30 s), ending what's left (30 s each, a few at most) and
+    // waiting for the close (15 s), on a runner slow enough to need it.
+    { scope: "worker", auto: true, timeout: 240_000 },
   ],
   motion: [false, { option: true }],
   noMotion: [

@@ -41,6 +41,22 @@ function tools(now: readonly Listed[]) {
 
 test("records the browser's processes only, never the worker's other children", () => {
   expect(browserProcesses(TREE, WORKER).map((each) => each.id)).toEqual([200, 201, 202]);
+  // macOS' ps lists each by its whole path.
+  const mac = [
+    at(WORKER, 1, "/opt/homebrew/bin/node"),
+    at(
+      400,
+      WORKER,
+      "/Users/runner/Library/Caches/ms-playwright/webkit-2370/Playwright.app/Contents/MacOS/Playwright",
+    ),
+    at(
+      401,
+      400,
+      "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
+    ),
+    at(500, WORKER, "/opt/homebrew/bin/node"),
+  ];
+  expect(browserProcesses(mac, WORKER).map((each) => each.id)).toEqual([400, 401]);
 });
 
 test("ends each recorded process still running as itself when the close doesn't end, and goes on", async () => {
@@ -59,6 +75,7 @@ test("ends each recorded process still running as itself when the close doesn't 
     name: "export-webkit",
     limitMs: 50,
     afterMs: 50,
+    worker: WORKER,
     tools: fake,
   });
 
@@ -78,9 +95,63 @@ test("ends nothing and says nothing when the browser closes in time", async () =
     name: "export-webkit",
     limitMs: 1_000,
     afterMs: 1_000,
+    worker: WORKER,
     tools: fake,
   });
 
   expect(outcome).toBe("closed");
   expect([ended, reported, listed]).toEqual([[], [], []]);
+});
+
+test("ends only the top of what's still running, which ends what's under it", async () => {
+  // The whole browser still running: ending Playwright.exe ends its web and network processes, so
+  // their ids, which may be anyone's by then, are never ended on their own.
+  const { fake, ended, reported } = tools(TREE);
+
+  await closeWithin(never(), browserProcesses(TREE, WORKER), {
+    name: "export-webkit",
+    limitMs: 50,
+    afterMs: 50,
+    worker: WORKER,
+    tools: fake,
+  });
+
+  expect(ended).toEqual([200]);
+  expect(reported).toEqual([
+    "export-webkit's browser didn't close within 0.05 s (#2329): ended Playwright.exe (200), with the 2 under them.",
+  ]);
+});
+
+test("ends the browser's processes as they are now when the listing before the close failed", async () => {
+  // Nothing recorded (the system didn't list in time), so it goes by the listing after the limit.
+  const { fake, ended } = tools(TREE);
+
+  await closeWithin(never(), [], {
+    name: "export-webkit",
+    limitMs: 50,
+    afterMs: 50,
+    worker: WORKER,
+    tools: fake,
+  });
+
+  expect(ended).toEqual([200]);
+});
+
+test("skips a recorded process whose id and start time are another process's now", async () => {
+  // POSIX start times are whole seconds: the name tells a reused id apart too.
+  const now = [at(WORKER, 1, "node.exe"), at(201, 4, "svchost.exe")];
+  const { fake, ended, reported } = tools(now);
+
+  await closeWithin(never(), [at(201, 200, "WebKitWebProcess.exe")], {
+    name: "export-webkit",
+    limitMs: 50,
+    afterMs: 50,
+    worker: WORKER,
+    tools: fake,
+  });
+
+  expect(ended).toEqual([]);
+  expect(reported).toEqual([
+    "export-webkit's browser didn't close within 0.05 s (#2329): ended none; gone, or their ids taken since: WebKitWebProcess.exe (201).",
+  ]);
 });
