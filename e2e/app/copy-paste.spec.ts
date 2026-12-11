@@ -9,7 +9,6 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { launchSecondInstance, removeWhenFree, waitForCanvas } from "./launch.js";
 import { saveStatus } from "./save-status.js";
-import { RIGHT_PANELS } from "./selectors.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -94,9 +93,7 @@ test.describe(() => {
   }) => {
     // Select the Hero by clicking its padding (clicking its text edits the text), then copy.
     await clickOnCanvas(editor(page).canvas.locator(".site-hero"), { position: { x: 6, y: 6 } });
-    await expect(
-      page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", { name: "Hero" }),
-    ).toBeVisible();
+    await expect(editor(page).right.getByRole("heading", { name: "Hero" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+c");
     await expect
       .poll(() =>
@@ -175,9 +172,7 @@ test("keeps the shared Header out of copying, and pastes into the page while it 
   const headerBox = await header.boundingBox();
   if (headerBox === null) throw new Error("Header not visible");
   await clickOnCanvas(header, { position: { x: headerBox.width / 2, y: 4 } });
-  await expect(
-    page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", { name: "Header" }),
-  ).toBeVisible();
+  await expect(editor(page).right.getByRole("heading", { name: "Header" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+c");
   await expect(
     page.getByText(

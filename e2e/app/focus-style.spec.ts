@@ -1,7 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { selectSection } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The keyboard's focus, one way (UI rules §8.4, #1734): every control reached by keyboard shows the
@@ -47,7 +46,7 @@ for (const theme of ["dark", "light"] as const) {
     }) => {
       // The app launched on the starter page, in its theme.
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const right = page.getByRole("region", { name: RIGHT_PANELS });
+      const right = editor(page).right;
 
       // A panel divider.
       const divider = page.getByRole("separator", { name: "Resize the left panels" });
@@ -60,14 +59,12 @@ for (const theme of ["dark", "light"] as const) {
       expect(await focusShown(panel)).toEqual(SHOWN);
 
       // A button, here the canvas toolbar's View.
-      const view = page
-        .getByRole("toolbar", { name: "Canvas" })
-        .getByRole("button", { name: "View", exact: true });
+      const view = editor(page).toolbar.getByRole("button", { name: "View", exact: true });
       await keyboardFocus(page, view);
       expect(await focusShown(view)).toEqual(SHOWN);
 
       // A Layers row, drawn inside it, as the list would clip it.
-      const left = page.getByRole("region", { name: LEFT_PANELS });
+      const left = editor(page).left;
       await left.getByRole("tab", { name: "Layers" }).click();
       const row = left.getByRole("tree", { name: "Layers" }).getByRole("treeitem").first();
       await keyboardFocus(page, row);
@@ -92,7 +89,7 @@ for (const theme of ["dark", "light"] as const) {
 
       // Find's results.
       await page.keyboard.press("ControlOrMeta+f");
-      const drawer = page.getByRole("region", { name: "Bottom panel" });
+      const drawer = editor(page).drawer;
       await drawer.getByRole("searchbox", { name: "Find" }).fill("Welcome");
       const result = drawer.getByRole("button", { name: /Welcome to our business/ }).first();
       await keyboardFocus(page, result);
@@ -118,10 +115,7 @@ for (const theme of ["dark", "light"] as const) {
       ).toEqual({ focusVisible: true, outline: "solid", drawn: true, edge: true });
 
       // The canvas's width handles, beside a device narrower than the canvas.
-      await page
-        .getByRole("toolbar", { name: "Canvas" })
-        .getByRole("radio", { name: "Mobile" })
-        .click();
+      await editor(page).toolbar.getByRole("radio", { name: "Mobile" }).click();
       const handle = page.getByRole("separator", { name: "Canvas width, left edge" });
       await keyboardFocus(page, handle);
       expect(await focusShown(handle)).toEqual(SHOWN);
@@ -199,7 +193,7 @@ test.describe(() => {
     page,
   }) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    const left = page.getByRole("region", { name: LEFT_PANELS });
+    const left = editor(page).left;
     // The Add panel's lists, the Edit panel with the Heading selected, Layers, Pages and Undo History.
     expect(await clippedOutlines(page)).toEqual([]);
     await left.getByRole("tab", { name: "Layers" }).click();

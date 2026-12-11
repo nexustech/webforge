@@ -6,7 +6,6 @@ import { FONTSOURCE_API, PACKAGE_FILES, PACKAGE_LISTINGS } from "@webforge/theme
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { desktopDir } from "./launch.js";
-import { RIGHT_PANELS } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
@@ -196,10 +195,7 @@ test.describe(() => {
     app,
     page,
   }) => {
-    await page
-      .getByRole("region", { name: RIGHT_PANELS })
-      .getByRole("tab", { name: "Theme", exact: true })
-      .click();
+    await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
     await page.getByRole("button", { name: "Headings Inter" }).click();
     const picker = page.getByRole("dialog", { name: "Choose a font" });
     await expect(picker.getByRole("option", { name: /Inter/ }).first()).toBeVisible();

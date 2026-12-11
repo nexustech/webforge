@@ -10,7 +10,6 @@ import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
-import { RIGHT_PANELS } from "./selectors.js";
 import type { RendererWindow } from "./sites.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
@@ -39,10 +38,7 @@ async function themeOf(page: Page): Promise<{ preset: string; colors: Record<str
 
 /** `page`, the editor on the site, with its Theme tab shown. */
 async function openTheme(page: Page): Promise<Page> {
-  await page
-    .getByRole("region", { name: RIGHT_PANELS })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Theme: Light" })).toBeVisible();
   return page;
 }
@@ -85,7 +81,7 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   const brand = page.locator('[data-field="color.primary"]');
   await expect(brand.getByRole("listitem")).toHaveCount(0);
   // Simple mode shows no codes (LF-16): no hex code, and one text size for the site.
-  const theme = page.getByRole("region", { name: RIGHT_PANELS });
+  const theme = editor(page).right;
   await expect(theme.getByRole("textbox", { name: /hex code/ })).toHaveCount(0);
   await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("standard");
   await expect(theme.getByText(/\d\s?px\b/)).toHaveCount(0);
@@ -255,10 +251,7 @@ test("a change to a built-in theme saves the person's own, which another site ca
 }) => {
   // Both sites on one computer: the same user data, which the relaunch below keeps (test.ts).
   let page = firstPage;
-  await page
-    .getByRole("region", { name: RIGHT_PANELS })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
 
   // Saved without asking, named after the built-in theme (LF-15).
   await page.getByRole("combobox", { name: "Card style" }).selectOption("raised");
@@ -273,10 +266,7 @@ test("a change to a built-in theme saves the person's own, which another site ca
   const other = join(dir, "Other.wforge");
   ProjectStore.create(other, { name: "Other" }).close();
   ({ page } = await relaunch({ args: [other] }));
-  await page
-    .getByRole("region", { name: RIGHT_PANELS })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
   const themes = page.getByRole("combobox", { name: "Theme", exact: true });
   await expect(themes.locator("option").first()).toHaveText("Light (yours)");
   await themes.selectOption({ label: "Light (yours)" });
