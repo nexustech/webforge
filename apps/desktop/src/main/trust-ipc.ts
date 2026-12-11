@@ -1,7 +1,8 @@
 import type { IpcMain } from "electron";
+import { trustChannels } from "../shared/ipc/trust.js";
 import type { AppFeature } from "./app-feature.js";
 import type { CodeTrust } from "./code-trust.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 import type { ProjectSession } from "./project-session.js";
 
@@ -23,28 +24,30 @@ export function registerTrustHandlers(
       ? ({ status: "failed", reason: reason ?? "no-site" } as const)
       : projectId;
   };
-  registerIpcHandler(ipc, "untrustedCode", isTrustedSender, async (sessionId, texts) => {
-    const projectId = projectOf(sessionId);
-    if (typeof projectId !== "string") return projectId;
-    try {
-      const trusted = await trust.trusted(projectId);
-      const untrusted = texts.flatMap((text, index) => (trusted(text) ? [] : [index]));
-      return { status: "checked", untrusted };
-    } catch (error) {
-      logFailure("Webforge could not read which code is trusted", error);
-      return { status: "failed", reason: "unknown" };
-    }
-  });
-  registerIpcHandler(ipc, "trustCode", isTrustedSender, async (sessionId, texts) => {
-    const projectId = projectOf(sessionId);
-    if (typeof projectId !== "string") return projectId;
-    try {
-      await trust.trust(projectId, texts);
-      return { status: "trusted" };
-    } catch (error) {
-      logFailure("Webforge could not remember which code is trusted", error);
-      return { status: "failed", reason: "unknown" };
-    }
+  registerDomain(ipc, isTrustedSender, trustChannels, {
+    untrusted: async (sessionId, texts) => {
+      const projectId = projectOf(sessionId);
+      if (typeof projectId !== "string") return projectId;
+      try {
+        const trusted = await trust.trusted(projectId);
+        const untrusted = texts.flatMap((text, index) => (trusted(text) ? [] : [index]));
+        return { status: "checked", untrusted };
+      } catch (error) {
+        logFailure("Webforge could not read which code is trusted", error);
+        return { status: "failed", reason: "unknown" };
+      }
+    },
+    trust: async (sessionId, texts) => {
+      const projectId = projectOf(sessionId);
+      if (typeof projectId !== "string") return projectId;
+      try {
+        await trust.trust(projectId, texts);
+        return { status: "trusted" };
+      } catch (error) {
+        logFailure("Webforge could not remember which code is trusted", error);
+        return { status: "failed", reason: "unknown" };
+      }
+    },
   });
 }
 
