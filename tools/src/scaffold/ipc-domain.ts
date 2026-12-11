@@ -211,7 +211,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
     next: [
       `Fill in ${contract} (the calls, keyed by method, and their zod schemas), then main's handlers.`,
       `The renderer calls it as window.webforge.${domain}; an event or a reshaped argument makes the`,
-      `preload's own builder (preload/api/<domain>.ts), as docs/extending.md shows.`,
+      `preload's own builder (preload/api/${domain}.ts), as docs/extending.md shows.`,
       site
         ? `Each new call that reads or changes the open site takes the opening first: list it in ${SESSIONS_TEST}'s SITE_CHANNELS.`
         : `List each new call in ${SESSIONS_TEST}, with why it needn't name the opening, or as the site's.`,

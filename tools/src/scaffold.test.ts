@@ -378,13 +378,19 @@ describe("scaffold", () => {
     );
     // Last in the app's features (#985).
     expect(read(root, "apps/desktop/src/main/app.ts")).toContain("    calendarFeature(),\n  ];");
-    expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
-      "export function calendarFeature(): AppFeature {",
+    const handlers = read(root, "apps/desktop/src/main/calendar-ipc.ts");
+    expect(handlers).toContain("export function calendarFeature(): AppFeature {");
+    // One definition per call (#1987): the domain's record registered whole, never a call by name.
+    expect(handlers).toContain("registerDomain(ipc, isTrustedSender, calendarChannels, {");
+    expect(handlers).not.toContain("registerIpcHandler");
+    expect(read(root, "apps/desktop/src/shared/ipc/calendar.ts")).not.toContain(
+      "interface CalendarApi",
     );
     // Main's handler test calls through fakeIpc(), never a fake ipcMain of its own (#1981).
     const handlerTest = read(root, "apps/desktop/src/main/calendar-ipc.test.ts");
     expect(handlerTest).toContain("registerCalendarHandlers(fake.ipc, trustedSender);");
     expect(handlerTest).toContain("invoke(calendarChannels.status)");
+    expect(handlerTest).not.toContain("ipcContract");
     // Its contract test, so the guard of every record's checks covers it (anti-pattern 32).
     expect(read(root, "apps/desktop/src/shared/ipc/calendar.test.ts")).toContain(
       'describeChannels("calendar", calendarChannels);',
