@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { sampleOf } from "../shared/ipc/contract-kit.test-helper.js";
 import { netlifyChannels } from "../shared/ipc/netlify.js";
 import { publishChannels } from "../shared/ipc/publish.js";
@@ -60,6 +60,7 @@ const NOWHERE = { host: "127.0.0.1", port: 9 } as const;
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const SECOND_OPERATION = "6e7f8091-2b3c-4d4e-9f50-6b7c8d9e0f10";
+const THIRD_OPERATION = "7f8091a2-3c4d-4e5f-8061-7c8d9e0f1021";
 
 /** An SFTP destination signing in with a password, sent nowhere. */
 const SFTP = {
@@ -142,16 +143,17 @@ function dependencies(stand: () => unknown, own: Readonly<Record<string, unknown
 }
 
 /**
- * What a call that hasn't answered within five seconds leaves: the test fails on it. Windows takes
- * about two to report a connection refused on this computer's own closed port.
+ * What a call that hasn't answered within 20 seconds leaves: the test fails on it. Windows takes
+ * about two to report a connection refused on this computer's own closed port, and a first call
+ * loads its package from a cold disk (see the `beforeAll` below).
  */
 const WAITING = "still waiting";
 
-/** A call's answer, or what it failed with, within five seconds. */
+/** A call's answer, or what it failed with, within 20 seconds. */
 async function settled(call: Promise<unknown>): Promise<unknown> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(WAITING), 5_000);
+    timer = setTimeout(() => resolve(WAITING), 20_000);
   });
   try {
     return await Promise.race([call.catch((error: unknown) => String(error)), timeout]);
@@ -262,6 +264,8 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
   const store = ProjectStore.open(path);
   open.push(store);
   store.saveSite(publishableSite());
+  // A version saved before, which a republish publishes (4.6b): its record is a store write too.
+  const versionId = store.saveVersion("Before the menu", "manual").id;
   const stored = faulted(store, "store", fault, hit);
   const site: Pick<SiteStore, "withStore"> = { withStore: async (_kind, work) => work(stored) };
   // The keychain as the app has it, over a stand-in for safeStorage.
@@ -388,7 +392,8 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     await call(publishChannels.testSavedDestination, SESSION, keyId, SFTP_KEY, TRUST);
   }
 
-  // Publishing to each, then opening what went live.
+  // Publishing to each, then opening what went live; then a saved version republished.
+  stage = "publishing";
   for (const [id, operation] of [
     [passwordId, OPERATION],
     [netlifyId, SECOND_OPERATION],
@@ -396,6 +401,12 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     if (id === undefined) continue;
     await call(publishChannels.publish, SESSION, id, operation, { replaceOtherSite: false });
     await call(publishChannels.openLive, operation);
+  }
+  if (passwordId !== undefined) {
+    await call(publishChannels.publish, SESSION, passwordId, THIRD_OPERATION, {
+      replaceOtherSite: false,
+      versionId,
+    });
   }
   stage = "removing";
   if (keyId !== undefined) await call(publishChannels.removeDestination, SESSION, keyId);
@@ -433,9 +444,19 @@ const FAULTS = [
   "secrets.remove",
   // Its saves first, so there's a destination to remove.
   "removing/store.writeMeta",
+  // Once a publish has gone live: where it's recorded, as live and as a version republished.
+  "publishing/store.writeMeta",
+  "publishing/store.recordPublish",
   "runner.publish",
   "live.openExternal",
 ] as const;
+
+// The packages a first publish and a first connection test load, loaded before any call is timed:
+// from a cold disk, straight after an install, they took a call past its wait.
+beforeAll(async () => {
+  await import("@webforge/site-check");
+  await import("@webforge/publish");
+}, 60_000);
 
 describe("a sign-in reaches no log, answer or event (#2357)", () => {
   it("from any publish or netlify call, when every dependency throws with it", {
@@ -464,9 +485,9 @@ describe("a sign-in reaches no log, answer or event (#2357)", () => {
     for (const secret of ["password", "passphrase", "privateKey"]) {
       expect(JSON.stringify(found.tested), secret).toContain(`"${secret}":"${MARKER}"`);
     }
-    expect(found.published).toHaveLength(2);
-    expect(JSON.stringify(found.published)).toContain(MARKER);
-    expect(found.events).toHaveLength(2);
+    expect(found.published).toHaveLength(3);
+    for (const job of found.published) expect(JSON.stringify(job)).toContain(MARKER);
+    expect(found.events).toHaveLength(3);
     expectNoSignIn(found);
   });
 
