@@ -15,8 +15,6 @@ export type DialogRequest<T = void> = {
   current(): { readonly value: T } | null;
   /** What it's open with, as {@link current} says, drawn again as that changes: a hook. */
   useOpen(): { readonly value: T } | null;
-  /** Calls `listener` as it opens, closes or is opened with something else. */
-  subscribe(listener: () => void): () => void;
 };
 
 /** A dialog's request (see {@link DialogRequest}), closed. */
@@ -27,6 +25,5 @@ export function createDialogRequest<T = void>(): DialogRequest<T> {
     close: () => state.setState(null, true),
     current: () => state.getState(),
     useOpen: () => useStore(state),
-    subscribe: (listener) => state.subscribe(listener),
   };
 }

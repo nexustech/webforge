@@ -1,11 +1,10 @@
 import type { FormSpec } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { z } from "zod";
-import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import { disposers } from "../editor/disposers.js";
 import { type SettingsRegistry, settingsPart } from "../editor/settings-registry.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
@@ -36,14 +35,13 @@ export function registerAssistantSettings(
   dialogs: Pick<WindowDialogRegistry, "register">,
   api: AssistantApi,
 ): { readonly open: () => void; readonly remove: () => void } {
-  const shown = createStore(() => false);
-  const open = () => shown.setState(true, true);
+  const shown = createDialogRequest();
+  const open = () => shown.open();
   function Dialog() {
-    const isOpen = useStore(shown);
     return (
       <AssistantSettingsDialog
-        open={isOpen}
-        onOpenChange={(next) => shown.setState(next, true)}
+        open={shown.useOpen() !== null}
+        onOpenChange={(next) => (next ? shown.open() : shown.close())}
         api={api}
       />
     );
@@ -52,7 +50,7 @@ export function registerAssistantSettings(
     dialogs.register({
       id: "assistantSettings",
       component: Dialog,
-      close: () => shown.setState(false, true),
+      close: shown.close,
     }),
     settings.register({
       id: "assistant",

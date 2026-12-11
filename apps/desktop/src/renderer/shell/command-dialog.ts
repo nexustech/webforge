@@ -25,7 +25,10 @@ export type CommandDialogProps = {
  * from somewhere else (a toast's button); one is made if not.
  */
 export function registerCommandDialog(
-  ctx: { readonly commands: CommandRegistry; readonly windowDialogs: WindowDialogRegistry },
+  ctx: {
+    readonly commands: Pick<CommandRegistry, "register">;
+    readonly windowDialogs: Pick<WindowDialogRegistry, "register">;
+  },
   {
     id,
     command,
@@ -38,6 +41,7 @@ export function registerCommandDialog(
     readonly command: CommandWithoutRun;
     /** Draws the dialog. */
     readonly render: (props: CommandDialogProps) => ReactNode;
+    /** Its state, to open it from somewhere else too; made here when left out. */
     readonly request?: DialogRequest;
   },
 ): () => void {

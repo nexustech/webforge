@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createDialogRequest } from "./dialog-request.js";
 
 describe("a dialog's request (#2007)", () => {
   it("opens with what it's asked for, in place of what it had, and closes", () => {
     const renaming = createDialogRequest<string>();
-    const changed = vi.fn();
-    const stop = renaming.subscribe(changed);
     expect(renaming.current()).toBeNull();
 
     renaming.open("Heading");
@@ -16,11 +14,6 @@ describe("a dialog's request (#2007)", () => {
     expect(renaming.current()).toEqual({ value: "Button" });
     renaming.close();
     expect(renaming.current()).toBeNull();
-    expect(changed).toHaveBeenCalledTimes(3);
-
-    stop();
-    renaming.open("Image");
-    expect(changed).toHaveBeenCalledTimes(3);
   });
 
   it("opens with nothing when there's nothing to open it with", () => {

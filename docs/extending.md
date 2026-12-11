@@ -166,7 +166,7 @@ A dialog an area opens from anywhere (Theme Studio), not from inside one of its 
 
 - **Its open state** is a `DialogRequest` (`shell/dialog-request.ts`, #2007): `createDialogRequest<T>()` gives `open(value)`, `close()`, `current()`, and the hook `useOpen()`, which is `{ value }` while it's open and `null` while it's closed. `T` is what it opens with, such as the page and tab Page Settings opens on; a dialog that only opens and closes has none.
 - **A dialog its own command opens** takes one call: `registerCommandDialog({ commands, windowDialogs }, { id, command, render })` (`shell/command-dialog.ts`). It registers the dialog and the command, whose `run` opens it, and returns one remover. `render({ open, close })` draws the dialog. Pass a `request` you made to open it from somewhere else too, as AI apps' toast does.
-- **A dialog with more state than open or closed** keeps its own store: the phone preview's status, Download and bundle's question, the tour.
+- **A dialog with more state than open or closed** keeps its own store: the phone preview's status, Download and bundle's question, the tour, Theme Studio's section and the style dialog's scope, which each keeps while closed.
 
 ### Editor overlays
 
