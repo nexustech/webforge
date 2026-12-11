@@ -4,7 +4,7 @@ import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { openBothColumns } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The canvas toolbar (1.15, F-ED-8): device views, a custom width and the page shown, none of
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page: window }) => {
   page = window;
   // Undo History is the left column's second tab, after Add.
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tab", { name: "Undo History" })
     .click();
   await expect(canvas().locator("h1")).toHaveText("Welcome to our business");
@@ -423,7 +423,7 @@ function selectedSideways() {
  */
 async function threeColumns(app: WebforgeApp): Promise<void> {
   await windowWidth(app, 960);
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Add", exact: true }).click();
   await left.getByRole("tab", { name: "Elements" }).click();
   await left.getByRole("button", { name: "Columns", exact: true }).click();
@@ -439,7 +439,7 @@ async function threeColumns(app: WebforgeApp): Promise<void> {
 /** Selects the `index`th Column (from 0) from Layers. */
 async function selectColumn(index: number): Promise<void> {
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tree", { name: "Layers" })
     .getByRole("treeitem", { name: /^Column(?!s)/ })
     .nth(index)
@@ -523,7 +523,7 @@ test("lays a long page out in Desktop view without overflowing sideways, its scr
   app,
 }) => {
   // Long enough to scroll: four Heroes after the starter page's own section.
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
   await left.getByRole("tab", { name: "Add", exact: true }).click();
   await left.getByRole("tab", { name: "Sections" }).click();
   for (let hero = 0; hero < 4; hero += 1) {
@@ -643,7 +643,7 @@ test("selects a section from a click in its padding when Desktop is zoomed out (
   // A window too narrow for the desktop layout: Desktop stays 1024 px and the canvas zooms out.
   await windowWidth(app, 1100);
   await expect.poll(size).toMatch(/^1024 × [0-9]+ @ [1-9][0-9]%$/);
-  const right = page.getByRole("region", { name: "Right panels" });
+  const right = page.getByRole("region", { name: RIGHT_PANELS });
   await right.getByRole("tab", { name: "Edit", exact: true }).click();
 
   // As a person clicks: on the screen, into the section's bottom padding (8 of its own pixels in),

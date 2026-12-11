@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Click text and type (LF-17, #1178, the UX/UI review's F6): with an element selected whose own
@@ -34,10 +35,10 @@ test.beforeEach(async ({ page: window }) => {
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const right = () => page.getByRole("region", { name: RIGHT_PANELS });
 const heroHeading = () => canvas().locator(".site-hero h1, .site-hero h2").first();
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 const sheet = () => page.getByRole("dialog", { name: "Keyboard Shortcuts" });
 /** The selected element's bar on the canvas (Puck's action bar). */
 const actionBar = () => canvas().locator('[class*="_ActionBar_"]').first();
