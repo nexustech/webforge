@@ -1,7 +1,9 @@
+// @vitest-environment happy-dom
 import { createSite, type PublishDestination } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { PublishResult } from "../../shared/ipc/publish.js";
+import type { ReadVersionSiteResult } from "../../shared/ipc/versions.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import { setFailureLog } from "../log.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -37,6 +39,15 @@ const ROSAS: PublishDestination = {
   },
 };
 
+/** A promise and what settles it, for a read that answers when the test says. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 const VERSION = { id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d", name: "Before the menu" };
 
 /** A site Site Check lets publish, a heading on its home page left out (#1512) when `leftOut`. */
@@ -63,6 +74,7 @@ function setUp({ canSignIn = Promise.resolve(true) }: { canSignIn?: Promise<bool
     canSignIn: await canSignIn,
   }));
   vi.mocked(api.versions.readSite).mockResolvedValue({ status: "ok", site: siteOf(true) });
+  vi.mocked(api.publish.publish).mockResolvedValue(LIVE);
   const requests = createPublishRequests();
   const controller = createPublishController({
     api,
@@ -160,10 +172,125 @@ describe("Publish's controller (#2007)", () => {
     expect(api.versions.readSite).toHaveBeenCalledTimes(2);
   });
 
-  it("stops answering Republish once disposed, and changes nothing a read then brings", async () => {
-    const { requests, controller } = setUp({ canSignIn: new Promise(() => undefined) });
+  it("stops answering Republish once disposed", () => {
+    const { api, requests, controller } = setUp();
     controller.dispose();
     requests.republish(VERSION);
     expect(controller.state.getState().open).toBe(false);
+    expect(api.versions.readSite).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing a read brings once disposed", async () => {
+    const signIn = deferred<boolean>();
+    const { api, requests, controller } = setUp({ canSignIn: signIn.promise });
+    const read = deferred<ReadVersionSiteResult>();
+    vi.mocked(api.versions.readSite).mockReturnValueOnce(read.promise);
+    requests.republish(VERSION);
+    const before = controller.state.getState();
+
+    controller.dispose();
+    signIn.resolve(true);
+    read.resolve({ status: "ok", site: siteOf(true) });
+    await Promise.resolve();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(controller.state.getState()).toBe(before);
+  });
+
+  describe("a version's count, read twice before either answers", () => {
+    const OTHER = { id: "3b4c5d6e-7f8a-4b9c-8d0e-2f3a4b5c6d7e", name: "After the menu" };
+
+    it("keeps the latest read's answer when an older one answers after it", async () => {
+      const { api, requests, controller } = setUp();
+      const first = deferred<ReadVersionSiteResult>();
+      const latest = deferred<ReadVersionSiteResult>();
+      vi.mocked(api.versions.readSite)
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce({ status: "ok", site: siteOf() })
+        .mockReturnValueOnce(latest.promise);
+      requests.republish(VERSION);
+      requests.republish(OTHER);
+      requests.republish(VERSION);
+
+      latest.resolve({ status: "ok", site: siteOf(true) });
+      await vi.waitFor(() =>
+        expect(controller.state.getState().versionUnpublished).toEqual({
+          id: VERSION.id,
+          count: { status: "ready", value: 1 },
+        }),
+      );
+      first.resolve({ status: "not-found" });
+      await new Promise((done) => setTimeout(done, 0));
+      expect(controller.state.getState().versionUnpublished.count).toEqual({
+        status: "ready",
+        value: 1,
+      });
+    });
+
+    it("drops the answer for a version asked for before another", async () => {
+      const { api, requests, controller } = setUp();
+      const first = deferred<ReadVersionSiteResult>();
+      const second = deferred<ReadVersionSiteResult>();
+      vi.mocked(api.versions.readSite)
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      requests.republish(VERSION);
+      requests.republish(OTHER);
+
+      first.resolve({ status: "ok", site: siteOf(true) });
+      await new Promise((done) => setTimeout(done, 0));
+      expect(controller.state.getState().versionUnpublished).toEqual({
+        id: OTHER.id,
+        count: { status: "loading" },
+      });
+      second.resolve({ status: "ok", site: siteOf() });
+      await vi.waitFor(() =>
+        expect(controller.state.getState().versionUnpublished.count).toEqual({
+          status: "ready",
+          value: 0,
+        }),
+      );
+    });
+  });
+
+  describe("a Netlify site whose visitors get its log-in page (ADR 0006 decision 6)", () => {
+    const NETLIFY: PublishDestination = {
+      id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      name: "Rosa's Netlify",
+      kind: "netlify",
+      siteId: "0d1e2f3a-4b5c-4d6e-8f7a-8b9c0d1e2f3a",
+    };
+
+    it("says so on Your site is live, once checked", async () => {
+      const { api, controller } = setUp();
+      vi.mocked(api.netlify.checkAccess).mockResolvedValue({
+        status: "checked",
+        protected: true,
+      });
+      controller.publish(NETLIFY);
+      await vi.waitFor(() =>
+        expect(controller.outcomes.state.getState().shown).toMatchObject({
+          kind: "live",
+          protected: true,
+        }),
+      );
+      expect(api.netlify.checkAccess).toHaveBeenCalledWith(
+        "session",
+        { saved: NETLIFY.id },
+        NETLIFY.kind === "netlify" ? NETLIFY.siteId : undefined,
+      );
+    });
+
+    it("says nothing when the check fails, and logs it", async () => {
+      const failures: string[] = [];
+      setFailureLog(async (context) => {
+        failures.push(context);
+      });
+      const { api, controller } = setUp();
+      vi.mocked(api.netlify.checkAccess).mockRejectedValue(new Error("offline"));
+      controller.publish(NETLIFY);
+      await vi.waitFor(() => expect(failures).toContain("publish.netlify.access"));
+      expect(controller.outcomes.state.getState().shown).toMatchObject({ kind: "live" });
+      expect(controller.outcomes.state.getState().shown).not.toMatchObject({ protected: true });
+    });
   });
 });

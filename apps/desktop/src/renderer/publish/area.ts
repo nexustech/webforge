@@ -63,6 +63,16 @@ export const publishArea: Area<WindowContext> = {
       sessionId: siteSession,
     });
     const { outcomes } = publish;
+    // Made once: the dialog reads its destinations again when these change, so new ones each time
+    // it's drawn would read them again at each redraw.
+    const notify = (message: string) => toast.error(message);
+    // Site Settings offers Netlify Forms once the site has a Netlify destination (4.2).
+    const onListed = (destinations: readonly { readonly kind: string }[]) => {
+      onNetlify.setState(
+        destinations.some(({ kind }) => kind === "netlify"),
+        true,
+      );
+    };
 
     function Publish() {
       // Each by itself, so reading Netlify's sign-in draws nothing else again.
@@ -87,18 +97,12 @@ export const publishArea: Area<WindowContext> = {
         publish: api.publish,
         netlify: { ...publish.netlify, canSignIn: signInOffered },
         sessionId: siteSession,
-        notify: (message) => toast.error(message),
+        notify,
         webAddress: () => session.history.document.getState().settings.address.url,
         onSaved: (destination) => {
           fillWebAddress(session, destination);
         },
-        // Site Settings offers Netlify Forms once the site has a Netlify destination (4.2).
-        onListed: (destinations) => {
-          onNetlify.setState(
-            destinations.some(({ kind }) => kind === "netlify"),
-            true,
-          );
-        },
+        onListed,
         onPublish: publish.publish,
         onClose: publish.close,
       });

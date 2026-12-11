@@ -94,14 +94,16 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
 
   // How many elements of the version being republished aren't published (#1512), read once a
   // version: one not read is read again at its next Republish, and says nothing meanwhile, as
-  // Republish says why.
+  // Republish says why. Only the latest read's answer is kept, so two that cross, or one for a
+  // version asked for before another, change nothing.
+  let latest = 0;
   const countVersion = (version: VersionToRepublish) => {
     const { id, count } = state.getState().versionUnpublished;
     if (id === version.id && count.status !== "failed") return;
+    latest += 1;
+    const reading = latest;
     const counted = (next: Loaded<number>) => {
-      if (state.getState().versionUnpublished.id === version.id) {
-        set({ versionUnpublished: { id: version.id, count: next } });
-      }
+      if (reading === latest) set({ versionUnpublished: { id: version.id, count: next } });
     };
     set({ versionUnpublished: { id: version.id, count: { status: "loading" } } });
     api.versions
