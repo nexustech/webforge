@@ -1,7 +1,7 @@
 import { createSite } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob } from "../shared/export-worker-protocol.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import { createExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { setLogSink } from "./log.js";
@@ -107,7 +107,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
     });
 
     const result = await fake.invoke(
-      ipcContract.publishSite,
+      publishChannels.publish,
       "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
       "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
       "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",

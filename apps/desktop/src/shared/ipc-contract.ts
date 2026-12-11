@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { aiChannels } from "./ipc/ai.js";
+import { aiInternalChannels } from "./ipc/ai.js";
 import { appChannels } from "./ipc/app.js";
 import { assistantChannels } from "./ipc/assistant.js";
 import { canvasChannels } from "./ipc/canvas.js";
@@ -51,8 +51,6 @@ export type { ExportResult } from "./ipc/site.js";
 export const ipcContract = {
   ...appChannels,
   ...projectChannels,
-  ...aiChannels,
-  ...publishChannels,
   ...assistantChannels,
 } as const;
 
@@ -67,7 +65,6 @@ export const ipcDomains = {
   project: projectChannels,
   site: siteChannels,
   templates: templatesChannels,
-  ai: aiChannels,
   themes: themesChannels,
   preview: previewChannels,
   publish: publishChannels,
@@ -83,10 +80,12 @@ export const ipcDomains = {
 
 /**
  * Calls a domain's hand-written methods make (#1987), keyed by domain as {@link ipcDomains} is:
- * registered and checked like the rest, but not methods of the API themselves (media's file paths,
- * which its `importFiles` reads in the preload first).
+ * registered and checked like the rest, but not methods of the API themselves: media's file paths,
+ * which its `importFiles` reads in the preload first, and all of `ai`'s, whose API is only
+ * hand-written methods answering main's requests and briefs.
  */
 export const internalChannels = {
+  ai: aiInternalChannels,
   media: mediaInternalChannels,
 } as const;
 

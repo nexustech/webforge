@@ -29,7 +29,7 @@ One subagent per PR, started with the Agent tool in the background. Reviews of d
 The brief carries:
 
 - the PR's number;
-- "Run `/code-review high` on it" and, where it applies, "then `/ui-review <n>`". Both are skills: say to run them, or paste their text if the reviewer can't run a skill;
+- "Run `/code-review high` on it" and, where it applies, "then `/ui-review <n>`". The first is a skill and the second a command: say to run them, or paste their text if the reviewer can't run one;
 - what you know that the PR doesn't say: a test already known to be flaky (with its issue), a PR in flight that touches the same files, a ruling the change depends on;
 - **report only:** push nothing, comment nowhere, run no heavy command (`check`, `check:quick`, `e2e`, `visual`, `bench`); if a finding needs one, say so;
 - **no checkout in the shared tree:** read the PR with `gh pr diff`, `git show <sha>:<path>`, a fetch to `FETCH_HEAD`, or a throwaway worktree of its own, removed afterwards. Two reviews collided in the main checkout on 11 Dec;
