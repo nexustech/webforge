@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
 import type { ComponentDef } from "../library.js";
-import { Picture } from "../picture.js";
+import { Picture, placedPicture } from "../picture.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
 
@@ -145,7 +145,7 @@ const carouselSlide = defineComponent({
   defaults: { text: t("starter.slideText"), name: "" },
   render: ({ values, context }) => {
     const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     // The slide's place in the strip, which the script names "slide, 2 of 5" (role="group"); the
     // figure inside it fills it. A <figure> with a caption may not take that role (#1156).
     return (

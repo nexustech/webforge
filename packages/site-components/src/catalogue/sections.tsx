@@ -12,7 +12,7 @@ import {
   narrowerWidth,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
-import { Picture } from "../picture.js";
+import { Picture, placedPicture } from "../picture.js";
 import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
 
 const ALIGNMENTS = ["centre", "left"] as const;
@@ -249,7 +249,7 @@ const hero = defineSection({
     const width = contentWidthClass(values.contentWidth);
     const heroWidth = HERO_CONTENT_WIDTH_CLASS[values.contentWidth];
     const placed = layout === "minimal" ? undefined : values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     const alt = placed?.alt ?? image?.alt ?? "";
     // A button's text of spaces only is no text: no empty box drawn for it.
     const firstLabel = values.buttonLabel.trim() === "" ? "" : values.buttonLabel;
@@ -420,7 +420,7 @@ const textImage = defineSection({
   frame: () => "bg-base-100",
   render: ({ values, context }) => {
     const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     return (
       // Without an image yet, the text alone, in the Text section's readable measure at most.
       <div

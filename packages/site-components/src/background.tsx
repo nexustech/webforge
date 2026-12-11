@@ -8,7 +8,7 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
-import { Picture } from "./picture.js";
+import { Picture, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";
 
@@ -200,7 +200,7 @@ export function SectionBackground({
   readonly eager?: boolean;
 }) {
   const placed = placedImage(values.backgroundImage);
-  const image = placed === undefined ? null : context.image(placed.mediaId);
+  const image = placedPicture(placed, context);
   if (image === null) return null;
   const overlay = overlayLayer(values).layer;
   const gradient = gradientLayerClasses(values);

@@ -5,7 +5,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
-import { Picture } from "../picture.js";
+import { Picture, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
@@ -350,7 +350,7 @@ const galleryImage = defineComponent({
   defaults: { caption: "" },
   render: ({ id, values, context }) => {
     const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     const alt = placed?.alt ?? image?.alt ?? "";
     // On the canvas an inline caption is the editor, not text: then the alt text or the fallback.
     const caption = typeof values.caption === "string" ? values.caption.trim() : "";

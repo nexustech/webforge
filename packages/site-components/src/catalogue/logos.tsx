@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import { type ComponentDef, linkAttributes, linkValue } from "../library.js";
-import { Picture } from "../picture.js";
+import { Picture, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { SectionTitle } from "../typography.js";
 
@@ -94,7 +94,7 @@ function LogoView({
   readonly context: RenderContext;
 }) {
   const layout = useContext(LogosLayoutContext);
-  const image = placed === undefined ? null : context.image(placed.mediaId);
+  const image = placedPicture(placed, context);
   // Until an image is chosen: a space to see and select on the canvas, and nothing in the export.
   if (image === null && context.emptyImage === undefined) return null;
   const linked = linkValue(link);

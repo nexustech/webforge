@@ -28,7 +28,7 @@ import {
   hoverOn,
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
-import { Picture, pictureRatio } from "../picture.js";
+import { Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { FieldDef, ResolvedImage } from "../schema.js";
@@ -241,7 +241,7 @@ const image = defineComponent({
     opensLarger(values) ? [...entranceBehaviours(values), "lightbox"] : entranceBehaviours(values),
   render: ({ values, context }) => {
     const placed = boundImage(values, "image", context);
-    const resolved = placed === undefined ? null : context.image(placed.mediaId);
+    const resolved = placedPicture(placed, context);
     // In a Footer column, as high as the Header's logo at its size, as wide as that makes it (HF-9);
     // elsewhere as wide as its width token, its classes as before.
     const inFooter = useContext(FooterColumnContext);
