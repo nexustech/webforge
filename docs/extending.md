@@ -288,7 +288,7 @@ The renderer reaches the main process only through `window.webforge`, the preloa
 - **its contract,** in `shared/ipc/<domain>.ts`: each call's channel (`<domain>:<call>`) and its request and response as zod schemas, which main checks on every call;
 - **listed** in `shared/ipc-contract.ts` (`ipcContract` and `ipcDomains`) and in `WebforgeApi`;
 - **the preload's builder,** `preload/api/<domain>.ts`, listed in `preload/api.ts`;
-- **main's handlers,** `main/<domain>-ipc.ts`, registered with `registerIpcHandler` (which refuses a renderer it doesn't trust), as a feature (`<domain>Feature`) listed last in `startApp`'s `features` (`main/app.ts`, #985).
+- **main's handlers,** `main/<domain>-ipc.ts`, registered with `registerDomain`, one handler for each entry of the domain's record, which refuses a renderer it doesn't trust (`registerIpcHandler` for a domain not yet converted, #1987), as a feature (`<domain>Feature`) listed last in `startApp`'s `features` (`main/app.ts`, #985).
 
 **One definition per call** (#1987, under way: `themes`, `trust`, `canvas`, `clipboard`, `fonts`, `posts`, `prefs`, `templates`, `updates`, `help`, `mcp`, `media`, `netlify`, `preview`, `publish`, `site`, `versions`, `ai` and `assistant` so far). A converted domain keys its channels by the method name its API gives each (`themesChannels.list`), and the rest comes from that record:
 

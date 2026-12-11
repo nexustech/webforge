@@ -97,6 +97,7 @@ describe("aiAppsFeature (4.9, #985)", () => {
     expect(channels()).toEqual(
       expect.arrayContaining([
         aiInternalChannels.answer.channel,
+        aiInternalChannels.asking.channel,
         aiInternalChannels.listening.channel,
         aiInternalChannels.briefAnswer.channel,
         mcpChannels.status.channel,
