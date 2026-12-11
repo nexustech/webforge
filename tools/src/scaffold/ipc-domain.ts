@@ -194,17 +194,25 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
             text.indexOf("export function createWebforgeApi"),
           ),
       ],
-      // Last in `startApp`'s features, whose calls it registers once Electron is ready (#985).
-      "apps/desktop/src/main/app.ts": [
+      // Last in the app's features, whose calls `startApp` registers once Electron is ready (#985,
+      // #2365): its name last in their order, and the feature by that name.
+      "apps/desktop/src/main/app-features.ts": [
         (text) => addImport(text, `./${domain}-ipc.js`, `${domain}Feature`),
         (text) =>
           addEntry(
             text,
-            "const features: readonly AppFeature[] = [",
-            "\n  ];",
+            "export const APP_FEATURE_ORDER = [",
+            "\n] as const;",
+            `${JSON.stringify(domain)},`,
+          ),
+        (text) =>
+          addEntry(
+            text,
+            "const byName: { readonly [Name in AppFeatureName]: AppFeature } = {",
+            "\n  };",
             site
-              ? `  ${domain}Feature((session) => projectSession.staleReason(session) === undefined),`
-              : `  ${domain}Feature(),`,
+              ? `  ${domain}: ${domain}Feature((session) => projectSession.staleReason(session) === undefined),`
+              : `  ${domain}: ${domain}Feature(),`,
           ),
       ],
     },
