@@ -1,15 +1,10 @@
 import { languageTagSchema } from "@webforge/model";
 import { z } from "zod";
-import { type Diagnostics, diagnosticsSavedSchema, diagnosticsSchema } from "../diagnostics.js";
-import {
-  type ErrorDetails,
-  errorDetailsSchema,
-  type RendererErrorKind,
-  rendererErrorKindSchema,
-} from "../error-details.js";
+import { diagnosticsSavedSchema, diagnosticsSchema } from "../diagnostics.js";
+import { errorDetailsSchema, rendererErrorKindSchema } from "../error-details.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
-import { type EditorUsage, editorUsageSchema } from "../usage.js";
+import { editorUsageSchema } from "../usage.js";
 
 /** Information about the running app. */
 const appInfoSchema = z.object({

@@ -1,6 +1,6 @@
 import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type AppApi, appChannels, type NativeMenus } from "../../shared/ipc/app.js";
+import { type AppApi, appChannels } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, createCommandRegistry, electronAccelerator } from "./commands.js";

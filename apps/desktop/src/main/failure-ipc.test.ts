@@ -9,7 +9,6 @@ import { publishEvents } from "../shared/ipc/publish.js";
 import { siteEvents } from "../shared/ipc/site.js";
 import { updatesEvents } from "../shared/ipc/updates.js";
 import { versionsEvents } from "../shared/ipc/versions.js";
-import type { IpcRequest } from "../shared/ipc-contract.js";
 import { registerFailureLog } from "./failure-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";

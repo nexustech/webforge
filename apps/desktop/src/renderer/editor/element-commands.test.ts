@@ -9,7 +9,7 @@ import {
 import { siteLibrary } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
+import type { AppApi } from "../../shared/ipc/app.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";

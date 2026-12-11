@@ -4,7 +4,6 @@ import { appEvents } from "../../shared/ipc/app.js";
 import type { IpcChannels } from "../../shared/ipc-api.js";
 import {
   callsOf,
-  createCall,
   createCallEntry,
   createListen,
   createSubscribe,
