@@ -7,10 +7,11 @@ import {
   type AiResponse,
   ANSWER_WITHIN_MS,
   aiEvents,
+  aiInternalChannels,
   aiRequestSchema,
 } from "../shared/ipc/ai.js";
 import { e2eSwitch } from "./e2e-hooks.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
 
 /** How long a query waits for the renderer's answer. */
@@ -222,25 +223,33 @@ export function registerAiHandlers(
     target.webContents.on("render-process-gone", gone);
   };
 
-  registerIpcHandler(ipc, "aiAnswer", isTrustedSender, (id, response) => {
-    waiting.get(id)?.settle(response);
-    return null;
-  });
-  registerIpcHandler(ipc, "aiAsking", isTrustedSender, (id) => {
-    waiting.get(id)?.asking();
-    return null;
-  });
-  registerIpcHandler(ipc, "aiListening", isTrustedSender, (sessionId, on) => {
-    if (on) {
-      listening = sessionId;
-      watch(window());
-    } else if (listening === sessionId) {
-      listening = undefined;
-      // Its site closed: a question still waiting ends, as no decline (5.34).
-      settleAll(siteClosed);
-    }
-    return null;
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    {
+      answer: aiInternalChannels.answer,
+      asking: aiInternalChannels.asking,
+      listening: aiInternalChannels.listening,
+    },
+    {
+      answer: (id, response) => {
+        waiting.get(id)?.settle(response);
+      },
+      asking: (id) => {
+        waiting.get(id)?.asking();
+      },
+      listening: (sessionId, on) => {
+        if (on) {
+          listening = sessionId;
+          watch(window());
+        } else if (listening === sessionId) {
+          listening = undefined;
+          // Its site closed: a question still waiting ends, as no decline (5.34).
+          settleAll(siteClosed);
+        }
+      },
+    },
+  );
 
   return {
     ask(asked, appId, late) {
