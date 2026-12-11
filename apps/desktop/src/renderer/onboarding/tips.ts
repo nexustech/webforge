@@ -1,7 +1,7 @@
 import type { ScreenBox } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { createStore, type StoreApi } from "zustand/vanilla";
 import type { TipId } from "../editor/first-tips.js";
+import { createDialogRequest, type DialogRequest } from "../shell/dialog-request.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import { elementOnPage, inWindow } from "./anchors.js";
 
@@ -19,7 +19,7 @@ export const TIP_ANCHORS: Readonly<Partial<Record<TipId, TipAnchor>>> = {
 
 /** The first-time tips as the window shows them: the one shown, if any. */
 export type Tips = {
-  readonly shown: StoreApi<TipId | null>;
+  readonly shown: Pick<DialogRequest<TipId>, "current" | "useOpen">;
   /**
    * The person has reached `tip`'s place: it's shown if tips are on, it hasn't been seen, and no
    * other card is showing (`busy`, the tour). Shown, it's remembered as seen; one that can't be
@@ -35,20 +35,20 @@ export type Tips = {
  * (OB-6), and none while *Show tips* is off.
  */
 export function createTips(preferences: PreferencesStore, busy: () => boolean): Tips {
-  const shown = createStore<TipId | null>(() => null);
+  const shown = createDialogRequest<TipId>();
   return {
     shown,
     reached(tip) {
       const { onboarding } = preferences.getState().preferences;
       if (!onboarding.showTips || onboarding.tipsSeen.includes(tip)) return;
-      if (shown.getState() !== null || busy()) return;
+      if (shown.current() !== null || busy()) return;
       preferences.change({
         onboarding: { ...onboarding, tipsSeen: [...onboarding.tipsSeen, tip] },
       });
-      shown.setState(tip, true);
+      shown.open(tip);
     },
     dismiss() {
-      shown.setState(null, true);
+      shown.close();
     },
   };
 }

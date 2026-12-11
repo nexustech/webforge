@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { netlifyChannels } from "../shared/ipc/netlify.js";
 import { previewChannels } from "../shared/ipc/preview.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import { siteChannels } from "../shared/ipc/site.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { ProjectSession } from "./project-session.js";
 import { type SiteOutputDeps, siteOutput } from "./site-output.js";
@@ -53,9 +53,9 @@ describe("siteOutput (#985)", () => {
         previewChannels.open.channel,
         previewChannels.savePage.channel,
         siteChannels.export.channel,
-        ipcContract.publishDestinations.channel,
-        ipcContract.publishSite.channel,
-        ipcContract.publishTestConnection.channel,
+        publishChannels.destinations.channel,
+        publishChannels.publish.channel,
+        publishChannels.testConnection.channel,
         netlifyChannels.status.channel,
       ]),
     );

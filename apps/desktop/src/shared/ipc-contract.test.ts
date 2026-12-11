@@ -25,6 +25,7 @@ const KEYED_BY_METHOD: readonly (keyof typeof domains)[] = [
   "media",
   "netlify",
   "preview",
+  "publish",
   "site",
   "versions",
 ];
