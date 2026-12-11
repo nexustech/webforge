@@ -134,6 +134,8 @@ export function App({
     preferences,
     settings,
     info,
+    // The editor's window always has a site open (#2008).
+    siteOpen: true,
     siteUiState: uiState ?? undefined,
     windowDialogs,
   }));

@@ -10,8 +10,8 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
-import { createElement, useEffect, useId, useRef, useState } from "react";
-import { useCommandRegistry, useCommands } from "./command-context.js";
+import { createElement, useId, useRef, useState } from "react";
+import { useCommands } from "./command-context.js";
 import { type CommandDialogContext, registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { SheetGroups } from "./SheetGroups.js";
@@ -25,30 +25,20 @@ const shortcutsCommand = () => ({
 });
 
 /**
- * Help › Keyboard Shortcuts, and `?` (F-ED-27), as the editor's window registers it (#2007): its
- * shortcuts and the editor's own keys, saving, text and Layers.
+ * Help › Keyboard Shortcuts, and `?` (F-ED-27): its commands' shortcuts, and with a site open the
+ * editor's own keys too, saving, text and Layers (#2008), which the start screen hasn't.
  */
-export function registerShortcutSheet(ctx: CommandDialogContext) {
+export function registerShortcutSheet(ctx: CommandDialogContext, siteOpen: boolean) {
   return registerCommandDialog(ctx, {
     id: "shortcuts",
     command: shortcutsCommand(),
     render: ({ open, onOpenChange }) =>
-      createElement(ShortcutSheetDialog, { open, onOpenChange, others: OTHER_SHORTCUTS }),
+      createElement(ShortcutSheetDialog, {
+        open,
+        onOpenChange,
+        others: siteOpen ? OTHER_SHORTCUTS : [],
+      }),
   });
-}
-
-/**
- * The shortcut sheet as the start screen draws it, registering its own command until the start
- * screen takes the shell's (#2008): only the commands' keys, as saving, text and Layers aren't there.
- */
-export function ShortcutSheet() {
-  const registry = useCommandRegistry();
-  const [open, setOpen] = useState(false);
-  useEffect(
-    () => registry.register({ ...shortcutsCommand(), run: () => setOpen(true) }),
-    [registry],
-  );
-  return <ShortcutSheetDialog open={open} onOpenChange={setOpen} others={[]} />;
 }
 
 /**

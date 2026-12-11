@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { WINDOW_AREAS } from "../areas.js";
+import { CommandRegistryProvider } from "../shell/command-context.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
+import { createCommandRegistry } from "../shell/commands.js";
+import type { ShellContext } from "../shell/shell-context.js";
+import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
+import { fakePreloadApi } from "../testing/preload.js";
+import { connectStartAreas, START_AREAS } from "./areas.js";
+
+afterEach(cleanup);
+
+/** An AI app paired with Webforge, whose own setting a site can be changed without asking under. */
+const CLAUDE = {
+  id: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+  name: "Claude",
+  claimed: true,
+  connected: false,
+  unaskedUntil: null,
+};
+
+/** A window's shell context, with no session or panels: the start screen's, or the editor's. */
+function shellContext(siteOpen: boolean): ShellContext {
+  return {
+    api: fakePreloadApi({
+      mcp: {
+        status: async () => ({ enabled: true, address: null, moved: false, apps: [CLAUDE] }),
+      },
+    }),
+    commands: createCommandRegistry({ mac: false }),
+    windowDialogs: createWindowDialogs(),
+    info: { name: "Webforge", version: "1.0.0" },
+    siteOpen,
+  };
+}
+
+describe("the start screen's areas (#2008)", () => {
+  it("are the editor's own, each wired once in both windows", () => {
+    for (const area of START_AREAS) expect(WINDOW_AREAS).toContain(area);
+  });
+
+  it("register the Help menu's items and AI apps with no site open, and remove them", () => {
+    const ctx = shellContext(false);
+    const remove = connectStartAreas(ctx);
+    for (const id of [
+      COMMAND_IDS.help,
+      COMMAND_IDS.about,
+      COMMAND_IDS.licences,
+      COMMAND_IDS.shortcuts,
+      COMMAND_IDS.diagnostics,
+      COMMAND_IDS.aiApps,
+    ]) {
+      expect(ctx.commands.get(id)).toBeDefined();
+    }
+    remove();
+    expect(ctx.commands.list()).toEqual([]);
+    expect(ctx.windowDialogs.list()).toEqual([]);
+  });
+
+  for (const [siteOpen, shown] of [
+    [true, 1],
+    [false, 0],
+  ] as const) {
+    it(`offers a paired app's working without asking ${shown === 1 ? "with" : "without"} a site open (5.35)`, async () => {
+      const ctx = shellContext(siteOpen);
+      connectStartAreas(ctx);
+      render(
+        <CommandRegistryProvider registry={ctx.commands}>
+          <WindowDialogs registry={ctx.windowDialogs} />
+        </CommandRegistryProvider>,
+      );
+      await act(async () => {
+        await ctx.commands.run(COMMAND_IDS.aiApps);
+      });
+      expect(await screen.findByText("Claude")).toBeDefined();
+      expect(screen.queryAllByText("No, ask first")).toHaveLength(shown);
+    });
+  }
+});

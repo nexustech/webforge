@@ -14,6 +14,13 @@ export type ShellContext = {
   readonly commands: CommandRegistry;
   readonly windowDialogs: WindowDialogRegistry;
   readonly info: AppInfo;
+  /**
+   * Whether a site is open (#2008): what the shell's areas do differently in the editor and on the
+   * start screen follows it (the shortcut sheet's keys for text and Layers, AI apps working on the
+   * open site without asking). Fixed for the window's life: the editor always has a site, and the
+   * start screen never does.
+   */
+  readonly siteOpen: boolean;
 };
 
 /**

@@ -206,6 +206,7 @@ describe("the composition root (2.20, B1)", () => {
       session,
       settings: createSettingsRegistry(),
       info: { name: "Webforge", version: "0.0.0" },
+      siteOpen: true,
       siteUiState: undefined,
       windowDialogs: createWindowDialogs(),
     });

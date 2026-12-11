@@ -13,13 +13,13 @@ import type { ShellArea } from "./shell-context.js";
  */
 export const shellArea: ShellArea = {
   id: "shell",
-  register: ({ api, commands, windowDialogs, info }) => {
+  register: ({ api, commands, windowDialogs, info, siteOpen }) => {
     const ctx = { commands, windowDialogs };
     return disposers(
       registerHelpCommands(commands, api.help),
       registerAbout(ctx, info),
       registerLicences(ctx, api.app),
-      registerShortcutSheet(ctx),
+      registerShortcutSheet(ctx, siteOpen),
       registerDiagnostics(ctx, api.app),
     ).dispose;
   },

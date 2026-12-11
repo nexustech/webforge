@@ -12,6 +12,7 @@ import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { UpdateStatus } from "../../shared/ipc/updates.js";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
+import { FAKE_STATUS } from "../testing/fake-assistant.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
@@ -106,7 +107,7 @@ const crashNotice = {
 
 /** Whether the assistant is on, so the quick start asks about the business (QS-7): off, unless a test says otherwise. */
 let assistantEnabled = false;
-const assistant = { status: vi.fn(async () => ({ enabled: assistantEnabled })) };
+const assistant = { status: vi.fn(async () => ({ ...FAKE_STATUS, enabled: assistantEnabled })) };
 
 /** The Help window, as the start screen opens it (5.4b). */
 const helpWindow = { open: vi.fn(async () => true) };

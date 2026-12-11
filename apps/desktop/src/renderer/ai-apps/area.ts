@@ -1,11 +1,11 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { createElement } from "react";
-import type { Area, WindowContext } from "../editor/areas.js";
 import { reportFailure } from "../log.js";
 import { registerCommandDialog } from "../shell/command-dialog.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createDialogRequest } from "../shell/dialog-request.js";
+import type { ShellArea } from "../shell/shell-context.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
 
 /**
@@ -13,9 +13,9 @@ import { AiAppsDialog } from "./AiAppsDialog.js";
  * where AI apps are let in or not, paired and removed. Each acts at once, so it isn't a section of
  * Settings, which saves on Save.
  */
-export const aiAppsArea: Area<WindowContext> = {
+export const aiAppsArea: ShellArea = {
   id: "aiApps",
-  register: ({ api, commands, windowDialogs }) => {
+  register: ({ api, commands, windowDialogs, siteOpen }) => {
     const request = createDialogRequest();
     // The address moved since AI apps was last open (S27): said as the window starts, until seen.
     void api.mcp
@@ -41,8 +41,8 @@ export const aiAppsArea: Area<WindowContext> = {
             copySecret: (secret) => api.clipboard.copySecret(secret),
             notify: (message) => toast.error(message),
             onClose: close,
-            // A site is open in the editor's window: an app can work without asking on it (5.35).
-            siteOpen: true,
+            // With a site open, as in the editor, an app can work without asking on it (5.35).
+            siteOpen,
           }),
       },
     );

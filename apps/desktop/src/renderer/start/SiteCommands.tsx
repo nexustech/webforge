@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { BriefOutcome } from "../../shared/ipc/ai.js";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
-import type { NewSiteRequest, ProjectApi, ProjectResult } from "../../shared/ipc/project.js";
+import type { NewSiteRequest, ProjectResult } from "../../shared/ipc/project.js";
 import type { TemplateSummary, TemplatesApi } from "../../shared/ipc/templates.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { disposers } from "../editor/disposers.js";

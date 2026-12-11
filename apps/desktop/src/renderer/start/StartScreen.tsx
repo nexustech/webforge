@@ -23,12 +23,10 @@ import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js
 import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { AppInfo, RecentSite } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
-import { AiAppsCommand } from "../ai-apps/index.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { HelpCommands, openHelpWith } from "../help/index.js";
+import { openHelpWith } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { registerAppSettings, SettingsHost } from "../settings/index.js";
-import { AboutDialog } from "../shell/AboutDialog.js";
 import { AppMark } from "../shell/AppMark.js";
 import {
   CommandRegistryProvider,
@@ -38,10 +36,11 @@ import {
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "../shell/commands.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
-import { ShortcutSheet } from "../shell/ShortcutSheet.js";
 import { useShownTheme } from "../shell/shown-theme.js";
 import { TitleBar } from "../shell/TitleBar.js";
+import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { watchUpdates } from "../updates/index.js";
+import { connectStartAreas } from "./areas.js";
 import {
   isSiteOpening,
   openSiteWith,
@@ -78,6 +77,7 @@ export type StartScreenProps = {
  */
 export function StartScreen({ info, preferences, api, restart, locale }: StartScreenProps) {
   const [registry] = useState(createCommandRegistry);
+  const [windowDialogs] = useState(createWindowDialogs);
   // Unknown until main first answers: neither the welcome nor the list shows before then, so a
   // returning user never sees the first start's welcome flash past (#456 review).
   const [recent, setRecent] = useState<readonly RecentSite[]>();
@@ -87,6 +87,11 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   const { project } = api;
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
+  // The shell's Help items and AI apps, as the editor's window lists them (#2008): no site is open.
+  useEffect(
+    () => connectStartAreas({ api, commands: registry, windowDialogs, info, siteOpen: false }),
+    [api, registry, windowDialogs, info],
+  );
 
   // File › Settings… with the app's own parts (#1016): its look, devices and updates can be set
   // before any site is open. A new appearance shows at once, as in the editor.
@@ -318,8 +323,6 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
             </main>
           </div>
         </div>
-        {/* First, so it heads the Help menu: F1, and the help pages in Search Commands (5.4b). */}
-        <HelpCommands help={api.help} />
         <SiteCommands
           example
           api={api}
@@ -327,10 +330,8 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
           recent={{ sites: recent, changed: relist }}
           {...(restart === undefined ? {} : { restart })}
         />
-        <AboutDialog info={info} />
-        <AiAppsCommand mcp={api.mcp} clipboard={api.clipboard} />
         <SettingsHost registry={settings} site={false} />
-        <ShortcutSheet />
+        <WindowDialogs registry={windowDialogs} />
         <Toaster theme={theme} />
       </TooltipProvider>
     </CommandRegistryProvider>

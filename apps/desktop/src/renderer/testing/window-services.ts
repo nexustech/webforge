@@ -17,6 +17,7 @@ export function windowServicesForTest(
     preferences: createPreferencesStore(),
     settings: createSettingsRegistry(),
     info: { name: "Webforge", version: "0.0.0" },
+    siteOpen: true,
     siteUiState: undefined,
     windowDialogs: createWindowDialogs(),
     ...window,

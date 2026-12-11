@@ -9,10 +9,9 @@ import {
   DialogTitle,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { createElement, useEffect, useState } from "react";
+import { createElement } from "react";
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import { AppMark } from "./AppMark.js";
-import { useCommandRegistry } from "./command-context.js";
 import { registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { CommandRegistry } from "./commands.js";
@@ -50,29 +49,6 @@ export function registerAbout(
         },
       }),
   });
-}
-
-/**
- * About {appName} as the start screen draws it, registering its own command until the start
- * screen takes the shell's (#2008).
- */
-export function AboutDialog({ info }: { readonly info: AppInfo }) {
-  const registry = useCommandRegistry();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => registry.register({ ...aboutCommand(), run: () => setOpen(true) }), [registry]);
-
-  return (
-    <AboutDialogView
-      info={info}
-      open={open}
-      onOpenChange={setOpen}
-      onShowLicences={() => {
-        setOpen(false);
-        registry.run(COMMAND_IDS.licences);
-      }}
-    />
-  );
 }
 
 /** About's dialog itself: the app's icon (#454), name and version, and its licences' button. */

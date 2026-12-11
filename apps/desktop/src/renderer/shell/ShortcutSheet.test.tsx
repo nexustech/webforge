@@ -205,11 +205,20 @@ describe("filterSheet", () => {
   });
 });
 
-/** The sheet as the editor's window registers it (#2007), drawn with the window's dialogs. */
-function EditorSheet({ registry }: { readonly registry: CommandRegistry }) {
+/**
+ * The sheet as a window registers it (#2007), drawn with the window's dialogs: the editor's, with a
+ * site open, unless `siteOpen` says it's the start screen's (#2008).
+ */
+function EditorSheet({
+  registry,
+  siteOpen = true,
+}: {
+  readonly registry: CommandRegistry;
+  readonly siteOpen?: boolean;
+}) {
   const [dialogs] = useState(() => {
     const made = createWindowDialogs();
-    registerShortcutSheet({ commands: registry, windowDialogs: made });
+    registerShortcutSheet({ commands: registry, windowDialogs: made }, siteOpen);
     return made;
   });
   return <WindowDialogs registry={dialogs} />;
@@ -244,6 +253,22 @@ describe("ShortcutSheet", () => {
     const view = within(sheet).getByRole("region", { name: "View" });
     expect(within(view).getByText("Keyboard Shortcuts").nextSibling?.textContent).toBe("?");
     remove();
+  });
+
+  it("lists only the commands' keys with no site open, as on the start screen (#2008)", () => {
+    const registry = registryWith(false);
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <EditorSheet registry={registry} siteOpen={false} />
+      </CommandRegistryProvider>,
+    );
+    act(() => void registry.run(COMMAND_IDS.shortcuts));
+    const sheet = screen.getByRole("dialog", { name: "Keyboard Shortcuts" });
+    expect(
+      within(sheet)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Editing", "View"]);
   });
 
   it("filters by a search, says how many it found or that none match, and Esc clears it before closing", () => {
