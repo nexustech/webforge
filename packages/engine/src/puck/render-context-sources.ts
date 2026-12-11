@@ -101,3 +101,74 @@ export function splitRenderContext(context: RenderContext): {
   // Each key went where its type says: the map is checked against both types above.
   return { parts: parts as CanvasParts, bindings: bindings as SiteBindings };
 }
+
+/**
+ * The canvas's own parts of its render context, which a static page the engine draws
+ * (`staticPage`: the site's picture in the Recent list, #1175) leaves out (#1975): the editor's
+ * hints, empty images and previews, the post its page shows, and what is found again for each page
+ * drawn (its main heading, its Header joined to its first section, a first section under the
+ * Header's band, #2311). A part added to `RenderContext` fails to compile until it's marked here.
+ */
+export const EDIT_ONLY = {
+  navigation: false,
+  pageLinks: false,
+  link: false,
+  href: false,
+  image: false,
+  emptyImage: true,
+  emptyEmbed: false,
+  previews: true,
+  looks: false,
+  animations: false,
+  darkGrounds: false,
+  rawCustomCode: false,
+  cookieSettings: false,
+  pinned: false,
+  thanksPage: false,
+  netlifyForms: false,
+  firstSection: false,
+  pageHeading: true,
+  joinedHeader: true,
+  belowHeader: true,
+  item: true,
+  emptyItem: true,
+  pageAddress: true,
+  posts: false,
+  setting: false,
+  emptySetting: true,
+  openingHours: false,
+  socialProfiles: false,
+  logo: false,
+  logoOnDark: false,
+  socialHint: true,
+  language: false,
+  siteText: false,
+  formService: false,
+  formHint: true,
+  elementHint: true,
+} as const satisfies Record<keyof RenderContext, boolean>;
+
+/** `parts` and `bindings` as a static page's render context: without the {@link EDIT_ONLY} ones. */
+export function staticContext(
+  parts: CanvasParts,
+  bindings: SiteBindings,
+): Omit<RenderContext, "navigation"> & Partial<Pick<RenderContext, "navigation">> {
+  const context: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries({ ...parts, ...bindings })) {
+    if ((EDIT_ONLY as Record<string, boolean>)[key] !== true) context[key] = value;
+  }
+  // Each part left is one `RenderContext` has: the parts and bindings are its two halves.
+  return context as RenderContext;
+}
+
+/** A change to the canvas's parts: a part given a value takes it, one given `undefined` goes. */
+export type PartsChange = { readonly [Key in keyof CanvasParts]?: CanvasParts[Key] | undefined };
+
+/** `parts` with `change` made (#1975): what each setter of the engine does to its own parts. */
+export function withParts(parts: CanvasParts, change: PartsChange): CanvasParts {
+  const next: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(parts)) if (!(key in change)) next[key] = value;
+  for (const [key, value] of Object.entries(change)) if (value !== undefined) next[key] = value;
+  // The parts kept, and the changed ones given values: each a part of `CanvasParts` already.
+  return next as CanvasParts;
+}
