@@ -3,11 +3,10 @@ import type { CanvasEngine } from "@webforge/engine";
 import { type DisabledReasonText, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { type ComponentType, useEffect, useRef, useState } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 import type { EditorOverlayProps } from "../editor/editor-overlays.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, renameLayer, renameRefusal, shownLayer } from "../editor/layers.js";
+import type { DialogRequest } from "../shell/dialog-request.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { ElementMenu } from "./ElementMenu.js";
 
@@ -93,16 +92,16 @@ export function CanvasElementMenu({
  * holds, which F2 sets too (`LayerRenaming`).
  */
 export function canvasElementMenuOverlay(
-  renaming: StoreApi<Layer | null>,
+  renaming: DialogRequest<Layer>,
 ): ComponentType<EditorOverlayProps> {
   return function ElementMenuOverlay({ engine, session }: EditorOverlayProps) {
-    const layer = useStore(renaming);
+    const asked = renaming.useOpen();
     return (
       <CanvasElementMenu
         engine={engine}
         session={session}
-        renaming={layer}
-        onRenamingChange={(next) => renaming.setState(next, true)}
+        renaming={asked?.value ?? null}
+        onRenamingChange={(next) => (next === null ? renaming.close() : renaming.open(next))}
       />
     );
   };

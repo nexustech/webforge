@@ -1,5 +1,6 @@
 import type { CanvasEngine } from "@webforge/engine";
 import { type ComponentType, useSyncExternalStore } from "react";
+import { DialogErrorBoundary } from "../shell/DialogErrorBoundary.js";
 import type { EditorSession } from "./editor-session.js";
 import { createRegistry, type Registry } from "./registry.js";
 
@@ -18,6 +19,12 @@ type EditorOverlay = {
   /** Unique: "elementMenu". */
   readonly id: string;
   readonly component: ComponentType<EditorOverlayProps>;
+  /**
+   * Closes it in its area's state, as its own Cancel does: what its error's message does once
+   * closed (#2007), so it's drawn anew, closed. An overlay that keeps its state in itself needs
+   * none: drawn anew, it starts closed.
+   */
+  readonly close?: () => void;
 };
 
 /** The overlays the editor's areas register (#2006): the editor draws each with {@link EditorOverlays}. */
@@ -28,14 +35,25 @@ export function createEditorOverlays(): EditorOverlayRegistry {
   return createRegistry<EditorOverlay>("overlay");
 }
 
-/** Draws every overlay registered in `registry`, once each, in the order they were registered. */
+/**
+ * Draws every overlay registered in `registry`, once each, in the order they were registered, each
+ * inside its own error boundary (#2007), as the window's dialogs are (#1320): an error in one says
+ * so in a message the person closes, which draws it anew, and the editor keeps working.
+ */
 export function EditorOverlays({
   registry,
   engine,
   session,
 }: { readonly registry: EditorOverlayRegistry } & EditorOverlayProps) {
   const overlays = useSyncExternalStore(registry.subscribe, registry.list, registry.list);
-  return overlays.map(({ id, component: Overlay }) => (
-    <Overlay key={id} engine={engine} session={session} />
+  return overlays.map(({ id, component: Overlay, close }) => (
+    <DialogErrorBoundary key={id} close={close ?? noClose}>
+      <Overlay engine={engine} session={session} />
+    </DialogErrorBoundary>
   ));
+}
+
+/** An overlay's close when it keeps its state in itself: drawing it anew is enough. */
+function noClose(): void {
+  // Nothing in its area to close.
 }

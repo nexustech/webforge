@@ -162,11 +162,15 @@ Every dialog ends with the same footer (#1444), so the eye learns it once:
 
 ### Window dialogs
 
-A dialog an area opens from anywhere (Theme Studio), not from inside one of its panels, is drawn once by the window: `windowDialogs.register({ id, component })` from a window area (`shell/window-dialogs.tsx`), its open state kept by the area (a store it makes as it registers). A dialog a panel opens for itself stays in that panel.
+A dialog an area opens from anywhere (Theme Studio), not from inside one of its panels, is drawn once by the window: `windowDialogs.register({ id, component, close })` from a window area (`shell/window-dialogs.tsx`). Each is drawn inside its own error boundary, whose message closes it through `close` (#1320). A dialog a panel opens for itself stays in that panel.
+
+- **Its open state** is a `DialogRequest` (`shell/dialog-request.ts`, #2007): `createDialogRequest<T>()` gives `open(value)`, `close()`, `current()`, and the hook `useOpen()`, which is `{ value }` while it's open and `null` while it's closed. `T` is what it opens with, such as the page and tab Page Settings opens on; a dialog that only opens and closes has none.
+- **A dialog its own command opens** takes one call: `registerCommandDialog({ commands, windowDialogs }, { id, command, render })` (`shell/command-dialog.ts`). It registers the dialog and the command, whose `run` opens it, and returns one remover. `render({ open, close })` draws the dialog. Pass a `request` you made to open it from somewhere else too, as AI apps' toast does.
+- **A dialog with more state than open or closed** keeps its own store: the phone preview's status, Download and bundle's question, the tour.
 
 ### Editor overlays
 
-What an area draws over or beside the canvas (the element menu, a text's link popover, the assistant's rewrite, the shared section's name dialog) is an overlay: `overlays.register({ id, component })` from an editor area (`editor/editor-overlays.tsx`), whose `component` the editor draws once, with `engine` (the canvas engine while one is mounted, else `null`) and `session`. It draws them in the order they register, with `Editor.tsx` importing none of them (#2006). What opens one from elsewhere is a service its area provides, as `SharedSectionNamingRequest` (set by the Add panel and the shared-section commands) and `LayerRenaming` (set by F2 and the element menu's Rename) are; the overlay follows its store. The window dialogs and the overlays share `createRegistry` (`editor/registry.ts`).
+What an area draws over or beside the canvas (the element menu, a text's link popover, the assistant's rewrite, the shared section's name dialog) is an overlay: `overlays.register({ id, component })` from an editor area (`editor/editor-overlays.tsx`), whose `component` the editor draws once, with `engine` (the canvas engine while one is mounted, else `null`) and `session`. It draws them in the order they register, with `Editor.tsx` importing none of them (#2006). What opens one from elsewhere is a `DialogRequest` service its area provides, as `SharedSectionNamingRequest` (opened by the Add panel and the shared-section commands) and `LayerRenaming` (opened by F2 and the element menu's Rename) are; the overlay follows it with `useOpen()`. Each overlay is drawn inside its own error boundary (#2007), as a window dialog is: closing its message calls the overlay's `close`, where its area keeps its state, and draws it anew, closed. The window dialogs and the overlays share `createRegistry` (`editor/registry.ts`).
 
 ## Commands
 

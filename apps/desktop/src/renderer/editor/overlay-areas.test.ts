@@ -52,23 +52,26 @@ describe("the areas that draw over the canvas (#2006)", () => {
   it("forgets the layer it was renaming as the element menu goes, so a new editor asks nothing", () => {
     const { remove, use } = overlaysOf(area("elementMenu"));
     const renaming = use(LayerRenaming);
-    renaming.setState(
-      { id: "heading-1", kind: "Heading", name: undefined, hidden: false, children: [] },
-      true,
-    );
+    renaming.open({
+      id: "heading-1",
+      kind: "Heading",
+      name: undefined,
+      hidden: false,
+      children: [],
+    });
 
     remove();
 
-    expect(renaming.getState()).toBeNull();
+    expect(renaming.current()).toBeNull();
   });
 
   it("forgets the shared section it was naming as its commands go, so a new editor asks nothing", () => {
     const { remove, use } = overlaysOf(area("sharedSectionCommands"));
     const naming = use(SharedSectionNamingRequest);
-    naming.setState({ kind: "save", suggested: "Hero" }, true);
+    naming.open({ kind: "save", suggested: "Hero" });
 
     remove();
 
-    expect(naming.getState()).toBeNull();
+    expect(naming.current()).toBeNull();
   });
 });
