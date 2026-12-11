@@ -18,7 +18,7 @@ import {
   EmptyState,
 } from "@webforge/editor-ui";
 import { languageName, reason, t } from "@webforge/i18n";
-import { createElement, useId, useState } from "react";
+import { useId, useState } from "react";
 import {
   type DiagnosticCount,
   isDiagnosticCount,
@@ -28,13 +28,8 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import type { AppApi } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
-import {
-  type CommandDialogContext,
-  type CommandDialogProps,
-  registerCommandDialog,
-  useEachOpen,
-} from "./command-dialog.js";
-import { COMMAND_IDS, isCommandId } from "./command-ids.js";
+import { type CommandDialogProps, useEachOpen } from "./command-dialog.js";
+import { isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
 
 /** The summary's sections, in the order the window shows them: note 22 §4's groups. */
@@ -262,24 +257,8 @@ export type DiagnosticsWindowProps = CommandDialogProps & {
   >;
 };
 
-/**
- * Help › Diagnostics… (5.41, BD-2), which the Help menu and the command palette both list: it shows
- * the summary as main reads it each time it opens. Registered by the shell (#2007), so it's there
- * with no site open.
- */
-export function registerDiagnostics(
-  ctx: CommandDialogContext,
-  api: DiagnosticsWindowProps["api"],
-): () => void {
-  return registerCommandDialog(ctx, {
-    id: "diagnostics",
-    command: { id: COMMAND_IDS.diagnostics, label: t("command.diagnostics"), menu: "help" },
-    render: (props) => createElement(DiagnosticsWindow, { ...props, api }),
-  });
-}
-
 /** The summary, read again each time it opens. */
-function DiagnosticsWindow({ open, onOpenChange, opened, api }: DiagnosticsWindowProps) {
+export function DiagnosticsWindow({ open, onOpenChange, opened, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
   const [status, setStatus] = useState<DiagnosticsStatus | null>(null);

@@ -9,7 +9,8 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { countWords, type DiagnosticsWindowProps, registerDiagnostics } from "./Diagnostics.js";
+import { countWords, type DiagnosticsWindowProps } from "./Diagnostics.js";
+import { registerDiagnostics } from "./diagnostics-command.js";
 import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);

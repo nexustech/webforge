@@ -1,7 +1,7 @@
 import { disposers } from "../editor/disposers.js";
 import { registerHelpCommands } from "../help/HelpCommands.js";
 import { registerAbout } from "./AboutDialog.js";
-import { registerDiagnostics } from "./Diagnostics.js";
+import { registerDiagnostics } from "./diagnostics-command.js";
 import { registerLicences } from "./OpenSourceLicences.js";
 import { registerShortcutSheet } from "./ShortcutSheet.js";
 import type { ShellArea } from "./shell-context.js";
