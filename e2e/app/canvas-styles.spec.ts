@@ -1,33 +1,56 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Locator, Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // The canvas shows the page with the site's own CSS (1.12): Tailwind and daisyUI compiled by the
 // export pipeline, injected into the canvas iframe, and nothing from the editor's own styles.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeAll(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator(".site-heading")).toBeVisible();
 });
 
-test.afterAll(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const canvasFrame = () => {
   const frame = page.frames().find((f) => f !== page.mainFrame());
   if (frame === undefined) throw new Error("No canvas iframe");
   return frame;
 };
 
+/** The text of the canvas's stylesheets, as its frame holds them now. */
+const canvasSheets = () =>
+  canvasFrame().evaluate(() =>
+    [...document.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n"),
+  );
+
+/**
+ * Adds a Hero from the Add panel, and waits until the canvas's sheet has been recompiled for the
+ * classes it brought: changed since before the Hero, and holding daisyUI's `.hero` rule, which the
+ * starter page's sheet hasn't. The button's own style can't show it: the starter page's buttons put
+ * daisyUI's `.btn` in the sheet already, and a Hero with no link draws its button disabled.
+ */
+async function addRecompiledHero(): Promise<Locator> {
+  const before = await canvasSheets();
+  await editor(page).addFromPanel("Sections", "Hero");
+  const button = canvas().locator(".btn-primary");
+  await expect(button).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const now = await canvasSheets();
+        return now !== before && /\.hero\s*\{/.test(now);
+      },
+      { message: "The canvas's sheet, recompiled for the Hero's .hero rule" },
+    )
+    .toBe(true);
+  return button;
+}
+
 test.describe("site CSS on the canvas", () => {
   test("styles the page with the site's Tailwind classes and fonts", async () => {
-    await waitForCanvas(page);
     const heading = canvas().locator(".site-heading");
 
     // text-4xl, and md:text-5xl at the Desktop width.
@@ -50,14 +73,9 @@ test.describe("site CSS on the canvas", () => {
   });
 
   test("styles a daisyUI button added to the page", async () => {
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("button", { name: "Hero", exact: true })
-      .click();
-    const button = canvas().locator(".btn-primary");
-    await expect(button).toBeVisible();
+    const button = await addRecompiledHero();
 
-    // Recompiled for the classes the Hero brought: daisyUI's button, in the theme's primary colour.
+    // daisyUI's button, styled by the recompiled sheet.
     await expect
       .poll(() => button.evaluate((element) => getComputedStyle(element).backgroundColor))
       .not.toMatch(/^(rgba\(0, 0, 0, 0\)|transparent)$/);
@@ -66,6 +84,9 @@ test.describe("site CSS on the canvas", () => {
   });
 
   test("lets nothing from the editor's own styles into the canvas", async () => {
+    // Checked after a recompile too, as when the file shared one app and this test followed the
+    // one above.
+    await addRecompiledHero();
     const leaks = await canvasFrame().evaluate(() => ({
       linkedStylesheets: document.querySelectorAll('link[rel="stylesheet"]').length,
       editorRules: [...document.querySelectorAll("style")].filter((style) =>

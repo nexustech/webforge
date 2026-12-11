@@ -4,7 +4,7 @@ import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob, PublishOutcome } from "../shared/export-worker-protocol.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import type { ExportRunner } from "./export-worker-client.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
@@ -148,9 +148,9 @@ function handlers({
   const fake = fakeIpc();
   registerPublishRun(fake.ipc, trustedSender, deps);
   const publish = (replaceOtherSite = false) =>
-    fake.invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, { replaceOtherSite });
+    fake.invoke(publishChannels.publish, SESSION, to.id, OPERATION, { replaceOtherSite });
   const republish = (id = versionId) =>
-    fake.invoke(ipcContract.publishSite, SESSION, to.id, OPERATION, {
+    fake.invoke(publishChannels.publish, SESSION, to.id, OPERATION, {
       replaceOtherSite: false,
       versionId: id,
     });
@@ -397,7 +397,7 @@ describe("Publish (4.5, ADR 0018)", () => {
     });
     const publishing = cancelled.publish();
     await vi.waitFor(() => expect(cancelled.runner.publish).toHaveBeenCalled());
-    expect(await cancelled.invoke(ipcContract.publishCancel, OPERATION)).toBeNull();
+    expect(await cancelled.invoke(publishChannels.cancel, OPERATION)).toBeNull();
     expect(await publishing).toEqual({ status: "cancelled" });
     expect(cancelled.store.listVersions()).toEqual([]);
   });
@@ -412,11 +412,11 @@ describe("Publish (4.5, ADR 0018)", () => {
 
   it("opens only where a publish of its own went live (Open, 4.5)", async () => {
     const { invoke, publish, openExternal } = handlers();
-    expect(await invoke(ipcContract.publishOpenLive, OPERATION)).toBe(false);
+    expect(await invoke(publishChannels.openLive, OPERATION)).toBe(false);
     await publish();
-    expect(await invoke(ipcContract.publishOpenLive, OPERATION)).toBe(true);
+    expect(await invoke(publishChannels.openLive, OPERATION)).toBe(true);
     expect(openExternal).toHaveBeenCalledWith("https://rosas.example/");
-    expect(await invoke(ipcContract.publishOpenLive, "2e3f4051-6c7d-4e8f-9091-a1b2c3d4e5f6")).toBe(
+    expect(await invoke(publishChannels.openLive, "2e3f4051-6c7d-4e8f-9091-a1b2c3d4e5f6")).toBe(
       false,
     );
     expect(openExternal).toHaveBeenCalledOnce();
@@ -430,7 +430,7 @@ describe("Publish (4.5, ADR 0018)", () => {
     const { invoke } = handlers();
     expect(
       await invoke(
-        ipcContract.publishSite,
+        publishChannels.publish,
         SESSION,
         "0b9a8f6e-3c2d-4e1f-8a7b-6c5d4e3f2a10",
         OPERATION,

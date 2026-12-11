@@ -1,19 +1,19 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Click text and type (LF-17, #1178, the UX/UI review's F6): with an element selected whose own
 // content is text, typing a character starts editing it with that character, a second click on its
 // text places the caret there, and Enter in Layers edits it too. Single-key shortcuts still work on
 // an element with no text of its own.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window, its app launched and closed for each test (test.ts).
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator("h1")).toHaveText("Welcome to our business");
   // A Hero after the starter page's Section: its heading is its own text.
   await left().getByRole("tab", { name: "Add", exact: true }).click();
@@ -34,15 +34,11 @@ test.beforeEach(async () => {
   await expect(page.locator('[data-slot="hover-card-content"]')).toHaveCount(0);
 });
 
-test.afterEach(async () => {
-  await app?.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
+const canvas = () => page.frameLocator(CANVAS_FRAME);
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const right = () => page.getByRole("region", { name: RIGHT_PANELS });
 const heroHeading = () => canvas().locator(".site-hero h1, .site-hero h2").first();
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editor(page).undoSteps;
 const sheet = () => page.getByRole("dialog", { name: "Keyboard Shortcuts" });
 /** The selected element's bar on the canvas (Puck's action bar). */
 const actionBar = () => canvas().locator('[class*="_ActionBar_"]').first();
@@ -59,15 +55,14 @@ async function selectHeroAwayFromText() {
   await expect
     .poll(
       () =>
-        page.evaluate(() => {
+        page.evaluate((frame) => {
           const active = document.activeElement;
-          if (active === document.querySelector(".editor__canvas iframe"))
-            return "the canvas frame";
+          if (active === document.querySelector(frame)) return "the canvas frame";
           if (active === null) return "nothing";
           // What has it instead, so a failure says (#20).
           const classes = active.getAttribute("class");
           return `${active.tagName.toLowerCase()}${classes === null ? "" : ` (${classes})`}`;
-        }),
+        }, CANVAS_FRAME),
       { message: "the canvas frame has the keyboard's focus" },
     )
     .toBe("the canvas frame");

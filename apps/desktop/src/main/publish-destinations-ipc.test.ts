@@ -4,7 +4,9 @@ import { type FileTransferDestination, PUBLISH_DESTINATIONS_MAX } from "@webforg
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type IpcRequest, type IpcResponse, ipcContract } from "../shared/ipc-contract.js";
+import type { PublishApi } from "../shared/ipc/publish.js";
+import { publishChannels } from "../shared/ipc/publish.js";
+import type { ResponseOf } from "../shared/ipc-api.js";
 import { createCredentialStore, type SecretCipher } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type DestinationsDeps, registerDestinationHandlers } from "./publish-destinations-ipc.js";
@@ -60,15 +62,15 @@ function handlers({ keychain = true, readOnly = false, siteOpen = true } = {}) {
     keys: { get: (handle) => keys.get(handle) },
     test,
   });
-  type Save = IpcRequest<"publishSaveDestination">;
+  type Save = Parameters<PublishApi["saveDestination"]>;
   const save = (draft: Save[1], signIn: Save[2], trust: Save[3] = { hostKey: HOST_KEY }) =>
-    fake.invoke(ipcContract.publishSaveDestination, SESSION, draft, signIn, trust);
-  const list = () => fake.invoke(ipcContract.publishDestinations, SESSION);
+    fake.invoke(publishChannels.saveDestination, SESSION, draft, signIn, trust);
+  const list = () => fake.invoke(publishChannels.destinations, SESSION);
   return { store, path, credentials, secrets, invoke: fake.invoke, save, list, test };
 }
 
 /** The id of the destination a save gave back. */
-function savedId(result: IpcResponse<"publishSaveDestination">): string {
+function savedId(result: ResponseOf<typeof publishChannels.saveDestination>): string {
   if (result.status !== "saved") throw new Error(`Not saved: ${result.status}`);
   return result.destination.id;
 }
@@ -162,7 +164,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
     const [destination] = store.readMeta("publishDestinations");
 
-    expect(await invoke(ipcContract.publishRemoveDestination, SESSION, id)).toEqual({
+    expect(await invoke(publishChannels.removeDestination, SESSION, id)).toEqual({
       status: "removed",
     });
     expect(await list()).toEqual({ status: "listed", destinations: [] });
@@ -208,7 +210,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     });
     expect(await marked()).toEqual([first]);
     // Removed since: no one is marked, and the dialog gives the first its primary.
-    expect(await invoke(ipcContract.publishRemoveDestination, SESSION, first)).toEqual({
+    expect(await invoke(publishChannels.removeDestination, SESSION, first)).toEqual({
       status: "removed",
     });
     expect(await marked()).toEqual([]);
@@ -262,9 +264,9 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
   it("tests a saved destination with its sign-in, only as it was saved (S2)", async () => {
     const { save, invoke, test } = handlers();
     const id = savedId(await save({ name: "My host", settings: sftp }, { password: PASSWORD }));
-    type TestSaved = IpcRequest<"publishTestSavedDestination">;
+    type TestSaved = Parameters<PublishApi["testSavedDestination"]>;
     const testSaved = (settings: TestSaved[2], trust: TestSaved[3] = { hostKey: HOST_KEY }) =>
-      invoke(ipcContract.publishTestSavedDestination, SESSION, id, settings, trust);
+      invoke(publishChannels.testSavedDestination, SESSION, id, settings, trust);
 
     expect(await testSaved({ ...sftp, folder: "/shop" })).toEqual({ ok: true });
     expect(test).toHaveBeenCalledExactlyOnceWith(
@@ -279,7 +281,7 @@ describe("the destinations' calls (4.4a, ADR 0018 §2)", () => {
     });
     expect(
       await invoke(
-        ipcContract.publishTestSavedDestination,
+        publishChannels.testSavedDestination,
         SESSION,
         "6e7f8091-2b3c-4d4e-9f50-6b7c8d9e0f1a",
         sftp,
