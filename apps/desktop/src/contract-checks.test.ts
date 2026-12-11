@@ -16,57 +16,125 @@ const recordsIn = (source: string, map: string): string[] => {
   return [...block.matchAll(/:\s*(\w+Channels)\b/g)].flatMap((match) => match[1] ?? []);
 };
 
-/** What a `/` follows when it opens a regular expression rather than dividing. */
-const BEFORE_REGEX = new Set(["", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";"]);
+/** What a `/` follows when it opens a regular expression rather than dividing: a character… */
+const REGEX_AFTER = new Set([..."(,=:[!&|?{};+-*%<>~^"]);
 
-/** Where the literal opened by the quote at `start` ends: just past its closing quote. */
-function quotedEnd(source: string, start: number): number {
-  const quote = source[start];
-  let at = start + 1;
-  while (at < source.length && source[at] !== quote) at += source[at] === "\\" ? 2 : 1;
-  return at + 1;
-}
-
-/** Where the regular expression opened at `start` ends: past its closing `/` and its flags. */
-function regexEnd(source: string, start: number): number {
-  let at = start + 1;
-  let inClass = false;
-  while (at < source.length && (inClass || source[at] !== "/") && source[at] !== "\n") {
-    if (source[at] === "\\") at += 1;
-    else if (source[at] === "[") inClass = true;
-    else if (source[at] === "]") inClass = false;
-    at += 1;
-  }
-  at += 1;
-  while (/\w/.test(source[at] ?? "")) at += 1;
-  return at;
-}
+/** …or a keyword (`return /'/.test(s)`). */
+const REGEX_AFTER_WORD = new Set([
+  "return",
+  "typeof",
+  "case",
+  "void",
+  "delete",
+  "throw",
+  "in",
+  "of",
+  "yield",
+  "await",
+  "else",
+  "instanceof",
+  "new",
+]);
 
 /**
  * `source` without its comments, so a commented-out line counts for nothing. It reads the source
- * as a scanner would: a `//` or `/*` inside a string, a template or a regular expression (an
- * address's `file:///`) isn't a comment, and a `/*` inside a line comment opens nothing.
+ * as a scanner would: a `//` or `/*` inside a string, a template (its `${…}` read as code) or a
+ * regular expression (an address's `file:///`) isn't a comment, and a `/*` inside a line comment
+ * opens nothing. Where it can't be sure of its reading (a quote or a regular expression still open
+ * at the end of its line, a comment or a template at the end of the file), it throws rather than
+ * risk counting a call that's commented out.
  */
 function withoutComments(source: string): string {
-  let kept = "";
   let at = 0;
-  while (at < source.length) {
-    const two = source.slice(at, at + 2);
-    if (two === "//") {
-      const end = source.indexOf("\n", at);
-      at = end === -1 ? source.length : end;
-    } else if (two === "/*") {
-      const end = source.indexOf("*/", at + 2);
-      at = end === -1 ? source.length : end + 2;
-    } else {
-      const char = source[at] ?? "";
-      const isQuote = char === '"' || char === "'" || char === "`";
-      const isRegex = char === "/" && BEFORE_REGEX.has(kept.trimEnd().at(-1) ?? "");
-      const end = isQuote ? quotedEnd(source, at) : isRegex ? regexEnd(source, at) : at + 1;
-      kept += source.slice(at, end);
-      at = end;
+  let kept = "";
+  const misread = (what: string): never => {
+    const line = source.slice(0, at).split("\n").length;
+    throw new Error(`contract-checks can't read this source: ${what} on line ${line}`);
+  };
+  const regexMayStart = (): boolean => {
+    const before = kept.trimEnd();
+    const word = /(?:^|[^\w$.])(\w+)$/.exec(before)?.[1];
+    return (
+      before === "" || REGEX_AFTER.has(before.at(-1) ?? "") || REGEX_AFTER_WORD.has(word ?? "")
+    );
+  };
+  /** Keeps the string opened at `at`, which a newline or the file's end leaves open. */
+  const quoted = (): void => {
+    const quote = source[at];
+    const start = at;
+    at += 1;
+    while (source[at] !== quote) {
+      if (at >= source.length || source[at] === "\n") misread(`a ${quote} string left open`);
+      at += source[at] === "\\" ? 2 : 1;
     }
-  }
+    at += 1;
+    kept += source.slice(start, at);
+  };
+  /** Keeps the regular expression opened at `at`, with its flags. */
+  const regex = (): void => {
+    const start = at;
+    let inClass = false;
+    at += 1;
+    while (inClass || source[at] !== "/") {
+      if (at >= source.length || source[at] === "\n") misread("a regular expression left open");
+      if (source[at] === "\\") at += 1;
+      else if (source[at] === "[") inClass = true;
+      else if (source[at] === "]") inClass = false;
+      at += 1;
+    }
+    at += 1;
+    while (/[\w$]/.test(source[at] ?? "")) at += 1;
+    kept += source.slice(start, at);
+  };
+  /** Keeps the template opened at `at`, reading each `${…}` in it as code. */
+  const template = (): void => {
+    kept += "`";
+    at += 1;
+    while (source[at] !== "`") {
+      if (at >= source.length) misread("a template left open");
+      if (source.startsWith("${", at)) {
+        kept += "${";
+        at += 2;
+        code(true);
+        kept += "}";
+        at += 1;
+      } else {
+        const step = source[at] === "\\" ? 2 : 1;
+        kept += source.slice(at, at + step);
+        at += step;
+      }
+    }
+    kept += "`";
+    at += 1;
+  };
+  /** Keeps code without its comments, to the file's end or, `inPlaceholder`, its closing `}`. */
+  const code = (inPlaceholder: boolean): void => {
+    let depth = 0;
+    while (at < source.length) {
+      const char = source[at] ?? "";
+      if (source.startsWith("//", at)) {
+        const end = source.indexOf("\n", at);
+        at = end === -1 ? source.length : end;
+      } else if (source.startsWith("/*", at)) {
+        const end = source.indexOf("*/", at + 2);
+        if (end === -1) misread("a comment left open");
+        at = end + 2;
+      } else if (char === '"' || char === "'") quoted();
+      else if (char === "`") template();
+      else if (char === "/" && regexMayStart()) regex();
+      else {
+        if (char === "{") depth += 1;
+        if (char === "}") {
+          if (inPlaceholder && depth === 0) return;
+          depth -= 1;
+        }
+        kept += char;
+        at += 1;
+      }
+    }
+    if (inPlaceholder) misread("a template's ${ left open");
+  };
+  code(false);
   return kept;
 }
 
@@ -108,6 +176,34 @@ describe("every call's contract checks (#1987)", () => {
       "prefsChannels",
       "themesChannels",
     ]);
+  });
+
+  // From PR 2351's re-check: each line once opened a "string" at its lone quote, which ran on
+  // over the next line, so the commented-out call below it counted.
+  it.each([
+    ["a regular expression after return", "return /'/.test(s);"],
+    ["a regular expression after =>", 'const f = (s) => /"/.test(s);'],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a template's `${…}`, as source text the scanner reads
+    ["a quote in a template's ${…}", 'const t = `${"`"}`;'],
+  ])("reads %s as one, and counts no commented-out call after it", (_, line) => {
+    const source = [
+      line,
+      '// describeChannels("z", zChannels);',
+      'describeChannels("a", aChannels);',
+    ].join("\n");
+
+    expect(coveredIn(source)).toEqual(["aChannels"]);
+  });
+
+  it.each([
+    ["a quote it reads as a string's start", "if (ok) /'/.test(s);"],
+    ["a string with no end", 'const s = "open;'],
+    ["a comment with no end", "/* describeChannels"],
+    ["a template with no end", "const t = `open;"],
+  ])("throws at %s, rather than guess", (_, line) => {
+    const source = [line, '// describeChannels("z", zChannels);'].join("\n");
+
+    expect(() => coveredIn(source)).toThrow("contract-checks can't read this source");
   });
 
   it("runs describeChannels for every record the contract lists, so a moved call keeps its checks", () => {
