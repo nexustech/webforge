@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { appEvents } from "../shared/ipc/app.js";
+import type { EventArgs } from "../shared/ipc-event.js";
 import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
@@ -99,5 +100,12 @@ describe("createSiteSwitch", () => {
     const tellWindow: NonNullable<SiteSwitchOptions["tellWindow"]> = () => undefined;
     // @ts-expect-error: another domain's event isn't the window's to be told here.
     tellWindow(appEvents.flushRequest);
+  });
+
+  it("tells the window events that carry nothing, as it sends them with no arguments (#1986)", () => {
+    // Over a union of events, sendEvent's arguments are the union of their tuples, so a project
+    // event with arguments would compile sent with none. This fails first.
+    type Told = Parameters<NonNullable<SiteSwitchOptions["tellWindow"]>>[0];
+    expectTypeOf<EventArgs<Told>>().toEqualTypeOf<[]>();
   });
 });

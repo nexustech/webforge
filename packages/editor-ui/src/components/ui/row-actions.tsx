@@ -176,30 +176,79 @@ export function RowActions({
         </DropdownMenuContent>
       </DropdownMenu>
       {menu !== undefined && (
-        <DropdownMenu
-          modal={false}
-          open={menu.at !== null}
-          onOpenChange={(open) => {
-            if (!open) menu.close();
-          }}
-        >
-          <MenuPointTrigger at={menu.at} />
-          {/* Named as its button is: the point it opens from has no name to lend it. */}
-          <DropdownMenuContent
-            align="start"
-            aria-label={label}
-            aria-labelledby={undefined}
-            onCloseAutoFocus={(event) => {
-              onCloseAutoFocus?.(event);
-              if (event.defaultPrevented) return;
-              event.preventDefault();
-              menu.restoreFocus();
-            }}
-          >
-            <RowItems render={items} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        // Named as its button is: the point it opens from has no name to lend it.
+        <PointMenu
+          menu={menu}
+          label={label}
+          items={items}
+          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+        />
       )}
     </span>
+  );
+}
+
+/** Props of {@link PointMenu}. */
+export type PointMenuProps = {
+  /** Its opener, from {@link useRowMenus}: the thing right-clicked gets `menu.onContextMenu`. */
+  readonly menu: RowMenu;
+  /** The menu's name: the point it opens from has none to lend it. */
+  readonly label: string;
+  /** Its items, called only while it's open. */
+  readonly items: () => ReactNode;
+  readonly onCloseAutoFocus?: (event: Event) => void;
+};
+
+/**
+ * Whether something took the focus as the menu closed: a field clicked, another menu's button.
+ * When it closes from inside (an item chosen, Escape), its content has gone by now, and the focus
+ * with it, to the page's body: nothing else has it (#1975).
+ */
+function focusTaken(event: Event): boolean {
+  const content = event.currentTarget;
+  const document = (content instanceof Node ? content.ownerDocument : null) ?? globalThis.document;
+  const active = document.activeElement;
+  return (
+    active !== null &&
+    active !== document.body &&
+    !(content instanceof Node && content.contains(active))
+  );
+}
+
+/**
+ * The right-click menu of something with no "…" button (#1975): the Add panel's items, the Edit
+ * panel's groups and fields. It opens at the pointer, or below the thing from the keyboard
+ * (Shift+F10, the Menu key), as a `DropdownMenu`, so it closes as every other menu does
+ * (`useMenuClosing`, #689). It gives the focus back to what had it, unless a press or the focus
+ * outside closed it, which keeps the focus where it went. A row with a "…" button uses
+ * {@link RowActions}, which draws this for its right-click.
+ */
+export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuProps) {
+  return (
+    <DropdownMenu
+      modal={false}
+      open={menu.at !== null}
+      onOpenChange={(open) => {
+        if (!open) menu.close();
+      }}
+    >
+      <MenuPointTrigger at={menu.at} />
+      <DropdownMenuContent
+        align="start"
+        aria-label={label}
+        aria-labelledby={undefined}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          // Closed by a press or the focus elsewhere, which keeps it: a field clicked, or another
+          // menu's button, whose menu would close as the focus left it (#1975).
+          if (focusTaken(event)) return;
+          menu.restoreFocus();
+        }}
+      >
+        <RowItems render={items} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

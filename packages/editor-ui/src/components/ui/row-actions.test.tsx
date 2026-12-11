@@ -1,8 +1,19 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenuItem } from "./dropdown-menu.js";
-import { menuPointOf, QUIET_CONTROL_CLASSES, RowActions, useRowMenus } from "./row-actions.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./dropdown-menu.js";
+import {
+  menuPointOf,
+  PointMenu,
+  QUIET_CONTROL_CLASSES,
+  RowActions,
+  useRowMenus,
+} from "./row-actions.js";
 
 afterEach(cleanup);
 
@@ -136,5 +147,120 @@ describe("a row's items", () => {
     expect(items).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Actions for “About”" }));
     expect(items).toHaveBeenCalled();
+  });
+});
+
+/** Two things with a right-click menu and no "…" button, as the Add panel's items are. */
+function Items({ onFavour = () => {} }: { readonly onFavour?: (name: string) => void }) {
+  const menus = useRowMenus();
+  return (
+    <>
+      <input aria-label="Search" />
+      {/* Another menu beside them, as a row's "…" is. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger>More</DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="More">
+          <DropdownMenuItem>Rename…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {["FAQ", "Hero"].map((name) => (
+        <div key={name}>
+          <button type="button" onContextMenu={menus.of(name).onContextMenu}>
+            {name}
+          </button>
+          <PointMenu
+            menu={menus.of(name)}
+            label={name}
+            items={() => (
+              <DropdownMenuItem onSelect={() => onFavour(name)}>Add to Favourites</DropdownMenuItem>
+            )}
+          />
+        </div>
+      ))}
+    </>
+  );
+}
+
+describe("a right-click's menu with no button (#1975)", () => {
+  it("opens at the pointer, named for what was right-clicked, and runs the item chosen", async () => {
+    const user = userEvent.setup();
+    const onFavour = vi.fn();
+    render(<Items onFavour={onFavour} />);
+
+    // No button of its own: only the other menu's and the two things are buttons.
+    expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual([
+      "More",
+      "FAQ",
+      "Hero",
+    ]);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Hero" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+    expect(screen.getByRole("menu", { name: "Hero" })).toBeTruthy();
+    await user.click(screen.getByRole("menuitem", { name: "Add to Favourites" }));
+
+    expect(onFavour).toHaveBeenCalledExactlyOnceWith("Hero");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("opens one at a time, from the keyboard too, and gives the focus back as it closes", async () => {
+    const user = userEvent.setup();
+    render(<Items />);
+    const faq = screen.getByRole("button", { name: "FAQ" });
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Hero" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+    faq.focus();
+
+    // Shift+F10 on FAQ: its menu replaces Hero's.
+    fireEvent.contextMenu(faq, { button: 0, clientX: 0, clientY: 0 });
+    expect(screen.getAllByRole("menu").map((menu) => menu.getAttribute("aria-label"))).toEqual([
+      "FAQ",
+    ]);
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(faq);
+  });
+
+  it("leaves the focus where a press outside put it, rather than taking it back (#1975)", async () => {
+    const user = userEvent.setup();
+    const onFavour = vi.fn();
+    render(<Items onFavour={onFavour} />);
+    const hero = screen.getByRole("button", { name: "Hero" });
+    hero.focus();
+    fireEvent.contextMenu(hero, { button: 2, clientX: 40, clientY: 12 });
+    expect(screen.getByRole("menu", { name: "Hero" })).toBeTruthy();
+
+    // A click in the search box closes the menu, and the typing goes there.
+    const search = screen.getByRole("textbox", { name: "Search" });
+    await user.click(search);
+    await user.keyboard("faq");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(search);
+    expect((search as HTMLInputElement).value).toBe("faq");
+    expect(onFavour).not.toHaveBeenCalled();
+  });
+
+  it("leaves another menu opened after it open, rather than taking the focus from it (#1975)", async () => {
+    const user = userEvent.setup();
+    render(<Items />);
+    const hero = screen.getByRole("button", { name: "Hero" });
+    hero.focus();
+    fireEvent.contextMenu(hero, { button: 2, clientX: 40, clientY: 12 });
+
+    await user.click(screen.getByRole("button", { name: "More" }));
+    // Past the closing menu's own focus handling, which runs as its content goes.
+    await new Promise((settled) => setTimeout(settled, 50));
+
+    expect(screen.queryByRole("menu", { name: "Hero" })).toBeNull();
+    const more = screen.getByRole("menu", { name: "More" });
+    expect(more.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(hero);
   });
 });
