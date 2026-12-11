@@ -1,6 +1,7 @@
 import type { IpcMain } from "electron";
+import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { ElementClipboard } from "./clipboard.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { importMediaFiles } from "./media-import.js";
 import { importFilesAt } from "./media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
@@ -19,28 +20,28 @@ export function registerClipboardHandlers(
   /** Puts a secret on the system clipboard, out of its history, for a minute. */
   copySecret: (secret: string) => Promise<void>,
 ): void {
-  registerIpcHandler(ipc, "writeClipboard", isTrustedSender, (sessionId, elements) => {
-    const reason = session.staleReason(sessionId);
-    return reason === undefined
-      ? clipboard.write(session.forSession(sessionId), elements)
-      : { status: "failed", reason };
-  });
-  registerIpcHandler(ipc, "readClipboard", isTrustedSender, (sessionId) => {
-    const reason = session.staleReason(sessionId);
-    if (reason !== undefined) return { status: "failed", reason };
-    // Reading the clipboard waits: what it stores, it stores only if the site is still open.
-    const site = session.forSession(sessionId);
-    return clipboard.read(site, {
-      files: (paths) => importFilesAt(site, paths),
-      image: (file) => importMediaFiles(site, [file]),
-    });
-  });
-  registerIpcHandler(ipc, "copyText", isTrustedSender, (text) => {
-    writeText(text);
-    return null;
-  });
-  registerIpcHandler(ipc, "copySecret", isTrustedSender, async (secret) => {
-    await copySecret(secret);
-    return null;
+  registerDomain(ipc, isTrustedSender, clipboardChannels, {
+    write: (sessionId, elements) => {
+      const reason = session.staleReason(sessionId);
+      return reason === undefined
+        ? clipboard.write(session.forSession(sessionId), elements)
+        : { status: "failed", reason };
+    },
+    read: (sessionId) => {
+      const reason = session.staleReason(sessionId);
+      if (reason !== undefined) return { status: "failed", reason };
+      // Reading the clipboard waits: what it stores, it stores only if the site is still open.
+      const site = session.forSession(sessionId);
+      return clipboard.read(site, {
+        files: (paths) => importFilesAt(site, paths),
+        image: (file) => importMediaFiles(site, [file]),
+      });
+    },
+    copyText: (text) => {
+      writeText(text);
+    },
+    copySecret: async (secret) => {
+      await copySecret(secret);
+    },
   });
 }

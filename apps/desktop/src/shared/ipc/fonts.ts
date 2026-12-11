@@ -1,6 +1,7 @@
 import { fontRefSchema } from "@webforge/model";
 import { FONT_CATEGORIES, fontFileNameSchema, fontIdSchema } from "@webforge/themes/font-plan";
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 
 /** At most this many fonts are listed: Fontsource has about 2,100. */
 const MAX_FONTS = 5_000;
@@ -78,13 +79,13 @@ export type FontDownloadResult = z.infer<typeof downloadResultSchema>;
 /** IPC channels of the `fonts` domain (`fonts:*`). */
 export const fontsChannels = {
   /** The bundled fonts and the ones downloaded on this computer, for the font picker. */
-  listFonts: {
+  list: {
     channel: "fonts:list",
     request: z.tuple([]),
     response: z.array(installedFontSchema).max(MAX_FONTS),
   },
   /** Fontsource's fonts the app may use (*Browse all fonts*); the list is kept for a week. */
-  browseFonts: {
+  browse: {
     channel: "fonts:browse",
     request: z.tuple([]),
     response: browseResultSchema,
@@ -93,19 +94,12 @@ export const fontsChannels = {
    * Downloads a font once (PH2-8): its Latin and Latin Extended files, each checked against the
    * SHA-256 its package lists, kept in the user's data so it works offline from then on.
    */
-  downloadFont: {
+  download: {
     channel: "fonts:download",
     request: z.tuple([fontIdSchema]),
     response: downloadResultSchema,
   },
 } as const;
 
-/** `window.webforge.fonts`. */
-export interface FontsApi {
-  /** The fonts the computer has: bundled, then downloaded. */
-  list(): Promise<InstalledFont[]>;
-  /** The fonts there are to download. */
-  browse(): Promise<FontBrowseResult>;
-  /** Downloads the font with Fontsource id `id`, or answers it at once if the computer has it. */
-  download(id: string): Promise<FontDownloadResult>;
-}
+/** `window.webforge.fonts`. One method for each of its calls (#1987). */
+export type FontsApi = ApiOf<typeof fontsChannels>;

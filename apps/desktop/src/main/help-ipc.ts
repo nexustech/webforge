@@ -1,6 +1,7 @@
 import type { IpcMain } from "electron";
+import { helpChannels, helpWindowChannels } from "../shared/ipc/help.js";
 import type { HelpWindows } from "./help-window.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
 
 /**
@@ -14,17 +15,22 @@ export function registerHelpHandlers(
   help: Pick<HelpWindows, "open" | "isHelpPage">,
   openExternal: (url: string) => Promise<void>,
 ): void {
-  registerIpcHandler(ipc, "helpOpen", isEditorPage, (target) => {
-    help.open(target);
-    return true;
-  });
-  registerIpcHandler(ipc, "helpOpenExternal", help.isHelpPage, async (url) => {
-    try {
-      await openExternal(url);
+  registerDomain(ipc, isEditorPage, helpChannels, {
+    open: (target) => {
+      help.open(target);
       return true;
-    } catch (error) {
-      logFailure("Webforge could not open a help page's link", error);
-      return false;
-    }
+    },
+  });
+  // The Help window's own calls, from its page only.
+  registerDomain(ipc, help.isHelpPage, helpWindowChannels, {
+    openExternal: async (url) => {
+      try {
+        await openExternal(url);
+        return true;
+      } catch (error) {
+        logFailure("Webforge could not open a help page's link", error);
+        return false;
+      }
+    },
   });
 }

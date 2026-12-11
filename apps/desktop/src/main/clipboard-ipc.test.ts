@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import {
   createElementClipboard,
   type ElementClipboard,
@@ -57,10 +57,10 @@ describe("registerClipboardHandlers (1.25)", () => {
     const fake = clipboard();
     const { invoke } = handlers(fake, session);
 
-    await expect(invoke(ipcContract.writeClipboard, SESSION, elements)).resolves.toEqual({
+    await expect(invoke(clipboardChannels.write, SESSION, elements)).resolves.toEqual({
       status: "copied",
     });
-    await expect(invoke(ipcContract.readClipboard, SESSION)).resolves.toEqual({ status: "empty" });
+    await expect(invoke(clipboardChannels.read, SESSION)).resolves.toEqual({ status: "empty" });
     expect(fake.write).toHaveBeenCalledWith(site, elements);
     expect(fake.read).toHaveBeenCalledWith(site, expect.any(Object));
   });
@@ -69,31 +69,31 @@ describe("registerClipboardHandlers (1.25)", () => {
     const writeText = vi.fn();
     const { invoke, invokeRaw } = handlers(clipboard(), session, writeText);
 
-    expect(await invoke(ipcContract.copyText, ".p-4 { padding: 1rem; }")).toBeNull();
+    expect(await invoke(clipboardChannels.copyText, ".p-4 { padding: 1rem; }")).toBeNull();
     expect(writeText).toHaveBeenCalledWith(".p-4 { padding: 1rem; }");
-    await expect(invokeRaw(ipcContract.copyText, 42)).rejects.toThrow(IPC_FAILED);
+    await expect(invokeRaw(clipboardChannels.copyText, 42)).rejects.toThrow(IPC_FAILED);
   });
 
   it("copies a secret, an AI app's key, through the secret clipboard (4.9)", async () => {
     const copySecret = vi.fn(async () => undefined);
     const { invoke } = handlers(clipboard(), session, vi.fn(), copySecret);
 
-    expect(await invoke(ipcContract.copySecret, "k".repeat(43))).toBeNull();
+    expect(await invoke(clipboardChannels.copySecret, "k".repeat(43))).toBeNull();
     expect(copySecret).toHaveBeenCalledWith("k".repeat(43));
-    await expect(invoke(ipcContract.copySecret, "")).rejects.toThrow(IPC_FAILED);
-    await expect(invoke(ipcContract.copySecret, "k".repeat(257))).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(clipboardChannels.copySecret, "")).rejects.toThrow(IPC_FAILED);
+    await expect(invoke(clipboardChannels.copySecret, "k".repeat(257))).rejects.toThrow(IPC_FAILED);
   });
 
   it("refuses a renderer loaded for a site another one has replaced (R6)", async () => {
     const fake = clipboard();
     const { invoke } = handlers(fake, session);
 
-    await expect(invoke(ipcContract.writeClipboard, LATE, elements)).resolves.toEqual({
+    await expect(invoke(clipboardChannels.write, LATE, elements)).resolves.toEqual({
       status: "failed",
       reason: "stale-session",
     });
     // A paste can import images into the open site: refused as well.
-    await expect(invoke(ipcContract.readClipboard, LATE)).resolves.toEqual({
+    await expect(invoke(clipboardChannels.read, LATE)).resolves.toEqual({
       status: "failed",
       reason: "stale-session",
     });
@@ -123,7 +123,7 @@ describe("registerClipboardHandlers (1.25)", () => {
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const pasted = invoke(ipcContract.readClipboard, opened.project.sessionId);
+    const pasted = invoke(clipboardChannels.read, opened.project.sessionId);
     await project.create(join(dir, "Florist.wforge"));
     answer({ kind: "image", png: PNG });
 

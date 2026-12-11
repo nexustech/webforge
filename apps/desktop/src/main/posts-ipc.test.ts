@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { POST_FILE_BYTES_MAX, POST_FILES_MAX } from "../shared/ipc/posts.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { POST_FILE_BYTES_MAX, POST_FILES_MAX, postsChannels } from "../shared/ipc/posts.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import { chooseAndReadPostFiles, type PostsParts, registerPostsHandlers } from "./posts-ipc.js";
@@ -21,7 +20,7 @@ function setUp() {
 
 describe("Import Posts… in main (6.10b)", () => {
   it("reads the files chosen as text, by name, without a byte-order mark", async () => {
-    expect(await setUp().invoke(ipcContract.postsChooseFiles)).toEqual({
+    expect(await setUp().invoke(postsChannels.chooseFiles)).toEqual({
       status: "chosen",
       files: [{ name: "a.md", text: "# /posts/a.md" }],
     });
@@ -50,7 +49,7 @@ describe("Import Posts… in main (6.10b)", () => {
 
   it("refuses a renderer it does not trust", async () => {
     await expect(
-      setUp().invokeFrom("https://elsewhere.example/", ipcContract.postsChooseFiles),
+      setUp().invokeFrom("https://elsewhere.example/", postsChannels.chooseFiles),
     ).rejects.toThrow(IPC_FAILED);
   });
 });
