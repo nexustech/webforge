@@ -41,8 +41,14 @@ export type ResponseOf<E extends IpcEntry> = z.output<E["response"]>;
  */
 export type ArgsOf<E extends IpcEntry> =
   RequestOf<E> extends infer A extends readonly unknown[]
-    ? { [I in keyof A]: A[I] extends readonly unknown[] ? Readonly<A[I]> : A[I] }
+    ? { [I in keyof A]: ReadonlyArg<A[I]> }
     : never;
+
+/**
+ * An argument with its arrays and tuples readonly, an optional or nullable one's too: a naked type
+ * parameter, so the condition distributes over a union (`string[] | undefined`).
+ */
+type ReadonlyArg<T> = T extends readonly unknown[] ? Readonly<T> : T;
 
 /** The method `window.webforge` gives `entry`. */
 type MethodOf<E extends IpcEntry> = (...args: ArgsOf<E>) => Promise<ResponseOf<E>>;

@@ -65,7 +65,7 @@ describe("registerIpcHandler", () => {
   });
 });
 
-describe("registerIpcHandler's failures (R4, #237)", () => {
+describe("a failed call, registered by name or by domain (R4, #237)", () => {
   const PATH = "/home/rosa/Sites/Bakery";
   /** A Node fs error, which names the path it failed on. */
   const fsError = () =>

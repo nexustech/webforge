@@ -33,9 +33,9 @@ export type HelpTarget = z.infer<typeof helpTargetSchema>;
 export const helpThemeSchema = z.enum(["dark", "light"]);
 
 /**
- * IPC channels of the `help` domain (`help:*`), between the main process and two renderers: the
- * editor window opens Help, and the Help window (5.4b, HP-10) opens a page on the web in the
- * browser. Each renderer may call only its own (`main/help-window.ts`).
+ * The editor window's IPC calls of the `help` domain (`help:*`): it opens Help. The Help window's
+ * own call (5.4b, HP-10) is in {@link helpWindowChannels}, never here: each renderer may call only
+ * its own (`main/help-window.ts`).
  */
 export const helpChannels = {
   /**
