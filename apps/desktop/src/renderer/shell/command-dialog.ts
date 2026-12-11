@@ -16,6 +16,14 @@ export type CommandDialogProps = {
   readonly open: boolean;
   /** Closes it, as its own Cancel or Escape does. */
   readonly close: () => void;
+  /** Opens or closes it, as a dialog's `onOpenChange` says. */
+  readonly onOpenChange: (open: boolean) => void;
+};
+
+/** Where {@link registerCommandDialog} registers the dialog and its command. */
+export type CommandDialogContext = {
+  readonly commands: Pick<CommandRegistry, "register">;
+  readonly windowDialogs: Pick<WindowDialogRegistry, "register">;
 };
 
 /**
@@ -25,10 +33,7 @@ export type CommandDialogProps = {
  * from somewhere else (a toast's button); one is made if not.
  */
 export function registerCommandDialog(
-  ctx: {
-    readonly commands: Pick<CommandRegistry, "register">;
-    readonly windowDialogs: Pick<WindowDialogRegistry, "register">;
-  },
+  ctx: CommandDialogContext,
   {
     id,
     command,
@@ -46,9 +51,10 @@ export function registerCommandDialog(
   },
 ): () => void {
   const close = () => request.close();
+  const onOpenChange = (open: boolean) => (open ? request.open() : request.close());
   function CommandDialog() {
     const open = request.useOpen() !== null;
-    return render({ open, close });
+    return render({ open, close, onOpenChange });
   }
   CommandDialog.displayName = `CommandDialog(${id})`;
   return disposers(

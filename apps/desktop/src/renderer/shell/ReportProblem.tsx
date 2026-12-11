@@ -13,7 +13,11 @@ import { reason, t } from "@webforge/i18n";
 import { createElement, useEffect, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
-import { type CommandDialogProps, registerCommandDialog } from "./command-dialog.js";
+import {
+  type CommandDialogContext,
+  type CommandDialogProps,
+  registerCommandDialog,
+} from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import type { PreferencesStore } from "./preferences-store.js";
 
@@ -201,7 +205,7 @@ const nextPaint = () =>
  * it. Registered with the window (#2007), so it's there with no site open.
  */
 export function registerReportProblem(
-  ctx: Parameters<typeof registerCommandDialog>[0],
+  ctx: CommandDialogContext,
   needs: ReportProblemNeeds,
 ): () => void {
   return registerCommandDialog(ctx, {

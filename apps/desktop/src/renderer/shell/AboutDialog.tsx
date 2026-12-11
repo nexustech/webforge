@@ -39,13 +39,11 @@ export function registerAbout(
   return registerCommandDialog(ctx, {
     id: "about",
     command: aboutCommand(),
-    render: ({ open, close }) =>
+    render: ({ open, close, onOpenChange }) =>
       createElement(AboutDialogView, {
         info,
         open,
-        onOpenChange: (next) => {
-          if (!next) close();
-        },
+        onOpenChange,
         onShowLicences: () => {
           close();
           void ctx.commands.run(COMMAND_IDS.licences);

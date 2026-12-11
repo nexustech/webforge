@@ -12,7 +12,7 @@ import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { createElement, useEffect, useId, useRef, useState } from "react";
 import { useCommandRegistry, useCommands } from "./command-context.js";
-import { registerCommandDialog } from "./command-dialog.js";
+import { type CommandDialogContext, registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { SheetGroups } from "./SheetGroups.js";
 import { OTHER_SHORTCUTS } from "./shortcut-standard.js";
@@ -28,18 +28,12 @@ const shortcutsCommand = () => ({
  * Help › Keyboard Shortcuts, and `?` (F-ED-27), as the editor's window registers it (#2007): its
  * shortcuts and the editor's own keys, saving, text and Layers.
  */
-export function registerShortcutSheet(ctx: Parameters<typeof registerCommandDialog>[0]) {
+export function registerShortcutSheet(ctx: CommandDialogContext) {
   return registerCommandDialog(ctx, {
     id: "shortcuts",
     command: shortcutsCommand(),
-    render: ({ open, close }) =>
-      createElement(ShortcutSheetDialog, {
-        open,
-        onOpenChange: (next) => {
-          if (!next) close();
-        },
-        others: OTHER_SHORTCUTS,
-      }),
+    render: ({ open, onOpenChange }) =>
+      createElement(ShortcutSheetDialog, { open, onOpenChange, others: OTHER_SHORTCUTS }),
   });
 }
 

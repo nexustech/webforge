@@ -28,7 +28,11 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import type { AppApi } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { useCommandRegistry } from "./command-context.js";
-import { type CommandDialogProps, registerCommandDialog } from "./command-dialog.js";
+import {
+  type CommandDialogContext,
+  type CommandDialogProps,
+  registerCommandDialog,
+} from "./command-dialog.js";
 import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import { nameWords } from "./diagnostic-names.js";
 
@@ -263,7 +267,7 @@ export type DiagnosticsWindowProps = CommandDialogProps & {
  * with no site open.
  */
 export function registerDiagnostics(
-  ctx: Parameters<typeof registerCommandDialog>[0],
+  ctx: CommandDialogContext,
   api: DiagnosticsWindowProps["api"],
 ): () => void {
   return registerCommandDialog(ctx, {
@@ -274,7 +278,7 @@ export function registerDiagnostics(
 }
 
 /** The summary, read again each time it opens. */
-function DiagnosticsWindow({ open, close, api }: DiagnosticsWindowProps) {
+function DiagnosticsWindow({ open, onOpenChange, api }: DiagnosticsWindowProps) {
   const registry = useCommandRegistry();
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null | undefined>(undefined);
   const [status, setStatus] = useState<DiagnosticsStatus | null>(null);
@@ -307,9 +311,7 @@ function DiagnosticsWindow({ open, close, api }: DiagnosticsWindowProps) {
   return (
     <DiagnosticsDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) close();
-      }}
+      onOpenChange={onOpenChange}
       diagnostics={diagnostics}
       status={status}
       // A logged name, so text: one that names no command has no label (#2002).

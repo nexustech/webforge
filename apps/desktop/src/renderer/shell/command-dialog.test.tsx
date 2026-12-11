@@ -63,6 +63,28 @@ describe("a command that opens a dialog (#2007)", () => {
     expect(screen.queryByText("About is open")).toBeNull();
   });
 
+  it("opens and closes as the dialog's onOpenChange says", () => {
+    const ctx = setUp();
+    const request = createDialogRequest();
+    let change: (open: boolean) => void = () => undefined;
+    act(() => {
+      registerCommandDialog(ctx, {
+        id: "about",
+        command: { id: COMMAND_IDS.about, label: "About" },
+        render: ({ open, onOpenChange }) => {
+          change = onOpenChange;
+          return open ? <p>About is open</p> : null;
+        },
+        request,
+      });
+    });
+    act(() => change(true));
+    expect(screen.getByText("About is open")).toBeDefined();
+    act(() => change(false));
+    expect(request.current()).toBeNull();
+    expect(screen.queryByText("About is open")).toBeNull();
+  });
+
   it("takes both away with its one remover, and registers again after (StrictMode)", () => {
     const ctx = setUp();
     const register = () =>
