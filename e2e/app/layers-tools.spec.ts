@@ -3,7 +3,7 @@ import { COMPONENT, componentSelector } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { settledFit } from "./canvas-click.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp } from "./launch.js";
+import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { chooseFromSubmenu } from "./menus.js";
 import { settled } from "./settled.js";
@@ -22,6 +22,9 @@ test.beforeEach(async () => {
   page = await app.firstWindow();
   // A launch's first page, which a busy runner can take longer to draw (ADR 0014).
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING, { timeout: OPEN_WAIT });
+  // And its cover gone: the heading's text is there before the site's styles, and a right-click
+  // while the cover is up lands on it, opening no menu (#2340).
+  await waitForCanvas(page);
 });
 
 test.afterEach(async () => {

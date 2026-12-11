@@ -680,7 +680,9 @@ export const CANVAS_START_TIMEOUT_MS = 30_000;
  * - The styles and fonts change the layout when they arrive (a heading set in its font is wider or
  *   narrower), so clicks, hovers, drags and measurements wait for them.
  * - The cover takes the clicks until then: a click on the canvas lands on it and selects nothing
- *   (#1101). A forced click or `page.mouse` doesn't wait for it, as an ordinary click does.
+ *   (#1101). No click waits for it: an ordinary click on an element in the canvas's frame checks
+ *   only that frame, so it lands on the cover over the frame too (#2340), as a forced click or
+ *   `page.mouse` does.
  *
  * Like the launch, the wait doesn't count against the running test's timeout (#1582).
  */
