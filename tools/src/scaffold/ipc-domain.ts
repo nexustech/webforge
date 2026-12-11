@@ -1,6 +1,6 @@
-// `pnpm scaffold ipc-domain` (#1985): an IPC contract, its preload API and main's handler,
-// registered, and its channel listed as the open site's or the app's. Imported as
-// `@webforge/tools/scaffold/ipc-domain`.
+// `pnpm scaffold ipc-domain` (#1985): an IPC contract keyed by method, with its API and its
+// contract test, main's handlers, registered, and its channel listed as the open site's or the
+// app's (#1987). Imported as `@webforge/tools/scaffold/ipc-domain`.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -29,7 +29,7 @@ function listChannel(text: string, channel: string, reach: IpcReach): string {
       );
 }
 
-/** `pnpm scaffold ipc-domain`: a contract, its preload API and main's handler, registered. */
+/** `pnpm scaffold ipc-domain`: a contract keyed by method, its test and main's handler, registered. */
 export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | undefined): Plan {
   const { pascal, camel: domain } = names;
   if (domain !== names.file)
@@ -43,7 +43,6 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
   const contract = `${shared}/ipc/${domain}.ts`;
   if (existsSync(join(root, contract)))
     throw new Error(`${contract} exists already: pick another name`);
-  const call = `${domain}Status`;
   const channel = `${domain}:status`;
   const handlers = `register${pascal}Handlers`;
   const { site } = reach;
@@ -51,49 +50,44 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
     files: {
       [contract]: [
         'import { z } from "zod";',
+        'import type { ApiOf } from "../ipc-api.js";',
         ...(site ? ['import { sessionIdSchema } from "./project.js";'] : []),
         "",
         `/** Whether the ${domain} domain is ready: say what the renderer asks the main process for. */`,
         "const statusSchema = z.strictObject({ ready: z.boolean() });",
         "",
-        `/** See {@link ${domain}Channels}' \`${call}\`. */`,
-        `type ${pascal}Status = z.infer<typeof statusSchema>;`,
-        "",
-        `/** IPC channels of the \`${domain}\` domain (\`${domain}:*\`). Each one's arguments are checked. */`,
+        "/**",
+        ` * IPC channels of the \`${domain}\` domain (\`${domain}:*\`), keyed by the method name its API gives`,
+        " * each (#1987). Each one's arguments are checked.",
+        " */",
         `export const ${domain}Channels = {`,
         site
           ? "  /** Whether it is ready, for the opening of the site the window was loaded for. */"
           : "  /** Whether it is ready. */",
-        `  ${call}: {`,
+        "  status: {",
         `    channel: "${channel}",`,
         `    request: z.tuple([${site ? "sessionIdSchema" : ""}]),`,
         "    response: statusSchema,",
         "  },",
         "} as const;",
         "",
-        `/** \`window.webforge.${domain}\`. */`,
-        `export interface ${pascal}Api {`,
-        "  /** Whether it is ready. */",
-        `  status(${site ? "session: string" : ""}): Promise<${pascal}Status>;`,
-        "}",
+        `/** \`window.webforge.${domain}\`: one method for each of its calls (#1987). */`,
+        `export type ${pascal}Api = ApiOf<typeof ${domain}Channels>;`,
         "",
       ].join("\n"),
-      [`apps/desktop/src/preload/api/${domain}.ts`]: [
-        `import type { ${pascal}Api } from "../../shared/ipc/${domain}.js";`,
-        'import type { Call } from "./call.js";',
+      // Every record of calls gets the contract kit's checks (anti-pattern 32).
+      [`${shared}/ipc/${domain}.test.ts`]: [
+        'import { describeChannels } from "./contract-kit.test-helper.js";',
+        `import { ${domain}Channels } from "./${domain}.js";`,
         "",
-        `/** \`window.webforge.${domain}\`. */`,
-        `export const ${domain}Api = (call: Call): ${pascal}Api => ({`,
-        site
-          ? `  status: (session) => call("${call}", session),`
-          : `  status: () => call("${call}"),`,
-        "});",
+        `describeChannels("${domain}", ${domain}Channels);`,
         "",
       ].join("\n"),
       [`apps/desktop/src/main/${domain}-ipc.ts`]: [
         'import type { IpcMain } from "electron";',
+        `import { ${domain}Channels } from "../shared/ipc/${domain}.js";`,
         'import type { AppFeature } from "./app-feature.js";',
-        'import { registerIpcHandler } from "./ipc.js";',
+        'import { registerDomain } from "./ipc.js";',
         "",
         `/** Registers the \`${domain}\` IPC calls: say what the main process does for them. */`,
         `export function ${handlers}(`,
@@ -104,15 +98,17 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
               "  /** Whether `session` is the opening of the site open in the window. */",
               "  isOpen: (session: string) => boolean,",
               "): void {",
-              `  registerIpcHandler(ipc, "${call}", isTrustedSender, (session) => {`,
-              "    // A call for a site a hand-off has replaced is refused (R6, #663).",
-              '    if (!isOpen(session)) throw new Error("Not the site open in the window");',
-              "    return { ready: true };",
+              `  registerDomain(ipc, isTrustedSender, ${domain}Channels, {`,
+              "    status: (session) => {",
+              "      // A call for a site a hand-off has replaced is refused (R6, #663).",
+              '      if (!isOpen(session)) throw new Error("Not the site open in the window");',
+              "      return { ready: true };",
+              "    },",
               "  });",
             ]
           : [
               "): void {",
-              `  registerIpcHandler(ipc, "${call}", isTrustedSender, () => ({ ready: true }));`,
+              `  registerDomain(ipc, isTrustedSender, ${domain}Channels, { status: () => ({ ready: true }) });`,
             ]),
         "}",
         "",
@@ -126,7 +122,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
       ].join("\n"),
       [`apps/desktop/src/main/${domain}-ipc.test.ts`]: [
         'import { describe, expect, it } from "vitest";',
-        'import { ipcContract } from "../shared/ipc-contract.js";',
+        `import { ${domain}Channels } from "../shared/ipc/${domain}.js";`,
         'import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";',
         'import { IPC_FAILED } from "./ipc.js";',
         `import { ${handlers} } from "./${domain}-ipc.js";`,
@@ -143,19 +139,19 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
         "",
         `describe("${handlers}", () => {`,
         '  it("says it is ready", async () => {',
-        `    expect(await setUp().invoke(ipcContract.${call}${site ? ", SESSION" : ""})).toEqual({ ready: true });`,
+        `    expect(await setUp().invoke(${domain}Channels.status${site ? ", SESSION" : ""})).toEqual({ ready: true });`,
         "  });",
         "",
         '  it("refuses a renderer it does not trust", async () => {',
         "    await expect(",
-        `      setUp().invokeFrom("https://elsewhere.example/", ipcContract.${call}${site ? ", SESSION" : ""}),`,
+        `      setUp().invokeFrom("https://elsewhere.example/", ${domain}Channels.status${site ? ", SESSION" : ""}),`,
         "    ).rejects.toThrow(IPC_FAILED);",
         "  });",
         ...(site
           ? [
               "",
               '  it("refuses a site a hand-off has replaced", async () => {',
-              `    await expect(setUp(false).invoke(ipcContract.${call}, SESSION)).rejects.toThrow(IPC_FAILED);`,
+              `    await expect(setUp(false).invoke(${domain}Channels.status, SESSION)).rejects.toThrow(IPC_FAILED);`,
               "  });",
             ]
           : []),
@@ -167,8 +163,6 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
       [`${shared}/ipc-contract.ts`]: [
         (text) => addImport(text, `./ipc/${domain}.js`, `${domain}Channels`),
         (text) =>
-          addEntry(text, "export const ipcContract = {", "} as const;", `...${domain}Channels,`),
-        (text) =>
           addEntry(
             text,
             "export const ipcDomains = {",
@@ -177,6 +171,16 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
           ),
       ],
       [SESSIONS_TEST]: [(text) => listChannel(text, channel, reach)],
+      // Keyed by method, so not in the flat `ipcContract` (#1987).
+      [`${shared}/ipc-contract.test.ts`]: [
+        (text) =>
+          addEntry(
+            text,
+            "const KEYED_BY_METHOD: readonly (keyof typeof domains)[] = [",
+            "];",
+            `${JSON.stringify(domain)},`,
+          ),
+      ],
       [`${shared}/webforge-api.ts`]: [
         (text) => addImport(text, `./ipc/${domain}.js`, `${pascal}Api`, true),
         (text) =>
@@ -188,12 +192,12 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
           ),
       ],
       "apps/desktop/src/preload/api.ts": [
-        (text) => addImport(text, `./api/${domain}.js`, `${domain}Api`),
+        (text) => addImport(text, `../shared/ipc/${domain}.js`, `${domain}Channels`),
         (text) =>
           insertBefore(
             text,
             "  };\n}",
-            `    ${domain}: ${domain}Api(call),\n`,
+            `    ${domain}: callsOf(callEntry, ${domain}Channels),\n`,
             text.indexOf("export function createWebforgeApi"),
           ),
       ],
@@ -212,8 +216,9 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
       ],
     },
     next: [
-      `Fill in ${contract} (the calls and their zod schemas), then main's handler and the preload's`,
-      `${domain}Api. The renderer calls it as window.webforge.${domain}.`,
+      `Fill in ${contract} (the calls, keyed by method, and their zod schemas), then main's handlers.`,
+      `The renderer calls it as window.webforge.${domain}; an event or a reshaped argument makes the`,
+      `preload's own builder (preload/api/<domain>.ts), as docs/extending.md shows.`,
       site
         ? `Each new call that reads or changes the open site takes the opening first: list it in ${SESSIONS_TEST}'s SITE_CHANNELS.`
         : `List each new call in ${SESSIONS_TEST}, with why it needn't name the opening, or as the site's.`,
