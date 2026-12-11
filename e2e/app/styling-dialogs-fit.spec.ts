@@ -1,30 +1,14 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator } from "@playwright/test";
+import { editor } from "./editor.js";
 import { expectOneScrollAreaUnder, openBothColumns, sizeWindow } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Style This… and Theme Studio at the window sizes the app supports (#1440, H3): the previews
 // beside the controls, so the controls get the dialog's height; one preview with a switch in a
 // short window; one scroll area under the pointer anywhere; each group's heading in view, with the
 // focus never hidden under one (WCAG 2.4.11). That they fit the window, as every dialog does, is
 // dialog-fit.spec.ts's to check (#1433).
-
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
 
 /** The window sizes: 960 × 600 and 1366 × 768, and 125% text in a window that leaves 960 × 600. */
 const SIZES = [
@@ -116,14 +100,18 @@ async function expectFocusClearOfHeadings(scroller: Locator, name: string): Prom
 for (const size of SIZES) {
   const at = `${size.width} × ${size.height}${size.zoom === 1 ? "" : ` at ${size.zoom * 100}% text`}`;
 
-  test(`Style This Hero gives its controls the height, its preview beside them, ${at} (H3)`, async () => {
+  test(`Style This Hero gives its controls the height, its preview beside them, ${at} (H3)`, async ({
+    app,
+    page,
+  }) => {
+    const { canvas, left, right } = editor(page);
     await sizeWindow(app, page, size);
     await openBothColumns(page);
-    await left().getByRole("tab", { name: "Add" }).click();
-    await left().getByRole("button", { name: "Hero", exact: true }).click();
-    await expect(canvas().locator(".site-hero h1")).toBeVisible();
-    await right().getByRole("tab", { name: "Style" }).click();
-    await right().getByRole("button", { name: "Style This Hero…" }).click();
+    await left.getByRole("tab", { name: "Add" }).click();
+    await left.getByRole("button", { name: "Hero", exact: true }).click();
+    await expect(canvas.locator(".site-hero h1")).toBeVisible();
+    await right.getByRole("tab", { name: "Style" }).click();
+    await right.getByRole("button", { name: "Style This Hero…" }).click();
     const dialog = page.getByRole("dialog", { name: "Style this Hero" });
 
     // The controls at least half the dialog's height (152 px before, at 960 × 600).
@@ -152,7 +140,10 @@ for (const size of SIZES) {
     await expect(dialog.getByRole("button", { name: "Change" })).toBeFocused();
   });
 
-  test(`Theme Studio's Sections and elements gives its controls the height, its preview beside them, ${at} (H3)`, async () => {
+  test(`Theme Studio's Sections and elements gives its controls the height, its preview beside them, ${at} (H3)`, async ({
+    app,
+    page,
+  }) => {
     await sizeWindow(app, page, size);
     await chooseFromMenu(app, page, "Site", "Theme Studio…");
     const dialog = page.getByRole("dialog", { name: "Theme Studio" });

@@ -50,6 +50,7 @@ export const bookingsPanelArea: Area<EditorContext> = {
 - **The canvas engine** is there only while the editor has one mounted. Use `ctx.engine.whileMounted(({ engine, connection }) => connect…)`: it connects to each engine as it mounts and undoes that as the engine goes. Flush the canvas's pending edit with `ctx.engine.flush()` before a command changes the document.
 - **Design or Content mode:** follow it with `followLayoutLock(ctx.preferences, (locked) => …)` (`shell/preferences-store.ts`). Never hold a ref for someone else to call.
 - **A build of the site** (Export, and Publish and Republish from 4.5) composes `editor/build-flow.ts` (#668): `gateOnSiteCheck(site, mode, …)` stops it on a _Must fix_ in that mode and shows Site Check; `runWithProgress(…)` runs it with its progress in a toast whose Cancel button stops it.
+- **An area with more to do than register** keeps it in a controller, `create…Controller(deps)` returning its `state`, its actions and `dispose`, tested without React, as Publish's is (`publish/publish-controller.ts`, #2007): the area then only registers what draws it and the commands. What a controller reads from main is a `Loaded<T>` in its state (`editor/loaded.ts`): loading, ready with its value, or failed.
 
 ### Services
 

@@ -1,41 +1,35 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { editor } from "./editor.js";
 import { openBothColumns, scrollingSideways } from "./fits.js";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
+import { expect, test } from "./test.js";
 
 // The Edit panel fits its fields at the default layout's width (#1007): at 1440, 1024 and 960 px,
 // no tab of it scrolls sideways for anything on the Café / Restaurant template's home page. At
 // 240 px a Hero's fields needed 278, and two colours to a row cut their names to "Sur…".
 
+// The fixture's app (test.ts), launched for each test without a site, and closed after it.
+test.use({ launch: { site: false } });
+
+/** The test's own folder, where it saves the new site. */
 let dir: string;
-let app: WebforgeApp | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-edit-panel-fit-"));
-});
+// Every item, at three widths, in two tabs: several hundred selections. Set before the fixture's
+// launch, which then adds its own time, as a test's own setTimeout after the launch wouldn't.
+test.describe.configure({ timeout: 600_000 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 /** The scrolling parts of the right column wider than they are: what scrolls sideways. */
-test("fits the Edit panel to the default width, for everything on the Café's home page", async () => {
-  // Every item, at three widths, in two tabs: several hundred selections.
-  test.setTimeout(600_000);
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  const page = await app.firstWindow();
+test("fits the Edit panel to the default width, for everything on the Café's home page", async ({
+  app,
+  page,
+}) => {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
@@ -43,8 +37,8 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
   await createFromTemplate(page, TEMPLATES[0]);
   await waitForCanvas(page);
 
-  const right = page.getByRole("region", { name: "Right panels" });
-  const tree = page.getByRole("region", { name: "Left panels" }).getByRole("tree", {
+  const right = editor(page).right;
+  const tree = editor(page).left.getByRole("tree", {
     name: "Layers",
   });
   let checked = 0;
@@ -58,10 +52,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
     await openBothColumns(page);
     // Every element, not only the sections: their rows open.
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("button", { name: "Expand all" })
-      .click();
+    await editor(page).left.getByRole("button", { name: "Expand all" }).click();
     const rows = tree.getByRole("treeitem");
     for (let index = 0; index < (await rows.count()); index += 1) {
       const item = rows.nth(index);
@@ -73,7 +64,7 @@ test("fits the Edit panel to the default width, for everything on the Café's ho
         if ((await tabButton.count()) === 0) continue;
         await tabButton.click();
         expect(
-          await scrollingSideways(page.getByRole("region", { name: "Right panels" })),
+          await scrollingSideways(editor(page).right),
           `${name}, ${tab}, at ${width} px`,
         ).toEqual([]);
         checked += 1;
