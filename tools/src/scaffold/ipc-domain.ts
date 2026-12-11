@@ -29,7 +29,10 @@ function listChannel(text: string, channel: string, reach: IpcReach): string {
       );
 }
 
-/** `pnpm scaffold ipc-domain`: a contract keyed by method, its test and main's handler, registered. */
+/**
+ * `pnpm scaffold ipc-domain`: a contract keyed by method, its test and main's handler,
+ * registered.
+ */
 export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | undefined): Plan {
   const { pascal, camel: domain } = names;
   if (domain !== names.file)
