@@ -4,6 +4,7 @@ import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
+import { editor } from "./editor.js";
 import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -49,7 +50,7 @@ test.afterEach(() => {
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
-const steps = () => page.locator(UNDO_STEP);
+const steps = () => editor(page).undoSteps;
 const currentStep = () => page.locator(`${UNDO_STEP}[aria-current="step"]`);
 
 /** Labels in the Undo History panel, newest first. */

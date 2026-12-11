@@ -1,6 +1,5 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { LEFT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // The canvas shows the page with the site's own CSS (1.12): Tailwind and daisyUI compiled by the
@@ -20,6 +19,21 @@ const canvasFrame = () => {
   if (frame === undefined) throw new Error("No canvas iframe");
   return frame;
 };
+
+/**
+ * Adds a Hero from the Add panel, and waits until the sheet recompiled for the classes it brought
+ * styles its button: in the theme's primary colour, which only daisyUI's `.btn-primary` gives. The
+ * starter page's own buttons have `.btn` already, so its other rules prove no recompile.
+ */
+async function addStyledHero(): Promise<Locator> {
+  await editor(page).addFromPanel("Sections", "Hero");
+  const button = canvas().locator(".btn-primary");
+  await expect(button).toBeVisible();
+  await expect
+    .poll(() => button.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .not.toMatch(/^(rgba\(0, 0, 0, 0\)|transparent)$/);
+  return button;
+}
 
 test.describe("site CSS on the canvas", () => {
   test("styles the page with the site's Tailwind classes and fonts", async () => {
@@ -45,29 +59,15 @@ test.describe("site CSS on the canvas", () => {
   });
 
   test("styles a daisyUI button added to the page", async () => {
-    await page
-      .getByRole("region", { name: LEFT_PANELS })
-      .getByRole("button", { name: "Hero", exact: true })
-      .click();
-    const button = canvas().locator(".btn-primary");
-    await expect(button).toBeVisible();
-
-    // Recompiled for the classes the Hero brought: daisyUI's button, in the theme's primary colour.
-    await expect
-      .poll(() => button.evaluate((element) => getComputedStyle(element).backgroundColor))
-      .not.toMatch(/^(rgba\(0, 0, 0, 0\)|transparent)$/);
+    const button = await addStyledHero();
     await expect(button).not.toHaveCSS("border-radius", "0px");
     await expect(button).toHaveCSS("cursor", "pointer");
   });
 
   test("lets nothing from the editor's own styles into the canvas", async () => {
     // Checked after a recompile too, as when the file shared one app and this test followed the
-    // one above: a Hero added, and its daisyUI button styled by the recompiled sheet.
-    await page
-      .getByRole("region", { name: LEFT_PANELS })
-      .getByRole("button", { name: "Hero", exact: true })
-      .click();
-    await expect(canvas().locator(".btn-primary")).toHaveCSS("cursor", "pointer");
+    // one above.
+    await addStyledHero();
     const leaks = await canvasFrame().evaluate(() => ({
       linkedStylesheets: document.querySelectorAll('link[rel="stylesheet"]').length,
       editorRules: [...document.querySelectorAll("style")].filter((style) =>

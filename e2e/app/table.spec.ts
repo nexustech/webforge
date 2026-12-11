@@ -9,7 +9,8 @@ import {
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
-import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS, UNDO_STEP } from "./selectors.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -393,7 +394,7 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
   const firsts = () => canvas().locator("tr.site-table-row > td:first-child");
   await expect(firsts()).toHaveText(["One", "Two", "Three"]);
   await left().getByRole("tab", { name: "Undo History" }).click();
-  const steps = page.locator(UNDO_STEP);
+  const steps = editor(page).undoSteps;
 
   // The third row, pressed on its edge (its first cell's padding, not its text, which edits),
   // dragged above the first: the drop preview shows there before it is let go.

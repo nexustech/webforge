@@ -1,5 +1,4 @@
 import { editor } from "./editor.js";
-import { UNDO_STEP } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -77,7 +76,7 @@ test("narrows an Image by dragging a grip on its edge, snapping to a width, as o
   await expect.poll(width).toBe(448);
 
   await left.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(UNDO_STEP)).toHaveText([
+  await expect(editor(page).undoSteps).toHaveText([
     "Changed Image width",
     "Changed Image width",
     "Added Image",

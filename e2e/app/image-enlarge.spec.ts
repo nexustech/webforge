@@ -145,7 +145,7 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
     .click();
   // Undo History beside it, to read each change's label.
   await left.getByRole("tab", { name: "Undo History" }).click();
-  const steps = page.locator(UNDO_STEP);
+  const steps = editor(page).undoSteps;
   const panel = page.getByRole("region", { name: RIGHT_PANELS });
   await panel.getByRole("tab", { name: "Content" }).click();
   const enlarge = panel.getByRole("switch", { name: "Open larger when clicked" });
