@@ -167,7 +167,10 @@ export const previewEvents = {
   phoneStopped: { channel: "preview:phone-stopped", args: z.tuple([]) },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.preview`: the preview server (3.2, F-PV-1). One method for each of its calls (#1987). */
+/**
+ * `window.webforge.preview`: the preview server (3.2, F-PV-1). One method for each of its calls
+ * (#1987).
+ */
 export type PreviewApi = DomainApi<
   typeof previewChannels,
   {

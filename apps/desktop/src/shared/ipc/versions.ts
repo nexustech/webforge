@@ -264,7 +264,10 @@ export const versionsEvents = {
   saved: { channel: "versions:saved", args: z.tuple([sessionIdSchema, z.uuid()]) },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.versions`: Version History (F-SITE-4, 4.6). One method for each of its calls (#1987). */
+/**
+ * `window.webforge.versions`: Version History (F-SITE-4, 4.6). One method for each of its calls
+ * (#1987).
+ */
 export type VersionsApi = DomainApi<
   typeof versionsChannels,
   {

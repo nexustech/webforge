@@ -156,8 +156,9 @@ export function registerExportHandlers(
         // The site the export is of, taken once: it reads that site's Media only (#663).
         const site = deps.site(sessionId);
         if (site.staleReason() !== undefined) return { status: "canceled" };
-        // Under way from the start, the id with it: a Cancel while the dialog is open, or while the
-        // choices wait at the store gate, stops it before anything is written. One name, one export.
+        // Under way from the start, the id with it: a Cancel while the dialog is open, or while
+        // the choices wait at the store gate, stops it before anything is written. One name, one
+        // export.
         const canceled: ExportResult = { status: "canceled" };
         return operations.run(
           operationId,
@@ -188,8 +189,8 @@ export function registerExportHandlers(
             };
             const began = performance.now();
             const outcome = await deps.runExport(snapshotOf(request), target, {
-              // A site replaced while the export runs cancels it, as Cancel would: nothing changes on
-              // disk, rather than a site written without its images.
+              // A site replaced while the export runs cancels it, as Cancel would: nothing changes
+              // on disk, rather than a site written without its images.
               readMedia: readMediaOrAbort(site, abort),
               signal,
               onProgress: (progress) => deps.sendProgress(operationId, progress),
