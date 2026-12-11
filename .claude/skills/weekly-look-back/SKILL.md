@@ -22,7 +22,7 @@ Run from the repository's root. The week runs Monday to Sunday, UTC.
 - **E2E parts' balance and headroom:** `pnpm e2e-durations --check --runs 30 --max-calls 600`. It fails when a part's slowest passing run took over 75% of its limit, or a system's headroom is unknown.
 - **Code health:** `pnpm code-health` on `main`, against the week before.
 - **PR screenshots:** `git ls-remote origin 'refs/pr-screenshots/*'` (they left `main` on 8 Dec).
-- **The machine's load:** from the load monitor's CSV, `~/.webforge-coordinator/machine-load-week.csv` (see `coordinator-resume`): minutes at 90% CPU or more, and heavy runs that overlapped.
+- **The machine's load:** from the load monitor's CSV, `$HOME\.webforge-coordinator\machine-load-week.csv` (see `coordinator-resume`): minutes at 90% CPU or more, and heavy runs that overlapped.
 - **Everything else** on the doc's list comes from `gh`: estimates against `Actual days`, bugs by `found-by/*`, commits after a merge review, re-runs, one-system failures, cancelled runs, **Stuck pull requests**, quarantined tests.
 
 Things that gave wrong figures before:

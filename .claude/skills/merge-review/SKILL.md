@@ -77,7 +77,7 @@ A code PR is in flight when it has auto-merge on, is up to date with `main`, and
 gh pr merge <n> --auto --squash --match-head-commit <reviewed sha>
 ```
 
-`--match-head-commit` lets auto-merge fire only on the head the reviewer passed.
+`--match-head-commit` refuses the arm if the head has moved since the review. It doesn't hold a later push back: that's why any push after the review turns auto-merge off first (step 4).
 
 Never chain the two. Chained on 1 Dec, PR 1836 merged over PR 1837's run.
 
