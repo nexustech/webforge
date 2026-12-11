@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import type { StoreApi } from "zustand/vanilla";
 import { disposers } from "../editor/disposers.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { THEME_PANEL_ID } from "./register-theme-panel.js";
@@ -18,13 +19,13 @@ export function registerThemeCommands(
   studio: StoreApi<StudioState>,
 ): () => void {
   const removeShow = commands.register({
-    id: "theme.show",
+    id: COMMAND_IDS.showTheme,
     label: t("theme.show"),
     menu: "site",
     run: () => panels.show(THEME_PANEL_ID),
   });
   const removeStudio = commands.register({
-    id: "theme.studio",
+    id: COMMAND_IDS.themeStudio,
     label: t("theme.studio.command"),
     menu: "site",
     run: () => studio.setState({ open: true }),

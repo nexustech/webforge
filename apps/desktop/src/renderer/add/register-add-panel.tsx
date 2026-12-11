@@ -10,6 +10,7 @@ import type { AddItem } from "../editor/add-item.js";
 import { disposers } from "../editor/disposers.js";
 import { currentPage } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
+import type { CommandId } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
@@ -369,7 +370,7 @@ export function registerAddPanel(
       for (const [type, { item, element }] of unique) {
         const why = isAddable(item) ? undefined : addRefusal(element, someElement, noElementOnce);
         const entry = registered.get(type);
-        const id = `add.item.${type}`;
+        const id: CommandId = `add.item.${type}`;
         // A shared section's name can change; a component's never does.
         const label =
           item.sharedSectionId === undefined

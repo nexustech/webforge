@@ -4,7 +4,7 @@ import { shortened } from "@webforge/model";
 import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { reasonOf } from "./CommandLabel.js";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import {
   type Command,
   type CommandRegistry,
@@ -13,7 +13,7 @@ import {
   type MenuId,
   menuEntries,
 } from "./commands.js";
-import { inGroups } from "./menu-groups.js";
+import { inGroups, isOwnSubmenu } from "./menu-groups.js";
 
 /**
  * Commands a Mac lists in its application menu (Webforge › Settings…, LF-12), whatever their
@@ -71,17 +71,20 @@ export function nativeMenusOf(registry: Pick<CommandRegistry, "list">): NativeMe
     );
     const shown = reasonsShown(
       entries,
-      (entry) => reasonOf(entry.command),
+      (entry) => (isOwnSubmenu(entry) ? undefined : reasonOf(entry.command)),
       (entry) => entry.separated,
     );
     return {
       id,
       label: label(),
-      items: entries.map(({ command, submenu, separated }, index) => ({
-        ...nativeItem(command, shown[index] === true),
+      items: entries.map((entry, index) => ({
+        // One of the menu's own submenus (Edit › Style) is never off and has no keys.
+        ...(isOwnSubmenu(entry)
+          ? { id: entry.id, label: entry.label, enabled: true }
+          : nativeItem(entry.command, shown[index] === true)),
         // A group's first item (#1016).
-        ...(separated ? { separated: true as const } : {}),
-        ...(submenu.length === 0 ? {} : { submenu: nativeSubmenu(submenu) }),
+        ...(entry.separated ? { separated: true as const } : {}),
+        ...(entry.submenu.length === 0 ? {} : { submenu: nativeSubmenu(entry.submenu) }),
       })),
     };
   }).filter((menu) => menu.items.length > 0);
@@ -112,7 +115,8 @@ type MenuDocument = Pick<Document, "querySelector" | "execCommand">;
  */
 function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string, doc: MenuDocument) {
   if (!hasModalOpen(doc)) {
-    registry.run(id);
+    // From main, so text: an id that names no command runs nothing (#2002).
+    if (isCommandId(id)) registry.run(id);
     return;
   }
   const edit = TEXT_EDITS[id];

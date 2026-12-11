@@ -262,7 +262,12 @@ function WithSplitButton() {
     <WithCommands
       commands={[
         ...COMMANDS,
-        { id: "site.exportZip", label: "Export as ZIP…", more: COMMAND_IDS.exportSite, run: noop },
+        {
+          id: COMMAND_IDS.saveSiteZip,
+          label: "Export as ZIP…",
+          more: COMMAND_IDS.exportSite,
+          run: noop,
+        },
       ]}
     />
   );
@@ -316,7 +321,7 @@ export const OpenRecent: Story = {
         ...COMMANDS.slice(0, 2),
         { id: COMMAND_IDS.openRecent, label: "Open Recent", menu: "file", run: noop },
         ...["Bloom Bakery (Sites)", "Bloom Bakery (Old sites)", "Rosa's Florist", "Sam Lee"].map(
-          (label, index) => ({
+          (label, index): CommandSpec => ({
             id: `${COMMAND_IDS.openRecent}.${String(index).repeat(32)}`,
             label,
             submenu: COMMAND_IDS.openRecent,

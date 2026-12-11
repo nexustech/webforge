@@ -4,6 +4,7 @@ import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
 import { recordUsage } from "../usage.js";
+import type { CommandId } from "./command-ids.js";
 import { COMMAND_SHORTCUTS, platformKeys, type StandardShortcut } from "./shortcut-standard.js";
 
 /**
@@ -50,8 +51,8 @@ export type Command = CommandFields & Availability;
 
 /** Everything a {@link Command} is but whether it can run. */
 type CommandFields = {
-  /** Unique, dotted (`edit.undo`, `site.export`). */
-  readonly id: string;
+  /** Unique, dotted (`edit.undo`, `site.export`): one of `COMMAND_IDS`, or a family's (#2002). */
+  readonly id: CommandId;
   readonly label: string;
   /** The app menu to list it in; commands without one are in the command box only. */
   readonly menu?: MenuId;
@@ -106,14 +107,14 @@ type CommandFields = {
    * The title-bar button whose caret menu lists it, by that button's command id (LF-13): Export's
    * caret for a ZIP export, say. A button shows its caret only while some command names it.
    */
-  readonly more?: string;
+  readonly more?: CommandId;
   /**
    * The submenu that lists it, by the id of the menu item that opens it (3.18): File › Open
    * Recent's sites, say. It is listed there, not in a menu of its own. A command that some command
    * names here opens that submenu: its own `run` is never called, and the command box leaves it
    * out.
    */
-  readonly submenu?: string;
+  readonly submenu?: CommandId;
   /** Drawn after a separator in its submenu: Clear Recent at Open Recent's foot (3.18). */
   readonly separated?: boolean;
   /** The palette's group for it; the app's own commands when left out. */
@@ -152,7 +153,7 @@ export function menuEntries(
 }
 
 /** The ids of the commands that open a submenu (3.18): some command names them as its `submenu`. */
-export function submenuOpeners(commands: readonly Command[]): ReadonlySet<string> {
+export function submenuOpeners(commands: readonly Command[]): ReadonlySet<CommandId> {
   return new Set(commands.flatMap((command) => command.submenu ?? []));
 }
 
@@ -209,9 +210,9 @@ export type CommandRegistry = {
    */
   register(command: CommandSpec): () => void;
   /** Changes a registered command; ignored if it isn't registered. */
-  update(id: string, changes: CommandChanges): void;
+  update(id: CommandId, changes: CommandChanges): void;
   /** Runs a command if it is registered and enabled, and not paused; returns whether it ran. */
-  run(id: string): boolean;
+  run(id: CommandId): boolean;
   /**
    * Stops every command from running, from any surface, until the returned function is called:
    * while a question about the whole site is open (D7). Pauses nest.
@@ -219,7 +220,7 @@ export type CommandRegistry = {
   pause(): () => void;
   /** The registered commands, in registration order. Stable until something changes. */
   list(): readonly Command[];
-  get(id: string): Command | undefined;
+  get(id: CommandId): Command | undefined;
   /** Calls `listener` after every change; returns a function that stops it. */
   subscribe(listener: () => void): () => void;
 };
@@ -241,7 +242,7 @@ function shownFirst(standard: StandardShortcut, mac: boolean): readonly string[]
  * (Ctrl+=)". For a control that does what a command does without running it (the canvas
  * toolbar's, #1011); just `label` when the command has none.
  */
-export function withShortcut(label: string, id: string, mac = isMac()): string {
+export function withShortcut(label: string, id: CommandId, mac = isMac()): string {
   const standard = COMMAND_SHORTCUTS[id];
   const [shown] = standard === undefined ? [] : shownFirst(standard, mac);
   return withKeys(label, shown, mac);
@@ -276,7 +277,7 @@ export function createCommandRegistry({
   shortcuts = COMMAND_SHORTCUTS,
   mac = isMac(),
 }: {
-  readonly shortcuts?: Readonly<Record<string, StandardShortcut>>;
+  readonly shortcuts?: Readonly<Partial<Record<CommandId, StandardShortcut>>>;
   readonly mac?: boolean;
 } = {}): CommandRegistry {
   const commands = new Map<string, Command>();
