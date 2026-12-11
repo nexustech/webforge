@@ -53,6 +53,8 @@ export async function sizeWindow(
         const main = BrowserWindow.getAllWindows()[0];
         if (main === undefined) return undefined;
         const [contentWidth = 0, contentHeight = 0] = main.getContentSize();
+        // On Windows the outer bounds can include the window's invisible resize borders, which
+        // makes the frame `heldShort` works out a few px larger than it shows.
         const bounds = main.getBounds();
         return {
           content: { width: contentWidth, height: contentHeight },
@@ -135,7 +137,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     const inTheWay = await keepingKeysFrom(page);
     if (inTheWay.length > 0) {
       throw new Error(
-        `Zoom ${zoom} is pressed with View's keys, which do nothing with ${inTheWay.join(" and ")}: close it, or move the focus to the editor, first`,
+        `Zoom ${zoom} is pressed with View's keys, which do nothing with ${inTheWay.join(" and ")}: close it, or move the focus out of it, first`,
       );
     }
     const direction = zoom > now ? "in" : "out";
@@ -145,7 +147,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     );
     await expect
       .poll(() => interfaceZoomOf(page), {
-        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), the focus in the canvas's frame, or the zoom at its last level?`,
+        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), or the zoom at its last level?`,
         timeout: timeForRun(10_000),
       })
       .not.toBe(before.zoom);
@@ -168,9 +170,9 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
 /**
  * What would keep View's keys from working in `page` (#2274), by the app's own rule
  * (`isInDialog` in the renderer's `shell/commands.ts`): a modal dialog, an alert dialog or a menu
- * open, not one closing, or the focus inside any dialog or menu; and the focus in the canvas's
- * frame, which takes the press itself. `dialog-fit`'s `overlays` differs on purpose: it closes
- * whatever shows, modal or not.
+ * open, not one closing, or the focus inside any dialog or menu. The focus in the canvas's frame
+ * doesn't stop them: the app installs its command keys in the frame's window too. `dialog-fit`'s
+ * `overlays` differs on purpose: it closes whatever shows, modal or not.
  */
 function keepingKeysFrom(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -194,7 +196,6 @@ function keepingKeysFrom(page: Page): Promise<string[]> {
     if (holding != null && !found.includes(`${named(holding)} open`)) {
       found.push(`the focus in ${named(holding)}`);
     }
-    if (focused?.tagName === "IFRAME") found.push("the focus in the canvas's frame");
     return found;
   });
 }
