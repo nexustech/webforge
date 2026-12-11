@@ -1,4 +1,4 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   ACTION_BAR_ACTION,
   ACTION_BAR_LABEL,
@@ -9,27 +9,22 @@ import {
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // The Table (6.16c): placed from the Add panel, its rows laid out on the canvas as the export lays
 // them out, though Puck wraps each in a div of its own; each row selected by a click, its cells
 // following its Table's Columns.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window, its app launched and closed for each test (test.ts).
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => page.frameLocator(CANVAS_FRAME);
 const left = () => page.getByRole("region", { name: "Left panels" });
 const right = () => page.getByRole("region", { name: "Right panels" });
 

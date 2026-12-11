@@ -1,103 +1,80 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { chromium, type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { createSite, type MediaId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import { chromium } from "@playwright/test";
+import type { MediaId } from "@webforge/model";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { openPreview } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // An Image that opens larger when clicked (3.20): on the canvas a click selects it and opens
 // nothing; in Preview it opens the one picture in the lightbox, whole, whatever its shape.
 
-let dir: string;
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-image-enlarge-"));
-  const sitePath = join(dir, "Enlarge.wforge");
-  const site = createSite({
+// A portrait Image that opens larger, its picture in the site's media, opened by the fixture
+// (test.ts).
+test.use({
+  siteFile: {
     name: "Enlarge",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Section",
-    props: {
-      id: "photos",
-      content: [
-        {
-          type: "Image",
-          props: {
-            id: "shop-image",
-            image: { mediaId: "shop" },
-            width: "medium",
-            shape: "portrait",
-            caption: "Our shop",
-            enlarge: true,
-          },
+    build: (site, store) => {
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Section",
+        props: {
+          id: "photos",
+          content: [
+            {
+              type: "Image",
+              props: {
+                id: "shop-image",
+                image: { mediaId: "shop" },
+                width: "medium",
+                shape: "portrait",
+                caption: "Our shop",
+                enlarge: true,
+              },
+            },
+          ],
         },
-      ],
+      });
+      const { hash } = store.putAsset({
+        mediaId: "shop",
+        data: heroPhoto(),
+        mime: "image/jpeg",
+        width: 1600,
+        height: 1000,
+        originalName: "Shop front.jpg",
+      });
+      site.media = {
+        ["shop" as MediaId]: {
+          id: "shop" as MediaId,
+          hash,
+          name: "shop-front",
+          fileName: "Shop front.jpg",
+          kind: "image",
+          mimeType: "image/jpeg",
+          width: 1600,
+          height: 1000,
+          alt: "Our shop front",
+        },
+      };
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Enlarge" });
-  const { hash } = store.putAsset({
-    mediaId: "shop",
-    data: heroPhoto(),
-    mime: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    originalName: "Shop front.jpg",
-  });
-  site.media = {
-    ["shop" as MediaId]: {
-      id: "shop" as MediaId,
-      hash,
-      name: "shop-front",
-      fileName: "Shop front.jpg",
-      kind: "image",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "Our shop front",
-    },
-  };
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(dir);
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
 const NAME = "Open a larger image: Our shop front";
 
-test("selects the Image clicked on the canvas, opening nothing and following no link", async () => {
-  const before = await canvas()
-    .locator("body")
-    .evaluate(() => window.location.href);
-  const link = canvas().getByRole("link", { name: NAME });
+test("selects the Image clicked on the canvas, opening nothing and following no link", async ({
+  page,
+}) => {
+  const { canvas } = editor(page);
+  const before = await canvas.locator("body").evaluate(() => window.location.href);
+  const link = canvas.getByRole("link", { name: NAME });
 
   // Where a person clicks: on the picture, which Puck's overlay covers.
   await clickOnCanvas(link);
   await link.focus();
   await page.keyboard.press("Enter");
 
-  await expect(canvas().getByRole("dialog")).toHaveCount(0);
-  expect(
-    await canvas()
-      .locator("body")
-      .evaluate(() => window.location.href),
-  ).toBe(before);
+  await expect(canvas.getByRole("dialog")).toHaveCount(0);
+  expect(await canvas.locator("body").evaluate(() => window.location.href)).toBe(before);
   await expect(
     page
       .getByRole("region", { name: "Left panels" })
@@ -106,7 +83,10 @@ test("selects the Image clicked on the canvas, opening nothing and following no 
   ).toHaveAttribute("aria-selected", "true");
 });
 
-test("opens the one picture larger in Preview, whole, and gives the focus back on Esc", async () => {
+test("opens the one picture larger in Preview, whole, and gives the focus back on Esc", async ({
+  app,
+  page,
+}) => {
   // The address Preview would open in the default browser, opened here in Chromium instead.
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
@@ -152,7 +132,10 @@ test("opens the one picture larger in Preview, whole, and gives the focus back o
   }
 });
 
-test("a link on the picture takes Open larger's place, which comes back as it was without it (#1541)", async () => {
+test("a link on the picture takes Open larger's place, which comes back as it was without it (#1541)", async ({
+  page,
+}) => {
+  const { canvas } = editor(page);
   const left = page.getByRole("region", { name: "Left panels" });
   await left.getByRole("tab", { name: "Layers" }).click();
   await left
@@ -180,12 +163,12 @@ test("a link on the picture takes Open larger's place, which comes back as it wa
   await expect(enlarge).toHaveCount(0);
   // The canvas draws every link's address as "#", so nothing is followed while editing: the
   // picture is a link named by its alt text, and no longer the Open larger one.
-  await expect(canvas().getByRole("link", { name: "Our shop front", exact: true })).toHaveCount(1);
-  await expect(canvas().getByRole("link", { name: NAME })).toHaveCount(0);
+  await expect(canvas.getByRole("link", { name: "Our shop front", exact: true })).toHaveCount(1);
+  await expect(canvas.getByRole("link", { name: NAME })).toHaveCount(0);
 
   await field.getByRole("button", { name: "Remove Link" }).click();
   await expect(steps).toHaveCount(after + 1);
   // Back as it was: on.
   await expect(enlarge).toBeChecked();
-  await expect(canvas().getByRole("link", { name: NAME })).toHaveCount(1);
+  await expect(canvas.getByRole("link", { name: NAME })).toHaveCount(1);
 });

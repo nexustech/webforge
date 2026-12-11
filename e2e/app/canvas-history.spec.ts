@@ -1,47 +1,56 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { DRAWER_ITEM, RICH_TEXT } from "@webforge/engine/puck-dom";
 import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS, UNDO_STEP } from "./selectors.js";
+import { expect, test as fixture } from "./test.js";
 
 // Phase 0 spike (spec/02-mvp-spec.md §6, ADR 0004): Puck runs on the canvas, but every change goes
 // through Webforge's HistoryManager. Puck's own undo history must never act.
 
-let app: ElectronApplication;
 let page: Page;
 const pageErrors: string[] = [];
 
 const STARTER_HEADING = "Welcome to our business";
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-test.beforeEach(async () => {
-  pageErrors.length = 0;
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") pageErrors.push(message.text());
-  });
+/**
+ * The fixture (test.ts), the window's errors kept from before its canvas is waited for, as the
+ * site loads: the window shown, Undo History brought to the front, then the errors listened for.
+ */
+const test = fixture.extend({
+  app: async ({ app }, use) => {
+    pageErrors.length = 0;
+    const window = await app.firstWindow();
+    // Undo History is the left column's second tab, after Add.
+    await window
+      .getByRole("region", { name: LEFT_PANELS })
+      .getByRole("tab", { name: "Undo History" })
+      .click();
+    window.on("pageerror", (error) => pageErrors.push(error.message));
+    window.on("console", (message) => {
+      if (message.type() === "error") pageErrors.push(message.text());
+    });
+    await use(app);
+  },
+});
+
+// The fixture's window, its canvas waited for: the site CSS changes the layout when it arrives,
+// and drags and clicks need the final positions.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
-  // The site CSS changes the layout when it arrives; drags and clicks need the final positions.
-  await waitForCanvas(page);
 });
 
-test.afterEach(async () => {
+test.afterEach(() => {
   expect(pageErrors).toEqual([]);
-  await app.close();
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const steps = () => page.locator(".undo-history__step");
-const currentStep = () => page.locator('.undo-history__step[aria-current="step"]');
+const canvas = () => page.frameLocator(CANVAS_FRAME);
+const steps = () => page.locator(UNDO_STEP);
+const currentStep = () => page.locator(`${UNDO_STEP}[aria-current="step"]`);
 
 /** Labels in the Undo History panel, newest first. */
 async function expectSteps(labels: string[], current: string): Promise<void> {
@@ -59,7 +68,7 @@ async function pauseTyping(): Promise<void> {
     .toBeGreaterThan(start + COALESCE_WINDOW_MS + 200);
 }
 
-const left = () => page.getByRole("region", { name: "Left panels" });
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
 
 /** The Add panel's element `name`, on its Elements tab (1.13), to drag onto the canvas. */
 async function addPanelElement(name: string): Promise<Locator> {
@@ -86,8 +95,8 @@ async function focusHost(): Promise<void> {
 test.describe("Puck canvas with Webforge history", () => {
   test("hides Puck's own Undo and Redo buttons", async () => {
     await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(1);
-    await expect(page.locator(".editor__canvas").getByTitle("Undo")).toHaveCount(0);
-    await expect(page.locator(".editor__canvas").getByTitle("Redo")).toHaveCount(0);
+    await expect(page.locator(CANVAS_AREA).getByTitle("Undo")).toHaveCount(0);
+    await expect(page.locator(CANVAS_AREA).getByTitle("Redo")).toHaveCount(0);
   });
 
   test("adding an element by drag is one step; Ctrl+Z and Ctrl+Shift+Z undo and redo it", async () => {
@@ -176,7 +185,7 @@ test.describe("Puck canvas with Webforge history", () => {
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
     await expect(currentStep()).toHaveText("Opened page");
     // Undo shows what changed (U3): the heading is selected again.
-    await expect(page.locator(".editor__canvas")).toContainText("Heading");
+    await expect(page.locator(CANVAS_AREA)).toContainText("Heading");
 
     await page.keyboard.press("ControlOrMeta+y");
     await expect(canvas().locator("h1")).toHaveText(`${STARTER_HEADING} today!`);

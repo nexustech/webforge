@@ -1,24 +1,19 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // The canvas shows the page with the site's own CSS (1.12): Tailwind and daisyUI compiled by the
 // export pipeline, injected into the canvas iframe, and nothing from the editor's own styles.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeAll(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator(".site-heading")).toBeVisible();
 });
 
-test.afterAll(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const canvasFrame = () => {
   const frame = page.frames().find((f) => f !== page.mainFrame());
   if (frame === undefined) throw new Error("No canvas iframe");
@@ -27,7 +22,6 @@ const canvasFrame = () => {
 
 test.describe("site CSS on the canvas", () => {
   test("styles the page with the site's Tailwind classes and fonts", async () => {
-    await waitForCanvas(page);
     const heading = canvas().locator(".site-heading");
 
     // text-4xl, and md:text-5xl at the Desktop width.

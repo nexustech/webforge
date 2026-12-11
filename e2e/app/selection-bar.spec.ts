@@ -1,36 +1,35 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ACTION_BAR,
   COMPONENT_ATTRIBUTE,
   OVERLAY,
   SELECTED_COMPONENT,
 } from "@webforge/engine/puck-dom";
-import {
-  APP_START_TIMEOUT_MS,
-  launchDesktopApp,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
+import { APP_START_TIMEOUT_MS, removeWhenFree, waitForCanvas } from "./launch.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { clickSettled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
+import { expect, test } from "./test.js";
 
 // The selected element's bar (#1177, the UX/UI review's F5): wherever an element on the Café's
 // home page is, at Desktop and Mobile widths and at any scroll, its bar stays inside the canvas and
 // off the element's own text.
 
+// The folder the Café is saved in.
 let dir: string;
-let app: WebforgeApp | undefined;
 let page: Page;
 
-test.beforeEach(async () => {
+// The fixture's app starts with no site, at Get started (test.ts).
+test.use({ launch: { site: false } });
+
+// The fixture's window, the Café made in it from its template.
+test.beforeEach(async ({ app, page: window }) => {
   dir = mkdtempSync(join(tmpdir(), "webforge-selection-bar-"));
-  app = await launchDesktopApp({ userDataDir: join(dir, "user-data"), site: false });
-  page = await app.firstWindow();
+  page = window;
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
@@ -40,13 +39,11 @@ test.beforeEach(async () => {
   await expect(canvas().locator("h1")).toHaveText(TEMPLATES[0].heading);
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
+test.afterEach(() => {
   void removeWhenFree(dir);
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => page.frameLocator(CANVAS_FRAME);
 
 /** Where the selected element is scrolled to: as shown, or its top or bottom at the view's edge. */
 type Scroll = "as shown" | "top at the top" | "top above the view" | "bottom at the bottom";

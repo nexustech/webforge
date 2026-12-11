@@ -1,18 +1,18 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ACTION_BAR, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { CANVAS_AREA } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // The canvas's scrolling (#1176, the UX/UI review's F3 and F19): an element selected from outside
 // the canvas (Site Check, Layers, Find) scrolls into view, its selection bar too, and another page
 // opens at its top.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator("h1")).toHaveText("Welcome to our business");
   // Long enough to scroll well past a view: eight Heroes after the starter page's own sections.
   await left().getByRole("tab", { name: "Add", exact: true }).click();
@@ -27,11 +27,7 @@ test.beforeEach(async () => {
   await settle();
 });
 
-test.afterEach(async () => {
-  await app?.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const left = () => page.getByRole("region", { name: "Left panels" });
 const drawer = () => page.getByRole("region", { name: "Bottom panel" });
 const right = () => page.getByRole("region", { name: "Right panels" });
@@ -178,7 +174,7 @@ test("shows a section an undo moves back and selects, from the far end of the pa
   await expect.poll(selectedInView).toBe("in view");
 
   // Undo moves it back a place and selects it: shown where it's drawn after the move, not before.
-  await page.locator(".editor__canvas").focus();
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(heroes.nth(1)).toHaveAttribute("aria-selected", "true");
   await expect.poll(selectedInView).toBe("in view");

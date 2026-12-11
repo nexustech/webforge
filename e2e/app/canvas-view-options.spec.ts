@@ -1,4 +1,4 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ACTION_BAR_LABEL,
   COMPONENT,
@@ -6,35 +6,30 @@ import {
   RICH_TEXT,
   ROOT_DROP_ZONE,
 } from "@webforge/engine/puck-dom";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // The canvas's View menu (1.33, F-ED-25): outlines around every element, margins and padding on
 // hover, element names and room below the page. They only change what the canvas shows: never
 // the page, and never an undo step.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for:
+// the site's CSS changes the layout when it arrives, and a hover before then can find its element
+// moved out from under the pointer, and the hover ends (macOS and Windows CI, #412).
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
   await page
     .getByRole("region", { name: "Left panels" })
     .getByRole("tab", { name: "Undo History" })
     .click();
   await expect(canvas().locator("h1")).toHaveText("Welcome to our business");
-  // The site's CSS changes the layout when it arrives: a hover before then can find its element
-  // moved out from under the pointer, and the hover ends (macOS and Windows CI, #412).
-  await waitForCanvas(page);
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const steps = () => editor(page).undoSteps;
 
 /** Turns a View menu option on or off; the menu stays open, so Escape closes it. */
 async function toggle(name: string): Promise<void> {

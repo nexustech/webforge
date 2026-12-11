@@ -4,7 +4,9 @@
 // `editor.ts`, which imports `canvas-click.ts`, so those helpers can import them without a cycle.
 
 /** The canvas's frame, which holds the page being edited. */
-export const CANVAS_FRAME = ".editor__canvas iframe";
+/** The canvas's area in the editor, round its frame: where its scroll and its toolbar live. */
+export const CANVAS_AREA = ".editor__canvas";
+export const CANVAS_FRAME = `${CANVAS_AREA} iframe`;
 /** A step of the Undo History panel. */
 export const UNDO_STEP = ".undo-history__step";
 /** The left panels' region: Add, Pages, Layers, Media… */

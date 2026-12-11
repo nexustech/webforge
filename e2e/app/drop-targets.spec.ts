@@ -1,38 +1,34 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, ROOT_DROP_ZONE } from "@webforge/engine/puck-dom";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Valid drop targets only (1.13, F-ED-1): the page's top level takes sections, so an element
 // dragged there is refused and goes to the nearest place that accepts it instead.
 
 const STARTER_HEADING = "Welcome to our business";
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for:
+// the site CSS changes the layout when it arrives, and drags need the final positions.
+test.beforeEach(async ({ page }) => {
   // Undo History is the left column's second tab, after Add.
   await page
     .getByRole("region", { name: "Left panels" })
     .getByRole("tab", { name: "Undo History" })
     .click();
-  await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
-  // The site CSS changes the layout when it arrives; drags need the final positions.
-  await waitForCanvas(page);
+  await expect(editor(page).canvas.locator("h1")).toHaveText(STARTER_HEADING);
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
 /** The elements at the page's top level, as the canvas shows it: the Header, sections, the Footer. */
-const topLevel = () => canvas().locator(`${ROOT_DROP_ZONE} > ${COMPONENT}`);
+const topLevel = (page: Page) => editor(page).canvas.locator(`${ROOT_DROP_ZONE} > ${COMPONENT}`);
 
 /** Drags with real mouse events, in small steps, pressing at `grabAt` of the source's width. */
-async function drag(from: Locator, to: { x: number; y: number }, grabAt: number): Promise<void> {
+async function drag(
+  page: Page,
+  from: Locator,
+  to: { x: number; y: number },
+  grabAt: number,
+): Promise<void> {
   const box = await from.boundingBox();
   if (box === null) throw new Error("Drag source not visible");
   const x = box.x + box.width * grabAt;
@@ -53,21 +49,25 @@ async function drag(from: Locator, to: { x: number; y: number }, grabAt: number)
   await page.mouse.up();
 }
 
-test("doesn't let an element dragged between sections land at the page's top level", async () => {
-  const footer = await canvas().locator(".site-footer").boundingBox();
+test("doesn't let an element dragged between sections land at the page's top level", async ({
+  page,
+}) => {
+  const canvas = editor(page).canvas;
+  const footer = await canvas.locator(".site-footer").boundingBox();
   if (footer === null) throw new Error("Footer not visible");
 
   // Grabbed past the end of its text (pressing the text edits it), dropped on the Footer's upper
   // half: the top level, between the Section and the Footer.
   await drag(
-    canvas().locator("h1"),
+    page,
+    canvas.locator("h1"),
     { x: footer.x + footer.width / 2, y: footer.y + footer.height / 4 },
     0.97,
   );
 
   // Puck takes it to the nearest place that accepts it, its own Section, not the top level. Its
   // drop animation shows a copy for a moment.
-  await expect(canvas().locator("h1")).toHaveCount(1);
-  await expect(topLevel()).toHaveCount(3);
-  await expect(canvas().locator(".site-section h1")).toHaveText(STARTER_HEADING);
+  await expect(canvas.locator("h1")).toHaveCount(1);
+  await expect(topLevel(page)).toHaveCount(3);
+  await expect(canvas.locator(".site-section h1")).toHaveText(STARTER_HEADING);
 });
