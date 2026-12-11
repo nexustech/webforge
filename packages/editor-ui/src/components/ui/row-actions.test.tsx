@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenuItem } from "./dropdown-menu.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./dropdown-menu.js";
 import {
   menuPointOf,
   PointMenu,
@@ -151,6 +156,13 @@ function Items({ onFavour = () => {} }: { readonly onFavour?: (name: string) => 
   return (
     <>
       <input aria-label="Search" />
+      {/* Another menu beside them, as a row's "…" is. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger>More</DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="More">
+          <DropdownMenuItem>Rename…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {["FAQ", "Hero"].map((name) => (
         <div key={name}>
           <button type="button" onContextMenu={menus.of(name).onContextMenu}>
@@ -175,8 +187,12 @@ describe("a right-click's menu with no button (#1975)", () => {
     const onFavour = vi.fn();
     render(<Items onFavour={onFavour} />);
 
-    // No button of its own: only the two things are buttons.
-    expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual(["FAQ", "Hero"]);
+    // No button of its own: only the other menu's and the two things are buttons.
+    expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual([
+      "More",
+      "FAQ",
+      "Hero",
+    ]);
     fireEvent.contextMenu(screen.getByRole("button", { name: "Hero" }), {
       button: 2,
       clientX: 40,
@@ -229,5 +245,22 @@ describe("a right-click's menu with no button (#1975)", () => {
     expect(document.activeElement).toBe(search);
     expect((search as HTMLInputElement).value).toBe("faq");
     expect(onFavour).not.toHaveBeenCalled();
+  });
+
+  it("leaves another menu opened after it open, rather than taking the focus from it (#1975)", async () => {
+    const user = userEvent.setup();
+    render(<Items />);
+    const hero = screen.getByRole("button", { name: "Hero" });
+    hero.focus();
+    fireEvent.contextMenu(hero, { button: 2, clientX: 40, clientY: 12 });
+
+    await user.click(screen.getByRole("button", { name: "More" }));
+    // Past the closing menu's own focus handling, which runs as its content goes.
+    await new Promise((settled) => setTimeout(settled, 50));
+
+    expect(screen.queryByRole("menu", { name: "Hero" })).toBeNull();
+    const more = screen.getByRole("menu", { name: "More" });
+    expect(more.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(hero);
   });
 });

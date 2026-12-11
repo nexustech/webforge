@@ -4,7 +4,6 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { Button } from "./button.js";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./dropdown-menu.js";
-import { focusMovedAway } from "./menu-closing.js";
 
 /** Where a menu opens, in the window's coordinates. */
 export type MenuPoint = { readonly x: number; readonly y: number };
@@ -200,8 +199,21 @@ export type PointMenuProps = {
   readonly onCloseAutoFocus?: (event: Event) => void;
 };
 
-/** A dropdown menu's own elements, which the focus can be in as it closes (an item chosen). */
-const MENU_CONTENT = '[data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]';
+/**
+ * Whether something took the focus as the menu closed: a field clicked, another menu's button.
+ * When it closes from inside (an item chosen, Escape), its content has gone by now, and the focus
+ * with it, to the page's body: nothing else has it (#1975).
+ */
+function focusTaken(event: Event): boolean {
+  const content = event.currentTarget;
+  const document = (content instanceof Node ? content.ownerDocument : null) ?? globalThis.document;
+  const active = document.activeElement;
+  return (
+    active !== null &&
+    active !== document.body &&
+    !(content instanceof Node && content.contains(active))
+  );
+}
 
 /**
  * The right-click menu of something with no "…" button (#1975): the Add panel's items, the Edit
@@ -229,8 +241,9 @@ export function PointMenu({ menu, label, items, onCloseAutoFocus }: PointMenuPro
           onCloseAutoFocus?.(event);
           if (event.defaultPrevented) return;
           event.preventDefault();
-          // Closed by a press or the focus elsewhere, which keeps it (a field clicked, #1975).
-          if (focusMovedAway(event, MENU_CONTENT)) return;
+          // Closed by a press or the focus elsewhere, which keeps it: a field clicked, or another
+          // menu's button, whose menu would close as the focus left it (#1975).
+          if (focusTaken(event)) return;
           menu.restoreFocus();
         }}
       >

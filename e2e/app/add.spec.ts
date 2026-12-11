@@ -125,7 +125,12 @@ for (const how of ["a right-click", "a Ctrl+click on macOS"] as const) {
     await page.mouse.down();
     await page.mouse.up();
     await expect(menu).toHaveCount(0);
-    // Gone, having faded: the focus stays on the page pressed, not taken back to the item.
+    // Gone, having faded: the focus stays on the page pressed, not taken back to the item, and
+    // still does two frames later, past the closing menu's own handling as its content goes.
+    await expect(page.locator(".editor__canvas iframe")).toBeFocused();
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     await expect(page.locator(".editor__canvas iframe")).toBeFocused();
     await expect(item("Hero")).not.toBeFocused();
 
