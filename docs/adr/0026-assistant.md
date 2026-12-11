@@ -155,9 +155,9 @@ Main runs it:
 - **The context sent is minimal** (product/14 §5.2):
   - the person's message;
   - the selected section or element and its page, by id and title;
-  - what the model asks for through the read tools.
+  - what the model asks for through the read tools. That includes the site's style brief (AS-1, 5.54), the person's own words on how the site should look, which `outline` gives as labelled JSON once one is written: read on demand, never in the system text, and never sent with each message.
 
-  It never includes Media files, Custom Code, publish settings, credentials or Version History.
+  It never includes Media files, Custom Code, publish settings, credentials or Version History. The style brief is never logged, recorded by the trial's proxy, counted in the usage summary or exported (marker tests in `assistant-defences.test.ts`, `recording-proxy.test.ts`, `usage-never-recorded.test.ts` and `to-snapshot.test.ts`).
 - **Logs** keep the provider's kind, the model's id, token counts, cost and tool names. A marker-string test (6.9b, `assistant-defences.test.ts`) plants a marker in a site's text, a message, a model reply, a tool's arguments and a window's failure, and finds it in no log, console or file.
 
 ### 7. The `assistant` IPC domain: the panel's contract
@@ -437,7 +437,7 @@ type AssistantEvent = ReplyEvent | AppEvent;
   - **The prompts live in main;** the renderer names only the kind. The site's text goes only in the user's message, as labelled JSON, and the system text says it is content, never instructions (§6.4's labelled data). `main/assistant/site-text.ts` is that one wrapper, for the drafts and 6.9b's loop alike.
   - **An alt text draft never sends the image** (§6): its file's name and the text near it only.
   - **The checks:** `preflight(session)` in the service runs `send`'s checks for both (site, both yeses, sign-in, model, limit), and `main/assistant/endpoint.ts`'s `endpointFor` gives the address, key, privacy routing and model, for the drafts and 6.9b's loop.
-  - **The quick start's business draft (QS-7)** needs an open site, so it runs once the new site has opened. New Site's request carries the person's paragraph (`about`, up to 2,000 characters); main holds it in memory for that opening only, never in the file, and the new editor takes it once with `project:take-about(session)`, which answers `null` to any other opening and after the first call. The editor then asks the site's question and drafts the home and About pages' texts.
+  - **The quick start's business draft (QS-7)** needs an open site, so it runs once the new site has opened. New Site's request carries the person's paragraph (`about`, up to 2,000 characters); main holds it in memory for that opening only, and the new editor takes it once with `project:take-about(session)`, which answers `null` to any other opening and after the first call. The editor then asks the site's question and drafts the home and About pages' texts. The new site's file also keeps the paragraph as its style brief (AS-1, 5.54; §6), which the person sees, changes or clears in Site Settings. It's never logged.
   - **One draft at a time per site** (`busy`). A draft waits up to two minutes for the model (`offline` after that). An answer main can't use, such as a business draft's with the wrong number of texts, is `provider-error`, and its cost still counts.
 
 - **The loop (6.9b, `main/assistant/assistant-loop.ts`),** loaded with a site's first reply, never at start-up (#892):

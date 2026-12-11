@@ -155,6 +155,24 @@ describe("fillNewSite (2.14a)", () => {
     expect(JSON.stringify(site.layout.footer)).toContain("Rosa's Bakery ·");
   });
 
+  it("keeps the quick start's paragraph as the style brief, sent only with the assistant on (AS-1)", async () => {
+    const about = "A family bakery in Leeds. Warm, calm, nothing loud.";
+    await fillNewSite(
+      target(),
+      { name: "Rosa's Bakery", theme: "atelier", template: "cafe", about },
+      shipped,
+    );
+    expect(store.readSite().settings.general.styleBrief).toBe(about);
+
+    // With the assistant off, the quick start sends no paragraph: no brief.
+    await fillNewSite(
+      target(),
+      { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
+      shipped,
+    );
+    expect(store.readSite().settings.general).not.toHaveProperty("styleBrief");
+  });
+
   it("refuses a template whose image isn't as its manifest says, writing no site", async () => {
     const [folder] = templates as [TemplateFolder];
     const [first] = folder.images;

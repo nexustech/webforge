@@ -384,6 +384,49 @@ const withMedia =
     if (logo !== undefined) doc.settings.general.logo = logo as MediaId;
   };
 
+describe("the style brief (AS-1, 5.54)", () => {
+  it("is given by outline once written, and none before", () => {
+    const { host } = setup();
+    const api = createCommandApi(host);
+    const none = api.query("outline", {});
+    expect(none.status).toBe("done");
+    expect(none.status === "done" && none.data).not.toHaveProperty("styleBrief");
+    const { host: briefed } = setup(true, (doc) => {
+      doc.settings.general.styleBrief = "Warm and calm, for families.";
+    });
+    expect(createCommandApi(briefed).query("outline", {})).toMatchObject({
+      status: "done",
+      data: { styleBrief: "Warm and calm, for families." },
+    });
+  });
+
+  it("is proposed as one undo step, always asked with the old and new text, even unasked", async () => {
+    const { host, history, confirm } = setup(true, (doc) => {
+      doc.settings.general.styleBrief = "Warm and calm.";
+    });
+    const unasked = { ...app, unasked: true };
+    await createCommandApi(host).run(
+      "updateSettings",
+      { general: { styleBrief: "Bold, for students." } },
+      unasked,
+    );
+    expect(confirm.mock.calls[0]?.[2]).toEqual({});
+    expect(confirm.mock.calls[0]?.[0]).toMatchObject({
+      description: "Style brief: from “Warm and calm.” to “Bold, for students.”.",
+      alwaysAsk: true,
+    });
+    expect(history.document.getState().settings.general.styleBrief).toBe("Bold, for students.");
+    const labels = history.state.getState().entries.map((entry) => entry.label);
+    expect(labels.at(-1)).toMatch(/Changed the style brief$/);
+
+    await createCommandApi(host).run("updateSettings", { general: { styleBrief: null } }, unasked);
+    expect(confirm.mock.calls[1]?.[0].description).toBe(
+      "Style brief: from “Bold, for students.” to none.",
+    );
+    expect(history.document.getState().settings.general.styleBrief).toBeUndefined();
+  });
+});
+
 describe("the logo and the site's icon, from Media (UA-8)", () => {
   it("sets the logo and icon as one undo step, asked by file name with the new pictures", async () => {
     const { host, history, confirm } = setup(true, withMedia());
@@ -854,8 +897,10 @@ describe("Content mode's rules for the new tools (4.11, §5.10)", () => {
     }
   });
 
-  it("refuses the language, business type and kind, logos, icon, web address and search", async () => {
+  it("refuses the language, business type and kind, logos, icon, style brief, web address and search", async () => {
     for (const change of [
+      // The style brief steers the look: Content mode is for words and pictures (AS-1, 5.54).
+      { general: { styleBrief: "Bold, for students." } },
       { general: { language: "fr" } },
       { general: { businessType: "trades" } },
       { general: { businessKind: "AutoRepair" } },

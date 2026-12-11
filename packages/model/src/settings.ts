@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mediaIdSchema, pageIdSchema } from "./ids.js";
 import { phoneNumberSchema, webUrlSchema } from "./link.js";
+import { sameJson } from "./same-json.js";
 import { isDeviceName } from "./site-path.js";
 
 /** A BCP 47 language tag for `<html lang>`, e.g. `en` or `en-GB`. */
@@ -15,6 +16,12 @@ export const SITE_NAME_MAX = 100;
 export const VERSION_NAME_MAX = 100;
 /** The longest description the site can have for search results; as a page's (X3). */
 export const SITE_DESCRIPTION_MAX = 300;
+
+/**
+ * The longest style brief (AS-1, 5.54): a few lines in the person's own words, and room for the
+ * quick start's *Tell us about your business*, which becomes the first one.
+ */
+export const STYLE_BRIEF_MAX = 2000;
 /** Contact details (F-SET-1): the business name, its postal address and a note on its hours. */
 export const BUSINESS_NAME_MAX = 200;
 export const POSTAL_ADDRESS_MAX = 500;
@@ -266,6 +273,13 @@ export const siteSettingsSchema = z.strictObject({
       .record(siteLabelKeySchema, z.string().trim().min(1).max(SITE_LABEL_MAX))
       .refine((labels) => !Object.hasOwn(labels, CONSENT_MESSAGE_LABEL))
       .optional(),
+    /**
+     * The style brief (AS-1, 5.54): how the site should look and feel, in the person's own words
+     * (its mood, who it's for, what to avoid). AI apps and the assistant read it before styling,
+     * and may only propose a change to it, which always asks. Never exported, logged or counted as
+     * a known fact. None when absent, so no new format.
+     */
+    styleBrief: z.string().trim().min(1).max(STYLE_BRIEF_MAX).optional(),
   }),
   address: z.strictObject({ url: webAddressSchema.optional() }),
   social: z.strictObject({
@@ -374,4 +388,17 @@ export function siteLabelsOf(settings: SiteSettings): Readonly<Record<string, st
     ...settings.general.labels,
     ...(message === "" ? {} : { [CONSENT_MESSAGE_LABEL]: message }),
   };
+}
+
+/**
+ * Whether the style brief is all that changed from `before` to `after` (AS-1, 5.54): such a change
+ * is undone as *Changed the style brief*, from Site Settings' Save or an AI's `updateSettings`.
+ */
+export function onlyStyleBriefChanged(before: SiteSettings, after: SiteSettings): boolean {
+  const { styleBrief: briefBefore, ...generalBefore } = before.general;
+  const { styleBrief: briefAfter, ...generalAfter } = after.general;
+  return (
+    briefBefore !== briefAfter &&
+    sameJson({ ...before, general: generalBefore }, { ...after, general: generalAfter })
+  );
 }

@@ -68,7 +68,7 @@ While the assistant is on, **Start a Site…**'s first step asks you to **Tell u
 2. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
 3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**.
 
-What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_. The assistant is told your business's name, its kind, what you said, and the template's words on those two pages: nothing else of the site. What you said isn't saved, in the site or anywhere else: it's used once, when the site first opens.
+What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_. The assistant is told your business's name, its kind, what you said, and the template's words on those two pages: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
 
 ### Examples, never made-up facts
 

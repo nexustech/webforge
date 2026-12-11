@@ -57,6 +57,13 @@ type FieldSpecs = {
         readonly validate?: undefined;
         /** Several lines, for a description or a postal address (forms, 2.21). */
         readonly multiline?: boolean;
+        /**
+         * With `multiline` and `maxLength`, a long text, such as the style brief (AS-1, 5.54): a
+         * taller box, and how much of the limit is used, shown and read out from 80% of it, so the
+         * limit is said before it's reached (5.54's plan critique). No hard cap: a longer text is
+         * kept, and the form says it's too long (UI rules §9.1, what they entered stays).
+         */
+        readonly counted?: boolean;
       }
   );
   readonly select: { readonly options: readonly FieldChoice[] };

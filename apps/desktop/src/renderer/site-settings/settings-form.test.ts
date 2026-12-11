@@ -1,5 +1,10 @@
 import { t } from "@webforge/i18n";
-import { defaultSiteSettings, type MediaId, type SiteSettings } from "@webforge/model";
+import {
+  defaultSiteSettings,
+  type MediaId,
+  type SiteSettings,
+  STYLE_BRIEF_MAX,
+} from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import {
@@ -32,6 +37,7 @@ const full: SiteSettings = {
     logo: "logo" as MediaId,
     backToTop: true,
     businessType: "food",
+    styleBrief: "Warm and calm, for families. No neon.",
   },
   address: { url: "https://www.rosasbakery.co.uk" },
   social: {
@@ -390,6 +396,48 @@ describe("the site's labels in the owner's words (6.12, CC-1)", () => {
     });
     const none = checkSettings(edit(labelled, { labels: [] }), labelled);
     expect(none.ok && none.settings.general).not.toHaveProperty("labels");
+  });
+
+  it("keeps the style brief through a Save from any section, trimmed, and clears it (AS-1)", () => {
+    // fromSettingsForm rebuilds General field by field: a value it misses is lost on Save.
+    const edits: readonly Partial<SettingsForm>[] = [
+      { name: "Rosa's" },
+      { url: "https://rosas.example" },
+      { xHandle: "rosas" },
+      { email: "hello@rosas.example" },
+      { allowIndexing: false },
+    ];
+    for (const change of edits) {
+      const saved = checkSettings(edit(full, change), full);
+      expect(saved.ok && saved.settings.general.styleBrief, JSON.stringify(change)).toBe(
+        full.general.styleBrief,
+      );
+    }
+    const trimmed = checkSettings(edit(full, { styleBrief: "  Bold, for students.  " }), full);
+    expect(trimmed.ok && trimmed.settings.general.styleBrief).toBe("Bold, for students.");
+    const cleared = checkSettings(edit(full, { styleBrief: " " }), full);
+    expect(cleared.ok && cleared.settings.general).not.toHaveProperty("styleBrief");
+    // The box has no hard cap, so a long paste stays whole: Save says it's too long (§9.1).
+    expect(
+      checkSettings(edit(full, { styleBrief: "a".repeat(STYLE_BRIEF_MAX + 1) }), full),
+    ).toEqual({
+      ok: false,
+      errors: { "general.styleBrief": t("form.error.tooLong", { max: STYLE_BRIEF_MAX }) },
+    });
+  });
+
+  it("names the undo step for the style brief when only it changed (AS-1)", () => {
+    const session = sessionWith();
+    const before = session.history.document.getState().settings;
+    const labels = () => session.history.state.getState().entries.map((entry) => entry.label);
+    saveSiteSettings(session, {
+      ...before,
+      general: { ...before.general, styleBrief: "Warm and calm." },
+    });
+    expect(labels()).toEqual(["Changed the style brief"]);
+    const { styleBrief: _, ...general } = session.history.document.getState().settings.general;
+    saveSiteSettings(session, { ...before, general });
+    expect(labels()).toEqual(["Changed the style brief", "Changed the style brief"]);
   });
 
   it("names the undo step for the labels when only they changed", () => {

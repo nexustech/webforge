@@ -66,6 +66,11 @@ export const shell = {
   "form.error.emptyNamed": "Fill in “{label}”.",
   "form.error.tooShort": "Use at least {min} characters.",
   "form.error.tooLong": "Use at most {max} characters.",
+  // Under a long text once it nears its limit (AS-1, 5.54): "1650 of 2000 characters".
+  "form.count": "{count} of {max} characters",
+  // Read out as a long text nears its limit (AS-1, 5.54): at 80% and 95%, then once it's over.
+  "form.countUsed": "{percent}% of the {max} characters used.",
+  "form.countOver": "More than {max} characters: shorten it to save.",
   "form.error.atLeast": "Use {min} or more.",
   "form.error.atMost": "Use {max} or less.",
   "form.error.number": "Use a whole number.",

@@ -331,7 +331,10 @@ describe("a reply's content in logs and files (ADR 0026 §6)", () => {
               }
             : { text: `Done: ${MARKER}.` },
       (request) => {
-        if (request.kind === "query") return { status: "done", data: { title: MARKER } };
+        // A query's answer, the style brief's included (AS-1, 5.54): outline gives it.
+        if (request.kind === "query") {
+          return { status: "done", data: { title: MARKER, styleBrief: `Calm ${MARKER}` } };
+        }
         entry += 1;
         if (entry === 2) throw new Error(`The window failed on ${MARKER}`);
         return { status: "done", label: `AI (Assistant): Edited ${MARKER}`, entryId: `h${entry}` };

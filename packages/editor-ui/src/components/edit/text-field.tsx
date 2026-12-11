@@ -1,9 +1,27 @@
+import { t } from "@webforge/i18n";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
 import type { FieldRendererProps } from "./field-spec.js";
 import { PasswordInput } from "./password-input.js";
 import { useDraft } from "./use-draft.js";
+
+/** The share of a counted field's limit from which its count shows, and is first announced. */
+const COUNT_FROM = 0.8;
+/** The share from which it's announced again, as the text nears its limit. */
+const COUNT_NEARLY = 0.95;
+
+/**
+ * How near its limit a counted field's text is: what its status region announces, once each time
+ * the text crosses into a new step, never on each key (UI rules §8.5, a screen reader hears what a
+ * sighted person sees happen).
+ */
+function countAnnouncement(length: number, max: number): string {
+  if (length > max) return t("form.countOver", { max });
+  if (length >= max * COUNT_NEARLY) return t("form.countUsed", { percent: 95, max });
+  if (length >= max * COUNT_FROM) return t("form.countUsed", { percent: 80, max });
+  return "";
+}
 
 /**
  * A one-line text field. Every keystroke is a change; leaving the field ends the run.
@@ -26,14 +44,33 @@ export function TextField({
   const draft = useDraft(stored);
   const { validate } = field;
   if (validate === undefined) {
+    // How much of its limit a counted field uses, once its text nears it (AS-1, 5.54). Only a
+    // text area shows one, so nothing names a count that isn't there. It has no hard cap, so a
+    // long paste is kept whole: the count goes past the limit, and Save says it's too long (UI
+    // rules §9.1, what they entered stays when there's a problem).
+    const countId = `${id}-count`;
+    const max = field.counted === true && field.multiline === true ? field.maxLength : undefined;
+    const count =
+      max !== undefined && stored.length >= max * COUNT_FROM ? (
+        <p id={countId} className="m-0 text-2xs text-muted-foreground">
+          {t("form.count", { count: stored.length, max })}
+        </p>
+      ) : null;
+    // There before the count shows, so what it later says is read out.
+    const status =
+      max === undefined ? null : (
+        <p role="status" className="sr-only">
+          {countAnnouncement(stored.length, max)}
+        </p>
+      );
     const shared = {
       id,
       value: stored,
       placeholder: field.placeholder,
-      maxLength: field.maxLength,
+      maxLength: max === undefined ? field.maxLength : undefined,
       disabled,
       "aria-invalid": errorId !== undefined,
-      "aria-describedby": describedBy(errorId, helpId),
+      "aria-describedby": describedBy(count === null ? undefined : countId, errorId, helpId),
       onBlur: onCommit,
     };
     if (field.multiline !== true && field.inputType === "password") {
@@ -47,7 +84,16 @@ export function TextField({
       );
     }
     return field.multiline === true ? (
-      <Textarea {...shared} onChange={(event) => onChange(event.target.value)} />
+      <>
+        {/* A counted text is a long one: twice as tall, to say so. */}
+        <Textarea
+          {...shared}
+          className={max === undefined ? undefined : "h-32"}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        {count}
+        {status}
+      </>
     ) : (
       <Input
         {...shared}
