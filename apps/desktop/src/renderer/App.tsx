@@ -122,9 +122,10 @@ export function App({
   }, [api, siteLanguage]);
 
   useEffect(() => installCommandShortcuts(window, registry), [registry]);
-  // The window's areas (2.20, B1): the Site and Layers panels, Go to page, Open Crash Reports,
-  // the View menu's zoom and device views, and Export, after the shell's own commands. Their
-  // context is made once, so they register once; they reach main through its `api` (#668).
+  // The window's areas (2.20, B1): the shell's Help items, the Site and Layers panels, Go to page,
+  // the View menu's commands and toggles, Export and the rest. App registers no command and draws
+  // no dialog of its own (#2007). Their context is made once, so they register once; they reach
+  // main through its `api` (#668).
   const [windowContext] = useState<Omit<WindowContext, "use">>(() => ({
     api,
     session,
