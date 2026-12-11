@@ -1,5 +1,6 @@
 import { mediaMetaSchema, sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
+import type { DomainApi } from "../ipc-api.js";
 import { sessionIdSchema } from "./project.js";
 
 /** The most thumbnails one `media:prepare-thumbnails` asks for: as many as main keeps (#1682). */
@@ -32,9 +33,6 @@ const droppedFileSchema = z.strictObject({
     .custom<Uint8Array>((value) => value instanceof Uint8Array)
     .refine((data) => data.byteLength <= MAX_MEDIA_BYTES),
 });
-
-/** A file dropped on Webforge. */
-type DroppedFile = z.infer<typeof droppedFileSchema>;
 
 /** Why a file wasn't imported; the others in the same import still are. */
 export const rejectedFileSchema = z.strictObject({
@@ -80,7 +78,7 @@ export function mediaImageUrl(item: { readonly hash: string }, size: "thumbnail"
 /** IPC channels of the `media` domain (`media:*`). */
 export const mediaChannels = {
   /** Imports files dropped on Webforge (F-ED-5). */
-  importMedia: {
+  import: {
     channel: "media:import",
     request: z.tuple([
       sessionIdSchema,
@@ -96,21 +94,8 @@ export const mediaChannels = {
     ]),
     response: importResultSchema,
   },
-  /**
-   * Imports dropped files by the paths the operating system gave the preload for them (R13b): the
-   * main process reads them, so their bytes never cross IPC. The renderer itself never sees a
-   * path; the preload sends only those of real dropped files (`webUtils.getPathForFile`).
-   */
-  importMediaPaths: {
-    channel: "media:import-paths",
-    request: z.tuple([
-      sessionIdSchema,
-      z.array(z.string().min(1).max(4096)).min(1).max(MAX_MEDIA_FILES),
-    ]),
-    response: importResultSchema,
-  },
   /** Asks for images or PDFs with a native dialog, then imports them, as `importMedia` does. */
-  chooseMedia: {
+  choose: {
     channel: "media:choose",
     request: z.tuple([sessionIdSchema]),
     response: importResultSchema,
@@ -126,24 +111,37 @@ export const mediaChannels = {
   },
 } as const;
 
-/** `window.webforge.media`. */
-export interface MediaApi {
-  /** Imports dropped files into the open site's file, if it is still the opening `sessionId` names. */
-  import(sessionId: string, files: readonly DroppedFile[]): Promise<MediaImportResult>;
+/**
+ * The calls `media`'s hand-written `importFiles` makes (#1987), keyed by method: not a method of
+ * `window.webforge.media` itself, as the preload reads the dropped files' paths first.
+ */
+export const mediaInternalChannels = {
   /**
-   * Imports the dropped `files` the operating system has paths for, which the main process reads
-   * (R13b), and says which it had none for (by index), for the renderer to send as bytes: a file
-   * dragged from a web page, say. Paths stay in the preload and the main process.
+   * Imports dropped files by the paths the operating system gave the preload for them (R13b): the
+   * main process reads them, so their bytes never cross IPC. The renderer itself never sees a
+   * path; the preload sends only those of real dropped files (`webUtils.getPathForFile`).
    */
-  importFiles(
-    sessionId: string,
-    files: readonly File[],
-  ): Promise<{ readonly result: MediaImportResult; readonly withoutPath: readonly number[] }>;
-  /** Lets the user pick files to import into the open site, if it is still the opening `sessionId` names. */
-  choose(sessionId: string): Promise<MediaImportResult>;
-  /**
-   * Has the thumbnails of the open site's images made in the background, newest first (#1682),
-   * if it is still the opening `sessionId` names.
-   */
-  prepareThumbnails(sessionId: string, hashes: readonly string[]): Promise<null>;
-}
+  importPaths: {
+    channel: "media:import-paths",
+    request: z.tuple([
+      sessionIdSchema,
+      z.array(z.string().min(1).max(4096)).min(1).max(MAX_MEDIA_FILES),
+    ]),
+    response: importResultSchema,
+  },
+} as const;
+
+/** `window.webforge.media`. One method for each of its calls (#1987). */
+export type MediaApi = DomainApi<
+  typeof mediaChannels,
+  {
+    /**
+     * Imports dropped `files` by their paths on this computer (R13b): the preload reads each one's
+     * path, and main reads the files. `withoutPath` lists the files that had none, by index.
+     */
+    readonly importFiles: (
+      sessionId: string,
+      files: readonly File[],
+    ) => Promise<{ readonly result: MediaImportResult; readonly withoutPath: readonly number[] }>;
+  }
+>;
