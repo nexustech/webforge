@@ -14,25 +14,12 @@ import { optionsOf } from "../options.js";
 import { Picture } from "../picture.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { JoinedHeader, NavItem, NavLink, RenderContext, ResolvedImage } from "../schema.js";
+import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, ButtonLink } from "../typography.js";
 
 /** Three-line menu icon, drawn inline so the site needs no icon font (C8). */
 function MenuIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      width="24"
-      height="24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
-  );
+  return <StrokeIcon path="M4 6h16M4 12h16M4 18h16" size={24} />;
 }
 
 /** A link of the site's menu: marked if it's the page you're on, in a new tab or a download if set. */
