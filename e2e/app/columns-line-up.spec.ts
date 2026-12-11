@@ -1,21 +1,13 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  chromium,
-  type ElectronApplication,
-  expect,
-  type FrameLocator,
-  type Page,
-  test,
-} from "@playwright/test";
+import { chromium, type FrameLocator, type Page } from "@playwright/test";
 import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
-import { createSite, type NodeDoc } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { NodeDoc } from "@webforge/model";
 import { boxOf, drag } from "./drag.js";
+import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import type { WebforgeApp } from "./launch.js";
+import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { openPreview } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // Columns' Line up and Last column first (CP-14, #1544): lined up on the canvas as in Preview,
 // where Puck's wrapper sits between the grid and each column, and drawn last first on the devices
@@ -73,42 +65,33 @@ const ordered: NodeDoc = {
   },
 };
 
-let dir: string;
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-columns-"));
-  const sitePath = join(dir, "Columns.wforge");
-  const site = createSite({
+// A Section of the three lined-up Columns and the ordered one, opened by the fixture (test.ts).
+test.use({
+  siteFile: {
     name: "Columns",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "x",
-  });
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Section",
-    props: {
-      id: "section",
-      contentWidth: "medium",
-      content: [linedUp("top"), linedUp("middle"), linedUp("bottom"), ordered],
+    build: (site) => {
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Section",
+        props: {
+          id: "section",
+          contentWidth: "medium",
+          content: [linedUp("top"), linedUp("middle"), linedUp("bottom"), ordered],
+        },
+      });
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Columns" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  },
+});
+
+// The fixture's app and window, launched and closed for each test, the canvas waited for; the
+// window at 1366 × 768.
+test.beforeEach(async ({ app, page: window }) => {
+  page = window;
   await sizeWindow(app, page, { width: 1366, height: 768 });
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(dir);
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 
 /** Each Columns' columns' tops and bottoms, in page order, by the text each column starts with. */
 function columnBoxes(root: Page | FrameLocator) {
@@ -153,7 +136,7 @@ function expectLinedUp(boxes: Awaited<ReturnType<typeof columnBoxes>>, where: st
 }
 
 /** The address Preview opens in the default browser, caught instead. */
-async function previewAddress(): Promise<string> {
+async function previewAddress(app: WebforgeApp): Promise<string> {
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
     Object.assign(globalThis, { opened });
@@ -174,24 +157,28 @@ async function previewAddress(): Promise<string> {
 const showAs = (device: "Desktop" | "Mobile") =>
   page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name: device }).click();
 
-test("lines the columns up at the top, in the middle and at the bottom, on the canvas as in Preview (#1544)", async () => {
+test("lines the columns up at the top, in the middle and at the bottom, on the canvas as in Preview (#1544)", async ({
+  app,
+}) => {
   await expect(canvas().getByText("Short bottom")).toBeVisible();
   expectLinedUp(await columnBoxes(canvas()), "the canvas");
 
   const browser = await chromium.launch();
   try {
     const site = await browser.newPage({ viewport: { width: 1024, height: 800 } });
-    await openPreview(site, await previewAddress());
+    await openPreview(site, await previewAddress(app));
     expectLinedUp(await columnBoxes(site), "Preview");
   } finally {
     await browser.close();
   }
 });
 
-test("draws the columns last first on Mobile once set there, keeping their order for dragging (#1544)", async () => {
+test("draws the columns last first on Mobile once set there, keeping their order for dragging (#1544)", async ({
+  app,
+}) => {
   test.setTimeout(150_000);
-  const left = page.getByRole("region", { name: "Left panels" });
-  const right = page.getByRole("region", { name: "Right panels" });
+  const left = page.getByRole("region", { name: LEFT_PANELS });
+  const right = page.getByRole("region", { name: RIGHT_PANELS });
   // The fourth Columns, which says which column is which.
   await left
     .getByRole("treeitem", { name: /^Columns/ })
@@ -204,9 +191,7 @@ test("draws the columns last first on Mobile once set there, keeping their order
     .getByLabel("Mobile", { exact: true })
     .click();
   await left.getByRole("tab", { name: "Undo History", exact: true }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText(
-    /^Changed Columns last column first/,
-  );
+  await expect(editor(page).undoSteps.first()).toHaveText(/^Changed Columns last column first/);
 
   /** The ordered Columns' columns: by their text, as drawn, and in their saved order. */
   const ordered = async () => {
@@ -231,7 +216,7 @@ test("draws the columns last first on Mobile once set there, keeping their order
   const browser = await chromium.launch();
   try {
     const site = await browser.newPage({ viewport: { width: 390, height: 800 } });
-    await openPreview(site, await previewAddress());
+    await openPreview(site, await previewAddress(app));
     const boxes = (await columnBoxes(site))[3] ?? [];
     expect(
       [...boxes].sort((a, b) => a.top - b.top).map((box) => box.text),

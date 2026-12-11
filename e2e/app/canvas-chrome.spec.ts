@@ -14,25 +14,22 @@ import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import type { WebforgeApp } from "./launch.js";
 import { colourDistance, screenColours } from "./screen-colour.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
 import { clickSettled, settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
 // Selection chrome on the canvas (1.12): magenta outlines and the selected element's quick
 // actions, each one labelled undo step.
 
-let app: WebforgeApp;
 let page: Page;
 
 const STARTER_HEADING = "Welcome to our business";
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-// The fixture's app and window (test.ts), launched and closed for each test; Undo History, the
+// The fixture's window (test.ts), its app launched and closed for each test; Undo History, the
 // left column's second tab after Add, shown.
-test.beforeEach(async ({ app: launched, page: window }) => {
-  app = launched;
+test.beforeEach(async ({ page: window }) => {
   page = window;
   await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
@@ -62,16 +59,16 @@ async function selectHeading(): Promise<void> {
 }
 
 test("shows Puck's canvas only: no Puck rail or panel, in Design or Content mode (#274)", async () => {
-  const editor = page.locator(".editor__canvas");
+  const area = page.locator(CANVAS_AREA);
   for (const mode of ["Design", "Content"] as const) {
     await page.getByRole("radio", { name: mode, exact: true }).click();
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
-    await expect(editor.locator(LAYOUT.nav)).toBeHidden();
-    await expect(editor.locator(LAYOUT.leftSidebar)).toBeHidden();
-    await expect(editor.locator(LAYOUT.rightSidebar)).toBeHidden();
+    await expect(area.locator(LAYOUT.nav)).toBeHidden();
+    await expect(area.locator(LAYOUT.leftSidebar)).toBeHidden();
+    await expect(area.locator(LAYOUT.rightSidebar)).toBeHidden();
     // Webforge's Layers is the only one: Puck's rail had a "Layers" button too.
-    await expect(editor.getByRole("button", { name: "Layers" })).toHaveCount(0);
-    await expect(editor.getByRole("button", { name: "Add" })).toHaveCount(0);
+    await expect(area.getByRole("button", { name: "Layers" })).toHaveCount(0);
+    await expect(area.getByRole("button", { name: "Add" })).toHaveCount(0);
   }
 });
 
@@ -240,11 +237,11 @@ test.describe("keyboard and floating add", () => {
 
   test("never deletes the element whose rich text is being edited (1.30)", async () => {
     const text = canvas().locator(".site-text");
-    const editor = text.locator(RICH_TEXT);
+    const editable = text.locator(RICH_TEXT);
     await canvas().getByText(STARTER_TEXT).click();
-    await editor.click();
-    await expect(editor).toBeFocused();
-    await placeCaret(editor, "end");
+    await editable.click();
+    await expect(editable).toBeFocused();
+    await placeCaret(editable, "end");
 
     // Backspace deletes a letter, Mod+Backspace a word (on macOS, to the line's start), Delete
     // nothing at the end: all of them the text's.
@@ -555,7 +552,9 @@ test.describe("the bar of a text being edited (#1849)", () => {
     { width: 960, height: 600, zoom: 1.25, scale: "100%" },
   ]) {
     const named = `${each.width} × ${each.height}${each.zoom === undefined ? "" : ", 125% text"}, ${each.scale}`;
-    test(`keeps every button on the page and off the text being edited, its rows still, ${named}`, async () => {
+    test(`keeps every button on the page and off the text being edited, its rows still, ${named}`, async ({
+      app,
+    }) => {
       await sizeWindow(app, page, each);
       await settledFit(page);
       if (each.scale !== "Fit") {
@@ -588,7 +587,7 @@ test.describe("the bar of a text being edited (#1849)", () => {
     });
   }
 
-  test("keeps a bar that fits the page on one row, as wide as what it holds", async () => {
+  test("keeps a bar that fits the page on one row, as wide as what it holds", async ({ app }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await settledFit(page);
     // Selected, not edited: no format menu, a bar well inside the page. Placed in a narrow box, it
@@ -600,7 +599,9 @@ test.describe("the bar of a text being edited (#1849)", () => {
     expect(place.outside).toEqual([]);
   });
 
-  test("goes below a text at the page's top, where there's no room above, clear of it", async () => {
+  test("goes below a text at the page's top, where there's no room above, clear of it", async ({
+    app,
+  }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
     await settledFit(page);
@@ -624,8 +625,8 @@ test.describe("the backdrop round the page (#1902)", () => {
   /** Points just outside the page's edges that the canvas shows, and the backdrop's colour. */
   const round = () =>
     page.evaluate(
-      ({ scrollerSelector, outside, frameSelector }) => {
-        const scroller = document.querySelector<HTMLElement>(`.editor__canvas ${scrollerSelector}`);
+      ({ areaSelector, scrollerSelector, outside, frameSelector }) => {
+        const scroller = document.querySelector<HTMLElement>(`${areaSelector} ${scrollerSelector}`);
         const frame = document.querySelector(frameSelector);
         const panel = document.querySelector(".canvas-backdrop");
         if (scroller === null || frame === null || panel === null) {
@@ -652,7 +653,12 @@ test.describe("the backdrop round the page (#1902)", () => {
           .map(Number);
         return { points, backdrop };
       },
-      { scrollerSelector: CANVAS, outside: OUTSIDE, frameSelector: CANVAS_FRAME },
+      {
+        areaSelector: CANVAS_AREA,
+        scrollerSelector: CANVAS,
+        outside: OUTSIDE,
+        frameSelector: CANVAS_FRAME,
+      },
     );
 
   /** Each edge of the page the canvas shows whose colour just outside isn't the backdrop's. */
@@ -682,7 +688,7 @@ test.describe("the backdrop round the page (#1902)", () => {
       test.describe(`${size.width} × ${size.height}, ${theme}`, () => {
         // The editor reads its appearance as it starts: launched in the theme.
         test.use({ launch: { theme } });
-        test("shows the editor's backdrop round the page", async () => {
+        test("shows the editor's backdrop round the page", async ({ app }) => {
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
           await sizeWindow(app, page, size);
           const toolbar = editor(page).toolbar;

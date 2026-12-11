@@ -1,15 +1,8 @@
-import { type VersionsApi, versionsEvents } from "../../shared/ipc/versions.js";
-import type { Call, Listen } from "./call.js";
+import { type VersionsApi, versionsChannels, versionsEvents } from "../../shared/ipc/versions.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.versions`. */
-export const versionsApi = (call: Call, listen: Listen): VersionsApi => ({
-  list: (sessionId) => call("listVersions", sessionId),
-  save: (sessionId, version) => call("saveVersion", sessionId, version),
-  update: (sessionId, id, update) => call("updateVersion", sessionId, id, update),
-  delete: (sessionId, id) => call("deleteVersion", sessionId, id),
-  readSite: (sessionId, id) => call("readVersionSite", sessionId, id),
-  addPicture: (sessionId, id, site, page) => call("addVersionPicture", sessionId, id, site, page),
+/** `window.webforge.versions`: its calls, and what main sends it. */
+export const versionsApi = (call: CallEntry, listen: Listen): VersionsApi => ({
+  ...callsOf(call, versionsChannels),
   onSaved: (listener) => listen(versionsEvents.saved, listener),
-  cleanUp: (sessionId) => call("cleanUpVersions", sessionId),
-  openAsNewSite: (sessionId, id, name) => call("openVersionAsNewSite", sessionId, id, name),
 });

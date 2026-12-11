@@ -16,8 +16,9 @@ import type {
   KeyFileResult,
   SignInRef,
 } from "../shared/ipc/publish.js";
+import { publishChannels } from "../shared/ipc/publish.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 
 /** How long Test connection, or reading a host key, may take before it counts as unreachable. */
 const TIMEOUT_MS = 20_000;
@@ -164,16 +165,24 @@ export function registerPublishHandlers(
   keys: KeyFiles = createKeyFiles(),
 ): void {
   const timeoutMs = parts.timeoutMs ?? TIMEOUT_MS;
-  registerIpcHandler(ipc, "publishTestConnection", isTrustedSender, (destination, signIn, trust) =>
-    testConnection(destination, signIn, trust, keys, timeoutMs),
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    {
+      testConnection: publishChannels.testConnection,
+      readHostKey: publishChannels.readHostKey,
+      chooseKeyFile: publishChannels.chooseKeyFile,
+    },
+    {
+      testConnection: (destination, signIn, trust) =>
+        testConnection(destination, signIn, trust, keys, timeoutMs),
+      readHostKey: (host, port) => readHostKey(host, port, timeoutMs),
+      chooseKeyFile: async () => {
+        const path = await parts.chooseKeyFile();
+        return path === undefined ? { status: "cancelled" } : readKeyFile(path, keys);
+      },
+    },
   );
-  registerIpcHandler(ipc, "publishReadHostKey", isTrustedSender, (host, port) =>
-    readHostKey(host, port, timeoutMs),
-  );
-  registerIpcHandler(ipc, "publishChooseKeyFile", isTrustedSender, async () => {
-    const path = await parts.chooseKeyFile();
-    return path === undefined ? { status: "cancelled" } : readKeyFile(path, keys);
-  });
 }
 
 /** The `publish` calls as a feature of the app (A12, #985). */

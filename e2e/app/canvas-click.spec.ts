@@ -1,52 +1,45 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { COMPONENT } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, scrollCanvas, settledFit, sizeReadout } from "./canvas-click.js";
+import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // The canvas click the e2e tests share (#465): it selects an element through Puck's wrapper, and
 // still refuses a click something else would catch.
 
-let app: ElectronApplication;
-let page: Page;
+// The page's heading on the canvas, in the fixture's window (test.ts).
+const heading = (page: Page) => editor(page).canvas.locator("h1");
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const heading = () => page.frameLocator(".editor__canvas iframe").locator("h1");
-
-test("selects an element through its wrapper, a group, not a button", async () => {
-  const wrapper = page.frameLocator(".editor__canvas iframe").locator(COMPONENT, {
-    has: heading(),
+test("selects an element through its wrapper, a group, not a button", async ({ page }) => {
+  const wrapper = editor(page).canvas.locator(COMPONENT, {
+    has: heading(page),
   });
   await expect(wrapper.last()).toHaveAttribute("role", "group");
 
-  const box = await heading().boundingBox();
+  const box = await heading(page).boundingBox();
   if (box === null) throw new Error("Heading not visible");
-  await clickOnCanvas(heading(), { position: { x: box.width * 0.97, y: box.height - 2 } });
+  await clickOnCanvas(heading(page), { position: { x: box.width * 0.97, y: box.height - 2 } });
 
   await expect(
-    page.getByRole("region", { name: "Right panels" }).getByRole("heading", { name: "Heading" }),
+    page.getByRole("region", { name: RIGHT_PANELS }).getByRole("heading", { name: "Heading" }),
   ).toBeVisible();
 });
 
-test("refuses a click that a dialog over the canvas would catch", async () => {
+test("refuses a click that a dialog over the canvas would catch", async ({ app, page }) => {
   await chooseFromMenu(app, page, "Site", "Site Settings…");
   await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
 
-  await expect(clickOnCanvas(heading())).rejects.toThrow(/in the window, not the canvas/);
+  await expect(clickOnCanvas(heading(page))).rejects.toThrow(/in the window, not the canvas/);
 });
 
-test("takes a press's point on the window to the canvas at its zoom, below and above 100% (#1831)", async () => {
+test("takes a press's point on the window to the canvas at its zoom, below and above 100% (#1831)", async ({
+  app,
+  page,
+}) => {
   await sizeWindow(app, page, { width: 960, height: 600 });
   const zoom = page
     .getByRole("toolbar", { name: "Canvas" })
@@ -59,23 +52,23 @@ test("takes a press's point on the window to the canvas at its zoom, below and a
     }
     // At 200% the heading is wider than the canvas: scrolled to the page's right edge, its end
     // shows, where the press goes (#1850).
-    await heading().scrollIntoViewIfNeeded();
+    await heading(page).scrollIntoViewIfNeeded();
     await scrollCanvas(page, "right");
-    const box = await heading().boundingBox();
+    const box = await heading(page).boundingBox();
     if (box === null) throw new Error("Heading not visible");
     // 97% of the way along it on the window is its own at any zoom: in the frame's pixels that's
     // 97% of its width there too, not 97% times the zoom.
-    const shown = await settled(heading(), `the heading at ${scale}`, {
+    const shown = await settled(heading(page), `the heading at ${scale}`, {
       at: { x: box.width * 0.97, y: box.height / 2 },
       scroll: false,
     });
     expect(Math.abs(shown.width - box.width)).toBeLessThan(2);
   }
   // Half its width past its end isn't its own: a press there would miss it.
-  const box = await heading().boundingBox();
+  const box = await heading(page).boundingBox();
   if (box === null) throw new Error("Heading not visible");
   await expect(
-    settled(heading(), "the heading, pressed past its end", {
+    settled(heading(page), "the heading, pressed past its end", {
       at: { x: box.width * 1.5, y: box.height / 2 },
     }),
   ).rejects.toThrow(/a press there hits/);

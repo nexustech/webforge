@@ -1,4 +1,4 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   ACTION_BAR_ACTION,
   ACTION_BAR_LABEL,
@@ -9,29 +9,25 @@ import {
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { CANVAS_FRAME, LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { settled } from "./settled.js";
+import { expect, test } from "./test.js";
 
 // The Table (6.16c): placed from the Add panel, its rows laid out on the canvas as the export lays
 // them out, though Puck wraps each in a div of its own; each row selected by a click, its cells
 // following its Table's Columns.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window, its app launched and closed for each test (test.ts).
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
+const canvas = () => page.frameLocator(CANVAS_FRAME);
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const right = () => page.getByRole("region", { name: RIGHT_PANELS });
 
 /**
  * How long a poll waits for the Table to be laid out, or outlined, as it should be (#1209). The
@@ -398,7 +394,7 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
   const firsts = () => canvas().locator("tr.site-table-row > td:first-child");
   await expect(firsts()).toHaveText(["One", "Two", "Three"]);
   await left().getByRole("tab", { name: "Undo History" }).click();
-  const steps = page.locator(".undo-history__step");
+  const steps = editor(page).undoSteps;
 
   // The third row, pressed on its edge (its first cell's padding, not its text, which edits),
   // dragged above the first: the drop preview shows there before it is let go.

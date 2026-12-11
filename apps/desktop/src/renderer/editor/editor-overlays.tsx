@@ -47,7 +47,9 @@ export function EditorOverlays({
 }: { readonly registry: EditorOverlayRegistry } & EditorOverlayProps) {
   const overlays = useSyncExternalStore(registry.subscribe, registry.list, registry.list);
   return overlays.map(({ id, component: Overlay, close }) => (
-    <DialogErrorBoundary key={id} close={close ?? noClose}>
+    // An overlay draws while closed, so one failing however it's drawn would bring its message
+    // straight back: once its message is closed, it gives up until the editor is opened again.
+    <DialogErrorBoundary key={id} close={close ?? noClose} giveUp>
       <Overlay engine={engine} session={session} />
     </DialogErrorBoundary>
   ));

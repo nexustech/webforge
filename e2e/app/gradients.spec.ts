@@ -1,29 +1,25 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // A gradient's direction turns it on (CT-10, 5.11): chosen in *Style this Hero…* or for every Hero
 // in Theme Studio › Sections and elements, it draws Brand to Accent on the canvas at once, without a colour
 // chosen. The product owner's steps from 12 Nov 2026, when the end colour left at Theme's drew
 // nothing.
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window, its app launched and closed for each test (test.ts).
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
+const canvas = () => editor(page).canvas;
+const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const panel = () => page.getByRole("region", { name: RIGHT_PANELS });
 const hero = () => canvas().locator(".site-hero");
 
 /** Adds a Hero, which is selected. */
@@ -80,7 +76,9 @@ test("a direction chosen in Style this Hero… draws Brand to Accent, as one ste
   await expect(hero()).not.toHaveClass(/from-primary!/);
 });
 
-test("a direction chosen for every Hero in Theme Studio draws Brand to Accent once applied (CT-10)", async () => {
+test("a direction chosen for every Hero in Theme Studio draws Brand to Accent once applied (CT-10)", async ({
+  app,
+}) => {
   await addHero();
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");

@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
-import { act } from "react";
+import { act, useEffect, useLayoutEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDialogRequest } from "../shell/dialog-request.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -128,4 +128,45 @@ describe("an overlay's error (#2007)", () => {
     await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Close" }));
     expect(screen.getByText("Local, closed")).toBeTruthy();
   });
+
+  it("gives up on an overlay that fails however it's drawn, once its message is closed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    function Broken(): never {
+      throw new Error("An overlay's mistake");
+    }
+    const registry = createEditorOverlays();
+    registry.register({ id: "broken", component: Broken, close: vi.fn() });
+    registry.register({ id: "link", component: named("Link") });
+    render(<EditorOverlays registry={registry} engine={null} session={sessionWith()} />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Close" }));
+    // Not back at once, the editor out of reach behind it.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Link: no engine, session")).toBeTruthy();
+  });
+
+  for (const [where, useHook] of [
+    ["effect", useEffect],
+    ["layout effect", useLayoutEffect],
+  ] as const) {
+    it(`gives up on an overlay whose ${where} fails each time it's drawn, once its message is closed`, async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      function Broken() {
+        useHook(() => {
+          throw new Error("An overlay's mistake");
+        });
+        return null;
+      }
+      const registry = createEditorOverlays();
+      registry.register({ id: "broken", component: Broken, close: vi.fn() });
+      registry.register({ id: "link", component: named("Link") });
+      render(<EditorOverlays registry={registry} engine={null} session={sessionWith()} />);
+      expect(screen.getByRole("alert")).toBeTruthy();
+
+      await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText("Link: no engine, session")).toBeTruthy();
+    });
+  }
 });

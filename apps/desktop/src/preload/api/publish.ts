@@ -1,21 +1,8 @@
-import { type PublishApi, publishEvents } from "../../shared/ipc/publish.js";
-import type { Call, Listen } from "./call.js";
+import { type PublishApi, publishChannels, publishEvents } from "../../shared/ipc/publish.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.publish`. */
-export const publishApi = (call: Call, listen: Listen): PublishApi => ({
-  testConnection: (destination, signIn, trust) =>
-    call("publishTestConnection", destination, signIn, trust),
-  readHostKey: (host, port) => call("publishReadHostKey", host, port),
-  chooseKeyFile: () => call("publishChooseKeyFile"),
-  destinations: (sessionId) => call("publishDestinations", sessionId),
-  saveDestination: (sessionId, draft, signIn, trust) =>
-    call("publishSaveDestination", sessionId, draft, signIn, trust),
-  removeDestination: (sessionId, id) => call("publishRemoveDestination", sessionId, id),
-  testSavedDestination: (sessionId, id, settings, trust) =>
-    call("publishTestSavedDestination", sessionId, id, settings, trust),
-  publish: (sessionId, destinationId, operationId, options) =>
-    call("publishSite", sessionId, destinationId, operationId, options),
-  cancel: (operationId) => call("publishCancel", operationId),
-  openLive: (operationId) => call("publishOpenLive", operationId),
+/** `window.webforge.publish`: its calls, and what main sends it. */
+export const publishApi = (call: CallEntry, listen: Listen): PublishApi => ({
+  ...callsOf(call, publishChannels),
   onProgress: (listener) => listen(publishEvents.progress, listener),
 });

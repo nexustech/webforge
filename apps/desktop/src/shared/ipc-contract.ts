@@ -51,11 +51,7 @@ export type { ExportResult } from "./ipc/site.js";
 export const ipcContract = {
   ...appChannels,
   ...projectChannels,
-  ...siteChannels,
   ...aiChannels,
-  ...previewChannels,
-  ...publishChannels,
-  ...versionsChannels,
   ...assistantChannels,
 } as const;
 

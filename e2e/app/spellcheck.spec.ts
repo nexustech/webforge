@@ -1,8 +1,9 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { BACKGROUND_WAIT } from "./budget.js";
+import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
-import { launchDesktopApp } from "./launch.js";
+import { launchDesktopApp, waitForCanvas } from "./launch.js";
 
 // Spell check (1.22, F-ED-19): the system's checker underlines misspellings while editing, and a
 // right-click offers suggestions and Add to Dictionary. Windows and macOS only: on Linux Electron
@@ -154,9 +155,11 @@ test("offers spelling suggestions for a misspelt word in a text field", async ()
 test("offers spelling suggestions inside rich text on the canvas (1.23)", async () => {
   // The system's checker takes its time on a busy machine (#446): room for its wait.
   test.slow();
+  // The canvas's cover gone first: a click while it's up lands on it (#2340).
+  await waitForCanvas(page);
   const canvas = page.frameLocator(".editor__canvas iframe");
   const editor = canvas.locator(`.site-text ${RICH_TEXT}`);
-  await canvas.getByText("Tell visitors what you do and why they will love it.").click();
+  await clickOnCanvas(canvas.getByText("Tell visitors what you do and why they will love it."));
   await editor.click();
   await expect(editor).toBeFocused();
   await placeCaret(editor, "end");

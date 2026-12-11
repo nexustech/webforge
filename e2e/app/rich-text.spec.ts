@@ -1,35 +1,31 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { selectSection } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor as editorOf } from "./editor.js";
+import { CANVAS_AREA, CANVAS_FRAME, LEFT_PANELS } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Rich text on the canvas (1.23, F-ED-3): the format toolbar offers only the formatting a site
 // may have, and text pasted from Word or a web page keeps only that formatting.
 
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+// The fixture's window, its app launched and closed for each test (test.ts).
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
   await page
-    .getByRole("region", { name: "Left panels" })
+    .getByRole("region", { name: LEFT_PANELS })
     .getByRole("tab", { name: "Undo History" })
     .click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => page.frameLocator(CANVAS_FRAME);
 const editor = () => canvas().locator(`.site-text ${RICH_TEXT}`);
-const steps = () => page.locator(".undo-history__step");
+const steps = () => editorOf(page).undoSteps;
 
 /**
  * Leaves the text, ending its editing session: the Section selected by its own padding, at a point
@@ -182,7 +178,7 @@ test("links selected text through the link dialog, as part of the text's one ste
   await expect(dialog).toHaveCount(0);
   await leaveText();
   await expect(steps()).toHaveText(["Edited Text text", "Opened page"]);
-  await page.locator(".editor__canvas").focus();
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(editor().locator("a")).toHaveCount(0);
   await expect(canvas().locator(`#${anchor}`)).toHaveCount(0);
