@@ -7,6 +7,7 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { colorClass, onAnyDevice } from "./library.js";
+import { optionsOf } from "./options.js";
 import { DEVICES, rangeClasses } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 
@@ -111,19 +112,19 @@ export const APPEARANCE_FIELDS = {
     help: t("field.look.font.help"),
     group: "style",
     optionGroup: APPEARANCE_GROUP,
-    options: FONTS.map((value) => ({ label: t(`field.look.font.${value}`), value })),
+    options: optionsOf("field.look.font.", FONTS),
   },
   lookSize: {
     kind: "select",
     label: t("field.look.size"),
     ...IN_GROUP,
-    options: SIZES.map((value) => ({ label: t(`field.look.size.${value}`), value })),
+    options: optionsOf("field.look.size.", SIZES),
   },
   lookWeight: {
     kind: "select",
     label: t("field.look.weight"),
     ...IN_GROUP,
-    options: WEIGHTS.map((value) => ({ label: t(`field.look.weight.${value}`), value })),
+    options: optionsOf("field.look.weight.", WEIGHTS),
   },
   lookItalic: { kind: "toggle", label: t("field.look.italic"), ...IN_GROUP },
   lookUnderline: { kind: "toggle", label: t("field.look.underline"), ...IN_GROUP },
@@ -131,13 +132,13 @@ export const APPEARANCE_FIELDS = {
     kind: "select",
     label: t("field.look.case"),
     ...IN_GROUP,
-    options: CASES.map((value) => ({ label: t(`field.look.case.${value}`), value })),
+    options: optionsOf("field.look.case.", CASES),
   },
   lookAlign: {
     kind: "select",
     label: t("field.look.align"),
     ...IN_GROUP,
-    options: ALIGNMENTS.map((value) => ({ label: t(`field.look.align.${value}`), value })),
+    options: optionsOf("field.look.align.", ALIGNMENTS),
   },
   lookColor: {
     kind: "color",
@@ -155,13 +156,13 @@ export const APPEARANCE_FIELDS = {
     kind: "select",
     label: t("field.look.corners"),
     ...IN_GROUP,
-    options: CORNERS.map((value) => ({ label: t(`field.look.corners.${value}`), value })),
+    options: optionsOf("field.look.corners.", CORNERS),
   },
   lookBorder: {
     kind: "select",
     label: t("field.look.border"),
     ...IN_GROUP,
-    options: BORDERS.map((value) => ({ label: t(`field.look.border.${value}`), value })),
+    options: optionsOf("field.look.border.", BORDERS),
   },
   lookBorderColor: {
     kind: "color",
@@ -173,13 +174,13 @@ export const APPEARANCE_FIELDS = {
     kind: "select",
     label: t("field.look.shadow"),
     ...IN_GROUP,
-    options: SHADOWS.map((value) => ({ label: t(`field.look.shadow.${value}`), value })),
+    options: optionsOf("field.look.shadow.", SHADOWS),
   },
   lookOpacity: {
     kind: "select",
     label: t("field.look.opacity"),
     ...IN_GROUP,
-    options: OPACITIES.map((value) => ({ label: t(`field.look.opacity.${value}`), value })),
+    options: optionsOf("field.look.opacity.", OPACITIES),
   },
 } as const satisfies Readonly<Record<string, FieldDef>>;
 
@@ -274,8 +275,8 @@ const select = (
 ) => ({ kind: "select", label, ...inDialog(group), options }) as const;
 
 /** The border widths' and corners' options, as the basics name them. */
-const BORDER_OPTIONS = BORDERS.map((value) => ({ label: t(`field.look.border.${value}`), value }));
-const CORNER_OPTIONS = CORNERS.map((value) => ({ label: t(`field.look.corners.${value}`), value }));
+const BORDER_OPTIONS = optionsOf("field.look.border.", BORDERS);
+const CORNER_OPTIONS = optionsOf("field.look.corners.", CORNERS);
 const SPACING_OPTIONS = SPACINGS.map((value) => ({
   label: value === "default" ? t("field.look.spacing.default") : t(`field.spacing.${value}`),
   value,
@@ -290,7 +291,7 @@ export const DIALOG_FIELDS = {
     ...select(
       t("field.look.gradient"),
       STYLE_GROUPS.background,
-      GRADIENT_DIRECTIONS.map((value) => ({ label: t(`field.look.gradient.${value}`), value })),
+      optionsOf("field.look.gradient.", GRADIENT_DIRECTIONS),
     ),
     partners: gradientPartners,
   },
@@ -301,7 +302,7 @@ export const DIALOG_FIELDS = {
     ...select(
       t("field.look.gradientOpacity"),
       STYLE_GROUPS.background,
-      GRADIENT_OPACITIES.map((value) => ({ label: t(`field.look.opacity.${value}`), value })),
+      optionsOf("field.look.opacity.", GRADIENT_OPACITIES),
     ),
     help: t("field.look.gradientOpacity.help"),
     unset: GRADIENT_OPACITY_UNSET,
@@ -313,7 +314,7 @@ export const DIALOG_FIELDS = {
   lookBorderStyle: select(
     t("field.look.borderStyle"),
     STYLE_GROUPS.border,
-    BORDER_STYLES.map((value) => ({ label: t(`field.look.borderStyle.${value}`), value })),
+    optionsOf("field.look.borderStyle.", BORDER_STYLES),
   ),
   lookCornerTopLeft: select(t("field.look.cornerTopLeft"), STYLE_GROUPS.corners, CORNER_OPTIONS),
   lookCornerTopRight: select(t("field.look.cornerTopRight"), STYLE_GROUPS.corners, CORNER_OPTIONS),
@@ -370,17 +371,17 @@ export const DIALOG_TITLE_FIELDS = {
   lookSubtitleSize: select(
     t("field.look.subtitleSize"),
     STYLE_GROUPS.title,
-    SIZES.map((value) => ({ label: t(`field.look.size.${value}`), value })),
+    optionsOf("field.look.size.", SIZES),
   ),
   lookSubtitleWeight: select(
     t("field.look.subtitleWeight"),
     STYLE_GROUPS.title,
-    WEIGHTS.map((value) => ({ label: t(`field.look.weight.${value}`), value })),
+    optionsOf("field.look.weight.", WEIGHTS),
   ),
   lookSubtitleCase: select(
     t("field.look.subtitleCase"),
     STYLE_GROUPS.title,
-    CASES.map((value) => ({ label: t(`field.look.case.${value}`), value })),
+    optionsOf("field.look.case.", CASES),
   ),
   lookSubtitleColor: {
     kind: "color",
@@ -391,7 +392,7 @@ export const DIALOG_TITLE_FIELDS = {
   lookSubtitleAlign: select(
     t("field.look.subtitleAlign"),
     STYLE_GROUPS.title,
-    ALIGNMENTS.map((value) => ({ label: t(`field.look.align.${value}`), value })),
+    optionsOf("field.look.align.", ALIGNMENTS),
   ),
 } as const satisfies Readonly<Record<string, FieldDef>>;
 

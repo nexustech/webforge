@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
+import { optionsOf } from "../options.js";
 import { BodyText, SectionIntro, SectionTitle } from "../typography.js";
 
 const STEPS_LAYOUTS = ["steps", "timeline"] as const;
@@ -40,7 +41,7 @@ const steps = defineSection({
   label: t("section.steps"),
   name: "steps",
   category: t("category.features"),
-  variants: STEPS_LAYOUTS.map((value) => ({ label: t(`field.stepsLayout.${value}`), value })),
+  variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },

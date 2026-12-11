@@ -8,6 +8,7 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
+import { optionsOf } from "./options.js";
 import { Picture, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";
@@ -70,7 +71,7 @@ export const BACKGROUND_FIELDS = {
     kind: "select",
     label: t("field.overlayColor"),
     ...IN_GROUP,
-    options: OVERLAY_COLORS.map((value) => ({ label: t(`field.overlayColor.${value}`), value })),
+    options: optionsOf("field.overlayColor.", OVERLAY_COLORS),
   },
 } as const satisfies Readonly<Record<string, FieldDef>>;
 

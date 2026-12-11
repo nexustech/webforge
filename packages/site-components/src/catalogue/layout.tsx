@@ -10,6 +10,7 @@ import { FOOTER_COLUMN } from "../hidden-fields.js";
 import { onDarkGround } from "../joined-header.js";
 import { boundString, boundText, type ComponentDef } from "../library.js";
 import { LOGO_HEIGHTS, LOGO_SIZES } from "../logo-sizes.js";
+import { optionsOf } from "../options.js";
 import { Picture } from "../picture.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { JoinedHeader, NavItem, NavLink, RenderContext, ResolvedImage } from "../schema.js";
@@ -280,7 +281,7 @@ const JOINED_SHRINK_HEADER =
 const header = defineComponent({
   label: t("layout.header"),
   place: "layout",
-  variants: HEADER_LAYOUTS.map((value) => ({ label: t(`field.headerLayout.${value}`), value })),
+  variants: optionsOf("field.headerLayout.", HEADER_LAYOUTS),
   fields: {
     siteName: {
       kind: "text",
@@ -293,13 +294,13 @@ const header = defineComponent({
     logoPlace: {
       kind: "select",
       label: t("field.logoPlace"),
-      options: LOGO_PLACES.map((value) => ({ label: t(`field.logoPlace.${value}`), value })),
+      options: optionsOf("field.logoPlace.", LOGO_PLACES),
       shownWhen: (_values, site) => site.hasLogo === true,
     },
     logoSize: {
       kind: "select",
       label: t("field.logoSize"),
-      options: LOGO_SIZES.map((value) => ({ label: t(`field.logoSize.${value}`), value })),
+      options: optionsOf("field.logoSize.", LOGO_SIZES),
       shownWhen: (_values, site) => site.hasLogo === true,
     },
     // The Header's own button (HF-2, 5.38), in any layout.
@@ -321,16 +322,13 @@ const header = defineComponent({
       kind: "select",
       label: t("field.headerBackground"),
       help: t("field.headerBackground.help"),
-      options: HEADER_BACKGROUNDS.map((value) => ({
-        label: t(`field.headerBackground.${value}`),
-        value,
-      })),
+      options: optionsOf("field.headerBackground.", HEADER_BACKGROUNDS),
     },
     sticky: { kind: "toggle", label: t("field.sticky") },
     scrollStyle: {
       kind: "select",
       label: t("field.scrollStyle"),
-      options: SCROLL_STYLES.map((value) => ({ label: t(`field.scrollStyle.${value}`), value })),
+      options: optionsOf("field.scrollStyle.", SCROLL_STYLES),
       offered: (values) => (values.background === "section" ? JOINED_SCROLL_STYLES : undefined),
     },
     // The section in view (5.10b, GA10-1): the export leaves "section-spy" out when it's off
@@ -791,7 +789,7 @@ const footerColumn = defineComponent({
 const footer = defineComponent({
   label: t("layout.footer"),
   place: "layout",
-  variants: FOOTER_LAYOUTS.map((value) => ({ label: t(`field.footerLayout.${value}`), value })),
+  variants: optionsOf("field.footerLayout.", FOOTER_LAYOUTS),
   fields: {
     text: {
       kind: "text",

@@ -5,6 +5,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { Lightbox } from "../lightbox.js";
+import { optionsOf } from "../options.js";
 import { Picture, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
@@ -261,12 +262,12 @@ const gallery = defineSection({
     shape: {
       kind: "select",
       label: t("field.imageShape"),
-      options: CUT_SHAPES.map((value) => ({ label: t(`field.imageShape.${value}`), value })),
+      options: optionsOf("field.imageShape.", CUT_SHAPES),
     },
     gap: {
       kind: "slider",
       label: t("field.galleryGap"),
-      steps: GALLERY_GAPS.map((value) => ({ label: t(`field.gap.${value}`), value })),
+      steps: optionsOf("field.gap.", GALLERY_GAPS),
     },
     images: { kind: "slot", label: t("field.images"), allow: ["GalleryImage"] },
   },

@@ -20,14 +20,12 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { optionsOf } from "../options.js";
 import type { ElementHint, RenderContext } from "../schema.js";
 import { SectionIntro, SectionTitle } from "../typography.js";
 
 const EMBED_LAYOUTS = ["stacked", "split"] as const;
-const layoutVariants = EMBED_LAYOUTS.map((value) => ({
-  label: t(`field.embedLayout.${value}`),
-  value,
-}));
+const layoutVariants = optionsOf("field.embedLayout.", EMBED_LAYOUTS);
 
 /** `value` as text, if it is some: what a plain text field holds in the export. */
 const plainText = (value: unknown) =>
