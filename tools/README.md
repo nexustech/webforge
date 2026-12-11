@@ -67,4 +67,4 @@ Six tests here check the repository rather than a script:
 - every panel has a story (`panel-stories.test.ts`, B6);
 - `@webforge/site-components/schema` loads in plain Node (`site-components-schema.test.ts`);
 - the glossary's avoided words and their everyday ones are i18n's lists (`glossary-words.test.ts`, #1938);
-- the Biome plugins in `tools/biome/` refuse a cast to a branded id (`no-branded-id-cast.test.ts`, R10) and a forced click in the E2E tests (`no-forced-click.test.ts`, #2238).
+- the Biome plugins in `tools/biome/` refuse a cast to a branded id (`no-branded-id-cast.test.ts`, R10) a forced click in the E2E tests (`no-forced-click.test.ts`, #2238), and an E2E test setting the interface's zoom through the preferences (`no-interface-zoom-pref.test.ts`, #2274).

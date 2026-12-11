@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
-import { titleBarFaults, titleBarLayout } from "./fits.js";
+import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { removeWhenFree, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
@@ -42,11 +42,7 @@ test.beforeEach(async ({ app, page: start, folder }) => {
   sitePath = join(folder, "Bakery.wforge");
   // The start screen first, made small, so the site opens at that size: its first layout.
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600),
-  );
-  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(960);
+  await sizeWindow(app, page, { width: 960, height: 600 });
   await stubFileDialogs(app, sitePath);
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
@@ -136,7 +132,7 @@ test("opens a site at a size to read, the left column a strip, Publish and Site 
 test("shows the menus' titles again in a wide window, all of it fitting (#1166)", async ({
   app,
 }) => {
-  await sizeWindow(app, 1280, 900, 1280);
+  await sizeWindow(app, page, { width: 1280, height: 900 });
   if (!nativeMenus) {
     const menuBar = page.getByRole("banner").getByRole("menubar", { name: "App menu" });
     await expect(menuBar.getByRole("menuitem")).toHaveText([
@@ -156,49 +152,15 @@ test("shows the menus' titles again in a wide window, all of it fitting (#1166)"
 /**
  * Text size `zoom` in the smallest window a screen `screen` px wide allows (#1195): the window's
  * least grows with the text size, to 960 px times it, but no wider than the screen. A smaller
- * screen is stood in for by lowering the window's least, as only the window's width matters here.
+ * screen is stood in for by lowering the window's least, as only the window's width matters here:
+ * `sizeWindow` (fits.ts) lowers it, and sets it again until the window is that wide, as the app
+ * sets its least as the text size changes, maybe after it was lowered (#1293). The zoom is pressed
+ * with View's keys, so the editor draws it (#2256, #2274). Returns the page's width in CSS px.
  */
 async function atTextSize(app: ElectronApplication, zoom: number, screen: number): Promise<number> {
-  await page.evaluate(
-    (interfaceZoom) =>
-      (
-        window as unknown as { webforge: { prefs: { set(change: unknown): Promise<unknown> } } }
-      ).webforge.prefs.set({ interfaceZoom }),
-    zoom,
-  );
   const width = Math.min(Math.round(960 * zoom), screen);
-  // The page's own width at that zoom, in CSS px: once the window is that wide, not before. A
-  // window coming from a wider one is already at least as wide before it shrinks, and the app sets
-  // the window's least as the text size changes, maybe after this lowered it (#1293): so it's set
-  // again until the window is that wide.
-  const css = Math.floor(width / zoom);
-  await sizeWindow(app, width, 700, css);
-  return css;
-}
-
-/**
- * Sizes `app`'s window's content to `width` × `height` until its page is `css` CSS px wide, within
- * a pixel (#1293): a resize can be undone by the app's own least for the text size, set as that
- * changes, or not have landed yet, so it's set again until it holds.
- */
-async function sizeWindow(
-  app: ElectronApplication,
-  width: number,
-  height: number,
-  css: number,
-): Promise<void> {
-  await expect(async () => {
-    await app.evaluate(
-      ({ BrowserWindow }, size) => {
-        const main = BrowserWindow.getAllWindows()[0];
-        main?.setMinimumSize(600, 400);
-        main?.setContentSize(size.width, size.height);
-      },
-      { width, height },
-    );
-    const inner = await page.evaluate(() => window.innerWidth);
-    expect(Math.abs(inner - css)).toBeLessThanOrEqual(1);
-  }).toPass();
+  await sizeWindow(app, page, { width, height: 700, zoom });
+  return Math.floor(width / zoom);
 }
 
 for (const [zoom, screen] of [
@@ -236,19 +198,9 @@ for (const [width, height, zoom] of [
   test(`fits the title bar with the phone preview and Advanced mode on, ${width} × ${height} at ${zoom * 100}% text (#1438, #1749)`, async ({
     app,
   }) => {
-    if (zoom !== 1) {
-      await page.evaluate(
-        (interfaceZoom) =>
-          (
-            window as unknown as {
-              webforge: { prefs: { set(change: unknown): Promise<unknown> } };
-            }
-          ).webforge.prefs.set({ interfaceZoom }),
-        zoom,
-      );
-    }
+    // The zoom pressed with View's keys, so the editor draws it (#2256, #2274).
+    await sizeWindow(app, page, { width, height, zoom });
     const css = Math.floor(width / zoom);
-    await sizeWindow(app, width, height, css);
 
     // On, its dialog closed: the cue stays in the title bar.
     await chooseFromMenu(app, page, "File", "Preview on Phone…");
@@ -298,7 +250,7 @@ for (const [width, height, zoom] of [
 test("keeps New and Open in a 1000 px title bar in Simple mode, and folds them in Advanced (#1749)", async ({
   app,
 }) => {
-  await sizeWindow(app, 1000, 700, 1000);
+  await sizeWindow(app, page, { width: 1000, height: 700 });
   const banner = page.getByRole("banner");
   const newSite = banner.getByRole("button", { name: /^New Site/ });
   const openSite = banner.getByRole("button", { name: /^Open Site/ });
@@ -404,7 +356,8 @@ test("opens the left column from its strip's own button, folding the right (#141
 });
 
 /** `app`'s window's content made `width` × 600, as dragging its edge would. */
-const resizeTo = (app: ElectronApplication, width: number) => sizeWindow(app, width, 600, width);
+const resizeTo = (app: ElectronApplication, width: number) =>
+  sizeWindow(app, page, { width, height: 600 });
 
 /** Both side columns open in `app`'s wide window, by the person: their layout, saved. */
 async function openBothWide(app: ElectronApplication): Promise<number> {
