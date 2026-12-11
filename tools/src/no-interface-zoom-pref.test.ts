@@ -33,6 +33,8 @@ const PROBES: GritProbes = [
   // The zoom as fits.ts sets it, and a set() on something else.
   [["await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });"], false],
   [["levels.set({ interfaceZoom: 1.25 });"], false],
+  // Its limit, written down: a change built beforehand, in a variable, isn't seen.
+  [["const change = { interfaceZoom: 1.25 };", "await api.prefs.set(change);"], false],
   // One that must, saying why on the line before.
   [
     [

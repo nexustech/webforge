@@ -99,9 +99,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
 }) => {
   // A little taller than the smallest window (MIN_WINDOW_SIZE, 600 px), which View and Edit fit
   // from with 24 px rows (#1181), and wide enough for the menus' titles.
-  await sizeWindow(app, page, { width: 1280, height: 640 });
-  await expect.poll(() => page.evaluate(() => window.innerHeight)).toBeLessThanOrEqual(640);
-  const windowHeight = await page.evaluate(() => window.innerHeight);
+  const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 640 });
 
   for (const name of ["File", "Edit", "View"]) {
     await title(name).click();

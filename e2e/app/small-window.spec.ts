@@ -133,7 +133,8 @@ test("opens a site at a size to read, the left column a strip, Publish and Site 
 test("shows the menus' titles again in a wide window, all of it fitting (#1166)", async ({
   app,
 }) => {
-  await sizeWindow(app, page, { width: 1280, height: 900 });
+  // Wide enough for the menus' titles; as short as a small laptop's screen allows.
+  await sizeWindow(app, page, { width: 1280, height: 700 });
   if (!nativeMenus) {
     const menuBar = page.getByRole("banner").getByRole("menubar", { name: "App menu" });
     await expect(menuBar.getByRole("menuitem")).toHaveText([

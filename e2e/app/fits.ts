@@ -34,31 +34,36 @@ export async function sizeWindow(
   let held: string | undefined;
   try {
     await expect(async () => {
-      const placed = await app.evaluate(
-        ({ BrowserWindow, screen }, size) => {
+      held = undefined;
+      await app.evaluate(
+        ({ BrowserWindow }, size) => {
           const main = BrowserWindow.getAllWindows()[0];
-          if (main === undefined) return undefined;
-          main.unmaximize();
-          main.setMinimumSize(600, 400);
-          main.setContentSize(size.width, size.height);
-          const [contentWidth = 0, contentHeight = 0] = main.getContentSize();
-          const bounds = main.getBounds();
-          return {
-            content: { width: contentWidth, height: contentHeight },
-            bounds,
-            workArea: screen.getDisplayMatching(bounds).workArea,
-          };
+          main?.unmaximize();
+          main?.setMinimumSize(600, 400);
+          main?.setContentSize(size.width, size.height);
         },
         { width, height },
       );
-      held =
-        placed === undefined
-          ? undefined
-          : heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
       const inner = await page.evaluate(() => ({
         width: window.innerWidth,
         height: window.innerHeight,
       }));
+      // Read once the page has its size: a window manager resizes the window after the call.
+      const placed = await app.evaluate(({ BrowserWindow, screen }) => {
+        const main = BrowserWindow.getAllWindows()[0];
+        if (main === undefined) return undefined;
+        const [contentWidth = 0, contentHeight = 0] = main.getContentSize();
+        const bounds = main.getBounds();
+        return {
+          content: { width: contentWidth, height: contentHeight },
+          bounds,
+          workArea: screen.getDisplayMatching(bounds).workArea,
+        };
+      });
+      held =
+        placed === undefined
+          ? undefined
+          : heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
       expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
     }).toPass({ timeout: timeForRun(20_000) });
@@ -161,25 +166,35 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
 }
 
 /**
- * What would keep View's keys from working in `page` (#2274): an open menu or dialog, as no command
- * runs then, or the focus in the canvas's frame, which takes the press itself.
+ * What would keep View's keys from working in `page` (#2274), by the app's own rule
+ * (`isInDialog` in the renderer's `shell/commands.ts`): a modal dialog, an alert dialog or a menu
+ * open, not one closing, or the focus inside any dialog or menu; and the focus in the canvas's
+ * frame, which takes the press itself. `dialog-fit`'s `overlays` differs on purpose: it closes
+ * whatever shows, modal or not.
  */
 function keepingKeysFrom(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const found: string[] = [];
-    for (const open of document.querySelectorAll(
-      '[role="menu"], [role="dialog"], [role="alertdialog"]',
-    )) {
-      // A menu or dialog fading out is gone already for its commands.
-      if (open.getAttribute("data-state") === "closed") continue;
-      const labelledBy = open.getAttribute("aria-labelledby");
-      const name =
-        open.getAttribute("aria-label") ??
-        (labelledBy === null ? null : document.getElementById(labelledBy)?.textContent) ??
-        "";
-      found.push(`the ${open.getAttribute("role")} "${name}" open`);
+    const named = (element: Element) => {
+      const labelledBy = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/);
+      const label =
+        element.getAttribute("aria-label") ??
+        labelledBy.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+      return `the ${element.getAttribute("role")} "${label.trim()}"`;
+    };
+    const open = [
+      '[role="dialog"][aria-modal="true"]',
+      '[role="alertdialog"]',
+      '[role="menu"]',
+    ].map((selector) => `${selector}:not([data-state="closed"])`);
+    const found = [...document.querySelectorAll(open.join(", "))].map(
+      (element) => `${named(element)} open`,
+    );
+    const focused = document.activeElement;
+    const holding = focused?.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
+    if (holding != null && !found.includes(`${named(holding)} open`)) {
+      found.push(`the focus in ${named(holding)}`);
     }
-    if (document.activeElement?.tagName === "IFRAME") found.push("the focus in the canvas's frame");
+    if (focused?.tagName === "IFRAME") found.push("the focus in the canvas's frame");
     return found;
   });
 }
