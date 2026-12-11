@@ -44,7 +44,7 @@ For a PR that changes how the editor or an exported site looks or behaves:
 
 `gh pr ready <n>`. Never turn auto-merge on for a PR you wrote.
 
-Push first and mark ready a moment later, not the other way round in the same second: a push that lands just before `gh pr ready` leaves a failed draft run on the head (PR 2176).
+If "CI passed" is red straight after, look at which run it is: a push that reached GitHub a second before `gh pr ready` leaves a run that saw a draft, and re-running that one fails again (PR 2176). See `ci-failure`, step 1.
 
 ## 5. The author's review, while CI runs
 

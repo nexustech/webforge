@@ -31,7 +31,6 @@ One comment on the issue, headed `Implementation plan`:
 - **What it reuses and what it adds:** the shared pieces it takes; any open issue touching the same files; anything it builds that another open issue could use, named on that issue too.
 - **What will be checked:** window sizes, appearances, systems and states; what the help pages and screenshots need.
 - **UI rules** (when people will see the change): each rule of `docs/ui-rules.md` it must meet, and how each will be shown (a test, a screenshot, by hand).
-- **Tests:** for each, what would make it fail.
 - **Risks and open questions.**
 
 ## 4. Check the plan against what critiques have missed

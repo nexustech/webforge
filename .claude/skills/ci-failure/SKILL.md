@@ -46,8 +46,7 @@ gh run view <run> --json headSha,conclusion,jobs
 ## 5. A flaky test: the issue comes before the re-run
 
 1. **File the issue first**: `type/bug` and `found-by/ci`, naming the test, the system and the run, with `Cause: unknown`, a time-boxed investigation (half a day for one that only fails in CI) and the quarantine deadline. Add `Introduced by #N` when a PR brought it in.
-   - On your own PR, you file it. The coordinating session files for nightly and `main` failures, or when you haven't by your next wake (#2224 and #2225 were filed twice).
-   - Search the open `found-by/ci` issues first: the nightly report comments on an open one.
+   - Search the open `found-by/ci` issues first, and say on the PR that you're filing: one timeout was filed twice a minute apart (#2224 and #2225). The nightly report comments on an open issue rather than opening another.
 2. **If the PR has auto-merge on**, the issue is filed, or auto-merge is turned off, before the re-run starts. A passing re-run merges at once (PR 2152).
 3. **Re-run**, then put the result on the issue.
 4. **Quarantine within 24 hours**: `test.fixme` with the issue's number; a story screenshot goes in `QUARANTINED_SCREENSHOTS` in `e2e/visual/stories.spec.ts`.
