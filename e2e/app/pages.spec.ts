@@ -1,7 +1,8 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
+import { clickOnCanvas } from "./canvas-click.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp } from "./launch.js";
+import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
@@ -20,6 +21,9 @@ test.beforeEach(async () => {
     .getByRole("region", { name: "Left panels" })
     .getByRole("tab", { name: "Undo History" })
     .click();
+  // The canvas shown, its cover gone, before anything is clicked on it (#2340): a click while the
+  // cover is up lands on the cover. Not counted against the test (#1582).
+  await waitForCanvas(page);
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
   // Pages is the Site tab, after Edit, in the right column (ADR 0008).
   await page
@@ -120,7 +124,7 @@ test.describe("Pages panel", () => {
 
     // Where its sections would go, between the Header and the Footer.
     const first = canvas().getByRole("button", { name: "Add Your First Section…" });
-    await first.click();
+    await clickOnCanvas(first);
     const left = page.getByRole("region", { name: "Left panels" });
     await expect(left.getByText("Choose a section to add at the top of the page.")).toBeVisible();
     await left.getByRole("button", { name: "Text", exact: true }).click();
