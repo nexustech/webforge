@@ -32,9 +32,7 @@ const PINNED = [
 ] as const;
 
 describe("the app's features (#2365)", () => {
-  it("keeps the order sites' events reach them in; a feature added goes after them", () => {
-    const pinned: readonly string[] = PINNED;
-    expect(APP_FEATURE_ORDER.filter((name) => pinned.includes(name))).toEqual(PINNED);
+  it("keeps the order sites' events reach them in, first; a feature added goes after them", () => {
     expect(APP_FEATURE_ORDER.slice(0, PINNED.length)).toEqual(PINNED);
   });
 

@@ -2,7 +2,7 @@
 // contract test, main's handlers, registered, and its channel listed as the open site's or the
 // app's (#1987). Imported as `@webforge/tools/scaffold/ipc-domain`.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Names } from "@webforge/tools/lib/names";
 import { addEntry, addImport, insertBefore } from "@webforge/tools/lib/text-edits";
@@ -16,6 +16,21 @@ import type { Plan } from "@webforge/tools/scaffold/plan";
 export type IpcReach = { readonly site: true } | { readonly site: false; readonly reason: string };
 
 const SESSIONS_TEST = "apps/desktop/src/shared/ipc-sessions.test.ts";
+
+/** The app's features, whose order a domain's feature joins (#2365). */
+const APP_FEATURES = "apps/desktop/src/main/app-features.ts";
+
+/**
+ * Whether `name` is a feature's already in {@link APP_FEATURES}' `APP_FEATURE_ORDER`: a feature
+ * with no contract of its own (`backups`, `usage`) has a name a domain can't take, as the
+ * features are keyed by it.
+ */
+function featureNamed(root: string, name: string): boolean {
+  const text = readFileSync(join(root, APP_FEATURES), "utf8");
+  const start = text.indexOf("export const APP_FEATURE_ORDER = [");
+  const order = text.slice(start, text.indexOf("] as const;", start));
+  return order.includes(`\n  ${JSON.stringify(name)},`);
+}
 
 /** The sessions test with `channel` listed as the open site's, or as the app's for `reason`. */
 function listChannel(text: string, channel: string, reach: IpcReach): string {
@@ -46,6 +61,8 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
   const contract = `${shared}/ipc/${domain}.ts`;
   if (existsSync(join(root, contract)))
     throw new Error(`${contract} exists already: pick another name`);
+  if (featureNamed(root, domain))
+    throw new Error(`APP_FEATURE_ORDER has ${domain} already: pick another name`);
   const channel = `${domain}:status`;
   const handlers = `register${pascal}Handlers`;
   const { site } = reach;
@@ -115,7 +132,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
             ]),
         "}",
         "",
-        `/** The \`${domain}\` calls as one of the app's features (A12): \`startApp\` lists it. */`,
+        `/** The \`${domain}\` calls as one of the app's features (A12), listed in app-features.ts. */`,
         site
           ? `export function ${domain}Feature(isOpen: (session: string) => boolean): AppFeature {`
           : `export function ${domain}Feature(): AppFeature {`,

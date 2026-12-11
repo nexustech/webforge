@@ -473,6 +473,12 @@ describe("scaffold's refusals", () => {
     expect(() => planFor("ipc-domain", "Clipboard", { root: REPO, reach: APP })).toThrow(
       /exists already/,
     );
+    // A feature with no contract of its own keeps its name too: the features are keyed by it.
+    for (const taken of ["Usage", "Backups"]) {
+      expect(() => planFor("ipc-domain", taken, { root: REPO, reach: APP }), taken).toThrow(
+        /APP_FEATURE_ORDER has \w+ already/,
+      );
+    }
     // Every channel says whether it reads or changes the open site (R6, #979).
     for (const reach of [undefined, { site: false, reason: " " } as const]) {
       expect(() =>
