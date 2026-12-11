@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { FieldDrag, GripPicker, InsertPoint } from "../canvas-engine.js";
+import { CHROME_COLOURS } from "./chrome-colours.js";
 
 /** Marks the element outlined from outside the canvas (`CanvasEngine.outline`). */
 export const OUTLINED_ATTRIBUTE = "data-wf-outlined";
@@ -30,12 +31,14 @@ import {
   COMPONENT,
   componentSelector,
   EMPTY_TABLE_BODY,
+  ENTRY,
   EXAMPLE_ATTRIBUTE,
   elementOf,
   HOVERED_COMPONENT,
   HOVERED_OUTLINE,
   NOTE_ATTRIBUTE,
   OVERLAY,
+  OVERLAY_PORTAL,
   RICH_TEXT_MENU,
   SELECTED_COMPONENT,
   SELECTED_OUTLINE,
@@ -198,35 +201,35 @@ ${EMPTY_TABLE_BODY}::after {
   cursor: pointer;
 }
 .${UNPUBLISHED_BADGE_CLASS} > .${UNPUBLISHED_BADGE_CLASS}__label {
-  background: #334155;
-  color: #fff;
+  background: ${CHROME_COLOURS.unpublished};
+  color: ${CHROME_COLOURS.onFill};
 }
 .${UNPUBLISHED_BADGE_CLASS} > .${UNPUBLISHED_BADGE_CLASS}__show {
   background: var(--wf-outline-color);
-  color: #fff;
+  color: ${CHROME_COLOURS.onFill};
 }
 /* Not Puck's dashed outline for its controls inside an element: its buttons have their own. */
-[data-puck-entry] .${UNPUBLISHED_BADGE_CLASS}[data-puck-overlay-portal] {
+${ENTRY} .${UNPUBLISHED_BADGE_CLASS}${OVERLAY_PORTAL} {
   outline: none !important;
 }
 /* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. */
 [${NOTE_ATTRIBUTE}] {
-  outline: calc(2px / var(--wf-zoom, 1)) dashed #f59e0b;
+  outline: calc(2px / var(--wf-zoom, 1)) dashed ${CHROME_COLOURS.note};
   outline-offset: calc(-2px / var(--wf-zoom, 1));
 }
 /* An element with a text that holds an example (#1228): a dotted violet outline, inside it; on
    Puck's wrapper for one drawn by a component of its own, which a hidden marker follows. */
 [${EXAMPLE_ATTRIBUTE}]:not([hidden]),
 ${COMPONENT}:has(> [${EXAMPLE_ATTRIBUTE}][hidden]) {
-  outline: calc(2px / var(--wf-zoom, 1)) dotted #7c3aed;
+  outline: calc(2px / var(--wf-zoom, 1)) dotted ${CHROME_COLOURS.example};
   outline-offset: calc(-2px / var(--wf-zoom, 1));
 }
 /* Its *Example* chip in the element's bar: the bar's own button, with its word. */
 .wf-example-chip {
   padding: 0 6px;
   border-radius: 3px;
-  background: #7c3aed;
-  color: #fff;
+  background: ${CHROME_COLOURS.example};
+  color: ${CHROME_COLOURS.onFill};
   font: 600 11px/18px system-ui, sans-serif;
   white-space: nowrap;
 }
@@ -350,8 +353,8 @@ export type ChromeTokens = {
 
 /** The light theme's colours, where the editor document has no tokens (a test without its CSS). */
 const DEFAULT_TOKENS: ChromeTokens = {
-  primary: "#0a6fb7",
-  primaryForeground: "#ffffff",
+  primary: CHROME_COLOURS.primary,
+  primaryForeground: CHROME_COLOURS.primaryForeground,
   grid: "#f028f3",
   popover: "#ffffff",
   popoverForeground: "#26292b",

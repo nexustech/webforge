@@ -12,10 +12,12 @@ import {
   narrowerWidth,
 } from "../frame.js";
 import type { ComponentDef } from "../library.js";
-import { Picture } from "../picture.js";
+import { optionsOf } from "../options.js";
+import { Picture, placedPicture } from "../picture.js";
 import { BodyText, ButtonLink, SectionIntro, SectionLead, SectionTitle } from "../typography.js";
 
-const ALIGNMENTS = ["centre", "left"] as const;
+/** Where a Hero's text sits: centred, or on the left. */
+const HERO_ALIGNMENTS = ["centre", "left"] as const;
 const HERO_LAYOUTS = ["split", "centred", "background", "minimal"] as const;
 /** How tall the Hero is (HH-4): as its content, most of the window, or all of it. */
 const HERO_HEIGHTS = ["fit", "tall", "screen"] as const;
@@ -170,23 +172,20 @@ const hero = defineSection({
     alignment: {
       kind: "select",
       label: t("field.alignment"),
-      options: ALIGNMENTS.map((value) => ({ label: t(`field.alignment.${value}`), value })),
+      options: optionsOf("field.alignment.", HERO_ALIGNMENTS),
     },
     image: { kind: "media", label: t("field.image") },
     height: {
       kind: "select",
       label: t("field.heroHeight"),
       help: t("field.heroHeight.help"),
-      options: HERO_HEIGHTS.map((value) => ({ label: t(`field.heroHeight.${value}`), value })),
+      options: optionsOf("field.heroHeight.", HERO_HEIGHTS),
     },
     textPlace: {
       kind: "select",
       label: t("field.heroTextPlace"),
       help: t("field.heroTextPlace.help"),
-      options: HERO_TEXT_PLACES.map((value) => ({
-        label: t(`field.heroTextPlace.${value}`),
-        value,
-      })),
+      options: optionsOf("field.heroTextPlace.", HERO_TEXT_PLACES),
     },
     // Just before Content width, in the Style tab, so the two widths read together (#1631).
     textWidth: {
@@ -194,10 +193,7 @@ const hero = defineSection({
       label: t("field.heroTextWidth"),
       help: t("field.heroTextWidth.help"),
       group: "style",
-      options: HERO_TEXT_WIDTHS.map((value) => ({
-        label: t(`field.heroTextWidth.${value}`),
-        value,
-      })),
+      options: optionsOf("field.heroTextWidth.", HERO_TEXT_WIDTHS),
     },
   },
   // Its layouts' widths before 3.21 were Wide, Medium (centred) and Narrow (text only); format 10
@@ -249,7 +245,7 @@ const hero = defineSection({
     const width = contentWidthClass(values.contentWidth);
     const heroWidth = HERO_CONTENT_WIDTH_CLASS[values.contentWidth];
     const placed = layout === "minimal" ? undefined : values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     const alt = placed?.alt ?? image?.alt ?? "";
     // A button's text of spaces only is no text: no empty box drawn for it.
     const firstLabel = values.buttonLabel.trim() === "" ? "" : values.buttonLabel;
@@ -403,10 +399,7 @@ const textImage = defineSection({
   label: t("section.textImage"),
   name: "text-image",
   category: t("category.text"),
-  variants: TEXT_IMAGE_LAYOUTS.map((value) => ({
-    label: t(`field.textImageLayout.${value}`),
-    value,
-  })),
+  variants: optionsOf("field.textImageLayout.", TEXT_IMAGE_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
@@ -420,7 +413,7 @@ const textImage = defineSection({
   frame: () => "bg-base-100",
   render: ({ values, context }) => {
     const placed = values.image;
-    const image = placed === undefined ? null : context.image(placed.mediaId);
+    const image = placedPicture(placed, context);
     return (
       // Without an image yet, the text alone, in the Text section's readable measure at most.
       <div
@@ -461,7 +454,7 @@ const callToAction = defineSection({
   studioSample: 3,
   name: "cta",
   category: t("category.callToAction"),
-  variants: CTA_LAYOUTS.map((value) => ({ label: t(`field.ctaLayout.${value}`), value })),
+  variants: optionsOf("field.ctaLayout.", CTA_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "text", label: t("field.text"), inline: true },
@@ -518,7 +511,7 @@ const faq = defineSection({
   label: t("section.faq"),
   name: "faq",
   category: t("category.questions"),
-  variants: FAQ_LAYOUTS.map((value) => ({ label: t(`field.faqLayout.${value}`), value })),
+  variants: optionsOf("field.faqLayout.", FAQ_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     items: { kind: "slot", label: t("field.questions"), allow: ["FaqItem"] },

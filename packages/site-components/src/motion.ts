@@ -9,6 +9,7 @@ import {
 import { APPEARANCE_GROUP, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
 import { onAnyDevice } from "./library.js";
+import { optionsOf } from "./options.js";
 import { DEVICES } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
 
@@ -32,13 +33,13 @@ export const ENTRANCE_FIELDS = {
     label: t("field.entrance"),
     help: t("field.entrance.help"),
     group: "style",
-    options: ENTRANCES.map((value) => ({ label: t(`field.entrance.${value}`), value })),
+    options: optionsOf("field.entrance.", ENTRANCES),
   },
   entranceDelay: {
     kind: "slider",
     label: t("field.entranceDelay"),
     group: "style",
-    steps: DELAYS.map((value) => ({ label: t(`field.entranceDelay.${value}`), value })),
+    steps: optionsOf("field.entranceDelay.", DELAYS),
   },
 } as const satisfies Readonly<Record<string, FieldDef>>;
 
@@ -211,7 +212,7 @@ const HOVER_FIELD = {
   kind: "select",
   label: t("field.hoverEffect"),
   ...IN_ROW,
-  options: HOVERS.map((value) => ({ label: t(`field.hoverEffect.${value}`), value })),
+  options: optionsOf("field.hoverEffect.", HOVERS),
 } as const satisfies FieldDef;
 
 const isHover = (value: unknown): value is Hover => HOVERS.some((each) => each === value);
@@ -234,14 +235,14 @@ const TIMING_FIELDS = {
     kind: "slider",
     label: t("field.hoverSpeed"),
     ...IN_ROW,
-    steps: SPEEDS.map((value) => ({ label: t(`field.hoverSpeed.${value}`), value })),
+    steps: optionsOf("field.hoverSpeed.", SPEEDS),
     unavailable: instant,
   },
   hoverEasing: {
     kind: "select",
     label: t("field.hoverEasing"),
     ...IN_ROW,
-    options: EASINGS.map((value) => ({ label: t(`field.hoverEasing.${value}`), value })),
+    options: optionsOf("field.hoverEasing.", EASINGS),
     unavailable: instant,
   },
 } as const satisfies Readonly<Record<string, FieldDef>>;

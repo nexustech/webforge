@@ -4,6 +4,7 @@ import { CARD_ROWS } from "../card-rows.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
+import { optionsOf } from "../options.js";
 import { SectionIntro, SectionTitle } from "../typography.js";
 
 const STATS_LAYOUTS = ["row", "cards", "split"] as const;
@@ -29,7 +30,7 @@ const stats = defineSection({
   label: t("section.stats"),
   name: "stats",
   category: t("category.stats"),
-  variants: STATS_LAYOUTS.map((value) => ({ label: t(`field.statsLayout.${value}`), value })),
+  variants: optionsOf("field.statsLayout.", STATS_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },

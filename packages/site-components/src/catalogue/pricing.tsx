@@ -5,6 +5,7 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { optionsOf } from "../options.js";
 import type { RenderContext } from "../schema.js";
 import { BodyText, ButtonLink, SectionIntro, SectionTitle } from "../typography.js";
 
@@ -43,7 +44,7 @@ const pricing = defineSection({
   listsPrices: true,
   name: "pricing",
   category: t("category.pricing"),
-  variants: PRICING_LAYOUTS.map((value) => ({ label: t(`field.pricingLayout.${value}`), value })),
+  variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     text: { kind: "richtext", label: t("field.text"), inline: true },
