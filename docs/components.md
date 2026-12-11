@@ -49,6 +49,7 @@ Wrap an element's definition in `defineComponent`, and a section's in `defineSec
 ```tsx
 import { t } from "@webforge/i18n/components";
 import { contentWidthClass, defineSection } from "../frame.js";
+import { optionsOf } from "../options.js";
 import { SectionTitle } from "../typography.js";
 
 const COLUMNS = ["two", "three"] as const;
@@ -61,7 +62,7 @@ const cards = defineSection({
   name: "cards",
   category: t("category.basic"),
   // Layout variants become a Style choice, "Layout", defaulting to the first.
-  variants: COLUMNS.map((value) => ({ label: t(`field.columns.${value}`), value })),
+  variants: optionsOf("field.columns.", COLUMNS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     // A token per device (F-ED-4): only design tokens may differ per device.
@@ -69,7 +70,7 @@ const cards = defineSection({
       kind: "slider",
       label: t("field.gap"),
       responsive: true,
-      steps: ["small", "medium"].map((value) => ({ label: t(`field.gap.${value}`), value })),
+      steps: optionsOf("field.gap.", ["small", "medium"] as const),
     },
     // Every element of the library, those added later too.
     items: { kind: "slot", label: t("field.content"), accepts: "element" },
@@ -194,7 +195,8 @@ As the module loads:
 `FieldDef` in `src/schema.ts` lists the kinds. `FieldValue` says what `render` gets for each, and `StoredValue` what a site file stores. A field shared by several components is a constant with `as const satisfies FieldDef` (like `PADDING_FIELD`), so it keeps its kind and the components' values stay typed.
 
 - **Content:** `text` and `richtext`, which can be edited on the canvas with `inline`. `text` can also be bound to a Site Settings value with `bindable`.
-- **Media and links:** `media` (an image from Media, rendered with `Picture`) and `link` (rendered with `linkAttributes`).
+- **Media and links:** `media` (an image from Media: `placedPicture(values.image, context)` finds its picture, or none, and `Picture` draws it) and `link` (rendered with `linkAttributes`).
+- **Options labelled by key:** `optionsOf("field.columns.", COLUMNS)` gives a select's options, a slider's steps or a section's layouts, each labelled by its key in the catalogue. The prefix ends in a dot, and a key the catalogue lacks doesn't compile.
 - **Icons and code:** `icon` (one of Lucide's icons by name, chosen in the icon picker and drawn as inline SVG) and `code` (code the person writes themselves, Custom code's HTML, edited in a monospace box, never on the canvas).
 - **Repeating content:** `list`, for repeating plain values.
 - **Bound to a value elsewhere:** a field's binding is stored in the element's `props.bindings`, not in the field. A `bindable` text field shows a Site Settings value (1.17); in a collection's design, a text field, or a `richtext` or `media` field marked `itemBindable`, shows a field of the item the page is (6.10a, ADR 0025). Render such a field with `boundText` or `boundImage` (`src/library.ts`), never by reading its value directly.

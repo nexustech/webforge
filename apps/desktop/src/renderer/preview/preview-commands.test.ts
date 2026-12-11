@@ -7,7 +7,7 @@ import type { TrustApi } from "../../shared/ipc/trust.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { type CodeDecision, createCodeTrust } from "../editor/code-trust.js";
 import { setFailureLog } from "../log.js";
-import { COMMAND_IDS } from "../shell/command-ids.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import type { PhoneState } from "./PhonePreviewDialog.js";
@@ -123,7 +123,7 @@ describe("previewPageOf (3.2)", () => {
 });
 
 /** Runs command `id` and lets what it waits for first (the code trust step, #649) answer. */
-async function runSettled(registry: ReturnType<typeof createCommandRegistry>, id: string) {
+async function runSettled(registry: ReturnType<typeof createCommandRegistry>, id: CommandId) {
   registry.run(id);
   for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 }

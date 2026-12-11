@@ -20,6 +20,7 @@ import { themesChannels } from "./ipc/themes.js";
 import { trustChannels } from "./ipc/trust.js";
 import { updatesChannels } from "./ipc/updates.js";
 import { versionsChannels } from "./ipc/versions.js";
+import type { IpcEntry } from "./ipc-api.js";
 
 export type { AppInfo } from "./ipc/app.js";
 export type { MediaImportResult } from "./ipc/media.js";
@@ -39,10 +40,10 @@ export type {
 export type { ExportResult } from "./ipc/site.js";
 
 /**
- * The single list of IPC channels between the renderer and the main process.
- * Each entry names its channel and the zod schemas for the request arguments and the response.
- * The main process validates every incoming request against `request`; no channel exists outside
- * this contract.
+ * The IPC channels of the domains still keyed by their old names, until #1987's last part moves
+ * them: `allChannels` (below) is the full list. Each entry names its channel and the zod schemas for
+ * the request arguments and the response. The main process validates every incoming request against
+ * `request`; no channel exists outside `ipcDomains`.
  *
  * Each domain keeps its schemas and channels in its own file under `./ipc/` (file name = channel
  * prefix = `window.webforge` key), so a new domain adds a file and one line in each object below.
@@ -58,7 +59,6 @@ export const ipcContract = {
   ...siteChannels,
   ...templatesChannels,
   ...aiChannels,
-  ...themesChannels,
   ...previewChannels,
   ...publishChannels,
   ...trustChannels,
@@ -95,6 +95,15 @@ export const ipcDomains = {
   posts: postsChannels,
   assistant: assistantChannels,
 } as const;
+
+/**
+ * Every call's contract entry, of every domain (#1987): what the wire-level checks go through (every
+ * channel handled, each one's session). `ipcContract` keys the domains not yet keyed by method
+ * name, by their old names, until the last moves.
+ */
+export const allChannels: readonly IpcEntry[] = Object.values(ipcDomains).flatMap(
+  (channels): IpcEntry[] => Object.values(channels),
+);
 
 /** Name of an entry in {@link ipcContract}. */
 export type IpcName = keyof typeof ipcContract;

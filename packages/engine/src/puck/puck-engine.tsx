@@ -62,9 +62,15 @@ import {
 } from "./engine-support.js";
 import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
+import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
 import { createPuckOverrides } from "./puck-overrides.js";
-import { type CanvasParts, splitRenderContext } from "./render-context-sources.js";
+import {
+  type CanvasParts,
+  splitRenderContext,
+  staticContext,
+  withParts,
+} from "./render-context-sources.js";
 import { createRenderContextStore } from "./render-context-store.js";
 import { createRichTextTools } from "./rich-text-tools.js";
 import type { CanvasDocs } from "./route-edit.js";
@@ -236,8 +242,6 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     },
   });
 
-  /** Whether the page's main heading is to be found again (see {@link followPageHeading}). */
-  let headingDue = false;
   /** The canvas document whose text being typed in holds back a new main heading, if any. */
   let headingHeldBy: Document | null = null;
   /**
@@ -255,74 +259,53 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
    * are in the canvas's layout (the desktop app's `shared-layout.ts`), which `composePage` puts in
    * the page this reads, as the export's page has them.
    */
-  const followPageHeading = () => {
-    if (headingDue) return;
-    headingDue = true;
-    queueMicrotask(() => {
-      headingDue = false;
-      const components = library?.components;
-      const { promoted } =
-        components === undefined
-          ? { promoted: undefined }
-          : pageHeadings([page.composed().content], (type) => components[type]);
-      if (parts.pageHeading === promoted) return;
-      const doc = canvasDocument();
-      const typing = doc?.activeElement as HTMLElement | null | undefined;
-      if (doc?.hasFocus() === true && typing?.isContentEditable === true) {
-        if (headingHeldBy !== doc) {
-          headingHeldBy = doc;
-          // After the focus has moved, which may be into other text.
-          const release = () => {
-            headingHeldBy = null;
-            setTimeout(followPageHeading, 0);
-          };
-          doc.addEventListener("focusout", release, { once: true });
-        }
-        return;
+  const followPageHeading: () => void = oncePerTurn(() => {
+    const components = library?.components;
+    const { promoted } =
+      components === undefined
+        ? { promoted: undefined }
+        : pageHeadings([page.composed().content], (type) => components[type]);
+    if (parts.pageHeading === promoted) return;
+    const doc = canvasDocument();
+    const typing = doc?.activeElement as HTMLElement | null | undefined;
+    if (doc?.hasFocus() === true && typing?.isContentEditable === true) {
+      if (headingHeldBy !== doc) {
+        headingHeldBy = doc;
+        // After the focus has moved, which may be into other text.
+        const release = () => {
+          headingHeldBy = null;
+          setTimeout(followPageHeading, 0);
+        };
+        doc.addEventListener("focusout", release, { once: true });
       }
-      const { pageHeading: _was, ...rest } = parts;
-      changeContext({ parts: promoted === undefined ? rest : { ...rest, pageHeading: promoted } });
-    });
-  };
+      return;
+    }
+    changeContext({ parts: withParts(parts, { pageHeading: promoted }) });
+  });
 
   /**
    * Finds again the page's Header joined to its first section (HH-1), as `renderPage` does for the
    * export, once the docs or the library have changed for this turn: only when what it says
    * changes, which draws every component again (the Header and the section both read it).
    */
-  /** Whether the page's joined Header is to be found again (see {@link followJoinedHeader}). */
-  let joinedDue = false;
-  const followJoinedHeader = () => {
-    if (joinedDue) return;
-    joinedDue = true;
-    // Once the docs have stopped changing for this turn: a drag or an undo changes them often.
-    queueMicrotask(() => {
-      joinedDue = false;
-      if (library === null) return;
-      const { page: shown, layout, shared } = page.docs();
-      const regions = { header: layout.header, content: firstShown(shown.content, shared) };
-      const joined = joinedHeaderOf(regions, library, parts.looks);
-      // A first section filling the window under the Header's own band (HH-4), found with it.
-      const below = belowHeaderOf(regions, library, parts.looks);
-      const was = parts.joinedHeader;
-      if (
-        was?.section === joined?.section &&
-        was?.inverse === joined?.inverse &&
-        was?.text === joined?.text &&
-        parts.belowHeader === below
-      ) {
-        return;
-      }
-      const { joinedHeader: _was, belowHeader: _below, ...rest } = parts;
-      changeContext({
-        parts: {
-          ...rest,
-          ...(joined === undefined ? {} : { joinedHeader: joined }),
-          ...(below === undefined ? {} : { belowHeader: below }),
-        },
-      });
-    });
-  };
+  const followJoinedHeader = oncePerTurn(() => {
+    if (library === null) return;
+    const { page: shown, layout, shared } = page.docs();
+    const regions = { header: layout.header, content: firstShown(shown.content, shared) };
+    const joined = joinedHeaderOf(regions, library, parts.looks);
+    // A first section filling the window under the Header's own band (HH-4), found with it.
+    const below = belowHeaderOf(regions, library, parts.looks);
+    const was = parts.joinedHeader;
+    if (
+      was?.section === joined?.section &&
+      was?.inverse === joined?.inverse &&
+      was?.text === joined?.text &&
+      parts.belowHeader === below
+    ) {
+      return;
+    }
+    changeContext({ parts: withParts(parts, { joinedHeader: joined, belowHeader: below }) });
+  });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
   const view = createCanvasView(puck, dispatch);
@@ -517,10 +500,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     onViewportChange: view.onViewport,
 
     setImages(image, emptyImage) {
-      const { emptyImage: _previous, ...rest } = parts;
-      changeContext({
-        parts: { ...rest, image, ...(emptyImage === undefined ? {} : { emptyImage }) },
-      });
+      changeContext({ parts: withParts(parts, { image, emptyImage }) });
     },
 
     setNavigation: (navigation, pageLinks) =>
@@ -606,46 +586,25 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     setDarkGrounds(darkGrounds) {
       // A theme change that leaves its dark colours as they were draws nothing again.
       if (sameDarkGrounds(parts.darkGrounds, darkGrounds)) return;
-      const { darkGrounds: _was, ...rest } = parts;
-      changeContext({ parts: darkGrounds === undefined ? rest : { ...rest, darkGrounds } });
+      changeContext({ parts: withParts(parts, { darkGrounds }) });
     },
 
     setItem(next) {
-      const { item: _item, emptyItem: _emptyItem, pageAddress: _pageAddress, ...rest } = parts;
       changeContext({
-        parts: {
-          ...rest,
-          ...(next.item === undefined ? {} : { item: next.item }),
-          ...(next.emptyItem === undefined ? {} : { emptyItem: next.emptyItem }),
-          ...(next.pageAddress === undefined ? {} : { pageAddress: next.pageAddress }),
-        },
+        parts: withParts(parts, {
+          item: next.item,
+          emptyItem: next.emptyItem,
+          pageAddress: next.pageAddress,
+        }),
       });
     },
 
     setPosts(posts) {
-      const { posts: _posts, ...rest } = parts;
-      changeContext({ parts: posts === undefined ? rest : { ...rest, posts } });
+      changeContext({ parts: withParts(parts, { posts }) });
     },
 
     staticPage(shown, layout, shared = {}, navigation = parts.navigation) {
       if (library === null) return undefined;
-      const {
-        emptyImage: _emptyImage,
-        previews: _previews,
-        item: _item,
-        emptyItem: _emptyItem,
-        pageAddress: _pageAddress,
-        pageHeading: _pageHeading,
-        joinedHeader: _joinedHeader,
-        ...drawn
-      } = parts;
-      const {
-        emptySetting: _emptySetting,
-        socialHint: _socialHint,
-        formHint: _formHint,
-        elementHint: _elementHint,
-        ...settings
-      } = bindings;
       return renderPage(
         {
           header: layout.header,
@@ -653,7 +612,8 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
           footer: layout.footer,
         },
         library,
-        { ...drawn, ...settings, navigation },
+        // Without the canvas's own parts (EDIT_ONLY), which the page drawn finds again or lacks.
+        { ...staticContext(parts, bindings), navigation },
       );
     },
 

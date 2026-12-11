@@ -40,7 +40,7 @@ export function registerClipboardCommands(
   const lockedOut = () => (locked ? reason("shell.disabled.layoutLocked") : undefined);
   const removers = disposers(
     registry.register({
-      id: "edit.cut",
+      id: COMMAND_IDS.cut,
       label: t("edit.cut"),
       menu: "edit",
       ...availability(noSelection()),
@@ -50,7 +50,7 @@ export function registerClipboardCommands(
       },
     }),
     registry.register({
-      id: "edit.copy",
+      id: COMMAND_IDS.copy,
       label: t("edit.copy"),
       menu: "edit",
       ...availability(noSelection()),
@@ -60,7 +60,7 @@ export function registerClipboardCommands(
       },
     }),
     registry.register({
-      id: "edit.paste",
+      id: COMMAND_IDS.paste,
       label: t("edit.paste"),
       menu: "edit",
       run: async () => {
@@ -79,9 +79,9 @@ export function registerClipboardCommands(
     }),
   );
   const update = () => {
-    registry.update("edit.cut", availability(noSelection() ?? lockedOut()));
-    registry.update("edit.copy", availability(noSelection()));
-    registry.update("edit.paste", availability(lockedOut()));
+    registry.update(COMMAND_IDS.cut, availability(noSelection() ?? lockedOut()));
+    registry.update(COMMAND_IDS.copy, availability(noSelection()));
+    registry.update(COMMAND_IDS.paste, availability(lockedOut()));
     registry.update(COMMAND_IDS.pasteLinked, availability(lockedOut()));
   };
   return {

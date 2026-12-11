@@ -1,6 +1,6 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { themesChannels } from "../shared/ipc/themes.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { MyThemes } from "./my-themes.js";
@@ -29,10 +29,10 @@ describe("registerThemesHandlers (2.23)", () => {
   it("lists, keeps and removes the person's own themes", async () => {
     const themes = fakeThemes();
     const fake = setUp(themes);
-    expect(await fake.invoke(ipcContract.listThemes)).toEqual([]);
-    expect(await fake.invoke(ipcContract.keepTheme, mine)).toBe("kept");
+    expect(await fake.invoke(themesChannels.list)).toEqual([]);
+    expect(await fake.invoke(themesChannels.keep, mine)).toBe("kept");
     expect(themes.keep).toHaveBeenCalledWith(mine);
-    expect(await fake.invoke(ipcContract.removeTheme, "theme0000000000a")).toBeNull();
+    expect(await fake.invoke(themesChannels.remove, "theme0000000000a")).toBeNull();
     expect(themes.remove).toHaveBeenCalledWith("theme0000000000a");
   });
 
@@ -40,13 +40,13 @@ describe("registerThemesHandlers (2.23)", () => {
     const themes = fakeThemes();
     const fake = setUp(themes);
     // Each refused by the contract or the sender check, before My themes is asked.
-    await expect(fake.invokeRaw(ipcContract.keepTheme, DEFAULT_THEME)).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeRaw(themesChannels.keep, DEFAULT_THEME)).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeRaw(themesChannels.keep, { ...mine, scheme: "sepia" })).rejects.toThrow(
+      IPC_FAILED,
+    );
+    await expect(fake.invokeRaw(themesChannels.remove, "../escape")).rejects.toThrow(IPC_FAILED);
     await expect(
-      fake.invokeRaw(ipcContract.keepTheme, { ...mine, scheme: "sepia" }),
-    ).rejects.toThrow(IPC_FAILED);
-    await expect(fake.invokeRaw(ipcContract.removeTheme, "../escape")).rejects.toThrow(IPC_FAILED);
-    await expect(
-      fake.invokeFrom("https://elsewhere.example/", ipcContract.listThemes),
+      fake.invokeFrom("https://elsewhere.example/", themesChannels.list),
     ).rejects.toThrow(IPC_FAILED);
     expect(themes.keep).not.toHaveBeenCalled();
     expect(themes.remove).not.toHaveBeenCalled();

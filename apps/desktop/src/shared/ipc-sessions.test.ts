@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { sessionIdSchema } from "./ipc/project.js";
-import { ipcContract } from "./ipc-contract.js";
+import { allChannels } from "./ipc-contract.js";
 
 // Every channel that reads or changes the open site names the opening of it the renderer was
 // loaded for, as its first argument (R6, #663): main refuses a call whose site a hand-off has
@@ -169,7 +169,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "netlify:sign-in-with-token": "checks a pasted Netlify token, nothing of the site",
 };
 
-const channels = Object.values(ipcContract);
+const channels = allChannels;
 
 describe("the open site's channels (R6, #663)", () => {
   it("lists every channel once, as the site's or another's", () => {

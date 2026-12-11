@@ -25,6 +25,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-target.js";
 import { oneElementRefusal } from "../editor/selection.js";
 import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layout.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 
@@ -424,8 +425,8 @@ export function lookConfirmation(change: LookChange, scope: LookScope) {
 
 /** The commands' ids, for the Edit menu, the element menu and the Appearance group's menu. */
 export const LOOK_COMMANDS = {
-  page: "edit.applyLookOnPage",
-  site: "edit.applyLookOnSite",
+  page: COMMAND_IDS.applyLookOnPage,
+  site: COMMAND_IDS.applyLookOnSite,
 } as const;
 
 /**

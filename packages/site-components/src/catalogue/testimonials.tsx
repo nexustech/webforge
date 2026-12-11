@@ -7,6 +7,7 @@ import { contentWidthClass, defineSection } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import type { ComponentDef } from "../library.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { optionsOf } from "../options.js";
 import { Picture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
@@ -40,10 +41,7 @@ const testimonials = defineSection({
   label: t("section.testimonials"),
   name: "testimonials",
   category: t("category.testimonials"),
-  variants: TESTIMONIALS_LAYOUTS.map((value) => ({
-    label: t(`field.testimonialsLayout.${value}`),
-    value,
-  })),
+  variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS),
   fields: {
     title: { kind: "text", label: t("field.title"), inline: true },
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },

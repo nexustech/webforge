@@ -1,22 +1,22 @@
 import { type MessageKey, t } from "@webforge/i18n";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, type CommandId } from "./command-ids.js";
 import type { Command, MenuEntry, MenuId } from "./commands.js";
 
 /** The names of Edit's submenus and their items (#1016). */
 type MenuKey = Extract<MessageKey, `shell.menu.edit.${string}`>;
 
 /** An item of a submenu: its command's id, and a shorter name there when its own repeats it. */
-type SubmenuItem = string | { readonly id: string; readonly label: MenuKey };
+type SubmenuItem = CommandId | { readonly id: CommandId; readonly label: MenuKey };
 
 /** A submenu of a menu's own (Edit › Style, #1016): its item's id, name and commands. */
 type Submenu = {
-  readonly submenu: string;
+  readonly submenu: `menu.${string}`;
   readonly label: MenuKey;
   readonly items: readonly SubmenuItem[];
 };
 
 /** An item of a group: a command's id, or a submenu of commands. */
-type GroupItem = string | Submenu;
+type GroupItem = CommandId | Submenu;
 
 /**
  * The groups of the menus that have them, in order (#1016, #1165), none longer than seven, so a
@@ -75,39 +75,56 @@ export const MENU_GROUPS: Record<MenuId, readonly (readonly GroupItem[])[]> = {
     [COMMAND_IDS.theme, COMMAND_IDS.editorMode, COMMAND_IDS.editorLevel],
   ],
   site: [
-    [COMMAND_IDS.siteSettings, "theme.show", "theme.studio", COMMAND_IDS.stylesheet],
+    [
+      COMMAND_IDS.siteSettings,
+      COMMAND_IDS.showTheme,
+      COMMAND_IDS.themeStudio,
+      COMMAND_IDS.stylesheet,
+    ],
     [COMMAND_IDS.siteCheck, COMMAND_IDS.versionHistory],
   ],
   edit: [
     [COMMAND_IDS.undo, COMMAND_IDS.redo],
-    ["edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete"],
-    ["edit.moveUp", "edit.moveDown", "edit.editText", "edit.rename", "edit.toggleHidden"],
+    [
+      COMMAND_IDS.cut,
+      COMMAND_IDS.copy,
+      COMMAND_IDS.paste,
+      COMMAND_IDS.duplicate,
+      COMMAND_IDS.delete,
+    ],
+    [
+      COMMAND_IDS.moveUp,
+      COMMAND_IDS.moveDown,
+      COMMAND_IDS.editText,
+      COMMAND_IDS.rename,
+      COMMAND_IDS.toggleHidden,
+    ],
     [
       {
         submenu: "menu.edit.style",
         label: "shell.menu.edit.style",
         items: [
           COMMAND_IDS.styleThis,
-          "edit.copyStyle",
-          "edit.pasteStyle",
-          "edit.applyLookOnPage",
-          "edit.applyLookOnSite",
+          COMMAND_IDS.copyStyle,
+          COMMAND_IDS.pasteStyle,
+          COMMAND_IDS.applyLookOnPage,
+          COMMAND_IDS.applyLookOnSite,
         ],
       },
       {
         submenu: "menu.edit.select",
         label: "shell.menu.edit.select",
-        items: ["edit.selectParent", "edit.selectChild", "edit.selectSimilar"],
+        items: [COMMAND_IDS.selectParent, COMMAND_IDS.selectChild, COMMAND_IDS.selectSimilar],
       },
       {
         submenu: "menu.edit.sharedSection",
         label: "shell.menu.edit.sharedSection",
         // Its own word left out of its items' names: "Rename…", not "Rename Shared Section…".
         items: [
-          "edit.saveSharedSection",
-          { id: "edit.renameSharedSection", label: "shell.menu.edit.sharedSection.rename" },
-          { id: "edit.deleteSharedSection", label: "shell.menu.edit.sharedSection.delete" },
-          { id: "edit.detachSharedSection", label: "shell.menu.edit.sharedSection.detach" },
+          COMMAND_IDS.saveSharedSection,
+          { id: COMMAND_IDS.renameSharedSection, label: "shell.menu.edit.sharedSection.rename" },
+          { id: COMMAND_IDS.deleteSharedSection, label: "shell.menu.edit.sharedSection.delete" },
+          { id: COMMAND_IDS.detachSharedSection, label: "shell.menu.edit.sharedSection.detach" },
           COMMAND_IDS.pasteLinked,
         ],
       },
@@ -123,29 +140,45 @@ export const MENU_GROUPS: Record<MenuId, readonly (readonly GroupItem[])[]> = {
       COMMAND_IDS.tryExample,
       COMMAND_IDS.assistantExamples,
     ],
-    // Open Crash Reports Folder's id is its own file's (`storage/crash-reports-command.ts`), named
-    // here as text: the shell imports no area, and COMMAND_IDS would count it in the usage summary
-    // (BD-1). Guarded by menu-groups.test.ts's "lists only commands the editor registers", which
-    // fails if it's renamed there (#2060).
-    [COMMAND_IDS.reportProblem, COMMAND_IDS.diagnostics, "help.openCrashReports"],
+    // Open Crash Reports Folder (#2060): the usage summary doesn't count it (UNCOUNTED, BD-1).
+    [COMMAND_IDS.reportProblem, COMMAND_IDS.diagnostics, COMMAND_IDS.openCrashReports],
     [COMMAND_IDS.licences, COMMAND_IDS.about],
   ],
 };
 
 /** An item of a menu, and whether a separator comes before it: it starts a group. */
-export type GroupedEntry = MenuEntry & { readonly separated: boolean };
+export type GroupedEntry = DrawnEntry & { readonly separated: boolean };
 
 /** The id of a submenu's item, and its shorter name there, if it has one. */
 const itemOf = (item: SubmenuItem) =>
   typeof item === "string" ? { id: item, label: undefined } : item;
 
 /**
- * A submenu's item, opening its `commands` (#1016). It runs nothing, and stays enabled when they
- * all aren't, so their reasons can still be read.
+ * One of a menu's own submenus (Edit › Style, #1016), as drawn: its name and the commands it lists.
+ * Its item runs nothing and is never off, so its commands' reasons can still be read. It is no
+ * command: its id names the submenu (#2002).
  */
-function submenuEntry(submenu: Submenu, commands: ReadonlyMap<string, Command>): MenuEntry {
+export type OwnSubmenu = {
+  readonly id: Submenu["submenu"];
+  readonly label: string;
+  readonly submenu: readonly Command[];
+};
+
+/** An item of a menu as drawn: a command (with the submenu it opens, if any), or an own submenu. */
+export type DrawnEntry = MenuEntry | OwnSubmenu;
+
+/** Whether `entry` is one of a menu's own submenus, not a command. */
+export const isOwnSubmenu = (entry: DrawnEntry): entry is OwnSubmenu => !("command" in entry);
+
+/** The id `entry` is drawn by: its command's, or its own submenu's. */
+export const entryId = (entry: DrawnEntry): string =>
+  isOwnSubmenu(entry) ? entry.id : entry.command.id;
+
+/** A menu's own submenu, opening its `commands` (#1016). */
+function submenuEntry(submenu: Submenu, commands: ReadonlyMap<string, Command>): OwnSubmenu {
   return {
-    command: { id: submenu.submenu, label: t(submenu.label), run: () => undefined },
+    id: submenu.submenu,
+    label: t(submenu.label),
     submenu: submenu.items.flatMap((each) => {
       const { id, label } = itemOf(each);
       const command = commands.get(id);
@@ -186,8 +219,8 @@ export function inGroups(menu: MenuId | "app", entries: readonly MenuEntry[]): G
   const ranked = [
     ...entries.filter(({ command }) => !submenuIds.has(command.id)),
     ...own.filter((entry) => entry.submenu.length > 0),
-  ].map((entry, order) => {
-    const [group, index] = place.get(entry.command.id) ?? [groups.length, order];
+  ].map((entry: DrawnEntry, order) => {
+    const [group, index] = place.get(entryId(entry)) ?? [groups.length, order];
     return { entry, group, index };
   });
   ranked.sort((a, b) => a.group - b.group || a.index - b.index);
