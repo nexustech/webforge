@@ -2,16 +2,10 @@ import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, ClipboardPasteIcon, CopyIcon, RotateCcwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "../ui/context-menu.js";
 import { LabelWithReason, reasonsShown, tipWithReason } from "../ui/disabled-reason.js";
+import { DropdownMenuItem, DropdownMenuSeparator } from "../ui/dropdown-menu.js";
 import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
-import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
+import { PointMenu, QUIET_CONTROL_CLASSES, useRowMenus } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   EditPanelField,
@@ -166,6 +160,8 @@ export function FieldList({
   onCopy,
   stickyHeadings,
 }: FieldListProps) {
+  // The right-click menus of its group headings and field labels, one open at a time.
+  const menus = useRowMenus();
   const searching = query !== "";
   if (fields.length === 0 && !searching) {
     return <EmptyState>{t("editPanel.noFields")}</EmptyState>;
@@ -264,91 +260,88 @@ export function FieldList({
                   "sticky top-0 z-10 bg-panel shadow-[0_1px_0_var(--color-border)] hover:bg-[color-mix(in_oklab,var(--color-panel),var(--color-foreground)_6%)]",
               )}
             >
-              {/* Not modal: a modal menu hides the rest of the window from screen readers while its
-                  controls stay focusable (axe: aria-hidden-focus). */}
-              <ContextMenu modal={false}>
-                <ContextMenuTrigger asChild>
-                  <button
-                    id={`${bodyId}-title`}
-                    type="button"
-                    aria-expanded={open}
-                    aria-controls={open ? bodyId : undefined}
-                    className={cn(
-                      "flex h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
-                      "focus-visible:focus-ring-inset",
-                      changed.length > 0 ? "text-ring" : "text-foreground",
+              <button
+                id={`${bodyId}-title`}
+                type="button"
+                aria-expanded={open}
+                aria-controls={open ? bodyId : undefined}
+                className={cn(
+                  "flex h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
+                  "focus-visible:focus-ring-inset",
+                  changed.length > 0 ? "text-ring" : "text-foreground",
+                )}
+                data-changed={changed.length > 0 ? "" : undefined}
+                aria-describedby={dotted ? `${bodyId}-changed` : undefined}
+                onClick={() => onToggle(key)}
+                onContextMenu={menus.of(`group:${key}`).onContextMenu}
+                onKeyDown={(event) => {
+                  if (!(event.ctrlKey || event.metaKey)) return;
+                  // Ctrl/Cmd + Enter opens or closes every group, Cmd + Esc resets this one
+                  // (F-ED-27, UX-13). Not Ctrl + Esc: Windows opens the Start menu with it, and
+                  // the group's right-click menu resets it there (#290).
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    onToggleAll(all);
+                  } else if (event.key === "Escape" && event.metaKey && resetGroup !== undefined) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    resetGroup();
+                  }
+                }}
+              >
+                <ChevronRightIcon
+                  aria-hidden
+                  className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+                />
+                {name}
+                {dotted ? (
+                  <>
+                    <ChangedDot />
+                    <span id={`${bodyId}-changed`} hidden>
+                      {t("editPanel.group.changed")}
+                    </span>
+                  </>
+                ) : null}
+              </button>
+              <PointMenu
+                menu={menus.of(`group:${key}`)}
+                label={name}
+                items={() => (
+                  <>
+                    {/* Only where the panel can reset: never an item that's on and does nothing. */}
+                    {onResetToDefault === undefined ? null : (
+                      // With nothing to put back, greyed out, its reason a tooltip (UR-15).
+                      <DropdownMenuItem
+                        unavailable={resetOff}
+                        reasonAs="tooltip"
+                        onSelect={resetGroup}
+                      >
+                        {t("editPanel.resetGroup")}
+                      </DropdownMenuItem>
                     )}
-                    data-changed={changed.length > 0 ? "" : undefined}
-                    aria-describedby={dotted ? `${bodyId}-changed` : undefined}
-                    onClick={() => onToggle(key)}
-                    onKeyDown={(event) => {
-                      if (!(event.ctrlKey || event.metaKey)) return;
-                      // Ctrl/Cmd + Enter opens or closes every group, Cmd + Esc resets this one
-                      // (F-ED-27, UX-13). Not Ctrl + Esc: Windows opens the Start menu with it, and
-                      // the group's right-click menu resets it there (#290).
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        onToggleAll(all);
-                      } else if (
-                        event.key === "Escape" &&
-                        event.metaKey &&
-                        resetGroup !== undefined
-                      ) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        resetGroup();
-                      }
-                    }}
-                  >
-                    <ChevronRightIcon
-                      aria-hidden
-                      className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
-                    />
-                    {name}
-                    {dotted ? (
-                      <>
-                        <ChangedDot />
-                        <span id={`${bodyId}-changed`} hidden>
-                          {t("editPanel.group.changed")}
-                        </span>
-                      </>
-                    ) : null}
-                  </button>
-                </ContextMenuTrigger>
-                <ContextMenuContent>
-                  {/* Only where the panel can reset: never an item that's on and does nothing. */}
-                  {onResetToDefault === undefined ? null : (
-                    // With nothing to put back, greyed out, its reason a tooltip (UR-15).
-                    <ContextMenuItem
-                      unavailable={resetOff}
-                      reasonAs="tooltip"
-                      onSelect={resetGroup}
-                    >
-                      {t("editPanel.resetGroup")}
-                    </ContextMenuItem>
-                  )}
-                  <ContextMenuItem onSelect={() => onToggleAll(all)}>
-                    {all.every((each) => !closed.includes(each))
-                      ? t("editPanel.collapseAll")
-                      : t("editPanel.expandAll")}
-                  </ContextMenuItem>
-                  {actions.length === 0 ? null : <ContextMenuSeparator />}
-                  {actions.map((action, index) => (
-                    <ContextMenuItem
-                      key={action.label}
-                      unavailable={action.unavailable}
-                      reasonShown={actionReasonsShown[index]}
-                      onSelect={() => action.onSelect()}
-                    >
-                      <LabelWithReason
-                        name={action.label}
-                        reason={action.unavailable}
-                        shown={actionReasonsShown[index] ?? true}
-                      />
-                    </ContextMenuItem>
-                  ))}
-                </ContextMenuContent>
-              </ContextMenu>
+                    <DropdownMenuItem onSelect={() => onToggleAll(all)}>
+                      {all.every((each) => !closed.includes(each))
+                        ? t("editPanel.collapseAll")
+                        : t("editPanel.expandAll")}
+                    </DropdownMenuItem>
+                    {actions.length === 0 ? null : <DropdownMenuSeparator />}
+                    {actions.map((action, index) => (
+                      <DropdownMenuItem
+                        key={action.label}
+                        unavailable={action.unavailable}
+                        reasonShown={actionReasonsShown[index]}
+                        onSelect={() => action.onSelect()}
+                      >
+                        <LabelWithReason
+                          name={action.label}
+                          reason={action.unavailable}
+                          shown={actionReasonsShown[index] ?? true}
+                        />
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                )}
+              />
               <GroupButton label={t("editPanel.group.copy", { group: name })} onClick={copy}>
                 <CopyIcon />
               </GroupButton>
@@ -390,6 +383,7 @@ export function FieldList({
                     device={device}
                     onReset={onReset}
                     onResetToDefault={onResetToDefault}
+                    resetMenu={menus.of(`field:${field.name}`)}
                     query={query}
                   />
                 ))}

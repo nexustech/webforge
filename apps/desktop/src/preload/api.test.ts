@@ -1,6 +1,7 @@
 import { changedDocuments, createSite, DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
+import { fakeSubscribe } from "./api/call.test-helper.js";
 import { createWebforgeApi, type Invoke, type Subscribe } from "./api.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
@@ -269,11 +270,7 @@ describe("createWebforgeApi site export", () => {
 
 describe("createWebforgeApi app events", () => {
   function withEvents() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const subscribe: Subscribe = (channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    };
+    const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => null);
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }
@@ -315,6 +312,18 @@ describe("createWebforgeApi app events", () => {
     expect(listeners.has("project:asking")).toBe(false);
   });
 
+  it("logs a malformed event by its channel, never its content, and doesn't act on it (#1986)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const save = vi.fn(async () => undefined);
+    api.app.onFlushRequest(save);
+
+    listeners.get("app:flush")?.("/home/sam/Bakery.wforge");
+
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(invoke.mock.calls).toEqual([["app:log-failure", "ipc.event", "dropped app:flush"]]);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("answers even when saving fails, and ignores malformed requests", async () => {
     const { api, invoke, listeners } = withEvents();
     const save = vi.fn(async () => {
@@ -348,11 +357,7 @@ describe("createWebforgeApi app events", () => {
 
 describe("createWebforgeApi AI requests (4.8)", () => {
   function withEvents() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const subscribe: Subscribe = (channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    };
+    const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => null);
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }

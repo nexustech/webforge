@@ -5,7 +5,7 @@ The editor's look (UI1, [research/product/04-editor-look-and-feel.md](../../rese
 ## Public API
 
 - `@webforge/editor-ui/theme.css`: Tailwind v4 plus the tokens. Import it from the app's stylesheet and set `data-theme="dark"` or `"light"` on `<html>`. Apps add their own `@source` so Tailwind sees their classes.
-- Components (compact: 28 px controls, 24 px menu rows, 32 px tab strips, 3–4 px corners): `Button`, `Tabs`, `ToggleGroup`, `Tooltip`, `ScrollArea`, `ResizablePanelGroup`/`ResizablePanel`/`ResizableHandle`, `Dialog`, `AlertDialog`, `DropdownMenu`, `ContextMenu`, `Menubar`, `Command`, `Toaster` + `toast`.
+- Components (compact: 28 px controls, 24 px menu rows, 32 px tab strips, 3–4 px corners): `Button`, `Tabs`, `ToggleGroup`, `Tooltip`, `ScrollArea`, `ResizablePanelGroup`/`ResizablePanel`/`ResizableHandle`, `Dialog`, `AlertDialog`, `DropdownMenu` (and `PointMenu`, a right-click's), `Menubar`, `Command`, `Toaster` + `toast`.
 - `cn(...classes)`: joins class names and resolves Tailwind conflicts.
 
 ```tsx

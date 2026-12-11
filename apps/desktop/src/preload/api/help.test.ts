@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCall } from "./call.js";
+import { createCall, createListen } from "./call.js";
+import { fakeSubscribe } from "./call.test-helper.js";
 import { helpApi, helpWindowApi } from "./help.js";
 
 describe("the help APIs (5.4b)", () => {
@@ -7,7 +8,11 @@ describe("the help APIs (5.4b)", () => {
     const invoke = vi.fn(async () => true);
     const call = createCall(invoke);
     expect(await helpApi(call).open({ page: "export", anchor: "options" })).toBe(true);
-    expect(await helpWindowApi(call, vi.fn()).openExternal("https://www.example.org/")).toBe(true);
+    expect(
+      await helpWindowApi(call, createListen(vi.fn(), vi.fn())).openExternal(
+        "https://www.example.org/",
+      ),
+    ).toBe(true);
     expect(invoke.mock.calls).toEqual([
       ["help:open", { page: "export", anchor: "options" }],
       ["help:open-external", "https://www.example.org/"],
@@ -15,18 +20,11 @@ describe("the help APIs (5.4b)", () => {
   });
 
   it("passes on only the pages and looks main sends as they should be", () => {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const stop = vi.fn();
-    const api = helpWindowApi(
-      createCall(vi.fn()),
-      vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
-        listeners.set(channel, listener);
-        return stop;
-      }),
-    );
+    const { subscribe, listeners } = fakeSubscribe();
+    const api = helpWindowApi(createCall(vi.fn()), createListen(subscribe, vi.fn()));
     const shown = vi.fn();
     const themed = vi.fn();
-    expect(api.onShow(shown)).toBe(stop);
+    const stopShowing = api.onShow(shown);
     api.onTheme(themed);
 
     listeners.get("help:show")?.({ page: "site-check", anchor: "tips" });
@@ -36,5 +34,7 @@ describe("the help APIs (5.4b)", () => {
 
     expect(shown.mock.calls).toEqual([[{ page: "site-check", anchor: "tips" }]]);
     expect(themed.mock.calls).toEqual([["light"]]);
+    stopShowing();
+    expect(listeners.has("help:show")).toBe(false);
   });
 });
