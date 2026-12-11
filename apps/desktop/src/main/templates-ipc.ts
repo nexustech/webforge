@@ -3,8 +3,9 @@ import type { TemplateCategory } from "@webforge/templates";
 import { readTemplates, type TemplateFolder } from "@webforge/templates/node";
 import type { IpcMain } from "electron";
 import type { TemplateSummary } from "../shared/ipc/templates.js";
+import { templatesChannels } from "../shared/ipc/templates.js";
 import type { AppFeature } from "./app-feature.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { shippedTemplateReader, type TemplateReader } from "./new-site.js";
 import type { BriefTemplate } from "./site-brief.js";
 
@@ -52,11 +53,15 @@ export function registerTemplatesHandlers(
   templates: () => readonly TemplateFolder[],
 ): void {
   let summaries: readonly TemplateSummary[] | undefined;
-  registerIpcHandler(ipc, "listTemplates", isTrustedSender, () => {
-    summaries ??= templates().flatMap((folder) =>
-      folder.template.category === null ? [] : [templateSummary(folder, folder.template.category)],
-    );
-    return [...summaries];
+  registerDomain(ipc, isTrustedSender, templatesChannels, {
+    list: () => {
+      summaries ??= templates().flatMap((folder) =>
+        folder.template.category === null
+          ? []
+          : [templateSummary(folder, folder.template.category)],
+      );
+      return [...summaries];
+    },
   });
 }
 

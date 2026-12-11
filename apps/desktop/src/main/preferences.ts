@@ -6,8 +6,9 @@ import {
   type Preferences,
   type PreferencesChange,
   preferencesSchema,
+  prefsChannels,
 } from "../shared/ipc/prefs.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { createJsonStore } from "./json-store.js";
 
 /** The person's editor preferences, kept in one JSON file. */
@@ -86,10 +87,12 @@ export function registerPreferencesHandlers(
   store: Pick<PreferencesStore, "get" | "set">,
   onChange: (preferences: Preferences) => void,
 ): void {
-  registerIpcHandler(ipc, "getPreferences", isTrustedSender, () => store.get());
-  registerIpcHandler(ipc, "setPreferences", isTrustedSender, async (change) => {
-    const preferences = await store.set(change);
-    onChange(preferences);
-    return preferences;
+  registerDomain(ipc, isTrustedSender, prefsChannels, {
+    get: () => store.get(),
+    set: async (change) => {
+      const preferences = await store.set(change);
+      onChange(preferences);
+      return preferences;
+    },
   });
 }
