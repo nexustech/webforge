@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Menu editor (1.21, F-ED-17): the menu follows the pages until edited; items are added with a
@@ -11,11 +10,8 @@ let page: Page;
 // The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
 test.beforeEach(async ({ page: window }) => {
   page = window;
-  await page
-    .getByRole("region", { name: LEFT_PANELS })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await page.getByRole("region", { name: RIGHT_PANELS }).getByRole("tab", { name: "Site" }).click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
 });
 
 const menu = () => page.getByRole("region", { name: "Menu" });

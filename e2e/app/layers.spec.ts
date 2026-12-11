@@ -1,5 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
@@ -7,7 +6,6 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { RIGHT_PANELS } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -132,46 +130,40 @@ test("lists the shared Header first and Footer last; the Header's eye hides it o
 
 test("leaves out of the export a layer not published, and a draft page, but not one hidden while editing (UX-23, G37)", async ({
   app,
+  folder,
 }) => {
-  const parent = mkdtempSync(join(tmpdir(), "webforge-e2e-layers-"));
-  try {
-    await expect(row("Section")).toBeVisible();
-    await setShown("Heading", "Show", "Don't Publish");
-    // Hidden while editing: gone from the canvas, still exported.
-    await setShown("Text", "Show", "Hide While Editing");
-    await expect(canvas().locator(".site-text")).toHaveCount(0);
-    await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
+  await expect(row("Section")).toBeVisible();
+  await setShown("Heading", "Show", "Don't Publish");
+  // Hidden while editing: gone from the canvas, still exported.
+  await setShown("Text", "Show", "Hide While Editing");
+  await expect(canvas().locator(".site-text")).toHaveCount(0);
+  await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 
-    // A draft page (G37): added, then made a draft from its menu in the Pages panel.
-    await page
-      .getByRole("region", { name: RIGHT_PANELS })
-      .getByRole("tab", { name: "Site" })
-      .click();
-    await page.getByRole("button", { name: "Add Page" }).click();
-    await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-    await page.getByRole("textbox", { name: "Page name" }).fill("Winter menu");
-    await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
-    await page
-      .getByRole("list", { name: "Pages" })
-      .getByRole("button", { name: "Actions for “Winter menu”" })
-      .click();
-    await page.getByRole("menuitemcheckbox", { name: "Draft" }).click();
-    await expect(page.getByRole("button", { name: /^Winter menu Draft/ })).toBeVisible();
-    await left().getByRole("tab", { name: "Undo History" }).click();
-    await expect(steps().first()).toHaveText("Made “Winter menu” a draft");
+  // A draft page (G37): added, then made a draft from its menu in the Pages panel.
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
+  await page.getByRole("button", { name: "Add Page" }).click();
+  await page.getByRole("menuitem", { name: "Blank Page…" }).click();
+  await page.getByRole("textbox", { name: "Page name" }).fill("Winter menu");
+  await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+  await page
+    .getByRole("list", { name: "Pages" })
+    .getByRole("button", { name: "Actions for “Winter menu”" })
+    .click();
+  await page.getByRole("menuitemcheckbox", { name: "Draft" }).click();
+  await expect(page.getByRole("button", { name: /^Winter menu Draft/ })).toBeVisible();
+  await left().getByRole("tab", { name: "Undo History" }).click();
+  await expect(steps().first()).toHaveText("Made “Winter menu” a draft");
 
-    const folder = join(parent, "site");
-    await stubFileDialogs(app, folder);
-    await exportFromEditor(page);
+  // In the test's own folder (test.ts), removed once the app has closed (#2342).
+  const exported = join(folder, "site");
+  await stubFileDialogs(app, exported);
+  await exportFromEditor(page);
 
-    const index = readFileSync(join(folder, "index.html"), "utf8");
-    expect(index).not.toContain(STARTER_HEADING);
-    expect(index).toContain(STARTER_TEXT);
-    expect(readdirSync(folder)).not.toContain("winter-menu.html");
-    expect(index).not.toContain("Winter menu");
-  } finally {
-    rmSync(parent, { recursive: true, force: true });
-  }
+  const index = readFileSync(join(exported, "index.html"), "utf8");
+  expect(index).not.toContain(STARTER_HEADING);
+  expect(index).toContain(STARTER_TEXT);
+  expect(readdirSync(exported)).not.toContain("winter-menu.html");
+  expect(index).not.toContain("Winter menu");
 });
 
 test("shows Layers in Content mode too, where nothing can be moved or hidden", async () => {

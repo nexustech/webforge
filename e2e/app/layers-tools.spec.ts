@@ -6,7 +6,7 @@ import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
 import { chooseFromSubmenu } from "./menus.js";
-import { CANVAS_FRAME, RIGHT_PANELS } from "./selectors.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -22,8 +22,8 @@ let page: Page;
 // its cover gone before anything is clicked on it (#2340).
 test.beforeEach(async ({ page: window }) => {
   page = window;
-  // A launch's first page, which a busy runner can take longer to draw (ADR 0014).
-  await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING, { timeout: OPEN_WAIT });
+  // The heading's text is there before the site's styles, so it's checked once the cover has gone.
+  await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
 });
 
 const canvas = () => editor(page).canvas;
@@ -471,10 +471,7 @@ test("opens a lifted menu on the pointer's left near the window's right edge, cl
   // The canvas out to the window's right edge, and the Footer right-clicked near its right end:
   // no room for the menu on the pointer's right, so it opens on its left.
   await sizeWindow(app, page, { width: 960, height: 600 });
-  await page
-    .getByRole("region", { name: RIGHT_PANELS })
-    .getByRole("button", { name: "Hide Right Panels" })
-    .click();
+  await editor(page).right.getByRole("button", { name: "Hide Right Panels" }).click();
   const footer = canvas().locator(componentSelector("footer")).first();
   // Where it is once the canvas has fitted the page to the new room (anti-pattern 19).
   const box = await settled(footer, "the Footer", { at: false });
@@ -495,9 +492,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
   // foot, so the point is moved into the window first.
   await sizeWindow(app, page, { width: 960, height: 600 });
   await openBothColumns(page);
-  const zoom = page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Zoom" });
+  const zoom = editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
   // Once the editor has laid out at the new size: a zoom chosen while the canvas column still
   // changes size goes back to Fit (#1806).
   await settledFit(page);

@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
-import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { expect, test } from "./test.js";
 
 // Elements set to Don't Publish (#1512): the canvas's badge, Layers, Preview's message, the Publish
@@ -22,13 +21,13 @@ test.beforeEach(async ({ app, page: window }) => {
 });
 
 const canvas = () => editor(page).canvas;
-const left = () => page.getByRole("region", { name: LEFT_PANELS });
+const left = () => editor(page).left;
 const tree = () => left().getByRole("tree", { name: "Layers" });
 const row = (name: string) => tree().getByRole("treeitem", { name: new RegExp(`^${name}`) });
-const drawer = () => page.getByRole("region", { name: "Bottom panel" });
+const drawer = () => editor(page).drawer;
 const unpublishedTip = () => drawer().locator('[data-rule="unpublished"]');
-const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
-const editPanel = () => page.getByRole("region", { name: RIGHT_PANELS });
+const toolbar = () => editor(page).toolbar;
+const editPanel = () => editor(page).right;
 
 /** The badges the canvas shows: one inside an element left out is hidden by its CSS. */
 const shownBadges = () =>
