@@ -19,6 +19,7 @@ import { useUi } from "../editor/use-document.js";
 import { ElementMenu } from "../element-menu/index.js";
 import { reasonOf } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import {
   createPreferencesStore,
@@ -32,24 +33,24 @@ const NO_OTHERS: readonly string[] = [];
 
 /** The canvas commands the Layers toolbar runs on the selected element (1.12). */
 const TOOLBAR_COMMANDS = {
-  moveUp: "edit.moveUp",
-  moveDown: "edit.moveDown",
-  duplicate: "edit.duplicate",
-  remove: "edit.delete",
+  moveUp: COMMAND_IDS.moveUp,
+  moveDown: COMMAND_IDS.moveDown,
+  duplicate: COMMAND_IDS.duplicate,
+  remove: COMMAND_IDS.delete,
 } as const;
 
 /** The canvas command that Enter on the selected layer runs: editing its text (LF-17). */
-const EDIT_TEXT = "edit.editText";
+const EDIT_TEXT = COMMAND_IDS.editText;
 
 /** A command as a toolbar action: undefined while it is missing or disabled. */
-function useCommandAction(id: string): (() => void) | undefined {
+function useCommandAction(id: CommandId): (() => void) | undefined {
   const registry = useCommandRegistry();
   const command = useCommand(id);
   return command === undefined || command.enabled === false ? undefined : () => registry.run(id);
 }
 
 /** Why a toolbar's command is off, as the Edit menu says it (#1010). */
-function useCommandReason(id: string): DisabledReasonText | undefined {
+function useCommandReason(id: CommandId): DisabledReasonText | undefined {
   const command = useCommand(id);
   return command === undefined ? undefined : reasonOf(command);
 }

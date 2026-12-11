@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import {
   COMMAND_SHORTCUTS,
   OTHER_SHORTCUTS,
@@ -9,8 +9,13 @@ import {
 } from "./shortcut-standard.js";
 
 /** Every shortcut of the standard, by command id or the sheet's label. */
+/** The standard's commands and their keys. */
+const COMMAND_ENTRIES = Object.entries(COMMAND_SHORTCUTS).flatMap(([id, entry]) =>
+  entry === undefined ? [] : [[id, entry] as const],
+);
+
 const EVERY_SHORTCUT = [
-  ...Object.entries(COMMAND_SHORTCUTS),
+  ...COMMAND_ENTRIES,
   ...OTHER_SHORTCUTS.map((entry) => [entry.label, entry] as const),
 ] as const;
 
@@ -56,7 +61,9 @@ const F_ED_27: readonly (readonly [string, string])[] = [
 describe("the shortcut standard (F-ED-27)", () => {
   it("has every key F-ED-27 names, for what it names", () => {
     for (const [key, what] of F_ED_27) {
-      const entry = COMMAND_SHORTCUTS[what] ?? OTHER_SHORTCUTS.find(({ label }) => label === what);
+      const entry =
+        (isCommandId(what) ? COMMAND_SHORTCUTS[what] : undefined) ??
+        OTHER_SHORTCUTS.find(({ label }) => label === what);
       const keys =
         entry === undefined ? [] : [...platformKeys(entry, true), ...platformKeys(entry, false)];
       expect(keys, `${key} for ${what}`).toContain(key);
@@ -66,7 +73,7 @@ describe("the shortcut standard (F-ED-27)", () => {
   it("gives no key to two commands, on either platform", () => {
     for (const mac of [true, false]) {
       const owners = new Map<string, string>();
-      for (const [id, entry] of Object.entries(COMMAND_SHORTCUTS)) {
+      for (const [id, entry] of COMMAND_ENTRIES) {
         for (const key of platformKeys(entry, mac)) {
           expect(owners.get(key), `${key}: ${id}`).toBeUndefined();
           owners.set(key, id);
@@ -84,7 +91,7 @@ describe("the shortcut standard (F-ED-27)", () => {
   });
 
   it("names text keys among a command's own keys, and only groups the sheet shows", () => {
-    for (const { keys, text, group } of Object.values(COMMAND_SHORTCUTS)) {
+    for (const [, { keys, text, group }] of COMMAND_ENTRIES) {
       expect(SHORTCUT_GROUPS).toContain(group);
       if (Array.isArray(text)) {
         for (const key of text) expect(keys).toContain(key);
@@ -158,7 +165,7 @@ describe("keys that can't work on Windows (#290)", () => {
     const reset = OTHER_SHORTCUTS.find(({ label }) => label === "shortcuts.resetOption");
     expect(reset === undefined ? [] : platformKeys(reset, true)).toEqual(["Mod+Escape"]);
     expect(reset === undefined ? ["missing"] : platformKeys(reset, false)).toEqual([]);
-    const moveUp = COMMAND_SHORTCUTS["edit.moveUp"];
+    const moveUp = COMMAND_SHORTCUTS[COMMAND_IDS.moveUp];
     expect(moveUp === undefined ? [] : platformKeys(moveUp, false)).toEqual([
       "Mod+Alt+ArrowUp",
       "Alt+ArrowUp",

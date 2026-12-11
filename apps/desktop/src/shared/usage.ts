@@ -1,51 +1,28 @@
 import { z } from "zod";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId } from "./command-ids.js";
 
 // The usage summary's names that both processes know (5.40, BD-1, research/product/22 §4): the
 // commands counted, the quick start's steps, and what the editor tells main it did. The summary
 // holds numbers, times and names from fixed lists only, so nothing a person typed can reach it.
 
 /**
- * Commands whose ids are made from something else (`site.openRecent.<site's id>`): counted under
- * the family's name, never with what follows it.
+ * Commands the summary doesn't count (BD-1): it counts a fixed list, and these were never on it.
+ * Counting one is a product decision, as `usage.test.ts`'s snapshot of the counted set says.
  */
-const COMMAND_FAMILIES = ["site.openRecent", "page.goto", "help.page", "add.item"] as const;
+const UNCOUNTED: ReadonlySet<CommandId> = new Set<CommandId>([
+  // Opens a folder of the app's own: nothing about how the editor is used.
+  COMMAND_IDS.openCrashReports,
+  // The Stylesheet panel's own buttons, in Advanced mode: its opening is counted (`site.stylesheet`).
+  COMMAND_IDS.stylesheetTarget,
+  COMMAND_IDS.stylesheetMoveLook,
+]);
 
-/** Commands the shell doesn't name in {@link COMMAND_IDS}: the canvas's, the clipboard's, the theme's. */
-const OTHER_COMMANDS = [
-  "edit.applyLookOnPage",
-  "edit.applyLookOnSite",
-  "edit.clearText",
-  "edit.copy",
-  "edit.copyStyle",
-  "edit.cut",
-  "edit.delete",
-  "edit.deleteSharedSection",
-  "edit.detachSharedSection",
-  "edit.duplicate",
-  "edit.editText",
-  "edit.moveDown",
-  "edit.moveUp",
-  "edit.paste",
-  "edit.pasteStyle",
-  "edit.rename",
-  "edit.renameSharedSection",
-  "edit.saveSharedSection",
-  "edit.selectChild",
-  "edit.selectNext",
-  "edit.selectNextSibling",
-  "edit.selectParent",
-  "edit.selectPrevious",
-  "edit.selectPreviousSibling",
-  "edit.selectSimilar",
-  "edit.toggleHidden",
-  "theme.show",
-  "theme.studio",
-] as const;
-
-/** Every command the summary counts, by id (BD-1): a fixed list, each once. */
+/** Every command the summary counts, by id (BD-1): a fixed list, each once (Open Recent is both). */
 export const USAGE_COMMANDS: readonly string[] = [
-  ...new Set<string>([...Object.values(COMMAND_IDS), ...OTHER_COMMANDS, ...COMMAND_FAMILIES]),
+  ...new Set<string>([
+    ...Object.values(COMMAND_IDS).filter((id) => !UNCOUNTED.has(id)),
+    ...COMMAND_FAMILIES,
+  ]),
 ];
 
 const COUNTED = new Set(USAGE_COMMANDS);

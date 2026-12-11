@@ -39,6 +39,9 @@ const AREA = [
   "apps/desktop/src/renderer/help/help-links.json",
 ];
 
+/** Commands': every command's id (#2002), and the usage summary's list (BD-1). */
+const COMMANDS = ["apps/desktop/src/shared/command-ids.ts", "apps/desktop/src/shared/usage.ts"];
+
 /** A panel's: an area's, and the editor's test that lists the panels. */
 const PANEL = [...AREA, "apps/desktop/src/renderer/editor/Editor.test.tsx"];
 
@@ -193,7 +196,7 @@ describe("scaffold on the repository's files", () => {
 
 describe("scaffold", () => {
   it("writes an area, its panel and commands, each listed, with their strings", () => {
-    const root = copyOfRepo(PANEL);
+    const root = copyOfRepo([...PANEL, ...COMMANDS]);
 
     const area = scaffold(planFor("area", "Bookings", { root }), root, false);
     const panel = scaffold(planFor("panel", "Bookings", { root, folder: "bookings" }), root, false);
@@ -255,13 +258,20 @@ describe("scaffold", () => {
     expect(strings).toContain('"bookings.panelTitle": "Bookings",');
     expect(strings).toContain('"command.showBookings": "Show bookings",');
     expect(read(root, "apps/desktop/src/renderer/bookings/show-bookings-commands.ts")).toContain(
-      'id: "bookings.showBookings",',
+      "id: COMMAND_IDS.showBookings,",
+    );
+    // Its id is a constant (#2002), and the usage summary doesn't count it until decided (BD-1).
+    expect(read(root, "apps/desktop/src/shared/command-ids.ts")).toContain(
+      'showBookings: "bookings.showBookings",',
+    );
+    expect(read(root, "apps/desktop/src/shared/usage.ts")).toMatch(
+      /const UNCOUNTED[\s\S]*COMMAND_IDS\.showBookings,\n\]\);/,
     );
     expect(area.formatted).toBe(false);
   });
 
   it("adds the window's commands to an area there is, with its strings", () => {
-    const root = copyOfRepo([...AREA, ...SITE]);
+    const root = copyOfRepo([...AREA, ...SITE, ...COMMANDS]);
 
     const result = scaffold(
       planFor("commands", "JumpHome", { root, folder: "site", scope: "window" }),

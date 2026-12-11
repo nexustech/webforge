@@ -1,6 +1,7 @@
 import type { CanvasAction, CanvasEngine } from "@webforge/engine";
 import type { MessageKey } from "@webforge/i18n";
 import { reason, t } from "@webforge/i18n";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, type MenuId } from "../shell/commands.js";
 import { disposers } from "./disposers.js";
 
@@ -9,75 +10,75 @@ import { disposers } from "./disposers.js";
  * them. Their keys are Bootstrap Studio's, from the shortcut standard (F-ED-27).
  */
 const CANVAS_COMMANDS: readonly {
-  readonly id: string;
+  readonly id: CommandId;
   readonly action: CanvasAction;
   readonly label: MessageKey;
   readonly menu?: MenuId;
 }[] = [
   {
-    id: "edit.duplicate",
+    id: COMMAND_IDS.duplicate,
     action: "duplicate",
     label: "canvas.duplicate",
     menu: "edit",
   },
   {
-    id: "edit.delete",
+    id: COMMAND_IDS.delete,
     action: "delete",
     label: "canvas.delete",
     menu: "edit",
   },
   {
-    id: "edit.moveUp",
+    id: COMMAND_IDS.moveUp,
     action: "moveUp",
     label: "canvas.moveUp.command",
     menu: "edit",
   },
   {
-    id: "edit.moveDown",
+    id: COMMAND_IDS.moveDown,
     action: "moveDown",
     label: "canvas.moveDown.command",
     menu: "edit",
   },
   {
-    id: "edit.editText",
+    id: COMMAND_IDS.editText,
     action: "editText",
     label: "canvas.editText",
     menu: "edit",
   },
   {
-    id: "edit.clearText",
+    id: COMMAND_IDS.clearText,
     action: "clearText",
     label: "canvas.clearText",
   },
   {
-    id: "edit.selectParent",
+    id: COMMAND_IDS.selectParent,
     action: "selectParent",
     label: "canvas.selectParent",
     menu: "edit",
   },
   {
-    id: "edit.selectChild",
+    id: COMMAND_IDS.selectChild,
     action: "selectChild",
     label: "canvas.selectChild",
     menu: "edit",
   },
   {
-    id: "edit.selectPreviousSibling",
+    id: COMMAND_IDS.selectPreviousSibling,
     action: "selectPreviousSibling",
     label: "canvas.selectPreviousSibling",
   },
   {
-    id: "edit.selectNextSibling",
+    id: COMMAND_IDS.selectNextSibling,
     action: "selectNextSibling",
     label: "canvas.selectNextSibling",
   },
   {
-    id: "edit.selectPrevious",
+    id: COMMAND_IDS.selectPrevious,
     action: "selectPrevious",
     label: "canvas.selectPrevious",
   },
   {
-    id: "edit.selectNext",
+    id: COMMAND_IDS.selectNext,
     action: "selectNext",
     label: "canvas.selectNext",
   },

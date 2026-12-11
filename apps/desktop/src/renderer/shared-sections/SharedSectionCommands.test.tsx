@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { copySelection, saveAsSharedSection } from "../editor/shared-sections.js";
+import type { CommandId } from "../shell/command-ids.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import {
   registerSharedSectionCommands,
@@ -42,8 +43,8 @@ function setUp(siteWide?: { confirmSiteWide: () => Promise<boolean> }) {
     askName,
     siteWide,
   );
-  const enabled = (id: string) => commands.get(id)?.enabled;
-  const reason = (id: string) => commands.get(id)?.disabledReason;
+  const enabled = (id: CommandId) => commands.get(id)?.enabled;
+  const reason = (id: CommandId) => commands.get(id)?.disabledReason;
   return { session, commands, askName, beforeAction, registered, enabled, reason };
 }
 
@@ -179,7 +180,7 @@ describe("the shared-section commands (1.29, F-ED-23)", () => {
     registered.remove();
     session.select("heading-1");
 
-    expect([SAVE, RENAME, DETACH, DELETE].map((id) => commands.get(id))).toEqual([
+    expect(([SAVE, RENAME, DETACH, DELETE] as const).map((id) => commands.get(id))).toEqual([
       undefined,
       undefined,
       undefined,

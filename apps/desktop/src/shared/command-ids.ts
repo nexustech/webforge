@@ -1,7 +1,8 @@
 /**
- * Ids of the commands the shell itself refers to (title-bar buttons, the command box, About).
- * The area that implements a command registers it under its id here; the title bar finds it by
- * the same constant, so a rename can't silently disconnect a button.
+ * Every command's id (#2002): the area that implements a command registers it under its id here,
+ * and the title bar, the menus, the shortcuts and main find it by the same constant, so a rename
+ * can't silently disconnect anything: a misspelt id doesn't compile ({@link CommandId}). Ids made
+ * from something else are a family's ({@link COMMAND_FAMILIES}).
  */
 export const COMMAND_IDS = {
   newSite: "site.new",
@@ -89,4 +90,72 @@ export const COMMAND_IDS = {
   // Help › Diagnostics… (5.41, BD-2).
   diagnostics: "help.diagnostics",
   about: "help.about",
+  // Open Crash Reports Folder (#2060): Help's, registered by `storage/crash-reports-command.ts`.
+  openCrashReports: "help.openCrashReports",
+  // The clipboard (1.37): the element's, and its style's.
+  cut: "edit.cut",
+  copy: "edit.copy",
+  paste: "edit.paste",
+  copyStyle: "edit.copyStyle",
+  pasteStyle: "edit.pasteStyle",
+  // Apply Look to Every… (#1714): the element's look onto its kind on the page or the site.
+  applyLookOnPage: "edit.applyLookOnPage",
+  applyLookOnSite: "edit.applyLookOnSite",
+  // The canvas's and Layers' commands on the selection (1.35).
+  duplicate: "edit.duplicate",
+  delete: "edit.delete",
+  moveUp: "edit.moveUp",
+  moveDown: "edit.moveDown",
+  editText: "edit.editText",
+  clearText: "edit.clearText",
+  rename: "edit.rename",
+  toggleHidden: "edit.toggleHidden",
+  // Moving the selection (SP-9): up, down and across the page's tree, and to its kind.
+  selectParent: "edit.selectParent",
+  selectChild: "edit.selectChild",
+  selectPreviousSibling: "edit.selectPreviousSibling",
+  selectNextSibling: "edit.selectNextSibling",
+  selectPrevious: "edit.selectPrevious",
+  selectNext: "edit.selectNext",
+  selectSimilar: "edit.selectSimilar",
+  // Shared sections (3.9): Edit › Shared Section's items and the element menu's.
+  saveSharedSection: "edit.saveSharedSection",
+  renameSharedSection: "edit.renameSharedSection",
+  deleteSharedSection: "edit.deleteSharedSection",
+  detachSharedSection: "edit.detachSharedSection",
+  // Site › Theme and Theme Studio (3.3).
+  showTheme: "theme.show",
+  themeStudio: "theme.studio",
+  // The Stylesheet panel's commands (6.8): where a rule goes, and an element's look moved there.
+  stylesheetTarget: "stylesheet.target",
+  stylesheetMoveLook: "stylesheet.moveLook",
 } as const;
+
+/**
+ * Commands whose ids are made from something else (`site.openRecent.<site's id>`): the family's
+ * name, then a dot, then what follows. The usage summary counts them under the family's name.
+ */
+export const COMMAND_FAMILIES = ["site.openRecent", "page.goto", "help.page", "add.item"] as const;
+
+/** A family of commands whose ids are made ({@link COMMAND_FAMILIES}). */
+export type CommandFamily = (typeof COMMAND_FAMILIES)[number];
+
+/**
+ * A command's id: one of {@link COMMAND_IDS}, or a family's made id (`page.goto.<page's id>`).
+ * Text from outside the code (main's menu bar, a log) is narrowed with {@link isCommandId}.
+ */
+export type CommandId =
+  | (typeof COMMAND_IDS)[keyof typeof COMMAND_IDS]
+  | `${CommandFamily}.${string}`;
+
+const IDS: ReadonlySet<string> = new Set(Object.values(COMMAND_IDS));
+
+/** Whether `text` is a command's id: a constant's, or a family's with something after its dot. */
+export function isCommandId(text: string): text is CommandId {
+  return (
+    IDS.has(text) ||
+    COMMAND_FAMILIES.some(
+      (family) => text.startsWith(`${family}.`) && text.length > family.length + 1,
+    )
+  );
+}

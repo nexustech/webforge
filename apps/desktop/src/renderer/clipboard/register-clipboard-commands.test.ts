@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { registerClipboardCommands } from "./register-clipboard-commands.js";
@@ -13,9 +14,9 @@ describe("registerClipboardCommands", () => {
     };
     const commands = registerClipboardCommands(registry, session, clipboard, vi.fn(), vi.fn());
     const enabled = () =>
-      ["edit.cut", "edit.copy", "edit.paste", "edit.pasteLinked"].map(
-        (id) => registry.get(id)?.enabled ?? true,
-      );
+      (
+        [COMMAND_IDS.cut, COMMAND_IDS.copy, COMMAND_IDS.paste, COMMAND_IDS.pasteLinked] as const
+      ).map((id) => registry.get(id)?.enabled ?? true);
     return { registry, session, clipboard, commands, enabled };
   };
 

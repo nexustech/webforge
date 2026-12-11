@@ -1,8 +1,9 @@
 import { t } from "@webforge/i18n";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 
-const OPEN_CRASH_REPORTS_ID = "help.openCrashReports";
+const OPEN_CRASH_REPORTS_ID = COMMAND_IDS.openCrashReports;
 
 /**
  * Registers Help → Open Crash Reports Folder (F-SITE-7): reports stay on the user's computer, and

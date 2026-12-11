@@ -5,9 +5,12 @@ import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorUsage } from "../../shared/usage.js";
 import { setFailureLog } from "../log.js";
+import { testCommandId } from "../testing/command-ids.js";
 import { setUsageLog } from "../usage.js";
+import { COMMAND_IDS, type CommandId, isCommandId } from "./command-ids.js";
 import {
   availability,
+  type CommandRegistry,
   createCommandRegistry,
   installCommandShortcuts,
   matchesShortcut,
@@ -16,49 +19,68 @@ import {
 } from "./commands.js";
 import type { StandardShortcut } from "./shortcut-standard.js";
 
+/** Registers a command for each of `runs`, named by its id. */
+function registerEach(
+  registry: CommandRegistry,
+  runs: Partial<Record<CommandId, () => void>>,
+): void {
+  for (const id of Object.keys(runs).filter(isCommandId)) {
+    registry.register({ id, label: id, run: runs[id] ?? (() => undefined) });
+  }
+}
+
 /** A registry whose commands take their keys from `shortcuts` instead of the app's standard. */
-const withKeys = (shortcuts: Record<string, Omit<StandardShortcut, "group">>, mac?: boolean) =>
-  createCommandRegistry({
-    shortcuts: Object.fromEntries(
-      Object.entries(shortcuts).map(([id, entry]) => [id, { group: "edit", ...entry }]),
-    ),
-    ...(mac === undefined ? {} : { mac }),
-  });
+const withKeys = (
+  shortcuts: Partial<Record<CommandId, Omit<StandardShortcut, "group">>>,
+  mac?: boolean,
+) => {
+  const standard: Partial<Record<CommandId, StandardShortcut>> = {};
+  for (const id of Object.keys(shortcuts).filter(isCommandId)) {
+    const entry = shortcuts[id];
+    if (entry !== undefined) standard[id] = { group: "edit", ...entry };
+  }
+  return createCommandRegistry({ shortcuts: standard, ...(mac === undefined ? {} : { mac }) });
+};
 
 describe("createCommandRegistry", () => {
   it("registers, lists and runs commands", () => {
     const registry = createCommandRegistry();
     const run = vi.fn();
-    registry.register({ id: "a", label: "A", run });
-    registry.register({ id: "b", label: "B", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.about, label: "A", run });
+    registry.register({ id: COMMAND_IDS.licences, label: "B", run: vi.fn() });
 
-    expect(registry.list().map((command) => command.id)).toEqual(["a", "b"]);
-    expect(registry.run("a")).toBe(true);
+    expect(registry.list().map((command) => command.id)).toEqual([
+      COMMAND_IDS.about,
+      COMMAND_IDS.licences,
+    ]);
+    expect(registry.run(COMMAND_IDS.about)).toBe(true);
     expect(run).toHaveBeenCalledOnce();
-    expect(registry.run("missing")).toBe(false);
+    expect(registry.run(testCommandId("missing"))).toBe(false);
   });
 
   it("refuses a second command with the same id", () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "a", label: "A", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.about, label: "A", run: vi.fn() });
 
-    expect(() => registry.register({ id: "a", label: "Again", run: vi.fn() })).toThrow(/already/);
+    expect(() =>
+      registry.register({ id: COMMAND_IDS.about, label: "Again", run: vi.fn() }),
+    ).toThrow(/already/);
   });
 
   it("doesn't run a disabled command, and enables it on update", () => {
     const registry = createCommandRegistry();
     const run = vi.fn();
     registry.register({
-      id: "undo",
+      id: COMMAND_IDS.undo,
       label: "Undo",
       enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
       run,
     });
 
-    expect(registry.run("undo")).toBe(false);
-    registry.update("undo", { enabled: true });
-    expect(registry.run("undo")).toBe(true);
+    expect(registry.run(COMMAND_IDS.undo)).toBe(false);
+    registry.update(COMMAND_IDS.undo, { enabled: true });
+    expect(registry.run(COMMAND_IDS.undo)).toBe(true);
     expect(run).toHaveBeenCalledOnce();
   });
 
@@ -66,41 +88,53 @@ describe("createCommandRegistry", () => {
     const registry = createCommandRegistry();
     const listener = vi.fn();
     registry.register({
-      id: "undo",
+      id: COMMAND_IDS.undo,
       label: "Undo",
       ...availability(reason("editor.undo.none")),
       run: vi.fn(),
     });
     registry.subscribe(listener);
 
-    expect(registry.get("undo")).toMatchObject({
+    expect(registry.get(COMMAND_IDS.undo)).toMatchObject({
       enabled: false,
       disabledReason: "Nothing to undo.",
     });
-    registry.update("undo", availability(reason("editor.redo.none")));
-    expect(registry.get("undo")?.disabledReason).toBe("Nothing to redo.");
-    registry.update("undo", availability(undefined));
-    expect(registry.get("undo")).toMatchObject({ enabled: true, disabledReason: undefined });
+    registry.update(COMMAND_IDS.undo, availability(reason("editor.redo.none")));
+    expect(registry.get(COMMAND_IDS.undo)?.disabledReason).toBe("Nothing to redo.");
+    registry.update(COMMAND_IDS.undo, availability(undefined));
+    expect(registry.get(COMMAND_IDS.undo)).toMatchObject({
+      enabled: true,
+      disabledReason: undefined,
+    });
     expect(listener).toHaveBeenCalledTimes(2);
-    expect(registry.run("undo")).toBe(true);
+    expect(registry.run(COMMAND_IDS.undo)).toBe(true);
   });
 
   it("can't be off without a reason, in a spec or a change (#2187)", () => {
     const registry = createCommandRegistry();
     // @ts-expect-error: off only with why: a disabled command always has a reason.
-    registry.register({ id: "a", label: "A", enabled: false, run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.about, label: "A", enabled: false, run: vi.fn() });
     // @ts-expect-error: nor turned off by a change without one.
-    registry.update("a", { enabled: false });
+    registry.update(COMMAND_IDS.about, { enabled: false });
     // @ts-expect-error: nor given a reason while it's on.
-    registry.update("a", { enabled: true, disabledReason: reason("editor.undo.none") });
-    registry.update("a", { enabled: false, disabledReason: reason("editor.undo.none") });
-    expect(registry.get("a")?.disabledReason).toBe("Nothing to undo.");
+    registry.update(COMMAND_IDS.about, {
+      enabled: true,
+      disabledReason: reason("editor.undo.none"),
+    });
+    registry.update(COMMAND_IDS.about, {
+      enabled: false,
+      disabledReason: reason("editor.undo.none"),
+    });
+    expect(registry.get(COMMAND_IDS.about)?.disabledReason).toBe("Nothing to undo.");
     // A change of its label alone keeps it off, with its reason.
-    registry.update("a", { label: "B" });
-    expect(registry.get("a")).toMatchObject({ enabled: false, disabledReason: "Nothing to undo." });
+    registry.update(COMMAND_IDS.about, { label: "B" });
+    expect(registry.get(COMMAND_IDS.about)).toMatchObject({
+      enabled: false,
+      disabledReason: "Nothing to undo.",
+    });
     // On again, it drops the reason.
-    registry.update("a", { enabled: true });
-    expect(registry.get("a")?.disabledReason).toBeUndefined();
+    registry.update(COMMAND_IDS.about, { enabled: true });
+    expect(registry.get(COMMAND_IDS.about)?.disabledReason).toBeUndefined();
   });
 
   it("takes a reason from reason(key) only, never text written out (#1796)", () => {
@@ -113,85 +147,85 @@ describe("createCommandRegistry", () => {
     const registry = createCommandRegistry();
     const listener = vi.fn();
     const stop = registry.subscribe(listener);
-    const remove = registry.register({ id: "a", label: "A", run: vi.fn() });
+    const remove = registry.register({ id: COMMAND_IDS.about, label: "A", run: vi.fn() });
     const before = registry.list();
 
-    registry.update("a", { label: "A" });
-    registry.update("missing", {
+    registry.update(COMMAND_IDS.about, { label: "A" });
+    registry.update(testCommandId("missing"), {
       enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
     });
     expect(registry.list()).toBe(before);
     expect(listener).toHaveBeenCalledTimes(1);
 
-    registry.update("a", { label: "Renamed" });
+    registry.update(COMMAND_IDS.about, { label: "Renamed" });
     remove();
     expect(listener).toHaveBeenCalledTimes(3);
     expect(registry.list()).toEqual([]);
 
     stop();
-    registry.register({ id: "b", label: "B", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.licences, label: "B", run: vi.fn() });
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
   it("ignores a stale unregister after the id was registered again", () => {
     const registry = createCommandRegistry();
-    const removeFirst = registry.register({ id: "a", label: "First", run: vi.fn() });
+    const removeFirst = registry.register({ id: COMMAND_IDS.about, label: "First", run: vi.fn() });
     removeFirst();
-    registry.register({ id: "a", label: "Second", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.about, label: "Second", run: vi.fn() });
 
     removeFirst();
 
-    expect(registry.get("a")?.label).toBe("Second");
+    expect(registry.get(COMMAND_IDS.about)?.label).toBe("Second");
   });
 
   it("runs nothing while paused, until every pause is resumed", () => {
     const registry = createCommandRegistry();
     const run = vi.fn();
-    registry.register({ id: "a", label: "A", run });
+    registry.register({ id: COMMAND_IDS.about, label: "A", run });
 
     const resumeFirst = registry.pause();
     const resumeSecond = registry.pause();
-    expect(registry.run("a")).toBe(false);
+    expect(registry.run(COMMAND_IDS.about)).toBe(false);
     resumeFirst();
     resumeFirst();
-    expect(registry.run("a")).toBe(false);
+    expect(registry.run(COMMAND_IDS.about)).toBe(false);
     resumeSecond();
 
-    expect(registry.run("a")).toBe(true);
+    expect(registry.run(COMMAND_IDS.about)).toBe(true);
     expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("gives a command its keys from the standard, showing the first the keyboard has", () => {
     const shortcuts = {
-      delete: { keys: ["Delete", "Mod+Backspace"], text: true as const },
-      box: { keys: ["Mod+P", "Mod+K"], text: ["Mod+K"] },
+      [COMMAND_IDS.delete]: { keys: ["Delete", "Mod+Backspace"], text: true as const },
+      [COMMAND_IDS.commandBox]: { keys: ["Mod+P", "Mod+K"], text: ["Mod+K"] },
     };
     const windows = withKeys(shortcuts, false);
     const mac = withKeys(shortcuts, true);
     for (const registry of [windows, mac]) {
-      registry.register({ id: "delete", label: "Delete", run: vi.fn() });
-      registry.register({ id: "box", label: "Box", run: vi.fn() });
-      registry.register({ id: "plain", label: "No keys", run: vi.fn() });
+      registry.register({ id: COMMAND_IDS.delete, label: "Delete", run: vi.fn() });
+      registry.register({ id: COMMAND_IDS.commandBox, label: "Box", run: vi.fn() });
+      registry.register({ id: COMMAND_IDS.about, label: "No keys", run: vi.fn() });
     }
 
-    expect(windows.get("delete")).toMatchObject({
+    expect(windows.get(COMMAND_IDS.delete)).toMatchObject({
       shortcut: "Delete",
       extraShortcuts: ["Mod+Backspace"],
       textKeys: ["Delete", "Mod+Backspace"],
     });
     // A Mac keyboard has no Delete key.
-    expect(mac.get("delete")).toMatchObject({
+    expect(mac.get(COMMAND_IDS.delete)).toMatchObject({
       shortcut: "Mod+Backspace",
       extraShortcuts: ["Delete"],
     });
-    expect(windows.get("box")).toMatchObject({
+    expect(windows.get(COMMAND_IDS.commandBox)).toMatchObject({
       shortcut: "Mod+P",
       extraShortcuts: ["Mod+K"],
       textKeys: ["Mod+K"],
     });
-    expect(windows.get("plain")).toEqual({
-      id: "plain",
+    expect(windows.get(COMMAND_IDS.about)).toEqual({
+      id: COMMAND_IDS.about,
       label: "No keys",
       run: expect.any(Function),
     });
@@ -202,13 +236,15 @@ describe("createCommandRegistry", () => {
     setFailureLog(failures);
     const registry = createCommandRegistry();
     registry.register({
-      id: "a",
+      id: COMMAND_IDS.about,
       label: "A",
       run: () => Promise.reject(new TypeError("boom")),
     });
 
-    expect(registry.run("a")).toBe(true);
-    await vi.waitFor(() => expect(failures).toHaveBeenCalledWith("command.a", "TypeError"));
+    expect(registry.run(COMMAND_IDS.about)).toBe(true);
+    await vi.waitFor(() =>
+      expect(failures).toHaveBeenCalledWith("command.help.about", "TypeError"),
+    );
     setFailureLog(undefined);
   });
 });
@@ -284,7 +320,7 @@ describe("shortcuts", () => {
     expect(withShortcut("Mobile", "view.mobile", true)).toBe("Mobile (⌘3)");
     // The first of its keys: Zoom In has Mod+= and Mod+Plus.
     expect(withShortcut("Zoom In", "view.zoomIn", false)).toBe("Zoom In (Ctrl+=)");
-    expect(withShortcut("Rotate", "view.rotate", false)).toBe("Rotate");
+    expect(withShortcut("About", COMMAND_IDS.about, false)).toBe("About");
   });
 
   it("never matches modifiers alone, held while dragging (1.35), and matches Shift+Space", () => {
@@ -305,9 +341,9 @@ describe("shortcuts", () => {
     afterEach(() => remove());
 
     it("runs the command whose shortcut was pressed, once", () => {
-      const registry = withKeys({ box: { keys: ["Mod+K"] } });
+      const registry = withKeys({ [COMMAND_IDS.commandBox]: { keys: ["Mod+K"] } });
       const run = vi.fn();
-      registry.register({ id: "box", label: "Box", run });
+      registry.register({ id: COMMAND_IDS.commandBox, label: "Box", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
 
@@ -320,12 +356,16 @@ describe("shortcuts", () => {
 
     it("leaves a character typed with AltGr to the text, but runs Ctrl+Alt shortcuts (#290)", () => {
       const registry = withKeys({
-        saveVersion: { keys: ["Mod+Alt+S"] },
-        pasteStyle: { keys: ["Mod+Alt+V"] },
-        moveUp: { keys: ["Mod+Alt+ArrowUp"] },
+        [COMMAND_IDS.saveVersion]: { keys: ["Mod+Alt+S"] },
+        [COMMAND_IDS.pasteStyle]: { keys: ["Mod+Alt+V"] },
+        [COMMAND_IDS.moveUp]: { keys: ["Mod+Alt+ArrowUp"] },
       });
       const run = { saveVersion: vi.fn(), pasteStyle: vi.fn(), moveUp: vi.fn() };
-      for (const [id, fn] of Object.entries(run)) registry.register({ id, label: id, run: fn });
+      registerEach(registry, {
+        [COMMAND_IDS.saveVersion]: run.saveVersion,
+        [COMMAND_IDS.pasteStyle]: run.pasteStyle,
+        [COMMAND_IDS.moveUp]: run.moveUp,
+      });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       /** A Ctrl+Alt press as Chromium reports it on Windows with an AltGr layout: AltGraph set. */
@@ -356,11 +396,14 @@ describe("shortcuts", () => {
 
     it("tells the right panels' Ctrl+Alt+Shift+B from the left panels' Ctrl+Alt+B, on an AltGr layout too (#1412)", () => {
       const registry = withKeys({
-        left: { keys: ["Mod+Alt+B"] },
-        right: { keys: ["Mod+Alt+Shift+B"] },
+        [COMMAND_IDS.toggleLeftPanels]: { keys: ["Mod+Alt+B"] },
+        [COMMAND_IDS.toggleRightPanels]: { keys: ["Mod+Alt+Shift+B"] },
       });
       const run = { left: vi.fn(), right: vi.fn() };
-      for (const [id, fn] of Object.entries(run)) registry.register({ id, label: id, run: fn });
+      registerEach(registry, {
+        [COMMAND_IDS.toggleLeftPanels]: run.left,
+        [COMMAND_IDS.toggleRightPanels]: run.right,
+      });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       // As Chromium reports Ctrl+Alt on Windows with an AltGr layout (Czech, Hungarian): AltGraph
@@ -400,11 +443,14 @@ describe("shortcuts", () => {
 
     it("runs the interface zoom's Ctrl+Alt+= and Ctrl+Alt+− on an AltGr layout, but leaves AltGr+ß to the text", () => {
       const registry = withKeys({
-        zoomIn: { keys: ["Mod+Alt+="] },
-        zoomOut: { keys: ["Mod+Alt+-"] },
+        [COMMAND_IDS.interfaceZoomIn]: { keys: ["Mod+Alt+="] },
+        [COMMAND_IDS.interfaceZoomOut]: { keys: ["Mod+Alt+-"] },
       });
       const run = { zoomIn: vi.fn(), zoomOut: vi.fn() };
-      for (const [id, fn] of Object.entries(run)) registry.register({ id, label: id, run: fn });
+      registerEach(registry, {
+        [COMMAND_IDS.interfaceZoomIn]: run.zoomIn,
+        [COMMAND_IDS.interfaceZoomOut]: run.zoomOut,
+      });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       const chromium = (init: { key: string; code: string }) => {
@@ -429,9 +475,9 @@ describe("shortcuts", () => {
     });
 
     it("runs a command from its extra shortcuts too", () => {
-      const registry = withKeys({ palette: { keys: ["Mod+P", "Mod+K"] } });
+      const registry = withKeys({ [COMMAND_IDS.commandBox]: { keys: ["Mod+P", "Mod+K"] } });
       const run = vi.fn();
-      registry.register({ id: "palette", label: "Palette", run });
+      registry.register({ id: COMMAND_IDS.commandBox, label: "Palette", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
 
@@ -442,9 +488,9 @@ describe("shortcuts", () => {
     });
 
     it("leaves keys alone that were handled already, repeat or match no command", () => {
-      const registry = withKeys({ box: { keys: ["Mod+K"] } });
+      const registry = withKeys({ [COMMAND_IDS.commandBox]: { keys: ["Mod+K"] } });
       const run = vi.fn();
-      registry.register({ id: "box", label: "Box", run });
+      registry.register({ id: COMMAND_IDS.commandBox, label: "Box", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
 
@@ -460,9 +506,9 @@ describe("shortcuts", () => {
     });
 
     it("leaves text shortcuts (Copy) to a text field or selected text", () => {
-      const registry = withKeys({ copy: { keys: ["Mod+C"], text: true } });
+      const registry = withKeys({ [COMMAND_IDS.copy]: { keys: ["Mod+C"], text: true } });
       const run = vi.fn();
-      registry.register({ id: "copy", label: "Copy", run });
+      registry.register({ id: COMMAND_IDS.copy, label: "Copy", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       const copy = () => key({ key: "c", ctrlKey: ctrl, metaKey: !ctrl, bubbles: true });
@@ -493,9 +539,11 @@ describe("shortcuts", () => {
     });
 
     it("leaves Delete and Mod+Backspace to text being edited, rich text too (1.30)", () => {
-      const registry = withKeys({ delete: { keys: ["Delete", "Mod+Backspace"], text: true } });
+      const registry = withKeys({
+        [COMMAND_IDS.delete]: { keys: ["Delete", "Mod+Backspace"], text: true },
+      });
       const run = vi.fn();
-      registry.register({ id: "delete", label: "Delete", run });
+      registry.register({ id: COMMAND_IDS.delete, label: "Delete", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       const modBackspace = () =>
@@ -522,9 +570,11 @@ describe("shortcuts", () => {
     });
 
     it("leaves only a command's text keys to text: Mod+K makes a link there, Mod+P still opens", () => {
-      const registry = withKeys({ box: { keys: ["Mod+P", "Mod+K"], text: ["Mod+K"] } });
+      const registry = withKeys({
+        [COMMAND_IDS.commandBox]: { keys: ["Mod+P", "Mod+K"], text: ["Mod+K"] },
+      });
       const run = vi.fn();
-      registry.register({ id: "box", label: "Box", run });
+      registry.register({ id: COMMAND_IDS.commandBox, label: "Box", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       const text = document.createElement("div");
@@ -541,9 +591,9 @@ describe("shortcuts", () => {
     });
 
     it("runs no command, Mod keys included, while a dialog or a menu has the keys", () => {
-      const registry = withKeys({ duplicate: { keys: ["Mod+D"] } });
+      const registry = withKeys({ [COMMAND_IDS.duplicate]: { keys: ["Mod+D"] } });
       const run = vi.fn();
-      registry.register({ id: "duplicate", label: "Duplicate", run });
+      registry.register({ id: COMMAND_IDS.duplicate, label: "Duplicate", run });
       remove = installCommandShortcuts(window, registry);
       const ctrl = !isMac();
       const dialog = document.createElement("div");
@@ -576,15 +626,19 @@ describe("shortcuts", () => {
 
     it("runs a function key marked everywhere in a field or on a button too, but not in a dialog (5.5)", () => {
       const registry = withKeys({
-        next: { keys: ["F6"], everywhere: true },
-        rename: { keys: ["F2"] },
+        [COMMAND_IDS.nextRegion]: { keys: ["F6"], everywhere: true },
+        [COMMAND_IDS.rename]: { keys: ["F2"] },
       });
       const next = vi.fn();
       const rename = vi.fn();
-      registry.register({ id: "next", label: "Next Part of the Window", run: next });
-      registry.register({ id: "rename", label: "Rename…", run: rename });
-      expect(registry.get("next")?.everywhere).toBe(true);
-      expect(registry.get("rename")?.everywhere).toBeUndefined();
+      registry.register({
+        id: COMMAND_IDS.nextRegion,
+        label: "Next Part of the Window",
+        run: next,
+      });
+      registry.register({ id: COMMAND_IDS.rename, label: "Rename…", run: rename });
+      expect(registry.get(COMMAND_IDS.nextRegion)?.everywhere).toBe(true);
+      expect(registry.get(COMMAND_IDS.rename)?.everywhere).toBeUndefined();
       remove = installCommandShortcuts(window, registry);
       const field = document.createElement("input");
       const button = document.createElement("button");
@@ -616,11 +670,14 @@ describe("shortcuts", () => {
       dialog.remove();
     });
     it("leaves plain-key shortcuts to a focused field, list or editable text", () => {
-      const registry = withKeys({ delete: { keys: ["Delete"] }, box: { keys: ["Mod+K"] } });
+      const registry = withKeys({
+        [COMMAND_IDS.delete]: { keys: ["Delete"] },
+        [COMMAND_IDS.commandBox]: { keys: ["Mod+K"] },
+      });
       const remove_ = vi.fn();
       const box = vi.fn();
-      registry.register({ id: "delete", label: "Delete", run: remove_ });
-      registry.register({ id: "box", label: "Box", run: box });
+      registry.register({ id: COMMAND_IDS.delete, label: "Delete", run: remove_ });
+      registry.register({ id: COMMAND_IDS.commandBox, label: "Box", run: box });
       remove = installCommandShortcuts(window, registry);
       const field = document.createElement("input");
       document.body.append(field);
@@ -669,7 +726,14 @@ describe("the usage summary's count of commands (5.40)", () => {
     const counted = vi.fn(async (_usage: EditorUsage) => null);
     setUsageLog(counted);
     const registry = createCommandRegistry();
-    for (const id of ["edit.undo", "site.openRecent.0c1d2e3f", "made.up", "help.about"]) {
+    // Open Crash Reports Folder is a command the summary doesn't count (UNCOUNTED, BD-1).
+    const ids: readonly CommandId[] = [
+      COMMAND_IDS.undo,
+      "site.openRecent.0c1d2e3f",
+      COMMAND_IDS.openCrashReports,
+      COMMAND_IDS.about,
+    ];
+    for (const id of ids) {
       registry.register({ id, label: id, run: () => undefined });
     }
     registry.register({
@@ -680,7 +744,7 @@ describe("the usage summary's count of commands (5.40)", () => {
       run: () => undefined,
     });
 
-    for (const id of ["edit.undo", "site.openRecent.0c1d2e3f", "made.up", "site.export"]) {
+    for (const id of [...ids.slice(0, 3), COMMAND_IDS.exportSite]) {
       registry.run(id);
     }
 

@@ -39,8 +39,8 @@ export type StylesheetPanelOptions = {
 
 /** The panel's two commands on the selected element, in the command box. */
 const STYLESHEET_COMMANDS = {
-  target: "stylesheet.target",
-  moveLook: "stylesheet.moveLook",
+  target: COMMAND_IDS.stylesheetTarget,
+  moveLook: COMMAND_IDS.stylesheetMoveLook,
 } as const;
 
 /**

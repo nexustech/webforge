@@ -6,6 +6,7 @@ import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandButton } from "./CommandButton.js";
 import { CommandRegistryProvider } from "./command-context.js";
+import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
 
 afterEach(cleanup);
@@ -15,9 +16,12 @@ describe("CommandButton's More menu (LF-13, #2251)", () => {
     const registry = createCommandRegistry();
     const why = reason("shell.disabled.noSelection");
     registry.register({ id: "site.export", label: "Export", run: vi.fn() });
-    for (const label of ["Export Again", "Show Export Folder"]) {
+    for (const [id, label] of [
+      [COMMAND_IDS.saveSiteZip, "Export Again"],
+      [COMMAND_IDS.saveKeptCopy, "Show Export Folder"],
+    ] as const) {
       registry.register({
-        id: `site.${label}`,
+        id,
         label,
         more: "site.export",
         enabled: false,

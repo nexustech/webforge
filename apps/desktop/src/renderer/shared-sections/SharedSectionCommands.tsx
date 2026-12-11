@@ -21,16 +21,17 @@ import {
   savableSection,
   saveAsSharedSection,
 } from "../editor/shared-sections.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { NameDialog } from "../shell/NameDialog.js";
 
 /** The commands' ids, for the Edit menu and the command box. */
 const SHARED_SECTION_COMMANDS = {
-  save: "edit.saveSharedSection",
-  rename: "edit.renameSharedSection",
-  detach: "edit.detachSharedSection",
-  delete: "edit.deleteSharedSection",
+  save: COMMAND_IDS.saveSharedSection,
+  rename: COMMAND_IDS.renameSharedSection,
+  detach: COMMAND_IDS.detachSharedSection,
+  delete: COMMAND_IDS.deleteSharedSection,
 } as const;
 
 /**

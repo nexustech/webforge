@@ -18,7 +18,7 @@ import { MenuIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
-import { type Command, type MenuId, menuEntries } from "./commands.js";
+import { type Command, isSubmenuOpener, type MenuId, menuEntries } from "./commands.js";
 import { inGroups } from "./menu-groups.js";
 
 const MENUS: readonly MenuId[] = ["file", "edit", "view", "site", "help"];
@@ -84,7 +84,7 @@ export function AppMenu() {
     const content: ReactNode = entries.map(({ command, submenu, separated }, index) => (
       <Fragment key={command.id}>
         {separated && <MenubarSeparator />}
-        {submenu.length === 0 ? (
+        {submenu.length === 0 && !isSubmenuOpener(command) ? (
           item(command, shown[index] === true)
         ) : (
           <MenubarSub>

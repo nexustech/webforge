@@ -4,12 +4,13 @@ import { shortened } from "@webforge/model";
 import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
 import { reportFailure } from "../log.js";
 import { reasonOf } from "./CommandLabel.js";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, isCommandId } from "./command-ids.js";
 import {
   type Command,
   type CommandRegistry,
   electronAccelerator,
   hasModalOpen,
+  type MenuCommand,
   type MenuId,
   menuEntries,
 } from "./commands.js";
@@ -45,7 +46,7 @@ const MENUS: readonly {
  * A command as an item of macOS's menu bar: its full label or label, whether it can run and why
  * not (#1010), and its keys.
  */
-const nativeItem = (command: Command, reasonShown: boolean) => ({
+const nativeItem = (command: MenuCommand, reasonShown: boolean) => ({
   id: command.id,
   // The step Undo and Redo will take back or make again (#1739): macOS shows it whole, up to a
   // length no step of the editor's reaches, which keeps it inside what main takes.
@@ -112,7 +113,8 @@ type MenuDocument = Pick<Document, "querySelector" | "execCommand">;
  */
 function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string, doc: MenuDocument) {
   if (!hasModalOpen(doc)) {
-    registry.run(id);
+    // From main, so text: an id that names no command runs nothing (#2002).
+    if (isCommandId(id)) registry.run(id);
     return;
   }
   const edit = TEXT_EDITS[id];

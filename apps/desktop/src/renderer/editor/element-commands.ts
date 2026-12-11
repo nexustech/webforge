@@ -64,7 +64,7 @@ export function registerElementCommands(
   /** The command's name, by what it will do (#1016). */
   const toggleLabel = () => t(putsBack() ? "canvas.putBack" : "canvas.leaveOff");
   const removeCommand = registry.register({
-    id: "edit.toggleHidden",
+    id: COMMAND_IDS.toggleHidden,
     label: toggleLabel(),
     menu: "edit",
     // Found by what it does, whichever name it has now.
@@ -88,7 +88,7 @@ export function registerElementCommands(
     return nodeId === null || others.length > 0 ? undefined : shownLayer(session, nodeId);
   };
   const removeRename = registry.register({
-    id: "edit.rename",
+    id: COMMAND_IDS.rename,
     label: t("canvas.rename"),
     menu: "edit",
     ...untilFirstUpdate(),
@@ -102,7 +102,7 @@ export function registerElementCommands(
     return nodeId === null ? undefined : similarTo(session, nodeId);
   };
   const removeSimilar = registry.register({
-    id: "edit.selectSimilar",
+    id: COMMAND_IDS.selectSimilar,
     label: t("canvas.selectSimilar"),
     menu: "edit",
     ...untilFirstUpdate(),
@@ -134,18 +134,18 @@ export function registerElementCommands(
     // let through and it can't find isn't on the page.
     const none = () => reason("shell.disabled.notOnPage");
     const hidable = canHide(session.ui.getState().nodeId);
-    registry.update("edit.toggleHidden", {
+    registry.update(COMMAND_IDS.toggleHidden, {
       ...availability(hidable ? undefined : (hideRefusal(session, locked) ?? none())),
       label: toggleLabel(),
     });
     // The layer is found once; why there's none only when there isn't (#1677).
     const layer = selectedLayer();
     registry.update(
-      "edit.rename",
+      COMMAND_IDS.rename,
       availability(layer === undefined ? (renameRefusal(session) ?? none()) : undefined),
     );
     registry.update(
-      "edit.selectSimilar",
+      COMMAND_IDS.selectSimilar,
       availability(similar() === undefined ? (selectSimilarRefusal(session) ?? none()) : undefined),
     );
   };

@@ -16,11 +16,12 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
+import type { CommandId } from "./command-ids.js";
 import type { Command } from "./commands.js";
 
 /** Props of {@link CommandButton}. */
 export type CommandButtonProps = {
-  readonly commandId: string;
+  readonly commandId: CommandId;
   readonly icon: ReactNode;
   /**
    * A short visible label ("Export"). Without it the button shows the command's `status`, if it

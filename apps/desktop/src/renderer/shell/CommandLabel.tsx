@@ -1,9 +1,9 @@
 import { LabelWithReason, type MenuItemAvailability, reasonRow } from "@webforge/editor-ui";
 import type { DisabledReasonText } from "@webforge/i18n";
-import type { Command } from "./commands.js";
+import type { MenuCommand } from "./commands.js";
 
 /** Why `command` is disabled, while it is and its owner says (#1010). */
-export const reasonOf = (command: Command): DisabledReasonText | undefined =>
+export const reasonOf = (command: MenuCommand): DisabledReasonText | undefined =>
   command.enabled === false ? command.disabledReason : undefined;
 
 /**
@@ -20,7 +20,7 @@ const GROWS = "h-auto min-h-7 py-0.5";
  * Whether `command`'s row needs room for a full label that wraps to a second line (#1739): a reason
  * line under it grows the row already, unless another row of its run shows the reason.
  */
-const grows = (command: Command, reasonShown: boolean) =>
+const grows = (command: MenuCommand, reasonShown: boolean) =>
   command.fullLabel !== undefined && (reasonOf(command) === undefined || !reasonShown);
 
 /**
@@ -29,7 +29,7 @@ const grows = (command: Command, reasonShown: boolean) =>
  * there (#1739), never cut (UI rules §1).
  */
 export function commandRowProps(
-  command: Command,
+  command: MenuCommand,
   /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
   reasonShown = true,
 ): ReturnType<typeof reasonRow> {
@@ -43,7 +43,7 @@ export function commandRowProps(
  * full label that wraps there (#1739), where no reason line already grows it.
  */
 export function commandItemProps(
-  command: Command,
+  command: MenuCommand,
   /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
   reasonShown = true,
 ): MenuItemAvailability & { readonly className?: string } {
@@ -65,7 +65,7 @@ export function CommandLabel({
   label,
   reasonShown = true,
 }: {
-  readonly command: Command;
+  readonly command: MenuCommand;
   /** Its name here, when not its full label or label: the command box's `paletteLabel`. */
   readonly label?: string | undefined;
   /** Whether it shows its reason, or another row of its run does (`reasonsShown`, #2187). */
