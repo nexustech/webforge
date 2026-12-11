@@ -6,6 +6,7 @@ import { APPEARANCE_GROUP_ID, LOOK_COMMANDS } from "../clipboard/index.js";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { EditPanelHost, type EditPanelHostProps } from "../editor/EditPanelHost.js";
 import { type ItemCssServices, itemCssThrough } from "../editor/ItemCssView.js";
+import { OwnThemes, SiteWide } from "../editor/window-services.js";
 import { fieldRenderers } from "../fields/index.js";
 import { HelpButton } from "../help/index.js";
 import { reasonOf } from "../shell/CommandLabel.js";
@@ -114,7 +115,8 @@ function PreferredEditPanel({
  */
 export const editPanelArea: Area<EditorContext> = {
   id: "editPanel",
-  register: ({ api, session, panels, preferences, engine, imagePicks, siteWide, ownThemes }) => {
+  uses: [SiteWide, OwnThemes],
+  register: ({ api, session, panels, preferences, engine, imagePicks, use }) => {
     // Images, links, icons, and colours with the theme's own colours and a contrast warning (1.37,
     // UX-25); a one-off colour offered as one of the person's colours, through the theme's edits,
     // asking as the Theme tab does (TC-3).
@@ -124,8 +126,8 @@ export const editPanelArea: Area<EditorContext> = {
       preferences,
       imagePicks,
       toOwn: oneOffToOwn(session, {
-        siteWide,
-        names: ownThemes,
+        siteWide: use(SiteWide),
+        names: use(OwnThemes),
         notify: (message) => toast(message),
       }),
     });
