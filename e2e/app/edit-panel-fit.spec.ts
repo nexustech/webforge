@@ -1,8 +1,6 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openBothColumns, scrollingSideways } from "./fits.js";
-import { APP_START_TIMEOUT_MS, removeWhenFree, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
@@ -17,12 +15,9 @@ test.use({ launch: { site: false } });
 /** The test's own folder, where it saves the new site. */
 let dir: string;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-edit-panel-fit-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 /** The scrolling parts of the right column wider than they are: what scrolls sideways. */

@@ -1,11 +1,8 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
   APP_START_TIMEOUT_MS,
   CANVAS_START_TIMEOUT_MS,
-  removeWhenFree,
   type WebforgeApp,
   waitForCanvas,
 } from "./launch.js";
@@ -24,12 +21,9 @@ let dir: string;
 // The fixture's app starts with no site, at Get started (test.ts).
 test.use({ launch: { site: false } });
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-canvas-cover-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 /** What the editor window's watch saw, frame by frame, since it loaded. */

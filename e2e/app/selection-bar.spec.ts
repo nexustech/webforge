@@ -1,5 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
@@ -8,7 +6,7 @@ import {
   OVERLAY,
   SELECTED_COMPONENT,
 } from "@webforge/engine/puck-dom";
-import { APP_START_TIMEOUT_MS, removeWhenFree, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { clickSettled } from "./settled.js";
 import { stubFileDialogs } from "./sites.js";
@@ -27,8 +25,9 @@ let page: Page;
 test.use({ launch: { site: false } });
 
 // The fixture's window, the Café made in it from its template.
-test.beforeEach(async ({ app, page: window }) => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-selection-bar-"));
+test.beforeEach(async ({ app, page: window, folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
   page = window;
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
@@ -37,10 +36,6 @@ test.beforeEach(async ({ app, page: window }) => {
   await createFromTemplate(page, TEMPLATES[0]);
   await waitForCanvas(page);
   await expect(canvas().locator("h1")).toHaveText(TEMPLATES[0].heading);
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
 });
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
