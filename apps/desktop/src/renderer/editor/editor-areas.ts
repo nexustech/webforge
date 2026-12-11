@@ -89,7 +89,7 @@ export const elementCommandsArea: Area<EditorContext> = {
         canvas,
         connection.flush,
         dialogs.pickImage,
-        (layer) => use(LayerRenaming).setState(layer, true),
+        (layer) => use(LayerRenaming).open(layer),
         (message) => toast(message),
       );
       const stopLock = followLayoutLock(preferences, elementCommands.setLayoutLocked);
