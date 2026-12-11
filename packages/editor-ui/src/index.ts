@@ -114,19 +114,6 @@ export {
   filterForgiving,
 } from "./components/ui/command.js";
 export {
-  ContextMenu,
-  ContextMenuCheckboxItem,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from "./components/ui/context-menu.js";
-export {
   Dialog,
   DialogCancel,
   DialogClose,
@@ -218,6 +205,8 @@ export {
   MenuPointTrigger,
   menuPointOf,
   menuPointWithin,
+  PointMenu,
+  type PointMenuProps,
   QUIET_CONTROL_CLASSES,
   RowActions,
   type RowActionsProps,
