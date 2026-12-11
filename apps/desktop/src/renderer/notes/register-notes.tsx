@@ -1,17 +1,13 @@
 import { reason, t } from "@webforge/i18n";
-import { useStore } from "zustand";
-import { createStore, type StoreApi } from "zustand/vanilla";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, layerOf, setLayerNote } from "../editor/layers.js";
 import { oneElementRefusal, selectionCount } from "../editor/selection.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { NoteDialog } from "./NoteDialog.js";
-
-/** The layer whose note the dialog edits, while it's open. */
-type NoteState = { readonly editing: Layer | null };
 
 /** The one element selected, as a layer, if it is one: notes are on one element at a time. */
 function selectedLayer(session: EditorSession): Layer | undefined {
@@ -29,10 +25,11 @@ export function registerNotes(
   registry: CommandRegistry,
   dialogs: WindowDialogRegistry,
   session: EditorSession,
-  state: StoreApi<NoteState> = createStore<NoteState>()(() => ({ editing: null })),
 ): () => void {
+  // The layer whose note the dialog edits, while it's open.
+  const editing = createDialogRequest<Layer>();
   function Note() {
-    const layer = useStore(state, (current) => current.editing);
+    const layer = editing.useOpen()?.value ?? null;
     return (
       <NoteDialog
         open={layer !== null}
@@ -40,9 +37,9 @@ export function registerNotes(
         note={layer?.note ?? ""}
         onSave={(note) => {
           if (layer !== null) setLayerNote(session, layer.id, note);
-          state.setState({ editing: null });
+          editing.close();
         }}
-        onCancel={() => state.setState({ editing: null })}
+        onCancel={editing.close}
       />
     );
   }
@@ -68,7 +65,7 @@ export function registerNotes(
     dialogs.register({
       id: "note",
       component: Note,
-      close: () => state.setState({ editing: null }),
+      close: editing.close,
     }),
     registry.register({
       id: COMMAND_IDS.note,
@@ -77,7 +74,7 @@ export function registerNotes(
       ...untilFirstUpdate(),
       run: () => {
         const layer = selectedLayer(session);
-        if (layer !== undefined) state.setState({ editing: layer });
+        if (layer !== undefined) editing.open(layer);
       },
     }),
     registry.register({
