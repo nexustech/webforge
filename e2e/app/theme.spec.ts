@@ -320,9 +320,9 @@ test.describe(() => {
       .poll(async () => ((await themeOf(page)) as { animations?: unknown }).animations, UNTIL_SAVED)
       .toBe("subtle");
 
-    // Kept with the site: closed and opened again, the row says so.
-    // The site file again (test.ts), on the same user data.
-    const reopened = await openTheme((await relaunch()).page);
+    // Kept with the site: closed and opened again, the row says so. The site file again (test.ts),
+    // on new user data, as on another computer: the setting can only have come from the file.
+    const reopened = await openTheme((await relaunch({ freshUserData: true })).page);
     await expect(reopened.getByRole("combobox", { name: "Animations", exact: true })).toHaveValue(
       "subtle",
     );

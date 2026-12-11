@@ -14,6 +14,7 @@ const left: {
   folder?: string | undefined;
   userData?: string | undefined;
   testFolder?: string | undefined;
+  freshUserData?: string | undefined;
   attachments?: readonly string[];
 } = {};
 
@@ -90,4 +91,32 @@ test("relaunch closes the app first, then starts it again on the same user data"
     userData,
   );
   await expect(again.page.getByRole("banner")).toBeVisible();
+});
+
+// A relaunch on new user data (#1979) starts as on another computer: nothing the first app kept in
+// its user data reaches it, and the launch's preferences are written there again. Its folder goes
+// with the test's, which the next test checks.
+test("relaunch on new user data starts on a folder of its own, without the first's", async ({
+  app,
+  relaunch,
+}) => {
+  const userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  // Something the first app kept for the person: it mustn't reach the next.
+  writeFileSync(join(userData, "kept-by-the-first.txt"), "");
+
+  const again = await relaunch({ freshUserData: true });
+
+  const fresh = await again.app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  expect(fresh).not.toBe(userData);
+  expect(existsSync(join(fresh, "kept-by-the-first.txt"))).toBe(false);
+  // The launch's theme, written there again.
+  await expect(again.page.locator("html")).toHaveAttribute("data-theme", "dark");
+  left.freshUserData = fresh;
+});
+
+test("the new user data folder goes with the test's, once its app has closed", async () => {
+  expect(left.freshUserData, "the relaunch's new user data folder").toBeDefined();
+  await expect
+    .poll(() => existsSync(left.freshUserData ?? ""), { timeout: REMOVE_POLL_MS })
+    .toBe(false);
 });
