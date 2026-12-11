@@ -40,6 +40,11 @@ describe("ci.yml's macos_paths", () => {
     "e2e/cdp-app.ts",
     "e2e/playwright.packaged.config.ts",
     "e2e/packaged/packaged-app.spec.ts",
+    // The screen-fit checks, which measure macOS's traffic lights (#2307).
+    "e2e/app/fits.ts",
+    "e2e/app/dialog-fit.spec.ts",
+    "e2e/app/dialog-fit-checks.spec.ts",
+    "e2e/app/dialog-fit/cases.ts",
   ])("turns macOS on for %s", (path) => {
     expect(rule.test(path)).toBe(true);
   });
@@ -52,6 +57,8 @@ describe("ci.yml's macos_paths", () => {
     "packages/storage/src/site-file.ts",
     "e2e/app/pages.spec.ts",
     "e2e/app/launch.ts.orig",
+    "e2e/app/dialog-fits.ts",
+    "e2e/app/fits.ts.orig",
     ".github/workflows/merge-queue.yml",
     "package.json",
     "docs/commands.md",
