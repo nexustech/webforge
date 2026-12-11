@@ -1,14 +1,9 @@
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { EditorContext } from "../editor/areas.js";
-import { createPreviewStore } from "../editor/edit-previews.js";
-import { createEditorOverlays } from "../editor/editor-overlays.js";
 import { createEngineHost } from "../editor/engine-host.js";
-import { createImagePickRequests } from "../editor/image-picks.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
+import { editorContextForTest } from "../testing/editor-context.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
-import { servicesForTest } from "../testing/services.js";
 import { undoHistoryArea } from "./area.js";
 
 function setUp() {
@@ -17,18 +12,7 @@ function setUp() {
   const session = sessionWith();
   const flush = vi.fn();
   engine.attach({ engine: createFakeEngine(), connection: { flush, disconnect: vi.fn() } });
-  const ctx: EditorContext = {
-    ...registries,
-    ...servicesForTest(),
-    api: fakePreloadApi(),
-    session,
-    engine,
-    compileCss: async () => ({ status: "failed" }),
-    editPreviews: createPreviewStore(),
-    dialogs: { pickImage: vi.fn() },
-    overlays: createEditorOverlays(),
-    imagePicks: createImagePickRequests(),
-  };
+  const ctx = editorContextForTest({ ...registries, session, engine });
   const enabled = (id: CommandId) => registries.commands.get(id)?.enabled !== false;
   const edit = () =>
     session.history.run("Removed a section", (draft) => {

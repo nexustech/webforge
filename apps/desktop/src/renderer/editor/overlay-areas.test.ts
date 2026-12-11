@@ -1,13 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EDITOR_AREAS } from "../areas.js";
+import { editorContextForTest } from "../testing/editor-context.js";
 import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
 import type { Area, EditorContext } from "./areas.js";
-import { createPreviewStore } from "./edit-previews.js";
 import { createEditorOverlays } from "./editor-overlays.js";
-import { createEngineHost } from "./engine-host.js";
-import { createImagePickRequests } from "./image-picks.js";
 
 /** The editor's area `id`, from the composition root's list. */
 function area(id: string): Area<EditorContext> {
@@ -23,18 +21,15 @@ function overlaysOf(registered: Area<EditorContext>) {
   const session = sessionWith();
   const services = windowServicesForTest({ api, session, ...registries });
   const overlays = createEditorOverlays();
-  const remove = registered.register({
-    ...registries,
-    api,
-    session,
-    engine: createEngineHost(),
-    compileCss: async () => ({ status: "failed" }),
-    editPreviews: createPreviewStore(),
-    dialogs: { pickImage: vi.fn() },
-    overlays,
-    imagePicks: createImagePickRequests(),
-    use: services.forArea(registered),
-  });
+  const remove = registered.register(
+    editorContextForTest({
+      ...registries,
+      api,
+      session,
+      overlays,
+      use: services.forArea(registered),
+    }),
+  );
   const ids = () => overlays.list().map((overlay) => overlay.id);
   return { ids, remove };
 }

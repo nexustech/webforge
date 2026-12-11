@@ -1,32 +1,21 @@
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { EditorContext } from "../editor/areas.js";
-import { createPreviewStore } from "../editor/edit-previews.js";
-import { createEditorOverlays } from "../editor/editor-overlays.js";
 import { createEngineHost } from "../editor/engine-host.js";
-import { createImagePickRequests } from "../editor/image-picks.js";
 import { SectionPreviews, SiteWide } from "../editor/window-services.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
+import { editorContextForTest } from "../testing/editor-context.js";
+import { registriesForTest } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
 import { addPanelArea } from "./area.js";
 
 function setUp() {
   const registries = registriesForTest();
   const engine = createEngineHost();
-  const ctx: EditorContext = {
+  const ctx = editorContextForTest({
     ...registries,
     ...servicesForTest([SiteWide, createSiteWideConfirm()], [SectionPreviews, () => null]),
-    api: fakePreloadApi(),
-    session: sessionWith(),
     engine,
-    compileCss: async () => ({ status: "failed" }),
-    editPreviews: createPreviewStore(),
-    dialogs: { pickImage: vi.fn() },
-    overlays: createEditorOverlays(),
-    imagePicks: createImagePickRequests(),
-  };
+  });
   const mount = () => {
     const canvas = createFakeEngine();
     const detach = engine.attach({

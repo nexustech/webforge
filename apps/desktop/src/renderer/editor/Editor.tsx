@@ -206,16 +206,15 @@ export function Editor({
   // *Edit* on an image (F-ED-25) opens the Edit panel's image picker: the panel shows, and the
   // field opens it once it is drawn.
   const [imagePicks] = useState(createImagePickRequests);
-  // The layer whose name the rename dialog asks for (F2, or the element menu's Rename).
   const pickImageRef = useRef((nodeId: string) => {
     panels.show("edit");
     imagePicks.request(nodeId);
   });
   const { history } = session;
   const registry = useCommandRegistry();
-  // What an area's commands open: the dialogs above, and the Edit panel's image picker.
   // What the areas draw over the canvas (#2006): the element menu, the link popover, their dialogs.
   const [overlays] = useState(createEditorOverlays);
+  // What an area's commands open of the editor's own: the Edit panel's image picker.
   const [dialogs] = useState<EditorDialogs>(() => ({
     pickImage: (nodeId) => pickImageRef.current(nodeId),
   }));

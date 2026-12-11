@@ -59,9 +59,17 @@ export function checkServices<Context>(areas: readonly ServiceNeeds<Context>[]):
       providers.set(service.id, area.id);
     }
   }
+  requireProvided(areas, (id) => providers.has(id));
+}
+
+/** Throws, naming the first, on a service one of `areas` uses that `provided` says none gives. */
+function requireProvided<Context>(
+  areas: readonly ServiceNeeds<Context>[],
+  provided: (id: string) => boolean,
+): void {
   for (const area of areas) {
     for (const service of area.uses ?? []) {
-      if (!providers.has(service.id)) {
+      if (!provided(service.id)) {
         throw new Error(`${area.id} uses "${service.id}", which no area provides`);
       }
     }
@@ -135,12 +143,8 @@ export function createServices<Base extends ServiceUse>(
   };
   for (const id of provisions.keys()) serviceValue(id);
   const check = (listed: readonly ServiceNeeds<Base>[]): void => {
+    requireProvided(listed, (id) => provisions.has(id));
     for (const area of listed) {
-      for (const service of area.uses ?? []) {
-        if (!provisions.has(service.id)) {
-          throw new Error(`${area.id} uses "${service.id}", which no area provides`);
-        }
-      }
       for (const { service } of area.provides ?? []) {
         if (provisions.get(service.id)?.area !== area) {
           throw new Error(

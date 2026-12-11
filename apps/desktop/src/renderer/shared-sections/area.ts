@@ -22,6 +22,8 @@ export const sharedSectionCommandsArea: Area<EditorContext> = {
     const naming = use(SharedSectionNaming);
     return disposers(
       overlays.register({ id: "sharedSectionName", component: sharedSectionNameOverlay(naming) }),
+      // The store outlives the editor: an editor drawn again asks for no name it didn't ask for.
+      () => naming.setState(null, true),
       engine.whileMounted(({ connection }) => {
         const sharedCommands = registerSharedSectionCommands(
           commands,
