@@ -53,7 +53,10 @@ describe("crash safety", () => {
       if (existsSync(`${path}-journal`)) {
         killedMidTransaction += 1;
       } else {
-        expect(hold, "the held round leaves its transaction's journal").toBe(false);
+        expect(
+          hold,
+          "the hold must land inside putAsset's transaction: see ProjectStore.putAsset's order",
+        ).toBe(false);
       }
 
       const store = ProjectStore.open(path);

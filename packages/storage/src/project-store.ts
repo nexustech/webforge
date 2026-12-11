@@ -662,6 +662,9 @@ export class ProjectStore {
   putAsset(asset: NewAsset): AssetInfo {
     return this.#write(() => {
       const hash = this.#insertBlob(asset.data, asset.mime);
+      // The blob first, then the row, which reads `asset.originalName`: the crash test's writer
+      // holds in that read to be killed inside this transaction (test/crash-and-sync.test.ts,
+      // #2331), so a change of order would leave its first round testing nothing.
       this.#prepare(UPSERT_ASSET).run(...assetRow(asset, hash));
       return {
         mediaId: asset.mediaId,
