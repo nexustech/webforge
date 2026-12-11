@@ -1,7 +1,7 @@
 import type { Session } from "electron";
 import { describe, expect, it, vi } from "vitest";
+import { appChannels } from "../shared/ipc/app.js";
 import { helpChannels } from "../shared/ipc/help.js";
-import { ipcContract } from "../shared/ipc-contract.js";
 import { type AppCallsDeps, appCallsFeature } from "./app-calls.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import type { HelpWindows } from "./help-window.js";
@@ -55,11 +55,11 @@ describe("appCallsFeature (#985)", () => {
 
     expect(fake.channels()).toEqual(
       expect.arrayContaining([
-        ipcContract.getAppInfo.channel,
-        ipcContract.setNativeMenus.channel,
-        ipcContract.setSpellCheckLanguage.channel,
-        ipcContract.openGuide.channel,
-        ipcContract.listLicences.channel,
+        appChannels.getInfo.channel,
+        appChannels.setNativeMenus.channel,
+        appChannels.setSpellCheckLanguage.channel,
+        appChannels.openGuide.channel,
+        appChannels.listLicences.channel,
         helpChannels.open.channel,
       ]),
     );
@@ -69,18 +69,18 @@ describe("appCallsFeature (#985)", () => {
     const { feature, fake } = setUp("win32");
     feature.register?.(fake.ipc, trustedSender);
 
-    expect(await fake.invoke(ipcContract.getAppInfo)).toMatchObject({ version: "1.2.3" });
+    expect(await fake.invoke(appChannels.getInfo)).toMatchObject({ version: "1.2.3" });
   });
 
   it("leaves the menu bar alone off macOS, and sets it on macOS (LF-13)", async () => {
     const windows = setUp("win32");
     windows.feature.register?.(windows.fake.ipc, trustedSender);
-    expect(await windows.fake.invoke(ipcContract.setNativeMenus, [])).toBeNull();
+    expect(await windows.fake.invoke(appChannels.setNativeMenus, [])).toBeNull();
     expect(windows.menu.setApplicationMenu).not.toHaveBeenCalled();
 
     const mac = setUp("darwin");
     mac.feature.register?.(mac.fake.ipc, trustedSender);
-    expect(await mac.fake.invoke(ipcContract.setNativeMenus, [])).toBeNull();
+    expect(await mac.fake.invoke(appChannels.setNativeMenus, [])).toBeNull();
     expect(mac.menu.setApplicationMenu).toHaveBeenCalledOnce();
   });
 });

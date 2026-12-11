@@ -1,5 +1,6 @@
 import { mapEntriesOf } from "@webforge/model";
 import type { z } from "zod";
+import { appChannels } from "../../shared/ipc/app.js";
 import type { ApiOf, ArgsOf, IpcChannels, IpcEntry, ResponseOf } from "../../shared/ipc-api.js";
 import {
   type IpcName,
@@ -46,9 +47,9 @@ export function createListen(subscribe: Subscribe, dropped: (channel: string) =>
  * only. Main caps that log at ten lines a minute, so a sender gone wrong can't flood it.
  */
 export const logDroppedEvent =
-  (call: Call) =>
+  (call: CallEntry) =>
   (channel: string): void => {
-    call("logFailure", "ipc.event", `dropped ${channel}`).catch(() => undefined);
+    call(appChannels.logFailure, "ipc.event", `dropped ${channel}`).catch(() => undefined);
   };
 
 /** The part of Electron's `ipcRenderer` a {@link Subscribe} listens with. */

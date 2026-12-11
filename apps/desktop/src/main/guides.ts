@@ -1,6 +1,7 @@
 import type { IpcMain } from "electron";
 import type { Guide } from "../shared/ipc/app.js";
-import { registerIpcHandler } from "./ipc.js";
+import { appChannels } from "../shared/ipc/app.js";
+import { registerDomain } from "./ipc.js";
 
 /**
  * Where each guide goes: Site Check's to Google's own pages for a Business Profile and for Search
@@ -22,12 +23,19 @@ export function registerGuideHandlers(
   isTrustedSender: (senderUrl: string) => boolean,
   openExternal: (url: string) => Promise<void>,
 ): void {
-  registerIpcHandler(ipc, "openGuide", isTrustedSender, async (guide) => {
-    try {
-      await openExternal(GUIDE_ADDRESSES[guide]);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  registerDomain(
+    ipc,
+    isTrustedSender,
+    { openGuide: appChannels.openGuide },
+    {
+      openGuide: async (guide) => {
+        try {
+          await openExternal(GUIDE_ADDRESSES[guide]);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
+  );
 }

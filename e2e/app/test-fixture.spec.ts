@@ -15,6 +15,7 @@ const left: {
   folder?: string | undefined;
   userData?: string | undefined;
   testFolder?: string | undefined;
+  freshUserData?: string | undefined;
   attachments?: readonly string[];
 } = {};
 
@@ -93,11 +94,43 @@ test("relaunch closes the app first, then starts it again on the same user data"
   await expect(again.page.getByRole("banner")).toBeVisible();
 });
 
+// A relaunch on new user data (#1979) starts as on another computer: nothing the first app kept in
+// its user data reaches it, and the launch's preferences are written there again. Its folder goes
+// with the test's, which the next test checks.
+test("relaunch on new user data starts on a folder of its own, without the first's", async ({
+  app,
+  relaunch,
+}) => {
+  const userData = await app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  // Something the first app kept for the person: it mustn't reach the next.
+  writeFileSync(join(userData, "kept-by-the-first.txt"), "");
+
+  const again = await relaunch({ freshUserData: true });
+
+  const fresh = await again.app.evaluate(({ app: electron }) => electron.getPath("userData"));
+  expect(fresh).not.toBe(userData);
+  expect(existsSync(join(fresh, "kept-by-the-first.txt"))).toBe(false);
+  // The launch's theme, written there again.
+  await expect(again.page.locator("html")).toHaveAttribute("data-theme", "dark");
+  left.freshUserData = fresh;
+});
+
+test("the new user data folder goes with the test's, once its app has closed", async () => {
+  // A removal waited for, up to REMOVE_POLL_MS.
+  test.setTimeout(REMOVE_POLL_MS + 30_000);
+  expect(left.freshUserData, "the relaunch's new user data folder").toBeDefined();
+  await expect
+    .poll(() => existsSync(left.freshUserData ?? ""), { timeout: REMOVE_POLL_MS })
+    .toBe(false);
+});
+
 // The guard (#2342): a test's own folder is never removed while an app it launched still runs.
 // Given processes as Node keeps them, no app is launched: one that hasn't exited keeps the folder,
 // and the test that would remove it fails, naming both; the site file's and user data's folders go
 // either way, once nothing holds them. Once it has exited, the folder goes too.
 test("keeps a test's folder while an app it launched still runs, and says so (#2342)", async () => {
+  // Two removals waited for, each up to REMOVE_POLL_MS.
+  test.setTimeout(2 * REMOVE_POLL_MS + 30_000);
   const folder = mkdtempSync(join(tmpdir(), "webforge-guard-test-"));
   const other = mkdtempSync(join(tmpdir(), "webforge-guard-other-"));
   const running = { pid: 4242, exitCode: null, signalCode: null };

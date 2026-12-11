@@ -540,12 +540,16 @@ export const assistantChannels = {
     request: z.tuple([z.string().trim().min(1).max(500)]),
     response: signInResultSchema,
   },
+  /** Stops a sign-in waiting for its callback or code. */
   cancelSignIn: {
     channel: "assistant:cancel-sign-in",
     request: z.tuple([]),
     response: z.null(),
   },
-  /** A key pasted in Advanced, for the provider chosen: checked with one request first. */
+  /**
+   * A key pasted in Advanced, for the provider chosen (OpenRouter's, or Another server's): checked
+   * with one request first.
+   */
   setKey: {
     channel: "assistant:set-key",
     request: z.tuple([z.string().trim().min(1).max(500)]),
@@ -579,7 +583,9 @@ export const assistantChannels = {
   },
   /**
    * A one-off draft of the site's text (#873), outside the conversation and with no tools: main
-   * makes one model call and answers with the text. It changes nothing in the site.
+   * makes one model call and answers with the text, after the same checks as `send`, and adds its
+   * cost to the month's. It changes nothing in the site: the renderer keeps it, once the person
+   * has reviewed it, as one undo step.
    */
   draft: {
     channel: "assistant:draft",
@@ -610,7 +616,8 @@ export const assistantChannels = {
   },
   /**
    * Applies a reply's held changes (6.9e): each as the undo step it would have been, asking the
-   * person where it would. The outcome comes as a `held` event too.
+   * person where it would. The outcome comes as a `held` event too. `nothing-held` if the reply
+   * holds none, `busy` while a reply or another apply is under way.
    */
   applyHeld: {
     channel: "assistant:apply-held",

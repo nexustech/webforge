@@ -6,56 +6,20 @@ import { chooseColour } from "./colour-picker.js";
 import { cutSelects, cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
 import { openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
-import {
-  launchDesktopApp,
-  newUserDataDir,
-  removeWhenFree,
-  type WebforgeApp,
-  waitForCanvas,
-} from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { UNDO_STEP } from "./selectors.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test } from "./test.js";
 
 // The Edit panel (1.14): the selected element's fields, each change one labelled undo step.
 
-let app: WebforgeApp;
+/** The test's window: the fixture's (test.ts), or the relaunched app's after UX-13's restart. */
 let page: Page;
-/** The app's user data, its own for each test: UX-13 restarts the app with it. */
-let userDataDir: string;
-/** An app a test launched again itself (UX-13's restart), which the fixture didn't. */
-let relaunched: WebforgeApp | undefined;
 
-/** The fixture (test.ts), each test's app given user data of its own, removed after. */
-const test = fixture.extend({
-  launch: async ({ launch }, use) => {
-    userDataDir = newUserDataDir();
-    await use({ ...launch, userDataDir });
-    void removeWhenFree(userDataDir);
-  },
-});
-
-// The fixture's app and window, launched and closed for each test; Undo History, the left
+// The fixture's window, its app launched and closed for each test; Undo History, the left
 // column's second tab after Add, shown.
-test.beforeEach(async ({ app: launched, page: window }) => {
-  app = launched;
+test.beforeEach(async ({ page: window }) => {
   page = window;
-  relaunched = undefined;
   await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
-});
-
-// biome-ignore lint/correctness/noEmptyPattern: Playwright reads a hook's fixtures from its first parameter, and this one needs none.
-test.afterEach(async ({}, testInfo) => {
-  if (relaunched === undefined) return;
-  // The fixture's screenshot of a failure is of its own window, closed by the restart: this one's
-  // is the window the test failed in.
-  if (testInfo.status === "failed" || testInfo.status === "timedOut") {
-    const shot = await page.screenshot({ timeout: 5_000 }).catch(() => undefined);
-    if (shot !== undefined) {
-      await testInfo.attach("relaunched window", { body: shot, contentType: "image/png" });
-    }
-  }
-  await relaunched.close();
 });
 
 const canvas = () => editor(page).canvas;
@@ -106,7 +70,9 @@ test.describe("Edit panel", () => {
     { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
     { name: "1440 × 900 at 150% text", width: 1440, height: 900, zoom: 1.5 },
   ]) {
-    test(`cuts no field label short at ${size.name}, wrapping a long one between its words (#1719)`, async () => {
+    test(`cuts no field label short at ${size.name}, wrapping a long one between its words (#1719)`, async ({
+      app,
+    }) => {
       await sizeWindow(app, page, size);
       await openBothColumns(page);
       // The right column at its narrowest (ShellLayout's 200 px): the labels' least room.
@@ -216,7 +182,9 @@ test.describe("Edit panel", () => {
     });
   }
 
-  test("fails a label cut short or split inside a word, and a cut select without its tooltip, so the checks above catch them (#1719, #2050)", async () => {
+  test("fails a label cut short or split inside a word, and a cut select without its tooltip, so the checks above catch them (#1719, #2050)", async ({
+    app,
+  }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
     await editor(page)
@@ -394,7 +362,9 @@ test.describe("Edit panel", () => {
     ).toBeVisible();
   });
 
-  test("lists a one-off in Theme Studio, goes to its use, and adds it to your colours (TC-4)", async () => {
+  test("lists a one-off in Theme Studio, goes to its use, and adds it to your colours (TC-4)", async ({
+    app,
+  }) => {
     await selectHeading();
     await panel().getByRole("tab", { name: "Style" }).click();
     await headingColour().getByRole("radio", { name: "Another colour…" }).click();
@@ -428,7 +398,9 @@ test.describe("Edit panel", () => {
     await expect(steps().first()).toHaveText("Made “Brick” one of your colours");
   });
 
-  test("copies a heading's style onto another heading, as one step (1.37, UX-14)", async () => {
+  test("copies a heading's style onto another heading, as one step (1.37, UX-14)", async ({
+    app,
+  }) => {
     await selectHeading();
     await page.keyboard.press("ControlOrMeta+d");
     await expect(canvas().locator(".site-heading")).toHaveCount(2);
@@ -451,7 +423,9 @@ test.describe("Edit panel", () => {
     await expect(canvas().locator("h3.site-heading")).toHaveCount(1);
   });
 
-  test("gives every heading on the page one heading's look, as one step (2.27, ST-4)", async () => {
+  test("gives every heading on the page one heading's look, as one step (2.27, ST-4)", async ({
+    app,
+  }) => {
     await selectHeading();
     await page.keyboard.press("ControlOrMeta+d");
     await expect(canvas().locator(".site-heading")).toHaveCount(2);
@@ -596,7 +570,9 @@ test("underlines a section's title from its Appearance group, as one step (2.22,
   await expect(title).not.toHaveClass(/underline!/);
 });
 
-test("remembers the option groups closed for a kind of element, after a restart (UX-13)", async () => {
+test("remembers the option groups closed for a kind of element, after a restart (UX-13)", async ({
+  relaunch,
+}) => {
   // Two launches and a close: on a busy machine each launch takes about 20 s (#1099).
   test.slow();
   await selectHeading();
@@ -606,11 +582,7 @@ test("remembers the option groups closed for a kind of element, after a restart 
   await expect(appearance).toHaveAttribute("aria-expanded", "false");
 
   // The same user data, so the same preferences.
-  await app.close();
-  relaunched = await launchDesktopApp({ userDataDir });
-  app = relaunched;
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  page = (await relaunch()).page;
   await selectHeading();
   await panel().getByRole("tab", { name: "Style" }).click();
   await expect(panel().getByRole("button", { name: "Appearance", exact: true })).toHaveAttribute(

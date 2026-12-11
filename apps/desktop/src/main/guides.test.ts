@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { GUIDE_ADDRESSES, registerGuideHandlers } from "./guides.js";
 import { IPC_FAILED } from "./ipc.js";
@@ -16,8 +16,8 @@ describe("registerGuideHandlers (3.17)", () => {
     const openExternal = vi.fn(async () => undefined);
     const { invoke } = setUp(openExternal);
 
-    expect(await invoke(ipcContract.openGuide, "businessProfile")).toBe(true);
-    expect(await invoke(ipcContract.openGuide, "searchConsole")).toBe(true);
+    expect(await invoke(appChannels.openGuide, "businessProfile")).toBe(true);
+    expect(await invoke(appChannels.openGuide, "searchConsole")).toBe(true);
 
     expect(openExternal.mock.calls).toEqual([
       [GUIDE_ADDRESSES.businessProfile],
@@ -31,7 +31,7 @@ describe("registerGuideHandlers (3.17)", () => {
 
   it("opens OpenRouter's page for adding credit, for the assistant's out of credit (5.20)", async () => {
     const openExternal = vi.fn(async () => undefined);
-    expect(await setUp(openExternal).invoke(ipcContract.openGuide, "openRouterCredits")).toBe(true);
+    expect(await setUp(openExternal).invoke(appChannels.openGuide, "openRouterCredits")).toBe(true);
     expect(openExternal).toHaveBeenCalledWith("https://openrouter.ai/settings/credits");
   });
 
@@ -39,7 +39,7 @@ describe("registerGuideHandlers (3.17)", () => {
     const openExternal = vi.fn(async () => undefined);
     // A request the contract refuses, sent as it is.
     await expect(
-      setUp(openExternal).invokeRaw(ipcContract.openGuide, "https://example.com"),
+      setUp(openExternal).invokeRaw(appChannels.openGuide, "https://example.com"),
     ).rejects.toThrow(IPC_FAILED);
     expect(openExternal).not.toHaveBeenCalled();
   });
@@ -49,6 +49,6 @@ describe("registerGuideHandlers (3.17)", () => {
       throw new Error("no browser");
     });
 
-    expect(await invoke(ipcContract.openGuide, "searchConsole")).toBe(false);
+    expect(await invoke(appChannels.openGuide, "searchConsole")).toBe(false);
   });
 });

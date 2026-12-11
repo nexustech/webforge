@@ -45,10 +45,10 @@ export function createWebforgeApi(
   const call = createCall(invoke);
   const callEntry = createCallEntry(invoke);
   // An event that fails its schema goes into the failure log by its channel (#1986).
-  const listen = createListen(subscribe, logDroppedEvent(call));
+  const listen = createListen(subscribe, logDroppedEvent(callEntry));
   return {
     ai: aiApi(callEntry, listen),
-    app: appApi(call, listen),
+    app: appApi(callEntry, listen),
     canvas: callsOf(callEntry, canvasChannels),
     clipboard: callsOf(callEntry, clipboardChannels),
     fonts: callsOf(callEntry, fontsChannels),

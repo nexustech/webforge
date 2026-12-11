@@ -92,7 +92,8 @@ export const fontsChannels = {
   },
   /**
    * Downloads a font once (PH2-8): its Latin and Latin Extended files, each checked against the
-   * SHA-256 its package lists, kept in the user's data so it works offline from then on.
+   * SHA-256 its package lists, kept in the user's data so it works offline from then on. A font
+   * this computer has already is answered at once.
    */
   download: {
     channel: "fonts:download",

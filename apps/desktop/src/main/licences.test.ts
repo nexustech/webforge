@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { licenceFiles, registerLicenceHandlers } from "./licences.js";
 
@@ -47,35 +47,35 @@ describe("Open-Source Licences' calls (5.3)", () => {
     writeNotices({ packages: [REACT] });
     const { invoke } = setUp();
 
-    expect(await invoke(ipcContract.listLicences)).toEqual({ status: "listed", packages: [REACT] });
+    expect(await invoke(appChannels.listLicences)).toEqual({ status: "listed", packages: [REACT] });
     // Read once: a later change to the file isn't read again while the app runs.
     writeNotices({ packages: [] });
-    expect(await invoke(ipcContract.listLicences)).toEqual({ status: "listed", packages: [REACT] });
+    expect(await invoke(appChannels.listLicences)).toEqual({ status: "listed", packages: [REACT] });
   });
 
   it("says so when the notices are missing or not as the build writes them, and tries again", async () => {
     const { invoke } = setUp();
-    expect(await invoke(ipcContract.listLicences)).toEqual({ status: "failed" });
+    expect(await invoke(appChannels.listLicences)).toEqual({ status: "failed" });
 
     writeNotices({ packages: [{ ...REACT, homepage: "javascript:alert(1)" }] });
-    expect(await invoke(ipcContract.listLicences)).toEqual({ status: "failed" });
+    expect(await invoke(appChannels.listLicences)).toEqual({ status: "failed" });
 
     writeNotices({ packages: [REACT] });
-    expect(await invoke(ipcContract.listLicences)).toEqual({ status: "listed", packages: [REACT] });
+    expect(await invoke(appChannels.listLicences)).toEqual({ status: "listed", packages: [REACT] });
   });
 
   it("opens Chromium's licences, its own file only, and says when it couldn't", async () => {
     const openPath = vi.fn(async (_path: string) => "");
-    expect(await setUp(openPath).invoke(ipcContract.openChromiumLicences)).toBe(true);
+    expect(await setUp(openPath).invoke(appChannels.openChromiumLicences)).toBe(true);
     expect(openPath).toHaveBeenCalledWith(join(dir, "LICENSES.chromium.html"));
 
-    expect(await setUp(async () => "No application").invoke(ipcContract.openChromiumLicences)).toBe(
+    expect(await setUp(async () => "No application").invoke(appChannels.openChromiumLicences)).toBe(
       false,
     );
     expect(
       await setUp(async () => {
         throw new Error("gone");
-      }).invoke(ipcContract.openChromiumLicences),
+      }).invoke(appChannels.openChromiumLicences),
     ).toBe(false);
   });
 });

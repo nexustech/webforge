@@ -1,61 +1,47 @@
-import { mkdtempSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { changedDocuments, createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { Page } from "@playwright/test";
 import { themePreset } from "@webforge/themes";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
-import { launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, test } from "./test.js";
 
 // A font for each element (3.22, PF-5): a Heading's Font set to Accent takes the theme's accent
 // font on the canvas, whose files load only then, goes into the export with them, and takes the
 // new theme's accent after a theme switch.
 
-let dir: string;
-let app: ElectronApplication | undefined;
-
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-e2e-element-fonts-"));
-});
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-/** A site with a Section holding a Heading, its theme's accent font Pacifico. */
-function createSiteWithAccent(path: string): void {
-  const site = createSite({
+/** A Section holding a Heading, its theme's accent font Pacifico: the site each test opens. */
+test.use({
+  siteFile: {
     name: "Fonts",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
-  });
-  site.theme = {
-    ...site.theme,
-    fonts: { ...site.theme.fonts, accent: { family: "Pacifico", fallback: "sans-serif" } },
-  };
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Section",
-    props: {
-      id: "band",
-      content: [{ type: "Heading", props: { id: "heading", text: "Fresh bread daily" } }],
+    build: (site) => {
+      site.theme = {
+        ...site.theme,
+        fonts: { ...site.theme.fonts, accent: { family: "Pacifico", fallback: "sans-serif" } },
+      };
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Section",
+        props: {
+          id: "band",
+          content: [{ type: "Heading", props: { id: "heading", text: "Fresh bread daily" } }],
+        },
+      });
     },
-  });
-  const store = ProjectStore.create(path, { name: "Fonts" });
-  try {
-    store.commit(changedDocuments(undefined, site));
-  } finally {
-    store.close();
-  }
-}
+  },
+});
 
-const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
-const panel = (page: Page) => page.getByRole("region", { name: "Right panels" });
+/** The folder the export goes into, removed after the test. */
+let dir: string;
+
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
+});
+
+const canvas = (page: Page) => editor(page).canvas;
+const panel = (page: Page) => editor(page).right;
 
 /** The status of each of the canvas's faces of `family` ("loaded"…): none until it asks for one. */
 const statusesOf = (page: Page, family: string) =>
@@ -72,13 +58,10 @@ const statusesOf = (page: Page, family: string) =>
 const loaded = async (page: Page, family: string) =>
   (await statusesOf(page, family)).includes("loaded");
 
-test("a Heading set to the Accent font takes the theme's, exported with it, and the new theme's after a switch", async () => {
-  const sitePath = join(dir, "Fonts.wforge");
-  createSiteWithAccent(sitePath);
-  app = await launchDesktopApp({ args: [sitePath] });
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
-
+test("a Heading set to the Accent font takes the theme's, exported with it, and the new theme's after a switch", async ({
+  app,
+  page,
+}) => {
   // Nothing uses the accent font yet: the canvas has none of its files.
   const heading = canvas(page).locator(".site-heading");
   await expect(heading).not.toHaveCSS("font-family", /Pacifico/);

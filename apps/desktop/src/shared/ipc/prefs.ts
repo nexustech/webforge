@@ -251,6 +251,7 @@ export function applyPreferencesChange(
 
 /** IPC channels of the `prefs` domain (`prefs:*`). */
 export const prefsChannels = {
+  /** The current preferences: the defaults until the person changes something. */
   get: {
     channel: "prefs:get",
     request: z.tuple([]),
