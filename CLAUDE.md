@@ -47,14 +47,14 @@ A desktop builder for non-technical small-business owners that produces self-con
 
 ## Commands (pnpm 12, run from the repo root)
 
-What each one builds, checks and writes, and how CI runs it, is in `docs/commands.md`. This is when to run each:
+What each one builds, checks and writes, and how CI runs it, is in `docs/commands.md`. Below is when to run each, which generated files to refresh, and how to import a workspace package:
 
 - `pnpm dev`: start the desktop app with hot reload. `pnpm build`: build all workspaces. `pnpm format`: apply Biome fixes.
 - `pnpm check:quick`: run it before opening a PR, and after a fix while the PR is a draft; it's a heavy run (see _CI and merging_). Once the PR is ready, CI checks a review's or CI's fixes (see _The author's review_). `pnpm check` runs every test with coverage, as CI does (a heavy run too, about 25 minutes here): run it to chase a unit-test or coverage failure CI found (#1472).
 - `pnpm e2e`: CI runs it on Linux and Windows for every ready PR, and on macOS for one that touches what can behave differently there (see _CI and merging_), so on this machine run only the specs a change touches (`pnpm e2e app/<name>.spec.ts`, with no `--`), when touching main, preload, the renderer bootstrap, security settings, site components or the pipeline; all of it only to chase a failure CI found.
 - `pnpm e2e:packaged`: run it when touching packaging, Fuses or native modules.
 - `pnpm visual`: run it when touching `packages/editor-ui`, `packages/site-components` or `packages/templates`.
-- `pnpm visual:docker` (Docker Desktop must be running; `--update` also rewrites changed screenshots): run it before marking a PR ready whenever stories were added or changed, and commit the screenshots with the PR.
+- `pnpm visual:docker` (`pnpm visual` with CI's screenshots; Docker Desktop must be running; `--update` also rewrites changed screenshots): run it before marking a PR ready whenever stories were added or changed, and commit the screenshots with the PR.
 - `pnpm template-thumbnails`: run it after adding a template or changing one, or anything its home page is drawn with, and commit the result.
 - `pnpm bench`: run it when touching the hot paths of the history, autosave's commit, the export, the preview's builds or Site Check.
 - `pnpm e2e:perf`: run it before and after performance work and when upgrading Puck.
@@ -73,16 +73,16 @@ What each one builds, checks and writes, and how CI runs it, is in `docs/command
 
 The rules are here. The steps for each, in order, with the mistakes each has cost before, are in a skill (`.claude/skills/`) or a command (`.claude/commands/`). Run the one that fits before starting; this file wins where one differs.
 
-| When                                                                                           | Run                                                         |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Picking up an issue: its `Implementation plan` and the critique                                | `/item-plan <issue>`; for a block, `/plan-next` (a command) |
-| A finished branch, through to merged and cleaned up                                            | `/ship-pr`                                                  |
-| A check has failed, before anything is re-run                                                  | `/ci-failure`                                               |
-| A PR has been sent for its merge review (the coordinating session only)                        | `/merge-review <n>`                                         |
-| A PR against `docs/ui-rules.md`, as the UI part of the author's review and of the merge review | `/ui-review <n>` (a command)                                |
-| The coordinating session starts, wakes with nothing running, or is to stop                     | `/coordinator-resume`                                       |
-| The Monday report                                                                              | `/weekly-look-back`                                         |
-| A UX and UI review of the running app                                                          | `/ux-review`                                                |
+| When                                                                                           | Run                                                                             |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Picking up an issue: its `Implementation plan` and the critique                                | `/item-plan <issue>`; for a block, `/plan-next [phase or item IDs]` (a command) |
+| A finished branch, through to merged and cleaned up                                            | `/ship-pr`                                                                      |
+| A check has failed, before anything is re-run                                                  | `/ci-failure`                                                                   |
+| A PR has been sent for its merge review (the coordinating session only)                        | `/merge-review <n>`                                                             |
+| A PR against `docs/ui-rules.md`, as the UI part of the author's review and of the merge review | `/ui-review <n>` (a command)                                                    |
+| The coordinating session starts, wakes with nothing running, or is to stop                     | `/coordinator-resume`                                                           |
+| The Monday report                                                                              | `/weekly-look-back`                                                             |
+| A UX and UI review of the running app                                                          | `/ux-review`                                                                    |
 
 - **No secrets in a push:** lefthook's `pre-push` hook runs Gitleaks over the commits being pushed (`tools/src/gitleaks.ts`). A made-up value a test needs goes in `.gitleaks.toml` with a reason; a real secret comes out of every commit that holds it. `pnpm secrets-check` scans the whole history.
 - Conventional Commits (`feat(history): …`), enforced by commitlint in a lefthook `commit-msg` hook. The subject's first character is lower-case: `docs(research): screenshot pass of Bootstrap Studio` passes, `docs(research): Bootstrap Studio screenshot pass` fails.
