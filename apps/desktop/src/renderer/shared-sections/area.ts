@@ -3,7 +3,7 @@ import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import type { SharedSectionNaming as Naming } from "../editor/shared-sections.js";
-import { SharedSectionNaming, SiteWide } from "../editor/window-services.js";
+import { SharedSectionNamingRequest, SiteWide } from "../editor/window-services.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import {
   registerSharedSectionCommands,
@@ -17,9 +17,9 @@ import {
 export const sharedSectionCommandsArea: Area<EditorContext> = {
   id: "sharedSectionCommands",
   uses: [SiteWide],
-  provides: [provide(SharedSectionNaming, () => createStore<Naming | null>(() => null))],
+  provides: [provide(SharedSectionNamingRequest, () => createStore<Naming | null>(() => null))],
   register: ({ engine, session, commands, preferences, overlays, use }) => {
-    const naming = use(SharedSectionNaming);
+    const naming = use(SharedSectionNamingRequest);
     return disposers(
       overlays.register({ id: "sharedSectionName", component: sharedSectionNameOverlay(naming) }),
       // The store outlives the editor: an editor drawn again asks for no name it didn't ask for.

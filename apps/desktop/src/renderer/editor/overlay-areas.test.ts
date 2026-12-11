@@ -6,6 +6,7 @@ import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
 import type { Area, EditorContext } from "./areas.js";
 import { createEditorOverlays } from "./editor-overlays.js";
+import { LayerRenaming, SharedSectionNamingRequest } from "./window-services.js";
 
 /** The editor's area `id`, from the composition root's list. */
 function area(id: string): Area<EditorContext> {
@@ -31,7 +32,7 @@ function overlaysOf(registered: Area<EditorContext>) {
     }),
   );
   const ids = () => overlays.list().map((overlay) => overlay.id);
-  return { ids, remove };
+  return { ids, remove, use: services.forArea(registered) };
 }
 
 describe("the areas that draw over the canvas (#2006)", () => {
@@ -46,5 +47,28 @@ describe("the areas that draw over the canvas (#2006)", () => {
     expect(ids()).toEqual(expected);
     remove();
     expect(ids()).toEqual([]);
+  });
+
+  it("forgets the layer it was renaming as the element menu goes, so a new editor asks nothing", () => {
+    const { remove, use } = overlaysOf(area("elementMenu"));
+    const renaming = use(LayerRenaming);
+    renaming.setState(
+      { id: "heading-1", kind: "Heading", name: undefined, hidden: false, children: [] },
+      true,
+    );
+
+    remove();
+
+    expect(renaming.getState()).toBeNull();
+  });
+
+  it("forgets the shared section it was naming as its commands go, so a new editor asks nothing", () => {
+    const { remove, use } = overlaysOf(area("sharedSectionCommands"));
+    const naming = use(SharedSectionNamingRequest);
+    naming.setState({ kind: "save", suggested: "Hero" }, true);
+
+    remove();
+
+    expect(naming.getState()).toBeNull();
   });
 });

@@ -361,7 +361,9 @@ export function Editor({
   );
 
   // The areas' panels, commands, toolbars and connections to the canvas (2.20, B1), in the order
-  // of the composition root's list. Each follows the mode itself, through the preferences.
+  // of the composition root's list. Each follows the mode itself, through the preferences. A
+  // dependency that changes connects them again, which closes any open overlay: each area makes
+  // its overlay's component as it registers.
   useEffect(
     () =>
       connectAreas(

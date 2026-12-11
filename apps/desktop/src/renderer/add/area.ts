@@ -2,7 +2,11 @@ import type { CanvasEngine } from "@webforge/engine";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { provide } from "../editor/services.js";
 import { sharedSection } from "../editor/shared-sections.js";
-import { SectionPreviews, SharedSectionNaming, SiteWide } from "../editor/window-services.js";
+import {
+  SectionPreviews,
+  SharedSectionNamingRequest,
+  SiteWide,
+} from "../editor/window-services.js";
 import { removeSharedSection } from "../shared-sections/index.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { type AddPanelRegistration, registerAddPanel } from "./register-add-panel.js";
@@ -15,7 +19,7 @@ import { createSectionPreviews } from "./section-preview.js";
  */
 export const addPanelArea: Area<EditorContext> = {
   id: "addPanel",
-  uses: [SiteWide, SharedSectionNaming],
+  uses: [SiteWide, SharedSectionNamingRequest],
   // The sections' larger previews (UX-10), drawn with the site's theme: made once for the window's
   // session, so the drawings they keep outlive the panel registering again with each engine.
   provides: [
@@ -52,7 +56,7 @@ export const addPanelArea: Area<EditorContext> = {
           rename: (id) => {
             const shared = sharedSection(session.history.document.getState(), id);
             if (shared !== undefined) {
-              use(SharedSectionNaming).setState(
+              use(SharedSectionNamingRequest).setState(
                 { kind: "rename", id, suggested: shared.name },
                 true,
               );

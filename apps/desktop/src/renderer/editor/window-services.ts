@@ -132,7 +132,8 @@ export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
  * The shared-section name the editor asks for (1.29), saving one or renaming one: `null` while it
  * asks for none. Setting it opens the dialog; the dialog sets it back. Shared sections provide it.
  */
-export const SharedSectionNaming = defineService<StoreApi<Naming | null>>("sharedSectionNaming");
+export const SharedSectionNamingRequest =
+  defineService<StoreApi<Naming | null>>("sharedSectionNaming");
 
 /**
  * The layer whose new name the editor asks for (F2, or the element menu's Rename), `null` while it

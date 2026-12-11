@@ -186,7 +186,7 @@ describe("the composition root (2.20, B1)", () => {
     ).not.toThrow();
   });
 
-  it("makes the window's services without calling main or listening to the site (#2006)", () => {
+  it("makes the window's services without calling main or subscribing to the document or the view (#2006)", () => {
     // Making one has no side effect (StrictMode makes them twice): an area does that as it registers.
     const calls: ReturnType<typeof vi.fn>[] = [];
     const api = preloadApiWith({}, () => {

@@ -105,7 +105,7 @@ export type EditorContext = AreaContext &
 
 /**
  * The editor's own panels that an area opens: its dialogs are its areas' overlays now (#2006), with
- * what they ask for in services (`SharedSectionNaming`, `LayerRenaming`).
+ * what they ask for in services (`SharedSectionNamingRequest`, `LayerRenaming`).
  */
 export type EditorDialogs = {
   /** Opens the Edit panel's image picker for an image element (F-ED-25). */
