@@ -249,13 +249,14 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return { status: "signed-in" };
     },
     finishSignIn: async () => ({ status: "signed-in" }),
-    cancelSignIn: async () => undefined,
+    cancelSignIn: async () => null,
     setKey: async () => ({ status: "signed-in" }),
     models: async () => ({ status: "ok", models: [...(options.models ?? [FAKE_MODEL])] }),
     siteConsent: async (session) =>
       consent.get(session) ?? options.siteConsent ?? { asked: true, allowed: true },
     setSiteConsent: async (session, allowed) => {
       consent.set(session, { asked: true, allowed });
+      return null;
     },
     send: async (session, text) => {
       const reply = replyTo(text);
@@ -286,9 +287,10 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     },
     stop: async (replyId) => {
       const live = replying.get(replyId);
-      if (live === undefined) return;
+      if (live === undefined) return null;
       live.stopped = true;
       live.waiting?.resolve(undefined);
+      return null;
     },
     answer: async (session, replyId, callId, answer) => {
       const live = replying.get(replyId);
@@ -300,11 +302,12 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     },
     newConversation: async (session) => {
       conversations.delete(session);
+      return null;
     },
     conversation: async (session) => structuredClone(conversations.get(session) ?? []),
     // The stand-in holds nothing: its replies apply at once (6.9e's staging is main's).
     applyHeld: async () => ({ status: "nothing-held" }),
-    discardHeld: async () => undefined,
+    discardHeld: async () => null,
     openLink: async (session, replyId, href) => {
       const turn = turnOf(session, replyId);
       return {

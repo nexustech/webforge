@@ -290,7 +290,7 @@ The renderer reaches the main process only through `window.webforge`, the preloa
 - **the preload's builder,** `preload/api/<domain>.ts`, listed in `preload/api.ts`;
 - **main's handlers,** `main/<domain>-ipc.ts`, registered with `registerIpcHandler` (which refuses a renderer it doesn't trust), as a feature (`<domain>Feature`) listed last in `startApp`'s `features` (`main/app.ts`, #985).
 
-**One definition per call** (#1987, under way: `themes`, `trust`, `canvas`, `clipboard`, `fonts`, `posts`, `prefs`, `templates`, `updates`, `help`, `mcp`, `media`, `netlify`, `preview`, `publish`, `site`, `versions` and `ai` so far). A converted domain keys its channels by the method name its API gives each (`themesChannels.list`), and the rest comes from that record:
+**One definition per call** (#1987, under way: `themes`, `trust`, `canvas`, `clipboard`, `fonts`, `posts`, `prefs`, `templates`, `updates`, `help`, `mcp`, `media`, `netlify`, `preview`, `publish`, `site`, `versions`, `ai` and `assistant` so far). A converted domain keys its channels by the method name its API gives each (`themesChannels.list`), and the rest comes from that record:
 
 - its API is `ApiOf<typeof themesChannels>` (`shared/ipc-api.ts`), so there's no interface to write;
 - the preload builds it with `callsOf(callEntry, themesChannels)`;

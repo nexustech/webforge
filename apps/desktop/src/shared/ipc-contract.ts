@@ -51,7 +51,6 @@ export type { ExportResult } from "./ipc/site.js";
 export const ipcContract = {
   ...appChannels,
   ...projectChannels,
-  ...assistantChannels,
 } as const;
 
 /** The channels of each domain, keyed by domain; the tests check none overwrites another. */
