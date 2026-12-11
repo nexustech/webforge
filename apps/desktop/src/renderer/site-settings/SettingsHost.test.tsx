@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { registerAppSettings, SettingsHost } from "../settings/index.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
-import { COMMAND_IDS } from "../shell/command-ids.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { createPreferencesStore } from "../shell/preferences-store.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -33,7 +33,7 @@ function setUp(session = sessionWith()) {
       <SettingsHost registry={settings} />
     </CommandRegistryProvider>,
   );
-  const run = (id: string) =>
+  const run = (id: CommandId) =>
     act(() => {
       commands.run(id);
     });

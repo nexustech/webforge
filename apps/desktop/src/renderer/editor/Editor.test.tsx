@@ -10,6 +10,7 @@ import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { EDITOR_AREAS } from "../areas.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
@@ -79,7 +80,7 @@ describe("Editor", () => {
     container.remove();
   });
 
-  const enabled = (id: string) => registry.get(id)?.enabled;
+  const enabled = (id: CommandId) => registry.get(id)?.enabled;
 
   const removeSection = () =>
     act(async () =>
@@ -259,8 +260,12 @@ describe("Editor", () => {
     await act(async () => {
       saveAsSharedSection(session, "Welcome");
     });
-    for (const id of ["rename", "detach", "delete"]) {
-      expect(enabled(`edit.${id}SharedSection`)).toBe(false);
+    for (const id of [
+      COMMAND_IDS.renameSharedSection,
+      COMMAND_IDS.detachSharedSection,
+      COMMAND_IDS.deleteSharedSection,
+    ]) {
+      expect(enabled(id)).toBe(false);
     }
   });
 

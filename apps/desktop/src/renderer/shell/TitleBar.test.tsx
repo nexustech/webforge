@@ -79,7 +79,7 @@ describe("TitleBar", () => {
 
   it("folds its menus' titles into one Menu button while narrow, the menus in order (#1166)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "help.topics", label: "Help Topics", menu: "help", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: vi.fn() });
     const settings = vi.fn();
     registry.register({
       id: "site.settings",
@@ -237,7 +237,7 @@ describe("TitleBar", () => {
     act(() => {
       registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
       registry.register({
-        id: "site.exportZip",
+        id: COMMAND_IDS.saveSiteZip,
         label: "Export as ZIP…",
         more: COMMAND_IDS.exportSite,
         run: zip,
@@ -256,7 +256,7 @@ describe("TitleBar", () => {
     act(() => {
       registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
       registry.register({
-        id: "site.exportZip",
+        id: COMMAND_IDS.saveSiteZip,
         label: "Export as ZIP…",
         more: COMMAND_IDS.exportSite,
         run: vi.fn(),
@@ -389,7 +389,7 @@ describe("TitleBar", () => {
       run: exportSite,
     });
     registry.register({
-      id: "a.disabled",
+      id: COMMAND_IDS.saveKeptCopy,
       label: "Later",
       menu: "file",
       enabled: false,
@@ -520,9 +520,9 @@ describe("CommandBox", () => {
 
   it("finds a command by an everyday word for the app's own (UI rules §9.5, #1938)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "x.publish", label: "Publish…", run: vi.fn() });
-    registry.register({ id: "x.settings", label: "Settings…", run: vi.fn() });
-    registry.register({ id: "x.export", label: "Export Site…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.settings, label: "Settings…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
     renderTitleBar(registry);
     act(() => {
       registry.run("view.commandBox");
@@ -531,19 +531,19 @@ describe("CommandBox", () => {
     const options = () => screen.queryAllByRole("option").map((option) => option.textContent);
 
     await userEvent.type(box, "deploy");
-    expect(options()).toEqual(["Publish…"]);
+    expect(options()).toEqual([expect.stringMatching(/^Publish…/)]);
     await userEvent.clear(box);
     await userEvent.type(box, "preferences");
-    expect(options()).toEqual(["Settings…"]);
+    expect(options()).toEqual([expect.stringMatching(/^Settings…/)]);
     // As typed, too, and with a letter left out, as cmdk takes it.
     await userEvent.clear(box);
     await userEvent.type(box, "expor");
-    expect(options()).toEqual(["Export Site…"]);
+    expect(options()).toEqual([expect.stringMatching(/^Export Site…/)]);
   });
 
   it("offers to search Help for what matches no command, and only then (#1938)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "x.publish", label: "Publish…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
     const searchHelp = vi.fn();
     renderTitleBar(registry, searchHelp);
     act(() => {

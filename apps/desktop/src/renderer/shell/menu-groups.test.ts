@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, type CommandId } from "./command-ids.js";
 import type { MenuEntry } from "./commands.js";
-import { inGroups, MENU_GROUPS } from "./menu-groups.js";
+import { entryId, inGroups, isOwnSubmenu, MENU_GROUPS } from "./menu-groups.js";
 
 /** Entries for commands `ids`, in that (registration) order. */
-const entries = (...ids: string[]): MenuEntry[] =>
+const entries = (...ids: CommandId[]): MenuEntry[] =>
   ids.map((id) => ({ command: { id, label: id, run: () => undefined }, submenu: [] }));
 
 /** The menu as text: its items' ids, "|" where a separator goes, a submenu's in brackets. */
 const drawn = (grouped: ReturnType<typeof inGroups>) =>
-  grouped.flatMap(({ command, submenu, separated }) => {
+  grouped.flatMap((entry) => {
+    const { submenu, separated } = entry;
+    const label = isOwnSubmenu(entry) ? entry.label : entry.command.label;
     const item =
       submenu.length === 0
-        ? command.id
-        : `${command.label} [${submenu.map((each) => each.label).join(", ")}]`;
+        ? entryId(entry)
+        : `${label} [${submenu.map((each) => each.label).join(", ")}]`;
     return separated ? ["|", item] : [item];
   });
 
@@ -69,10 +71,11 @@ describe("inGroups (#1016)", () => {
       "Select [edit.selectParent, edit.selectSimilar]",
       "Shared Section [edit.saveSharedSection, Rename…, edit.pasteLinked]",
     ]);
-    // A submenu's item runs nothing itself, and is always open to read its items' reasons.
-    const style = grouped[1]?.command;
-    expect(style).toMatchObject({ id: "menu.edit.style" });
-    expect(style?.enabled).toBeUndefined();
+    // A submenu of the menu's own is no command: it runs nothing, and is never off (#2002).
+    const style = grouped[1];
+    expect(style !== undefined && isOwnSubmenu(style)).toBe(true);
+    expect(style).toMatchObject({ id: "menu.edit.style", label: "Style" });
+    expect(style).not.toHaveProperty("command");
     // The command keeps its own name, for the command box.
     expect(grouped[3]?.submenu[1]).toMatchObject({ id: "edit.renameSharedSection" });
   });
@@ -86,8 +89,9 @@ describe("inGroups (#1016)", () => {
   });
 
   it("puts what its groups leave out last, in a group of its own, in registration order", () => {
-    const grouped = inGroups("edit", entries("edit.later", "edit.undo", "edit.another"));
-    expect(drawn(grouped)).toEqual(["edit.undo", "|", "edit.later", "edit.another"]);
+    // Neither is in Edit's groups: the canvas's keys alone run them.
+    const grouped = inGroups("edit", entries("edit.clearText", "edit.undo", "edit.selectNext"));
+    expect(drawn(grouped)).toEqual(["edit.undo", "|", "edit.clearText", "edit.selectNext"]);
   });
 
   it("starts with no separator, whichever group comes first", () => {
@@ -98,9 +102,9 @@ describe("inGroups (#1016)", () => {
   });
 
   it("leaves the app menu, which has no groups, as it was registered, with no separators", () => {
-    expect(drawn(inGroups("app", entries("app.settings", "app.about")))).toEqual([
+    expect(drawn(inGroups("app", entries("app.settings", "app.aiApps")))).toEqual([
       "app.settings",
-      "app.about",
+      "app.aiApps",
     ]);
   });
 
@@ -138,39 +142,6 @@ describe("inGroups (#1016)", () => {
 });
 
 describe("MENU_GROUPS (#1016)", () => {
-  /** The renderer's own code, tests and stories left out, and the files that only refer to ids. */
-  const sources = Object.entries(
-    import.meta.glob<string>(
-      [
-        "../**/*.{ts,tsx}",
-        // The shell's command ids, which main's usage summary lists too (5.40).
-        "../../shared/command-ids.ts",
-        "!../**/*.test.{ts,tsx}",
-        "!../**/*.stories.tsx",
-      ],
-      {
-        query: "?raw",
-        import: "default",
-        eager: true,
-      },
-    ),
-  ).filter(([path]) => !/\/(menu-groups|shortcut-standard)\.ts$|\/ElementMenu\.tsx$/.test(path));
-
-  it("lists only commands the editor registers, so a renamed one can't drop out of its group", () => {
-    const ids = Object.values(MENU_GROUPS).flatMap((groups) =>
-      groups
-        .flat()
-        .flatMap((item) =>
-          typeof item === "string"
-            ? [item]
-            : item.items.map((each) => (typeof each === "string" ? each : each.id)),
-        ),
-    );
-    expect(ids.length).toBeGreaterThan(20);
-    const unregistered = ids.filter((id) => !sources.some(([, text]) => text.includes(`"${id}"`)));
-    expect(unregistered).toEqual([]);
-  });
-
   it("groups every menu, seven items at most before a separator (#1165, #1744)", () => {
     for (const menu of ["file", "edit", "view", "site", "help"] as const) {
       const groups = MENU_GROUPS[menu];

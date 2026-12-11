@@ -1,8 +1,7 @@
 import { t } from "@webforge/i18n";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
-
-const OPEN_CRASH_REPORTS_ID = "help.openCrashReports";
 
 /**
  * Registers Help → Open Crash Reports Folder (F-SITE-7): reports stay on the user's computer, and
@@ -13,7 +12,7 @@ export function registerCrashReportsCommand(
   app: Pick<AppApi, "openCrashReports">,
 ): () => void {
   return registry.register({
-    id: OPEN_CRASH_REPORTS_ID,
+    id: COMMAND_IDS.openCrashReports,
     label: t("storage.command.openCrashReports"),
     menu: "help",
     run: async () => {
