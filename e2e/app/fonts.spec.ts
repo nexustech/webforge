@@ -1,12 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { FONTSOURCE_API, PACKAGE_FILES, PACKAGE_LISTINGS } from "@webforge/themes/font-plan";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
-import { desktopDir, removeWhenFree } from "./launch.js";
+import { desktopDir } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
@@ -138,12 +137,9 @@ const testScriptLoaded = async (page: Page) => (await testScriptStatuses(page)).
 /** The folder the export goes into, removed after the test. */
 let dir: string;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-e2e-fonts-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 test.describe(() => {

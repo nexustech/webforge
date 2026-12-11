@@ -1,12 +1,10 @@
-import { mkdtempSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { themePreset } from "@webforge/themes";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { removeWhenFree } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -37,12 +35,9 @@ test.use({
 /** The folder the export goes into, removed after the test. */
 let dir: string;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-e2e-element-fonts-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 const canvas = (page: Page) => editor(page).canvas;

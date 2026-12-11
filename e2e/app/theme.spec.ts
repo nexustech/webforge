@@ -1,5 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
@@ -10,7 +9,6 @@ import { chooseColour, expectSwatchShows } from "./colour-picker.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expectGone } from "./gone.js";
-import { removeWhenFree } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import type { RendererWindow } from "./sites.js";
 import { stubFileDialogs } from "./sites.js";
@@ -25,12 +23,9 @@ import { expect, test } from "./test.js";
 /** The test's own files: a photo, and the sites it opens itself. */
 let dir: string;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-theme-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 /** The open site's theme, as the main process keeps it. */

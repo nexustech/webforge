@@ -1,10 +1,8 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PageId, SiteDoc } from "@webforge/model";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { removeWhenFree } from "./launch.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
@@ -66,12 +64,9 @@ test.use({ siteFile: { name: "Links", build: linksSite } });
 
 // Each test takes the fixture's app and window (test.ts), launched and closed for it, and has a
 // folder of its own to export to.
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-links-"));
-});
-
-test.afterEach(() => {
-  void removeWhenFree(dir);
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
 test("links a button to a section, and the exported link follows a renamed page", async ({
