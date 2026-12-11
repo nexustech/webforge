@@ -2,7 +2,10 @@ import type { MenuPoint } from "@webforge/editor-ui";
 import type { CanvasEngine } from "@webforge/engine";
 import { type DisabledReasonText, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentType, useEffect, useRef, useState } from "react";
+import { useStore } from "zustand";
+import type { StoreApi } from "zustand/vanilla";
+import type { EditorOverlayProps } from "../editor/editor-overlays.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type Layer, layerItem, renameLayer, renameRefusal, shownLayer } from "../editor/layers.js";
 import { NameDialog } from "../shell/NameDialog.js";
@@ -83,4 +86,24 @@ export function CanvasElementMenu({
       />
     </>
   );
+}
+
+/**
+ * The element menu as the editor draws it (#2006): its Rename dialog asks for the layer `renaming`
+ * holds, which F2 sets too (`LayerRenaming`).
+ */
+export function canvasElementMenuOverlay(
+  renaming: StoreApi<Layer | null>,
+): ComponentType<EditorOverlayProps> {
+  return function ElementMenuOverlay({ engine, session }: EditorOverlayProps) {
+    const layer = useStore(renaming);
+    return (
+      <CanvasElementMenu
+        engine={engine}
+        session={session}
+        renaming={layer}
+        onRenamingChange={(next) => renaming.setState(next, true)}
+      />
+    );
+  };
 }

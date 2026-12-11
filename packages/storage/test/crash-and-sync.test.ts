@@ -32,20 +32,31 @@ function seqOf(store: ProjectStore, id: string): unknown {
 
 describe("crash safety", () => {
   it("opens after the writer is killed mid-write and loses at most the unfinished commit", async () => {
-    // Kill at varying moments: at least 5 rounds, and more (up to 20) until one kill has hit a
-    // transaction. On a busy machine a few kills can land between commits.
-    const delays = [0, 15, 40, 80, 150];
+    // The first round kills the writer inside a transaction by design (#2331): it stops in its
+    // third commit's asset, its blob written and its row not, and says so. A kill timed by a delay
+    // alone rarely lands inside one where fsync costs nothing (a tmpfs, as CI's unit tests use).
+    // The others kill it at whatever moment a delay gives, between commits or inside one, as a
+    // crash would.
+    const rounds = [
+      { hold: true, delayMs: 0 },
+      ...[0, 15, 40, 80, 150].map((delayMs) => ({ hold: false, delayMs })),
+    ];
     let killedMidTransaction = 0;
-    for (let round = 0; round < 20 && (round < 5 || killedMidTransaction === 0); round += 1) {
-      const delayMs = delays[round % delays.length] ?? 0;
+    for (const { hold, delayMs } of rounds) {
       const path = createProject();
-      const writer = startChildWriter(path, TYPESCRIPT_HOOK);
-      await writer.waitForCommits(3);
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const writer = startChildWriter(path, TYPESCRIPT_HOOK, "commits", hold ? 3 : undefined);
+      await writer.waitForCommits(2);
+      if (hold) await writer.waitForHold();
+      else await new Promise((resolve) => setTimeout(resolve, delayMs));
       await writer.kill();
       // A hot journal means the kill interrupted a transaction that SQLite must roll back.
       if (existsSync(`${path}-journal`)) {
         killedMidTransaction += 1;
+      } else {
+        expect(
+          hold,
+          "the hold must land inside putAsset's transaction: see ProjectStore.putAsset's order",
+        ).toBe(false);
       }
 
       const store = ProjectStore.open(path);

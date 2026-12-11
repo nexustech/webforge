@@ -15,7 +15,7 @@ import { headingToolbar } from "./HeadingToolbar.js";
 import { listToolbar } from "./ListToolbar.js";
 import { provide } from "./services.js";
 import { connectSiteCss } from "./site-css.js";
-import { CanvasPointer, CanvasView } from "./window-services.js";
+import { CanvasPointer, CanvasView, LayerRenaming } from "./window-services.js";
 
 // The editor's own areas (2.20, B1): what it registers around the canvas besides the other areas'.
 
@@ -80,7 +80,8 @@ export const canvasCommandsArea: Area<EditorContext> = {
 /** Hide or show (Mod + /), and the chip's Hide and Edit on an image (1.30). */
 export const elementCommandsArea: Area<EditorContext> = {
   id: "elementCommands",
-  register: ({ engine, session, commands, preferences, dialogs }) =>
+  uses: [LayerRenaming],
+  register: ({ engine, session, commands, preferences, dialogs, use }) =>
     engine.whileMounted(({ engine: canvas, connection }) => {
       const elementCommands = registerElementCommands(
         commands,
@@ -88,7 +89,7 @@ export const elementCommandsArea: Area<EditorContext> = {
         canvas,
         connection.flush,
         dialogs.pickImage,
-        dialogs.rename,
+        (layer) => use(LayerRenaming).setState(layer, true),
         (message) => toast(message),
       );
       const stopLock = followLayoutLock(preferences, elementCommands.setLayoutLocked);
