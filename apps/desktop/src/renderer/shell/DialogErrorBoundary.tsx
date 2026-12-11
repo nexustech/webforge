@@ -19,8 +19,9 @@ import { type ReactNode, useState } from "react";
  * still reports each one (#2007). It's for what draws while closed, as an editor overlay does, whose
  * message would otherwise come straight back, the editor behind it out of reach; an effect that
  * fails runs again as it's drawn again. A given-up overlay with an open state (F2's rename, a
- * shared section's name) then does nothing when next opened: accepted, as it was failing even
- * while closed. Without `giveUp`, as for the window's dialogs, its message shows for each error.
+ * shared section's name) then does nothing when next opened. That's accepted: it has already
+ * failed once, and the root reported each error. Without `giveUp`, as for the window's dialogs,
+ * its message shows for each error.
  */
 export function DialogErrorBoundary({
   children,

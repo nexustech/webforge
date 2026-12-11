@@ -42,8 +42,8 @@ export function registerIpcHandler<N extends IpcName>(
   const entry = ipcContract[name];
   handleEntry(ipc, entry, isTrustedSender, (rawArgs) => {
     const request = entry.request.safeParse(rawArgs);
-    // TypeScript can't narrow the contract's union of schemas by N. This goes with the last
-    // domain still registered by name (#1987).
+    // TypeScript can't narrow the contract's union of schemas by N. `registerIpcHandler` goes
+    // when `project`, the last domain registered by name, is converted (#1987).
     return request.success ? () => impl(...(request.data as IpcRequest<N>)) : undefined;
   });
 }

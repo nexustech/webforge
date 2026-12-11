@@ -80,7 +80,8 @@ export const clipboardChannels = {
   },
   /**
    * What the system clipboard holds for a paste: Webforge's elements, their images stored in the
-   * open site; else image files or an image, imported into it; else a copied web address.
+   * open site; else image files or an image, imported into it; else a copied web address. Images
+   * go into the open site only if it is still the opening `sessionId` names.
    */
   read: {
     channel: "clipboard:read",

@@ -98,7 +98,10 @@ export const canvasChannels = {
     request: z.tuple([themeSchema]),
     response: classCatalogueResultSchema,
   },
-  /** The CSS some classes produce: previews in the class browser, and unknown-class warnings. */
+  /**
+   * The CSS some classes produce, at most {@link MAX_CLASS_CSS} at once: previews in the class
+   * browser, and unknown-class warnings.
+   */
   classCss: {
     channel: "canvas:class-css",
     request: z.tuple([themeSchema, z.array(classNameSchema).max(MAX_CLASS_CSS)]),

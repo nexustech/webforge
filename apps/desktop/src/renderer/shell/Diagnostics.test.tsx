@@ -9,7 +9,8 @@ import type { Diagnostics } from "../../shared/diagnostics.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { createCommandRegistry } from "./commands.js";
-import { countWords, DiagnosticsWindow, type DiagnosticsWindowProps } from "./Diagnostics.js";
+import { countWords, type DiagnosticsWindowProps, registerDiagnostics } from "./Diagnostics.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -52,9 +53,11 @@ function setUp() {
     clearDiagnostics: vi.fn(async () => cleared),
   };
   const registry = createCommandRegistry({ mac: false });
+  const windowDialogs = createWindowDialogs();
+  registerDiagnostics({ commands: registry, windowDialogs }, api);
   render(
     <CommandRegistryProvider registry={registry}>
-      <DiagnosticsWindow api={api} />
+      <WindowDialogs registry={windowDialogs} />
     </CommandRegistryProvider>,
   );
   const open = async () => {
@@ -113,6 +116,13 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
       expect(words.trim(), field).not.toBe("");
     }
     expect(countWords("sites.started", "template")).toBe("Sites started › A template");
+  });
+
+  it("reads the summary again when its command runs while it's open", async () => {
+    const { api, open } = setUp();
+    await open();
+    await open();
+    await vi.waitFor(() => expect(api.getDiagnostics).toHaveBeenCalledTimes(2));
   });
 
   it("is in the Help menu, and shows the summary in words, the install number and the computer", async () => {

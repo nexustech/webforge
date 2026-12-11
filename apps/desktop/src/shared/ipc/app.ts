@@ -1,14 +1,10 @@
 import { languageTagSchema } from "@webforge/model";
 import { z } from "zod";
-import { type Diagnostics, diagnosticsSavedSchema, diagnosticsSchema } from "../diagnostics.js";
-import {
-  type ErrorDetails,
-  errorDetailsSchema,
-  type RendererErrorKind,
-  rendererErrorKindSchema,
-} from "../error-details.js";
+import { diagnosticsSavedSchema, diagnosticsSchema } from "../diagnostics.js";
+import { errorDetailsSchema, rendererErrorKindSchema } from "../error-details.js";
+import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
-import { type EditorUsage, editorUsageSchema } from "../usage.js";
+import { editorUsageSchema } from "../usage.js";
 
 /** Information about the running app. */
 const appInfoSchema = z.object({
@@ -160,15 +156,13 @@ const windowCaptureSchema = z.union([
   z.strictObject({ status: z.literal("failed") }),
 ]);
 
-/** See {@link windowCaptureSchema}. */
-type WindowCapture = z.infer<typeof windowCaptureSchema>;
-
 /** What became of saving the screenshot. */
 const captureSavedSchema = z.enum(["saved", "cancelled", "failed", "none"]);
 
 /** IPC channels of the `app` domain (`app:*`). */
 export const appChannels = {
-  getAppInfo: {
+  /** The app's name and version. */
+  getInfo: {
     channel: "app:get-info",
     request: z.tuple([]),
     response: appInfoSchema,
@@ -288,7 +282,10 @@ export const appChannels = {
     request: z.tuple([]),
     response: diagnosticsSchema.nullable(),
   },
-  /** Spell checks text in the site's language (F-ED-19); Windows only, macOS chooses itself. */
+  /**
+   * Spell checks text in the site's language, a tag such as `en-GB` (F-ED-19); Windows only, macOS
+   * chooses itself.
+   */
   setSpellCheckLanguage: {
     channel: "app:set-spellcheck-language",
     request: z.tuple([languageTagSchema]),
@@ -358,66 +355,24 @@ export const appEvents = {
   copyKept: { channel: "app:copy-kept", args: z.tuple([]) },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.app`. */
-export interface AppApi {
-  /** Returns the app name and version. */
-  getInfo(): Promise<AppInfo>;
-  /** Shows the local crash-reports folder. */
-  openCrashReports(): Promise<null>;
-  /** Whether the app closed unexpectedly since the person was last told: true until marked. */
-  hasCrashNotice(): Promise<boolean>;
-  /** Marks the crashes so far as told, once the window's notice has shown. */
-  markCrashNoticeSeen(): Promise<null>;
-  /** Writes a local crash report of a renderer error: its name and frames only. */
-  reportError(kind: RendererErrorKind, error: ErrorDetails): Promise<null>;
-  /** Logs a handled failure: where (`clipboard.paste`) and the error's name and code only. */
-  logFailure(context: string, code: string): Promise<null>;
-  /** Counts what the editor did in the usage summary, on this computer only. */
-  recordUsage(usage: EditorUsage): Promise<null>;
-  /** The packages the app ships and their licences. */
-  listLicences(): Promise<LicencesResult>;
-  /** Opens Chromium's licences in the default browser; `false` when it couldn't. */
-  openChromiumLicences(): Promise<boolean>;
-  /** Opens `guide`'s page in the default browser; `false` when it couldn't. */
-  openGuide(guide: Guide): Promise<boolean>;
-  /** Spell checks text in `language`, the site's (a language tag such as `en-GB`). */
-  setSpellCheckLanguage(language: string): Promise<null>;
-  /** The usage summary, flattened for Help › Diagnostics…; `null` while it can't be read. */
-  getDiagnostics(): Promise<Diagnostics | null>;
-  /** Saves the summary and the newest crash reports as one file, where the person chooses. */
-  saveDiagnostics(): Promise<"saved" | "cancelled" | "failed">;
-  /** Opens the folder of the summary and the crash reports; `false` when it couldn't. */
-  openDiagnosticsFolder(): Promise<boolean>;
-  /** Clears the summary, with a new install number; what it holds then. */
-  clearDiagnostics(): Promise<Diagnostics | null>;
-  /** What Report a Problem sends with a report, and where it can (OL-10). */
-  getReportInfo(): Promise<ReportInfo>;
-  /** Opens a report of `text` as a new GitHub issue or an email, for the person to send. */
-  openReport(
-    route: "issue" | "mail",
-    text: string,
-  ): Promise<"opened" | "cut" | "failed" | "unavailable">;
-  /** Takes a screenshot of the editor's window. */
-  captureWindow(): Promise<WindowCapture>;
-  /** Saves the screenshot taken, where the person chooses. */
-  saveWindowCapture(): Promise<"saved" | "cancelled" | "failed" | "none">;
-  /** Forgets the screenshot taken. */
-  discardWindowCapture(): Promise<null>;
-  /** Shows `menus` in macOS's menu bar; nothing elsewhere. */
-  setNativeMenus(menus: NativeMenus): Promise<null>;
-  /** Runs `run` with a command's id whenever it is chosen in macOS's menu bar. */
-  onRunCommand(run: (id: string) => void): () => void;
-  /** Calls `kept` each time the open site's file is kept from before an update (#1525). */
-  onCopyKept(kept: () => void): () => void;
-  /**
-   * Runs `save` whenever the window is about to close, and tells the main process once it has
-   * finished (or failed), so the window can close. Returns a function that stops listening.
-   */
-  onFlushRequest(save: () => Promise<void>): () => void;
-  /**
-   * Runs `draw` when the site is being left, to draw its home page where the window's picture of it
-   * is taken (#1175), and tells the main process whether it did; runs `done` once the picture is
-   * taken. Returns a function that stops listening.
-   */
-  onSitePicture(draw: () => Promise<boolean>, done: () => void): () => void;
-}
+/** `window.webforge.app`. One method for each of its calls (#1987), and its events. */
+export type AppApi = DomainApi<
+  typeof appChannels,
+  {
+    /** Runs `run` with a command's id whenever it is chosen in macOS's menu bar. */
+    readonly onRunCommand: (run: (id: string) => void) => () => void;
+    /** Calls `kept` each time the open site's file is kept from before an update (#1525). */
+    readonly onCopyKept: (kept: () => void) => () => void;
+    /**
+     * Runs `save` whenever the window is about to close, and tells the main process once it has
+     * finished (or failed), so the window can close. Returns a function that stops listening.
+     */
+    readonly onFlushRequest: (save: () => Promise<void>) => () => void;
+    /**
+     * Runs `draw` when the site is being left, to draw its home page where the window's picture of
+     * it is taken (#1175), and tells the main process whether it did; runs `done` once the picture
+     * is taken. Returns a function that stops listening.
+     */
+    readonly onSitePicture: (draw: () => Promise<boolean>, done: () => void) => () => void;
+  }
+>;

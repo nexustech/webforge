@@ -2,9 +2,10 @@ import { mkdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
 import { app, crashReporter, type IpcMain, shell } from "electron";
+import { appChannels } from "../shared/ipc/app.js";
 import { installCrashHandlers } from "./crash-handlers.js";
 import { createCrashReports } from "./crash-reports.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 
 // Electron wiring only: reports, redaction and the handlers live in crash-reports.ts and
 // crash-handlers.ts and are unit-tested.
@@ -50,21 +51,30 @@ export function startCrashReports(primary: boolean) {
      * Webforge closing.
      */
     registerHandlers(ipc: Pick<IpcMain, "handle">, isTrustedSender: (url: string) => boolean) {
-      registerIpcHandler(ipc, "openCrashReports", isTrustedSender, async () => {
-        await openFolder();
-        return null;
-      });
-      // The window's notice after a crash (#1733): told only once it has shown, so a window that
-      // starts over before then leaves it for the next.
-      registerIpcHandler(ipc, "hasCrashNotice", isTrustedSender, () => reports.hasUnseen());
-      registerIpcHandler(ipc, "markCrashNoticeSeen", isTrustedSender, () => {
-        reports.markSeen();
-        return null;
-      });
-      registerIpcHandler(ipc, "reportError", isTrustedSender, (kind, error) => {
-        handlers.report({ process: "renderer", kind, error, fatal: false });
-        return null;
-      });
+      registerDomain(
+        ipc,
+        isTrustedSender,
+        {
+          openCrashReports: appChannels.openCrashReports,
+          hasCrashNotice: appChannels.hasCrashNotice,
+          markCrashNoticeSeen: appChannels.markCrashNoticeSeen,
+          reportError: appChannels.reportError,
+        },
+        {
+          openCrashReports: async () => {
+            await openFolder();
+          },
+          // The window's notice after a crash (#1733): told only once it has shown, so a window
+          // that starts over before then leaves it for the next.
+          hasCrashNotice: () => reports.hasUnseen(),
+          markCrashNoticeSeen: () => {
+            reports.markSeen();
+          },
+          reportError: (kind, error) => {
+            handlers.report({ process: "renderer", kind, error, fatal: false });
+          },
+        },
+      );
     },
     /** How many crash reports the folder holds, for the usage summary (5.40). */
     count: () => reports.count(),
