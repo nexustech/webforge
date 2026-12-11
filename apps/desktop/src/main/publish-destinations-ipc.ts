@@ -184,8 +184,8 @@ type DestinationsStore = Pick<ProjectStore, "info" | "readMeta" | "writeMeta">;
 /**
  * Saves the destination `make` gives for its id (`id` for one already in the list, a new one
  * without) in the open site's list, with the sign-in `signInFor` gives for it as it will be saved,
- * in this computer's keychain (4.4a, S2): a file-transfer destination's (`saveDestination`)
- * and a Netlify one's (`netlifyChannels.saveDestination`, 4.2). `signInFor` answers what to tell the
+ * in this computer's keychain (4.4a, S2): a file-transfer destination's
+ * (`publishChannels.saveDestination`) and a Netlify one's (`netlifyChannels.saveDestination`, 4.2). `signInFor` answers what to tell the
  * renderer instead when there's no sign-in to save; `existing`: whether it's in the list already.
  * The list first, so a read-only site leaves the saved sign-in as it was; the sign-in next, and
  * the list back as it was if that fails.
