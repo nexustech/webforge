@@ -149,7 +149,7 @@ const destinationsResultSchema = z.discriminatedUnion("status", [
   destinationsFailureSchema,
 ]);
 
-/** See {@link publishChannels}' `publishDestinations`. */
+/** See {@link publishChannels}' `destinations`. */
 export type DestinationsResult = z.infer<typeof destinationsResultSchema>;
 
 /** A file-transfer destination as the destination form saves it: a new one has no id yet. */
@@ -175,7 +175,7 @@ export const saveDestinationResultSchema = z.discriminatedUnion("status", [
   destinationsFailureSchema,
 ]);
 
-/** See {@link publishChannels}' `publishSaveDestination`. */
+/** See {@link publishChannels}' `saveDestination`. */
 export type SaveDestinationResult = z.infer<typeof saveDestinationResultSchema>;
 
 const removeDestinationResultSchema = z.discriminatedUnion("status", [
@@ -183,7 +183,7 @@ const removeDestinationResultSchema = z.discriminatedUnion("status", [
   destinationsFailureSchema,
 ]);
 
-/** See {@link publishChannels}' `publishRemoveDestination`. */
+/** See {@link publishChannels}' `removeDestination`. */
 export type RemoveDestinationResult = z.infer<typeof removeDestinationResultSchema>;
 
 const testSavedResultSchema = z.union([connectionResultSchema, destinationsFailureSchema]);

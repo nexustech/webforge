@@ -186,7 +186,7 @@ export function registerPublishRun(
   const live = new Map<string, string>();
   const now = deps.now ?? (() => new Date());
 
-  /** One publish, as the `publishSite` call asks it; `noteHost` hears where it goes, once known. */
+  /** One publish, as the `publish` call asks it; `noteHost` hears where it goes, once known. */
   const publishOnce = async (
     sessionId: string,
     destinationId: string,
