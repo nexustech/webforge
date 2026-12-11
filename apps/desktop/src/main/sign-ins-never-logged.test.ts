@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { ProjectStore } from "@webforge/storage";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { sampleOf } from "../shared/ipc/contract-kit.test-helper.js";
 import { netlifyChannels } from "../shared/ipc/netlify.js";
@@ -149,11 +149,11 @@ function dependencies(stand: () => unknown, own: Readonly<Record<string, unknown
  */
 const WAITING = "still waiting";
 
-/** A call's answer, or what it failed with, within 20 seconds. */
+/** A call's answer, or what it failed with, within 20 seconds (scaled to the run's load). */
 async function settled(call: Promise<unknown>): Promise<unknown> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(WAITING), 20_000);
+    timer = setTimeout(() => resolve(WAITING), scaledTestTimeout(20_000));
   });
   try {
     return await Promise.race([call.catch((error: unknown) => String(error)), timeout]);
@@ -456,11 +456,11 @@ const FAULTS = [
 beforeAll(async () => {
   await import("@webforge/site-check");
   await import("@webforge/publish");
-}, 60_000);
+}, scaledTestTimeout(60_000));
 
 describe("a sign-in reaches no log, answer or event (#2357)", () => {
   it("from any publish or netlify call, when every dependency throws with it", {
-    timeout: 60_000,
+    timeout: scaledTestTimeout(60_000),
   }, async () => {
     const found = await everyCall();
 
@@ -476,7 +476,7 @@ describe("a sign-in reaches no log, answer or event (#2357)", () => {
   });
 
   it("from every publish and netlify flow, when the keychain and Netlify hand it back", {
-    timeout: 60_000,
+    timeout: scaledTestTimeout(60_000),
   }, async () => {
     const found = await everyFlow();
 
@@ -491,10 +491,14 @@ describe("a sign-in reaches no log, answer or event (#2357)", () => {
     expectNoSignIn(found);
   });
 
-  it.each(FAULTS)("from every flow, when %s throws with it", { timeout: 60_000 }, async (fault) => {
-    const found = await everyFlow(new Set([fault]));
+  it.each(FAULTS)(
+    "from every flow, when %s throws with it",
+    { timeout: scaledTestTimeout(60_000) },
+    async (fault) => {
+      const found = await everyFlow(new Set([fault]));
 
-    expect(found.hit).toContain(fault);
-    expectNoSignIn(found);
-  });
+      expect(found.hit).toContain(fault);
+      expectNoSignIn(found);
+    },
+  );
 });
