@@ -1,42 +1,31 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
+import { editor } from "./editor.js";
 import { expectGone } from "./gone.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
 // and undo brings it back.
 
 const STARTER_HEADING = "Welcome to our business";
 
-let app: ElectronApplication;
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
+// The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  // The canvas shown, its cover gone, before anything is clicked on it (#2340): a click while the
-  // cover is up lands on the cover. Not counted against the test (#1582).
-  await waitForCanvas(page);
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
+  // The canvas shown, its cover gone, before anything is clicked on it (#2340): the fixture's page
+  // waited for it.
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
   // Pages is the Site tab, after Edit, in the right column (ADR 0008).
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Site" })
-    .click();
+  await editor(page).right.getByRole("tab", { name: "Site" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const pages = () => page.getByRole("list", { name: "Pages" });
 const pageButton = (name: string) => pages().getByRole("button", { name: new RegExp(`^${name}`) });
 
@@ -125,7 +114,7 @@ test.describe("Pages panel", () => {
     // Where its sections would go, between the Header and the Footer.
     const first = canvas().getByRole("button", { name: "Add Your First Section…" });
     await clickOnCanvas(first);
-    const left = page.getByRole("region", { name: "Left panels" });
+    const left = editor(page).left;
     await expect(left.getByText("Choose a section to add at the top of the page.")).toBeVisible();
     await left.getByRole("button", { name: "Text", exact: true }).click();
 
@@ -144,7 +133,7 @@ test.describe("Pages panel", () => {
     await expect(page.getByRole("menuitem", { name: "Delete…" })).toHaveCount(0);
   });
 
-  test("changes a page's settings as one undo step (F-SET-2)", async () => {
+  test("changes a page's settings as one undo step (F-SET-2)", async ({ app }) => {
     // Its file is Advanced mode's to set (#1738).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await page.getByRole("button", { name: "Add Page" }).click();
