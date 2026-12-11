@@ -67,6 +67,6 @@ export function createWebforgeApi(
     netlify: callsOf(callEntry, netlifyChannels),
     updates: updatesApi(callEntry, listen),
     posts: callsOf(callEntry, postsChannels),
-    assistant: assistantApi(call, listen),
+    assistant: assistantApi(callEntry, listen),
   };
 }
